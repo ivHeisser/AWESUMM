@@ -302,17 +302,6 @@ CONTAINS
     !PAUSE 'in time_step_cn'
 #endif
 
-
-    !
-    !--Ensure u has zero mean
-    !
-    IF( zero_mean ) THEN
-       DO ie = 1, dim
-          tmp1 = SUM(u_out(:,ie)*dA)
-          CALL parallel_global_sum( REAL=tmp1 )
-          u_out(:,ie) = u_out(:,ie) - tmp1/sumdA_global
-       END DO
-    END IF
   END SUBROUTINE time_step_cn
 
   FUNCTION Lcn (jlev, u, nlocal, ne_local, meth)

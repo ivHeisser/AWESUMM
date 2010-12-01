@@ -152,10 +152,16 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   INTEGER :: i,j,k, idim, nS
   REAL(pr) :: tmp1, tmp2
   
-
+  IF( BTEST(debug_level,1) ) THEN
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Sij()" 
+     END IF
+  END IF
+  
   nS = dim*(dim+1)/2
   ! dui/dxj
-  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)
+  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)  
 
   k = 0
   DO i = 1, dim
@@ -165,6 +171,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
         s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
+  
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case
@@ -181,10 +188,6 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   
   !debug
   IF( BTEST(debug_level,1) ) THEN
-     IF (par_rank.EQ.0) THEN
-        WRITE(*,'(A)') "  "
-        WRITE(*,'(A)') "Debug In Sij()" 
-     END IF
      DO i=1,nS
         tmp1 = MINVAL(s(:,i)); tmp2 = MAXVAL(s(:,i))
         CALL parallel_global_sum (REALMINVAL=tmp1)

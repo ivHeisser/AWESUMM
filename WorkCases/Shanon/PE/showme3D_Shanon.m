@@ -15,7 +15,7 @@ function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszf
   colorabaropt = 1;     %if 1, colorbar is on
   j_max_vector = 3;      %j_max for velocity vector plot
 
-typeall=[1, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
+typeall=[3, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
  slice=80;           %slice for using line plot above
 %itotal=SUM(ivar1, ivar2, ivar3, ivar4, ivar5, ivar6);
 ivarall=[ivar1, ivar2, ivar3, ivar4, ivar5, ivar6];
@@ -54,7 +54,7 @@ station_num= iter;
 plot_type = 'surf';
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-%procnum='p';
+procnum='s';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');
@@ -215,10 +215,11 @@ elseif type==2
   end
 elseif type==3
   %ind1=find(x(:, 1)==0.5);
-  plot(x(:, 1), u_var(1, :), 'k', 'Linewidth', 1)
+  plot(x, u_var(1,:), 'k', 'Linewidth', 1)
   title([var, ', It= ', num2str(iter)], 'fontsize', 14, 'fontweight', 'b')
   xlabel('x', 'fontsize', 14, 'fontweight', 'b')
   ylabel(var, 'fontsize', 14, 'fontweight', 'b')
+  hold off
   if setsurfscale==0
     axis([min(y), max(y), -surfscale, surfscale])
   end

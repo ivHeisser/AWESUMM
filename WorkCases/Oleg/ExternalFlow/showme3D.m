@@ -18,8 +18,8 @@ else
 end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
-%POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
+%POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])

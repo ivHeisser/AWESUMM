@@ -18,7 +18,7 @@ file_gen   = 'CMA_joint-plate.'
 IC_filename 		= 'results/start.res'
 IC_restart 		= F    #  ICrestart
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
-IC_from_file 		= T    # Do a new run with IC from a restart file
+IC_from_file 		= F    # Do a new run with IC from a restart file
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -40,17 +40,17 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -10.0, -10.0, -2.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  20.0,  10.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -8.0, -8.0, -2.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  = 16.0,  8.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
-coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
-coord_zone_max =  19.0e+00,  9.0e+00,  1.0e+02  # XMAXzone, etc
+coord_zone_min =  -7.0e+00, -7.0e+00, -1.0e+02  # XMINzone, etc
+coord_zone_max =  15.0e+00,  7.0e+00,  1.0e+02  # XMAXzone, etc
 
 
-M_vector 	 = 15, 10, 4	#  Mx, My, Mz 
+M_vector 	 = 12, 8, 4	#  Mx, My, Mz 
 j_mn_init  = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
+j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         		#  J_MN
 J_MX 	   = 7        		#  J_MX
 j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
@@ -92,12 +92,12 @@ Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (veloc
 u0 = 0.0000000e+00 	#  u0
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
-
+ 
 debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
-debug_c_diff_fast = 1           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic =  T       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag = T              	#  GMRESflag
+debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag = F              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
 Jacoby_correction = T           # Jacoby_correction
@@ -232,15 +232,18 @@ Nprms   = 3
 Nplate  = 6
 Dplate  = 0.2
 #Lplate = 1.0, 1.0		#  length of each plate, DEFAUL is 1
-Qplate  = 0, -65, +60, -70, +90, -45  #  relative angle of each plate in DEG         
+Qplate  = -15, -10, -10, -10, -15  #  relative angle of each plate in DEG         
 
 #-------------- Parameters related to user_stats:
-t_av =     2.5E-02   # t_av: time after whihc the averaging starts
-tau_av =   1.0E+00   # tau_av: exponential time average constant
-t_decision = 15.0E+00
-drag_max = 1.5 
+t_av       = 2.5E-02   # t_av: time after whihc the averaging starts
+tau_av     = 1.0E+01   # tau_av: exponential time average constant
+t_decision = 1.0E+01   # for t>t_decision and drag_av > drag_max, the code stops with dtag_av=drag_max
+drag_max   = 1.5E+00   # if for t>t-decision drag>drag_max the codes stops with drag_av=drag_max 
+ 
 #-------------- Parameters related to sponge layer settings:
 sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
 x_sponge      = 26.0, 24.0  # x_sponge: (xmin,xmax) locations of sponge layer to dump velocity fluctuations
-del_sponge    = 0.3, 0.1    # del_sponge: widths of sponge layer at x_sponge(0:1) locations
-eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge layer
+del_sponge    = 1.0, 0.5    # del_sponge: widths of sponge layer at x_sponge(0:1) locations
+eta_sponge    = 1.0E-01     # eta_sponge: characteristic dumping time of sponge layer
+
+divergence_correction = T   # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free

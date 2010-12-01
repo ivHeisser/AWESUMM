@@ -431,7 +431,7 @@ CONTAINS
     ! open .res file for writing
     ! check tree-c/io.h for details
     ierr_4 = 0
-    CALL RES_OPEN( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
+    CALL res_open( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)
        CALL error
@@ -1132,7 +1132,6 @@ CONTAINS
           PRINT *, 'card_n_var_save=', card_n_var_save
           PRINT *, 'save_vort=', save_vort
        END IF
-       PRINT *,'filename is ', filename 
        PRINT *,'nxyz =',nxyz(1:dim)
        PRINT *,'mxyz =',mxyz_tmp(1:dim)
        PRINT *,'prd  =', prd(1:dim)
@@ -1241,8 +1240,8 @@ CONTAINS
           END IF
        END IF
     END IF
-    
-    
+    dt = MIN(dt, dt_original)
+      
     ! ------------------------------------------------------
     ! prepare for single file reading
     IF (.NOT.do_append) THEN
@@ -1736,11 +1735,14 @@ CONTAINS
     
     
     call input_string ('file_gen',file_gen,'stop', '  base file name')
-    
-    
+        
     ! set the directory to write results into,
     ! remove spaces around and add '/'
+#ifdef USE_USER_CLI
+    res_path = './'
+#else
     res_path = 'results/'
+#endif
     call input_string ('results_dir',res_path,'default')
     res_path = TRIM(ADJUSTL(res_path))
     IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
@@ -1788,6 +1790,7 @@ CONTAINS
     
     IC_file_fmt = 0
     IC_adapt_grid = .TRUE.
+	IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
     IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
@@ -1800,6 +1803,9 @@ CONTAINS
        call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
             ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
        
+       call input_logical ('IC_SINGLE_LOOP',IC_SINGLE_LOOP,'default', &
+            ' IC_SINGLE_LOOP: if .TRUE., adapts grid on initial conditions once')
+
        call input_string ('IC_filename',IC_filename,'stop', 'name of the file to restart with')
        IC_filename = ADJUSTL(IC_filename)
        
@@ -1830,7 +1836,7 @@ CONTAINS
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
     
-    IF (IC_restart.OR.IC_from_file) THEN
+    IF (par_rank.EQ.0.AND.(IC_restart.OR.IC_from_file)) THEN
        WRITE(*,'("*************************************************************************")')
        WRITE(*,'("*                                                                       *")')
        WRITE(*,'("* !!! WARNING !!!                                                       *")')
@@ -2061,6 +2067,10 @@ CONTAINS
     wlog = .FALSE.
     call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
+
+    set_to_zero_if_diverged = .FALSE.
+    call input_logical ('set_to_zero_if_diverged',set_to_zero_if_diverged,'default', &
+         'set_to_zero_if_diverged: T - set the solution of elliptic problem to zero if diverged, F - do not do anything')
 
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &

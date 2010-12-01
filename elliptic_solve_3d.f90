@@ -45,8 +45,9 @@ CONTAINS
 
 
     INTEGER, DIMENSION(ne_local)                           :: noclip
-    INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
+    INTEGER, PARAMETER  :: j_up = 0, j_down = 1
     INTEGER             :: j, jmin, jmax, k, m, ie, repeart_corrections, ii
+    INTEGER             :: kmax
     INTEGER,   DIMENSION (j_lev)           :: iclip
     REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
     REAL (pr), DIMENSION (ne_local)              :: error, scl_u, scl_f, scl_local, tolh
@@ -125,7 +126,8 @@ CONTAINS
        !PAUSE  'in Linsolve before gmres'
     END IF
 
-    CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
+    IF(BiCGSTABflag) CALL BiCGSTAB (jmax, nlocal, ne_local, kry_p, HIGH_ORDER, clip, tol_gmres, u_local, f_local, Lulocal, Lulocal_diag)
+    IF(GMRESflag)    CALL    gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
 
     IF(diagnostics_elliptic) THEN
        PRINT *, 'after gmres MIN/MAX(u)=', MINVAL(u_local), MAXVAL(u_local), &
@@ -179,7 +181,13 @@ CONTAINS
        !PAUSE  'in Linsolve before V-cycle'
     END IF
 
-    DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
+#ifdef OLEG_CONV
+    !OLEG: convergence test
+    kmax = 7
+#else
+    kmax = 10
+#endif
+    DO WHILE ( ANY(error > tolh) .AND. k <= kmax)  !Oleg:  I do not like fixing # of iterations
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
@@ -240,8 +248,11 @@ CONTAINS
        
        !PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
 
-       CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+       IF(BiCGSTABflag) CALL BiCGSTAB (j, m, ne_local, kry_p_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+       IF(GMRESflag)    CALL    gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
        
+
+
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
           m_global = m
@@ -446,7 +457,8 @@ CONTAINS
        END IF
 
        IF( kry_p > 0) THEN
-          CALL gmres (j_lev, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
+          IF(BiCGSTABflag) CALL BiCGSTAB (j_lev, nlocal, ne_local, kry_p, HIGH_ORDER, clip, tol_gmres, u_local, f_local, Lulocal, Lulocal_diag)
+          IF(GMRESflag)    CALL    gmres (j_lev, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
        END IF
 
        IF(diagnostics_elliptic) THEN
@@ -534,7 +546,7 @@ CONTAINS
           !PAUSE  'in Linsolve after GMRES correction'
        END IF
 
-       !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
+       !OLEG: I put this change to stabilize solutoin when f = 0 and  guess is 0
        DO ie = 1, ne_local  !L2-norm
           tmp1 = SUM(u_local(:,ie)**2*dA)
           CALL parallel_global_sum( REAL=tmp1 )
@@ -564,6 +576,13 @@ CONTAINS
        IF( repeart_corrections > 4) THEN
           WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
+       END IF
+
+       IF(k >kmax .AND. set_to_zero_if_diverged) THEN
+          WRITE(*,'("WARNING: the solution of eliptic problem did not converge and set to zero")')
+          DO ie =1, ne_local
+             u_local(:,ie) = 0.0_pr
+          END DO
        END IF
 
 !       PAUSE 'in Linsolve'
@@ -733,7 +752,12 @@ CONTAINS
        !PAUSE  'in Linsolve before V-cycle'
     END IF
 
-    DO WHILE ( ANY(error > tolh) .AND. k <= 50)  !Oleg:  I do not like fixing # of iterations
+#ifdef OLEG_CONV 
+    !OLEG: convergence test
+    DO WHILE ( ANY(error > tolh) .AND. k <= 7)  !Oleg:  I do not like fixing # of iterations
+#else
+    DO WHILE ( ANY(error > tolh) .AND. k <= 7)  !Oleg:  I do not like fixing # of iterations
+#endif
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
@@ -794,8 +818,9 @@ CONTAINS
        
        !PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
 
-       CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
-       
+       IF(BiCGSTABflag) CALL BiCGSTAB (j, m, ne_local, kry_p_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+       IF(GMRESflag)    CALL    gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+        
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
           m_global = m

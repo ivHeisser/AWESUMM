@@ -175,7 +175,7 @@ MODULE user_case
   REAL(pr) :: Re, Fr, t_force_adapt 
   REAL(pr) :: R_obst, Q_obst
   REAL(pr) :: Ftop, Htop
-  REAL(pr) :: Rfloor, eta_eta, W_eta
+  REAL(pr) :: Rfloor, eta_eta, W_eta, c_s, c_z
   REAL (pr), DIMENSION(:), ALLOCATABLE :: grav
   REAL(pr), DIMENSION(:), ALLOCATABLE :: xyz_floor
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Rxyz_obst, grad_P
@@ -526,6 +526,8 @@ CONTAINS
     call input_logical ('divergence_correction',divergence_correction,'default', &
          '  if T, additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free')
 
+    call input_real ('c_s',c_s,'stop', ' c_s:  time to stop integrating')
+    call input_real ('c_z',c_z,'stop', ' c_z:  to set time step delta tao = c_z delta z')
 
     IF(ALLOCATED(grav)) DEALLOCATE(grav)
     ALLOCATE(grav(dim))
@@ -595,6 +597,8 @@ CONTAINS
 
        u(:,1:dim) = 1e-10_pr
        u(:,n_var_eta) = 1e-10_pr  !0.0_pr   !1.0_pr !e-10 
+       !u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.5_pr)**2)/0.004_pr)                !1D Gaussian
+
     END IF
 
   END SUBROUTINE user_initial_conditions
@@ -672,45 +676,47 @@ CONTAINS
              
 
 
-!!$                 IF(ie <= dim) THEN 
-!!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1) )THEN ! all sides except W on top
-!!$                   !IF( ABS(face(ie)) == 1) THEN ! all sides 
-!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
-!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
-!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
-!!$                          !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
+                 IF(ie <= dim) THEN 
+                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1) )THEN ! all sides except W on top
+                   !IF( ABS(face(ie)) == 1) THEN ! all sides 
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
+                   ELSE IF( ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0 ) ) THEN ! W on top
+                      Lu(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1, (dim-1)    
+                         Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc))+ face(ie1)*du(ie,iloc(1:nloc),ie1)  !no penetration: Vnormal = 0                         
+                      END DO
+                   ELSE IF( ABS(face(ie)) == 0 ) THEN
+                      IF(imask_obstacle) THEN
+                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) &
+                                                   + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      END IF
+                   END IF
+                END IF
+
+!!$                !--BCs for velocities
+!!$                IF(ie <= dim) THEN 
+!!$                   IF ( ie==dim .AND. face(dim)==1 ) THEN   !w on top  NO bc for w on top for open conditions
+!!$                      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! dw/dz=0 on top
+!!$                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
+!!$                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top corners and edges
 !!$                      END IF
-!!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-!!$                      IF(imask_obstacle) THEN
-!!$                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
-!!$                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!!$                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) &
-!!$                                                   + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(ie,iloc(1:nloc),ie1)  
-!!$                         END DO
-!!$                      ELSE
-!!$                         Lu(shift+iloc(1:nloc)) = 0.0_pr
-!!$                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!!$                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
-!!$                         END DO
-!!$                      END IF
+!!$                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
+!!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! du/dz=0 on top
+!!$                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=0 on top
+!!$                   ELSE
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=w=0 everywhere else
 !!$                   END IF
 !!$                END IF
 
-                !--BCs for velocities
-                IF(ie <= dim) THEN 
-                   IF ( ie==dim .AND. face(dim)==1 ) THEN   !w on top  NO bc for w on top for open conditions
-                      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! dw/dz=0 on top
-                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top
-                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top corners and edges
-                      END IF
-                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! du/dz=0 on top
-                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=0 on top
-                   ELSE
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=w=0 everywhere else
-                   END IF
-                END IF
 
                 !--- BCs for eta
                 IF(ie == dim +1) THEN
@@ -720,6 +726,7 @@ CONTAINS
                    END IF
                 END IF
              END IF
+
           END IF
        END DO
     END DO
@@ -784,46 +791,47 @@ CONTAINS
 !!$                END IF
 
 
-!!$                IF(ie <= dim) THEN
-!!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
-!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
-!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
-!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
-!!$                          !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
-!!$                      END IF
-!!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-!!$                      IF(imask_obstacle) THEN
-!!$                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
-!!$                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!!$                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) &
-!!$                                 + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(iloc(1:nloc),ie1)  
-!!$                         END DO
-!!$                      ELSE
-!!$                         Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
-!!$                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!!$                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
-!!$                         END DO
-!!$                      END IF
-!!$                   END IF
-!!$                END IF
-
-
-
-                !--- BCs for velocities
                 IF(ie <= dim) THEN
-                   IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
-                      !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! dw/dz=0 on top
-                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top and edges
-                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top corners
+                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
+                   ELSE IF( ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0) )THEN ! W on top
+                      Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1, (dim-1) !no stress: du/dn=0, n - normal
+                         Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
+                      END DO
+                   ELSE IF( ABS(face(ie)) == 0  )THEN
+                      IF(imask_obstacle) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) &
+                                 + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
                       END IF
-                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! du/dz=0 on top
-                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! u=0 on top
-                   ELSE
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  ! u=w=0 everywhere else
                    END IF
                 END IF
+
+
+
+!!$                !--- BCs for velocities
+!!$                IF(ie <= dim) THEN
+!!$                   IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
+!!$                      !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! dw/dz=0 on top
+!!$                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top and edges
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
+!!$                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top corners
+!!$                      END IF
+!!$                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
+!!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! du/dz=0 on top
+!!$                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! u=0 on top
+!!$                   ELSE
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  ! u=w=0 everywhere else
+!!$                   END IF
+!!$                END IF
 
                 !--- BCs for eta
                 IF(ie == dim +1) THEN
@@ -876,23 +884,22 @@ CONTAINS
              IF(nloc > 0 ) THEN 
 
 
-!!$                !--- BCs for velocity
-!!$                IF(ie <= dim) THEN
-!!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0  !no penetration: Vnormal = 0
-!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
-!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
-!!$                          !rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
-!!$                      END IF
-!!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr
-!!$                   ELSE 
-!!$                      !rhs(shift+iloc(1:nloc)) = 0.0_pr
-!!$                   END IF
-!!$                END IF
-
-
-  
+                !--- BCs for velocity
+                IF(ie <= dim) THEN
+                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
+                      rhs(shift+iloc(1:nloc)) = 0.0  !no penetration: Vnormal = 0
+                   ELSE IF( ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0) )THEN ! W on top
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
+                      
+                   ELSE IF( ABS(face(ie)) == 0 )THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   ELSE 
+                      !rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   END IF
+                END IF
+!!$
+!!$
+!!$  
 !!$                   !IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
 !!$                   IF( ABS(face(ie)) == 1 ) THEN ! ALL side faces, except W on top 
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
@@ -901,21 +908,22 @@ CONTAINS
 !!$                   END IF
 !!$                END IF
 
-                !--- BCs for velocities
-                IF(ie <= dim) THEN
-                   IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
-                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! dw/dz=0 on top
-                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top
-                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top corners and edges
-                      END IF
-                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr   ! du/dz=0 on top
-                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=0 on top
-                   ELSE
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=w=0 everywhere else
-                   END IF
-                END IF
+
+!!$                !--- BCs for velocities
+!!$                IF(ie <= dim) THEN
+!!$                   IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
+!!$                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! dw/dz=0 on top
+!!$                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
+!!$                         rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top corners and edges
+!!$                      END IF
+!!$                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr   ! du/dz=0 on top
+!!$                      !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=0 on top
+!!$                   ELSE
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=w=0 everywhere else
+!!$                   END IF
+!!$                END IF
 
 
                 !--- BCs for eta
@@ -944,13 +952,19 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
-    INTEGER :: meth_central, meth_backward, meth_forward 
+    INTEGER :: meth_central, meth_backward, meth_forward, i
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: dp
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
+    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, d2u
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr) :: t_ex, t_stop, delta_t_ex, delta_z
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
@@ -973,6 +987,36 @@ CONTAINS
     p = p + dp(:,1)/dt
 !PRINT *, 'after linsolve'
 !PAUSE
+    
+    t_ex = 0.0_pr
+    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
+    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
+    delta_t_ex = c_z*delta_z
+
+    DO WHILE (t_ex < t_stop)
+       CALL c_diff_fast (u(:, n_var_eta), du, d2u, j_lev, nlocal, 5, 10, 1, 1, 1)
+           
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(dim) == 1 ) THEN  ! Zmax face (entire face) 
+                du(1,iloc(1:nloc), dim) = 0.0_pr
+             END IF
+          END IF
+       END IF
+    END DO
+
+    u(:, n_var_eta)=(delta_t_ex)*du(1, :, dim) + u(:, n_var_eta)
+    t_ex = t_ex + delta_t_ex
+ END DO
+
 
   END SUBROUTINE user_project
 
@@ -996,7 +1040,7 @@ CONTAINS
     meth_backward = meth_in + BIASING_BACKWARD
     meth_forward  = meth_in + BIASING_FORWARD
 
-    divgrad = .FALSE.
+    divgrad = .TRUE.
     meth1 = meth_in + 2
     meth2 = meth_in + 4
 
@@ -1156,7 +1200,7 @@ CONTAINS
     meth_backward = meth_in + BIASING_BACKWARD
     meth_forward  = meth_in + BIASING_FORWARD
 
-    divgrad = .FALSE.
+    divgrad = .TRUE.
     meth1 = meth_in + 2
     meth2 = meth_in + 4
 

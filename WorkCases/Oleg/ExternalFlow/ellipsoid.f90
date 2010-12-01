@@ -984,6 +984,7 @@ CONTAINS
 
   FUNCTION user_rhs (u_integrated,p)
     USE penalization
+    USE util_vars
     USE parallel
     USE elliptic_vars
     IMPLICIT NONE

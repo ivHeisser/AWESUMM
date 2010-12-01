@@ -304,16 +304,10 @@ CONTAINS
     j_lev_tmp = j_lev
     
     ! set pos_msk bits (without modifying the lists)
-    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
-       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
-            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-            eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
-            in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
-    ELSE
-       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
-            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-            in_adapt_grid = .FALSE.)
-    END IF
+    CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
+         j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
+         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
+         in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
     
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
@@ -405,7 +399,6 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-    
     
     
     IF( debug_c_diff_fast>=1) THEN
@@ -698,6 +691,7 @@ CONTAINS
          trnsf_type, wlt_type, &
          face_type, id, id1, &
          proc, ixyz(dim)
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -944,6 +938,15 @@ CONTAINS
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!Oleg: begin changes after talking with Alexei 11/02/2010
+    !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+       END DO
+    END DO
+!Oleg: end changes changes after talking with Alexei 11/02/2010
 #endif
     
 #ifdef ADAPT_GRIDDEBUG
@@ -1012,14 +1015,14 @@ CONTAINS
     
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_antea
+    CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
     END IF
 #endif
-    CALL add_ghost_DB
+    CALL add_ghost_DB (par_rank, par_rank)
     
     
 !!$#ifdef MULTIPROC
@@ -1062,11 +1065,25 @@ CONTAINS
     END DO
 
     
-!!$#ifdef MULTIPROC
+#ifdef MULTIPROC
+    ! Nov 2010, apply similar to adj treatment for the gho -------------------------------
+    ! all current processor nodes (from list_gho) marked as from other processors
+    ! will be added to other processors as gho (coord+ID)
+    CALL make_list_and_inform (1, list_all, pos_gho)
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
+       END DO
+    END DO
+    ! ------------------------------------------------------------------------------------
+
+    ! request IDs of ghosts in the boundary zone of the current processor
+    ! from the processor of their origin in order to catch thouse gho which may fall on a sig
+    CALL make_list_and_request( tmp_void, 1, list_gho, j_lev+1, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
-!!$#endif
+#endif
     
 
 #ifdef ADAPT_GRIDDEBUG
@@ -1409,11 +1426,11 @@ CONTAINS
 
 
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_antea
+    CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
 #endif
 
-
-    CALL add_ghost_DB
+    
+    CALL add_ghost_DB (par_rank, par_rank)
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
 !!$#endif
@@ -2745,7 +2762,7 @@ CONTAINS
     INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
     INTEGER, DIMENSION(nvec), INTENT(INOUT) :: i_vec       !i_vec is the vector of indices in 
 
-    INTEGER :: i, ii, j, k, kk, j_df, wlt_type, face_type
+    INTEGER :: i, ii, j, k, kk, j_df, wlt_type, face_type, id
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(0:dim) :: i_p
 
@@ -2760,11 +2777,12 @@ CONTAINS
     IF(ireg == 0) THEN !extracting inverse index
        DO i = 1,nvec
           CALL DB_test_node(ixyz_vec(:,i),j_vec,c_pointer)
+          i_vec(i) = 0
           
           IF (is_ok(c_pointer)) THEN
-             CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_vec(i) )
-          ELSE
-             i_vec(i) = 0
+             CALL DB_get_id_by_pointer( c_pointer, id )
+             IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
+                  CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_vec(i) )
           END IF
 
        END DO
@@ -2786,7 +2804,6 @@ CONTAINS
     REAL(pr), INTENT(INOUT) :: u_out(1:1+maxvar-minvar)
     INTEGER :: id
     
-    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -2798,7 +2815,7 @@ CONTAINS
     u_out = 0.0_pr
     IF (is_ok(c_pointer)) THEN
        CALL DB_get_id_by_pointer( c_pointer, id )
-       IF(BTEST(id,pos_sig)) THEN
+       IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) THEN
           mask_out = .TRUE.
           CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
        END IF

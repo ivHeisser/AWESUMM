@@ -851,17 +851,30 @@ CONTAINS
 
 
   FUNCTION user_rhs (u_integrated,p)
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: ie, shift, i
+    INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1
 
-   !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
+    IF( zero_mean ) THEN
+       DO ie = 1, dim
+          tmp1 = SUM(u_integrated(:,ie)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          Uav(ie) = tmp1/sumdA_global
+       END DO
+    ELSE
+       Uav =0.0_pr
+    END IF
+ 
+    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
      dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
@@ -872,32 +885,15 @@ CONTAINS
     !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
 
     !--Form right hand side of Navier-Stokes equations
-    IF (dim==2) THEN
-       PRINT *,'Dim=2 not yet supported in this case...Exiting...'
-       STOP
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-          !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
-          user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+       DO ie1 = 1,dim
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)-Uav(ie1)+Umn(ie1))*du(ie,:,ie1) 
        END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-          !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
-          user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
-               (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+    END DO
 
-          !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
-          !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
-
-       END DO
-
-       IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
-
-    END IF
-
+    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
     !--Set operator on boundaries
     IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
@@ -909,17 +905,34 @@ END FUNCTION user_rhs
   ! u_prev == u_prev_timestep_loc
 
   FUNCTION user_Drhs (u, u_prev, meth)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: ie, shift
+    INTEGER :: ie, ie1, shift
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
+    REAL (pr), DIMENSION(dim) :: Uav_prev, Uav
+    REAL (pr) :: tmp1, tmp2
+
+    IF( zero_mean ) THEN
+       DO ie = 1, dim
+          tmp1 = SUM(u_prev(:,ie)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          Uav_prev(ie) = tmp1/sumdA_global
+          tmp2 = SUM(u(:,ie)*dA)
+          CALL parallel_global_sum( REAL=tmp2 )
+          Uav(ie) = tmp2/sumdA_global
+       END DO
+    ELSE
+       Uav_prev =0.0_pr
+       Uav =0.0_pr
+    END IF
 
     IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
@@ -952,35 +965,18 @@ END FUNCTION user_rhs
     !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
 
     !--Form right hand side of Navier--Stokes equations
-    IF (dim==2) THEN
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-
-          !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = - (u_prev(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_prev(:,2)+Umn(2))*du(ie,:,2) + &
-               nu*SUM(d2u(ie,:,:),2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2)
-       END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-
-          !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = - (u_prev(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_prev(:,2)+Umn(2))*du(ie,:,2) &
-               - (u_prev(:,3)+Umn(3))*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3) + Cf*u(:,ie)
-       END DO
+    DO ie = 1, dim
+       shift=(ie-1)*ng
        
-       IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+       user_Drhs(shift+1:shift+ng) =  nu*SUM(d2u(ie,:,:),2) + Cf*u(:,ie)
+       DO ie1 = 1, dim
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) & 
+                                                                    - (u(:,ie1)-Uav(ie1))*du(ne+ie,:,ie1) 
+       END DO
+    END DO
 
-    END IF
+    IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+
   END FUNCTION user_Drhs
 
 
@@ -988,14 +984,28 @@ END FUNCTION user_rhs
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
-    INTEGER :: ie, shift,shiftIlm,shiftImm
+    INTEGER :: ie, ie1, shift,shiftIlm,shiftImm
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    REAL (pr), DIMENSION(dim) :: Uav_prev
+    REAL (pr) :: tmp1
+
+    IF( zero_mean ) THEN
+       DO ie = 1, dim
+          shift=(ie-1)*ng
+          tmp1 = SUM(u_prev_timestep(shift+1:shift+ng)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          Uav_prev(ie) = tmp1/sumdA_global
+       END DO
+    ELSE
+       Uav_prev =0.0_pr
+    END IF
 
     CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 
@@ -1006,32 +1016,16 @@ END FUNCTION user_rhs
     CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
     !--Form right hand side of Navier--Stokes equations
-    IF (dim==2) THEN
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-
-          !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
-          user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)  + Cf - du_prev_timestep(ie,:,ie)
+       DO ie1 = 1, dim
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep((ie1-1)*ng+1:ie1*ng)-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
        END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-          !PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
-          !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
-          user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
+    END DO
 
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie) + Cf
+    IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
-       END DO
-       IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
-    END IF
   END FUNCTION user_Drhs_diag
 
   FUNCTION user_chi (nlocal, t_local )
@@ -1425,12 +1419,39 @@ END FUNCTION user_rhs
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
+    USE parallel
+    USE elliptic_vars
     IMPLICIT NONE
-     
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1
+    INTEGER :: i, ie
+    
+    IF( zero_mean ) THEN
+       DO ie = 1, dim
+          tmp1 = SUM(u(:,ie)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          u(:,ie) = u(:,ie) - tmp1/sumdA_global
+       END DO
+    END IF
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
+    USE parallel
+    USE elliptic_vars
     IMPLICIT NONE
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1
+    INTEGER :: i, ie
+
+    IF( zero_mean ) THEN
+       DO ie = 1, dim
+          tmp1 = SUM(u(:,ie)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          u(:,ie) = u(:,ie) - tmp1/sumdA_global
+       END DO
+    END IF
+
     
   END SUBROUTINE user_post_process
 

@@ -31,7 +31,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro, period_wind
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro, period_wind, c_s, c_z, tol_ex
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
   REAL(pr), DIMENSION(:), ALLOCATABLE :: w_correction
   LOGICAL :: continent_active
@@ -268,6 +268,12 @@ CONTAINS
 
   call input_real ('period_wind',period_wind,'stop', ' period_wind:  period of wind forcing')
 
+  call input_real ('c_s',c_s,'stop', ' c_s:  time to stop integrating')
+    
+  call input_real ('c_z',c_z,'stop', ' c_z:  to set time step delta tao = c_z delta z')
+
+  call input_real ('tol_ex',tol_ex,'stop', ' tol_ex:  to set stop integration if error is less than tol_ex')
+
   END SUBROUTINE  user_read_input
 
   !
@@ -327,10 +333,10 @@ CONTAINS
 !       u(:, 2:dim) = 0.0_pr
 
 ! Zero initial conditions
-       DO ie = 1,dim
-          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
+       DO ie = 2, dim
+          u(:,ie) = 0.0E-10_pr !velocity V(:.1:dim-1)
        END DO
-       u(:, 2) = 1.0E-1_pr
+       u(:, 1) = 0.0E-10_pr
 
     END IF
 
@@ -397,8 +403,8 @@ CONTAINS
 
                 ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
 !                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
@@ -459,11 +465,12 @@ CONTAINS
 
 !!!!Current BCs 
                 IF( face(dim) == 1  ) THEN                        ! top face
+!                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
 !                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
 !                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
@@ -541,6 +548,7 @@ CONTAINS
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     !--Makes u divergence free
+    USE penalization
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -550,259 +558,221 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
-
-
-  REAL (pr), DIMENSION (ng,dim+1) :: deltastar
-  REAL (pr), DIMENSION (ng,1) :: etasave
-  REAL (pr), DIMENSION (dim,ng,dim) :: du, d2u
-  INTEGER :: i
-  REAL (pr), DIMENSION (ng,dim+1) :: u_prev
-  INTEGER :: ie, shift
-
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr), DIMENSION (ng,dim+1) :: deltastar
+    REAL (pr), DIMENSION (ng,1) :: etasave
+    REAL (pr), DIMENSION (dim,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,dim+1) :: u_prev
+    INTEGER :: ie, shift, i
+    
+   
     DO ie = 1, dim
        shift=(ie-1)*ng
        u_prev(1:nwlt,ie) = u_prev_timestep(shift+1:shift+ng)   !eta, u and v prev
     END DO
 
-
     u_prev(:, dim+1) = w_correction(1:ng)    !w_prev
 
+    CALL vert_integ_w (u(:, 2:dim), u(:, n_var_U(dim)))
 
-!  DO i = 1, (dim-1)
-!     deltastar(:, i+1) = u(:, i+1) - u_prev(:, i+1)   ! deltau* = u*-u_prev and deltav* = v*-v_prev 
-!  END DO
+    etasave(:, 1) = u(:, n_var_eta)  !eta old , eta*
+    u(:, n_var_eta) = u(:, n_var_eta) + (dt/2.0_pr)*(u(:, n_var_U(dim)) - w_correction(1:nwlt))   ! eta = eta* + (dt/2)*(w* - w_n)
+
+    CALL vert_integ_eta (u(:, n_var_eta))
+
+    u_prev(:, n_var_eta) = u(:, n_var_eta) - etasave(:, 1)
+
+    CALL c_diff_fast(u_prev(:, 1:dim), du(1:dim, :, :), d2u, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !need dun/dz
+
+    DO i=2, (dim-1)
+       u(:, i) = u(:, i) - (dt/2.0_pr)*((1/Fr**2)*du(n_var_eta, :, i-1) + (u(:, n_var_U(dim)) + w_correction(1:ng) )*du(i, :, dim))    !u_new = u* - (dt/2Fr^2)*(eta_new_cor - eta*) + (1/2)*(deltaw*)(du*/dz)
+    END DO
+
+    CALL vert_integ_w (u(:, 2:dim), u(:, n_var_U(dim)))    
 
 
- ! deltastar(:, dim+1) = 0.0_pr   !deltaw* = 0
-!PRINT *, 'blow up00', MINVAL(u), MAXVAL(u)
-!PAUSE
-
-!  PRINT *, 'project integ. start'
-!  PAUSE
-!  u(:, n_var_U(dim)) = w_correction(1:nwlt)
-  CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER) !solve d w*/dz = -d u*/dx1  CALL vert_integ (deltastar(:,  2:dim), deltastar(:, dim+1), nwlt, dim-1, 1, HIGH_ORDER) !solve d deltaw*/dz = -d deltau*/dx
- !   u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
-      
-!  PRINT *, 'project integ. end'
-!  PAUSE
-!  deltastar(:, n_var_eta) = (dt/2)*deltastar(:, dim+1)  !delta eta* = (dt/2)*deltaw*
-
-  etasave(:, 1) = u(:, n_var_eta)  !eta old , eta*
-
-  u(:, n_var_eta) = u(:, n_var_eta) + (dt/2.0_pr)*(u(:, n_var_U(dim)) - w_correction(1:nwlt))   ! eta = eta* + (dt/2)*(w* - w_n)
-!  u(:, n_var_eta) = u(:, n_var_eta) + (dt/2.0_pr)*(deltastar(:, dim+1)   )! eta = eta* + (dt/2)*(w* - w_n)
-
-!PRINT *, 'blow up0', MINVAL(u), MAXVAL(u)
-!PAUSE
-
-  CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, 1, HIGH_ORDER)    !solve deta/dt=0
-
-!PRINT *, 'check here'
-!PAUSE
-
-  u_prev(:, n_var_eta) = u(:, n_var_eta) - etasave(:, 1)
-
-!PRINT *, 'blow up1', MINVAL(u), MAXVAL(u)
-!PAUSE
-
-  CALL c_diff_fast(u_prev(:, 1:dim), du, d2u, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !need dun/dz
-!PRINT *, 'blow up2', MINVAL(u), MAXVAL(u)
-!PAUSE
-
-  DO i=2, (dim)
-     u(:, i) = u(:, i) - (dt/2.0_pr)*((1/Fr**2)*du(n_var_eta, :, i-1) + (u(:, n_var_U(dim)) - w_correction(1:ng) )*du(i, :, dim))   !u_new = u* - (dt/2Fr^2)*(eta_new_cor - eta*) - (1/2)*(deltaw*)(du*/dz)
-  END DO
-!  PRINT *, 'project2 integ. start'
-!  PAUSE
-!PRINT *, 'blow up3', MINVAL(u), MAXVAL(u)
-!PAUSE
-!  u(:, n_var_U(dim)) = 0.0_pr
-  CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER)   !dw(n+1)/dz = -du(n+1)/dx
-!    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
-!  PRINT *, 'project2 integ. end'
-!  PAUSE
-!PRINT *, 'blow up4', MINVAL(u), MAXVAL(u)
-!PAUSE
   END SUBROUTINE user_project
 
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
-    REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
-    REAL (pr), DIMENSION (dim, nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-
-    !
-    ! Find 1st deriviative of u. 
-    !
-    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       !--- Internal points
-       CALL c_diff_fast(du(ie,1:nlocal,1:dim), d2u(1:dim, 1:nlocal, 1:dim), du_dummy(1:dim, 1:nlocal, 1:dim), &
-            jlev, nlocal, meth_forward, 10, dim, 1, dim )
-       !--- div(grad)
-       idim = 1
-       Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( idim ,1:Nwlt_lev(jlev,0),idim)
-       DO idim = 2,dim
-          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
-               d2u(idim ,1:Nwlt_lev(jlev,0),idim)
-       END DO
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions 
-                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions 
-                END IF
-
-
-!                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+!!$  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+!!$    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
+!!$    REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
+!!$    REAL (pr), DIMENSION (dim, nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$
+!!$    !
+!!$    ! Find 1st deriviative of u. 
+!!$    !
+!!$    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
+!!$
+!!$    DO ie = 1, ne_local
+!!$       shift=(ie-1)*nlocal
+!!$       !--- Internal points
+!!$       CALL c_diff_fast(du(ie,1:nlocal,1:dim), d2u(1:dim, 1:nlocal, 1:dim), du_dummy(1:dim, 1:nlocal, 1:dim), &
+!!$            jlev, nlocal, meth_forward, 10, dim, 1, dim )
+!!$       !--- div(grad)
+!!$       idim = 1
+!!$       Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( idim ,1:Nwlt_lev(jlev,0),idim)
+!!$       DO idim = 2,dim
+!!$          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
+!!$               d2u(idim ,1:Nwlt_lev(jlev,0),idim)
+!!$       END DO
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions 
+!!$                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
+!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions 
+!!$                END IF
+!!$
+!!$
+!!$!                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+!!$!                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$!                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-!                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION Laplace
-
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_backward, meth_forward, -11)
-
-    !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       !--- div(grad)
-       !PRINT *,'CAlling c_diff_diag from Laplace_diag() '
-       !PRINT *,'--- jlev, nlocal, meth_backward, meth_forward', jlev, nlocal, meth_backward, meth_forward
-
-       idim = 1
-       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),idim)
-       DO idim = 2,dim
-          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + &
-               d2u(1:Nwlt_lev(jlev,0),idim)
-       END DO
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions 
-                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions 
-                END IF
-
-!                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-!                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-
-   END FUNCTION Laplace_diag
-
-  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
-
-    INTEGER :: i, ii, ie, meth, idim
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-
-    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-
-                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
-                   Laplace_rhs(iloc(1:nloc), 1) = 0.0_pr  !Dirichlet conditions 
-                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
-                   Laplace_rhs(iloc(1:nloc), 1) = 0.0_pr    !Newman conditions 
-                END IF
-
-!             IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
-!             ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
-!                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-!             END IF
-          END IF
-       END IF
-    END DO
-    
-  END FUNCTION Laplace_rhs
+!!$!                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+!!$!                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$  END FUNCTION Laplace
+!!$
+!!$  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$
+!!$    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_backward, meth_forward, -11)
+!!$
+!!$    !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
+!!$
+!!$    DO ie = 1, ne_local
+!!$       shift=(ie-1)*nlocal
+!!$       !--- div(grad)
+!!$       !PRINT *,'CAlling c_diff_diag from Laplace_diag() '
+!!$       !PRINT *,'--- jlev, nlocal, meth_backward, meth_forward', jlev, nlocal, meth_backward, meth_forward
+!!$
+!!$       idim = 1
+!!$       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),idim)
+!!$       DO idim = 2,dim
+!!$          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + &
+!!$               d2u(1:Nwlt_lev(jlev,0),idim)
+!!$       END DO
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions 
+!!$                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions !!$                END IF
+!!$
+!!$!                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+!!$!                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+ !                  Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+!!$!                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$
+!!$   END FUNCTION Laplace_diag
+!!$
+!!$  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: nlocal, ne_local, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+!!$    REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
+!!$
+!!$    INTEGER :: i, ii, ie, meth, idim
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
+!!$    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
+!!$    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$
+!!$    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
+!!$
+!!$    !--Boundary points
+!!$    i_p_face(0) = 1
+!!$    DO i=1,dim
+!!$       i_p_face(i) = i_p_face(i-1)*3
+!!$    END DO
+!!$    DO face_type = 0, 3**dim - 1
+!!$       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!!$          IF(nloc > 0 ) THEN 
+!!$
+!!$                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
+!!$                   Laplace_rhs(iloc(1:nloc), 1) = 0.0_pr  !Dirichlet conditions 
+!!$                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
+!!$                   Laplace_rhs(iloc(1:nloc), 1) = 0.0_pr    !Newman conditions 
+!!$                END IF
+!!$
+!!$!             IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+!!$!                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
+!!$!             ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+ !               Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
+!!$!                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
+!!$!             END IF
+!!$          END IF
+!!$       END IF
+!!$    END DO
+!!$    
+!!$  END FUNCTION Laplace_rhs
 
 
   FUNCTION user_rhs (u_integrated,p)
@@ -817,101 +787,81 @@ CONTAINS
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim+2)     :: V   
      
-   !Calculate du/dx for w initial condition
-!   CALL c_diff_fast(u_integrated(:,2), du(1,:,:), d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
+    V(:,dim+1) = (u_integrated(:, n_var_eta) - x(:, dim))/Fr**2    ! p
+    V(:,dim+2) =  w_correction(1:ng)   ! w_c
+    V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
+    V(:,dim) = u_integrated(:, 1)   ! eta
 
-   !Initial guess for w and p before integration        
-!   V(:,ie_pressure) = (u_integrated(:, 1) - x(:, dim))/Fr**2    !p(:)
-!   V(:,ie_W) =  u_integrated(:, n_var_U(dim));     !-du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
+    CALL c_diff_fast(V(:,1:dim+1), du(1:(dim+1), :, :), d2u(1:(dim+1), :, :), j_lev, ng, HIGH_ORDER, 11, dim+1, 1, dim+1) !derivatives are calculated for u, v, eta, and p
 
-   !Solves dp/dz=-1/fr^2 and dw/dz=-du/dx
-!   CALL vert_integ (u_integrated(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER) 
- ! PRINT *, 'rhs beg'
-!PRINT *, 'rhs beg', MINVAL(u), MAXVAL(u), MINVAL(user_rhs), MAXVAL(user_rhs)
-!PAUSE
-
-
-   V(:,2*dim-1) = (u_integrated(:, n_var_eta) - x(:, dim))/Fr**2    ! p
-   V(:,2*dim) =  w_correction(1:ng)   !u_integrated(:, n_var_U(dim))     ! w  !I Think I need to use w_correction!!!
-   V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
-   V(:,dim) = u_integrated(:, 1)   ! eta
-
-   CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, HIGH_ORDER, 11, dim+1, 1, dim+1) !derivatives are calculated for u, v, eta*u, eta*v, and p
-
-   V(:,1:dim-1) = V(:,1:dim-1) ! u and v
-   V(:,dim) = V(:,2*dim)     ! w
+    V(:,dim) = V(:,dim+2)     ! w
  
-   !--Form right hand side of equations
+    !--Form right hand side of equations
 
-   user_rhs = 0.0_pr
+    user_rhs = 0.0_pr
 
-   !eta evolution equation 
+    !eta evolution equation 
 
-   DO ie = 1,(dim-1)
-      user_rhs(1:ng) = user_rhs(1:ng) - V(:, ie)*du(dim, :, ie)    !  - ui . d(eta)/dxi 
-   END DO
+    DO ie = 1,(dim-1)
+       user_rhs(1:ng) = user_rhs(1:ng) - V(:, ie)*du(dim, :, ie)    !  - ui . d(eta)/dxi 
+    END DO
     
-   user_rhs(1:ng) = user_rhs(1:ng) + V(:, dim) ! + w      
+    user_rhs(1:ng) = user_rhs(1:ng) + V(:, dim) ! + w      
   
    !xi-momentum equations
 
-   DO ie = 1, (dim-1)
-      shift=(ie)*ng
-      user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(2*dim-1, :, ie)       !  - dp/dxj  
-      DO ie1 = 1,dim  
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie,:,ie1)     !  - ui*duj/dxi  
+    DO ie = 1, (dim-1)
+       shift=(ie)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(dim+1, :, ie)       !  - dp/dxj  
+       DO ie1 = 1,dim  
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie,:,ie1)     !  - ui*duj/dxi  
 
-         IF (ie1 .lt. dim) THEN
-           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*d2u(ie, :,ie1)   ! + (1/Re)*d2uj/dxi2 (only in x and y)
-         ELSE
-           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj/dz2
-         ENDIF
+          IF (ie1 .lt. dim) THEN
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*d2u(ie, :,ie1)   ! + (1/Re)*d2uj/dxi2 (only in x and y)
+          ELSE
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj/dz2
+          ENDIF
          
-      END DO
-
-      IF (imask_obstacle) THEN
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie))*penal/eta_pen  &
+       END DO
+       !Brinkman-Bottom Bathymetry
+       IF (imask_obstacle) THEN
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie))*penal/eta_pen  &
 !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+                                                                                 + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+          DO ie1 = 1,(dim-1)
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+          END DO
+       ENDIF
+       !Brinkman-Continental boundaries
+       IF(continent_active) THEN
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie)*chi_continent/eta_pen     !  - chi*u/eta_pen
+       END IF
+       !Coriolis
+       IF (dim==3) THEN
+          IF (ie==1) THEN
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  +fv
+          ELSEIF (ie==2) THEN
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  -fu
+          ENDIF
+       ENDIF
 
-                                                                                + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-         DO ie1 = 1,(dim-1)
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
-         END DO
-      ENDIF
+    END DO
 
-      IF(continent_active) THEN
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie)*chi_continent/eta_pen     !  - chi*u/eta_pen
-      END IF
-      
-      IF (dim==3) THEN
-         IF (ie==1) THEN
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (1/Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  
-         ELSEIF (ie==2) THEN
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (1/Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  
-         ENDIF
-      ENDIF
-
-   END DO
-
-   !FORCING   
-!    IF (dim==2) THEN
-    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(period_wind*PI*x(:, 1))*EXP(-x(:, dim)**2/delta_wind)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum 
-!    ELSEIF dim==3 THEN
-!    DO ie=1:(dim-1)
-!    shift=(ie)*ng
-!    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + amp_wind*COS(2.0_pr*PI*x(:, 1))*EXP(-x(:, dim)**2/delta_wind)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
-!    ENDDO
-!    ENDIF
+    !Wind   
+    IF (dim==2) THEN
+       user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/delta_wind)**2)   ! 
+    ELSEIF (dim==3) THEN
+       DO ie=1,(dim-1)
+          shift=(ie)*ng
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + amp_wind*COS(PI*x(:, 2))*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/delta_wind)**2)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
+       ENDDO
+    ENDIF
 
    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
-!PRINT *, 'rhs end', MINVAL(u), MAXVAL(u), MINVAL(user_rhs), MAXVAL(user_rhs)
-!PAUSE
   END FUNCTION user_rhs
 
 
-  ! find Jacobian of Right Hand Side of the problem
-  ! u_prev == u_prev_timestep_loc
 
   FUNCTION user_Drhs (u, u_prev, meth)
     USE penalization
@@ -926,33 +876,13 @@ CONTAINS
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du_prev
     REAL (pr), DIMENSION (ng,dim+1)     :: V_prev
     REAL (pr), DIMENSION (ng,dim+2)     :: V
-!PRINT *, 'Drhs beg', MINVAL(u), MAXVAL(u), MINVAL(user_Drhs), MAXVAL(user_Drhs)
-!PAUSE
 
-    !  du/dx is calculated for initial guess for w before vertical integration
-!    CALL c_diff_fast(u_prev(:,2), du_prev(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
-
-    ! Get all _prev variables  
-!    V_prev(:,ie_pressure) = (u_prev(:, n_var_eta) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
-!    V_prev(:,ie_W) = 0.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
-
-!    CALL vert_integ (u_prev(:, 2:dim), V_prev(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)
-!PRINT *, 'ksjdfasdf', MAXVAL(ABS(V_prev(:, ie_W))), MINVAL(ABS(V_prev(:, ie_W)))
-!PAUSE
     V_prev(:,1:dim-1) = u_prev(:,2:dim)            ! u and v 
     V_prev(:,dim) = w_correction(1:ng)     ! w
     V_prev(:, dim+1) = u_prev(:,1)                ! eta
     
     CALL c_diff_fast(V_prev(:,1:dim+1), du_prev, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)  !du_prev/dx1 and dv_prev/dxi calculated
     
-    !Calculate du/dx for initial guess of w before vertical integration
-!    CALL c_diff_fast(u(:,2), du(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
-
-    ! Get all perturbation (') variables
-!    V(:,ie_pressure) = u(:, 1)/Fr**2   ! 0.0_pr    !u(:, 1)/Fr**2.0_pr
-!    V(:,ie_W)  = 0.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
-
-!    CALL vert_integ (u(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)    !last parameter is zero to make homogeneous for p eq.
     V(:,dim+1) = u(:, n_var_eta)/Fr**2       ! p'
     V(:,dim+2) = 0.0_pr        ! w' = 0 for corrected w
     V(:,1:dim-1) = u(:,2:dim) ! u' and v'
@@ -960,7 +890,7 @@ CONTAINS
     
 
     CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) !derivatives are calculated for perturbation terms
-    V(:,dim) = V(:,2*dim)     ! move w
+    V(:,dim) = V(:,dim+2)     ! move w
 
     !--Form D-right hand side of HPE
     
@@ -969,16 +899,16 @@ CONTAINS
     ! eta evolution equation
 
     DO ie = 1,(dim-1)
-       user_Drhs(1:ng) = - V_prev(:, ie)*du(dim, :, ie) - V(:, ie)*du_prev(dim+1, :, ie)      ! - ubi deta'/dxi + u'i detab/dxi
+       user_Drhs(1:ng) = user_Drhs(1:ng) - V_prev(:, ie)*du(dim, :, ie) - V(:, ie)*du_prev(dim+1, :, ie)      ! - ubi deta'/dxi + u'i detab/dxi
     END DO
 
     user_Drhs(1:ng) = user_Drhs(1:ng) + V(:,dim)  ! + w'
 
-    ! xi momentum equations
+    ! U and V momentum equations
 
     DO ie = 1, (dim-1)
        shift=(ie)*ng
-       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(2*dim-1,:,ie)    ! - dp/dxi  
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(dim+1,:,ie)    ! - dp/dxi  
        DO ie1 = 1,dim  
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie1)*du_prev(ie,:,ie1) & ! - uj' dui_prev/dxj
                                                                     - V_prev(:,ie1)*du(ie,:,ie1)   ! - uj_prev dui'/dxj
@@ -988,6 +918,7 @@ CONTAINS
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj'/dz2
           END IF
       END DO
+      !Brinkman-Bottom Bathymetry
       IF (imask_obstacle) THEN
          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie) )*penal/eta_pen &
   !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
@@ -996,24 +927,23 @@ CONTAINS
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
-
+      !Brinkman-Continental Boundaries
       IF(continent_active) THEN
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie)*chi_continent/eta_pen     !  - chi*u/eta_pen
       END IF
-
+      !Coriolis
       IF (dim==3) THEN
          IF (ie==1) THEN
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (1/Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  +fv
          ELSEIF (ie==2) THEN
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (1/Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  -fu
          ENDIF
       ENDIF
 
    END DO
 
    IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
-!PRINT *, 'Drhs end', MINVAL(u), MAXVAL(u), MAXVAL(u), MINVAL(user_Drhs), MAXVAL(user_Drhs)
-!PAUSE
+
  END FUNCTION user_Drhs
 
 
@@ -1032,15 +962,6 @@ CONTAINS
     REAL (pr), DIMENSION (dim-1,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     REAL (pr), DIMENSION (ng,dim)     :: V_prev
 
-!PRINT *, 'Drhs_diag beg', MINVAL(u), MAXVAL(u), MAXVAL(u), MINVAL(user_Drhs_diag), MAXVAL(user_Drhs_diag)
-!PAUSE
-    !Calculate du/dx to use in initial guess for w in vertical integration
- !   CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep(1,:,:), du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
-
-!    V_prev(:,ie_pressure) = (u_prev_timestep(1:ng) - x(:, dim))/Fr**2    !0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
-!    V_prev(:,ie_W) = 0.0_pr    !-du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
-
-!    CALL vert_integ (u_prev_timestep(1+ng:ne*ng), V_prev(:, ie_W), ng, dim-1, 1, HIGH_ORDER)
 
     V_prev(:,dim) = w_correction(1:ng)    ! w
 
@@ -1070,35 +991,31 @@ CONTAINS
     DO ie = 1,(dim-1)
        shift=(ie)*ng
        DO ie1 = 1, dim
-         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie1)*du(:,ie1)         ! - ui_prev*w_xi
-         IF (ie1 .lt. dim) THEN
-           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*d2u(:,ie1)   ! + (1/Re)*dw_xi^2 (only in x and y)
-         ELSE
-           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(:, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*w_z^2
-         END IF
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie1)*du(:,ie1)         ! - ui_prev*w_xi
+          IF (ie1 .lt. dim) THEN
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*d2u(:,ie1)   ! + (1/Re)*dw_xi^2 (only in x and y)
+          ELSE
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(:, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*w_z^2
+          END IF
        END DO
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi 
-
-      IF (imask_obstacle) THEN
-         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*1.0_pr)*penal/eta_pen &
- !                                                                                           +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                              + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
-         DO ie1 = 1,(dim-1)
-            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
-         END DO
-      ENDIF
-
-      IF(continent_active) THEN
-            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_continent/eta_pen     !  - chi*u/eta_pen
-      END IF
-
-
+       !Brinkman-Bottom Bathymetry
+       IF (imask_obstacle) THEN
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*1.0_pr)*penal/eta_pen &
+ !                                                                                          +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+                                                                                             + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+          DO ie1 = 1,(dim-1)
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+          END DO
+       ENDIF
+       !Brinkman-Continental Boundaries
+       IF(continent_active) THEN
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_continent/eta_pen     !  - chi*u/eta_pen
+       END IF
     END DO
 
     IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
-!PRINT *, 'Drhs_diag end', MINVAL(u), MAXVAL(u), MINVAL(user_Drhs_diag), MAXVAL(user_Drhs_diag)
-!PAUSE
   END FUNCTION user_Drhs_diag
 
   FUNCTION user_chi (nlocal, t_local)
@@ -1205,9 +1122,7 @@ lift = 0.0_pr
     LOGICAL, SAVE :: init_status = .FALSE.
     REAL (pr), DIMENSION (1, ng,dim) :: du, d2u
 
-    PRINT *, 'user_additional_vars is running'
-    
- 
+     
    
     IF(NOT(init_status)) THEN
        init_status=.TRUE.
@@ -1216,8 +1131,8 @@ lift = 0.0_pr
 !       u(:, n_var_U(dim)) =  (0.001_pr*wavenumber**2/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)
 
 !  Initialize variables with zero solutions
-       u(:,n_var_pressure) = 1.0e-10_pr !u(:, n_var_eta)/Fr**2
-       u(:,n_var_U(dim)) =  1.0e-10_pr    !u(:, n_var_U(1))    !0.0_pr
+       u(:,n_var_pressure) = 0.0e-10_pr !u(:, n_var_eta)/Fr**2
+       u(:,n_var_U(dim)) =  0.0_pr
     END IF
 
 ! Allocate additional variables
@@ -1280,7 +1195,7 @@ lift = 0.0_pr
     !
     IF( .NOT. use_default ) THEN
 
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -1317,17 +1232,17 @@ lift = 0.0_pr
                 mean(ie)= mean(ie) / sumdA_global
              ELSE
                 IF (par_rank.EQ.0) THEN
-                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                   PRINT *, 'Exiting ...'
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
                 END IF
                 CALL parallel_finalize; STOP
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)             
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)             
              END IF
           END IF
        END DO
@@ -1353,17 +1268,17 @@ lift = 0.0_pr
                 
              ELSE
                 IF (par_rank.EQ.0) THEN
-                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                   PRINT *, 'Exiting ...'
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
                 END IF
                 CALL parallel_finalize; STOP
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)             
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)             
              END IF
           END IF
        END DO
@@ -1400,10 +1315,10 @@ lift = 0.0_pr
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+             !     ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
        
@@ -1426,7 +1341,8 @@ lift = 0.0_pr
     REAL (pr)                  :: floor
     REAL (pr), DIMENSION (dim) :: cfl, cfl_grav
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    
+    INTEGER :: mynwlt_global
+
     use_default = .FALSE.
     
     floor = 1e-12_pr
@@ -1440,6 +1356,16 @@ lift = 0.0_pr
        cfl_out = MAX (cfl_out, MAXVAL(cfl), MAXVAL(cfl_grav))
     END DO
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
+
+    mynwlt_global = nwlt
+    CALL parallel_global_sum (INTEGER=mynwlt_global)
+    IF (par_rank.EQ.0) PRINT *, 'CFL    = ', cfl_out
+    IF (par_rank.EQ.0) PRINT *, 'it     = ', it,             '  t       = ', t
+    IF (par_rank.EQ.0) PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+    IF (par_rank.EQ.0) PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+    IF (par_rank.EQ.0) PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+    IF (par_rank.EQ.0) PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+    
     
   END SUBROUTINE user_cal_cfl
   
@@ -1468,168 +1394,388 @@ lift = 0.0_pr
   END FUNCTION user_sound_speed
 
 
-
+!!$
 !!!!!!!!!!!!!!!!!!!
-  SUBROUTINE vert_integ (u_local, u_vert, nlocal, ne_local, ne_vert, meth_order)
-    !--Makes u divergence free
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
-    REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
-    REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
-    REAL (pr), DIMENSION(ne_vert) :: scl_u_local
-    INTEGER, DIMENSION(ne_vert) :: clip
+!!$  SUBROUTINE vert_integ (u_local, u_vert, nlocal, ne_local, ne_vert, meth_order)
+!!$    !--Makes u divergence free
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+!!$    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
+!!$    REAL (pr), DIMENSION(ne_vert) :: scl_u_local
+!!$    INTEGER, DIMENSION(ne_vert) :: clip
+!!$
+!!$    f_local = rhs_vert_integ (u_local, nlocal, dim, ne_vert, meth_order)
+!!$
+!!$    clip = 0
+!!$    scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
+!!$
+!!$    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling 
+!!$
+!!$  END SUBROUTINE vert_integ
+!!$
+!!$  FUNCTION L_vert_integ (jlev, u_local, nlocal, ne_vert, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert), INTENT (INOUT) :: u_local
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc, ne_one
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_vert) :: meth_u
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == 1)        meth_u(ie) = meth_backward
+!!$    END DO
+!!$    ne_one = 1
+!!$
+!!$
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$       !--Internal points
+!!$       CALL c_diff_fast (u_local(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_u(ie), 10, ne_one, 1, ne_one)
+!!$       L_vert_integ(shift+1:shift+nlocal) = du( :, dim)
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
+!!$                   L_vert_integ(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$  END FUNCTION L_vert_integ
+!!$
+!!$  FUNCTION L_vert_integ_diag (jlev, nlocal, ne_vert, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_diag
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_vert) :: meth_u
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == 1) meth_u(ie) = meth_backward
+!!$    END DO
+!!$
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$       !--Internal points
+!!$       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_u(ie), meth_u(ie), 10)
+!!$       L_vert_integ_diag(shift+1:shift+nlocal) = du(:, dim)
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
+!!$                   L_vert_integ_diag(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$    
+!!$    IF(MINVAL(ABS(L_vert_integ_diag)) < 1.e-12_pr) THEN
+!!$	   PRINT *, 'RANGE of L_vert_integ_daig=',  MINVAL(ABS(L_vert_integ_diag)),  MAXVAL(ABS(L_vert_integ_diag))
+!!$       PAUSE
+!!$    END IF
+!!$
+!!$  END FUNCTION L_vert_integ_diag
+!!$
+!!$
+!!$  FUNCTION rhs_vert_integ (u_local, nlocal, ne_local, ne_vert, meth_order)
+!!$    USE penalization
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+!!$    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ
+!!$    REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    INTEGER :: face_type, nloc, ne_h
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_local) :: meth_u
+!!$
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == 1) meth_u(ie) = meth_backward
+!!$    END DO
+!!$
+!!$    CALL c_diff_fast (u_local(:,1:dim-1), du, d2u, j_lev, nlocal, meth_central, 10, dim-1, 1, dim-1)
+!!$
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$	   !--Internal points
+!!$       IF(ie == 1) THEN
+!!$          rhs_vert_integ(:,ie) = 0.0_pr
+!!$          DO i = 1, (dim-1)
+!!$             IF (imask_obstacle) THEN
+!!$                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)*(1.0_pr - penal)
+!!$             ELSE
+!!$                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
+!!$             ENDIF
+!!$          END DO
+!!$          !rhs_vert_integ(:, ie) = 1.0_pr
+!!$       END IF
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face)
+!!$                   rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$
+!!$  END FUNCTION rhs_vert_integ
+!!$
+!!$!************** Added to solve deta/dz=0 ***********************
+!!$
+!!$  SUBROUTINE vert_integ_eta (u_vert, nlocal, ne_local, ne_vert, meth_order)
+!!$    !--Makes u divergence free
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
+!!$    REAL (pr), DIMENSION(ne_vert) :: scl_u_local
+!!$    INTEGER, DIMENSION(ne_vert) :: clip
+!!$    
+!!$    f_local = rhs_vert_integ_eta (u_vert, nlocal, dim, ne_vert, meth_order)
+!!$    clip = 0
+!!$    scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
+!!$
+!!$    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ_eta, L_vert_integ_diag_eta, SCL=scl_u_local(1)) !new with scaling 
+!!$!   CALL gmres (j_lev, 100, nlocal, ne_local, HIGH_ORDER, clip, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag)
+!!$!	CALL BiCGSTAB (j_lev, nlocal, ne_local, 100, HIGH_ORDER, clip, tol_gmres, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1))
+!!$
+!!$ 
+!!$  END SUBROUTINE vert_integ_eta
+!!$
+!!$  FUNCTION L_vert_integ_eta (jlev, u_local, nlocal, ne_vert, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert), INTENT (INOUT) :: u_local
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_eta
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc, ne_one
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_vert) :: meth_u
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == n_var_eta) meth_u(ie) = meth_forward
+!!$!       IF(ie == ie_W)        meth_u(ie) = meth_backward
+!!$    END DO
+!!$    ne_one = 1
+!!$
+!!$
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$       !--Internal points
+!!$       CALL c_diff_fast (u_local(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_u(ie), 10, ne_one, 1, ne_one)
+!!$       L_vert_integ_eta(shift+1:shift+nlocal) = du( :, dim)
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
+!!$                   L_vert_integ_eta(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$  END FUNCTION L_vert_integ_eta
+!!$
+!!$  FUNCTION L_vert_integ_diag_eta (jlev, nlocal, ne_vert, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
+!!$    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_diag_eta
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_vert) :: meth_u
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == n_var_eta) meth_u(ie) = meth_forward
+!!$!       IF(ie == ie_W) meth_u(ie) = meth_backward
+!!$    END DO
+!!$
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$       !--Internal points
+!!$       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_u(ie), meth_u(ie), 10)
+!!$       L_vert_integ_diag_eta(shift+1:shift+nlocal) = du(:, dim)
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == 1 .AND. ie ==n_var_eta ) THEN                      ! top boundary (entire face) 
+!!$                   L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr           ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$    
+!!$    IF(MINVAL(ABS(L_vert_integ_diag_eta)) < 1.e-12_pr) THEN
+!!$	   PRINT *, 'RANGE of L_vert_integ_daig_eta=',  MINVAL(ABS(L_vert_integ_diag_eta)),  MAXVAL(ABS(L_vert_integ_diag_eta))
+!!$       PAUSE
+!!$    END IF
+!!$
+!!$  END FUNCTION L_vert_integ_diag_eta
+!!$
+!!$
+!!$  FUNCTION rhs_vert_integ_eta (u_local, nlocal, ne_local, ne_vert, meth_order)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+!!$    REAL (pr), DIMENSION (nlocal,n_var_eta), INTENT(IN) :: u_local
+!!$    REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ_eta
+!!$    REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
+!!$
+!!$    INTEGER :: i, ii, ie, idim, shift
+!!$    INTEGER :: meth_central, meth_backward, meth_forward 
+!!$    INTEGER :: face_type, nloc, ne_h
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    INTEGER, DIMENSION(ne_local) :: meth_u
+!!$
+!!$
+!!$    meth_central  = meth_order + BIASING_NONE
+!!$    meth_backward = meth_order + BIASING_BACKWARD
+!!$    meth_forward  = meth_order + BIASING_FORWARD
+!!$    DO ie =1, ne_vert
+!!$       IF(ie == n_var_eta) meth_u(ie) = meth_forward
+!!$    END DO
+!!$
+!!$
+!!$       
+!!$    DO ie = 1, ne_vert
+!!$       shift=(ie-1)*nlocal
+!!$	   !--Internal points
+!!$       IF(ie == n_var_eta) rhs_vert_integ_eta(:,ie) = 0.0_pr
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! ANY dimension
+!!$                IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
+!!$                   rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),ie) ! Dirichlet conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$
+!!$  END FUNCTION rhs_vert_integ_eta
 
-    f_local = rhs_vert_integ (u_local, nlocal, dim, ne_vert, meth_order)
-
-    clip = 0
-    scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
-
-    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling 
-
-  END SUBROUTINE vert_integ
-
-  FUNCTION L_vert_integ (jlev, u_local, nlocal, ne_vert, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_vert), INTENT (INOUT) :: u_local
-    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
-    INTEGER :: face_type, nloc, ne_one
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_vert) :: meth_u
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == 1)        meth_u(ie) = meth_backward
-    END DO
-    ne_one = 1
-
-
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-       !--Internal points
-       CALL c_diff_fast (u_local(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_u(ie), 10, ne_one, 1, ne_one)
-       L_vert_integ(shift+1:shift+nlocal) = du( :, dim)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
-                   L_vert_integ(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION L_vert_integ
-
-  FUNCTION L_vert_integ_diag (jlev, nlocal, ne_vert, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_diag
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_vert) :: meth_u
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == 1) meth_u(ie) = meth_backward
-    END DO
-
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-       !--Internal points
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_u(ie), meth_u(ie), 10)
-       L_vert_integ_diag(shift+1:shift+nlocal) = du(:, dim)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
-                   L_vert_integ_diag(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-    
-    IF(MINVAL(ABS(L_vert_integ_diag)) < 1.e-12_pr) THEN
-	   PRINT *, 'RANGE of L_vert_integ_daig=',  MINVAL(ABS(L_vert_integ_diag)),  MAXVAL(ABS(L_vert_integ_diag))
-       PAUSE
-    END IF
-
-  END FUNCTION L_vert_integ_diag
-
-
-  FUNCTION rhs_vert_integ (u_local, nlocal, ne_local, ne_vert, meth_order)
+  SUBROUTINE vert_integ_eta (u_eta)
     USE penalization
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
-    REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ
-    REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    INTEGER :: face_type, nloc, ne_h
+    REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_eta
+    INTEGER :: i
+    REAL (pr) :: t_ex, t_stop, delta_t_ex, delta_z, LHSerr
+    REAL (pr), DIMENSION (1, nwlt, dim) :: du, d2u
+    INTEGER :: face_type, nloc, meth_local
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_local) :: meth_u
+    INTEGER :: meth_central, meth_backward, meth_forward 
+    meth_local=1
+    meth_central  = meth_local + BIASING_NONE
+    meth_backward = meth_local + BIASING_BACKWARD
+    meth_forward  = meth_local + BIASING_FORWARD
 
+    t_ex = 0.0_pr
+    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
+    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
+    delta_t_ex = c_z*delta_z
+    LHSerr = 1.0_pr
 
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == 1) meth_u(ie) = meth_backward
-    END DO
-
-    CALL c_diff_fast (u_local(:,1:dim-1), du, d2u, j_lev, nlocal, meth_central, 10, dim-1, 1, dim-1)
-
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-	   !--Internal points
-       IF(ie == 1) THEN
-          rhs_vert_integ(:,ie) = 0.0_pr
-          DO i = 1, (dim-1)
-             IF (imask_obstacle) THEN
-                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)*(1.0_pr - penal)
-             ELSE
-                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
-             ENDIF
-          END DO
-          !rhs_vert_integ(:, ie) = 1.0_pr
-       END IF
-       !--Boundary points
+    !Integrate deta/dz=0
+    DO WHILE (LHSerr.GT.tol_ex)    
+!    DO WHILE ((t_ex < t_stop) .AND. (LHSerr.GT.tol_ex))    
+       CALL c_diff_fast (u_eta, du, d2u, j_lev, nwlt, meth_forward, 10, 1, 1, 1)
+           
+       !--Go through all Boundary points that are specified
        i_p_face(0) = 1
        DO i=1,dim
           i_p_face(i) = i_p_face(i-1)*3
@@ -1638,217 +1784,123 @@ lift = 0.0_pr
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face)
-                   rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions
+             IF(nloc > 0 ) THEN 
+                IF( face(dim) == 1 ) THEN  ! Zmax face (entire face) 
+                   du(1,iloc(1:nloc), dim) = 0.0_pr
                 END IF
              END IF
           END IF
        END DO
+
+       u_eta=(delta_t_ex)*du(1, :, dim) + u_eta
+       t_ex = t_ex + delta_t_ex
+       LHSerr = MAXVAL(ABS(du(1, :, dim)))
+       !PRINT *, 'max of LHS_eta', LHSerr
     END DO
-
-  END FUNCTION rhs_vert_integ
-
-!************** Added to solve deta/dz=0 ***********************
-
-  SUBROUTINE vert_integ_eta (u_vert, nlocal, ne_local, ne_vert, meth_order)
-    !--Makes u divergence free
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
-    REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
-    REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
-    REAL (pr), DIMENSION(ne_vert) :: scl_u_local
-    INTEGER, DIMENSION(ne_vert) :: clip
-    
-    f_local = rhs_vert_integ_eta (u_vert, nlocal, dim, ne_vert, meth_order)
-    clip = 0
-    scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
-
-    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ_eta, L_vert_integ_diag_eta, SCL=scl_u_local(1)) !new with scaling 
-!   CALL gmres (j_lev, 100, nlocal, ne_local, HIGH_ORDER, clip, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag)
-!	CALL BiCGSTAB (j_lev, nlocal, ne_local, 100, HIGH_ORDER, clip, tol_gmres, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1))
-
  
   END SUBROUTINE vert_integ_eta
 
-  FUNCTION L_vert_integ_eta (jlev, u_local, nlocal, ne_vert, meth_order)
+ SUBROUTINE vert_integ_w (u_local, u_w)
+    USE penalization
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_vert), INTENT (INOUT) :: u_local
-    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_eta
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
-    INTEGER :: face_type, nloc, ne_one
+    REAL (pr), DIMENSION (nwlt, (dim-1)), INTENT(IN) :: u_local
+    REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_w
+    INTEGER :: i
+    REAL (pr) :: t_ex, t_stop, delta_t_ex, delta_z, LHSerr
+    REAL (pr), DIMENSION (dim, nwlt, dim) :: du, d2u
+    INTEGER :: face_type, nloc, meth_local
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_vert) :: meth_u
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == n_var_eta) meth_u(ie) = meth_forward
-!       IF(ie == ie_W)        meth_u(ie) = meth_backward
-    END DO
-    ne_one = 1
-
-
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-       !--Internal points
-       CALL c_diff_fast (u_local(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_u(ie), 10, ne_one, 1, ne_one)
-       L_vert_integ_eta(shift+1:shift+nlocal) = du( :, dim)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
-                   L_vert_integ_eta(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION L_vert_integ_eta
-
-  FUNCTION L_vert_integ_diag_eta (jlev, nlocal, ne_vert, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_vert, meth_order
-    REAL (pr), DIMENSION (nlocal*ne_vert) :: L_vert_integ_diag_eta
-
-    INTEGER :: i, ii, ie, idim, shift
     INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal, dim) :: du, d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_vert) :: meth_u
+    meth_local=1
+    meth_central  = meth_local + BIASING_NONE
+    meth_backward = meth_local + BIASING_BACKWARD
+    meth_forward  = meth_local + BIASING_FORWARD
 
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == n_var_eta) meth_u(ie) = meth_forward
-!       IF(ie == ie_W) meth_u(ie) = meth_backward
+    t_ex = 0.0_pr
+    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
+    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
+    delta_t_ex = c_z*delta_z
+    LHSerr = 1.0_pr
+
+    !--Set w=0 on the boundary
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
     END DO
-
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-       !--Internal points
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_u(ie), meth_u(ie), 10)
-       L_vert_integ_diag_eta(shift+1:shift+nlocal) = du(:, dim)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie ==n_var_eta ) THEN                      ! top boundary (entire face) 
-                   L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr           ! Dirichlet conditions
-                END IF
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(dim) == -1 ) THEN  ! Zmin face (entire face) 
+                u_w(iloc(1:nloc)) = 0.0_pr
              END IF
           END IF
-       END DO
+       END IF
     END DO
     
-    IF(MINVAL(ABS(L_vert_integ_diag_eta)) < 1.e-12_pr) THEN
-	   PRINT *, 'RANGE of L_vert_integ_daig_eta=',  MINVAL(ABS(L_vert_integ_diag_eta)),  MAXVAL(ABS(L_vert_integ_diag_eta))
-       PAUSE
-    END IF
+    !Calculate du/dx and dv/dy outside of loop because they don't change
+    CALL c_diff_fast (u_local, du(1:(dim-1),:,:), d2u(1:(dim-1),:,:), j_lev, nwlt, meth_central, 10, (dim-1), 1, (dim-1))
 
-  END FUNCTION L_vert_integ_diag_eta
-
-
-  FUNCTION rhs_vert_integ_eta (u_local, nlocal, ne_local, ne_vert, meth_order)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
-    REAL (pr), DIMENSION (nlocal,n_var_eta), INTENT(IN) :: u_local
-    REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ_eta
-    REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
-
-    INTEGER :: i, ii, ie, idim, shift
-    INTEGER :: meth_central, meth_backward, meth_forward 
-    INTEGER :: face_type, nloc, ne_h
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER, DIMENSION(ne_local) :: meth_u
-
-
-    meth_central  = meth_order + BIASING_NONE
-    meth_backward = meth_order + BIASING_BACKWARD
-    meth_forward  = meth_order + BIASING_FORWARD
-    DO ie =1, ne_vert
-       IF(ie == n_var_eta) meth_u(ie) = meth_forward
-    END DO
-
-
+    !Start integration
+ !   DO WHILE ((t_ex < t_stop) .AND. (LHSerr.GT.tol_ex))       
+    DO WHILE (LHSerr.GT.tol_ex)       
+       CALL c_diff_fast (u_w, du(dim, :, :), d2u(1,:,:), j_lev, nwlt, meth_backward, 10, 1, 1, 1)
        
-    DO ie = 1, ne_vert
-       shift=(ie-1)*nlocal
-	   !--Internal points
-       IF(ie == n_var_eta) rhs_vert_integ_eta(:,ie) = 0.0_pr
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
-                   rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),ie) ! Dirichlet conditions
-                END IF
+       DO i=1, (dim-1)
+          IF (imask_obstacle) THEN
+             du(dim,:, dim) = (du(dim, :, dim) + du(i, :, i))*(1.0_pr - penal)
+          ELSE
+             du(dim,:, dim) = du(dim, :, dim) + du(i, :, i)
+          ENDIF
+      END DO
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(dim) == -1 ) THEN  ! Zmin face (entire face) 
+                du(dim,iloc(1:nloc), dim) = 0.0_pr
              END IF
           END IF
-       END DO
+       END IF
     END DO
 
-  END FUNCTION rhs_vert_integ_eta
-!***************************************************************
+    u_w(:)=-(delta_t_ex)*du(dim, :, dim) + u_w(:)   !choose negative since doing backward biasing
+    t_ex = t_ex + delta_t_ex
+    LHSerr = MAXVAL(ABS(du(dim, :, dim)))
+    !PRINT *, 'max of LHS_w', LHSerr
+ END DO
+ 
+  END SUBROUTINE vert_integ_w
+!!$!***************************************************************
 
 
 
 
  SUBROUTINE  user_pre_process
+  USE penalization
   IMPLICIT NONE
-    INTEGER :: i
-    !Solve dw/dz=-du/dx   
-!  PRINT *, 'pre integ. start'
-!  PAUSE
-  !u(:, n_var_U(dim)) = 0.0_pr
 
-    CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER) 
-!    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
-!  PRINT *, 'pre integ. end'
-!  PAUSE
-    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, 1, HIGH_ORDER)
-! PRINT *, 'check here'
-!PAUSE   
-    IF(ALLOCATED(w_correction)) DEALLOCATE(w_correction)
-    ALLOCATE(w_correction(nwlt))
-       w_correction(1:nwlt) = u(:, n_var_U(dim))
+  CALL vert_integ_w (u(:, 2:dim), u(:, n_var_U(dim)))
+  CALL vert_integ_eta (u(:, n_var_eta))
 
-    IF(continent_active) THEN
-       IF(ALLOCATED(chi_continent)) DEALLOCATE(chi_continent)
-       ALLOCATE(chi_continent(nwlt))
-          chi_continent =  0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
-    END IF
+  IF(ALLOCATED(w_correction)) DEALLOCATE(w_correction)
+  ALLOCATE(w_correction(nwlt))
+     w_correction(1:nwlt) = u(:, n_var_U(dim))
+
+  IF(continent_active) THEN
+     IF(ALLOCATED(chi_continent)) DEALLOCATE(chi_continent)
+     ALLOCATE(chi_continent(nwlt))
+        chi_continent =  0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
+  END IF
  
      
  END SUBROUTINE user_pre_process
