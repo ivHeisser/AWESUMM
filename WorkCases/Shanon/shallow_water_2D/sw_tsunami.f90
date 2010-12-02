@@ -1064,7 +1064,7 @@ CONTAINS
              !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
-       scl(n_var_mask) = 1.0_pr
+       !scl(n_var_mask) = 1.0_pr
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
