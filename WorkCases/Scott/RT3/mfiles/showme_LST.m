@@ -1,17 +1,12 @@
-function [outt, outdt, outw, outb, outs, outdw, outdb, outds, outa] = showme_LST(myfilegen,toff,Amp0,stp,At,Re,xthresh,avgnum,avgnumd,insm,plotem)
+function [outt, outdt, outw, outb, outs, outdw, outdb, outds] = showme_LST(myfilegen,stp,At,xthresh,avgnum,avgnumd,plotem)
 %myfilegen is filegen from .inp
 %ndt is number of data items per time step
 close all
 
-%avgnum=100;
-%xthresh=2.2;
-
 myfilenam=['../stats/', myfilegen, '_LST.txt'];
-
 mydata=textread(myfilenam,'%f');
-
 ndt=mydata(1);
-myn=mydata(2)
+%myn=mydata(2);
 
 ICiters=0;
 readn=0;
@@ -22,14 +17,6 @@ end
 
 startind=2+ndt*(2*ICiters-1);
 inds=startind:ndt*stp:length(mydata);
-
-ndt
-startind
-ndt*stp
-length(mydata)
-size(mydata)
-size(inds)
-size(inds)*ndt
 
 myt=mydata(inds(1:end-1));
 myw=mydata(inds(1:end-1)+6);
@@ -42,10 +29,10 @@ length(myt);
 itoss=[0; itoss; length(myt)];
 tkeep=[myt([0>1; tch]); (myt(end)+1.0)];
 
- myt2=myt;
- myw2=myw;
- myb2=myb;
- mys2=mys;
+myt2=myt;
+myw2=myw;
+myb2=myb;
+mys2=mys;
 j=1;
 for i=1:length(itoss)-1
     uset=myt(itoss(i)+1:itoss(i+1));
@@ -63,48 +50,36 @@ for i=1:length(itoss)-1
     myb2(j:j+length(uset)-1)=useb;
     mys2(j:j+length(uset)-1)=uses;
     
-    j=j+length(uset)
+    j=j+length(uset);
 end
  
 j=j-1;
-
-% myt2=myt;
-% myw2=myw;
-% myb2=myb;
-% mys2=mys;
-% j=0;
-% tch=myt(2:end)<myt(1:end-1);
-% for i=1:length(myt)-1
-%     if myt(i)<min(myt(i+1:end))
-%         j=j+1;
-%         myt2(j)=myt(i);
-%myw2(j)=myw(i);
-%         myb2(j)=myb(i);
-%         mys2(j)=mys(i);        
-%     end
-% end
-
 
 myt2=myt2(1:j);
 myw2=myw2(1:j);
 myb2=myb2(1:j);
 mys2=mys2(1:j);
 
+hi=(myt2(3:end)  -myt2(2:end-1));
+hm=(myt2(2:end-1)-myt2(1:end-2));
 
-% dt=min(myt2(2:end)-myt2(1:end-1));
-% 
-% uset=min(myt2):dt:max(myt2);
-% myw2 = spline(myt2,myw2,uset);
-% myb2 = spline(myt2,myb2,uset);
-% mys2 = spline(myt2,mys2,uset);
-% myt2 = uset;
+Dfac=0.8;
+alph=000.0;
+delx=min(min(hi),min(hm));
+delt=delx^2*Dfac/2.0;
+tstop=4*alph*delx^2;
+curt=0.0;
+while curt<tstop
+    myw2(2:end-1) = myw2(2:end-1) + delt*(2.0./(hm.*(hm+hi)).*myw2(1:end-2) - 2.0./hm./hi.*myw2(2:end-1) + 2.0./(hi.*(hm+hi)).*myw2(3:end));
+    myb2(2:end-1) = myb2(2:end-1) + delt*(2.0./(hm.*(hm+hi)).*myb2(1:end-2) - 2.0./hm./hi.*myb2(2:end-1) + 2.0./(hi.*(hm+hi)).*myb2(3:end));
+    mys2(2:end-1) = mys2(2:end-1) + delt*(2.0./(hm.*(hm+hi)).*mys2(1:end-2) - 2.0./hm./hi.*mys2(2:end-1) + 2.0./(hi.*(hm+hi)).*mys2(3:end));
+    curt = curt + delt;
+end
 
-floor(length(myt)/avgnum)
 smootht=zeros(1,floor(length(myt2)/avgnum)-1);
-smoothw=zeros(1,floor(length(myt2)/avgnum)-1);
-smoothb=zeros(1,floor(length(myt2)/avgnum)-1);
-smooths=zeros(1,floor(length(myt2)/avgnum)-1);
-
+smoothw=smootht;
+smoothb=smootht;
+smooths=smootht;
 for i=1:floor(length(myt2)/avgnum)-1
     itst=avgnum*(i-1)+1;
     smootht(i)=sum(myt2(itst:itst+avgnum-1))/avgnum;
@@ -112,14 +87,12 @@ for i=1:floor(length(myt2)/avgnum)-1
     smoothb(i)=sum(myb2(itst:itst+avgnum-1))/avgnum;
     smooths(i)=sum(mys2(itst:itst+avgnum-1))/avgnum;
 end
-    foundit=0;
+
+foundit=0;
 for i=1:length(smootht)
     if ((abs(smoothb(i))>xthresh || abs(smooths(i))>xthresh) && foundit==0)
         foundit=1;
-        stopit=i
-        abs(smoothb(i-1))
-        abs(smooths(i-1))
-        abs(smootht(i-1))
+        stopit=i;
     end
 end
 if foundit==0
@@ -130,11 +103,7 @@ smoothw=smoothw(1:stopit);
 smoothb=smoothb(1:stopit);
 smooths=smooths(1:stopit);
 
-%smoothdw = (smoothw(3:end) - smoothw(1:end-2))./(smootht(3:end) - smootht(1:end-2));
-%smoothdb = (smoothb(3:end) - smoothb(1:end-2))./(smootht(3:end) - smootht(1:end-2));
-%smoothds = (smooths(3:end) - smooths(1:end-2))./(smootht(3:end) - smootht(1:end-2));
-
-hi=smootht(3:end)-smootht(2:end-1);
+hi=smootht(3:end)  -smootht(2:end-1);
 hm=smootht(2:end-1)-smootht(1:end-2);
 
 smootdw = - hi./(hm.*(hm+hi)).*smoothw(1:end-2) + (1./hm-1./hi).*smoothw(2:end-1) + hm./(hi.*(hm+hi)).*smoothw(3:end);
@@ -154,66 +123,9 @@ for i=1:floor(length(smootdw)/avgnumd)-1
     smoothds(i)=sum(smootds(itst:itst+avgnumd-1))/avgnumd;
 end
 
-%for i=2:ndt-1
-%    figure(i-1)
-%    plot(mydata(inds),mydata(inds+i),'b')
-%end
-
-%toff=mydata(inds(end));
-
-%Re=2000;
-Fr=1.0;
-Sc=1.0;
-%At=0.1;
 At=At/(1.0-2.0*0.01);
-
-vb=sqrt(2*At/(1+At)/6/pi)
-vs=sqrt(2*At/(1-At)/6/pi)
-
-myk=2.0*pi;
-myc=1/1.35;
-
-myd0=mydata(inds(1)+6) - 2*Amp0
-%myd0=0.2
-myt0=(myd0)^2/4.0*Re*Sc/pi
-
-%psis=1.0+myk*2.0/sqrt(Re*Sc)*sqrt(myt0+mydata(inds(1):ndt*stp:end))*myc;
-%myns=sqrt(At*myk/Fr^2./psis + myk^4/Re^2) - myk^2/Re*(1.0+1.0/Sc);
-
-psi = 1.0+myk*myd0*myc/sqrt(pi);
-myn = sqrt(At*myk/Fr^2/psi + myk^4/Re^2) - myk^2/Re*(1.0+1.0/Sc);
-
-for i=4:6
-%    Ampuse=mydata(inds(end)+i);
-    Ampuse=mydata(inds(1)+i);
-    if Amp0>0.0
-        if i==4
-            Ampuse=Amp0;
-        elseif i==5
-            Ampuse=-Amp0;
-        else
-            Ampuse=2*Amp0;
-        end
-    end
-%    figure(i-1)
-%    hold on
-    %plot(mydata(inds),mydata(inds(1)+i)+Ampuse/2.0*(exp(myns(:).*(mydata(inds)-toff))+exp(-myns(:).*(mydata(inds)-toff))),'k')
-    %plot(mydata(inds),Ampuse/2.0*(exp(myn*(mydata(inds)-toff))+exp(-myn*(mydata(inds)-toff))) + mydata(inds(1)+i) - Ampuse,'k')
-%    plot(mydata(inds),2.0*sqrt(pi/Re/Sc*(mydata(inds) + myt0)) + Ampuse/2.0*(exp(myn*mydata(inds))+exp(-myn*mydata(inds))) ,'k')
-%    hold off
-end
-%figure(ndt-1)
-%plot(mydata(inds),mydata(inds+3)./mydata(inds+2),'b')
-
-smd0=smoothw(1) - 2*Amp0
-%smd0=0.2
-smt0d=(smd0)^2/4.0*Re*Sc/pi
-smt0d=smt0d*insm
-smd0=smd0-sqrt(smt0d*4.0/Re/Sc*pi)
-%smt0v=(smd0/2)^2/4.0*Re/pi
-%smpsis=1.0+myk*2.0/sqrt(Re*Sc)*sqrt(smt0+smootht(:))*myc;
-%smmyns=sqrt(At*myk/Fr^2./smpsis + myk^4/Re^2) - myk^2/Re*(1.0+1.0/Sc);
-%figure(ndt)
+vb=sqrt(2*At/(1+At)/6/pi);
+vs=sqrt(2*At/(1-At)/6/pi);
 
 outt=smootht;
 outdt=smoothdt;
@@ -224,38 +136,29 @@ outds=smoothds;
 outb=smoothb;
 outs=smooths;
 
-outa=smd0 + 2.0*sqrt(pi*(smootht+smt0d)/Re/Sc) + Ampuse/2.0*(exp(myn*smootht)+exp(-myn*smootht)); 
 if plotem==1
-figure(1)
-semilogy(smootht,smoothw,'g','LineWidth',2)
-hold on
-semilogy(smootht,smoothb,'b','LineWidth',2)
-semilogy(smootht,smooths,'r','LineWidth',2)
-hold off
-figure(2)
-plot(smootht,smoothw,'g','LineWidth',2)
-hold on
-plot(smootht,smoothb,'b','LineWidth',2)
-plot(smootht,smooths,'r','LineWidth',2)
-hold off
-figure(3)
-plot(smoothdt, smoothdw,'g','LineWidth',2)
-hold on
-plot(smoothdt, smoothdb,'b','LineWidth',2)
-hold on
-plot(smoothdt, smoothds,'r','LineWidth',2)
-hold on
-plot(smoothdt, ones(size(smoothdt))*vb, 'k--','LineWidth',2)
-hold on
-plot(smoothdt, ones(size(smoothdt))*vs, 'k:','LineWidth',2)
-hold off
-%semilogy(smootht,smoothw,'b','LineWidth',2)
-lims=get(gca,'ylim')
-%    hold on
-    %plot(smootht,smoothw(1)+Ampuse/2.0*(exp(smmyns(:).*(smootht(:)))+exp(-smmyns(:).*(smootht(:)))),'k')
-    %    plot(mydata(inds),Ampuse/2.0*(exp(myn*(mydata(inds)-toff))+exp(-myn*(mydata(inds)-toff))) + mydata(inds(1)+i) - Ampuse,'k')
-%    plot(smootht,outa ,'k','LineWidth',2)
-%    hold off
-set(gca,'ylim',lims)
+    figure(1)
+    semilogy(smootht,smoothw,'g','LineWidth',2)
+    hold on
+    semilogy(smootht,smoothb,'b','LineWidth',2)
+    semilogy(smootht,smooths,'r','LineWidth',2)
+    hold off
+    figure(2)
+    plot(smootht,smoothw,'g','LineWidth',2)
+    hold on
+    plot(smootht,smoothb,'b','LineWidth',2)
+    plot(smootht,smooths,'r','LineWidth',2)
+    hold off
+    figure(3)
+    plot(smoothdt, smoothdw,'g','LineWidth',2)
+    hold on
+    plot(smoothdt, smoothdb,'b','LineWidth',2)
+    hold on
+    plot(smoothdt, smoothds,'r','LineWidth',2)
+    hold on
+    plot(smoothdt, ones(size(smoothdt))*vb, 'k--','LineWidth',2)
+    hold on
+    plot(smoothdt, ones(size(smoothdt))*vs, 'k:','LineWidth',2)
+    hold off
 end
 end

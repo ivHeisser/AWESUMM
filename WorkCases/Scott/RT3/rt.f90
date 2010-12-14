@@ -492,6 +492,7 @@ CONTAINS
     !if restarts - DO NOTHING
     IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   ELSE
+PRINT *, 'SLOW 1'
      IF (compdelta) THEN
         j_del = j_ptsacross
         IF (limitj_pts == 4) j_del=MIN(j_ptsacross,j_lev)
@@ -517,6 +518,7 @@ CONTAINS
         ictanhdelta=tempdel
      END IF
 
+PRINT *, 'SLOW 2'
     IF (iter == 1) THEN
      !___________________________Finding n___________________________
      nold=10.0_pr
@@ -574,6 +576,7 @@ CONTAINS
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finding n^^^^^^^^^^^^^^^^^^^^^^^^^^^
     END IF
 
+PRINT *, 'SLOW 3'
      DO bigi=1,Nspec
      !___________________________Setting up individual pressure___________________________
         u(:,nprs)=Pint*EXP(-x(:,1)*pureg(bigi)/pureR(bigi)/Tconst)  !P
@@ -600,6 +603,7 @@ CONTAINS
         pudu(:,1,bigi) = u(:,nprs)
         pudu(:,2,bigi) = u(:,nden)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up individual pressure^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 4'
 
      !___________________________u and Du pert___________________________
         IF (AmpisInt) THEN
@@ -639,6 +643,7 @@ CONTAINS
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^u and Du pert^^^^^^^^^^^^^^^^^^^^^^^^^^^
      END DO
 
+PRINT *, 'SLOW 5'
      !___________________________Setting up X and Y___________________________
         IF (ppert) THEN
            IF (AmpisInt) THEN
@@ -655,6 +660,7 @@ CONTAINS
                    !undo-ing the peakchange, to be used for discountinuous field solutions.
         u(:,nspc(1))=MW_in(1)*u(:,nspc(1))/(MW_in(1)*u(:,nspc(1))+MW_in(2)*(1.0_pr-u(:,nspc(1))))   !Y from X 
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 6'
 
      !___________________________Getting full p and rho solutions___________________________
         DO j=1,Nspec
@@ -700,6 +706,7 @@ CONTAINS
            END IF
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full p and rho solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 7'
 
      !___________________________Getting full velocity solutions___________________________
         IF (upert) THEN
@@ -721,6 +728,7 @@ CONTAINS
            u(:,nvel(1):nvel(dim)) = 0.0_pr
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full velocity solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 8'
 
      !___________________________Setting up perturbed X and Y___________________________
 
@@ -745,6 +753,7 @@ CONTAINS
         END IF
      END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up perturbed X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 9'
 
      !___________________________Finalizing all variables___________________________
      IF (addmixu) THEN
@@ -781,6 +790,7 @@ CONTAINS
      IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
   END IF
+PRINT *, 'SLOW 10'
 
      !___________________________Zero Order Quantities___________________________
           IF (modwallvals) THEN
@@ -1030,6 +1040,7 @@ CONTAINS
           PRINT *, 'c0', c0
          END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Zero Order Quantities^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PRINT *, 'SLOW 11'
   
        IF (tfacczn>0.0_pr) THEN
         IF (itfacczn<0.0_pr) THEN
@@ -1066,6 +1077,7 @@ CONTAINS
          END IF
         END IF  
        END IF
+PRINT *, 'SLOW 12'
 
        maxMa=0.0_pr
 
@@ -1147,6 +1159,7 @@ CONTAINS
           layerwidth=layertop-layerbot
           mynwlt_global = nlocal
           CALL parallel_global_sum (INTEGER=mynwlt_global)
+PRINT *, 'SLOW 111'
 
           maxMa = MAXVAL(SQRT(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)/u(:,nprs)))
           CALL parallel_global_sum(REALMAXVAL=maxMa)

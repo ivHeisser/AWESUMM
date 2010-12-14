@@ -15,21 +15,21 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'newtest_41.'
+file_gen = 'LSTtest_01.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -3.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -0.5, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  0.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 5            	#  J_MX
+J_MX = 12            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 48,8,8	#  Mx, etc
+M_vector = 8,8,8	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -75,7 +75,7 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.5000000e-01      #  dt
+dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -88,7 +88,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
@@ -189,7 +189,7 @@ convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 5.0000000e+02          #  Re: Reynolds Number
+Re  = 1.0000000e+04          #  Re: Reynolds Number
 Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
@@ -202,7 +202,7 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 #####################################
 
 ########## VISCOUS BUFFER LAYER ##########
-Rebnd       = 1.00000e+01  # Rebnd: Reynolds Number on boundaries
+Rebnd       = 1.00000e+02  # Rebnd: Reynolds Number on boundaries
 buffRe      = T            # buffRe: T to change Reynolds number near boundaries
 adaptbuffRe = F            # adaptbuffRe: T to adapt on buffer layer - sets obstacle to T
 maskscl     = 1.0          # maskscl: scale for mask, set < 0 for default
@@ -212,7 +212,7 @@ polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use ta
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  1.00,  0.50,  0.50,  0.10,  0.05     # buffRed(1:5): buffRe distances
+buffRed  =  0.10,  0.10,  0.50,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
@@ -267,13 +267,13 @@ ICbasetype = 1    # ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from
 TICconst = T      # TICconst: T to ensure T=const in base state, F to satisfy other conditions
 addmixu = T       # addmixu: T to add velocity due to pre-IC mixing
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
-Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave
+Amp_in = 1.00000e-03           # Amp_in: initial amplitude for sine wave
 AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
 
 newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, for LST growth rate n
 
    ##Setting Deltas##
-   icerfdelta = 2.0000e-01        # icerfdelta: delta to be used in IC inside DERF
+   icerfdelta = 1.0000e-04        # icerfdelta: delta to be used in IC inside DERF
    ictanhdelta = 0.25000e-02      # ictanhdelta: delta to be used in IC inside TANH
    compdelta = F                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
       ##if true (compute deltas) 
@@ -307,7 +307,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
    doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
       ##if true (use diffusion) 
       diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
-      alphcoef = 2.000000e-00        # alphcoef: alph=alphcoef/kmax - amount of smoothing
+      alphcoef = 64.000000e+00        # alphcoef: alph=alphcoef/kmax - amount of smoothing
       Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC - stability vs. speed
    useerf = T        # useerf: T to use ERF to smooth IC, F to use TANH
 
@@ -332,7 +332,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
-    adapttmp = T  # adapttmponly: T to adapt on temperature
+    adapttmp = F  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
     adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)

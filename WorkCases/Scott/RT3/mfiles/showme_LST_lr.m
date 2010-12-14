@@ -1,31 +1,32 @@
-[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('test_RT_P3_Ma10A10' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
+%[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('test_RT_P3_Ma10A10' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
+[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('APS_MA22' ,0.0,0.01,1,0.1,5000,5.0,500,1,0.0,0); 
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('Sc2' ,0.0,0.01,1,0.1,5000,1.6,1500,1,0.0,0);%
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('jtd4A2' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
 dothree=1;
 holdup=0;
 %t1=t1-0.067;
-t1=t1-0.025;
+%t1=t1-0.025;
 
 t0=3.0;
-tn=t0+1.0;
-if dothree==1
+tn=t0+2.0;
+%if dothree==1
 t0r=3.0;
-tnr=t0r+0.15;
-end
+tnr=t0r+0.5;
+%end
 % 
 % [t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11s' ,0.0,0.01,1,0.1,5000,1.4,1000,1,0.0);
 % 
 % t0=5;
 % tn=7;
 
-dt0=10.25;
-dtn=1.5;
+dt0=0.1;
+dtn=dt0+1.5;
 
 At=0.1;
 Re=5000;
 Fr=1.0;%sqrt(5.0);
 Sc=1.0;
-dthick=0.175;
+dthick=0.2;
 %dthick=0.035;
 %dthick=0.03;
 psi=1.0+0.833*2*pi*dthick
@@ -50,7 +51,7 @@ nr=n;
 %n=n/sqrt(2*pi)
 %n=n/5
 %n=sqrt(At/psi/Fr^2 + 1/Re^2) - 1/Re*(1+1/Sc)
-%n=n*0.2;
+%n=n*0.4;
 
 if diffAs==1
     f1=exp(n*t1(inds));
@@ -122,7 +123,7 @@ if diffAs==1
 else
     f=exp(nr*t1(indsr))+exp(-nr*t1(indsr));
     ur =b1(indsr);
-    AAr=sum(ur.*fr)/sum(fr.^2)
+    AAr=sum(ur.*f)/sum(f.^2)
 end
 end
 
@@ -142,14 +143,14 @@ if diffAs==1
     else
         plot(t1(indsr),A1r*exp(nr*t1(indsr))+A2r*exp(-nr*t1(indsr)),'r-.','MarkerSize',8,'LineWidth',1)
     end
-%    plot(t1(inds),A1*exp(n*t1(inds))+A2*exp(-n*t1(inds)),'kx','MarkerSize',8,'LineWidth',2)
+    plot(t1(indsr),A1r*exp(nr*t1(indsr))+A2r*exp(-nr*t1(indsr)),'rx','MarkerSize',8,'LineWidth',2)
 else
     if plotall==1
         plot(t1,AAr*(exp(nr*t1)+exp(-nr*t1)),'r-.','MarkerSize',8,'LineWidth',1)
     else
         plot(t1(indsr),AAr*(exp(nr*t1(indsr))+exp(-nr*t1(indsr))),'r-.','MarkerSize',8,'LineWidth',1)
     end
-%    plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'kx','MarkerSize',8,'LineWidth',2)
+    plot(t1(indsr),AAr*(exp(nr*t1(indsr))+exp(-nr*t1(indsr))),'rx','MarkerSize',8,'LineWidth',2)
 end
 end
 if holdup==0
@@ -159,14 +160,14 @@ if diffAs==1
     else
         plot(t1(inds),A1*exp(n*t1(inds))+A2*exp(-n*t1(inds)),'k--','MarkerSize',8,'LineWidth',1)
     end
-%    plot(t1(inds),A1*exp(n*t1(inds))+A2*exp(-n*t1(inds)),'kx','MarkerSize',8,'LineWidth',2)
+    plot(t1(inds),A1*exp(n*t1(inds))+A2*exp(-n*t1(inds)),'kx','MarkerSize',8,'LineWidth',2)
 else
     if plotall==1
         plot(t1,AA*(exp(n*t1)+exp(-n*t1)),'k--','MarkerSize',8,'LineWidth',1)
     else
         plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'k--','MarkerSize',8,'LineWidth',1)
     end
-%    plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'kx','MarkerSize',8,'LineWidth',2)
+    plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'kx','MarkerSize',8,'LineWidth',2)
 end
 end
 if dtn>dt0

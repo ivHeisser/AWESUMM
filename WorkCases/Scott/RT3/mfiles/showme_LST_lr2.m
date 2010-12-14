@@ -1,6 +1,7 @@
 function showme_LST_lr2
 
-[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
+%[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
+[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11b' ,0.0,0.01,1,0.1,5000,5.0,2500,1,0.0,0); 
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('Sc3' ,0.0,0.01,1,0.1,5000,1.6,1500,1,0.0,0);%
 
 t0=1;

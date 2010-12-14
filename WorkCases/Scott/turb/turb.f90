@@ -101,7 +101,7 @@ MODULE parfft
     INTEGER, DIMENSION(2) :: nlocs
     INTEGER, DIMENSION(3,2) :: nxyzs, minds, maxds
     INTEGER, DIMENSION(:,:,:), ALLOCATABLE :: allminds, allmaxds
-    INTEGER :: myverblev
+    INTEGER :: myverblev, kmax
     INTEGER, DIMENSION(:,:,:), ALLOCATABLE :: IDx, IDy, newprocx, newprocy
     INTEGER, DIMENSION(:,:,:,:), ALLOCATABLE :: myindx, myindy
     LOGICAL, DIMENSION(:,:,:), ALLOCATABLE :: mymaskx, mymasky
@@ -245,6 +245,8 @@ MODULE parfft
         gkw11(2*i)=gkw11(2*i-1)
      END DO
      gkp11(:)=gkw11(:)*dfac1
+
+     kmax=CEILING(SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr)
   END SUBROUTINE init_parfft
 
   SUBROUTINE parf_invdudx(ersatz,dir)
@@ -558,12 +560,11 @@ MODULE parfft
   INTEGER, INTENT(IN) :: Nseq
   REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),Nseq)
   REAL(pr), INTENT(IN) :: klo, khi
-  INTEGER :: k, j, i, m, knum, num, kmax
+  INTEGER :: k, j, i, m, knum, num
   REAL(pr) :: rad, sumn(Nseq+1), Cvals(Nseq), espec
   REAL(pr) :: kmag, const
 
   !Imposing Spectrum on X
-  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
   DO knum = 1,kmax
     rad=REAL(knum,pr)
     num=0
@@ -623,12 +624,11 @@ MODULE parfft
   IMPLICIT NONE
   REAL(pr), INTENT(IN) :: kcut, kpeak, erat
   REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),6)
-  INTEGER :: k, j, i, m, knum, num, kmax
+  INTEGER :: k, j, i, m, knum, num
   REAL(pr) :: rad, sumn(7), Cvals(6), espec
   REAL(pr) :: kmag, const
 
   !Imposing Spectrum on velocity
-  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
   DO knum = 1,kmax
     rad=REAL(knum,pr)
     num=0
@@ -694,16 +694,15 @@ MODULE parfft
   END DO
   END SUBROUTINE parf_velspec
 
-  SUBROUTINE parf_getvelspec(ersatzuu,kcut,kpeak,erat)
+  SUBROUTINE parf_getvelspec(ersatzuu,espec,kspec)
   IMPLICIT NONE
-  REAL(pr), INTENT(IN) :: kcut, kpeak, erat
-  REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),6)
-  INTEGER :: k, j, i, m, knum, num, kmax
-  REAL(pr) :: rad, sumn(7), Cvals(6), espec
-  REAL(pr) :: kmag, const
+  REAL(pr), INTENT(IN) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),3)
+  REAL(pr), INTENT(OUT) :: espec(kmax), kspec(kmax)
+  INTEGER :: k, j, i, m, knum, num
+  REAL(pr) :: rad, sumn(3)
+  REAL(pr) :: kmag, myespec, mynum
 
   !Imposing Spectrum on velocity
-  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
   DO knum = 1,kmax
     rad=REAL(knum,pr)
     num=0
@@ -714,58 +713,24 @@ MODULE parfft
              kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
              IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
                 num=num+1
-                DO m=1,6
+                DO m=1,3
                    sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
                 END DO
              END IF
           END DO
        END DO
     END DO
-    sumn(1:3)=sumn(1)+sumn(2)+sumn(3) !Total kinetic energy in shell
-    sumn(4:6)=sumn(4)+sumn(5)+sumn(6) 
-    sumn(7)=REAL(num,pr) !number of wavenumbers in shell
-    DO m=1,7
-       CALL parallel_global_sum(REAL=sumn(m))
-    END DO
-    DO m=1,6
-       IF (sumn(m)<1.0e-10_pr) THEN
-          sumn(m)=1.0_pr
-       END IF
-    END DO
-    DO m=1,6
-       Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((rad+0.5_pr)**dim-(rad-0.5_pr)**dim)*sumn(m)) !coefficient for specific shell
-    END DO 
-    IF (knum==1) THEN
-       DO m=1,6
-          Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((1.5_pr)**dim)*sumn(m))
-       END DO
+    myespec=sumn(1)+sumn(2)+sumn(3) !Total kinetic energy in shell
+    mynum=REAL(num,pr) !number of wavenumbers in shell
+    CALL parallel_global_sum(REAL=myespec)
+    CALL parallel_global_sum(REAL=mynum)
+    IF (mynum<1.0e-10_pr) THEN
+       mynum=1.0_pr
     END IF
-    IF (rad>kcut) THEN
-       Cvals(:)=0.0_pr
-    END IF
-    espec=rad**4/kpeak**5*EXP(-2.0_pr*(rad/kpeak)**2)/dfac !spectrum to be imposed
-
-    DO k=1,nxyzs(3,1)
-       DO j=1,nxyzs(2,1)
-          DO i=1,nxyzs(1,1)/2
-             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
-             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
-                ersatzuu(2*i-1,j,k,1)=ersatzuu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))  !Normalize the shell values to obtain the imposed spectrum
-                ersatzuu(2*i  ,j,k,1)=ersatzuu(2*i  ,j,k,1)*SQRT(espec*Cvals(1))
-                ersatzuu(2*i-1,j,k,2)=ersatzuu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
-                ersatzuu(2*i  ,j,k,2)=ersatzuu(2*i  ,j,k,2)*SQRT(espec*Cvals(2))
-                ersatzuu(2*i-1,j,k,3)=ersatzuu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
-                ersatzuu(2*i  ,j,k,3)=ersatzuu(2*i  ,j,k,3)*SQRT(espec*Cvals(3))
-                ersatzuu(2*i-1,j,k,4)=ersatzuu(2*i-1,j,k,4)*SQRT(erat*espec*Cvals(4))
-                ersatzuu(2*i  ,j,k,4)=ersatzuu(2*i  ,j,k,4)*SQRT(erat*espec*Cvals(4))
-                ersatzuu(2*i-1,j,k,5)=ersatzuu(2*i-1,j,k,5)*SQRT(erat*espec*Cvals(5))
-                ersatzuu(2*i  ,j,k,5)=ersatzuu(2*i  ,j,k,5)*SQRT(erat*espec*Cvals(5))
-                ersatzuu(2*i-1,j,k,6)=ersatzuu(2*i-1,j,k,6)*SQRT(erat*espec*Cvals(6))
-                ersatzuu(2*i  ,j,k,6)=ersatzuu(2*i  ,j,k,6)*SQRT(erat*espec*Cvals(6))
-             END IF
-          END DO
-       END DO
-    END DO
+    myespec=volconst*dfacprod*((rad+0.5_pr)**dim-(rad-0.5_pr)**dim)*myespec/2.0_pr/mynum !E(kappa) = ShellVolume*ShellSum(u^_i*u^_i/2)/ShellNum
+    IF (knum==1) myespec=volconst*dfacprod*(1.5_pr**dim)*myespec/2.0_pr/mynum !E(kappa) = ShellVolume*ShellSum(u^_i*u^_i/2)/ShellNum
+    kspec(knum) = rad*dfac
+    espec(knum) = myespec 
   END DO
   END SUBROUTINE parf_getvelspec
 
@@ -1750,20 +1715,20 @@ CONTAINS
     REAL (pr) :: delxyz, velkmax, alph, pi2, const, Rbar, maxspot, minspot, avgspot
     REAL (pr), DIMENSION (12) :: tempp, tempp2
 
-     Pbar=Pint !KE/Ma**2/gamm0*rhobar
-     Tbar=Tint !Pbar/rhobar/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
+      Pbar=Pint !KE/Ma**2/gamm0*rhobar
+      Tbar=Tint !Pbar/rhobar/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
 
-     t_startup = t
-     fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
-     mynwlt_global=nwlt 
-     CALL parallel_global_sum(INTEGER=mynwlt_global)
-     avgnwlt = mynwlt_global/par_size 
-     maxnwlt = nwlt
-     minnwlt = -nwlt
-     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
-     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
-     minnwlt=-minnwlt
-     IF (par_rank.EQ.0) THEN
+      t_startup = t
+      fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+      mynwlt_global=nwlt 
+      CALL parallel_global_sum(INTEGER=mynwlt_global)
+      avgnwlt = mynwlt_global/par_size 
+      maxnwlt = nwlt
+      minnwlt = -nwlt
+      CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+      CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+      minnwlt=-minnwlt
+      IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
         PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
@@ -1776,6 +1741,7 @@ CONTAINS
         PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
         PRINT *, '**********************************************************'
       END IF
+
       IF (IC_restart_mode > 0 ) THEN !in the case of restart
        !if restarts - DO NOTHING
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)

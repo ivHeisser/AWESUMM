@@ -10,7 +10,7 @@ yshift=0;
 maxrat=10;
 myAt=0.1;
 mydelp=0.01;
-numlines=5;
+numlines=-5;
 
 Re=5000;
 Fr=1;

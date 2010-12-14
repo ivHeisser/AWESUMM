@@ -1,4 +1,4 @@
-function showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
+function showsol(clo,chi,opfigs,saveit,intitle,spm,slicenum,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
 
 if opfigs
 close all
@@ -69,43 +69,8 @@ else
     j_max=20;
 end
 
-if usehighiter==1
-    foundit=0;
-    iter=-1;
-    while foundit==0
-        iter=iter+1;
-        if iter<10
-            checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-        elseif iter<100
-            checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-        elseif iter<1000
-            checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-        else
-            checkfilename=['../results/', file,int2str(iter),'.res'];
-        end
-        if exist(checkfilename)==0 && spm=='s'
-            iter=iter-1;
-            foundit=1;
-        end       
-    end
-end
-
 if iter==-1 && spm=='s'
     display(['THERE ARE NO FILES WITH THIS FORM... yet? :: ', checkfilename])
-    stop
-end
-
-if iter<10
-    checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-elseif iter<100
-    checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-elseif iter<1000
-     checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-else
-    checkfilename=['../results/', file,int2str(iter),'.res'];
-end
-if exist(checkfilename)==0 && spm=='s'
-    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
     stop
 end
 station_num=iter;
@@ -471,9 +436,17 @@ aveval=sum(u_var(:))/length(u_var(:))
     if (opfigs==1)
         figure
     end
+    
+sweeps=nz*4;
+if nz==1 || slicenum>0
+    sweeps=1;
+end
 
-    for myzslice = 1:nz*nz
+    for myzslice = 1:sweeps
         zslice=mod(myzslice-1,nz-1)+1;
+        if slicenum>0 
+            zslice=slicenum;
+        end
         set(cla,'nextplot','replace')
         if sidebyside==1 
             subplot(1,2,1)
@@ -502,7 +475,7 @@ aveval=sum(u_var(:))/length(u_var(:))
         if sidebyside==1 
             subplot(1,2,2)
             if docont==1
-                mycontourf(y_1,x_1,u_var_1(:,:,zslice)',20);
+                mycontourf(y_1,x_1,u_var_1(:,:,zslice)',10);
             else
                 surface(y_1,x_1,u_var_1(:,:,zslice)');
                 shading interp;
