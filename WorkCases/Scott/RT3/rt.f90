@@ -432,7 +432,7 @@ CONTAINS
     REAL (pr) :: topbnd, botbnd, buffsize    
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-
+!TESTING SVN
      fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
      mynwlt_global=nwlt 
      CALL parallel_global_sum(INTEGER=mynwlt_global)
