@@ -430,8 +430,10 @@ CONTAINS
     REAL (pr), INTENT (INOUT)    :: h_arr(dim,nwlt)
 
     INTEGER, DIMENSION (dim)   :: ixyz
-    INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
-    INTEGER, DIMENSION(0:dim) :: i_p
+!   INTEGER   :: i, k, ii, j, j_df, wlt_type, face_type, idim                                      !AR 2/22/2011! commented by AR
+    INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim                                      !AR 2/22/2011! added by AR
+    INTEGER*8 :: ii                                                                                !AR 2/22/2011! added by AR
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
 
     i_p(0) = 1
     DO i=1,dim
@@ -446,6 +448,28 @@ CONTAINS
                    ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    DO idim = 1, dim
+                   
+!AR 2/22/2011!  The following 19 lines are added by AR                   
+!                      IF ( MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)) .LT. 0 ) &                                               !AR 2/21/2011! added by AR
+!                                                       PRINT *, 'get_all_local_h ', ixyz(idim), j_lev ,j_df, nxyz(idim)        !AR 2/21/2011! added by AR
+!                      IF ( ixyz(idim) .LT. 0 ) THEN                                                                            !AR 2/21/2011! added by AR
+!                                                       WRITE (*,'(A, 4I12)') 'get_all_local_h   idim   ixyz(1:dim) :: ', idim, ixyz(:) !AR 2/21/2011! added by AR
+!                                                       WRITE (*,'(A, 7I12)') 'get_all_local_h   idim   i   ii   i_p(:) :: ', idim, i, ii, i_p(:) !AR 2/21/2011! added by AR
+!                                                       !PRINT *, 'get_all_local_h ', ixyz(idim)                                        !AR 2/21/2011! added by AR
+!                      END IF                                                                                                           !AR 2/21/2011! added by AR
+!   N O T E :::
+!                 The above WRITE statements revealed that  ii  becomes negative  
+!                 Because ii is   ixyz   in   indx_DB(...)%p(..)%ixyz       
+!                 And   indx_DB(...)%p(..)%ixyz    is the "Global 1D non-adaptive index", similar to all those i_p(0:dim)
+!
+!                 SOLUTION:   ixyz  must be INTEGER*8  in  indx_list_DB  which is defined in  [ wavelet_3d_tree_vars.f90 ]
+!
+!                 QUESTIONs:  If we have   indx_DB(...)%p(..)%ixyz ,  why each time we are calculating the i_p(:) again ?
+!                            In many places   indx_DB(...)%p(..)%ixyz   is used and many other places  i_p(:)
+!
+!                            And  i_p(:)  itself is both Global in   "MODULE db_tree"  ( in SUBROUTINE zone_wlt_DB & SUBROUTINE reconstr_check_DB & SUBROUTINE indices_DB )
+!                                                   and at the same time defined  locally in all the other SUBROUTINES ?
+
                       h_arr(idim,i) = MAX ( xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim), &
                            xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) )
                    END DO
@@ -467,8 +491,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal, ne
     REAL(pr), DIMENSION(nlocal, ne) :: ulocal
     INTEGER, DIMENSION (dim)   :: ixyz
-    INTEGER :: i, k, ii, j, j_df, wlt_type, face_type
-    INTEGER, DIMENSION(0:dim) :: i_p
+!   INTEGER :: i, k, ii, j, j_df, wlt_type, face_type                                              !AR 2/22/2011! commented by AR
+    INTEGER :: i, k,     j, j_df, wlt_type, face_type                                              !AR 2/22/2011! added by AR
+    INTEGER*8 :: ii                                                                                !AR 2/22/2011! added by AR
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
     
     i_p(0) = 1
     DO i=1,dim
@@ -544,8 +570,10 @@ CONTAINS
     INTEGER, DIMENSION(nwlt,1:dim), INTENT (OUT) :: indx
     INTEGER, DIMENSION(nwlt), INTENT (OUT) :: deriv_lev_loc
     INTEGER :: wlt_type, face_type, k, j, j_df
-    INTEGER, DIMENSION(0:dim) :: i_p
-    INTEGER :: dnloc, ixyz
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
+!   INTEGER   :: dnloc, ixyz                                                                       !AR 2/22/2011! commented by AR
+    INTEGER   :: dnloc                                                                             !AR 2/22/2011! added by AR
+    INTEGER*8 :: ixyz                                                                              !AR 2/22/2011! added by AR
 
     nloc  = 0
     dnloc = 0

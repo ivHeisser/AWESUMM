@@ -141,7 +141,7 @@ extern "C"
   void DB_COUNT_TREE_NODES
   (const int*const tree_num, const int*const tree_num_size, int* out_num, const int*const mode);
   void DB_WRITE_TREE_NODES
-  (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values, const int*const mode);
+  (const int*const tree_num, const int*const tree_num_size, int* out_num, long* nodes, Value* values, const int*const mode);   //!AR 2/27/2011!  int* nodes  changed to  long* nodes
   /*----------------------------------------------------------------------
     Update tree-proc info */
   void DB_UPDATE_PROC_INFO (const int*const procs);

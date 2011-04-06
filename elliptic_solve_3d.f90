@@ -20,6 +20,7 @@ MODULE elliptic_mod
 !!$ DEBUG
 !!$#define DEBUG_GMRES
 !!$#define DEBUG_JACOBY
+#define NO_wlog_diagnostics_elliptic                                                                                        !AR 3/4/2011! added by AR
 
 CONTAINS
 
@@ -171,9 +172,12 @@ CONTAINS
     k = 1
     repeart_corrections = 0
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
     IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
+#endif                                                                                                                      !AR 3/4/2011! added by AR
 
     IF(diagnostics_elliptic) THEN
        PRINT *, 'MIN/MAX(u)=',MINVAL(u_local), MAXVAL(u_local), &
@@ -188,7 +192,10 @@ CONTAINS
     kmax = 10
 #endif
     DO WHILE ( ANY(error > tolh) .AND. k <= kmax)  !Oleg:  I do not like fixing # of iterations
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
+#endif                                                                                                                      !AR 3/4/2011! added by AR
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
 
@@ -570,8 +577,13 @@ CONTAINS
           error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
+
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": absolute L2 residue = ",20(es21.11,1x))') k, error
+#endif                                                                                                                      !AR 3/4/2011! added by AR
+
        k = k+1
        IF( repeart_corrections > 4) THEN
           WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
@@ -588,7 +600,10 @@ CONTAINS
 !       PAUSE 'in Linsolve'
     END DO
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
     IF (wlog) WRITE (6,'(" ")')
+#endif                                                                                                                      !AR 3/4/2011! added by AR
 
   END SUBROUTINE Linsolve
   
@@ -742,9 +757,12 @@ CONTAINS
     k = 1
     repeart_corrections = 0
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
     IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
+#endif                                                                                                                      !AR 3/4/2011! added by AR
 
     IF(diagnostics_elliptic) THEN
        PRINT *, 'MIN/MAX(u)=',MINVAL(u_local), MAXVAL(u_local), &
@@ -758,7 +776,10 @@ CONTAINS
 #else
     DO WHILE ( ANY(error > tolh) .AND. k <= 7)  !Oleg:  I do not like fixing # of iterations
 #endif
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
+#endif                                                                                                                      !AR 3/4/2011! added by AR
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
 
@@ -1137,8 +1158,11 @@ CONTAINS
           error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": absolute L2 residue = ",20(es21.11,1x))') k, error
+#endif                                                                                                                      !AR 3/4/2011! added by AR
        k = k+1
        IF( repeart_corrections > 4) THEN
           WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
@@ -1148,7 +1172,10 @@ CONTAINS
 !       PAUSE 'in WLinsolve'
     END DO
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                                         !AR 3/4/2011! added by AR
+#else                                                                                                                       !AR 3/4/2011! added by AR
     IF (wlog) WRITE (6,'(" ")')
+#endif                                                                                                                      !AR 3/4/2011! added by AR
 
   END SUBROUTINE WLinsolve
 

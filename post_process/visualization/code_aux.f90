@@ -71,8 +71,12 @@ CONTAINS
     INTEGER, INTENT(IN) :: db_j_max, n_var, n_var_i
     LOGICAL, INTENT(IN) :: SAVE_TREE, TRANSFORM_TO_REAL
     INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
-    INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &
+!   INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &                                        !AR 2/23/2011! commented by AR
+    INTEGER :: nprd_num_of_trees, ONE(dim),  &                                                                    !AR 2/23/2011! added by AR
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
+
+    INTEGER*8 :: i_p(0:dim), i_p_nprd(0:dim)                                                                      !AR 2/23/2011! added by AR
+
     LOGICAL :: domain_change   ! parallel domain decompose() output parameter
     
 
@@ -307,18 +311,23 @@ CONTAINS
          P_D                                                          ! even if read at single processor
     INTEGER, INTENT(IN), OPTIONAL :: RDL                              ! randomize domain number up to that limit
     
-    INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
-         i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &
+!   INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &                                                           !AR 2/23/2011! commented by AR
+!        i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! commented by AR
+    INTEGER :: j, wlt_type, face_type, j_df, kk,     iwlt, &                                                           !AR 2/23/2011! added by AR
+                                  i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! added by AR
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
+    INTEGER*8 :: ii, i_p(0:dim), i_pm(0:dim)                                                                           !AR 2/23/2011! added by AR
+          
+         
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
          dom_rnd_mult(:), &                                           ! multiply domain number at this value
          dom_loc(:)                                                   ! domain number (for colormap)
     INTEGER :: i_level, i_domain                                      ! integer variables positions
-    INTEGER, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors
+    INTEGER*8, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors              !AR 2/23/2011!  INTEGER changed to INTEGER*8
     REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
     REAL(pr) :: rnd
     LOGICAL :: var_mask(n_var), PRESERVE_DECOMPOSITION

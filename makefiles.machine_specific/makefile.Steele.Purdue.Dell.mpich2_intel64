@@ -1,0 +1,122 @@
+######################################################################################
+#
+### LINUX intel compilers
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
+# load this module only in your script before running res2vis...out   do   NOT load it before compilation ::   module load cgnslib
+SUPPORT_CGNS=YES
+CGNSLIBDIR = /apps/steele/cgnslib_2.5/lib/
+CGNSINC = /apps/steele/cgnslib_2.5/include/
+
+# MPI library (standard compilation)
+# Instead of setting the paths, First do this::  module load mpich2-intel
+# If you use  FC=mpif90  instead of  FC=ifort    &    FC77=mpif77  instead of  FC77=$(FC)    Then no need to set MPILIB & MPIINC at all
+# MPIINC  =  -I/apps/steele/mpich-1.2.7p1/64/p4-intel-10.1.015/include/
+# MPILIB  =  -L/apps/steele/mpich-1.2.7p1/64/p4-intel-10.1.015/lib -lmpichf90 -lmpich -lpthread -lrt
+MPIFLAGS  =  -DMULTIPROC  #-DDATABASE_MPI_APPEND_UNDERSCORE
+
+
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_steele/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
+
+
+############################
+FC       =    mpif90 
+FC77     =    mpif77 
+CC       =    mpiCC
+LINK     =    $(FC)
+LINKLIB  =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
+
+#
+# Flags for if8 compiler
+# need -Vaxlib to use getarg() to use command line args
+# debug + profile  -g   -p
+# -fast
+# -check noarg_temp_created # turn off run time warning every time a tmp array is created for a array subroutine argument
+#FFLAGS     =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
+#F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
+
+# ifc V 7.3
+#optimized with debugging
+#  
+#FFLAGS   =        -w95  -extend_source  -cm -tpp7 -xW  -O3  -g   -Vaxlib -cpp
+#F77FLAGS   =        -w95  -extend_source  -cm -tpp7 -xW -O3  -g   -Vaxlib -cpp
+#
+#optimized no debugging
+# 
+#FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O1   -Vaxlib  -cpp 
+#F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
+#CCFLAG   =	-O3 -unroll3 -tpp7
+
+
+
+
+
+
+#debugging with profile output
+#FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -p -g -DUSE_DEBUG_TIMERS
+#F77FLAGS =	-fpp -w95 -w90  -cm -O3 -p -g
+#CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -p -g  -DMPICH_IGNORE_CXX_SEEK
+
+#optimized no debugging
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -DUSE_DEBUG_TIMERS
+F77FLAGS =	-fpp -w95 -w90  -cm -O3
+CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
+
+
+
+
+
+
+
+#FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS
+
+
+#
+#unoptimized with debugging
+# 
+#FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O0 -g   -Vaxlib  -C -cpp 
+#F77FLAGS   =       -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
+#
+#extra run time checks
+#FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xW -O0  -g -Vaxlib -cpp -check noarg_temp_created #-CB 
+#F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
+#CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE -DEBUG
+#
+#just debugging
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
+#
+#debugging with profile output
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -p -cpp    
+#
+#intel ifc compiler flags
+# -cm suppress all comment messages
+# -tpp7 optimizes for the Intel Pentium 4
+# -w95 Suppresses warning messages about  Fortran features which are deprecated or obsoleted in Fortran 95.
+# -extend_source allow long source lines (132 chars)
+# -xW make code for pentium 4
+#-nolib_inline 
+# -ip_no_inlining #no ip inline
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
+RSIZE8 =  -r8 
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+#tar flags
+FTAR =  cvzf
