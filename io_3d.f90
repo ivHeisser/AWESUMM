@@ -410,7 +410,7 @@ CONTAINS
     REAL(pr) :: tmp1, tmp2                                        ! temp for parallel printing
 
 
-    INTEGER (8), ALLOCATABLE :: ixyz_INTEGER8(:)                  !added by SR on 04/06/2011 
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)                  !added by SR on 04/06/2011 
     INTEGER              :: alloc_stat                            ! allocation status                              !AR 3/30/2011! added by AR 
     INTEGER (4)          :: version_len_4                         ! Length of version_string                       !AR 3/30/2011! added by AR   
 
@@ -885,13 +885,13 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
     INTEGER :: do_part_read
-    INTEGER (4) :: ierr_4, num_4, version_len_4
+    INTEGER*4 :: ierr_4, num_4, version_len_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
 
     INTEGER*8 :: ii                                          !AR 2/22/2011! added by AR
-    INTEGER (4), ALLOCATABLE :: ixyz_INTEGER4(:)             !AR 2/27/2011! added by AR
-    INTEGER (8), ALLOCATABLE :: ixyz_INTEGER8(:)             !AR 2/27/2011! added by AR
+    INTEGER*4, ALLOCATABLE :: ixyz_INTEGER4(:)             !AR 2/27/2011! added by AR
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)             !AR 2/27/2011! added by AR
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
          n_var_rst_file, n_integrated_tmp,  &
