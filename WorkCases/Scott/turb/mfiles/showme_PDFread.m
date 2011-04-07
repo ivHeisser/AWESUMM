@@ -1,6 +1,23 @@
 function showme_PDFread(filebase,PDFtype,iter,myNbins)
+%PDFtype:  1-rho
+%          2-rhoY
+%          3-Y
+%          4-X
+%PDFtype:  5-u
+%          6-v
+%          7-w
+%          8-KE
+%PDFtype:  9-rhou
+%          10-rhov
+%          11-rhow
+%          12-rhoKE
+%PDFtype:  13-e
+%          14-rhoe
+%          15-P
+%          16-T
+close all
 
-filename = strcat('../stats/',filebase,'_PDF',num2str(PDFtype),'_',num2str(iter),'.p0.txt')
+filename = strcat('../stats/',filebase,'.',num2str(iter),'.PDF_',num2str(PDFtype),'.p0.txt')
 
 mydata=textread(filename,'%f');
 

@@ -1,41 +1,34 @@
 #! /bin/tcsh
+#
+# #M S U B -a [[[[CC]YY]MM]DD]hhmm[.SS]                          (start after)
+# #M S U B -d pathname                                           (execution directory)
+# #M S U B -e pathname                                           (error stream path)
+# #M S U B -j oe                                                 (join error and output streams)
+# #M S U B -l nodes=N[:ppn=M][,pmem=Rmb],walltime=[HH:][MM:]SS   (resource list: nodes,procs per node, proc memory, walltime)
+#        e.g. nodes=32:ppn=2,pmem=1800mb,walltime=3600 
+# #M S U B -N jobname                                            (name of job)
+# #M S U B -o pathname                                           (output stream path)
+# #M S U B -q queuename                                          (queue or class name)
+# #M S U B -v var1,var2                                          (environment variable list exported to job)
+# #M S U B -V                                                    (export all environment variables to job)
+#
+# LOBO: 16 CPUs/node, 32GB/node
+#   queues:
+#     comp                 CAPACITY=4352  MIN.NODE=1   MAXPROCPERUSER=2176,2176  DEFAULT.WCLIMIT=1:00:00  MAX.WCLIMIT=16:00:00                MAX.PROC=2144
+#     longq MAXPROC=0:256  CAPACITY=4352               MAXPROCPERUSER=48,48      DEFAULT.WCLIMIT=1:00:00  MAX.WCLIMIT=2:00:00:00  MAX.NODE=2  MAX.PROC=32
 
-# #M S U B -l nodes=N[:ppn=M]
-# #M S U B -l walltime=[HH:][MM:]SS
-# #M S U B -q queuename
-# #M S U B -l signal=sig_name@[MM:]SS
-# #M S U B -v var1,var2
-# #M S U B -V
-# #M S U B -o pathname
-# #M S U B -e pathname
-# #M S U B -j oe
-# #M S U B -a [MM][DD]HHmm
-# #M S U B -d pathname
-# #M S U B -N jobname
-# #M S U B -m option(s)
+#MSUB -N LOBO_test
+#MSUB -q comp
+#MSUB -l nodes=4:ppn=16,walltime=16:00:00
+#MSUB -d /scratch2/reckin/LOBO_test/
+#MSUB -o /scratch2/reckin/LOBO_test/logs/test1.log
+#MSUB -e /scratch2/reckin/LOBO_test/logs/test1.err
 
-#MSUB -N LANL_coy1
-#MSUB -o /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL_coy1.log
-#MSUB -e /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL_coy1.err
-#  limit resource:  max 8 hours of runtime, 16 nodes at 2 procs per node
-#MSUB -l walltime=0:20:00
-#MSUB -l nodes=16:ppn=2
-# #MSUB -q devq
-#MSUB -q smallq
-# Specifies the directory in which the job should begin executing
-#MSUB -d /users/reckin/svn/scott/WorkCases/Scott/RT3/
-
-module load lampi/1.5.16
+module load gcc/4.3.3
+module load subversion/1.4.2
+module load intel-f/10.0.023
+module load openmpi-intel/1.4.3
 
 echo "------- Running Program -------"
-mpirun -np 32 /users/reckin/svn/scott/WorkCases/Scott/RT3/wlt_3d_parallel_rtv01.out /users/reckin/svn/scott/WorkCases/Scott/RT3/rtv01.inp
-
-#    @ N = `cat resubmit`
-#    if ( $N > 0 ) then
-#      @ N--
-#      echo $N >! resubmit
-#      cd /users/mpeterse/flash/launch_runs
-#      submit_to_Q $N d44c 32
-#    endif
-
+mpirun -np 64 /users/reckin/svn/scott/WorkCases/Scott/turb/wlt_3d_parallel_turb.out /scratch2/reckin/LOBO_test/turb.inp
 echo "MSUB script terminating normally"

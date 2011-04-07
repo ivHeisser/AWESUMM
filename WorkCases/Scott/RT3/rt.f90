@@ -23,9 +23,11 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, Amp_in, Dfac, alphcoef, mytol, maxMa, lammag, layertop, layerbot
+  REAL (pr) :: MAreport, CFLreport
+  REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
+  REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR, difftop, diffbot, difflay, ydifflay, zdifflay
   REAL (pr) :: e0top, e0bot, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: lams, Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
@@ -35,15 +37,16 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen
+  REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz
   INTEGER :: Nspec, methpdic, methpd, mykry, mylen, curspec
   INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
-  INTEGER :: limitj_pts, minpts
+  INTEGER :: limitj_pts, minpts, ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
+  INTEGER :: sm_j, smTP_j, pert_j
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  INTEGER, PARAMETER :: myndt=7  ! number of data values to write every time step
+  LOGICAL :: sm_alldir, smTP_alldir, pert_alldir
   LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC
@@ -57,10 +60,11 @@ MODULE user_case
   INTEGER :: nmvt, ncvt(3), nmvl, nnms  !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
-  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl
+  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
-  LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl
+  LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl, preconorig, temphump
+  INTEGER :: precontype
 
 CONTAINS
 
@@ -358,12 +362,12 @@ CONTAINS
        nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
-       !DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-       !   n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-       !   n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
-       !   n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-       !   n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
-       !END DO
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
     END IF    
 
     IF (par_rank.EQ.0) THEN
@@ -418,8 +422,7 @@ CONTAINS
     REAL (pr) :: pudu(nlocal,4,Nspec)
     REAL (pr) :: mybD, mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
     REAL (pr) :: ntem, iterdiff, initdiff, mydel, curtau, fofn, deln, delnold, delfofn
-    REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth
-    REAL (pr) :: diffdt, difft, curt, actdellen, Poffset
+    REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth, actdellen
     REAL (pr), DIMENSION (Nspec) :: myF, myG, myA
     REAL (pr), DIMENSION (2,Nspec) :: lamda
     REAL (pr), DIMENSION (dim) :: delxyz
@@ -432,7 +435,7 @@ CONTAINS
     REAL (pr) :: topbnd, botbnd, buffsize    
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-!TESTING SVN
+
      fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
      mynwlt_global=nwlt 
      CALL parallel_global_sum(INTEGER=mynwlt_global)
@@ -492,7 +495,6 @@ CONTAINS
     !if restarts - DO NOTHING
     IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   ELSE
-PRINT *, 'SLOW 1'
      IF (compdelta) THEN
         j_del = j_ptsacross
         IF (limitj_pts == 4) j_del=MIN(j_ptsacross,j_lev)
@@ -518,7 +520,6 @@ PRINT *, 'SLOW 1'
         ictanhdelta=tempdel
      END IF
 
-PRINT *, 'SLOW 2'
     IF (iter == 1) THEN
      !___________________________Finding n___________________________
      nold=10.0_pr
@@ -576,7 +577,6 @@ PRINT *, 'SLOW 2'
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finding n^^^^^^^^^^^^^^^^^^^^^^^^^^^
     END IF
 
-PRINT *, 'SLOW 3'
      DO bigi=1,Nspec
      !___________________________Setting up individual pressure___________________________
         u(:,nprs)=Pint*EXP(-x(:,1)*pureg(bigi)/pureR(bigi)/Tconst)  !P
@@ -603,7 +603,6 @@ PRINT *, 'SLOW 3'
         pudu(:,1,bigi) = u(:,nprs)
         pudu(:,2,bigi) = u(:,nden)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up individual pressure^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 4'
 
      !___________________________u and Du pert___________________________
         IF (AmpisInt) THEN
@@ -643,7 +642,6 @@ PRINT *, 'SLOW 4'
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^u and Du pert^^^^^^^^^^^^^^^^^^^^^^^^^^^
      END DO
 
-PRINT *, 'SLOW 5'
      !___________________________Setting up X and Y___________________________
         IF (ppert) THEN
            IF (AmpisInt) THEN
@@ -660,7 +658,6 @@ PRINT *, 'SLOW 5'
                    !undo-ing the peakchange, to be used for discountinuous field solutions.
         u(:,nspc(1))=MW_in(1)*u(:,nspc(1))/(MW_in(1)*u(:,nspc(1))+MW_in(2)*(1.0_pr-u(:,nspc(1))))   !Y from X 
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 6'
 
      !___________________________Getting full p and rho solutions___________________________
         DO j=1,Nspec
@@ -690,7 +687,7 @@ PRINT *, 'SLOW 6'
         END IF
         CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)        
 
-        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) !smooth P
+        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,smTP_alldir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev) !smooth P
 
         IF (smoothT) THEN
            d2u(1,:,1) = (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec) 
@@ -698,7 +695,7 @@ PRINT *, 'SLOW 6'
               d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(i))/MW_in(i) !R
            END DO
            d2u(1,:,2) = u(:,nprs)/u(:,nden)/d2u(1,:,1) !T
-           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) !smooth T
+           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,smTP_alldir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev) !smooth T
            IF (getrho) THEN
               u(:,nden) = u(:,nprs)/d2u(1,:,1)/d2u(1,:,2)  !rho
            ELSE
@@ -706,7 +703,6 @@ PRINT *, 'SLOW 6'
            END IF
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full p and rho solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 7'
 
      !___________________________Getting full velocity solutions___________________________
         IF (upert) THEN
@@ -728,7 +724,6 @@ PRINT *, 'SLOW 7'
            u(:,nvel(1):nvel(dim)) = 0.0_pr
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full velocity solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 8'
 
      !___________________________Setting up perturbed X and Y___________________________
 
@@ -753,7 +748,6 @@ PRINT *, 'SLOW 8'
         END IF
      END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up perturbed X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 9'
 
      !___________________________Finalizing all variables___________________________
      IF (addmixu) THEN
@@ -768,6 +762,16 @@ PRINT *, 'SLOW 9'
         END DO
         DO j=1,dim
            u(:,nvel(j)) = u(:,nvel(j)) + u(:,neng)*du(1,:,j)  !u_i=D*dlnR/dx_i
+        END DO
+     END IF
+
+     IF (temphump) THEN
+        u(:,neng)=(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
+        DO j=1,Nspec-1
+           u(:,neng)=u(:,neng)+u(:,nspc(j))/MW_in(j)
+        END DO
+        DO i=1,nlocal
+           u(i,nprs)=u(i,nprs) + tempamp*u(i,nden)*u(i,neng)*Tconst*EXP(-(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))**2/2.0_pr/tempsig**2)  !/SQRT(2.0_pr*pi*tempsig**2)  !P=rho*R*T_hump
         END DO
      END IF
 
@@ -790,7 +794,6 @@ PRINT *, 'SLOW 9'
      IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
   END IF
-PRINT *, 'SLOW 10'
 
      !___________________________Zero Order Quantities___________________________
           IF (modwallvals) THEN
@@ -1040,7 +1043,6 @@ PRINT *, 'SLOW 10'
           PRINT *, 'c0', c0
          END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Zero Order Quantities^^^^^^^^^^^^^^^^^^^^^^^^^^^
-PRINT *, 'SLOW 11'
   
        IF (tfacczn>0.0_pr) THEN
         IF (itfacczn<0.0_pr) THEN
@@ -1077,92 +1079,19 @@ PRINT *, 'SLOW 11'
          END IF
         END IF  
        END IF
-PRINT *, 'SLOW 12'
 
        maxMa=0.0_pr
+       layertop = -Lxyz(1)
+       layerbot =  Lxyz(1)
+       difftop(:) = layertop
+       diffbot(:) = layerbot
 
-          Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
-          Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
- 
-          Xdelta = 0.1_pr
-           
-          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
-          DO i=1,Nspec-1
-             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
-          END DO
-          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
-          Xvals(:) = (Xvals(:)-Xtopg)/((Xvals(:)-Xtopg)**2 + Xdelta**2)
-          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 11, 1, 1, 1) 
-          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
-          DO i=1,nlocal
-             IF (ABS(d2u(1,i,1)) .lt. 1.0e-12_pr) THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = -Lxyz(1)
-                ELSE
-                   zdiffs(i) = x(i,1)-Xvals(i)/du(1,i,1)
-                END IF
-             ELSEIF (zdiffs(i) .ge. 0.0_pr)  THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = -Lxyz(1)
-                ELSE
-                   zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-                      zdiffs(i) = zdiffsm(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   ELSE
-                      zdiffs(i) = zdiffs(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   END IF
-                END IF
-             ELSE
-                zdiffs(i) = -Lxyz(1)
-             END IF
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
-          END DO          
-          layertop = MAXVAL(zdiffs(:))
-          CALL parallel_global_sum (REALMAXVAL=layertop)
-
-          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
-          DO i=1,Nspec-1
-             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
-          END DO
-          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
-          Xvals(:) = (Xvals(:)-Xbotg)/((Xvals(:)-Xbotg)**2 + Xdelta**2)
-          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 11, 1, 1, 1) 
-          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
-          DO i=1,nlocal
-             IF (ABS(d2u(1,i,1)) .lt. 1.0e-12_pr) THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = Lxyz(1)
-                ELSE
-                   zdiffs(i) = x(i,1)-Xvals(i)/du(1,i,1)
-                END IF
-             ELSEIF (zdiffs(i) .ge. 0.0_pr)  THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = Lxyz(1)
-                ELSE                
-                   zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-                      zdiffs(i) = zdiffsm(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   ELSE
-                      zdiffs(i) = zdiffs(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   END IF
-                END IF
-             ELSE
-                zdiffs(i) = Lxyz(1)
-             END IF
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i))  zdiffs(i) = Lxyz(1)
-          END DO          
-          layerbot = MINVAL(zdiffs(:))
-          CALL parallel_global_sum (REALMINVAL=layerbot)
-
-          layerwidth=layertop-layerbot
           mynwlt_global = nlocal
           CALL parallel_global_sum (INTEGER=mynwlt_global)
-PRINT *, 'SLOW 111'
 
           maxMa = MAXVAL(SQRT(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)/u(:,nprs)))
           CALL parallel_global_sum(REALMAXVAL=maxMa)
+          MAreport = maxMa
           IF (par_rank.EQ.0) THEN
              PRINT *, '*****************AFTER************************************'
              PRINT *, 'max Ma = ', maxMa
@@ -1261,8 +1190,9 @@ PRINT *, 'SLOW 111'
        myiter = myiter + 1
        hyperr = MAXVAL(ABS(du(:,1)))
        CALL parallel_global_sum (REALMAXVAL=hyperr)
-       PRINT *, 'In hyperP: myiter=', myiter, 'error=', hyperr
+       !PRINT *, 'In hyperP: myiter=', myiter, 'error=', hyperr
     END DO
+       PRINT *, 'In hyperP: myiter=', myiter, 'error=', hyperr
   END SUBROUTINE hyperP
 
   SUBROUTINE shiftingP (hydP,nlocal)
@@ -1386,7 +1316,6 @@ PRINT *, 'SLOW 111'
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,Nspec-1), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff
-    REAL (pr) :: diffdt, difft, curt
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: du
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: d2u
@@ -1404,7 +1333,7 @@ PRINT *, 'SLOW 111'
                  smoothu(i,:)=0.5_pr
               END IF
            END DO
-           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspec-1),nlocal,Nspec-1,methdiff,IDdiff,diffalldir,Dfac,alphcoef) 
+           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspec-1),nlocal,Nspec-1,methdiff,IDdiff,sm_alldir,sm_dfac,sm_delta,sm_deltadel,sm_j,j_lev) !smooth X
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
@@ -1427,7 +1356,6 @@ PRINT *, 'SLOW 111'
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: u1,u2,uX
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff
-    REAL (pr) :: diffdt, difft, curt
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: du
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: d2u
@@ -1443,13 +1371,10 @@ PRINT *, 'SLOW 111'
            d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
            DO i=1,nlocal
               zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
-              IF (zdiff .gt. 1.0e-12_pr) THEN
+              IF (zdiff .gt. 0.0_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff))
-              !ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
               ELSE
                  smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff))
-              !ELSE
-              !   smoothu(i) = 0.5_pr*(u1(i)+u2(i))*Pint*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/Pint
               END IF
            END DO
         ELSE IF (vartype==2) THEN
@@ -1459,13 +1384,10 @@ PRINT *, 'SLOW 111'
            d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
            DO i=1,nlocal
               zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
-              IF (zdiff .gt. 1.0e-12_pr) THEN
+              IF (zdiff .gt. 0.0_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff)/pureR(1)/Tconst)
-              !ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
               ELSE
                  smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff)/pureR(2)/Tconst)
-              !ELSE
-              !   smoothu(i) = 0.5_pr*(u1(i)*pureR(1)+u2(i)*pureR(2))*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/d2u(1,i,1)
               END IF
            END DO
         ELSE
@@ -1484,7 +1406,7 @@ PRINT *, 'SLOW 111'
                     smoothu(i) = 0.5_pr*(u1(i)+u2(i))
                  END IF
               END DO
-              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) 
+              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pert_alldir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev) !smooth X
            ELSE 
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
@@ -1498,23 +1420,35 @@ PRINT *, 'SLOW 111'
         END IF
   END SUBROUTINE smoothpert
 
-  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffall,Dfac_loc,alph_loc)
+  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffall,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in)
     !---vartype: 1-pressure, 2-density, else-smooth based on species
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff 
     LOGICAL, INTENT(IN) :: diffall
-    REAL(pr), INTENT(IN) :: Dfac_loc, alph_loc
-    REAL (pr) :: diffdt, difft, curt
-    REAL (pr), DIMENSION (dim) :: delxyz
+    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
+    REAL (pr) :: diffdt, difft, curt, mydelta
+    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i
+    INTEGER :: Nt, tstp, i, j_sm, j_st
     INTEGER, PARAMETER :: meth=1
-       delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
-       diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-       difft=4.0_pr*alph_loc/(SUM(1.0_pr/delxyz(:)**2)) 
+       j_sm=j_sm_in
+       j_st=j_st_in
+       IF (j_sm==-1) j_sm=j_lev
+       IF (j_sm==-2) j_sm=j_mx
+       IF (j_sm==-3) j_sm=j_mx-1
+       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
+       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
+       IF (diffall) THEN
+          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
+       ELSE
+          diffdt=Dfac_loc/2.0_pr*delxyz_st(1)**2
+       END IF
+       mydelta=delta_loc
+       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
+       difft=mydelta**2/4.0_pr/pi
        Nt=CEILING(difft/diffdt)
        tstp=0
        curt=0.0_pr
@@ -2901,6 +2835,8 @@ PRINT *, 'SLOW 111'
                 faceval=REAL(face(1),pr)
                 faceint=(3-face(1))/2
 
+                IF (LODIslipeasy) faceval=0.0_pr
+
                 charX(1:nloc,1) = ulc(iloc(1:nloc),nden)*du(2,iloc(1:nloc),1)+faceval/d2u(1,iloc(1:nloc),2)*(du(1,iloc(1:nloc),1)-dP0(faceint))  
                 charX(1:nloc,2) = charX(1:nloc,1)*d2u(1,iloc(1:nloc),2)**2
 
@@ -3025,6 +2961,8 @@ PRINT *, 'SLOW 111'
 
                 faceval=REAL(face(1),pr)
                 faceint=(3-face(1))/2
+
+                IF (LODIslipeasy) faceval=0.0_pr
 
                 charX_prev(1:nloc,1) = ulc_prev(iloc(1:nloc),nden)*du(3,iloc(1:nloc),1)+faceval/d2u(1,iloc(1:nloc),2)*(du(1,iloc(1:nloc),1)-dP0(faceint))  
                 charX_prev(1:nloc,2) = charX_prev(1:nloc,1)*d2u(1,iloc(1:nloc),2)**2
@@ -5701,6 +5639,79 @@ PRINT *, 'SLOW 111'
     user_chi(:) = bigU(:,1) + bigU(:,2)
   END FUNCTION user_chi
 
+  FUNCTION user_preconditioner (nlocal, ne_local)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal*ne_local) :: user_preconditioner
+    INTEGER :: i, j, shift
+    REAL (pr), DIMENSION (nlocal, 2) :: utemp
+    IF (preconorig) THEN
+       utemp(:,1) = 1.0_pr
+       utemp(:,1) = (SIGN(utemp(:,1),x(:,1)) + 1.0_pr)/2.0_pr
+       utemp(:,2) = (pureg(1)-pureg(2))*utemp(:,1) + pureg(2) !g
+       utemp(:,1) = (pureR(1)-pureR(2))*utemp(:,1) + pureR(2) !R
+       DO i=1,ne_local
+        shift=nwlt*(i-1) + 1
+        IF (i.LT.nvel(1) .OR. i.GT.nvel(dim)) THEN
+          user_preconditioner(shift:shift+nwlt) = EXP(-x(:,1)*utemp(:,2)/utemp(:,1)/Tconst)
+          IF (precontype==1) THEN
+             user_preconditioner(shift:shift+nwlt) = user_preconditioner(shift:shift+nwlt)*Pint/utemp(:,1)/Tconst
+          ELSEIF (precontype==2) THEN
+             user_preconditioner(shift:shift+nwlt) = user_preconditioner(shift:shift+nwlt)*Pint
+          END IF
+        ELSE
+          user_preconditioner(shift:shift+nwlt) = 1.0_pr
+        END IF
+       END DO
+    ELSE
+       IF (precontype==1) THEN
+          DO i=1,ne_local
+           shift=nwlt*(i-1) + 1
+           IF (i.LT.nvel(1) .OR. i.GT.nvel(dim)) THEN
+             user_preconditioner(shift:shift+nwlt) = u(:,nden)
+           ELSE
+             user_preconditioner(shift:shift+nwlt) = 1.0_pr
+           END IF
+          END DO
+       ELSEIF (precontype==2) THEN
+          DO i=1,ne_local
+           shift=nwlt*(i-1) + 1
+           IF (i.LT.nvel(1) .OR. i.GT.nvel(dim)) THEN
+             user_preconditioner(shift:shift+nwlt) = u(:,nprs)
+           ELSE
+             user_preconditioner(shift:shift+nwlt) = 1.0_pr
+           END IF
+          END DO
+       ELSEIF (precontype==3) THEN
+          DO i=1,ne_local
+           shift=nwlt*(i-1) + 1
+           IF (i.LT.nvel(1) .OR. i.GT.nvel(dim)) THEN
+             user_preconditioner(shift:shift+nwlt) = u(:,nprs)/Pint
+           ELSE
+             user_preconditioner(shift:shift+nwlt) = 1.0_pr
+           END IF
+          END DO
+       ELSE
+          utemp(:,1) = u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)
+          utemp(:,2) = utemp(:,1)*gr_in(Nspec)
+          utemp(:,1) = utemp(:,1)/MW_in(Nspec)
+          DO j=1,Nspec-1
+             utemp(:,1) = utemp(:,1) + u(:,nspc(j))/MW_in(j) !R
+             utemp(:,2) = utemp(:,2) + u(:,nspc(j))*gr_in(j) !g
+          END DO
+          utemp(:,1) = EXP(-x(:,1)*utemp(:,2)/utemp(:,1)/Tconst)
+          DO i=1,ne_local
+           shift=nwlt*(i-1) + 1
+           IF (i.LT.nvel(1) .OR. i.GT.nvel(dim)) THEN
+             user_preconditioner(shift:shift+nwlt) = utemp(:,1)
+           ELSE
+             user_preconditioner(shift:shift+nwlt) = 1.0_pr
+           END IF
+          END DO
+       END IF
+    END IF 
+  END FUNCTION user_preconditioner
+
   SUBROUTINE user_bufferzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -6478,114 +6489,175 @@ PRINT *, 'SLOW 111'
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
-    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg, Xdelta
-    REAL (pr), DIMENSION(nwlt) :: Xvals, zdiffs, zdiffsm
+    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg, Xdelta, VolXtop, VolXbot, VolXmix, VolXtot, zdiffsp, zdiffsm
+    REAL (pr), DIMENSION(nwlt) :: Xvals
+    REAL (pr), DIMENSION(nwlt,2) :: Xvalstopbot, zdiffs, tbspots, mixspots, diffspots
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
+    REAL (pr), DIMENSION(2,nwlt,dim) :: du, d2u    
+    INTEGER :: methc, methf, methb, allnwlt, fullnwlt, diffint, diffintz
     INTEGER, PARAMETER :: meth=1
+    CHARACTER(LEN=8):: numstrng, procnum
+    REAL (pr) :: nwltper, nwltcomp, nwltpermx, nwltcompmx
+    LOGICAL :: dodiffhere
+
+    mynwlt_global = nwlt
+    fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+    allnwlt = PRODUCT(mxyz(:)*2**(j_mx-1))
+    CALL parallel_global_sum (INTEGER=mynwlt_global)
+    nwltper = REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+    nwltcomp = 100.0_pr*(1.0_pr-nwltper)
+    nwltpermx = REAL(mynwlt_global,pr)/REAL(allnwlt,pr)
+    nwltcompmx = 100.0_pr*(1.0_pr-nwltpermx)
+
+    methc = meth
+    methf = meth + BIASING_FORWARD
+    methb = meth + BIASING_BACKWARD
 
           CALL get_all_local_h (h_arr)
 
           Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
           Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
           
-          Xdelta = 0.1_pr
+          Xdelta = SQRT(layerthresh*(1.0_pr-2.0_pr*peakchange))
           
           Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
           DO i=1,Nspec-1
              Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
           END DO
           Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
-          Xvals(:) = (Xvals(:)-Xtopg)/((Xvals(:)-Xtopg)**2 + Xdelta**2)
-          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 11, 1, 1, 1) 
-          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
+          Xvalstopbot(:,1) = (Xvals(:)-Xtopg)/((Xvals(:)-Xtopg)**2 + Xdelta**2)
+          Xvalstopbot(:,2) = (Xbotg-Xvals(:))/((Xvals(:)-Xbotg)**2 + Xdelta**2)
+          CALL c_diff_fast(Xvalstopbot(:,1:2), du(1:2,:,:), d2u(1:2,:,:), j_lev, nwlt, methc, 11, 2, 1, 2) 
+
+          zdiffs(:,1) =   du(1,:,1)**2 - 2.0_pr*Xvalstopbot(:,1)*d2u(1,:,1)
+          zdiffs(:,2) =   du(2,:,1)**2 - 2.0_pr*Xvalstopbot(:,2)*d2u(2,:,1)
+
+          tbspots(:,1) = -Lxyz(1)
+          tbspots(:,2) =  Lxyz(1)
           DO i=1,nwlt
-             IF (ABS(d2u(1,i,1)) .lt. 1.0e-12_pr) THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = -Lxyz(1)
-                ELSE
-                   zdiffs(i) = x(i,1)-Xvals(i)/du(1,i,1)
-                END IF
-             ELSEIF (zdiffs(i) .ge. 0.0_pr)  THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = Lxyz(1)
-                ELSE
-                   zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-                      zdiffs(i) = zdiffsm(i)+x(i,1) - Xvals(i)/du(1,i,1)
+             IF (ABS(Xvals(i)-Xtopg) .LT. Xdelta) THEN
+                IF ((ABS(d2u(1,i,1)) .ge. 1.0e-12_pr) .AND. (zdiffs(i,1) .ge. 0.0_pr)) THEN
+                   zdiffsp = (-du(1,i,1)+SQRT(zdiffs(i,1)))/d2u(1,i,1)
+                   zdiffsm = (-du(1,i,1)-SQRT(zdiffs(i,1)))/d2u(1,i,1)
+                   IF (ABS(zdiffsm) > ABS(zdiffsp)) THEN
+                      IF (ABS(zdiffsp)<h_arr(1,i)) tbspots(i,1) = x(i,1) + zdiffsp
                    ELSE
-                      zdiffs(i) = zdiffs(i)+x(i,1) - Xvals(i)/du(1,i,1)
+                      IF (ABS(zdiffsm)<h_arr(1,i)) tbspots(i,1) = x(i,1) + zdiffsm
                    END IF
+                ELSEIF ((ABS(d2u(1,i,1)) .lt. 1.0e-12_pr) .AND. (ABS(du(1,i,1)) .ge. 1.0e-12_pr)) THEN
+                   zdiffsp = -Xvalstopbot(i,1)/du(1,i,1)
+                   IF (ABS(zdiffsp)<h_arr(1,i)) tbspots(i,1) = x(i,1) + zdiffsp
                 END IF
-             ELSE
-                zdiffs(i) = -Lxyz(1)
              END IF
-             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop)/2.0_pr )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+
+             IF (ABS(Xvals(i)-Xbotg) .LT. Xdelta) THEN
+                IF ((ABS(d2u(2,i,1)) .ge. 1.0e-12_pr) .AND. (zdiffs(i,2) .ge. 0.0_pr)) THEN
+                   zdiffsp = (-du(2,i,1)+SQRT(zdiffs(i,2)))/d2u(2,i,1)
+                   zdiffsm = (-du(2,i,1)-SQRT(zdiffs(i,2)))/d2u(2,i,1)
+                   IF (ABS(zdiffsm) > ABS(zdiffsp)) THEN
+                      IF (ABS(zdiffsp)<h_arr(1,i)) tbspots(i,2) = x(i,1) + zdiffsp
+                   ELSE
+                      IF (ABS(zdiffsm)<h_arr(1,i)) tbspots(i,2) = x(i,1) + zdiffsm
+                   END IF
+                ELSEIF ((ABS(d2u(2,i,1)) .lt. 1.0e-12_pr) .AND. (ABS(du(2,i,1)) .ge. 1.0e-12_pr)) THEN
+                   zdiffsp = -Xvalstopbot(i,2)/du(2,i,1)
+                   IF (ABS(zdiffsp)<h_arr(1,i)) tbspots(i,2) = x(i,1) + zdiffsp
+                END IF
+             END IF
+
+             mixspots(i,:) = tbspots(i,:)
+             IF (layertop-layerbot>0.0_pr) THEN
+                IF (ABS(mixspots(i,1)-layertop)/2.0_pr >h_arr(1,i)) mixspots(i,1) = -Lxyz(1)
+                IF (ABS(mixspots(i,2)-layerbot)/2.0_pr >h_arr(1,i)) mixspots(i,2) =  Lxyz(1)
+             END IF
+
+             diffspots(i,:) = tbspots(i,:)
+             diffint = NINT(x(i,2)/diffdely)
+             IF (dim==3) diffintz = NINT(x(i,3)/diffdelz)
+             dodiffhere = ABS(x(i,2)-REAL(diffint,pr)*diffdely) .LT. 1.0e-12_pr
+             IF (dim==3) dodiffhere = (ABS(x(i,3)-REAL(diffintz,pr)*diffdelz) .LT. 1.0e-12_pr) .AND. dodiffhere
+             IF (dodiffhere) THEN
+                diffint = diffint + 1
+                IF (dim==3) diffint = diffint + ptsdiffy*diffintz 
+                IF (difftop(diffint)-diffbot(diffint)>0.0_pr) THEN
+                   IF (ABS(diffspots(i,1)-difftop(diffint))/2.0_pr >h_arr(1,i)) diffspots(i,1) = -Lxyz(1)
+                   IF (ABS(diffspots(i,2)-diffbot(diffint))/2.0_pr >h_arr(1,i)) diffspots(i,2) =  Lxyz(1)
+                   difftop(diffint) = MAX(difftop(diffint),diffspots(i,1)) 
+                   diffbot(diffint) = MIN(diffbot(diffint),diffspots(i,2)) 
+                ELSE
+                   difftop(diffint) = MAX(difftop(diffint),diffspots(i,1)) 
+                   diffbot(diffint) = MIN(diffbot(diffint),diffspots(i,2)) 
+                END IF
+             END IF
           END DO          
-          layertop = MAXVAL(zdiffs(:))
+          layertop = MAXVAL(mixspots(:,1))
           CALL parallel_global_sum (REALMAXVAL=layertop)
-
-          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
-          DO i=1,Nspec-1
-             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
-          END DO
-          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
-          Xvals(:) = (Xvals(:)-Xbotg)/((Xvals(:)-Xbotg)**2 + Xdelta**2)
-          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 11, 1, 1, 1) 
-          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
-          DO i=1,nwlt
-             IF (ABS(d2u(1,i,1)) .lt. 1.0e-12_pr) THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = Lxyz(1)
-                ELSE
-                   zdiffs(i) = x(i,1)-Xvals(i)/du(1,i,1)
-                END IF
-             ELSEIF (zdiffs(i) .ge. 0.0_pr)  THEN
-                IF (ABS(du(1,i,1)) .lt. 1.0e-12_pr) THEN
-                   zdiffs(i) = Lxyz(1)
-                ELSE
-                   zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1) + Xvals(i)/du(1,i,1)
-                   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-                      zdiffs(i) = zdiffsm(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   ELSE
-                      zdiffs(i) = zdiffs(i)+x(i,1) - Xvals(i)/du(1,i,1)
-                   END IF
-                END IF
-             ELSE
-                zdiffs(i) = Lxyz(1)
-             END IF
-             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layerbot)/2.0_pr )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
-          END DO          
-          layerbot = MINVAL(zdiffs(:))
+          layerbot = MINVAL(mixspots(:,2))
           CALL parallel_global_sum (REALMINVAL=layerbot)
-
           layerwidth=layertop-layerbot
-          mynwlt_global = nwlt
-          CALL parallel_global_sum (INTEGER=mynwlt_global)
 
-    ! output at processor 0 only
-    IF (par_rank.EQ.0) THEN
-       OPEN(unit=55,file=TRIM(stat_filebase)//"_LST.txt",position="append")
-       IF (startup_flag == 0) THEN  !Make the number of writes the same here as below
-          WRITE(55,*) nold
-          DO i=2,myndt
-             WRITE(55,*) 0.0_pr
+          DO i=1,ptsdifftot
+             CALL parallel_global_sum (REALMAXVAL=difftop(i))
+             CALL parallel_global_sum (REALMINVAL=diffbot(i))
           END DO
-       END IF
-       DO i=1,myndt
-          IF (i==1) WRITE(55,*) t
-          IF (i==2) WRITE(55,*) REAL(nwlt_global,pr)
-          IF (i==3) WRITE(55,*) REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr))
-          IF (i==4) WRITE(55,*) timer_val(2)
-          IF (i==5) WRITE(55,*) layertop
-          IF (i==6) WRITE(55,*) layerbot
-          IF (i==7) WRITE(55,*) layerwidth
-       END DO
-       CLOSE(55)
-    END IF
+          difflay(:) = difftop(:) - diffbot(:)
 
+          VolXtop = 0.0_pr
+          VolXbot = 0.0_pr
+          VolXmix = 0.0_pr
+          DO i=1,nwlt
+             IF (Xvals(i) .GT. Xtopg) THEN
+                VolXtop = VolXtop + dA(i) 
+             ELSEIF (Xvals(i) .LT. Xbotg) THEN
+                VolXbot = VolXbot + dA(i) 
+             ELSE 
+                VolXmix = VolXmix + dA(i) 
+             END IF
+          END DO
+          VolXtot = VolXtop + VolXbot + VolXmix
+
+   !ORDER OF STATS WRITE TO FILE
+   ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix'
+   IF (par_rank==0) THEN
+      WRITE(*,'(" ")')
+      WRITE(*,'("************************ RayTayInst Statistics on the Fly **************************")')
+      WRITE(*,'("*       time=",E12.5,"             eps=",E12.5,"      nwlt=",I12  ,5x," *")') &
+                    t,eps,mynwlt_global
+      WRITE(*,'("*  n_percent=",E12.5,"     compression=",E12.5," n_per_all=",E12.5,5x," *")') &
+                    nwltper,nwltcomp,nwltpermx
+      WRITE(*,'("*   comp_all=",E12.5,"             cpu=",E12.5,"    denscl=",E12.5,5x," *")') &
+                    nwltcompmx,timer_val(2),scl_global(nden)
+      WRITE(*,'("*     velscl=",E12.5,"          prsscl=",E12.5,"    spcscl=",E12.5,5x," *")') &
+                    scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1))
+      WRITE(*,'("*     vonscl=",E12.5,"          tmpscl=",E12.5,"    sonscl=",E12.5,5x," *")') &
+                    scl_global(nvon(1)),scl_global(nton),scl_global(nson(1))
+      WRITE(*,'("*         Ma=",E12.5,"             CFL=",E12.5,"        dt=",E12.5,5x," *")') &
+                    MAreport,CFLreport,dt
+      WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
+                    layertop, layerbot, layerwidth
+      WRITE(*,'("*    VolXtop=",E12.5,"         VolXbot=",E12.5,"   VolXmix=",E12.5,5x," *")') &
+                    VolXtop,VolXbot,VolXmix
+      DO i=1,ptsdifftot
+      WRITE(*,'("*      diffy=",E12.5,"           diffz=",E12.5," difflayer=",E12.5,5x," *")') &
+                    ydifflay(i),zdifflay(i), difflay(i)
+      END DO
+      WRITE(*,'("************************************************************************************")')
+      WRITE(*,'(" ")')
+   END IF
+
+   IF (par_rank==0) THEN
+      WRITE (procnum,'(I8)') par_rank          
+      OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
+      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 21(e16.8 , '' ''),i12, '' ''  )' )  &
+                    t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
+                    scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
+                    MAreport,CFLreport,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, ptsdifftot
+      DO i=1,ptsdifftot-1
+         WRITE(UNIT=55,ADVANCE='NO', FMT='( 5(e16.8 , '' '') )' )  ydifflay(i), zdifflay(i), difftop(i), diffbot(i), difflay(i)
+      END DO
+      WRITE(UNIT=55,ADVANCE='YES', FMT='( 5(e16.8 , '' '') )' )  ydifflay(ptsdifftot), zdifflay(ptsdifftot), difftop(ptsdifftot), diffbot(ptsdifftot), difflay(ptsdifftot)
+      CLOSE(55)
+   END IF
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -6612,9 +6684,9 @@ PRINT *, 'SLOW 111'
   ! 
   SUBROUTINE user_read_input()
     IMPLICIT NONE
-    INTEGER :: i
+    INTEGER :: i, j, ind
     CHARACTER(LEN=64)::stat_filebase_temp
-    CHARACTER(LEN=8):: numstrng
+    CHARACTER(LEN=8):: numstrng, procnum
     INTEGER :: myiter
     LOGICAL :: checkit 
     REAL (pr) :: halfdomsize
@@ -6643,6 +6715,11 @@ PRINT *, 'SLOW 111'
     call input_integer ('globFlux',globFlux,'stop', 'globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     call input_integer ('hydropic',hydropic,'stop', 'hydropic: 1 to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC, 2 to use hypersolver')
+    call input_integer ('ptsdiff',ptsdiff,'stop', 'ptsdiff: points in y and z to calc diffusion layer height')
+    call input_integer ('sm_j',sm_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
+    call input_integer ('pert_j',pert_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
+    call input_integer ('smTP_j',smTP_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
+    call input_integer ('precontype',precontype,'stop', 'precontype: 1=rho, 2=P, 3=P/P0, 4=exp(-xg/RT0)')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
     ALLOCATE(bD_in(1:Nspec))
@@ -6660,8 +6737,6 @@ PRINT *, 'SLOW 111'
     call input_real ('Amp_in',Amp_in,'stop', 'Amp_in: initial amplitude for sine wave')
     call input_real ('icerfdelta',icerfdelta,'stop', 'icerfdelta: delta to be used in IC inside DERF')
     call input_real ('ictanhdelta',ictanhdelta,'stop', 'ictanhdelta: delta to be used in IC inside TANH')
-    call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
-    call input_real ('Dfac',Dfac,'stop', 'Dfac: fraction to apply to diffusion dt in IC')
     call input_real_vector ('ks',ks(1:dim-1),dim-1,'stop', 'ks: y&z-direction perturbation wavenumber')
     call input_real ('mytol',mytol,'stop', 'mytol: tolerance used in my PDEs solved with Linsolve')
     call input_real ('newtontol',newtontol,'stop', 'newtontol: tolerance used in my Newton solver')
@@ -6689,6 +6764,17 @@ PRINT *, 'SLOW 111'
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
+    call input_real ('sm_dfac',sm_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
+    call input_real ('pert_dfac',pert_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
+    call input_real ('smTP_dfac',smTP_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
+    call input_real ('sm_delta',sm_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
+    call input_real ('pert_delta',pert_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
+    call input_real ('smTP_delta',smTP_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
+    call input_real ('sm_deltadel',sm_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
+    call input_real ('pert_deltadel',pert_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
+    call input_real ('smTP_deltadel',smTP_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
+    call input_real ('tempsig',tempsig,'stop', 'tempsig: sigma for temperature hump')
+    call input_real ('tempamp',tempamp,'stop', 'tempamp: amplitude for temperature hump')
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
@@ -6697,8 +6783,9 @@ PRINT *, 'SLOW 111'
     call input_logical ('pertuseerf',pertuseerf,'stop', 'pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH')
     call input_logical ('doicdiff',doicdiff,'stop', 'doicdiff: T to diffuse IC, F to use ERF or TANH')
     call input_logical ('pertdoicdiff',pertdoicdiff,'stop', 'pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH')
-    call input_logical ('diffalldir',diffalldir,'stop', 'diffalldir: T to diffuse IC in all directions, F to do just in x')
-    call input_logical ('pertdiffalldir',pertdiffalldir,'stop', 'pertdiffalldir: T to diffuse IC perturbation in all directions, F to do just in x')
+    call input_logical ('sm_alldir',sm_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
+    call input_logical ('pert_alldir',pert_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
+    call input_logical ('smTP_alldir',smTP_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
     call input_logical ('stepic',stepic,'stop', 'stepic: T to use step interface for IC, F to smooth')
     call input_logical ('pertstepic',pertstepic,'stop', 'pertstepic: T to use step interface for IC perturbation, F to smooth')
     call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
@@ -6740,6 +6827,7 @@ PRINT *, 'SLOW 111'
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
     call input_logical ('buffRewait',buffRewait,'stop', 'buffRewait: T to wait until acoustic waves reach boundaries to do buffRe')
     call input_logical ('LODIset',LODIset,'stop', 'LODIset: T to set characteristics u+/-c only, F to check all characteristics')
+    call input_logical ('LODIslipeasy',LODIslipeasy,'stop', 'LODIslipeasy: T to simple LODIslip, where dp/dx=0 set in eqns')
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
     call input_logical ('doassym',doassym,'stop', 'doassym: T to modify assym parameters in user_code')
@@ -6748,6 +6836,8 @@ PRINT *, 'SLOW 111'
     call input_logical ('getrho',getrho,'stop', 'getrho: T to calc rho after smoothT, F to calc pressure')
     call input_logical ('smoothP',smoothP,'stop', 'smoothP: T to smooth pressure after pert added')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    call input_logical ('preconorig',preconorig,'stop', 'preconorig: T=use 0th functions, F=use nth functions')
+    call input_logical ('temphump',temphump,'stop', 'temphump: T to add temperature hump')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -6815,37 +6905,93 @@ PRINT *, 'SLOW 111'
     Pint = 1.0/Ma**2
     pBcoef=pBsig
 
-    IF (same_filename) THEN
-       stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
+    ptsdiffy=1
+    ptsdiffz=1
+    IF (ptsdiff.LE.0) THEN
+       diffdely=(xyzlimits(2,2)-xyzlimits(1,2))/REAL(mxyz(2),pr)
+       ptsdiffy=mxyz(2)
+    ELSE
+       diffdely=(xyzlimits(2,2)-xyzlimits(1,2))/REAL(ptsdiff,pr)
+       ptsdiffy=ptsdiff
     END IF
-   IF (par_rank.EQ.0) THEN
-    IF (erase_old) THEN
-       INQUIRE(FILE=TRIM(stat_filebase)//"_LST.txt",EXIST=checkit)
-       IF (checkit) THEN
-          PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
+    IF (dim==3) THEN
+       IF (ptsdiff.LE.0) THEN
+          diffdelz=(xyzlimits(2,3)-xyzlimits(1,3))/REAL(mxyz(3),pr)
+          ptsdiffz=mxyz(3)
+       ELSE
+          diffdelz=(xyzlimits(2,3)-xyzlimits(1,3))/REAL(ptsdiff,pr)
+          ptsdiffz=ptsdiff
        END IF
     ELSE
-       checkit=.TRUE.
-       myiter=0
-       stat_filebase_temp=stat_filebase
-       DO WHILE (checkit)
-          INQUIRE(FILE=TRIM(stat_filebase)//"_LST.txt",EXIST=checkit)
-          IF (checkit) THEN
-             myiter=myiter+1
-             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_LST.txt" 
-             WRITE (numstrng,'(I8)') myiter
-             stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
-             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_LST.txt"
-          END IF
+       diffdelz=0.0_pr
+    END IF
+    ptsdifftot = ptsdiffy*ptsdiffz
+
+    IF (ALLOCATED(difftop)) DEALLOCATE(difftop)
+    IF (ALLOCATED(diffbot)) DEALLOCATE(diffbot)
+    IF (ALLOCATED(difflay)) DEALLOCATE(difflay)
+    IF (ALLOCATED(ydifflay)) DEALLOCATE(ydifflay)
+    IF (ALLOCATED(zdifflay)) DEALLOCATE(zdifflay)
+    ALLOCATE(difftop(ptsdifftot),diffbot(ptsdifftot),difflay(ptsdifftot),ydifflay(ptsdifftot),zdifflay(ptsdifftot))
+
+    DO j=1,ptsdiffz
+       DO i=1,ptsdiffy
+          ind = i + (j-1)*ptsdiffy
+          ydifflay(ind) = diffdely*(i-1)
+          zdifflay(ind) = diffdelz*(j-1)
        END DO
-       PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
+    END DO
+
+    IF (IC_restart_mode==1) erase_old=.TRUE.
+    IF (same_filename) stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
+    WRITE (procnum,'(I8)') par_rank          
+    myiter=0
+    stat_filebase_temp=stat_filebase
+    IF (erase_old) THEN
+       IF (par_rank==0) THEN
+          INQUIRE(FILE=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          IF (checkit) THEN
+             IF (IC_restart_mode.NE.1) THEN
+                PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
+                OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
+                WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
+                WRITE(55,ADVANCE='NO', FMT='( '' Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+                DO i=1,ptsdifftot-1
+                   WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+                END DO
+                WRITE(55,ADVANCE='YES', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+                CLOSE(55)
+             END IF
+          END IF
+       END IF
+    ELSE
+       IF (par_rank==0) THEN
+          checkit=.TRUE.
+          DO WHILE (checkit)
+             INQUIRE(FILE=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+             IF (checkit) THEN
+                myiter=myiter+1
+                PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt" 
+                WRITE (numstrng,'(I8)') myiter
+                stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
+                PRINT *, 'USING:  ',TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt"
+             END IF
+          END DO
+          PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
+          OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
+          WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
+          WRITE(55,ADVANCE='NO', FMT='( '' Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+          DO i=1,ptsdifftot-1
+             WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+          END DO
+          WRITE(55,ADVANCE='YES', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+          CLOSE(55)
+       END IF
+       CALL parallel_global_sum(INTEGERMAXVAL=myiter)
+       WRITE (numstrng,'(I8)') myiter
+       IF (myiter>0) stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
     END IF
-    IF (IC_restart_mode==0) THEN
-       OPEN(unit=55,file=TRIM(stat_filebase)//"_LST.txt")
-       WRITE(55,*) myndt
-       CLOSE(55)
-    END IF
-   END IF
+    IF (same_filename) file_gen = stat_filebase(7:LEN_TRIM(stat_filebase))//"."
 
      IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
@@ -7407,6 +7553,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
   CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
   minnwlt=-minnwlt
+  MAreport = maxMa
+  CFLreport = cfl_out
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'max Ma = ', maxMa

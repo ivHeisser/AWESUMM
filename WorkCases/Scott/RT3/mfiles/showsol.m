@@ -10,7 +10,7 @@ yshift=0;
 maxrat=10;
 myAt=0.1;
 mydelp=0.01;
-numlines=-5;
+numlines=9;
 
 Re=5000;
 Fr=1;
@@ -18,7 +18,7 @@ Sc=1;
 Pra=1;
 gamma1=1.4;
 gamma2=1.4;
-Ma=0.2;
+Ma=1.2;
 T0=1/Ma^2;
 
 docont=0;
@@ -1367,7 +1367,7 @@ if abs(numlines)>1 && (liney==0 || liney==1)
         tempstr=strcat('y=',num2str(centerline));
         forleg(1:length(tempstr),j)=tempstr;
         hold on
-            if(j==7)
+            if(j==70)
                 format long
                 myu = u_var(yind,390:400,1)
             end
@@ -1394,7 +1394,7 @@ if abs(numlines)>1 && (liney==0 || liney==1)
             tempstr=strcat('y=',num2str(centerline));
             forleg(1:length(tempstr),j)=tempstr;
             hold on
-            if(j==7)
+            if(j==70)
                 format long
                 myu_1 = u_var_1(yind,390:400,1)
             end

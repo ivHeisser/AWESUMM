@@ -1,14 +1,12 @@
 #! /bin/tcsh
 
-# cp /users/reckin/svn/scott/WorkCases/Scott/RT3/rtv01.inp /usr/projects/cgturb/reckin/inps/
-
 #BSUB -L /bin/tcsh
 #BSUB -n 32
 #BSUB -W 900
 #BSUB -q largeq
 # #BSUB -R os64
-#BSUB -o /usr/projects/cgturb/reckin/logs/LANL_coy_real15_1.log
-#BSUB -e /usr/projects/cgturb/reckin/logs/LANL_coy_real15_1.err
+#BSUB -o /scratch2/reckin/turb/turb_128/logs/turb_128_c004_32bit.log
+#BSUB -e /scratch2/reckin/turb/turb_128/logs/turb_128_c004_32bit.err
 
 # devq 2 2 8 720
 # largeq 2 2 512 900
@@ -18,7 +16,7 @@ echo "------- Running Program -------"
     module load subversion/1.4.2
     module load intel-f/9.1.033
     module load openmpi-intel/1.2.4
-mpirun -np 32 /users/reckin/svn/scott/WorkCases/Scott/RT3/wlt_3d_parallel_rtv01.out /usr/projects/cgturb/reckin/rtv01.inp
+mpirun -np 32 /users/reckin/svn/scott/WorkCases/Scott/turb/wlt_3d_parallel_turb.out /scratch2/reckin/turb/turb_128/turb_128_c004.inp
 
 #    @ N = `cat resubmit`
 #    if ( $N > 0 ) then
