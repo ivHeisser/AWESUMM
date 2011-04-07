@@ -23,6 +23,7 @@ MODULE SGS_incompressible
   INTEGER, PUBLIC :: n_var_SGSD      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
   INTEGER, PUBLIC :: n_var_RD        ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
   LOGICAL, PUBLIC :: saveSGSD                                                    ! Spatial Adaptive Epsilon
+  REAL (pr), PUBLIC :: EpsSpatial_Forcing_TimeScale                              ! Spatial Adaptive Epsilon
 
 
   INTEGER   :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
@@ -933,6 +934,11 @@ CONTAINS
 
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+
+       EpsSpatial_Forcing_TimeScale = SUM( dA * abs(nu_t)) 
+       CALL parallel_global_sum( REAL=EpsSpatial_Forcing_TimeScale)
+       EpsSpatial_Forcing_TimeScale = EpsSpatial_Forcing_TimeScale / ( SQRT(2.0_pr) * sumdA_global )
+
        !u_in(:,n_var_RD) = nu* nu_t**2    This is NOT Working  B/C  in this Subroutine,  u_in(:,:) is accessible up to  n_integrated, i.e.  u_in(nlocal,n_integrated)
        Local_Resolved_Dissipation(:) = nu* nu_t**2
        call Set_Local_RD( Local_Resolved_Dissipation, nlocal )
