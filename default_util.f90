@@ -369,9 +369,9 @@ CONTAINS
           PRINT *, ''
           PRINT *, '*******************************************************************************'
           PRINT *, ' Error n_var_db  /= COUNT( Union( n_var_adapt, n_var_interpolate))'
-          PRINT *, ' This is set  as a parameter in user_case_db_defs.f90 so that'
+          PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
           PRINT *, ' the u array in the db node can be statically allocated to the right length.'
-          PRINT *, ' Edit user_case_db_defs.f90 and make n_var_db == ', chk_n_var_db
+          PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db == ', chk_n_var_db
           PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
           PRINT *, ' case in user_setup_pde (). Exiting now...'
           PRINT *, '*******************************************************************************'
@@ -385,19 +385,21 @@ CONTAINS
     ! n_var_db is set as a parameter in user_case_db_defs.f90
     ! so that the u array in the db node can be statically allocated to the right length
     !
-    IF( n_var > n_var_db .AND. par_rank.EQ.0 ) THEN
-       PRINT *, ''
-       PRINT *, '*******************************************************************************'
-       PRINT *, 'Error n_var > n_var_db'
-       PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
-       PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-       PRINT *, 'Edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
-       PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
-       PRINT *, 'n_var_db = ', n_var_db
-       PRINT *, 'We will Exit now...'
-       PRINT *, '*******************************************************************************'
-       PRINT *, ''
-       STOP
+    IF( n_var > n_var_db ) THEN
+       IF ( par_rank.EQ.0 ) THEN
+          PRINT *, ''
+          PRINT *, '*******************************************************************************'
+          PRINT *, 'Error n_var > n_var_db'
+          PRINT *, 'n_var_db is set as a parameter in user_case.PARAMS.f90 so that'
+          PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+          PRINT *, 'Edit [user_case].PARAMS.f90 so n_var_db matches the value setup in the current'
+          PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
+          PRINT *, 'n_var_db = ', n_var_db
+          PRINT *, 'We will Exit now...'
+          PRINT *, '*******************************************************************************'
+          PRINT *, ''
+       END IF
+       CALL parallel_finalize; STOP
     END IF
     
     !
@@ -405,22 +407,24 @@ CONTAINS
     ! There is a reason this can happen because the derivatives can use more data_base slots then the
     ! total number of variables. But if this is not the case then memory is just being wasted'
     !
-    IF( n_var < n_var_db .AND. par_rank.EQ.0 ) THEN
-       PRINT *, ''
-       PRINT *, '*******************************************************************************'
-       PRINT *, 'Warning, Possible error, n_var < n_var_db'
-       PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
-       PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
-       PRINT *, ''
-       PRINT *, ''
-       PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
-       PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-       PRINT *, 'To change this edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
-       PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
-       PRINT *, 'n_var_db = ', n_var_db
-       PRINT *, ''
-       PRINT *, '*******************************************************************************'
-       PRINT *, ''
+    IF( n_var < n_var_db ) THEN
+       IF ( par_rank.EQ.0 ) THEN
+          PRINT *, ''
+          PRINT *, '*******************************************************************************'
+          PRINT *, 'Warning, Possible error, n_var < n_var_db'
+          PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
+          PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
+          PRINT *, ''
+          PRINT *, ''
+          PRINT *, 'n_var_db is set as a parameter in [user_case].PARAMS.f90 so that'
+          PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+          PRINT *, 'To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup in the current'
+          PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
+          PRINT *, 'n_var_db = ', n_var_db
+          PRINT *, ''
+          PRINT *, '*******************************************************************************'
+          PRINT *, ''
+       END IF
     END IF
     
   END SUBROUTINE check_setup_pde

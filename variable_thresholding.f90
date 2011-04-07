@@ -25,7 +25,8 @@ MODULE VT !variable_thresholding
   USE input_file_reader
   USE SGS_incompressible
 
-#define DEBUG_INTERPOL
+! #define DEBUG_INTERPOL
+! #define DEBUG_VT
   
   
   
@@ -42,8 +43,16 @@ MODULE VT !variable_thresholding
   REAL (pr)          :: max_eps_scale__AdpEpsSp    ! Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                              DefaultValue=1.0
   REAL (pr)          :: Forcing_Factor__AdpEpsSp   ! Factor   of   Epsilon Change   due to   Forcing Term
 
+  LOGICAL            :: initial_conditions__beforeTimeIntegration__IC_restart, post_process__beforeTimeIntegration__IC_restart
 
- 
+  INTEGER            :: Allocate_Status
+  INTEGER            ::  case_Forcing_Type   ! DefaultValue = -1 
+                                             !  1- TestingInterpolationModule    5- ExternalFlow    
+                                             !  7- SCALES|LKM|RD|SGSD| Time-Average Forcing_Norm_Denom__av | Forcing_Factor__AdpEpsSp    
+                                             !  9- SCALES|LKM|RD|SGSD| Time-Average Forcing_Norm_Denom__av | Time-Scale based on Rate-of-Strain
+                                             ! 11- SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal               | Time-Scale based on Rate-of-Strain
+
+
   !
   ! Other Specific Global Variables for
   ! Spatial Adaptive Epsilon
@@ -52,7 +61,7 @@ MODULE VT !variable_thresholding
   !LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
   !INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array 
   !REAL (pr), ALLOCATABLE   :: eps_in_SpatialSpace(:)     ! A Global Array for  eps_in_SpatialSpace(:)  [ NOTE :: This is in addition to  u(:,n_var_Epsilon) ]
-  !LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps   ! Logical map into Variables in u(,) used in 
+  !LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps  ! Logical map into Variables in u(,) used in 
                                                             ! wavelet adaptation
                                                             ! using  spatial-variable-thresholding  to determine new adaptive grid
 
@@ -73,9 +82,6 @@ MODULE VT !variable_thresholding
   
   REAL (pr)                 :: Forcing_Norm_Denom__av, Forcing_Norm_Denom__av_Evol
   INTEGER                   :: Number__av, Number__av_Evol
-
-  INTEGER                   :: Allocate_Status
-
 
 
 
@@ -104,13 +110,14 @@ CONTAINS
     call input_logical ('do_Adp_Eps_Spatial_Evol',     do_Adp_Eps_Spatial_Evol,        'default',  ' do_Adp_Eps_Spatial_Evol')
 
 
-
+    case_Forcing_Type = -1 !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-    call input_real ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
-    call input_real ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
-    call input_real ('eps_max__AdpEpsSp ',        eps_max__AdpEpsSp ,        'stop',     ' eps_max__AdpEpsSp ')
-    call input_real ('max_eps_scale__AdpEpsSp',   max_eps_scale__AdpEpsSp,   'stop',     ' max_eps_scale__AdpEpsSp')
-    call input_real ('Forcing_Factor__AdpEpsSp',  Forcing_Factor__AdpEpsSp,  'stop',     ' Forcing_Factor__AdpEpsSp')
+    call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
+    call input_real    ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
+    call input_real    ('eps_max__AdpEpsSp ',        eps_max__AdpEpsSp ,        'stop',     ' eps_max__AdpEpsSp ')
+    call input_real    ('max_eps_scale__AdpEpsSp',   max_eps_scale__AdpEpsSp,   'stop',     ' max_eps_scale__AdpEpsSp')
+    call input_real    ('Forcing_Factor__AdpEpsSp',  Forcing_Factor__AdpEpsSp,  'stop',     ' Forcing_Factor__AdpEpsSp')
+    call input_integer ('case_Forcing_Type',         case_Forcing_Type,         'stop',     ' case_Forcing_Type')
     ENDIF
 
 
@@ -136,6 +143,13 @@ CONTAINS
 
 
 
+    IF (IC_restart)  THEN
+       initial_conditions__beforeTimeIntegration__IC_restart = .TRUE.
+       post_process__beforeTimeIntegration__IC_restart       = .TRUE.
+    ELSE
+       initial_conditions__beforeTimeIntegration__IC_restart = .FALSE.
+       post_process__beforeTimeIntegration__IC_restart       = .FALSE.
+    ENDIF
 
   END SUBROUTINE user_read_input__VT
 
@@ -150,6 +164,7 @@ CONTAINS
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   SUBROUTINE  user_setup_pde__VT () 
+    USE parallel
     IMPLICIT NONE
 
 
@@ -178,8 +193,12 @@ CONTAINS
     IF( do_Adp_Eps_Spatial ) &  
     n_var_adapt_eps = .TRUE.
 
-    IF( do_Adp_Eps_Spatial ) &  
+#ifdef DEBUG_VT
+    IF( do_Adp_Eps_Spatial ) THEN  
+    IF (par_rank.EQ.0) &
     PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
+    ENDIF
+#endif
 
 
 
@@ -211,36 +230,79 @@ CONTAINS
   
   
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE user_initial_conditions__VT (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+  SUBROUTINE user_initial_conditions__VT (u_local, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
+    USE parallel
     IMPLICIT NONE
     
     INTEGER,                                INTENT (IN)     ::  nlocal, ne_local
-    INTEGER  ,                              INTENT (INOUT)  ::  iter                   ! iteration of call while adapting initial grid
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT)  ::  u
-    REAL (pr)                                               ::  scl(1:n_var),scl_fltwt
-    REAL (pr),                              INTENT (IN)     ::  t_local
-    REAL (pr)                                               ::  t_zero
-    INTEGER                                                 ::  i
+   !INTEGER  ,                              INTENT (IN)     ::  iter                   ! iteration of call while adapting initial grid
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT)  ::  u_local
+   !REAL (pr), DIMENSION (1:n_var),         INTENT (IN)     ::  scl
+   !REAL (pr),                              INTENT (IN)     ::  scl_fltwt
+   !REAL (pr),                              INTENT (IN)     ::  t_local
 
-
-    REAL (pr), DIMENSION (3)  ::  xx
-    REAL (pr), DIMENSION (3)  ::  yy
-    REAL (pr), DIMENSION (3)  ::  zz
-    
+    INTEGER                   ::  i    
+    REAL (pr), DIMENSION (3)  ::  xx, yy, zz
     REAL (pr)                 ::  Area_V1V2V3, Area_PV1V2, Area_PV2V3, Area_PV3V1
 
 
     
+
+
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+
+       IF( .not. ALLOCATED(eps_in_SpatialSpace) )       ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
+       IF(       ALLOCATED(eps_in_SpatialSpace) ) THEN
+                                                        DEALLOCATE (eps_in_SpatialSpace)
+                                                        ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
+       END IF
+    END IF
+
+
+
+
+
+
+!IF (IC_restart .AND. it==0) THEN   !in the case of restart
+!IF (  (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0))  .AND. it==0)  THEN
+!IF (  (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0))  .AND. iwrite==IC_restart_station)  THEN
+!IF (IC_restart .AND. iwrite==IC_restart_station)  THEN
+IF (initial_conditions__beforeTimeIntegration__IC_restart .OR. post_process__beforeTimeIntegration__IC_restart)  THEN
+
+    initial_conditions__beforeTimeIntegration__IC_restart = .FALSE.
+    ! Spatial Adaptive Epsilon
+    !IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
+    !   eps_in_SpatialSpace(:)  =   u_local(:,n_var_Epsilon)
+    !END IF
+    
+
+
+    !IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN 
+    !   eps_in_SpatialSpace(:)  =   u_local(:,n_var_EpsilonEvol)
+    !END IF    
+
+
+#ifdef DEBUG_VT
+     IF (par_rank.EQ.0)  PRINT *, 'it     = ', it,     ' IC_restart ... ::: user_initial_conditions__VT'
+     IF (par_rank.EQ.0)  PRINT *, 'iwrite = ', iwrite, ' IC_restart ... ::: user_initial_conditions__VT'
+#endif
+   
+        
+ELSE 
+    
+
+
+
     
     IF( do_Adp_Eps_Spatial ) THEN  
     
     
-    
        IF ( IC_Type == 0 ) THEN  
           DO i =1, nlocal
-                u(i,n_var_Epsilon) = eps_max__AdpEpsSp
+                u_local(i,n_var_Epsilon) = eps_max__AdpEpsSp
           END DO
-       ENDIF
+       END IF
     
     
     
@@ -249,20 +311,20 @@ CONTAINS
        
              IF       ( dim == 2 )  THEN
                   IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                       u(i,n_var_Epsilon) = eps_min__AdpEpsSp
+                       u_local(i,n_var_Epsilon) = eps_min__AdpEpsSp
                   ELSE
-                       u(i,n_var_Epsilon) = eps_max__AdpEpsSp
+                       u_local(i,n_var_Epsilon) = eps_max__AdpEpsSp
                   ENDIF
              ELSE IF  ( dim == 3 )  THEN
                   IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2 + (x(i,3)-Z_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                      u(i,n_var_Epsilon) = eps_min__AdpEpsSp
+                      u_local(i,n_var_Epsilon) = eps_min__AdpEpsSp
                   ELSE
-                       u(i,n_var_Epsilon) = eps_max__AdpEpsSp
-                  ENDIF
+                       u_local(i,n_var_Epsilon) = eps_max__AdpEpsSp
+                  END IF
              END IF    
        
           END DO
-       ENDIF
+       END IF
     
     
     
@@ -311,37 +373,77 @@ CONTAINS
                
                
                   IF      ( ( Area_PV1V2 + Area_PV2V3 + Area_PV3V1 ) <= Area_V1V2V3 ) THEN
-                              u(i,n_var_Epsilon) = eps_min__AdpEpsSp
+                              u_local(i,n_var_Epsilon) = eps_min__AdpEpsSp
                   ELSE IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                              u(i,n_var_Epsilon) = eps_min__AdpEpsSp
+                              u_local(i,n_var_Epsilon) = eps_min__AdpEpsSp
                   ELSE             
-                              u(i,n_var_Epsilon) = eps_max__AdpEpsSp
-                  ENDIF
+                              u_local(i,n_var_Epsilon) = eps_max__AdpEpsSp
+                  END IF
              ELSE IF  ( dim == 3 )  THEN
                     !!!!!!!!!!!!!!!!!!!
              END IF    
        
           END DO
-       ENDIF
+       END IF
 
 
-    ENDIF
+    END IF ! IF( do_Adp_Eps_Spatial )
 
 
 
 
 
-    IF( do_Adp_Eps_Spatial ) THEN      
-       IF( .not. ALLOCATED(eps_in_SpatialSpace) )       ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-       IF(       ALLOCATED(eps_in_SpatialSpace) ) THEN
-                                                        DEALLOCATE (eps_in_SpatialSpace)
-                                                        ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-       ENDIF
 
-       !nwlt_previous          = nwlt
-       eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
-    ENDIF
-  
+    IF( do_Adp_Eps_Spatial_Evol ) THEN  
+
+    
+       IF ( IC_Type == 0 ) THEN  
+          DO i =1, nlocal
+                u_local(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
+          END DO
+       END IF
+    
+    
+    
+       IF ( IC_Type == 1 ) THEN  
+          DO i =1, nlocal
+       
+             IF       ( dim == 2 )  THEN
+                  IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2) <= Radius__Spot**2 ) THEN
+                       u_local(i,n_var_EpsilonEvol) = eps_min__AdpEpsSp
+                  ELSE
+                       u_local(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
+                  ENDIF
+             ELSE IF  ( dim == 3 )  THEN
+                  IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2 + (x(i,3)-Z_Center__Spot)**2) <= Radius__Spot**2 ) THEN
+                      u_local(i,n_var_EpsilonEvol) = eps_min__AdpEpsSp
+                  ELSE
+                       u_local(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
+                  END IF
+             END IF    
+       
+          END DO
+       END IF
+
+
+
+    END IF ! IF( do_Adp_Eps_Spatial_Evol )
+
+
+
+
+
+END IF  !IF (  (IC_restart  ....
+
+
+
+
+
+
+    IF( do_Adp_Eps_Spatial )        eps_in_SpatialSpace(:) = u_local(:,n_var_Epsilon)
+   !IF( do_Adp_Eps_Spatial_Evol )   eps_in_SpatialSpace(:) = u_local(:,n_var_EpsilonEvol)
+
+
 
 
 
@@ -353,48 +455,6 @@ CONTAINS
        Forcing_Norm_Denom__av_Evol  = 0.0_pr
        Number__av_Evol              = 0
     ENDIF
-
-
-
-
-
-
-    IF( do_Adp_Eps_Spatial_Evol ) THEN  
-       !u(:,n_var_EpsilonEvol) = u(:,n_var_Epsilon)
-
-    
-       IF ( IC_Type == 0 ) THEN  
-          DO i =1, nlocal
-                u(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
-          END DO
-       ENDIF
-    
-    
-    
-       IF ( IC_Type == 1 ) THEN  
-          DO i =1, nlocal
-       
-             IF       ( dim == 2 )  THEN
-                  IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                       u(i,n_var_EpsilonEvol) = eps_min__AdpEpsSp
-                  ELSE
-                       u(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
-                  ENDIF
-             ELSE IF  ( dim == 3 )  THEN
-                  IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2 + (x(i,3)-Z_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                      u(i,n_var_EpsilonEvol) = eps_min__AdpEpsSp
-                  ELSE
-                       u(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
-                  ENDIF
-             END IF    
-       
-          END DO
-       ENDIF
-
-
-
-    ENDIF
-
 
 
   END SUBROUTINE user_initial_conditions__VT
@@ -411,6 +471,9 @@ CONTAINS
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp)
     USE parallel
+!?!    USE db_tree 
+    USE db_tree 
+
     IMPLICIT NONE
 
     INTEGER,                      INTENT (IN)      ::  n_var__AdpEpsSp
@@ -429,10 +492,12 @@ CONTAINS
     !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__n_var_AdpEpsSp  ! 2nd derivatives  of  u(n_var__AdpEpsSp)
     !REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp         ! sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
 
-    INTEGER                ::  i
-    INTEGER                ::  j
-
-
+    REAL (pr)              ::  tmp1, tmp2, tmp3
+    INTEGER                ::  i, j
+    
+!?!    LOGICAL  :: var_mask(1:n_var)
+    LOGICAL  :: var_mask(1:n_var)
+    
 
 
 
@@ -459,55 +524,28 @@ CONTAINS
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
     
+    
+      !IF (t_local <= 0.01) THEN
+      !IF (iwrite <= 1)     THEN
+      !IF (it == 0 .OR. iwrite==IC_restart_station)     THEN
+       IF (it == 0 .OR. post_process__beforeTimeIntegration__IC_restart)  THEN
+#ifdef DEBUG_VT
+         IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps'
+#endif
+         CALL user_initial_conditions__VT(u, nwlt, n_var)        
+        
+       ELSE    ! IF (it == 0)   ! IF (iwrite <= 1)   ! IF (t_local <= 0.01)
 
-       eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
 
+       eps_in_SpatialSpace(:)     =  u(:,n_var_Epsilon)       
        var_array_interpolation(1) = 1
 
 
 
-      !IF (t_local <= 0.01) THEN
-       IF (iwrite <= 1)     THEN
-         !PRINT *, 't_local <= 0.01  ::::  ',    t_local
-          IF (par_rank.EQ.0)  PRINT *, 'iwrite <= 1      ::::  ',    iwrite
-          IF ( IC_Type == 1 ) THEN  
-              IF( do_Adp_Eps_Spatial ) THEN
-                 DO i =1, nwlt             ! nlocal is not passed to this Subroutine so we have to use  nwlt instead
-                    IF       ( dim == 2 )  THEN
-                       IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                          eps_in_SpatialSpace(i) = eps_min__AdpEpsSp
-                          !PRINT *, 'n_var_Epsilon IC_Type = 1 Inside',    u(i,n_var_Epsilon) 
-                       ELSE
-                          eps_in_SpatialSpace(i) = eps_max__AdpEpsSp
-                          !PRINT *, 'n_var_Epsilon IC_Type = 1 Otside',    u(i,n_var_Epsilon) 
-                       ENDIF
-                    ELSE IF  ( dim == 3 )  THEN
-                       IF ( ((x(i,1)-X_Center__Spot)**2 + (x(i,2)-Y_Center__Spot)**2 + (x(i,3)-Z_Center__Spot)**2) <= Radius__Spot**2 ) THEN
-                          eps_in_SpatialSpace(i) = eps_min__AdpEpsSp
-                          !PRINT *, 'n_var_Epsilon IC_Type = 1 Inside',    u(i,n_var_Epsilon) 
-                       ELSE
-                          eps_in_SpatialSpace(i) = eps_max__AdpEpsSp
-                          !PRINT *, 'n_var_Epsilon IC_Type = 1 Otside',    u(i,n_var_Epsilon) 
-                       ENDIF
-                    ENDIF
-                 ENDDO
-              ENDIF
-          ENDIF  
-          
-          u(:,n_var_Epsilon)         = eps_in_SpatialSpace(:)
-          
-       ELSE    ! IF (iwrite <= 1) THEN     ! IF (t_local <= 0.01) THEN
-
-
-
-
-
-
- 
-
 
        ! Find 1st and 2nd  deriviative of  epsilon 
        CALL c_diff_fast(eps_in_SpatialSpace, &
+!?!       CALL c_diff_fast(u(:,n_var_Epsilon), &
                         d__eps_in_SpatialSpace_old(1,:,:), &
                         d2__eps_in_SpatialSpace_old(1,:,:), &
                         j_lev, nwlt, 1, 11, &                      !meth=1
@@ -517,9 +555,6 @@ CONTAINS
        !Examples of How to Call  c_diff_fast(...)
        !CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 10, ne, 1, ne)
        !CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-
-
-
 
 
 
@@ -577,10 +612,8 @@ CONTAINS
        PRINT *, ' ??????????????????????????????????????????????????????? '
        ENDIF
        !ENDIF
-!#undef DEBUG_INTERPOL
+       !#undef DEBUG_INTERPOL
 #endif
-
-
 
 
 
@@ -592,10 +625,14 @@ CONTAINS
        !   eps_in_SpatialSpace(i) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, eps_in_SpatialSpace(i) ) )
        !END DO
 
+!?!        var_mask  = .TRUE.
+!?!        CALL request_known_list (var_mask, n_var, list_sig, j_lev)
+
 
        ! Interpolate Epsilon_Old   At the   Location (x –u*dt; y-v*dt; z-w*dt)
        ! interpolate ( u, du, nwlt, n_var, x_size, x, interpolation_order, var_size, var, res )   in   wavelet_filters.f90
        CALL interpolate ( eps_in_SpatialSpace, &                                   ! u(1:nwlt, 1:n_var)                        ! function
+!?!       CALL interpolate ( u(:,n_var_Epsilon), &                                   ! u(1:nwlt, 1:n_var)                        ! function
                           d__eps_in_SpatialSpace_old, &                            ! du(1:n_var,1:nwlt,1:dim)                  ! derivatives
                           nwlt, 1, nwlt, &                                         ! nwlt, n_var, x_size
                           x_interpolation, &                                       ! x(1:dim,1:x_size)                         ! points to interpolate into
@@ -608,97 +645,210 @@ CONTAINS
 
 
 
-
        ! To Prevent  "Buildup of Scales"  OR  "Loosing some Scales" ::
        ! Track the eps within a Lagrangian frame ::
        !
        ! The "Lagrangian Path-Line Diffusive Averaging Evolution" equation for eps can be expresses as follow:
-       !IF(total_sgs_diss__Global > 0.0_pr) THEN
-
-           !u(:,n_var_Epsilon)      =   eps_in_SpatialSpace(:) - dt *Psgs_diss_goal__AdpEpsSp !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
-           !
-           !  NOTE :: The following two Global variables  are declared and assigned in  "sgs_incompressible.f90"   so that we can have access to them here.
-           !  REAL(pr), PUBLIC :: Psgs_diss__Global
-           !  REAL(pr), PUBLIC :: total_sgs_diss__Global
-
-
-           !u(:,n_var_Epsilon)      =   eps_in_SpatialSpace(:) - dt *( ( u(:,n_var_ExtraAdpt_Der) - MAX(u(:,n_var_ExtraAdpt_Der) ) / MAX(u(:,n_var_ExtraAdpt_Der) ) !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
+       
+       SELECT CASE(case_Forcing_Type)
+              CASE(0)
+              !!!!  For case ::   /Simulations/TestingInterpolationModule/2D3D_Evolution_AdpEpsSpatial__Parallel/
+              !!!!
+              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp 
+!?!              u(:,n_var_Epsilon)       =   u(:,n_var_Epsilon)  -  u(:,n_var_Epsilon) * dt * Forcing_Factor__AdpEpsSp 
 
 
-           !!!!  For case ::   /Simulations/TestingInterpolationModule/2Evolution_AdpEpsSpatial_6__changes_in_MainCode/6_1__MODULE_variable_thresholding/
-           !!!!  For case ::   /Simulations/TestingInterpolationModule/3Evolution_AdpEpsSpatial_6__changes_in_MainCode/
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp)/MAXVAL(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
+              CASE(1)
+              !!!!  For case ::   /Simulations/TestingInterpolationModule/2Evolution_AdpEpsSpatial_6__changes_in_MainCode/6_1__MODULE_variable_thresholding/
+              !!!!  For case ::   /Simulations/TestingInterpolationModule/3Evolution_AdpEpsSpatial_6__changes_in_MainCode/
+              !!!!
+              tmp1 = MAXVAL(u(:,n_var__AdpEpsSp))
+              CALL parallel_global_sum( REALMAXVAL=tmp1 )
+#ifdef DEBUG_VT
+              IF (par_rank.EQ.0) PRINT *, 'VT:  MAX( u(:,n_var__AdpEpsSp) )  = ', tmp1
+#endif           
+                
+             !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp)/MAXVAL(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
+              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp)/tmp1) - Psgs_diss_goal__AdpEpsSp ) 
 
 
-           !!!!  For case ::   /Simulations/2D_varThreshold/ExternalFlow__AdpEpsSpatial/
-           !!!!u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var_modvort)/MAXVAL(u(:,n_var_modvort))) - Psgs_diss_goal__AdpEpsSp ) 
+              CASE(2)
+              !!!!  For case ::   /Simulations/2D_varThreshold/ExternalFlow__AdpEpsSpatial/
+              !!!!u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var_modvort)/MAXVAL(u(:,n_var_modvort))) - Psgs_diss_goal__AdpEpsSp ) 
 
 
-           !!!!  For any case 
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/MAXVAL(abs(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) 
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp)/MAXVAL(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) 
+              CASE(3)
+              !!!!  For any case 
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/MAXVAL(abs(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) 
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp)/MAXVAL(u(:,n_var__AdpEpsSp))) - Psgs_diss_goal__AdpEpsSp ) 
 
 
-           ! Find 1st and 2nd  deriviative of  n_var__AdpEpsSp 
-           !CALL c_diff_fast(u(:,n_var__AdpEpsSp), &
-           !                 d__n_var_AdpEpsSp(1,:,:), &
-           !                 d2__n_var_AdpEpsSp(1,:,:), &
-           !                 j_lev, nwlt, 1, 11, &                      !meth=1
-           !                 1 , 1, 1)                                  !ne , 1:dim, ne )
+              CASE(4)
+              ! Find 1st and 2nd  deriviative of  n_var__AdpEpsSp 
+              !CALL c_diff_fast(u(:,n_var__AdpEpsSp), &
+              !                 d__n_var_AdpEpsSp(1,:,:), &
+              !                 d2__n_var_AdpEpsSp(1,:,:), &
+              !                 j_lev, nwlt, 1, 11, &                      !meth=1
+              !                 1 , 1, 1)                                  !ne , 1:dim, ne )
                         
-           !du_AdpEpsSp(:) = sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
-           !PRINT *, 'MAXVAL(du_AdpEpsSp(:))  ::::  ',    MAXVAL(du_AdpEpsSp(:)) 
+              !du_AdpEpsSp(:) = sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
+              !PRINT *, 'MAXVAL(du_AdpEpsSp(:))  ::::  ',    MAXVAL(du_AdpEpsSp(:)) 
 
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(du_AdpEpsSp(:)/MAXVAL(du_AdpEpsSp(:))) - Psgs_diss_goal__AdpEpsSp ) 
-           !u(:,6) = du_AdpEpsSp(:)
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(du_AdpEpsSp(:)/MAXVAL(du_AdpEpsSp(:))) - Psgs_diss_goal__AdpEpsSp ) 
+              !u(:,6) = du_AdpEpsSp(:)
 
 
+              CASE(5)
+              !!!!  For case ::   External Flow
+              !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs(u(:,n_var__AdpEpsSp))) )  /  REAL(Number__av+1,pr)
+              !Number__av = Number__av + 1
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/Forcing_Norm_Denom__av - Psgs_diss_goal__AdpEpsSp ) 
+              !#ifdef DEBUG_VT
+              !IF (par_rank.EQ.0)
+              !PRINT *, 'Number__av  ::::  ',                           Number__av 
+              !PRINT *, 'Forcing_Norm_Denom__av  ::::  ',               Forcing_Norm_Denom__av 
+              !PRINT *, 'MAXVAL(abs(u(:,n_var__AdpEpsSp)))  ::::  ',    MAXVAL(abs(u(:,n_var__AdpEpsSp))) 
+              !ENDIF
+              !#endif
 
-           !!!!  For case ::   External Flow
-           !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs(u(:,n_var__AdpEpsSp))) )  /  REAL(Number__av+1,pr)
-           !Number__av = Number__av + 1
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/Forcing_Norm_Denom__av - Psgs_diss_goal__AdpEpsSp ) 
-           !PRINT *, 'Number__av  ::::  ',                           Number__av 
-           !PRINT *, 'Forcing_Norm_Denom__av  ::::  ',               Forcing_Norm_Denom__av 
-           !PRINT *, 'MAXVAL(abs(u(:,n_var__AdpEpsSp)))  ::::  ',    MAXVAL(abs(u(:,n_var__AdpEpsSp))) 
 
+              !CASE(66)
+              !IF(total_sgs_diss__Global > 0.0_pr) THEN
+              !u(:,n_var_Epsilon)      =   eps_in_SpatialSpace(:) - dt *Psgs_diss_goal__AdpEpsSp !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
+              !
+              !  NOTE :: The following two Global variables  are declared and assigned in  "sgs_incompressible.f90"   so that we can have access to them here.
+              !  REAL(pr), PUBLIC :: Psgs_diss__Global
+              !  REAL(pr), PUBLIC :: total_sgs_diss__Global
+
+              !u(:,n_var_Epsilon)      =   eps_in_SpatialSpace(:) - dt *( ( u(:,n_var_ExtraAdpt_Der) - MAX(u(:,n_var_ExtraAdpt_Der) ) / MAX(u(:,n_var_ExtraAdpt_Der) ) !* (Psgs_diss__Global - Psgs_diss_goal__AdpEpsSp)
+
+
+              CASE(6)
+              !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/GDM/
+              !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs(u(:,n_var__AdpEpsSp))) )  /  REAL(Number__av+1,pr)
+              !Number__av = Number__av + 1
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/Forcing_Norm_Denom__av - Psgs_diss_goal__AdpEpsSp ) 
+              !#ifdef DEBUG_VT
+              !IF (par_rank.EQ.0)
+              !PRINT *, 'Number__av  ::::  ',                           Number__av 
+              !PRINT *, 'Forcing_Norm_Denom__av  ::::  ',               Forcing_Norm_Denom__av 
+              !PRINT *, 'MAXVAL(abs(u(:,n_var__AdpEpsSp)))  ::::  ',    MAXVAL(abs(u(:,n_var__AdpEpsSp))) 
+              !ENDIF
+              !#endif
+
+
+              CASE(7)
+              !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/LKM/RSGSD/
+              !!!!  SCALES|LKM|RD|SGSD| Time-Average Forcing_Norm_Denom__av | Forcing_Factor__AdpEpsSp
+              !!!!
+              tmp1 = MAXVAL(abs( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) ))
+              CALL parallel_global_sum( REALMAXVAL=tmp1 )
+#ifdef DEBUG_VT
+              IF (par_rank.EQ.0) PRINT *, 'VT:  Max| SGSD - RD*Goal/(1-Goal) |  = ', tmp1
+#endif             
+              
+             !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )) )  /  REAL(Number__av+1,pr)
+              Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + tmp1 )  /  REAL(Number__av+1,pr)
+              Number__av = Number__av + 1
+              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
+
+#ifdef DEBUG_VT
+              tmp1 = MINVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
+              tmp2 = MAXVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
+              CALL parallel_global_sum( REALMINVAL=tmp1 )
+              CALL parallel_global_sum( REALMAXVAL=tmp2 )
+
+              IF (par_rank.EQ.0) PRINT *, 'VT:  (Min,Max)( SGSD - RD*Goal/(1-Goal) )/Time-Average  ::::   ', tmp1, tmp2
+#endif
+           
+              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) ) 
+              !PRINT *, 'MAXVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MAXVAL( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )
+              !PRINT *, 'MINVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MINVAL( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )
+
+              ! u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * 0.03 * sign(1.0_pr ,  u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp)) 
+              ! 0.03 ~=  t_eddy / 2
+  
+  
+
+
+              CASE(9)
+              !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/LKM/RSGSD/
+              !!!!  SCALES|LKM|RD|SGSD| Time-Average Forcing_Norm_Denom__av | Time-Scale based on Rate-of-Strain
+              !!!!
+              tmp1 = MAXVAL(abs( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) ))
+              CALL parallel_global_sum( REALMAXVAL=tmp1 )
+#ifdef DEBUG_VT
+              IF (par_rank.EQ.0) PRINT *, 'VT:  Max| SGSD - RD*Goal/(1-Goal) |  = ', tmp1
+#endif             
+              
+             !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )) )  /  REAL(Number__av+1,pr)
+              Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + tmp1 )  /  REAL(Number__av+1,pr)
+              Number__av = Number__av + 1
+              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) ) / EpsSpatial_Forcing_TimeScale
+
+
+              tmp1 = MINVAL( u(:,n_var__AdpEpsSp) / ( u(:,n_var__AdpEpsSp) + u(:,n_var_RD) ) )
+              tmp2 = MAXVAL( u(:,n_var__AdpEpsSp) / ( u(:,n_var__AdpEpsSp) + u(:,n_var_RD) ) )
+              tmp3 = SUM(    u(:,n_var__AdpEpsSp) / ( u(:,n_var__AdpEpsSp) + u(:,n_var_RD) ) ) / nwlt
+              CALL parallel_global_sum( REALMINVAL=tmp1 )
+              CALL parallel_global_sum( REALMAXVAL=tmp2 )
+              CALL parallel_global_sum( REAL=tmp3 )
+              IF (par_rank.EQ.0) THEN
+              PRINT *,  ' VT:  EpsSpatial_Forcing_TimeScale       = ', EpsSpatial_Forcing_TimeScale
+              PRINT *,  ' VT:  Forcing_Norm_Denom__av             = ', Forcing_Norm_Denom__av
+              WRITE(*,'(" VT:  (Min,Max,Mean)( SGSD/(SGSD+RD) )   = ",E12.5,E12.5,E12.5)') tmp1, tmp2, tmp3
+              END IF
+
+
+#ifdef DEBUG_VT
+              tmp1 = MINVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
+              tmp2 = MAXVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
+              CALL parallel_global_sum( REALMINVAL=tmp1 )
+              CALL parallel_global_sum( REALMAXVAL=tmp2 )
+
+              IF (par_rank.EQ.0) PRINT *, 'VT:  (Min,Max)( SGSD - RD*Goal/(1-Goal) )/Time-Average  ::::   ', tmp1, tmp2
+#endif
 
   
 
-           !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/GDM/
-           !Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs(u(:,n_var__AdpEpsSp))) )  /  REAL(Number__av+1,pr)
-           !Number__av = Number__av + 1
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(u(:,n_var__AdpEpsSp))/Forcing_Norm_Denom__av - Psgs_diss_goal__AdpEpsSp ) 
-           !PRINT *, 'Number__av  ::::  ',                           Number__av 
-           !PRINT *, 'Forcing_Norm_Denom__av  ::::  ',               Forcing_Norm_Denom__av 
-           !PRINT *, 'MAXVAL(abs(u(:,n_var__AdpEpsSp)))  ::::  ',    MAXVAL(abs(u(:,n_var__AdpEpsSp))) 
 
+              CASE(11)
+              !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/LKM/RSGSD/
+              !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Time-Scale based on Rate-of-Strain
+              !!!!
+              
+              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * EpsSpatial_Forcing_TimeScale
+
+
+!#ifdef DEBUG_VT
+              tmp1 = MINVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
+              tmp2 = MAXVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
+              tmp3 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) ) / nwlt
+              CALL parallel_global_sum( REALMINVAL=tmp1 )
+              CALL parallel_global_sum( REALMAXVAL=tmp2 )
+              CALL parallel_global_sum( REAL=tmp3 )
+              IF (par_rank.EQ.0) THEN
+              PRINT *,  ' VT:  EpsSpatial_Forcing_TimeScale       = ', EpsSpatial_Forcing_TimeScale
+              WRITE(*,'(" VT:  (Min,Max,Mean)( SGSD/(SGSD+RD) )   = ",E12.5,E12.5,E12.5)') tmp1, tmp2, tmp3
+              END IF
+!#endif
+           
+  
+             
+  
+  
+  
+              CASE DEFAULT
+              IF (par_rank.EQ.0) THEN
+              PRINT *, 'Error ::   Unknown  Variable Thresholding Forcing Type  in  user_post_process__VT()'
+              PRINT *, '           case_Forcing_Type = ', case_Forcing_Type
+              PRINT *,' Exiting ...'
+              END IF
+              CALL parallel_finalize
+              STOP
 
   
-
-           !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/GDM/RSGSD/
-           Forcing_Norm_Denom__av = ( Forcing_Norm_Denom__av * REAL(Number__av,pr) + MAXVAL(abs( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )) )  /  REAL(Number__av+1,pr)
-           Number__av = Number__av + 1
-           u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
-
-           IF (par_rank.EQ.0) THEN
-           PRINT *, 'MAXVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MAXVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
-           PRINT *, 'MINVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MINVAL( ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )  /  Forcing_Norm_Denom__av )
-           END IF
-           !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) ) 
-           !PRINT *, 'MAXVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MAXVAL( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )
-           !PRINT *, 'MINVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MINVAL( u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp) )
-
-
-
-           ! u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * 0.03 * sign(1.0_pr ,  u(:,n_var__AdpEpsSp) - u(:,n_var_RD)*Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp)) 
-           ! 0.03 ~=  t_eddy / 2
-  
-           !PRINT *, 'Number__av  ::::  ',                           Number__av 
-           !PRINT *, 'Forcing_Norm_Denom__av  ::::  ',               Forcing_Norm_Denom__av 
-           !PRINT *, 'MAXVAL(abs(u(:,n_
-            
-
+       END SELECT
   
 
 
@@ -709,6 +859,7 @@ CONTAINS
            u(i,n_var_Epsilon) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(i,n_var_Epsilon) ) )
        END DO
 
+      !#ifdef DEBUG_VT
       !IF (par_rank.EQ.0)
       !PRINT *, ' ??????????????????????????????????????????????????????? '
       !PRINT *, ' ????? n_var_Epsilon              ::::  ',  n_var_Epsilon
@@ -716,14 +867,16 @@ CONTAINS
       !PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))
       !PRINT *, ' ??????????????????????????????????????????????????????? '
       !ENDIF
+      !#endif
+           
+           
+
            
        eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
-       
+            
 
-
-       END IF   ! IF (iwrite <= 1) THEN     ! IF (t_local <= 0.01) THEN
-       
-    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
+       END IF    ! IF (it == 0)        
+    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 
 
 
 
@@ -733,17 +886,30 @@ CONTAINS
 
     IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN 
 
-       ! Bounding Epsilon 
-       Do i=1, nwlt
-          !u(:,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(:,n_var_EpsilonEvol) ) )
-           u(i,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(i,n_var_EpsilonEvol) ) )
-       END DO
-       
-!       eps_in_SpatialSpace(:)  =   u(:,n_var_EpsilonEvol)
+      !IF (it == 0 .OR. iwrite==IC_restart_station)     THEN
+       IF (it == 0 .OR. post_process__beforeTimeIntegration__IC_restart)  THEN
+#ifdef DEBUG_VT
+         IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps_Evol'
+#endif
+         CALL user_initial_conditions__VT(u, nwlt, n_var)        
+        
+       ELSE
 
-    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
+          ! Bounding Epsilon 
+          Do i=1, nwlt
+             !u(:,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(:,n_var_EpsilonEvol) ) )
+              u(i,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(i,n_var_EpsilonEvol) ) )
+          END DO
+       
+!         eps_in_SpatialSpace(:)  =   u(:,n_var_EpsilonEvol)
+
+       END IF    ! IF (it == 0)
+    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 
 
     
+    
+    post_process__beforeTimeIntegration__IC_restart = .FALSE.
+
     
   END SUBROUTINE user_post_process__VT
 
@@ -784,23 +950,6 @@ CONTAINS
         !   user_rhs(i) = 0.0_pr
         !enddo
 
-
-      !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_rhs__VT??????????? '
-      !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
-      !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? ne                         ::::  ',  ne
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? n_var_Epsilon              ::::  ',  n_var_Epsilon
-      !PRINT *, ' ????? MAXVAL u(i,n_var_Epsilon)  ::::  ',  MAXVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MAXVAL eps_in_SpatialSpace(:)  ::::  ',  MAXVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ????? MINVAL eps_in_SpatialSpace(:)  ::::  ',  MINVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ??????????????????????????????????????????????????????? '
-      !ENDIF
-
     END IF
 
   END SUBROUTINE user_rhs__VT
@@ -840,23 +989,6 @@ CONTAINS
         !   user_Drhs(i) = 0.0_pr
         !enddo
 
-
-      !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_Drhs__VT??????????? '
-      !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
-      !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? ne                         ::::  ',  ne
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? n_var_Epsilon              ::::  ',  n_var_Epsilon
-     !!PRINT *, ' ????? MAXVAL u(i,n_var_Epsilon)  ::::  ',  MAXVAL(u(:,n_var_Epsilon))         !!!  u(i,n_var_Epsilon)  is NOT accessible here
-     !!PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))         !!!  B/C  u((ng,ne)  where ne=n_integrated  is local here
-      !PRINT *, ' ????? MAXVAL eps_in_SpatialSpace(:)  ::::  ',  MAXVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ????? MINVAL eps_in_SpatialSpace(:)  ::::  ',  MINVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ??????????????????????????????????????????????????????? '
-      !ENDIF
-
     END IF
 
   END SUBROUTINE user_Drhs__VT
@@ -888,29 +1020,11 @@ CONTAINS
 
         user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) - u_prev_timestep(ng+1:2*ng)*du(:,2) - u_prev_timestep(2*ng+1:3*ng)*du(:,3) &
                                           !- Forcing_AdpEpsSpEvol(:) &
-                                           + nu * SUM(d2u,2)
-            
+                                           + nu * SUM(d2u,2)            
 
         !DO i =shift+1, shift+ng
         !   user_Drhs_diag(i) = 1.0_pr
-        !enddo
-        
-
-      !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_Drhs_diag__VT??????????? '
-      !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
-      !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? ne                         ::::  ',  ne
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? n_var_Epsilon              ::::  ',  n_var_Epsilon
-      !PRINT *, ' ????? MAXVAL u(i,n_var_Epsilon)  ::::  ',  MAXVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MAXVAL eps_in_SpatialSpace(:)  ::::  ',  MAXVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ????? MINVAL eps_in_SpatialSpace(:)  ::::  ',  MINVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ??????????????????????????????????????????????????????? '
-      !ENDIF
+        !enddo        
 
     END IF
 
@@ -931,50 +1045,48 @@ CONTAINS
     
     REAL (pr), DIMENSION (ng), INTENT(INOUT)   :: Forcing_AdpEpsSpEvol_out        ! Forcing Term in RHS of Evolution Equation for "Lagrangian Variable Thresholding"
 
-    REAL (pr) :: Goal_Ratio
+    REAL (pr) :: Goal_Ratio, tmp1, tmp2
     
     
 
     IF( do_Adp_Eps_Spatial_Evol ) THEN  
     
-           !!!!  For case ::   /Simulations/ForcedHomogeneousTurbulence/SCALES__AdpEpsSpatial/GDM/RSGSD/
-           
            Goal_Ratio                    = Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp)           
+
+
+           tmp1                          = MAXVAL(abs( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio ))
+           CALL parallel_global_sum( REALMAXVAL=tmp1 )
+#ifdef DEBUG_VT
+           IF (par_rank.EQ.0) PRINT *, 'VT:  Max| SGSD - RD*Goal/(1-Goal) |  = ', tmp1
+#endif             
+
                       
-           Forcing_Norm_Denom__av_Evol   = (  Forcing_Norm_Denom__av_Evol * REAL(Number__av_Evol,pr) &
-                                            + MAXVAL(abs( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio )) )  /  REAL(Number__av_Evol+1,pr)
+           Forcing_Norm_Denom__av_Evol   = (  Forcing_Norm_Denom__av_Evol * REAL(Number__av_Evol,pr) + tmp1 )  /  REAL(Number__av_Evol+1,pr)
            
            Number__av_Evol               = Number__av_Evol + 1
            
            
-           Forcing_AdpEpsSpEvol_out =    Forcing_Factor__AdpEpsSp &
-                                      * ( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio ) &
-                                      /  Forcing_Norm_Denom__av_Evol
+
+#ifdef DEBUG_VT
+           Forcing_AdpEpsSpEvol_out      =    Forcing_Factor__AdpEpsSp &
+                                           * ( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio ) &
+                                           /  Forcing_Norm_Denom__av_Evol
+
+           tmp1                          = MINVAL( Forcing_AdpEpsSpEvol_out )
+           tmp2                          = MAXVAL( Forcing_AdpEpsSpEvol_out )
+           CALL parallel_global_sum( REALMINVAL=tmp1 )
+           CALL parallel_global_sum( REALMAXVAL=tmp2 )
 
            IF (par_rank.EQ.0) THEN
                PRINT *, '*****Calculate__Forcing_AdpEpsSpEvol***** '
                !PRINT *, 'MAXVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MAXVAL( ( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio ) / Forcing_Norm_Denom__av_Evol )
                !PRINT *, 'MINVAL( SGSD - RD*Goal/(1-Goal) )  ::::   ', MINVAL( ( u(:,n_var_SGSD) - u(:,n_var_RD)*Goal_Ratio ) / Forcing_Norm_Denom__av_Evol )
-               PRINT *, '  MaxVal & MinVal   of   Forcing_AdpEpsSpEvol '
-               PRINT *, 'MAXVAL( Fc * (SGSD - RD*Goal/(1-Goal))/TimeAverage(MaxVal...) )  ::::   ', MAXVAL( Forcing_AdpEpsSpEvol_out )
-               PRINT *, 'MINVAL( Fc * (SGSD - RD*Goal/(1-Goal))/TimeAverage(MaxVal...) )  ::::   ', MINVAL( Forcing_AdpEpsSpEvol_out )
+               PRINT *, '  MinVal & MaxVal   of   Forcing_AdpEpsSpEvol '
+               PRINT *, 'VT:  (Min,Max)INVAL( Fc * (SGSD - RD*Goal/(1-Goal))/TimeAverage(MaxVal...) )  ::::   ', tmp1, tmp2
                PRINT *, '***************************************** '
            END IF
+#endif
            
-      !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????Calculate__Forcing_AdpEpsSpEvol??????????? '
-      !PRINT *, ' ????? n_var_EpsilonEvol     ::::  ',  n_var_EpsilonEvol
-      !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
-      !PRINT *, ' ????? '
-      !PRINT *, ' ????? n_var_Epsilon              ::::  ',  n_var_Epsilon
-      !PRINT *, ' ????? MAXVAL u(i,n_var_Epsilon)  ::::  ',  MAXVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))
-      !PRINT *, ' ????? MAXVAL eps_in_SpatialSpace(:)  ::::  ',  MAXVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ????? MINVAL eps_in_SpatialSpace(:)  ::::  ',  MINVAL(eps_in_SpatialSpace(:))
-      !PRINT *, ' ??????????????????????????????????????????????????????? '
-      !ENDIF
-      
     END IF
 
   END SUBROUTINE Calculate__Forcing_AdpEpsSpEvol

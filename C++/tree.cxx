@@ -2207,13 +2207,15 @@ void Forest::clean_the_forest ()
 // t_num - t_num_size pairs of (tree number, direction) - MODE1 // tree numbers - MODE0
 // out_nodes in MODE 0 is pair (1D coord, ID)
 // direction: 1,2,4, ... - which boundary, 0 - whole tree
-void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, int* out_nodes, Value* out_vals, const int mode) {
+void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, long* out_nodes, Value* out_vals, const int mode) {  //!AR 2/27/2011!  int* out_nodes  changed to  long* out_nodes
 #if TREE_VERSION == 0
   
   int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
-  int out_count = 0, i_p[DIM_MAX+1], i, ii, iii;
+//int out_count = 0, i_p[DIM_MAX+1], i, ii, iii;                                                                  //!AR 2/27/2011! commented by AR
+  int out_count = 0,                 i, ii, iii;                                                                  //!AR 2/27/2011! added by AR
+  long i_p[DIM_MAX+1];                                                                                            //!AR 2/27/2011! added by AR
   i_p[0] = 1;
   for ( i=1; i<=g->DIM_NUM; ++i )
     i_p[i] = i_p[i-1] * (g->FINEST_MESH[i-1] + 1);  // FINEST_MESH is mxyz*2**j_max

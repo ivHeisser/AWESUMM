@@ -12,19 +12,25 @@ PROGRAM res2matlab
   USE io_3D                ! read_solution_dim, read_solution, clean_write
   IMPLICIT NONE
   
-  INTEGER, ALLOCATABLE :: i_p(:), xyz(:)                    ! auxiliary arrays for coordinate transform
-  INTEGER, ALLOCATABLE :: index_stm(:,:)                    ! to be writted as matlab's stm_indx
+! INTEGER,   ALLOCATABLE :: i_p(:), xyz(:)                  ! auxiliary arrays for coordinate transform           !AR 2/23/2011! commented by AR
+  INTEGER,   ALLOCATABLE :: xyz(:)                          ! auxiliary arrays for coordinate transform           !AR 2/23/2011! added by AR
+  INTEGER*8, ALLOCATABLE :: i_p(:)                          ! auxiliary arrays for coordinate transform           !AR 2/23/2011! added by AR
+  INTEGER,  ALLOCATABLE :: index_stm(:,:)                   ! to be writted as matlab's stm_indx
   REAL (pr), ALLOCATABLE :: xyz_stm(:,:)                    ! to be written as matlab's xstm, ystm, zstm, cstm
   REAL (pr), DIMENSION (:), POINTER :: scl                  ! required by read_solution
   REAL (pr) ::  leps                                        ! epsilon treshold
   INTEGER   :: j_min_in, j_max_in, &                        ! levels to process
        i, j, wlt_type, face_type, j_df, kk, &               ! cycle variables
-       ii, iwlt, num, &                                     ! auxiliary variables
+!      ii, iwlt, num, &                                     ! auxiliary variables                                 !AR 2/23/2011! commented by AR
+           iwlt, num, &                                     ! auxiliary variables                                 !AR 2/23/2011! added by AR
        begin_station_num, end_station_num, &                ! station # in saved solution file name
        station_num, &                                       !  ie. test_iso_0001.res is station_num = 1
        mag, &                                               ! 0 we do one component, >1 we find the magnitude
        output_mode, &                                       ! affects output: 0-'coeff' mode, 1-'grid' mode
        do_par_read                                          ! 0-read single .res files, 1-multiple parallel files
+
+  INTEGER*8 :: ii                                           ! auxiliary variable  for  indx_DB(,,,)%p()%ixyz      !AR 2/23/2011! added by AR
+
   INTEGER , DIMENSION(6)::  ibounds
   REAL (pr), DIMENSION (6) :: bounds                        ! matlab's bounds
   CHARACTER (LEN=4)    :: name

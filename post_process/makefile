@@ -43,7 +43,8 @@ clean:
 	(cd view_spectra && gmake clean); \
 	(cd visualization && gmake clean); \
 	(cd interpolation && gmake clean); \
-	(cd convert_output_format && gmake clean)
+	(cd convert_output_format && gmake clean); \
+	(cd user_post_process && gmake clean)
 distclean:
 	@\rm -rf $(CLEANFLS) *~ c_wlt_inter.out res2matlab.out; \
 	(cd view_spectra && gmake distclean); \

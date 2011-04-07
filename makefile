@@ -80,6 +80,7 @@ CC_OBJ =tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
+DATA_STRUCT_SPECIFIC_VT = 
 #$(error db_mix is not ready yet)
 theDB:
 
@@ -92,6 +93,7 @@ CC_OBJ =
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
+DATA_STRUCT_SPECIFIC_VT = 
 theDB:
 
 else
@@ -101,6 +103,7 @@ CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
+DATA_STRUCT_SPECIFIC_VT = 
 theDB:
 
 else
@@ -109,6 +112,7 @@ ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
 ifdef MP
 MULTIPROC=1
 endif
@@ -119,6 +123,7 @@ else
 ifeq ($(DB),db_lines)
 DATA_STRUCT_SPECIFIC_WLT =  db_lines_V2_frontend.o   wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_lines_vars.o db_lines_V2_backend.o wavelet_3d_lines_vars.o
+DATA_STRUCT_SPECIFIC_VT = 
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
@@ -126,6 +131,7 @@ else
 ifeq ($(DB),pseudo_db_lines)
 DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_lines_vars.o
+DATA_STRUCT_SPECIFIC_VT = 
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
@@ -133,6 +139,7 @@ else
 ifeq ($(DB),db_wrk)
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
+DATA_STRUCT_SPECIFIC_VT = 
 theDB:
 	@echo 'DB is defined: ' $(DB)
 	@echo 'OBJ =  ' $(OBJ)
@@ -226,7 +233,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
-		variable_thresholding.o \
+		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
@@ -310,7 +317,7 @@ spectrum_adaptive: theDB
 	(cd  post_process/view_spectra/adaptive; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
@@ -325,6 +332,13 @@ int: theDB
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
         "CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)")
+
+# user_post_process computing
+user_post_process: theDB
+	(cd  post_process/user_post_process; gmake \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
 
 # run verification test cases
 tests:

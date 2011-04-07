@@ -407,7 +407,7 @@ class Forest
 
   // parallel related functions --------------
   inline int get_proc () const { return par_rank; }
-  void count_tree_nodes (const int*const, const int, int*, int*, Value*, const int);
+  void count_tree_nodes (const int*const, const int, int*, long*, Value*, const int);       //!AR 2/27/2011!  int*  changed to  long*
   int get_proc_by_coordinates (const int[], const int) const;
   void update_proc_info (const int*const);
   inline bool get_processor_of_the_node (const Node* const n) const
