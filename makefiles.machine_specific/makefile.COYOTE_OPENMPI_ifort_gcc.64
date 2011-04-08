@@ -59,9 +59,16 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
-F77FLAGS =	-fpp -w95 -w90  -cm -O3
-CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+
+
+#extra flags for Alireza
+# FFLAGS =  -O0 -g -fpp -DPTR_INTEGER8 -w95 -nofixed -cm -Vaxlib  -warn errors -traceback -check bounds
+
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS  #-DRES_READ_INTEGER4_ixyz_AR -DRES_WRITE_INTEGER4_ixyz_AR 
+F77FLAGS =	-fpp -w95 -w90  -cm -O0
+CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+
+
 
 #
 #unoptimized with debugging
