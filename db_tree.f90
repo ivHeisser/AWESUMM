@@ -1662,6 +1662,7 @@ CONTAINS
 #endif
     
     
+PRINT *, par_rank, 'HERE ghost 1'
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting add_ghost_DB','j_lev=',j_lev
     
@@ -1670,6 +1671,7 @@ CONTAINS
     IF (PRESENT(proc_l)) proc_l_ = proc_l
     IF (PRESENT(proc_h)) proc_h_ = proc_h
     
+PRINT *, par_rank, 'HERE ghost 2'
     num = 0
     DO j = 1,j_lev
        DO face_type = 0, 3**dim - 1
@@ -1776,6 +1778,7 @@ CONTAINS
           END DO
        END DO
     END DO
+PRINT *, par_rank, 'HERE ghost 3'
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, '# of set ifunctions:', num
@@ -1806,11 +1809,13 @@ CONTAINS
     REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk, incomplete_j_d
 
+PRINT *, par_rank, 'HERE antea 1'
     proc_l_ = 0
     proc_h_ = par_size-1
     IF (PRESENT(proc_l)) proc_l_ = proc_l
     IF (PRESENT(proc_h)) proc_h_ = proc_h
     
+PRINT *, par_rank, 'HERE antea 2'
     DO j = 1,j_lev
        DO face_type = 0, 3**dim - 1
           DO wlt_type = MIN(1,j-1),2**dim-1
@@ -1891,6 +1896,7 @@ CONTAINS
        END DO
     END DO
     
+PRINT *, par_rank, 'HERE antea 3'
 !!$    PRINT *, par_rank,'$$2'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
 !!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
@@ -1900,6 +1906,7 @@ CONTAINS
     ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
     CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev+1, IDMODE=.TRUE. )
 
+PRINT *, par_rank, 'HERE antea 4'
 !!$    PRINT *, par_rank,'$$3'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
 !!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
@@ -3747,11 +3754,13 @@ CONTAINS
 
 
 
+PRINT *, par_rank, 'HERE makelist 1'
     IF (PRESENT(ACT)) THEN
        !DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
        RETURN
     END IF
 
+PRINT *, par_rank, 'HERE makelist 2'
     mode = 0
     IF (PRESENT(IDMODE)) mode = 1
 
@@ -3759,11 +3768,13 @@ CONTAINS
     IF (PRESENT(IGNORENONEXISTENT)) IGNORE_NEN = IGNORENONEXISTENT
 
 
+PRINT *, par_rank, 'HERE makelist 3'
 #ifdef COMMDEBUG__make_list_and_request                                                                      !AR 2/27/2011! added by AR
     OPEN (UNIT=DU,FILE='debug.parallel_make_list_and_request'//par_rank_str)                                 !AR 2/27/2011! added by AR
     WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'                                                     !AR 2/27/2011! added by AR
 #endif    
     
+PRINT *, par_rank, 'HERE makelist 4'
     ! set numbers of nodes to request from other processors
     procbuffer(0:par_size-1) = 0
     DO proc = 0, par_size-1
@@ -3771,10 +3782,12 @@ CONTAINS
           DO j = 1, maxlev
              DO wlt_type = MIN(j-1,1),2**dim - 1
                 DO face_type = 0, 3**dim - 1
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 1'
                    CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
                    IF(ii > 0) THEN
                       DO WHILE (is_ok(c_pointer))
                          
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 2'
                          procbuffer(proc) = procbuffer(proc) + 1
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -3790,11 +3803,17 @@ CONTAINS
     WRITE (DU,*) ' proc=',proc , ' wlt_type=',wlt_type, ' j=',j, ' face_type=',face_type, ' c_pointer=',c_pointer, ' c_pointer1=',c_pointer1, ' list=',list
 #endif
 
+
+IF (j>4) PRINT *, par_rank, 'MY RANK=0 HERE 3', proc, j, wlt_type, face_type, ii
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 4'
                          c_pointer = c_pointer1  
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 5'
 #elif defined TREE_NODE_POINTER_STYLE_F
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 6'
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif                    
+!IF (par_rank==0) PRINT *, 'MY RANK=0 HERE 7'
                       END DO
                    END IF
                 END DO
@@ -3804,6 +3823,7 @@ CONTAINS
     END DO
 
  
+PRINT *, par_rank, 'HERE makelist 5'
 
     ! allocate space and write 1D global index for that nodes to request
     size_node = SUM( procbuffer(0:par_size-1) )
@@ -3819,6 +3839,7 @@ CONTAINS
        ALLOCATE( valuebuffer(1) )                      ! for compiler
     END IF
     
+PRINT *, par_rank, 'HERE makelist 6'
     i_p(0) = 1
     DO j=1,dim
        i_p(j) = i_p(j-1)*(mxyz(j)*2**(j_mx-1) + 1)
@@ -3830,6 +3851,7 @@ CONTAINS
     WRITE (*,'(A, I4, A, 4I12)') '  par_rank=', par_rank, ' i_p=', i_p                                                   !AR 2/19/2011!
 #endif
 
+PRINT *, par_rank, 'HERE makelist 7'
     
     num = 0
     DO proc = 0, par_size-1
@@ -3860,6 +3882,7 @@ CONTAINS
        END IF
     END DO
 
+PRINT *, par_rank, 'HERE makelist 8'
 
 #ifdef INTEGER8_DEBUG_AR
    !PRINT *, ' par_rank=', par_rank, ' ixyz=', ixyz                                                                      !AR 2/19/2011!
@@ -3871,11 +3894,13 @@ CONTAINS
     
 
     
+PRINT *, par_rank, 'HERE makelist 9'
 !!$    PRINT *, '@@  var_size=',var_size
 !!$    PRINT *, '@@  num=',num,', size_node=',size_node, ', active_var=',active_var
     ! transfer the data
     CALL parallel_comm(nodebuffer, valuebuffer, ivaluebuffer, var, size_node, active_var, var_size, mode)
     
+PRINT *, par_rank, 'HERE makelist 10'
 
 !AR 2/19/2011! & 2/25/2011  The following 11 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
@@ -3890,6 +3915,7 @@ CONTAINS
 !    PRINT *, '2 par_rank=', par_rank, ' MAXVAL(ivaluebuffer(:))=', MAXVAL(ivaluebuffer(:))                                 !AR 2/19/2011!
 #endif
 
+PRINT *, par_rank, 'HERE makelist 11'
 
     ! write the obtained values
     num = 0
@@ -3954,6 +3980,7 @@ CONTAINS
 !!$    IF (par_rank.EQ.0) WRITE (*,*) 'proc',par_rank,'make_list_and_request: wrote values:',num
 
 
+PRINT *, par_rank, 'HERE makelist 12'
 
 #ifdef COMMDEBUG__make_list_and_request                                                                      !AR 2/27/2011! added by AR
     CLOSE (DU)                                                                                               !AR 2/27/2011! added by AR
@@ -3962,6 +3989,7 @@ CONTAINS
     ! clean the buffers
     DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
 #endif
+PRINT *, par_rank, 'HERE makelist 13'
   END SUBROUTINE make_list_and_request
   
   ! this is subroutine for res2vis visualization

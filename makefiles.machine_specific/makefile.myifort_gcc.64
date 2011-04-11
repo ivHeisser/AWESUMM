@@ -41,9 +41,9 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 # CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
 
 # FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS  -DRES_READ_INTEGER4_ixyz_AR -DRES_WRITE_INTEGER4_ixyz_AR 
- FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS 
- F77FLAGS =	-fpp -w95 -w90  -cm -O0
- CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
+ FFLAGS   =      -fpp -DPTR_INTEGER8 -tpp7 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS -g -warn errors -check bounds -traceback 
+ F77FLAGS =	-fpp -w95 -w90  -tpp7 -cm -O0 -g -warn errors -check bounds -traceback 
+ CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK -traceback=common
 
 # FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O2 -DUSE_DEBUG_TIMERS 
 # F77FLAGS =	-fpp -w95 -w90  -cm -O2

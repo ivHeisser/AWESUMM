@@ -6614,6 +6614,9 @@ CONTAINS
                 VolXmix = VolXmix + dA(i) 
              END IF
           END DO
+          CALL parallel_global_sum (REAL=VolXtop)
+          CALL parallel_global_sum (REAL=VolXbot)
+          CALL parallel_global_sum (REAL=VolXmix)
           VolXtot = VolXtop + VolXbot + VolXmix
 
    !ORDER OF STATS WRITE TO FILE

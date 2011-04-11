@@ -719,6 +719,7 @@ CONTAINS
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
+PRINT *, 'HERE ad1'
 
 #ifdef MULTIPROC
     ! delete nodes marked as from other processors from link lists and db
@@ -760,6 +761,7 @@ CONTAINS
             j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
+PRINT *, 'HERE ad2'
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -777,9 +779,11 @@ CONTAINS
 #endif
     
     
+PRINT *, 'HERE ad3'
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
+PRINT *, 'HERE ad4'
     
     
     !CALL DB_PRINT_INFO
@@ -833,10 +837,12 @@ CONTAINS
     END IF
     
     
+PRINT *, 'HERE ad5'
     
     ! Special Grid adaptation criteria within zone
     CALL zone_wlt_DB (j_lev,j_zn)
     
+PRINT *, 'HERE ad6'
     
     
     !CALL DB_PRINT_INFO
@@ -905,6 +911,7 @@ CONTAINS
 #endif
     
     
+PRINT *, 'HERE ad7'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -915,6 +922,7 @@ CONTAINS
 #endif
     
     
+PRINT *, 'HERE ad8'
     
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -924,6 +932,7 @@ CONTAINS
        END DO
     END DO
     
+PRINT *, 'HERE ad9'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -935,6 +944,7 @@ CONTAINS
 #endif
  
     
+PRINT *, 'HERE ad10'
     
 #ifdef MULTIPROC
     ! all current processor nodes (from list_sig) marked as from other processors
@@ -952,6 +962,7 @@ CONTAINS
 !Oleg: end changes changes after talking with Alexei 11/02/2010
 #endif
     
+PRINT *, 'HERE ad11'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -970,6 +981,7 @@ CONTAINS
     CALL DB_move_zero_sig_to_gho
     
     
+PRINT *, 'HERE ad12'
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -1016,6 +1028,7 @@ CONTAINS
     
     
     
+PRINT *, par_rank, 'HERE ad13'
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
@@ -1028,6 +1041,7 @@ CONTAINS
     CALL add_ghost_DB (par_rank, par_rank)
     
     
+PRINT *, par_rank, 'HERE ad14'
 !!$#ifdef MULTIPROC
 !!$    ! --- WARNING ---
 !!$    ! it seems that we might not have to inform others about ghosts and
