@@ -1,0 +1,85 @@
+######################################################################################
+#
+### LINUX intel compilers
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
+SUPPORT_CGNS=YES
+CGNSLIBDIR = /home/ScotReck/software/cgnslib_2.5/LINUX/
+CGNSINC = /home/ScotReck/software/cgnslib_2.5/LINUX
+
+# MPI library (standard compilation)
+MPIINC  =       -I/usr/local/include/
+MPILIB  =       -L/usr/local/lib/ -lmpichf90 -lmpich -lpthread -lrt -lmpichcxx
+#-llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_sporti/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
+
+############################
+FC	=	ifort 
+FC77    =       $(FC)
+CC	=	icc
+LINK	=	$(FC)
+LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
+
+LOCAL_COMPILE_MODE=3
+
+ifeq ($(LOCAL_COMPILE_MODE),0)
+  #optimized without debugging
+  #FFLAGS   =	-O3 -ipo0  -fpp -DPTR_INTEGER8 -xW
+  #F77FLAGS =	-O3 -ipo0  -fpp -xW
+  #CCFLAG   =	-O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+  FFLAGS   =	-O0 -fpp -DPTR_INTEGER8 -w95 -cm -Vaxlib -DUSE_DEBUG_TIMERS
+  F77FLAGS =	-O0 -fpp -w95 -w90 -cm 
+  CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+else
+ifeq ($(LOCAL_COMPILE_MODE),1)
+  #optimize, debug, profile
+  FFLAGS   =	-O3 -ipo0 -g -pg   -fpp -DPTR_INTEGER8 -xW
+  F77FLAGS =	-O3 -ipo0 -g -pg   -fpp -xW
+  CCFLAG   =	-O3 -ipo0 -g -pg   -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+else
+ifeq ($(LOCAL_COMPILE_MODE),2)
+  #unoptimized with debugging
+  FFLAGS   =    -O0 -g -fpp -DPTR_INTEGER8 -traceback -heap-arrays 4194304
+  F77FLAGS =    -O0 -g -fpp -traceback -heap-arrays 4194304
+  CCFLAG   =    -O0 -g  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE -DMPICH_IGNORE_CXX_SEEK
+else
+ifeq ($(LOCAL_COMPILE_MODE),3)
+  #extra run time checks
+  #FFLAGS   =	-O0 -g -fpp -DPTR_INTEGER8 -w95 -nofixed -cm -Vaxlib -DUSE_DEBUG_TIMERS -warn errors -traceback -check bounds #-heap-arrays 4194304 -check all -ftrapuv -fp-stack-check -warn
+  #F77FLAGS =	-O0 -g -w95 -w90 -cm -warn errors -traceback -check bounds #-heap-arrays 4194304 -check all -ftrapuv -fp-stack-check -warn
+  #CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE -DMPICH_IGNORE_CXX_SEEK -traceback #-Wall -check-uninit -ftrapuv
+  FFLAGS   =	-O0 -fpp -DPTR_INTEGER8 -w95 -cm -Vaxlib -DUSE_DEBUG_TIMERS -g -traceback 
+  F77FLAGS =	-O0 -fpp -w95 -w90 -cm -g -traceback 
+  CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK -g -traceback 
+else
+  $(error wrong LOCAL_COMPILE_MODE marker)
+endif
+endif
+endif
+endif
+
+
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
+RSIZE8 =  -r8 
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+#tar flags
+FTAR =  cvzf

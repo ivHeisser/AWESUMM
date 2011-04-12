@@ -1128,20 +1128,17 @@ CONTAINS
 #endif
     
 
-PRINT *, par_rank, 'HERE parallel_comm 1'
     CALL timer_start(6)
 
     !PRINT *, ' FIRST  parallel_comm >> proc', par_rank,'index_to_recv',size_node,'=',index_to_recv
 
-PRINT *, par_rank, procbuffer
-PRINT *, par_rank, pbs
+
     ! Each processor has to inform all the others how many nodes it wants from them
     ! The numbers of nodes to receive are procbuffer(0:par_size-1)
     ! The numbers of nodes to send are pbs(0:par_size-1)
     CALL MPI_ALLTOALL( procbuffer, 1, MPI_INTEGER, pbs, 1, MPI_INTEGER, &
          MPI_COMM_WORLD, ierror )
     
-PRINT *, par_rank, 'HERE parallel_comm 2'
     
 #ifdef COMMDEBUG_comm
     OPEN (UNIT=DU,FILE='debug.parallel_comm'//par_rank_str)    
@@ -1159,7 +1156,6 @@ PRINT *, par_rank, 'HERE parallel_comm 2'
        ALLOCATE( ivalue_to_send(number_of_nodes_to_send*size_var) )
     END IF
 
-PRINT *, par_rank, 'HERE parallel_comm 3'
 
 
 !AR 2/??/2011!  The following 3 lines are added by AR
@@ -1187,7 +1183,6 @@ PRINT *, par_rank, 'HERE parallel_comm 3'
 #endif
     
     
-PRINT *, par_rank, 'HERE parallel_comm 4'
     ! Redistribure 1D index among the processors
     sdispl(0) = 0
     rdispl(0) = 0
@@ -1196,7 +1191,6 @@ PRINT *, par_rank, 'HERE parallel_comm 4'
        rdispl(proc) = rdispl(proc-1) + pbs(proc-1)
     END DO
 
-PRINT *, par_rank, 'HERE parallel_comm 5'
     CALL MPI_ALLTOALLV( index_to_recv,       & ! 1D index of the nodes the current processor wants from others
          procbuffer,                         & ! number of such nodes ...
          sdispl, MPI_INTEGER8,               & ! displacements ...                                                !AR 2/20/2011!  MPI_INTEGER changed to MPI_INTEGER8
@@ -1207,7 +1201,6 @@ PRINT *, par_rank, 'HERE parallel_comm 5'
 
 
     
-PRINT *, par_rank, 'HERE parallel_comm 6'
     ! Fill the function values vector with the values requested by other processors:
     ! The values are expected to be written as (1:size_var,1:size_node)
     ! coordinate conversion
@@ -1224,7 +1217,6 @@ PRINT *, par_rank, 'HERE parallel_comm 6'
     
     maxixyz = 0
     
-PRINT *, par_rank, 'HERE parallel_comm 7'
     IF (mode.EQ.0) THEN !=================================================================
 
        ! running index in value_to_send(:)
@@ -1254,7 +1246,6 @@ PRINT *, par_rank, 'HERE parallel_comm 7'
             'value_to_send=', value_to_send
 #endif
        
-PRINT *, par_rank, 'HERE parallel_comm 8'
        ! Redistribute function values among the processors
        CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
             pbs*size_var,                       &
@@ -1288,7 +1279,6 @@ PRINT *, par_rank, 'HERE parallel_comm 8'
           ivalue_to_send(i) = id
        END DO
        
-PRINT *, par_rank, 'HERE parallel_comm 9'
 #ifdef COMMDEBUG_comm
        WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
             'ivalue_to_send=', ivalue_to_send
@@ -1318,7 +1308,6 @@ PRINT *, par_rank, 'HERE parallel_comm 9'
             MPI_COMM_WORLD, ierror )
        
        
-PRINT *, par_rank, 'HERE parallel_comm 10'
 #ifdef COMMDEBUG_comm
        WRITE (DU,*) 'proc', par_rank,'ivalue_to_recv=',ivalue_to_recv
        CLOSE(DU)
@@ -1327,7 +1316,6 @@ PRINT *, par_rank, 'HERE parallel_comm 10'
     
 
 
-PRINT *, par_rank, 'HERE parallel_comm 11'
 
 !AR 2/19/2011! & 2/25/2011  The following 23 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
@@ -1367,7 +1355,6 @@ PRINT *, par_rank, 'HERE parallel_comm 11'
 
     CALL timer_stop(6)
 
-PRINT *, par_rank, 'HERE parallel_comm 12'
 
 
   END SUBROUTINE parallel_comm

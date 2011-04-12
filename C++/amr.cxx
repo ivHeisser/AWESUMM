@@ -1912,7 +1912,7 @@ void AMR::fill_record_vector () {
 
     if ( size != rec.size() ) {
       fprintf (stderr,
-	       "AMR::fill_record_vector: precomputed length = %d, rec.size() = %d\n",
+	       "AMR::fill_record_vector: precomputed length = %d, rec.size() = %zu\n",
 	       size,rec.size());
       exit(1);
     }

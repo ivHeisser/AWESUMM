@@ -719,7 +719,6 @@ CONTAINS
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
-PRINT *, 'HERE ad1'
 
 #ifdef MULTIPROC
     ! delete nodes marked as from other processors from link lists and db
@@ -761,7 +760,6 @@ PRINT *, 'HERE ad1'
             j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
-PRINT *, 'HERE ad2'
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -779,11 +777,9 @@ PRINT *, 'HERE ad2'
 #endif
     
     
-PRINT *, 'HERE ad3'
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
-PRINT *, 'HERE ad4'
     
     
     !CALL DB_PRINT_INFO
@@ -837,12 +833,10 @@ PRINT *, 'HERE ad4'
     END IF
     
     
-PRINT *, 'HERE ad5'
     
     ! Special Grid adaptation criteria within zone
     CALL zone_wlt_DB (j_lev,j_zn)
     
-PRINT *, 'HERE ad6'
     
     
     !CALL DB_PRINT_INFO
@@ -911,7 +905,6 @@ PRINT *, 'HERE ad6'
 #endif
     
     
-PRINT *, 'HERE ad7'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -922,7 +915,6 @@ PRINT *, 'HERE ad7'
 #endif
     
     
-PRINT *, 'HERE ad8'
     
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -932,7 +924,6 @@ PRINT *, 'HERE ad8'
        END DO
     END DO
     
-PRINT *, 'HERE ad9'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -944,7 +935,6 @@ PRINT *, 'HERE ad9'
 #endif
  
     
-PRINT *, 'HERE ad10'
     
 #ifdef MULTIPROC
     ! all current processor nodes (from list_sig) marked as from other processors
@@ -962,7 +952,6 @@ PRINT *, 'HERE ad10'
 !Oleg: end changes changes after talking with Alexei 11/02/2010
 #endif
     
-PRINT *, 'HERE ad11'
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -981,7 +970,6 @@ PRINT *, 'HERE ad11'
     CALL DB_move_zero_sig_to_gho
     
     
-PRINT *, 'HERE ad12'
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -1028,7 +1016,6 @@ PRINT *, 'HERE ad12'
     
     
     
-PRINT *, par_rank, 'HERE ad13'
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
@@ -1041,7 +1028,6 @@ PRINT *, par_rank, 'HERE ad13'
     CALL add_ghost_DB (par_rank, par_rank)
     
     
-PRINT *, par_rank, 'HERE ad14'
 !!$#ifdef MULTIPROC
 !!$    ! --- WARNING ---
 !!$    ! it seems that we might not have to inform others about ghosts and
@@ -1099,7 +1085,7 @@ PRINT *, par_rank, 'HERE ad14'
 
     ! request IDs of ghosts in the boundary zone of the current processor
     ! from the processor of their origin in order to catch thouse gho which may fall on a sig
-    CALL make_list_and_request( tmp_void, 1, list_gho, j_lev+1, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
+    CALL make_list_and_request( tmp_void, 1, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)

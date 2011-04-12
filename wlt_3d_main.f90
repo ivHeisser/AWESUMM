@@ -408,10 +408,8 @@ PROGRAM wavelet_transform
      !
      j_lev_old = j_lev
      j_mn = j_mn_init
-PRINT *, 'HERE 1'
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
           adj_type, scl ,new_grid)
-PRINT *, 'HERE 2'
 
 
      IF (BTEST(verb_level,2)) THEN
@@ -431,11 +429,9 @@ PRINT *, 'HERE 2'
         END DO
      END IF
      
-PRINT *, 'HERE 3'
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
-PRINT *, 'HERE 4'
      IF (imask_obstacle) THEN  
         !--Set up mask
         IF(ALLOCATED(penal) ) THEN
@@ -472,7 +468,6 @@ PRINT *, 'HERE 4'
      CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
      scl =1.0_pr; scl_global = scl
   END IF
-PRINT *, 'HERE 5'
 
   
   CALL timer_stop(1)
@@ -715,10 +710,8 @@ PRINT *, 'HERE 5'
         ! inverse trans at end of adapt grid and get values back into u
         !
 
-PRINT *, 'HERE a1'
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
-PRINT *, 'HERE a2'
         
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
@@ -739,7 +732,6 @@ PRINT *, 'HERE a2'
 
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
-PRINT *, 'HERE a3'
 
         IF (imask_obstacle) THEN  
            !--Set up mask
@@ -796,7 +788,6 @@ PRINT *, 'HERE a3'
            !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         END IF
 
-PRINT *, 'HERE a4'
         
 
         !************ Write to _log file during initial adaptation *************
@@ -834,7 +825,6 @@ PRINT *, 'HERE a4'
 #endif
   
   
-PRINT *, 'HERE a5'
   
      IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
