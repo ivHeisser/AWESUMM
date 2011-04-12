@@ -128,16 +128,17 @@ CONTAINS
 
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
-!    n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
-!    n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
 
-    n_var_adapt(2,0) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(2,1) = .TRUE. !--After first time step adapt on  velocity
+!    n_var_adapt(2,0) = .TRUE. !--After first time step adapt on  velocity
+!    n_var_adapt(2,1) = .TRUE. !--After first time step adapt on  velocity
+
     
-
-
-    n_var_adapt(n_var_mask, 0) = .TRUE.
-    n_var_adapt(n_var_mask, 1) = .FALSE.
+    IF (imask_obstacle) THEN    
+       n_var_adapt(n_var_mask, 0) = .FALSE.
+       n_var_adapt(n_var_mask, 1) = .FALSE.
+    ENDIF
 
 !    n_var_adapt(n_var_pressure,0) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_U(dim),0) = .TRUE. !--After first time step adapt on  velocity
@@ -313,17 +314,13 @@ CONTAINS
     REAL (pr) ::   Umean,U2mean
 
 	!add or overtise teh values in the fileds
-    IF (IC_restart ) THEN !in the case of restart
+    IF (IC_restart_mode==1 ) THEN !in the case of restart
 	   !if restarts - DO NOTHING
-    ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
-       !
-	   ! Modify appropriate values
-       ! 
-       !u(:,n_var_pressure) = 1.0_pr
-
-    ELSE !initialization from random field
-!  To check to see if c=1
-! Analytic soluntion (linearized problem)
+    ELSE IF (IC_restart_mode==2) THEN  ! 
+  
+    ELSE IF (IC_restart_mode==3) THEN  ! 
+    
+    ELSE IF (IC_restart_mode==0) THEN  ! 
 
 !u(:, 1) = 0.001_pr*COS(-wavenumber*x(:, 1))
 !u(:, 2) = (0.001_pr*wavenumber/Re)*(-0.5_pr*SIN(-wavenumber*x(:, 1))+ SQRT((Re/wavenumber/Fr)**2.0_pr - 0.25_pr)*COS(-wavenumber*x(:, 1)))
@@ -334,9 +331,12 @@ CONTAINS
 
 ! Zero initial conditions
        DO ie = 2, dim
-          u(:,ie) = 0.0E-10_pr !velocity V(:.1:dim-1)
+          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
        END DO
        u(:, 1) = 0.0E-10_pr
+       !u(:, 2) = (x(:, 2)+1.0_pr)/2.0_pr
+       !PRINT *, 'here'
+       !PAUSE
 
     END IF
 
@@ -390,21 +390,14 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-!                IF (ALL(ABS(face) == (/1, 0/) ) ) THEN !left and right faces
-!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions 
-!                ELSE IF (ALL(ABS(face) == (/0, 1/) ) ) THEN !top and bottom faces
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions 
-!                END IF
-
-!!!!Current Bcs 
                 IF( face(dim) == 1  ) THEN                      ! top face
-!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
 
                 ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
 !                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
@@ -465,12 +458,12 @@ CONTAINS
 
 !!!!Current BCs 
                 IF( face(dim) == 1  ) THEN                        ! top face
-!                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
 !                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
 !                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
@@ -523,8 +516,12 @@ CONTAINS
 !                   rhs(shift+iloc(1:nloc)) = 0.0_pr    !Newman conditions 
 !                END IF
 
-!!!!Current BC
-                IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
+!!!!Current B
+                IF( face(dim) == 1  ) THEN                        ! top faces 
+!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
+                   rhs(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions  !no slip
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
+                ELSE IF( face(dim) == -1  ) THEN                        ! bottom faces 
 !                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
                    rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
 !                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
@@ -825,9 +822,9 @@ CONTAINS
        END DO
        !Brinkman-Bottom Bathymetry
        IF (imask_obstacle) THEN
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie))*penal/eta_pen  &
-!                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                 + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr - penal) - (kappa1*V(:,ie))*penal/eta_pen  &
+                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!                                                                                 + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
           DO ie1 = 1,(dim-1)
              user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
           END DO
@@ -920,9 +917,9 @@ CONTAINS
       END DO
       !Brinkman-Bottom Bathymetry
       IF (imask_obstacle) THEN
-         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie) )*penal/eta_pen &
-  !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                    + (- (kappa2**2)*V(:, ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr - penal) - (kappa1*V(:,ie) )*penal/eta_pen &
+                                                                                  + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+  !                                                                                  + (- (kappa2**2)*V(:, ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
          DO ie1 = 1,(dim-1)
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
@@ -1001,9 +998,9 @@ CONTAINS
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi 
        !Brinkman-Bottom Bathymetry
        IF (imask_obstacle) THEN
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*1.0_pr)*penal/eta_pen &
- !                                                                                          +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                             + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0-pr - penal) - (kappa1*1.0_pr)*penal/eta_pen &
+                                                                                           +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!                                                                                             + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
           DO ie1 = 1,(dim-1)
              user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
           END DO
@@ -1027,10 +1024,10 @@ CONTAINS
 
 !    user_chi = (1.0_pr - tanh((x(:, dim) - (0.1_pr*exp(-100_pr*(x(:, 1)-0.5_pr)**2) - 1.0_pr))/delta_pen))/2.0_pr   !gaussian bottom
 !    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 1.0_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
-!    user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
-    user_chi = (1.0_pr + tanh((x(:, 1)**2 + x(:, dim)**2 - 0.5_pr**2)/delta_pen))/2.0_pr   !spherical bottom
+    user_chi = (1.0_pr - tanh((x(:, dim) - 0.0_pr)/delta_pen))/2.0_pr   !flat bottom
+!    user_chi = (1.0_pr + tanh((x(:, 1)**2 + x(:, dim)**2 - 0.5_pr**2)/delta_pen))/2.0_pr   !spherical bottom
 
-       !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
+!     user_chi = 0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
   END FUNCTION user_chi
 
@@ -1137,8 +1134,10 @@ lift = 0.0_pr
 
 ! Allocate additional variables
     u(:, n_var_pressure) = (u(:, n_var_eta) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
-    u(:, n_var_U(dim)) = u(:, n_var_U(dim))
+    !u(:, n_var_U(dim)) = u(:, n_var_U(dim))
+    u(:, n_var_U(dim)) = 0.0_pr
     u(:, n_var_mask) = user_chi(nwlt, t_local) 
+    u(:, n_var_eta) = 0.0_pr
 
 
   END SUBROUTINE user_additional_vars
@@ -1190,7 +1189,7 @@ lift = 0.0_pr
     !
     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
     !       Use the subroutine scales of default_util.f90 as an example,
-    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful6
     !       Already synchronized: sumdA_global
     !
     IF( .NOT. use_default ) THEN
@@ -1206,6 +1205,7 @@ lift = 0.0_pr
        
        floor = 1.0e-12_pr
        scl   =1.0_pr
+       !scl(n_var_U(dim)) = 0.0_pr
        !
        ! Calculate scl per component
        !
