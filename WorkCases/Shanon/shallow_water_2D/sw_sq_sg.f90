@@ -773,10 +773,10 @@ CONTAINS
 !
 
 !    user_chi = (const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+1.0_pr)/2.0_pr
-!    user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
+    user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
 
-user_chi = -((1.0_pr+tanh((((x(:,1)-1.0_pr)**2.0_pr)+((x(:,2)-0.0_pr)**2.0_pr)/2.0_pr-0.5_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr) &
-         -((1.0_pr+tanh((((x(:,1)+1.25_pr)**2.0_pr)+((x(:,2)+0.70_pr)**2.0_pr)/2.0_pr-1.0_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr)    !two circles
+!user_chi = -((1.0_pr+tanh((((x(:,1)-1.0_pr)**2.0_pr)+((x(:,2)-0.0_pr)**2.0_pr)/2.0_pr-0.5_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr) &
+!         -((1.0_pr+tanh((((x(:,1)+1.25_pr)**2.0_pr)+((x(:,2)+0.70_pr)**2.0_pr)/2.0_pr-1.0_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr)    !two circles
 
 !!$    WHERE ((x(:,1).GE.0.5) .OR. (x(:,1).LE.-0.5))
 !!$	user_chi = 1.0
@@ -1059,6 +1059,10 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
      PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
 
+  ENDIF
+  cfl_out=cfl_out
+  IF (par_rank.EQ.0) THEN
+     PRINT *, 'CFL_using=',cfl_out
   ENDIF
 
 

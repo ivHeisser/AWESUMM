@@ -547,7 +547,7 @@ CONTAINS
 
     !Define variable bottom bathymetry
     b=0.0_pr
-    b=0.1*x(:,2)
+    b=1.0_pr - (0.07_pr + 0.93_pr*(1.0_pr - exp(-400.0_pr*(x(:,1)**2)) - exp(-400.0_pr*(x(:,1)-1.0_pr)**2) ))
 
     !--Form right hand side of SWE
     !
@@ -637,7 +637,7 @@ CONTAINS
     
     !Define variable bottom bathymetry
     b=0.0_pr
-    b=0.1*x(:,2)
+    b=1.0_pr - (0.07_pr + 0.93_pr*(1.0_pr - exp(-400.0_pr*(x(:,1)**2)) - exp(-400.0_pr*(x(:,1)-1.0_pr)**2) ))
 
     DO i = 1, dim+1
        shift(i)=(i-1)*ng

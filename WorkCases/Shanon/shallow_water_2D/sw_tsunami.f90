@@ -33,7 +33,7 @@ MODULE user_case
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
   INTEGER :: n_var_bathy   ! North Atlantic variable bathymetry
   REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
-  REAL (pr) :: Dfac, alphcoef
+  REAL (pr) :: Dfac, alphcoef_eta, alphcoef_bp
    
 
 CONTAINS
@@ -255,7 +255,8 @@ CONTAINS
     call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
     call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
     call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
-    call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
+    call input_real ('alphcoef_eta',alphcoef_eta,'stop', 'alphcoef_eta: alph=alphcoef/kmaxf for eta initial conditions')
+    call input_real ('alphcoef_bp',alphcoef_bp,'stop', 'alphcoef_bp: alph=alphcoef/kmax for smoothing mask')
     call input_real ('Dfac',Dfac,'stop', 'Dfac: fraction to apply to diffusion dt in IC')
 
   END SUBROUTINE user_read_input
@@ -329,7 +330,7 @@ CONTAINS
        
         u(:, n_var_eta) = 0.0_pr
         IF(ALLOCATED(eta_temp)) DEALLOCATE(eta_temp)
-        OPEN(92,file='eta_ic.dat',form='binary')
+        OPEN(92,file='eta_ic_new.dat',form='binary')
         READ(92) totsize(1:dim)
         ALLOCATE(eta_temp(PRODUCT(totsize(1:dim))))
         READ(92) eta_temp(1:PRODUCT(totsize(1:dim)))
@@ -340,9 +341,9 @@ CONTAINS
         u(:, n_var_eta) = eta_temp(   NINT((x(:,1)-xyzlimits(1,1))/(xyzlimits(2,1)-xyzlimits(1,1))*(Nsize(1)-1))*Nsize(2) + NINT((x(:,2)-xyzlimits(1,2))/( xyzlimits(2,2)-xyzlimits(1,2))*(Nsize(2)-1))+1 )
         !PRINT *, MINVAL(user_chi), MAXVAL(user_chi), Nsize, size(user_chi_temp)
         !Smooth out data
-        CALL smoothX(u(:,n_var_eta),nwlt,1,01)
+        CALL smoothX(u(:,n_var_eta),nwlt,1,01, alphcoef_eta)
         
-        PRINT *, 'max eta', maxval(u(:, n_var_eta)), 'min eta', minval(u(:, n_var_eta))
+        !PRINT *, 'max eta', maxval(u(:, n_var_eta)), 'min eta', minval(u(:, n_var_eta))
 
 
     END IF
@@ -575,7 +576,7 @@ CONTAINS
     END DO
 
    !Define variable bottom bathymetry
-    b=0.0_pr
+    !b=0.0_pr
     b=u(:, n_var_bathy)
     
     !--Form right hand side of Euler Equations
@@ -658,7 +659,7 @@ CONTAINS
     END DO
 
     !Define variable bottom bathymetry
-    b=0.0_pr
+    !b=0.0_pr
     b=u(:, n_var_bathy)
     
     !--Form D right hand side of Euler Equations
@@ -893,7 +894,7 @@ CONTAINS
         u(:, n_var_mask) = mask_temp(   NINT((x(:,1)-xyzlimits(1,1))/(xyzlimits(2,1)-xyzlimits(1,1))*(Nsize(1)-1))*Nsize(2) + NINT((x(:,2)-xyzlimits(1,2))/( xyzlimits(2,2)-xyzlimits(1,2))*(Nsize(2)-1))+1 )
         !PRINT *, MINVAL(user_chi), MAXVAL(user_chi), Nsize, size(user_chi_temp)
         !Smooth out data
-        CALL smoothX(u(:,n_var_mask),nwlt,1,01)
+        CALL smoothX(u(:,n_var_mask),nwlt,1,01, alphcoef_bp)
         
         PRINT *, 'max mask', maxval(u(:, n_var_mask)), 'min mask', minval(u(:, n_var_mask))
         
@@ -912,7 +913,7 @@ CONTAINS
         Nsize=mxyz*2**(j_mx-1)+1
         u(:, n_var_bathy) = mask_temp(   NINT((x(:,1)-xyzlimits(1,1))/(xyzlimits(2,1)-xyzlimits(1,1))*(Nsize(1)-1))*Nsize(2) + NINT((x(:,2)-xyzlimits(1,2))/( xyzlimits(2,2)-xyzlimits(1,2))*(Nsize(2)-1))+1 )    
         !Smooth out data
-        CALL smoothX(u(:,n_var_bathy),nwlt,1,01)
+        CALL smoothX(u(:,n_var_bathy),nwlt,1,01, alphcoef_eta)
     
     
       END IF
@@ -1199,10 +1200,11 @@ SUBROUTINE  user_post_process
     
 END SUBROUTINE user_post_process
 
-SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
+SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff, alphcoef_local)
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: alphcoef_local
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff
     REAL (pr) :: diffdt, difft, curt
@@ -1228,7 +1230,7 @@ SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
            diffalldir = .TRUE.
            delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
            diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-           difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2))
+           difft=4.0_pr*alphcoef_local/(SUM(1.0_pr/delxyz(:)**2))
            Nt=CEILING(difft/diffdt)
            tstp=0
            curt=0.0_pr

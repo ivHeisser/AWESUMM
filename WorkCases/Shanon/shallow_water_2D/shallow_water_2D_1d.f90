@@ -32,7 +32,7 @@ MODULE user_case
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
   INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
-  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
+  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen, eta_ic_amp, eta_ic_thick
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -135,16 +135,16 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     n_var_adapt = .FALSE. !intialize
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
-    !n_var_adapt(n_var_Uy,0) = .FALSE.
+    n_var_adapt(n_var_pressure,0) = .TRUE.
     
 
     IF(imask_obstacle) THEN
     n_var_adapt(n_var_mask,0) = .TRUE.
-    n_var_adapt(n_var_mask,1) = .FALSE.              !
+    n_var_adapt(n_var_mask,1) = .TRUE.              !
     ENDIF   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-    !n_var_adapt(n_var_Uy,1) = .FALSE.
+    n_var_adapt(n_var_pressure,1) = .TRUE.
  
     !n_var_adapt(1,0)     = .FALSE.
     !n_var_adapt(1,1)     = .FALSE.
@@ -156,11 +156,13 @@ CONTAINS
     n_var_interpolate        = .TRUE. !intialize
     n_var_interpolate(1:n_integrated,0) = .TRUE.  
     n_var_interpolate(n_var_mask,0) = .TRUE.  
+    n_var_interpolate(n_var_pressure,0) = .TRUE.  
     
 
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate(1:n_integrated,1) = .TRUE. 
     n_var_interpolate(n_var_mask,1) = .TRUE.  
+    n_var_interpolate(n_var_pressure,1) = .TRUE.  
 
     !
     ! setup which components we have an exact solution for
@@ -181,6 +183,7 @@ CONTAINS
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var) = .TRUE. ! save all for restarting code
     n_var_save(n_var_mask) = .TRUE.
+    n_var_save(n_var_pressure) = .TRUE.
 
 
    IF( hypermodel /= 0 ) THEN
@@ -250,6 +253,8 @@ CONTAINS
     call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
     call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
     call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
+    call input_real ('eta_ic_amp',eta_ic_amp,'stop',' eta_ic_amp')
+    call input_real ('eta_ic_thick',eta_ic_thick,'stop',' eta_ic_thick')
 
 
   END SUBROUTINE user_read_input
@@ -291,29 +296,34 @@ CONTAINS
 !
     REAL (pr), DIMENSION (nlocal) :: p
 
-    IF (IC_restart ) THEN !in the case of restart
+    !IF (IC_restart ) THEN !in the case of restart
 	   !if restarts - DO NOTHING
-       u(:,n_var_eta) = 1.0_pr
+      ! u(:,n_var_eta) = 1.0_pr
        
-    ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
+    !ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
        !
 	   ! Modify appropriate values
        
        ! 
        !u(:,n_var_pressure) = 1.0_pr
-    ELSE !initialization from random field
+   ! ELSE !initialization from random field
 !    PRINT *, 'Size Size Size', SIZE(x(:,1)), SIZE(u(:,n_var_eta))
 !    PAUSE
 
 !       u = 1.0e-10_pr
 !       u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.5_pr)**2)/0.004_pr)                !1D Gaussian
 !       u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-((x(:,1)-0.0_pr)**2+(x(:, 2)-0.5_pr)/0.001_pr)                !2D Gaussian
-       u(:,n_var_eta) = 1.0_pr  !e-10_pr
+      IF (IC_restart_mode==0) THEN
+       u(:,n_var_eta) = 1.0_pr + eta_ic_amp*exp(-((x(:,1)-0.5_pr)**2)/eta_ic_thick)                !1D Gaussian
+!       u(:,n_var_eta) = 1.0_pr  !e-10_pr
        u(:,n_var_Ux) = 0.0_pr
 !       u(:,n_var_Ux) = 0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.25_pr)**2)/0.004_pr)                !1D Gaussian
-    END IF
+      ELSEIF (IC_restart_mode==3) THEN
+         !u(:,n_var_pressure) = u(:,n_var_eta) - 1.0_pr
+
+      END IF
   
-  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+ ! WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
   END SUBROUTINE user_initial_conditions
 
@@ -639,8 +649,8 @@ CONTAINS
        user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
        DO i=1,dim
           user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &
-                                                - u_integrated(:,i+1)*du(3,:,i)   !-u_i d u_j/d x_i
-                                              !  + (1-penal)*d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                                - u_integrated(:,i+1)*du(3,:,i) &   !-u_i d u_j/d x_i
+                                                + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
                                               !  + (1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
     END DO
@@ -732,8 +742,8 @@ CONTAINS
        user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
        DO i=1,dim
           user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) &
-                                                  - u_prime(:,i+1)*du(4,:,i) - u_prev(:, i+1)*du(3,:, i) !-u_i d u_j/d x_i
-                                              !    +(1-penal)*d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                                  - u_prime(:,i+1)*du(4,:,i) - u_prev(:, i+1)*du(3,:, i)& !-u_i d u_j/d x_i
+                                                  + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
                                               !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
     END DO
@@ -779,17 +789,14 @@ CONTAINS
 !
 ! User defined variables
 !
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,ne) :: u_prev
-    REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
     INTEGER :: shift(n_integrated)
-    REAL (pr), DIMENSION (ng) :: penal_hyper
+   
 
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
-    penal_hyper=(const1_pen*tanh((x(:,1)-0.99_pr)/delta_pen)+1.0_pr)/2.0_pr
+    
     ! Create u_prev from u_prev_timestep
     DO ie = 1, ne
        shift2=(ie-1)*ng
@@ -805,15 +812,14 @@ CONTAINS
           user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
        ELSE
           user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)  ! -dF_ij/dx_j  !Brinkman
-       ENDIF
-!, MINVAL(du(j+1,:,j)), MAXVAL(du(j+1,:,j))
-       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - du(j+1,:,j)   !d u_prev/dxi'
+       ENDIF     
        DO i=1,dim
           user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) &
-               - u_prev(:,i+1)*du_diag(:,i)   !-u_i d u_j/d x_i
-            !   + (1-penal)*d2u_diag(:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+               - u_prev(:,i+1)*du_diag(:,i) &  !-u_i d u_j/d x_i
+               + d2u_diag(:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
            !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u_diag(:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
+       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - du(j+1,:,j)   !d u_prev/dxi'
     END DO
     !FORCING
     
@@ -917,7 +923,7 @@ CONTAINS
 !
 !PRINT *, 'Ok to here 111'
 !PAUSE
-    u(:,n_var_Fx) = 0.0_pr    !Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    u(:,n_var_pressure) = u(:,n_var_eta) - 1.0_pr    !Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
     u(:,n_var_mask) = user_chi (nwlt, t_local )
     
    ! u(:,n_visc) = u(:, n_var_Mask)
@@ -980,7 +986,7 @@ CONTAINS
     !
     IF( .NOT. use_default ) THEN
 
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -1025,9 +1031,9 @@ CONTAINS
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     !ie, scl(ie), scaleCoeff(ie)
              END IF
              
           END IF
@@ -1055,10 +1061,10 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+            ! WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+               !   ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
        
@@ -1084,6 +1090,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  INTEGER                    :: mynwlt_global
 
   use_default = .FALSE.
 
@@ -1106,10 +1113,20 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      ENDIF
 
   END DO
-  CALL parallel_global_sum( REALMAXVAL=cfl_out )
   
-  PRINT *, 'CFL=',cfl_out
-
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
+  mynwlt_global = nwlt
+  CALL parallel_global_sum( INTEGER=mynwlt_global )
+ 
+    IF ((par_rank.EQ.0) .AND. (ABS(t-twrite)<dt) ) THEN
+     PRINT *, 'CFL=',cfl_out
+     PRINT *, 'it     = ', it,             '  t       = ', t
+     PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+     PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+     PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+     PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+  ENDIF
+  
 END SUBROUTINE user_cal_cfl
 
   !******************************************************************************************
