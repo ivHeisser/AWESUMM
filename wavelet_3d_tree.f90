@@ -1085,7 +1085,7 @@ CONTAINS
 
     ! request IDs of ghosts in the boundary zone of the current processor
     ! from the processor of their origin in order to catch thouse gho which may fall on a sig
-    CALL make_list_and_request( tmp_void, 1, list_gho, j_lev+1, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
+    CALL make_list_and_request( tmp_void, 1, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)

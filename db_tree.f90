@@ -1898,7 +1898,7 @@ CONTAINS
 
     ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
     ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
-    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev+1, IDMODE=.TRUE. )
+    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE. )
 
 !!$    PRINT *, par_rank,'$$3'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
