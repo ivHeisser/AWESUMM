@@ -84,7 +84,7 @@ extern "C" void DB_PRINT_INFO () {
 }
 extern "C" void db1_ (const P_SIZE* p_in) {
   Node* n = (Node*) *p_in;
-  printf ("testing node [%d %d] at %d, tlp=%x, id=%d\n",
+  printf ("testing node [%d %d] at %d, tlp=%zu, id=%d\n",
 	  n->ii[0],n->ii[1],g->par_rank,n->get_tlp(),n->id);
   if ( n->get_tlp() == & f->f_sig ) printf ("of SIG list\n");
   if ( n->get_tlp() == & f->f_gho ) printf ("of GHO list\n");
@@ -111,7 +111,7 @@ void DB_COUNT_TREE_NODES
   f->count_tree_nodes (tree_num, *tree_num_size, out_num, 0, 0, *mode);           // count tree nodes
 }
 void DB_WRITE_TREE_NODES
-(const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values, const int*const mode) {
+(const int*const tree_num, const int*const tree_num_size, int* out_num, long* nodes, Value* values, const int*const mode) {  //!AR 2/27/2011!  int* nodes  changed to  long* nodes
   f->count_tree_nodes (tree_num, *tree_num_size, out_num, nodes, values, *mode);  // write 1D coordinate and values
 }
 
@@ -718,6 +718,15 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
 				 Value* f_out)
 {
+
+// !AR 2/26/2011!  The following 6 lines are added by AR
+//	printf ("DB_get_function_by_pointer()   P_SIZE= %d     sizeof(unsigned long long int)= %d     sizeof(unsigned long int)= %d     sizeof(log)= %d     sizeof(int)= %d \n", sizeof(P_SIZE), sizeof(unsigned long long int), sizeof(unsigned long int), sizeof(long), sizeof(int));
+//#ifdef PTR_LONGLONG
+//	printf ("DB_get_function_by_pointer()   PTR_LONGLONG   \n");
+//#else                                       //
+//	printf ("DB_get_function_by_pointer()   PTR_LONGLONG  NOT  Defined   \n");
+//#endif
+
 #ifdef EBUG_SAFE
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
     for (int pos=*i_low-1; pos < *i_high; pos++)
@@ -782,6 +791,8 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
   Node* node = (Node*) *p_in;
   int id = *id_in;
 
+  //printf(" 1  id: %d \n", id);                                                                               //!AR 2/20/2011! added by AR
+
   if ((id & adjacent_id) || (id & significant_id)) {        // if ID is changed to sig/adj
     Type_level *node_tlp = node->get_tlp(),                 // ...
       *sig_tlp = &f->f_sig;                                 // ...
@@ -802,6 +813,7 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
     }
   }
   
+  //printf(" 2  id: %d \n", id);                                                                               //!AR 2/20/2011! added by AR
   node->id  = id;
   
 

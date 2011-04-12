@@ -45,7 +45,7 @@ MODULE debug_vars
   !  define USE_DEBUG_TIMERS to use the following
   !  timer related subroutines of that module
 #ifdef USE_DEBUG_TIMERS
-  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 6           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
+  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 8           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
   INTEGER, PRIVATE, PARAMETER :: MAX_NUMBER_OF_TIMERS = 8      ! actual maximum number of timers (the size of INFO array)
   REAL(4), PRIVATE :: timer(2,MAX_NUMBER_OF_TIMERS)            ! array of timers (starttime:stoptime/sum,:)
   LOGICAL, PRIVATE :: timer_is_running(MAX_NUMBER_OF_TIMERS)   ! current timer status

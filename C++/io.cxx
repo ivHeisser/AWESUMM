@@ -135,32 +135,32 @@ awcm_res_io::awcm_res_io () :
 
   // check integer size
   if (sizeof(i64_t) != 8) {
-    fprintf (stderr, "Error: size of 8 byte integer is %d\n",sizeof(i64_t));
+    fprintf (stderr, "Error: size of 8 byte integer is %zu\n",sizeof(i64_t));
     errors ++;
   }
   if (sizeof(i32_t) != 4) {
-    fprintf (stderr, "Error: size of 4 byte integer is %d\n",sizeof(i32_t));
+    fprintf (stderr, "Error: size of 4 byte integer is %zu\n",sizeof(i32_t));
     errors ++;
   }
   if (sizeof(i16_t) != 2) {
-    fprintf (stderr, "Error: size of 2 byte integer is %d\n",sizeof(i16_t));
+    fprintf (stderr, "Error: size of 2 byte integer is %zu\n",sizeof(i16_t));
     errors ++;
   }
   if (sizeof(i8_t) != 1) {
-    fprintf (stderr, "Error: size of 1 byte integer is %d\n",sizeof(i8_t));
+    fprintf (stderr, "Error: size of 1 byte integer is %zu\n",sizeof(i8_t));
     errors ++;
   }
   if (sizeof(ui8_t) != 1) {
-    fprintf (stderr, "Error: size of 1 byte unsigned integer is %d\n",sizeof(i8_t));
+    fprintf (stderr, "Error: size of 1 byte unsigned integer is %zu\n",sizeof(i8_t));
     errors ++;
   }
 
   // check float and double sizes
   if ((sizeof(r32_t) != sizeof(int32_t)) || (sizeof(r64_t) != sizeof(int64_t))) {
     if (sizeof(r32_t) != sizeof(int32_t))
-      fprintf (stderr, "Error: size of 2 byte real r32_t is %d\n",sizeof(r32_t));
+      fprintf (stderr, "Error: size of 2 byte real r32_t is %zu\n",sizeof(r32_t));
     if (sizeof(r64_t) != sizeof(int64_t))
-      fprintf (stderr, "Error: size of 4 byte real r64_t is %d\n",sizeof(r64_t));
+      fprintf (stderr, "Error: size of 4 byte real r64_t is %zu\n",sizeof(r64_t));
     fprintf (stderr, "Consider changing typedef's in the file io.h:10-11\n");
     errors ++;
   }

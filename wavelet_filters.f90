@@ -23,6 +23,8 @@
 #define DECLARE_NODE_POINTER TYPE(node), POINTER
 #endif
 
+#define INTEGER8_DEBUG_AR                                                                                         !AR 3/10/2011! added by AR
+
 !
 ! wavelet filtering routines
 !
@@ -80,7 +82,7 @@ MODULE wavelet_filters_mod
   LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
 #endif  
   
-  
+  LOGICAL, PRIVATE :: V2                                           !AR 3/10/2011! added by AR     must be commented after debugging !!!!!!!!!!!!
   
   PRIVATE :: tree_set_iwlt,    & ! set tree()%arr()%iwlt
        tree_get_iwlt,          & ! get tree()%arr()%iwlt
@@ -596,7 +598,13 @@ CONTAINS
          face_type(0:3**dim-1), &   ! array of face types
          ftc                        ! counter in face types(:)    
 
-    INTEGER :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &
+    INTEGER*8 :: ii_64b                                                                                                !AR 3/10/2011! added by AR
+                              ! This  extra ii_64b  is defined because ii is not just used for  indx_DB()%p()%ixyz     !AR 3/10/2011! added by AR
+                              !                     but it is used for CALL write_DB ... as well                       !AR 3/10/2011! added by AR
+
+    INTEGER*8 :: i_p(0:dim)                                                                                            !AR 3/10/2011! added by AR
+   !INTEGER :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &                                                  !AR 3/10/2011! commented by AR
+    INTEGER ::             i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &                                                  !AR 3/10/2011! added by AR
          ii, ixyz(dim), ixyz_jl(dim), &
          box_marker, j_search, node_wlt_type, &
          powscale(dim),                    & ! 1,2,4 <--> z,y,x
@@ -665,6 +673,19 @@ CONTAINS
     face_type(0) = (3**dim-1)/2          ! ...
     face_type((3**dim-1)/2) = 0          ! ...
 
+
+!AR 3/10/2011!  The following 8 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    IF (par_rank.EQ.0) THEN
+       IF (dim.EQ.3) &
+          WRITE (*,'(A, I6, A, 4I12, A, 4I12, A, 4I12, A, 4I12)')   'interpolate  par_rank=', par_rank, ' i_p=', i_p, ' i_pjm=', i_pjm, ' i_pjj=', i_pjj, ' i_pj=', i_pj
+       IF (dim.EQ.2) &
+          WRITE (*,'(A, I6, A, 3I12, A, 3I12, A, 3I12, A, 3I12)')   'interpolate  par_rank=', par_rank, ' i_p=', i_p, ' i_pjm=', i_pjm, ' i_pjj=', i_pjj, ' i_pj=', i_pj
+    ENDIF
+#endif  
+
+
+
     !===================================================
     ! set tree
     !===================================================
@@ -684,6 +705,14 @@ CONTAINS
     lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
     
+
+
+!AR 3/10/2011!  The following 5 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    !IF (par_rank.EQ.0) THEN
+       WRITE (*,'(A, I6, A, I12, A, I)')   'interpolate  par_rank=', par_rank, ' tree_allocate non-periodic nwlt=', MAX( Nwlt_lev(j_lev,1), PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)) ), '   lnwlt=', lnwlt
+    !ENDIF
+#endif  
     
     
     
@@ -741,8 +770,8 @@ CONTAINS
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j_mn according to their 1D coordinate
-                   ii = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz    ! 1D index on j_lev level
-                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
+                   ii_64b = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz   ! 1D index on j_lev level         !AR 3/10/2011!  ii  changed to ii_64b
+                   ixyz(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1))     ! 3D coord on j_lev               !AR 3/10/2011!  ii  changed to ii_64b
                    ixyz = ixyz / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
                    ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
                    
@@ -830,8 +859,8 @@ CONTAINS
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j in random order
-                   ii = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz       ! 1D index on j_lev level
-                   ixyz_jl(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
+                   ii_64b = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz  ! 1D index on j_lev level          !AR 3/10/2011!  ii  changed to ii_64b
+                   ixyz_jl(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev                !AR 3/10/2011!  ii  changed to ii_64b
 
 
 #ifdef INTERP_DEBUG
@@ -934,6 +963,17 @@ CONTAINS
              END DO
           END DO
        END DO
+
+
+
+!AR 3/10/2011!  The following 5 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    !IF (par_rank.EQ.0) THEN
+       WRITE (*,'(A, I6, A, I12)')   'interpolate  par_rank=', par_rank, ' ii=', ii
+    !ENDIF
+#endif  
+
+
        
 #ifdef MULTIPROC
 #ifdef INTERP_DEBUG
@@ -1107,6 +1147,7 @@ CONTAINS
        DO idim=1,dim
           i_index_jl(idim) = MAX(0,MIN(i_index_jl(idim),nxyz(idim)-1)) ! index at j_lev <--> nxyz
        END DO
+       
 #ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
 #endif
@@ -1115,6 +1156,17 @@ CONTAINS
 #ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'i_index=',i_index
 #endif
+
+!AR 3/10/2011!  The following 8 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR                                                                  
+    IF (par_rank.EQ.0) THEN
+       IF (dim.EQ.3) &
+          WRITE (*,'(A, I6, A, 4I12, A, 3I12, A, 3I12)') 'interpolate  par_rank=', par_rank, ' i_p=', i_p, '     i_index_jl(1:dim)=', i_index_jl(1:dim), '   i_index(1:dim)=', i_index
+       IF (dim.EQ.2) &
+          WRITE (*,'(A, I6, A, 3I12, A, 2I12, A, 2I12)') 'interpolate  par_rank=', par_rank, ' i_p=', i_p, '     i_index_jl(1:dim)=', i_index_jl(1:dim), '   i_index(1:dim)=', i_index
+    ENDIF
+#endif
+
        box(1) = 1+SUM(i_index(1:dim)*i_pjm(0:dim-1))   ! one dimensional box
        box(2) = box(1) + 1                             !  at j_mn level
        box_marker = 2                                  ! box(2**dim) filled until that point
@@ -1135,6 +1187,21 @@ CONTAINS
        IF (V2) WRITE (*,'("initial box[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I4)') &
             box, box_j
 #endif
+
+!AR 3/10/2011!  The following 6 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR                                                                  
+    !IF (par_rank.EQ.0) THEN
+       IF (dim.EQ.3) &
+          WRITE (*,'(A, I6, A, 8I12)') 'interpolate  par_rank=', par_rank, ' box=', box
+          WRITE (*,'(A, I6, A, 8I12)') 'interpolate  par_rank=', par_rank, ' box_j=', box_j
+       IF (dim.EQ.2) &
+          WRITE (*,'(A, I6, A, 4I12)') 'interpolate  par_rank=', par_rank, ' box=', box
+          WRITE (*,'(A, I6, A, 4I12)') 'interpolate  par_rank=', par_rank, ' box_j=', box_j
+    !ENDIF
+#endif
+
+
+
        !CYCLE
        DO WHILE( j_search.LT.j_lev )
           ! i_pjj <--> nxyz <--> j_search+1
@@ -1143,14 +1210,16 @@ CONTAINS
              i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search-1))
              i_pj(i) = i_pj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
           END DO
-#ifdef INTERP_DEBUG
+          V2 = .TRUE.                                                                                          !AR 3/10/2011! added by AR
+!AR 3/10/2011! The following 9     #ifdef INTERP_DEBUG    are commented by AR     Once debugging is complete, they must be UNcommented again. !!!!!!
+!AR 3/10/2011!#ifdef INTERP_DEBUG
           IF (V2) PRINT *, 'i_pjj=',i_pjj
           IF (V2) PRINT *, 'i_pj =',i_pj
-#endif
+!AR 3/10/2011!#endif
           i_index = i_index_jl / 2**(j_lev-j_search-1)               ! index at j_search+1 level
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
           IF (V2) PRINT *, 'i_index=',i_index
-#endif                                                               !  of the lower box corner
+!AR 3/10/2011!#endif                                                               !  of the lower box corner
           box_coord_tmp(1) = 1+SUM(i_index(1:dim)*i_pjj(0:dim-1))    ! one dimensional box
           box_coord_tmp(2) = box_coord_tmp(1) + 1                    !  at j_search+1 level
           box_marker = 2
@@ -1172,21 +1241,21 @@ CONTAINS
              ixyz = i_index / 2
              ii = 1+SUM(ixyz(1:dim)*i_pj(0:dim-1))
              chi = SUM(MOD(i_index(1:dim),2)*powscale(1:dim))
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
              IF (V2) PRINT *, 'chi=',chi,'ii=',ii
              IF (V2) WRITE (*, '("box_coord_tmp ",I1," [",'//CHAR(ICHAR('0')+2**dim)//'(I8,X),"] is child ",I8," of root #",I8," [",'//CHAR(ICHAR('0')+2**dim)//'(I8,X),"]")') &
                   i, i_index, chi, ii, ixyz
-#endif
+!AR 3/10/2011!#endif
              ! for each root find its level and index in tree(:)%arr(:)
              ! box_coord(:) has 1D coordinates at j_search level,
              ! box(:) and box_j(:) have indices and levels in tree(:)%arr(:)
              k_loop: DO k=1,2**dim
                 IF (ii.EQ.box_coord(k)) THEN
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
                    IF (V2) PRINT *, ' transfer to indices: FOUND box_coord(k)/box(k) =',box_coord(k),box(k)
                    IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%iwlt=',tree_get_iwlt( box_j(k), box(k) )
                    IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%ptr=',tree_get_ptr( box_j(k), box(k) )
-#endif
+!AR 3/10/2011!#endif
                    ! box(k) is the index in tree(box_j(k))%arr(:),
                    ! where box_j(k) <= j_search
                    ! so we can set box_tmp (box at level j_search+1) as index in tree(j_search+1)%arr(:)
@@ -1218,10 +1287,10 @@ CONTAINS
              ! process the next node of the box at j_search+1 level
           END DO i_loop
 
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
           IF (V2) WRITE (*,'("box_coord_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",I4)') box_coord_tmp,j_search+1
           IF (V2) WRITE (*,'("      box_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",I4)') box_tmp,j_search+1
-#endif
+!AR 3/10/2011!#endif
 
           IF (box_complete) THEN
              j_search = j_search + 1
@@ -1245,33 +1314,33 @@ CONTAINS
        ! -------------------------    
 
 
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
        IF (V2) WRITE (*,'("FINAL BOX (coord)  [",'//CHAR(ICHAR('0')+QUAD)//'I8"], j_search=",I4)') box_coord,j_search
        IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I8"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I4)')&
             box,box_j
-#endif
+!AR 3/10/2011!#endif
        ! convert box to iwlt indices (nwlt + nwlt_extra)
        DO i=1,2**dim
           box(i) = tree_get_iwlt( box_j(i), box(i) )
        END DO
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
        IF (V2) WRITE (*,'("FINAL BOX (iwlt)   [",'//CHAR(ICHAR('0')+2**dim)//'I8"]")') box
-#endif
+!AR 3/10/2011!#endif
        ! set i_pjj <--> j_search
        DO i=1,dim
           i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
        END DO
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'i_pjj=',i_pjj
-#endif
+!AR 3/10/2011!#endif
        ! set box size, box corner coordinates(at j_lev), and
        ! relative to box corner point coordinate \in \[0,1\]
        ixyz(1:dim) = (INT(MOD(box_coord(1)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search)       ! (0,0,...)
        ixyz_jl(1:dim) = (INT(MOD(box_coord(QUAD)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search) ! (1,1,...)
-#ifdef INTERP_DEBUG
+!AR 3/10/2011!#ifdef INTERP_DEBUG
        IF (V2) WRITE (*, '("corner coordinates:",'//CHAR(ICHAR('0')+QUAD)//'I8,X,'//CHAR(ICHAR('0')+QUAD)//'I8)') &
             ixyz, ixyz_jl
-#endif
+!AR 3/10/2011!#endif
        DO idim=1,dim
           rel_dx(idim) = xx(ixyz_jl(idim),idim) - xx(ixyz(idim),idim)
           rel_x(idim) = x(idim,point_number) - xx(ixyz(idim),idim)
@@ -1597,7 +1666,9 @@ CONTAINS
     REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim,1:ie)
     INTEGER :: n_lowpassfilt, lowpassfilt_shift 
     INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_xyz(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
-    INTEGER :: step, i, ii, j, k, kk, idim
+!   INTEGER :: step, i, ii, j, k, kk, idim                                                                        !AR 2/22/2011! commented by AR
+    INTEGER :: step, i,     j, k, kk, idim                                                                        !AR 2/22/2011! added by AR
+    INTEGER*8 :: ii                                                                                               !AR 2/22/2011! added by AR
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
     REAL(pr) :: umm(2)

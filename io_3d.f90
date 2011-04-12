@@ -55,6 +55,20 @@ MODULE io_3D
 
 
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
+
+!#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
+!#define RES_READ_INTEGER4_ixyz_AR                                                                                 !AR 2/27/2011! added by AR
+!                          We need this variable in order to read the  32bit integer .res files.                   !AR 3/14/2011! added by Scott&AR
+!                          But hereafter,  the user must add it to the FFLAGS in the machine specific makefile.    !AR 3/14/2011! added by Scott&AR
+!#define RES_WRITE_INTEGER4_ixyz_AR                                                                                !AR 3/14/2011! added by Scott&AR
+!                          We need this variable in order to write the  32bit integer .res files.                  !AR 3/14/2011! added by Scott&AR
+!                          But hereafter,  the user must add it to the FFLAGS in the machine specific makefile.    !AR 3/14/2011! added by Scott&AR
+!                          NOTE::                                                                                  !AR 3/14/2011! added by Scott&AR
+!                                 If you use this, you have to make sure that                                      !AR 3/14/2011! added by Scott&AR
+!                                 indx_DB_ptr%p(...)%ixyz   is within 32bit integer limit.                         !AR 3/14/2011! added by Scott&AR
+
+
+
 CONTAINS
   
 
@@ -395,6 +409,12 @@ CONTAINS
          j_df, length, ie, i
     REAL(pr) :: tmp1, tmp2                                        ! temp for parallel printing
 
+
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)                  !added by SR on 04/06/2011 
+    INTEGER              :: alloc_stat                            ! allocation status                              !AR 3/30/2011! added by AR 
+    INTEGER (4)          :: version_len_4                         ! Length of version_string                       !AR 3/30/2011! added by AR   
+
+
     
     IF (name_len.GE.0) THEN
        ! output file name is provided exactly by variable name
@@ -443,8 +463,10 @@ CONTAINS
     ! set integer and real types for RES_WRITE
     CALL set_default_types( it_2, rt_2 )
 
-    version_string = 'VERSION=2 @'                    ! for each string, save its length before
+    version_string = 'VERSION=3 @'                                                                                !AR 3/30/2011! added by AR   
+
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
+    version_len_4 = num_4                                                                                         !AR 3/30/2011! added by AR   
     CALL RES_WRITE( 'i4', num_4, 1_4 )                ! here we save string's length
     CALL RES_WRITE( 'i1', version_string, num_4 )     ! here we save the string
     CALL RES_WRITE( it_2, dim, 1_4 )
@@ -536,7 +558,24 @@ CONTAINS
                 IF( length > 0 ) THEN
                    num_4 = length
                    CALL RES_WRITE( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%i,    num_4 )
-                   CALL RES_WRITE( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz, num_4 )
+
+                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
+                   ALLOCATE( ixyz_INTEGER8(1:length), STAT=alloc_stat )                                          !added by SR on 04/06/2011
+                   ixyz_INTEGER8(1:length) = indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz                 !added by SR on 04/06/2011
+                   CALL RES_WRITE( 'i8', ixyz_INTEGER8(1:length), num_4 )                                        !added by SR on 04/06/2011   
+                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
+                   
+!AR 2/24/2011!  The following 9 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    WRITE (*,'(A, A, A, I, A, I, A, I2, A, I6, A, I6)')  &
+             'RES_WRITE     it_2=',                                   it_2, & 
+             '   indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz=',      indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz, &
+             '   indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz=', indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz, &
+             '   KIND(indx_DB_ptr%p()%ixyz)=',                        KIND(indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz), &
+             '   num_4=',                                             num_4, &
+             '   length=',                                            length
+#endif
+                   
                 END IF
              END DO
           END DO
@@ -846,13 +885,18 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
     INTEGER :: do_part_read
-    INTEGER (4) :: ierr_4, num_4, version_len_4
+    INTEGER*4 :: ierr_4, num_4, version_len_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
+
+    INTEGER*8 :: ii                                          !AR 2/22/2011! added by AR
+    INTEGER*4, ALLOCATABLE :: ixyz_INTEGER4(:)             !AR 2/27/2011! added by AR
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)             !AR 2/27/2011! added by AR
+
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
          n_var_rst_file, n_integrated_tmp,  &
          j, j_df, wlt_type, face_type, card_n_var_save,   &
-         save_vort, idim, ie, ie2, u_slot, num_found, i, ii, &
+         save_vort, idim, ie, ie2, u_slot, num_found, i, &                                                       !AR 2/22/2011! added by AR
          iwrite_read, &
          nwlt_tmp, len_tmp, len_old                               ! current .res file nwlt
     !                                                             ! current u -> u_ex
@@ -947,7 +991,7 @@ CONTAINS
           IC_par_size = 1
        END IF
        
-    ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @') THEN
+    ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @' .OR. version_string(1:version_len_4) .EQ. 'VERSION=3 @') THEN
        ! file has been written after the addition of NtoM transform to the main code
        ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
        CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
@@ -963,7 +1007,6 @@ CONTAINS
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
-
     ELSE
        WRITE (*,'("unsupported version: ",A)') TRIM(version_string)
        CALL error
@@ -1316,7 +1359,7 @@ CONTAINS
     
     ! allocate counter of old lengths (once for all the reads)
     IF (.NOT.ASSOCIATED(OLEN)) ALLOCATE( OLEN(1:j_lev,0:2**dim-1,0:3**dim - 1,1:j_lev) )
-    
+
     ! read indx_DB and store old real_length in OLEN
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -1334,8 +1377,31 @@ CONTAINS
                 IF( len_tmp  > 0) THEN
                    num_4 = len_tmp
                    CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%i,    num_4 )
-                   CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )
+                   IF ( (version_string(1:version_len_4) .EQ. 'VERSION=1 @') .OR. (version_string(1:version_len_4) .EQ. 'VERSION=2 @') ) THEN   !added by SR on 04/06/2011
+                      IF( ALLOCATED(ixyz_INTEGER4) ) DEALLOCATE(ixyz_INTEGER4)                             !added by SR on 04/06/2011
+                      ALLOCATE( ixyz_INTEGER4(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
+                      CALL RES_READ( 'i4', ixyz_INTEGER4(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
+                      indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER4(1:len_tmp)             !added by SR on 04/06/2011
+                      IF( ALLOCATED(ixyz_INTEGER4) ) DEALLOCATE(ixyz_INTEGER4)                             !added by SR on 04/06/2011
+                   ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=3 @')   THEN                     !added by SR on 04/06/2011
+                      IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
+                      ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
+                      CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
+                      indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER8(1:len_tmp)             !added by SR on 04/06/2011
+                      IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
+                   ELSE                                                                                    !added by SR on 04/06/2011
+                      IF (par_rank.EQ.0) WRITE (*,'("unsupported version: ",A)') TRIM(version_string)      !added by SR on 04/06/2011
+                      IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            !added by SR on 04/06/2011   
+                      CALL parallel_finalize; STOP                                                         !added by SR on 04/06/2011 
+                   END IF
+
                    ii = indx_DB_ptr%p(1+len_old)%ixyz
+
+!AR 2/24/2011!  The following 6 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  ii=', ii, '   KIND(ii)=',KIND(ii), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
+#endif
+
                 END IF
                 
              END DO
@@ -3130,6 +3196,12 @@ CONTAINS
             'Type size related problems.', &
             'Contact the developers or fix it by yourself.' )
     END IF
+
+!AR 2/24/2011!  The following 3 lines are added by AR
+#ifdef INTEGER8_DEBUG_AR
+    WRITE (*,'(A, I2, A, I2, A, A, A, A)')  'set_default_types     KIND(i_default)=', KIND(i_default), '   KIND(r_default)=', KIND(r_default), '   it_2=', it_2, '   rt_2=', rt_2
+#endif
+
   END SUBROUTINE set_default_types
   
   !--------------------------------------------------------------------------------------------
