@@ -1,0 +1,79 @@
+#PBS -S /bin/bash
+#PBS -l nodes=4
+#PBS -l walltime=12:00:00
+#PBS -q default
+#PBS -o /scratch/scotreck/rtcase/logs/case1.log
+#PBS -e /scratch/scotreck/rtcase/logs/case1.err
+# #PBS -l mem=4GB
+
+cd $PBS_O_WORKDIR
+
+ulimit -a
+ulimit -s unlimited
+ulimit -a
+
+/opt/openmpi-1.4.3/bin/mpirun -np 8 /home/scotreck/svn/WorkCases/Scott/RT3/wlt_3d_parallel_rt.out /scratch/scotreck/rtcase/rt.inp
+
+#       qsub  [-a  date_time]  [-A account_string] [-b secs] [-c interval] [-C directive_prefix] [-d path] [-D path] [-e path] [-h] [-I] [-j join] [-k keep]
+#       [-l resource_list] [-m mail_options] [-M user_list] [-N name] [-o path] [-p priority] [-q destination] [-r c] [-S path_list] [-t num_jobs] [-T  pro-
+#       logue/epilogue script_name] [-u user_list] [-v variable_list] [-V] [-W additional_attributes] [-X] [-z] [script]
+
+# qsub job.pbs
+# qdel
+# qstat -a
+# qstat -f
+# qhist
+
+# 1368 nodes, 2 6-core each
+# 2739 procs, 16416 cores
+
+# Queue: JumboFridays
+#    max_queuable = 4
+#    max_running = 2
+#    resources_max.walltime = 02:00:00
+#
+# Queue: shared
+#    max_queuable = 1024
+#    resources_max.walltime = 24:00:00
+#    resources_default.nodes = 1
+#    resources_assigned.nodect = 0
+#
+# Queue: reserved
+#    resources_max.walltime = 24:00:00
+#
+# Queue: reserved-knight
+#    max_queuable = 4096
+#    max_user_queuable = 4096
+#    resources_max.walltime = 80:00:00
+#    acl_groups = admin,knight
+#    resources_assigned.ncpus = 4
+#    resources_assigned.nodect = 5
+#    max_user_run = 1024
+#
+# Queue: long
+#    max_queuable = 1024
+#    resources_max.walltime = 72:00:00
+#    resources_default.nodes = 1
+#
+# Queue: default
+#    max_queuable = 1024
+#    resources_max.walltime = 24:00:00
+#    resources_default.nodes = 1
+#    acl_groups = ncar,admin
+#    resources_assigned.nodect = 477
+#
+# Queue: admin
+#    resources_max.walltime = 72:00:00
+#
+# Queue: debug
+#    max_queuable = 32
+#    max_running = 4
+#    resources_max.walltime = 00:30:00
+#    resources_default.nodes = 1
+#
+# Queue: serial
+#    max_queuable = 1024
+#    max_user_queuable = 128
+#    resources_max.walltime = 24:00:00
+#    max_user_run = 1
+
