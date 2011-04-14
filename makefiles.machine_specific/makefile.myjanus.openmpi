@@ -26,14 +26,14 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_janus_OpenMPI/ -lzoltan
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_myjanus_OpenMPI/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 
 ############################
-FC      =   /usr/mpi/intel/openmpi-1.4.2/bin/mpif90  #  /opt/openmpi-1.4.3/bin/mpif90  #/opt/mpich2-1.3.2p1/bin/mpif90 #mpif90 #-show 
+FC      =   /opt/openmpi-1.4.3/bin/mpif90 # /usr/mpi/intel/openmpi-1.4.2/bin/mpif90   #/opt/mpich2-1.3.2p1/bin/mpif90 #mpif90 #-show 
 FC77    =   $(FC)
-CC      =   /usr/mpi/intel/openmpi-1.4.2/bin/mpicc   #  /opt/openmpi-1.4.3/bin/mpicc   #/opt/mpich2-1.3.2p1/bin/mpicc  #mpicc #-show
+CC      =   /opt/openmpi-1.4.3/bin/mpicc  # /usr/mpi/intel/openmpi-1.4.2/bin/mpicc    #/opt/mpich2-1.3.2p1/bin/mpicc  #mpicc #-show
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ -shared-intel #-lm #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -144,7 +144,7 @@ ifeq ($(LOCAL_COMPILE_MODE),4)
  #FFLAGS   =	-O3 -ipo0  -fpp -w95  -extend_source -xW  -Vaxlib -mtune=pentium4
  #F77FLAGS =	-O3 -ipo0  -w95 -w90  -xW -Vaxlib -mtune=pentium4
  #CCFLAG   =	-O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -mtune=pentium4
-  FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib  -DRES_READ_INTEGER4_ixyz_AR
+  FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib 
   F77FLAGS =    -O0  -w95 -w90  -cm
   CCFLAG   =    -O0  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else

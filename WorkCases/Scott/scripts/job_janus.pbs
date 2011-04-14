@@ -12,7 +12,7 @@ ulimit -a
 ulimit -s unlimited
 ulimit -a
 
-/opt/openmpi-1.4.3/bin/mpirun -np 8 /home/scotreck/svn/WorkCases/Scott/RT3/wlt_3d_parallel_rt.out /scratch/scotreck/rtcase/rt.inp
+/opt/openmpi-1.4.3/bin/mpirun -np 8 /home/scotreck/svn/scott/WorkCases/Scott/RT3/wlt_3d_parallel_rt.out /scratch/scotreck/rtcase/rt.inp
 
 #       qsub  [-a  date_time]  [-A account_string] [-b secs] [-c interval] [-C directive_prefix] [-d path] [-D path] [-e path] [-h] [-I] [-j join] [-k keep]
 #       [-l resource_list] [-m mail_options] [-M user_list] [-N name] [-o path] [-p priority] [-q destination] [-r c] [-S path_list] [-t num_jobs] [-T  pro-
