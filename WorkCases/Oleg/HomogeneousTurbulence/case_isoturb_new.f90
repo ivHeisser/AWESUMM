@@ -1092,7 +1092,7 @@ END FUNCTION user_rhs
        sgs_diss_av      = total_sgs_diss/sumdA_global
     END IF
 
-!================ Definition of duprime =========================
+!================ Definition of duprime ==========================
 
     Smod = 0.0_pr
     DO idim = 1,dim
