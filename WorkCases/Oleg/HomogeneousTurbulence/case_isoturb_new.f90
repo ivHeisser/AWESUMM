@@ -24,7 +24,6 @@ MODULE random_spectra_init
   USE wlt_vars
   USE field
 
-
   IMPLICIT NONE
   INTEGER, INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
   REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kxyz
@@ -700,7 +699,6 @@ CONTAINS
     !
     CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
 
-
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
@@ -847,8 +845,6 @@ CONTAINS
        END DO
     END DO
   END FUNCTION Laplace_diag
-
-
 
   FUNCTION user_rhs (u_integrated,p)
     USE parallel
