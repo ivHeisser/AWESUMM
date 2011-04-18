@@ -32,3 +32,20 @@ module load openmpi-intel/1.4.3
 echo "------- Running Program -------"
 mpirun -np 64 /users/reckin/svn/scott/WorkCases/Scott/turb/wlt_3d_parallel_turb.out /scratch2/reckin/LOBO_test/turb.inp
 echo "MSUB script terminating normally"
+
+
+# MOAB COMMANDS
+# canceljob
+# checkjob
+# mdiag
+# mjobctl
+# msub
+# mshow
+# releaseres
+# setres
+# showbf
+# showq
+# showstart
+# showstate
+# showstats
+ 
