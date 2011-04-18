@@ -103,7 +103,7 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
  #FFLAGS   =	-O3 -ipo0  -fpp -w95  -extend_source -xW  -Vaxlib -mtune=pentium4
  #F77FLAGS =	-O3 -ipo0  -w95 -w90  -xW -Vaxlib -mtune=pentium4
  #CCFLAG   =	-O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -mtune=pentium4
-  FFLAGS   =    -O1  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib
+  FFLAGS   =    -O1  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib -DUSE_DEBUG_TIMERS
   F77FLAGS =    -O1  -w95 -w90  -cm
   CCFLAG   =    -O3  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
@@ -112,7 +112,7 @@ ifeq ($(LOCAL_COMPILE_MODE),1)
  #FFLAGS   =	-O3    -heap-arrays 4194304 -fpp -std95 -mtune=pentium4 
  #F77FLAGS =	-O3    -heap-arrays 4194304 -fpp -mtune=pentium4 
  #CCFLAG   =	-O3    -unroll3 -mtune=pentium4 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
-  FFLAGS   =    -O3  -g -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib    -warn errors -traceback -check bounds
+  FFLAGS   =    -O3  -g -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib    -warn errors -traceback -check bounds -DUSE_DEBUG_TIMERS
   F77FLAGS =    -O3  -g -w95 -w90  -cm  -warn errors -traceback -check bounds
   CCFLAG   =    -O3  -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -traceback 
 else
@@ -121,7 +121,7 @@ ifeq ($(LOCAL_COMPILE_MODE),2)
  #FFLAGS   =    -O0 -g -p -fpp -warn errors -heap-arrays 4194304 -traceback #-DUSE_DEBUG_TIMERS
  #F77FLAGS =    -O0 -g -p -fpp -heap-arrays 4194304
  #CCFLAG   =    -O0 -g -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE -traceback
-  FFLAGS   =    -O0  -g -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib    -warn errors -traceback -check bounds # -DRES_WRITE_INTEGER4_ixyz_AR -DRES_READ_INTEGER4_ixyz_AR
+  FFLAGS   =    -O0  -g -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib    -warn errors -traceback -check bounds -DUSE_DEBUG_TIMERS # -DRES_WRITE_INTEGER4_ixyz_AR -DRES_READ_INTEGER4_ixyz_AR
   F77FLAGS =    -O0  -g -w95 -w90  -cm  -warn errors -traceback -check bounds
   CCFLAG   =    -O0  -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -traceback 
 
@@ -144,7 +144,7 @@ ifeq ($(LOCAL_COMPILE_MODE),4)
  #FFLAGS   =	-O3 -ipo0  -fpp -w95  -extend_source -xW  -Vaxlib -mtune=pentium4
  #F77FLAGS =	-O3 -ipo0  -w95 -w90  -xW -Vaxlib -mtune=pentium4
  #CCFLAG   =	-O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -mtune=pentium4
-  FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib 
+  FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib  -DUSE_DEBUG_TIMERS
   F77FLAGS =    -O0  -w95 -w90  -cm
   CCFLAG   =    -O0  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
