@@ -25,11 +25,11 @@ IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no g
 
 dimension  = 3		 	#  dimensions
 t_begin	   = 0.00e+00    	#  tbeg
-t_end      = 1.00e-01     	#  tend
+t_end      = 1.00e+01     	#  tend
 t_adapt    = 1.00e+09       	# when t > t_adapt use an adaptive time step if possible
-dt         = 1.00e-03	        #  dt
-dtwrite    = 1.00e-03		#  dtwrite
-dtmax = 1.0000000e-02 	#  dtmax
+dt         = 5.00e-03	        #  dt
+dtwrite    = 1.00e-01		#  dtwrite
+dtmax = 1.0000000e+02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 
 coord_min  =  0.0,  0.0,  -1.0		#  XMIN, YMIN, ZMIN, etc
