@@ -2254,8 +2254,8 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 	node = node->leaves [ci];
 	
       } else {
- 	if ( (mode && (node->id & significant_id)) ||
- 	     (!mode && (node->id & (significant_id | adjacent_id))) ) {
+ 	if ( (mode && (node->id & significant_id)) ||                              // visualization mode
+ 	     (!mode && (node->id & (significant_id | adjacent_id | old_id))) ) {   // tree migration mode
 	  //	if ( node->id & significant_id) {
 	  
 	  if (out_nodes) {               // writing mode

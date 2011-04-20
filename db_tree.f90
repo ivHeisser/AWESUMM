@@ -1787,7 +1787,7 @@ CONTAINS
   !----------------------------------------------------------------------------------
 #ifdef MULTIPROC
   ! bring IDs of the required nodes to current processor (prepare for add_ghost_DB)
-  SUBROUTINE add_ghost_DB_parallel_antea (proc_l, proc_h)
+  SUBROUTINE add_ghost_DB_parallel_antea ( proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE debug_vars
@@ -1871,7 +1871,7 @@ CONTAINS
                    ELSE
                       ! if j_d has been computed we will add
                       ! the required ghosts (some of them may belong to other processors)
-                      j_d = MAXVAL(jxyz(:))
+                      j_d = MIN(MAXVAL(jxyz(:)),j_mx) !OLEG 04.11.2011: safety check, the derivative can not be at eh level higher than j_mx
 !!$                      PRINT *, 'complete j_d=', j_d,'for',ixyz_DB,'at', par_rank
                    END IF
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -1898,7 +1898,7 @@ CONTAINS
 
     ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
     ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
-    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE. )
+    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_mx, IDMODE=.TRUE. ) !OLEG 04.11.2011: derivatives can not be at the level higher than j_lev,  corrected
 
 !!$    PRINT *, par_rank,'$$3'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
