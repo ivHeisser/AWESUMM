@@ -1,0 +1,49 @@
+#! /bin/tcsh
+#
+# #M S U B -a [[[[CC]YY]MM]DD]hhmm[.SS]                          (start after)
+# #M S U B -d pathname                                           (execution directory)
+# #M S U B -e pathname                                           (error stream path)
+# #M S U B -j oe                                                 (join error and output streams)
+# #M S U B -l nodes=N[:ppn=M][,pmem=Rmb],walltime=[HH:][MM:]SS   (resource list: nodes,procs per node, proc memory, walltime)
+#        e.g. nodes=32:ppn=2,pmem=1800mb,walltime=3600 
+# #M S U B -N jobname                                            (name of job)
+# #M S U B -o pathname                                           (output stream path)
+# #M S U B -q queuename                                          (queue or class name)
+# #M S U B -v var1,var2                                          (environment variable list exported to job)
+# #M S U B -V                                                    (export all environment variables to job)
+#
+# CONEJO: 8 CPUs/node, 24GB/node
+#   queues:
+#     comp  CAPACITY=4960  STATE=active  DEFAULT.WCLIMIT=4:00:00  MAX.WCLIMIT=2:00:00:00
+
+#MSUB -N LOBO_test
+#MSUB -q comp
+#MSUB -l nodes=4:ppn=2,walltime=1:00:00
+#MSUB -d /scratch2/reckin/conejo/
+#MSUB -o /scratch2/reckin/conejo/logs/test.log
+#MSUB -e /scratch2/reckin/conejo/logs/test.err
+
+module load subversion/1.4.2
+module load intel/11.1.072
+module load openmpi-intel/1.4.3
+
+echo "------- Running Program -------"
+mpirun -np 8 /users/reckin/svn/scott/WorkCases/Scott/RT3/wlt_3d_parallel_rt.out /scratch2/reckin/conejo/rt.inp
+echo "MSUB script terminating normally"
+
+
+# MOAB COMMANDS
+# canceljob
+# checkjob
+# mdiag
+# mjobctl
+# msub
+# mshow
+# releaseres
+# setres
+# showbf
+# showq
+# showstart
+# showstate
+# showstats
+ 
