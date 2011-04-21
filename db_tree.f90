@@ -64,7 +64,8 @@ MODULE db_tree
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */
        pos_old  = 3,  & !   /* 0 1000 */
-       pos_msk  = 4     !   /* 1 0000 */
+       pos_msk  = 4,  & !   /* 1 0000 */
+       pos_amr  = 7     !   128
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -1844,9 +1845,9 @@ CONTAINS
                             CALL DB_get_proc_by_coordinates( ixyz1_DB, j_mx, cproc )
                             IF (cproc.NE.par_rank) THEN
                                ! we need to test that node, so add it to the list of the nodes from other processors
-                               ! (as old) so we will request its ID later and correct the list accordingly
-                               CALL DB_add_node( ixyz1_DB, j_mx, ierr, c_pointer2, idp(pos_old), beg_list )
-!!$                               IF (par_rank.EQ.0) PRINT *, 'added old',ixyz1_DB
+                               ! (as amr) so we will request its ID later and correct the list accordingly
+                               CALL DB_add_node( ixyz1_DB, j_mx, ierr, c_pointer2, idp(pos_amr), beg_list )
+!!$                               IF (par_rank.EQ.0) PRINT *, 'added amr',ixyz1_DB
                                ! set incompleteness marker
                                incomplete_j_d = .TRUE.
                             ELSE
@@ -1896,7 +1897,7 @@ CONTAINS
 !!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
 !!$    IF (is_ok(c_pointer1)) CALL db1(c_pointer1)
 
-    ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
+    ! get IDs of the nodes added as amr from other processors (to complete j_d calculations)
     ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
     CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_mx, IDMODE=.TRUE. ) !OLEG 04.11.2011: derivatives can not be at the level higher than j_lev,  corrected
 

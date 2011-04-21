@@ -621,10 +621,12 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
 	
 	current_in_sig_list->id = intermediate_id;
 	int i;
-	for ( i=0; i<g->VAL_NUM; ++i)
-	  current_in_sig_list[0]->val[i] = 0.0;
-	for ( i=0; i<g->VAL_NUM_I; ++i)
-	  current_in_sig_list[0]->ival[i] = 0;
+        if (current_in_sig_list->val)
+	  for ( i=0; i<g->VAL_NUM; ++i)
+	    current_in_sig_list->val[i] = 0.0;
+        if (current_in_sig_list->ival)
+	  for ( i=0; i<g->VAL_NUM_I; ++i)
+	    current_in_sig_list->ival[i] = 0;
 	// f->f_gho.tlp_node_include_b (current_in_sig_list);
 	// num ++;
       }
