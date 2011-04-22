@@ -1765,6 +1765,7 @@ lift = 0.0_pr
 
   SUBROUTINE vert_integ_eta (u_eta)
     USE penalization
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_eta
     INTEGER :: i
@@ -1811,6 +1812,8 @@ lift = 0.0_pr
        u_eta=(delta_t_ex)*du(1, :, dim) + u_eta
        t_ex = t_ex + delta_t_ex
        LHSerr = MAXVAL(ABS(du(1, :, dim)))
+       CALL parallel_global_sum( REALMAXVAL=LHSerr )
+
        !PRINT *, 'max of LHS_eta', LHSerr
     END DO
  
@@ -1818,6 +1821,7 @@ lift = 0.0_pr
 
  SUBROUTINE vert_integ_w (u_local, u_w)
     USE penalization
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, (dim-1)), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_w
@@ -1892,6 +1896,7 @@ lift = 0.0_pr
     u_w(:)=-(delta_t_ex)*du(dim, :, dim) + u_w(:)   !choose negative since doing backward biasing
     t_ex = t_ex + delta_t_ex
     LHSerr = MAXVAL(ABS(du(dim, :, dim)))
+    CALL parallel_global_sum( REALMAXVAL=LHSerr )
     !PRINT *, 'max of LHS_w', LHSerr
  END DO
  
