@@ -1029,7 +1029,7 @@ CONTAINS
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
     DO proc = proc_l_, proc_h_
-       DO j = 1, j_mx_adj
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
@@ -1061,7 +1061,8 @@ CONTAINS
                          leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
                       END IF
                       
-                      IF( leps_Decision ) THEN                                              ! Spatial Adaptive Epsilon
+                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decesion = .FALSE.
+                      IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
                          
                          IF (do_in_adapt_grid) THEN
                             IF(BTEST(id,pos_old)) THEN
@@ -1078,7 +1079,7 @@ CONTAINS
                          
                       ELSE
                          
-                         IF (do_in_adapt_grid) THEN
+                         IF (do_in_adapt_grid ) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(0,pos_old)
                             ELSE
@@ -1198,7 +1199,7 @@ CONTAINS
 
     
     inum = 0
-    DO j = 1, j_mx_adj
+    DO j = 1, j_lev !O+A+AR 04.25.2011: j_mx_adj -> j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO proc = proc_l_, proc_h_
@@ -1218,7 +1219,7 @@ CONTAINS
                          !jadj =  1 -> level above
                          !jadj =  0 -> same level
                          !jadj = -1 -> level below
-                         DO jadj = MAX(-1,1-j),MIN(1,j_mx_adj-j)
+                         DO jadj = MAX(-1,1-j),MIN(1,j_lev-j)!O+A+AR 04.25.2011: j_mx_adj -> j_lev
                             step_adj = 2**(j_mx - j - jadj)
                             ixyz_shift(:) = MAX(0,-jadj)*ixyz_wlt_DB(:)*(step_adj/2)
                             ! Find previous (i_l) and next (i_h) point in each direction
