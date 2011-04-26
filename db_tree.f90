@@ -64,7 +64,8 @@ MODULE db_tree
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */
        pos_old  = 3,  & !   /* 0 1000 */
-       pos_msk  = 4     !   /* 1 0000 */
+       pos_msk  = 4,  & !   /* 1 0000 */
+       pos_amr  = 7     !   128
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -1028,7 +1029,7 @@ CONTAINS
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
     DO proc = proc_l_, proc_h_
-       DO j = 1, j_mx_adj
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
@@ -1060,7 +1061,8 @@ CONTAINS
                          leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
                       END IF
                       
-                      IF( leps_Decision ) THEN                                              ! Spatial Adaptive Epsilon
+                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
                          
                          IF (do_in_adapt_grid) THEN
                             IF(BTEST(id,pos_old)) THEN
@@ -1077,7 +1079,7 @@ CONTAINS
                          
                       ELSE
                          
-                         IF (do_in_adapt_grid) THEN
+                         IF (do_in_adapt_grid ) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(0,pos_old)
                             ELSE
@@ -1197,7 +1199,7 @@ CONTAINS
 
     
     inum = 0
-    DO j = 1, j_mx_adj
+    DO j = 1, j_lev !O+A+AR 04.25.2011: j_mx_adj -> j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO proc = proc_l_, proc_h_
@@ -1217,7 +1219,7 @@ CONTAINS
                          !jadj =  1 -> level above
                          !jadj =  0 -> same level
                          !jadj = -1 -> level below
-                         DO jadj = MAX(-1,1-j),MIN(1,j_mx_adj-j)
+                         DO jadj = MAX(-1,1-j),MIN(1,j_lev-j)!O+A+AR 04.25.2011: j_mx_adj -> j_lev
                             step_adj = 2**(j_mx - j - jadj)
                             ixyz_shift(:) = MAX(0,-jadj)*ixyz_wlt_DB(:)*(step_adj/2)
                             ! Find previous (i_l) and next (i_h) point in each direction
@@ -1787,7 +1789,7 @@ CONTAINS
   !----------------------------------------------------------------------------------
 #ifdef MULTIPROC
   ! bring IDs of the required nodes to current processor (prepare for add_ghost_DB)
-  SUBROUTINE add_ghost_DB_parallel_antea (proc_l, proc_h)
+  SUBROUTINE add_ghost_DB_parallel_antea ( proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE debug_vars
@@ -1844,9 +1846,9 @@ CONTAINS
                             CALL DB_get_proc_by_coordinates( ixyz1_DB, j_mx, cproc )
                             IF (cproc.NE.par_rank) THEN
                                ! we need to test that node, so add it to the list of the nodes from other processors
-                               ! (as old) so we will request its ID later and correct the list accordingly
-                               CALL DB_add_node( ixyz1_DB, j_mx, ierr, c_pointer2, idp(pos_old), beg_list )
-!!$                               IF (par_rank.EQ.0) PRINT *, 'added old',ixyz1_DB
+                               ! (as amr) so we will request its ID later and correct the list accordingly
+                               CALL DB_add_node( ixyz1_DB, j_mx, ierr, c_pointer2, idp(pos_amr), beg_list )
+!!$                               IF (par_rank.EQ.0) PRINT *, 'added amr',ixyz1_DB
                                ! set incompleteness marker
                                incomplete_j_d = .TRUE.
                             ELSE
@@ -1871,7 +1873,7 @@ CONTAINS
                    ELSE
                       ! if j_d has been computed we will add
                       ! the required ghosts (some of them may belong to other processors)
-                      j_d = MAXVAL(jxyz(:))
+                      j_d = MIN(MAXVAL(jxyz(:)),j_mx) !OLEG 04.11.2011: safety check, the derivative can not be at eh level higher than j_mx
 !!$                      PRINT *, 'complete j_d=', j_d,'for',ixyz_DB,'at', par_rank
                    END IF
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -1896,9 +1898,9 @@ CONTAINS
 !!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
 !!$    IF (is_ok(c_pointer1)) CALL db1(c_pointer1)
 
-    ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
+    ! get IDs of the nodes added as amr from other processors (to complete j_d calculations)
     ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
-    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE. )
+    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_mx, IDMODE=.TRUE. ) !OLEG 04.11.2011: derivatives can not be at the level higher than j_lev,  corrected
 
 !!$    PRINT *, par_rank,'$$3'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
@@ -4131,6 +4133,60 @@ CONTAINS
     add_size = 0
 #endif
   END SUBROUTINE request_boundary_nodes
+
+
+  !Oleg 04.26.2011: this subrutine is added to diagnose descrepensies between sig list ans sig_id
+  SUBROUTINE diagnostics_list_id(list_check,pos_l,pos_h,check_type)
+    USE precision
+    USE wlt_vars
+    USE debug_vars
+    USE parallel           ! par_size
+    IMPLICIT NONE
+    
+    INTEGER, INTENT(IN) :: list_check
+    INTEGER, INTENT (IN) :: pos_l,pos_h
+    LOGICAL, INTENT(IN) :: check_type
+
+#ifdef MULTIPROC
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
+    
+    INTEGER :: i, j, j_d, jj, step_jj, &
+         wlt_type, face_type, proc, &
+         ii, ipm, idim, jxyz(dim), ixyz(dim), id
+    
+    DO proc = 0, par_size-1
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_check)
+                IF(ii > 0) THEN
+                   DO WHILE (is_ok(c_pointer))
+                      CALL DB_get_id_by_pointer (c_pointer, id)
+                      IF( (check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) /= 0) .OR. (.NOT.check_type .AND. .NOT.IBITS(id,pos_l,pos_h-pos_l+1) /= 0))THEN  
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         WRITE(*, '("par_rank=",I4," proc=",I4, " list=",I4," id=",I4," pos=",I4," check_type=",I4," ixyz=",3(i8,1x))') par_rank, proc, list_check,pos_l,pos_h,check_type, ixyz
+                      END IF
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_check)
+                      c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+#endif
+   
+  END SUBROUTINE diagnostics_list_id
+
+  
+
+
+
+
 END MODULE db_tree
 
 

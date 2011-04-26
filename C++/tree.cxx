@@ -2111,9 +2111,11 @@ void Forest::clean_the_forest ()
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
-    if ( (path_node[0]->id == zero_id) ||                 // treat tree roots
-	 (path_node[0]->id == intermediate_id) ||
-	 (path_node[0]->id == old_id) ) {
+    if ( !(path_node[0]->id & (significant_id | adjacent_id | ghost_id))) { // treat tree roots
+        //O+A+AR 04.23.2011: logical bug fixed
+	//if ( (path_node[0]->id == zero_id) ||                 
+	// (path_node[0]->id == intermediate_id) ||
+	// (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
 	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
@@ -2148,7 +2150,9 @@ void Forest::clean_the_forest ()
 	//num_nodes++;
 	//printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
 	if ( ( totc == 0 ) && ( main_index > 0 ) &&
-	     ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
+             ( !(node->id & (significant_id | adjacent_id | ghost_id)) )
+             //O+A+AR 04.23.2011: logical bug fixed
+	     // ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
 	     ) {
 #if TREE_VERSION == 0
 	  //printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
@@ -2254,8 +2258,8 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 	node = node->leaves [ci];
 	
       } else {
- 	if ( (mode && (node->id & significant_id)) ||
- 	     (!mode && (node->id & (significant_id | adjacent_id))) ) {
+ 	if ( (mode && (node->id & significant_id)) ||                              // visualization mode
+ 	     (!mode && (node->id & (significant_id | adjacent_id | old_id))) ) {   // tree migration mode
 	  //	if ( node->id & significant_id) {
 	  
 	  if (out_nodes) {               // writing mode
