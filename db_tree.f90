@@ -4155,30 +4155,28 @@ CONTAINS
          ii, ipm, idim, jxyz(dim), ixyz(dim), id
     
     DO proc = 0, par_size-1
-       IF (proc.NE.par_rank) THEN
-          DO j = 1, j_mx
-             DO wlt_type = MIN(j-1,1),2**dim - 1
-                DO face_type = 0, 3**dim - 1
-                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_check)
-                   IF(ii > 0) THEN
-                      DO WHILE (is_ok(c_pointer))
-                         CALL DB_get_id_by_pointer (c_pointer, id)
-                         IF( (check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) /= 0) .OR. (.NOT.check_type .AND. NOT.IBITS(id,pos_l,pos_h-pos_l+1) /= 0))THEN  
-                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                            WRITE(*, '("proc=",I4, " list=",I4," id=",I4," pos=",I4," check_type=",I4," ixyz=",3(i8,1x))') proc, list_check,pos_l,pos_h,check_type, ixyz
-                         END IF
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_check)
+                IF(ii > 0) THEN
+                   DO WHILE (is_ok(c_pointer))
+                      CALL DB_get_id_by_pointer (c_pointer, id)
+                      IF( (check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) /= 0) .OR. (.NOT.check_type .AND. NOT.IBITS(id,pos_l,pos_h-pos_l+1) /= 0))THEN  
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         WRITE(*, '("par_rank=",I4," proc=",I4, " list=",I4," id=",I4," pos=",I4," check_type=",I4," ixyz=",3(i8,1x))') par_rank, proc, list_check,pos_l,pos_h,check_type, ixyz
+                      END IF
 #ifdef TREE_NODE_POINTER_STYLE_C
-                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_check)
-                         c_pointer = c_pointer1  
+                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_check)
+                      c_pointer = c_pointer1  
 #elif defined TREE_NODE_POINTER_STYLE_F
-                         CALL DB_get_next_type_level_node (c_pointer)
+                      CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                      END DO
-                   END IF
-                END DO
+                   END DO
+                END IF
              END DO
           END DO
-       END IF
+       END DO
     END DO
 #endif
    
