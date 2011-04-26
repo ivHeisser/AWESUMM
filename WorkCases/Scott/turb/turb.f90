@@ -4728,31 +4728,19 @@ CONTAINS
        ! take appropriate vector norm over scl(1:dim)
        IF (adaptvelonly) THEN
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-             tmp = MAXVAL(scl(nvon(1):nvon(dim))) !this is statistiCALLy equivalent to velocity vector length
-             CALL parallel_global_sum(REALMAXVAL=tmp)
-             scl(nvon(1):nvon(dim)) = tmp
+             scl(nvon(1):nvon(dim)) = MAXVAL(scl(nvon(1):nvon(dim)))
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
-             CALL parallel_global_sum(REAL=tmp)
-             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+             scl(nvon(1):nvon(dim)) = SQRT(SUM(scl(nvon(1):nvon(dim))**2))
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
-             CALL parallel_global_sum(REAL=tmp)
-             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+             scl(nvon(1):nvon(dim)) = SQRT(SUM(scl(nvon(1):nvon(dim))**2))
           END IF
        END IF
        IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-          tmp = MAXVAL(scl(nvel(1):nvel(dim))) !this is statistiCALLy equivalent to velocity vector length
-          CALL parallel_global_sum(REALMAXVAL=tmp)
-          scl(nvel(1):nvel(dim)) = tmp
+          scl(nvel(1):nvel(dim)) = MAXVAL(scl(nvel(1):nvel(dim)))
        ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
-          CALL parallel_global_sum(REAL=tmp)
-          scl(nvel(1):nvel(dim)) = DSQRT(tmp)
+          scl(nvel(1):nvel(dim)) = SQRT(SUM(scl(nvel(1):nvel(dim))**2)) !now velocity vector length, rather than individual component
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
-          CALL parallel_global_sum(REAL=tmp)
-          scl(nvel(1):nvel(dim)) = DSQRT(tmp)
+          scl(nvel(1):nvel(dim)) = SQRT(SUM(scl(nvel(1):nvel(dim))**2)) !now velocity vector length, rather than individual component
        END IF
        !
        ! Print out new scl

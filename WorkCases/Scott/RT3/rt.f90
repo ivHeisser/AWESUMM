@@ -47,6 +47,7 @@ MODULE user_case
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL :: sm_alldir, smTP_alldir, pert_alldir
+  INTEGER :: smdir, smTPdir, pertdir
   LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC
@@ -412,10 +413,6 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, j, jj, ll
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
    ! 
    ! User defined variables
    !
@@ -687,7 +684,7 @@ CONTAINS
         END IF
         CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)        
 
-        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,smTP_alldir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev) !smooth P
+        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth P
 
         IF (smoothT) THEN
            d2u(1,:,1) = (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec) 
@@ -695,7 +692,7 @@ CONTAINS
               d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(i))/MW_in(i) !R
            END DO
            d2u(1,:,2) = u(:,nprs)/u(:,nden)/d2u(1,:,1) !T
-           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,smTP_alldir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev) !smooth T
+           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth T
            IF (getrho) THEN
               u(:,nden) = u(:,nprs)/d2u(1,:,1)/d2u(1,:,2)  !rho
            ELSE
@@ -1333,7 +1330,7 @@ CONTAINS
                  smoothu(i,:)=0.5_pr
               END IF
            END DO
-           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspec-1),nlocal,Nspec-1,methdiff,IDdiff,sm_alldir,sm_dfac,sm_delta,sm_deltadel,sm_j,j_lev) !smooth X
+           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspec-1),nlocal,Nspec-1,methdiff,IDdiff,smdir,sm_dfac,sm_delta,sm_deltadel,sm_j,j_lev,1,.TRUE.) !smooth X
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
@@ -1406,7 +1403,7 @@ CONTAINS
                     smoothu(i) = 0.5_pr*(u1(i)+u2(i))
                  END IF
               END DO
-              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pert_alldir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev) !smooth X
+              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev,1,.TRUE.) !smooth X
            ELSE 
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
@@ -1420,20 +1417,34 @@ CONTAINS
         END IF
   END SUBROUTINE smoothpert
 
-  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffall,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in)
-    !---vartype: 1-pressure, 2-density, else-smooth based on species
+  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff 
-    LOGICAL, INTENT(IN) :: diffall
+    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Nuemann, 3=Diffuse in parallel direction to boundary 
+    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
+    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
     REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
     REAL (pr) :: diffdt, difft, curt, mydelta
+    REAL (pr), DIMENSION (ne_local) :: umax,umin
     REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i, j_sm, j_st
+    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
     INTEGER, PARAMETER :: meth=1
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
+
+       IF (boundit) THEN
+          DO i=1,ne_local
+             umax(i)=MAXVAL(smoothu(:,i))
+             umin(i)=MINVAL(smoothu(:,i))
+             CALL parallel_global_sum (REALMAXVAL=umax(i))
+             CALL parallel_global_sum (REALMINVAL=umin(i))
+          END DO
+       END IF
        j_sm=j_sm_in
        j_st=j_st_in
        IF (j_sm==-1) j_sm=j_lev
@@ -1441,10 +1452,10 @@ CONTAINS
        IF (j_sm==-3) j_sm=j_mx-1
        delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
        delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
-       IF (diffall) THEN
+       IF (diffdir .EQ. 0) THEN
           diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
        ELSE
-          diffdt=Dfac_loc/2.0_pr*delxyz_st(1)**2
+          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
        END IF
        mydelta=delta_loc
        IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
@@ -1454,10 +1465,10 @@ CONTAINS
        curt=0.0_pr
        IF (par_rank.EQ.0 .AND. verb_level>0) THEN
           PRINT *, '*******BEFORE INITIALIZATION DIFFUSION FOR PERTURBATION*******'
-          IF (diffall) THEN
+          IF (diffdir .EQ. 0) THEN
              PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
           ELSE
-             PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+             PRINT *, 'DIFFUSING ONLY IN THE DIRECTION:', diffdir
           END IF
           WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
        END IF
@@ -1465,13 +1476,46 @@ CONTAINS
           curt=curt+diffdt
           tstp=tstp+1   
           CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
+
           DO i=1,ne_local
-             IF (diffall) THEN
-                smoothu(:,i)=smoothu(:,i)+diffdt*SUM(d2u(i,:,:),DIM=2)
-             ELSE
-                smoothu(:,i)=smoothu(:,i)+diffdt*d2u(i,:,1)
-             END IF
+             i_p_face(0) = 1
+             DO ii=1,dim
+                i_p_face(ii) = i_p_face(ii-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
+                         IF (diffdir .EQ. 0) THEN
+                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
+                         ELSE
+                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*d2u(i,iloc(1:nloc),diffdir)
+                         END IF
+                         DO ii=1,dim                   
+                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*d2u(i,iloc(1:nloc),ii)
+                         END DO
+                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
+   
+                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
+                   ELSE
+                      IF (diffdir .EQ. 0) THEN
+                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
+                      ELSE
+                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*d2u(i,iloc(1:nloc),diffdir)
+                      END IF
+                   END IF
+                END IF
+             END DO
           END DO
+          IF (boundit) THEN
+             DO i=1,ne_local
+                DO ii=1,nlocal
+                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
+                END DO
+             END DO
+          END IF
        END DO
        IF (par_rank.EQ.0 .AND. verb_level>0) THEN
           PRINT *, '********AFTER INITIALIZATION DIFFUSION FOR PERTURBATION*******'
@@ -7079,6 +7123,13 @@ CONTAINS
 
     IF (ALLOCATED(bndvals)) DEALLOCATE(bndvals)
     ALLOCATE(bndvals(dim+Nspec+3,2))
+
+    pertdir = 1
+    smdir   = 1
+    smTPdir = 1
+    IF (pert_alldir) pertdir = 0
+    IF (sm_alldir)   smdir   = 0
+    IF (smTP_alldir) smTPdir = 0
   END SUBROUTINE user_read_input
 
   SUBROUTINE ptsdelta(localj,delta,isiterf,pts,curx)
@@ -7451,31 +7502,19 @@ CONTAINS
        ! take appropriate vector norm over scl(1:dim)
        IF (adaptvelonly) THEN
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-             tmp = MAXVAL(scl(nvon(1):nvon(dim))) !this is statistically equivalent to velocity vector length
-             CALL parallel_global_sum(REALMAXVAL=tmp)
-             scl(nvon(1):nvon(dim)) = tmp
+             scl(nvon(1):nvon(dim)) = MAXVAL(scl(nvon(1):nvon(dim)))
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
-             CALL parallel_global_sum(REAL=tmp)
-             scl(nvon(1):nvon(dim)) = SQRT(tmp)
+             scl(nvon(1):nvon(dim)) = SQRT(SUM(scl(nvon(1):nvon(dim))**2))
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
-             CALL parallel_global_sum(REAL=tmp)
-             scl(nvon(1):nvon(dim)) = SQRT(tmp)
+             scl(nvon(1):nvon(dim)) = SQRT(SUM(scl(nvon(1):nvon(dim))**2))
           END IF
        END IF
        IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-          tmp = MAXVAL(scl(nvel(1):nvel(dim))) !this is statistically equivalent to velocity vector length
-          CALL parallel_global_sum(REALMAXVAL=tmp)
-          scl(nvel(1):nvel(dim)) = tmp
+          scl(nvel(1):nvel(dim)) = MAXVAL(scl(nvel(1):nvel(dim)))
        ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
-          CALL parallel_global_sum(REAL=tmp)
-          scl(nvel(1):nvel(dim)) = SQRT(tmp)
+          scl(nvel(1):nvel(dim)) = SQRT(SUM(scl(nvel(1):nvel(dim))**2)) !now velocity vector length, rather than individual component
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
-          CALL parallel_global_sum(REAL=tmp)
-          scl(nvel(1):nvel(dim)) = SQRT(tmp)
+          scl(nvel(1):nvel(dim)) = SQRT(SUM(scl(nvel(1):nvel(dim))**2)) !now velocity vector length, rather than individual component
        END IF
        !
        ! Print out new scl

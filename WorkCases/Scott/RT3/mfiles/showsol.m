@@ -1,11 +1,12 @@
-function showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,dogrid,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
+function showsol(clo,chi,opfigs,saveit,intitle,usehighiter,dogrid,sidebyside,spm2,oth_comp,filebase2,iter2,spm1,myplot_comp,filebase,iter)
          %showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,      sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
 if opfigs
 close all
 close all hidden
 end
+spm=spm1;
 
-xoffset=0;
+xoffset=6;
 yshift=0;
 maxrat=10;
 myAt=0.1;
@@ -122,7 +123,7 @@ if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
     stop
 end
-station_num=iter
+station_num=iter;
 
 numsits=1;
 if iter2>-1
@@ -134,6 +135,10 @@ end
 
 for sit=1:numsits
     cd('..')
+    spm=spm1;
+    if sit==2
+        spm=spm2;
+    end
 if ( strcmp(myplot_comp , 'rho') )
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -1315,7 +1320,9 @@ if numsits==2 && sit==2
         u_var=u_var_1(1:stp1:end,1:stp1:end)-u_var(1:stp2:end,1:stp2:end);
     end
 end
-
+length(u_var(:))
+    sqrt(sum((u_var(:) - sum(u_var(:))/length(u_var(:))).^2)/length(u_var(:)))
+    pause
 end
 
 if numsits==2
@@ -1672,6 +1679,7 @@ if numlines>-1
         close all
         close all hidden
     end
+    
 end
 
 minval=min(u_var(:));
@@ -1690,9 +1698,9 @@ if (dogrid==1)
     if sidebyside==1
         subplot(1,2,2)
     end
-    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase,iter)
+    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm1,usehighiter,filebase,iter)
     if sidebyside==1
         subplot(1,2,1)
-        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase2,iter2)        
+        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm2,usehighiter,filebase2,iter2)        
     end
 end
