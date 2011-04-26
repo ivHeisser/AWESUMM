@@ -1061,7 +1061,7 @@ CONTAINS
                          leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
                       END IF
                       
-                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decesion = .FALSE.
+                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decision = .FALSE.
                       IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
                          
                          IF (do_in_adapt_grid) THEN
@@ -4133,6 +4133,60 @@ CONTAINS
     add_size = 0
 #endif
   END SUBROUTINE request_boundary_nodes
+
+
+#ifdef MULTIPROC
+  !Oleg 04.26.2011: this subrutine is added to diagnose descrepensies between sig list ans sig_id
+  SUBROUTINE diagnostics_list_id(list_check,pos_check,check_type)
+    USE precision
+    USE wlt_vars
+    USE debug_vars
+    USE parallel           ! par_size
+    IMPLICIT NONE
+    
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
+    
+    INTEGER, INTENT(IN) :: list_check
+    INTEGER, INTENT (IN) :: pos_check
+    LOGICAL, INTENT(IN) :: check_type
+    INTEGER :: i, j, j_d, jj, step_jj, &
+         wlt_type, face_type, proc, &
+         ii, ipm, idim, jxyz(dim), ixyz(dim), id
+    
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_check)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         CALL DB_get_id_by_pointer (c_pointer, id)
+                         IF( (check_type .AND. BTEST(id,pos_check)) .OR. (.NOT.check_type .AND. NOT.BTEST(id,pos_check)) ) THEN
+                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                            PRINT *, 'proc=',proc, ' list=',list_check,' id=',id,' pos=',pos_check,' check_type=',check_type,' ixyz=',ixyz
+                         END IF
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_check)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+   
+  END SUBROUTINE diagnostics_list_id
+#endif
+  
+
+
+
+
 END MODULE db_tree
 
 
