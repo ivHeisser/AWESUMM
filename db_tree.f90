@@ -4144,11 +4144,13 @@ CONTAINS
     USE parallel           ! par_size
     IMPLICIT NONE
     
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
-    
     INTEGER, INTENT(IN) :: list_check
     INTEGER, INTENT (IN) :: pos_check
     LOGICAL, INTENT(IN) :: check_type
+
+#ifdef MULTIPROC
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
+    
     INTEGER :: i, j, j_d, jj, step_jj, &
          wlt_type, face_type, proc, &
          ii, ipm, idim, jxyz(dim), ixyz(dim), id
@@ -4179,9 +4181,10 @@ CONTAINS
           END DO
        END IF
     END DO
+#endif
    
   END SUBROUTINE diagnostics_list_id
-#endif
+
   
 
 
