@@ -985,11 +985,11 @@ CONTAINS
     ! For parallel code n_update = 0, so the old points are never used by any processor, thus can be removed from the list.
 
     ! WARNING - this is for testing only, we zero all the old_id nodes and compare parallel vs. single proc run
-    ! CALL clean_DB(list_gho,.TRUE.,.TRUE.)
+     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
     ! WARNING
     !OLEG: 04.15.2011: If we remove old and ghost points for parallel vesion, the ghost list is empty at this point, no need for this call
 #ifdef MULTIPROC
-    CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_gho, j_mx)
+    !CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_gho, j_mx)
 #endif
 
     
@@ -1100,8 +1100,10 @@ CONTAINS
 !!$    !O+A: logically  we do not need that. Once the bugs are fixed, this line need to be commented out
 !!OLEG 04.15.2011: if the line below is uncommented, ALL ghost points are added to all processors. 
 !!OLEG 04.15.2011: NOTE(***) Moreover, the ghost points contain adjacent points
-!!$    CALL make_list_and_inform (1, list_all, pos_gho)
 
+!!$ ******************** THIS LINE STABILIZES THE CODE *********************   
+    CALL make_list_and_inform (1, list_all, pos_gho)
+!!$ ************************************************************************
 !!$    DO trnsf_type =0,n_trnsf_type
 !!$       DO wlt_fmly = 0, n_wlt_fmly
 !!$          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
