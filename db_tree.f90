@@ -4135,7 +4135,6 @@ CONTAINS
   END SUBROUTINE request_boundary_nodes
 
 
-#ifdef MULTIPROC
   !Oleg 04.26.2011: this subrutine is added to diagnose descrepensies between sig list ans sig_id
   SUBROUTINE diagnostics_list_id(list_check,pos_check,check_type)
     USE precision
