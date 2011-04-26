@@ -40,10 +40,10 @@ coord_max  =  2.0,  1.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
 #coord_zone_max =  1.5 , 1.5 , 1.5  # XMAXzone, etc
 
 M_vector   = 10, 5, 5	  				#  Mx, My, Mz 
-j_mn_init  = 4            			#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
+j_mn_init  = 3            			#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN
-J_MX 	   = 4         					#  J_MX
+J_MX 	   = 3         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 1,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic

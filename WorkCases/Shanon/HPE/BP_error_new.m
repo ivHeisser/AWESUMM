@@ -26,7 +26,7 @@ bounds=[0];
 station_num= iter;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='s';
+procnum='p';
 slice=50;
 
 eta_temp=[1, 2, 3, 4];
@@ -182,7 +182,7 @@ figure
         [uvar,x,y,z,nx,ny,nz,dim,time] ...
             =  inter3d(file,eps,bounds,var,j_range1,station_num, procnum);
         jmax1=log(nx/m)/log(2) + 1;
-        %jmax1=5;
+        jmax1=10;
         j_range1=[0 jmax1];
         [uvar,x,y,z,nx,ny,nz,dim,time] ...
             =  inter3d(file,eps,bounds,var,j_range1,station_num, procnum);
