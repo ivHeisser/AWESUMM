@@ -1,4 +1,4 @@
-function showgrid(doleg,xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,usehighiter,filebase,iter)
+function showgrid(doleg,xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,filebase,iter)
 
 %close all
 file=strcat(filebase,'.')
@@ -46,39 +46,6 @@ else
     j_max=20;
 end
 
-if usehighiter==1
-    foundit=0;
-    iter=-1;
-    while foundit==0
-        iter=iter+1;
-        if iter<10
-            checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-        elseif iter<100
-            checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-        elseif iter<1000
-            checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-        else
-            checkfilename=['../results/', file,int2str(iter),'.res'];
-        end
-        if exist(checkfilename)==0 && spm=='s'
-            iter=iter-1;
-            foundit=1;
-        end       
-    end
-end
-if iter<10
-    checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-elseif iter<100
-    checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-elseif iter<1000
-     checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-else
-    checkfilename=['../results/', file,int2str(iter),'.res'];
-end
-if exist(checkfilename)==0 && spm=='s'
-    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    stop
-end
 station_num=iter;
 
 plot_component='Density_rho';
@@ -101,7 +68,7 @@ while foundjmx==0
 end
 
 maxcol=0.8
-numcolorints=ceil((clevs-1)/6)
+numcolorints=ceil((clevs)/6)
 rgbarray=zeros(numcolorints*6+1,3)
 rgbarray(1,:)=[0 0 0]
 for i=1:numcolorints
@@ -114,7 +81,7 @@ for i=1:numcolorints
     rgbarray((i-1)*6+7,:)=[curval curval 0]
 end
 
-clevs=min(clevs,jmx-max(min(jcs),1)+1)+1;
+clevs=min(clevs,jmx-max(min(jcs),1)+1);
 
 maxsz=4;
 minsz=1;
@@ -130,6 +97,9 @@ for i=1:clevs+1
     prcd=0;
     j=1;
     while prcd==0
+        if length(jcs)<j
+            jcs = [jcs prv+1];
+        end
         if jcs(j)>prv
             myjcs(i)=jcs(j);
             rgbarray(i,:)=rgbarray(j,:);
@@ -140,7 +110,6 @@ for i=1:clevs+1
         end
     end
 end
-%myjcs(1:length(jcs))=jcs;
 legiter=1;
 
 for curc=1:clevs

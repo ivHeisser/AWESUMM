@@ -1,4 +1,4 @@
-function showvel(xoffset,yshift,maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm,usehighiter,filebase,iter)
+function showvel(xoffset,yshift,maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm,filebase,iter)
 close all
 file=strcat(filebase,'.')
 %spm='s'
@@ -48,39 +48,6 @@ if usej==1
     j_max=jtouse
 end
 
-if usehighiter==1
-    foundit=0;
-    iter=-1;
-    while foundit==0
-        iter=iter+1;
-        if iter<10
-            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
-        elseif iter<100
-            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
-        elseif iter<1000
-            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
-        else
-            checkfilename=['../results/c', file,int2str(iter),'.res'];
-        end
-        if exist(checkfilename)==0 && spm=='s'
-            iter=iter-1;
-            foundit=1;
-        end       
-    end
-end
-if iter<10
-    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
-elseif iter<100
-    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
-elseif iter<1000
-     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
-else
-    checkfilename=['../results/c', file,int2str(iter),'.res'];
-end
-if exist(checkfilename)==0 && spm=='s'
-    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    stop
-end
 station_num=iter;
 
 cd('..')

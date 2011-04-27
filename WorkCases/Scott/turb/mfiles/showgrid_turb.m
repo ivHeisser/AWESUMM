@@ -64,7 +64,7 @@ while foundjmx==0
 end
 
 maxcol=0.8
-numcolorints=ceil((clevs-1)/6)
+numcolorints=ceil((clevs)/6)
 rgbarray=zeros(numcolorints*6+1,3)
 rgbarray(1,:)=[0 0 0]
 for i=1:numcolorints
@@ -77,14 +77,14 @@ for i=1:numcolorints
     rgbarray((i-1)*6+7,:)=[curval curval 0]
 end
 
-clevs=min(clevs,jmx-max(min(jcs),1)+1)+1;
+clevs=min(clevs,jmx-max(min(jcs),1)+1);
 
 maxsz=4;
 minsz=1;
 if maxsz==minsz
     szs(1:clevs)=maxsz;
 else
-    szs=maxsz:(minsz-maxsz)/(clevs-1):minsz;
+    szs=maxsz:(minsz-maxsz)/(clevs-1):minsz
 end
 
 myjcs=zeros(clevs+1,1);
@@ -93,6 +93,9 @@ for i=1:clevs+1
     prcd=0;
     j=1;
     while prcd==0
+        if length(jcs)<j
+            jcs = [jcs prv+1];
+        end
         if jcs(j)>prv
             myjcs(i)=jcs(j);
             rgbarray(i,:)=rgbarray(j,:);
@@ -103,7 +106,6 @@ for i=1:clevs+1
         end
     end
 end
-%myjcs(1:length(jcs))=jcs;
 legiter=1;
 
 for curc=1:clevs

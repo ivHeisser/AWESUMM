@@ -1,4 +1,4 @@
-function showsol(clo,chi,opfigs,saveit,intitle,usehighiter,dogrid,sidebyside,spm2,oth_comp,filebase2,iter2,spm1,myplot_comp,filebase,iter)
+function showsol(clo,chi,opfigs,saveit,intitle,dogrid,sidebyside,spm2,oth_comp,filebase2,iter2,spm1,myplot_comp,filebase,iter)
          %showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,      sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
 if opfigs
 close all
@@ -84,45 +84,6 @@ end
 
 %j_max=5;
 
-if usehighiter==1
-    foundit=0;
-    iter=-1;
-    while foundit==0
-        iter=iter+1;
-        if iter<10
-            checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-        elseif iter<100
-            checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-        elseif iter<1000
-            checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-        else
-            checkfilename=['../results/', file,int2str(iter),'.res'];
-        end
-        if exist(checkfilename)==0 && spm=='s'
-            iter=iter-1;
-            foundit=1;
-        end       
-    end
-end
-
-if iter==-1 && spm=='s'
-    display(['THERE ARE NO FILES WITH THIS FORM... yet? :: ', checkfilename])
-    stop
-end
-
-if iter<10
-    checkfilename=['../results/', file,'000',int2str(iter),'.res'];
-elseif iter<100
-    checkfilename=['../results/', file,'00',int2str(iter),'.res'];
-elseif iter<1000
-     checkfilename=['../results/', file,'0',int2str(iter),'.res'];
-else
-    checkfilename=['../results/', file,int2str(iter),'.res'];
-end
-if exist(checkfilename)==0 && spm=='s'
-    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    stop
-end
 station_num=iter;
 
 numsits=1;
@@ -1698,9 +1659,9 @@ if (dogrid==1)
     if sidebyside==1
         subplot(1,2,2)
     end
-    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm1,usehighiter,filebase,iter)
+    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm1,filebase,iter)
     if sidebyside==1
         subplot(1,2,1)
-        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm2,usehighiter,filebase2,iter2)        
+        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm2,filebase2,iter2)        
     end
 end

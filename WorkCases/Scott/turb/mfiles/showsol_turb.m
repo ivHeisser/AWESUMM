@@ -69,10 +69,6 @@ else
     j_max=20;
 end
 
-if iter==-1 && spm=='s'
-    display(['THERE ARE NO FILES WITH THIS FORM... yet? :: ', checkfilename])
-    stop
-end
 station_num=iter;
 
 numsits=1;
