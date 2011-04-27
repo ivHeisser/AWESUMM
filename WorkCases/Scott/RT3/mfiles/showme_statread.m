@@ -8,6 +8,7 @@ numfiles=3;
 is = [13];
 is2 = [3];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
+dolog=1;
 
 logstats = 5+dim+j_mx+12*np;
 
@@ -171,6 +172,7 @@ for fiter=1:numfiles
     %hold off
 end
 
+if dolog==1
 for fiter=1:numfiles
     switch fiter
         case 1
@@ -287,7 +289,6 @@ for fiter=1:numfiles
         if (fiter==numfiles)
             hold off
         end
-        
     end
 end
-
+end

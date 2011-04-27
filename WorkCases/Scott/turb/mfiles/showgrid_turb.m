@@ -16,7 +16,7 @@ cd(local_dir)
 
 %maxrat=10;
 
-nx=256;
+nx=128;
 Lx=1;
 delx=Lx/nx;
 xslice=min(max(slicenum,0),nx-1)*delx;
