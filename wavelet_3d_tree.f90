@@ -985,7 +985,8 @@ CONTAINS
     ! For parallel code n_update = 0, so the old points are never used by any processor, thus can be removed from the list.
 
     ! WARNING - this is for testing only, we zero all the old_id nodes and compare parallel vs. single proc run
-     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
+!!$     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
+!!$     CALL DB_update_DB
     ! WARNING
     !OLEG: 04.15.2011: If we remove old and ghost points for parallel vesion, the ghost list is empty at this point, no need for this call
 #ifdef MULTIPROC
@@ -1103,46 +1104,45 @@ CONTAINS
 
 
 !!$ ******************** THIS LINE STABILIZES THE CODE *********************   
-    WRITE(*,'("Before the code is stabilized")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_sig, pos_sig) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
-    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
-
-    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
-    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
-    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
-
+!!$    WRITE(*,'("Before the code is stabilized")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_sig) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$ ************************************************************************
 !!$    DO trnsf_type =0,n_trnsf_type
 !!$       DO wlt_fmly = 0, n_wlt_fmly
