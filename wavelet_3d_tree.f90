@@ -1113,15 +1113,33 @@ CONTAINS
     CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
     CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 
+    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
     CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
 
     WRITE(*,'("After the code is stabilized list_sig pos_gho")')
     CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
     CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 
+    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
+    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
     CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
 
-    WRITE(*,'("After the code is stabilized list_gho")')
+    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
     CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
     CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 
