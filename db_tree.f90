@@ -116,8 +116,8 @@ MODULE db_tree
        make_list_and_request,  & ! make list of the nodes to request from other processors
        request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
        make_list_and_inform,   & ! make list of the nodes and send them to other processors
-       make_lists_for_communications         ! the first part of make_list_and_request()
-  
+       make_lists_for_communications, &         ! the first part of make_list_and_request()
+       diagnostics_list_id       ! used to check IDs on a given list
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
@@ -1291,9 +1291,8 @@ CONTAINS
     END DO
     DO i = 1,i_p(dim)
        ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-       ! CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  ! Nov 2010
-       ! IF (cproc.EQ.par_rank) &                                ! Nov 2010
-       CALL set_id (ixyz_DB, j_mx, pos_set, beg_list)
+       CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  !Oleg 04.26.2010: these features is reserected - it minimizes memory for very large j_mn
+       IF (cproc.EQ.par_rank) CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) !Oleg 04.26.2010: points are only added to the processor itself and not to the boundary zone
     END DO
     
     
@@ -4162,9 +4161,10 @@ CONTAINS
                 IF(ii > 0) THEN
                    DO WHILE (is_ok(c_pointer))
                       CALL DB_get_id_by_pointer (c_pointer, id)
-                      IF( (check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) /= 0) .OR. (.NOT.check_type .AND. .NOT.IBITS(id,pos_l,pos_h-pos_l+1) /= 0))THEN  
+                      IF( (check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) /= 0) .OR. (.NOT.check_type .AND. IBITS(id,pos_l,pos_h-pos_l+1) == 0))THEN  
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                          WRITE(*, '("par_rank=",I4," proc=",I4, " list=",I4," id=",I4," pos=",I4," check_type=",I4," ixyz=",3(i8,1x))') par_rank, proc, list_check,pos_l,pos_h,check_type, ixyz
+                         CALL parallel_finalize; STOP 'diagnostics_list_id'
                       END IF
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_check)

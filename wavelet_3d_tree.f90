@@ -869,7 +869,7 @@ CONTAINS
        ! from other processors will be added to other processors as adjacent (coord+ID)
        ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
        ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
-       CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+       CALL make_list_and_inform (1, list_sig, pos_adj)
        !
        !
        ! Second, repartition.
@@ -946,7 +946,7 @@ CONTAINS
     ! all current processor nodes (from list_sig) marked as from other processors
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+    CALL make_list_and_inform (1, list_sig, pos_adj)
     
     !O+A 04.05.2011 - clean adjacent other processr nodes to elliminate adjacent points that are not required for teh current processor
     CALL DB_clean_other_proc_nodes !O+A 04.05.2011
@@ -1101,8 +1101,30 @@ CONTAINS
 !!OLEG 04.15.2011: if the line below is uncommented, ALL ghost points are added to all processors. 
 !!OLEG 04.15.2011: NOTE(***) Moreover, the ghost points contain adjacent points
 
+
 !!$ ******************** THIS LINE STABILIZES THE CODE *********************   
-    CALL make_list_and_inform (1, list_all, pos_gho)
+    WRITE(*,'("Before the code is stabilized")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
+    CALL make_list_and_inform (1, list_sig, pos_sig) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
+    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
+    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
+
+    WRITE(*,'("After the code is stabilized list_gho")')
+    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+
 !!$ ************************************************************************
 !!$    DO trnsf_type =0,n_trnsf_type
 !!$       DO wlt_fmly = 0, n_wlt_fmly
