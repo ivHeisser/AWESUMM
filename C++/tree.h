@@ -45,7 +45,7 @@ const ID msk_id = 16;               /* 0001 0000 */
 
 const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
 const ID intermediate_id = 64;       // ID of internal to tree structure node
-const ID id_of_added_amr = 128;      // ID of additional AMR nodes
+const ID id_of_added_amr = 128;      // ID of additional AMR nodes, or added for parallel ghost addition
 const bool front_of_added = false;   // will add all AMR nodes like that
 
 typedef double Value;           // precision of function values (REAL*8)
@@ -220,7 +220,7 @@ class Node
   
   void set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   void rearrange_leaves (const int&, const int&);
-  
+  void zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   
   
 #elif TREE_VERSION == 1

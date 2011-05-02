@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'turb_newstart.'
+file_gen = 'turb_test.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -104,7 +104,7 @@ IC_filename = 'results/turb_test3_3.0000.res'
 domain_debug  = F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 0      # domain meth decomposition is based on . . .
+domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -213,8 +213,8 @@ Eratio = 0.0   # Eratio: ratio of solenoidal velocity to dilatational velocity
  rndsd1 = 12345  # random seed 
  rndsd2 = 54321  # random seed 
 
-ReEta = F        # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
-ReEtaIters = 0   # ReEtaIters: number of iterations in IC for setting Re, 1 typically works, if dozeroord=T, ReEtaIters=F
+ReEta = T        # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
+ReEtaIters = 1   # ReEtaIters: number of iterations in IC for setting Re, 1 typically works, if dozeroord=T, ReEtaIters=F
 ReMeth = -4      # ReMeth: what to base delta xyz on - 1=j_lev, 2=j_IC, 3=j_IC+1, 4=j_max; negative to switch to j_lev after IC
 
 oddball = F     # T to set oddball points for fft to zero, F to leave oddball pionts alone
@@ -222,7 +222,7 @@ checkdivg = F   # checkdivg: T to check divergences in IC
 mydebug = F     # mydebug: T to do debugging steps
 
 rhotype = 1     # rhotype: adiabatic formula for rho 1=true,2=approx
-u2type = 1      # u2type: u2 addition type 0=nothing,1=simple,2=with drho/dt term
+u2type = 0      # u2type: u2 addition type 0=nothing,1=simple,2=with drho/dt term
 u2avg = 0.00000e-00     # u2avg: average value for u2 velocity
 u0avg = 0.00000e-00     # u0avg: average value for u0 velocity
 

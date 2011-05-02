@@ -5,7 +5,7 @@ dim=2;
 j_mx=6;
 np=32;
 numfiles=3;
-is = [13];
+is = 0;%[1:10];
 is2 = [3];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
 dolog=1;
@@ -19,7 +19,7 @@ for fiter=1:numfiles
         case 2
             filebase='rt_case02';
         case 3
-            filebase='rt_case03_1';
+            filebase='rt_case03';
         otherwise
             filebase='rt_case01';
     end
@@ -180,7 +180,7 @@ for fiter=1:numfiles
         case 2
             filebase='rt_case02';
         case 3
-            filebase='rt_case03_1';
+            filebase='rt_case03';
         otherwise
             filebase='rt_case01';
     end

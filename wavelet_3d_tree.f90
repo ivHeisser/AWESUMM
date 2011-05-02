@@ -869,7 +869,7 @@ CONTAINS
        ! from other processors will be added to other processors as adjacent (coord+ID)
        ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
        ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
-       CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+       CALL make_list_and_inform (1, list_sig, pos_adj)
        !
        !
        ! Second, repartition.
@@ -878,6 +878,7 @@ CONTAINS
        ! (sig+adj nodes with their function values will be moved to the correct procesors
        i = 0
        IF (par_rank.EQ.0) i=verb_level
+       !O+A 04.05.2011 - Need to count sig + adj + old 
        CALL parallel_domain_decompose (domain_change, &
             VERBLEVEL=i, &
             METH=domain_meth)
@@ -886,15 +887,20 @@ CONTAINS
           !
           ! Delete nodes marked as from other processors from link lists and db
           ! (to clean the trees passed to other processors)
+
           CALL DB_clean_other_proc_nodes
+
+          !O+A 04.05.2011 - Need to count sig + adj + old and compare with the umber before decompose, should be idetical 
+
           
           !  The cleaning above might unnecessary clean some of the adjacent nodes
           !  laying close to the current processor domain. Therefore,
           !  we may need to re-mark adjacent nodes from the other processors:
+          !  It seems to be redundant.
 !O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
 !O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-          IF(BNDzone) CALL bnd_zone_DB (j_lev)
-          CALL zone_wlt_DB (j_lev,j_zn)
+!          IF(BNDzone) CALL bnd_zone_DB (j_lev)
+!          CALL zone_wlt_DB (j_lev,j_zn)
           !
        END IF
        CALL timer_stop(5)
@@ -940,7 +946,11 @@ CONTAINS
     ! all current processor nodes (from list_sig) marked as from other processors
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+    CALL make_list_and_inform (1, list_sig, pos_adj)
+    
+    !O+A 04.05.2011 - clean adjacent other processr nodes to elliminate adjacent points that are not required for teh current processor
+    CALL DB_clean_other_proc_nodes !O+A 04.05.2011
+
 !Oleg: begin changes after talking with Alexei 11/02/2010
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -969,7 +979,20 @@ CONTAINS
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
     
-    
+
+    ! OLEG: some old_id, former sig, have been moved to gho list while their values
+    ! are still in the database; for a scaler code, when n_update \= 0, these values are used for inverse transform. 
+    ! For parallel code n_update = 0, so the old points are never used by any processor, thus can be removed from the list.
+
+    ! WARNING - this is for testing only, we zero all the old_id nodes and compare parallel vs. single proc run
+!!$     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
+!!$     CALL DB_update_DB
+    ! WARNING
+    !OLEG: 04.15.2011: If we remove old and ghost points for parallel vesion, the ghost list is empty at this point, no need for this call
+#ifdef MULTIPROC
+    !CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_gho, j_mx)
+#endif
+
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -1061,7 +1084,7 @@ CONTAINS
     !
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
-    DO trnsf_type =0,0
+    DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
        END DO
@@ -1074,7 +1097,53 @@ CONTAINS
 !!$    ! Nov 2010, apply similar to adj treatment for the gho -------------------------------
 !!$    ! all current processor nodes (from list_gho) marked as from other processors
 !!$    ! will be added to other processors as gho (coord+ID)
-    CALL make_list_and_inform (1, list_all, pos_gho)
+
+!!$    !O+A: logically  we do not need that. Once the bugs are fixed, this line need to be commented out
+!!OLEG 04.15.2011: if the line below is uncommented, ALL ghost points are added to all processors. 
+!!OLEG 04.15.2011: NOTE(***) Moreover, the ghost points contain adjacent points
+
+
+!!$ ******************** THIS LINE STABILIZES THE CODE *********************   
+!!$    WRITE(*,'("Before the code is stabilized")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_sig) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$
+!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
+!!$
+!!$    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
+!!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
+!!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
+!!$ ************************************************************************
 !!$    DO trnsf_type =0,n_trnsf_type
 !!$       DO wlt_fmly = 0, n_wlt_fmly
 !!$          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
@@ -1085,7 +1154,8 @@ CONTAINS
 
     ! request IDs of ghosts in the boundary zone of the current processor
     ! from the processor of their origin in order to catch thouse gho which may fall on a sig
-    CALL make_list_and_request( tmp_void, 1, list_gho, MIN(j_lev+1,j_mx), IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
+    !OLEG 04.15.2011: we need to go through the complete list up to level j_lev instead of j_lev+1 (or conservatively j_mx)
+    CALL make_list_and_request( tmp_void, 1, list_gho, j_mx, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
@@ -1142,17 +1212,21 @@ CONTAINS
 !!$    PAUSE
 
 !!$    CALL DB_PRINT_INFO
+
+!OLEG 04.15.2011:  NEED TO CLARIFY with ALEXEY why we need it.  It seam redundunat, since we already checked the ghost list after rec
+!OLEG 04.15.2011: IF CALL make_list_and_inform (1, list_all, pos_gho) (SEE NOTE(***)) is present, perfrming resonstruction check makes each processor haveing identical tree
+!OLEG 04.15.2011: I belive the reconstruction check below shoudl be commented
 #ifdef MULTIPROC
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
-    DO trnsf_type =0, 0
+    DO trnsf_type =0, n_trnsf_type !OLEG 04.19.2011: this ensures that significant are working correctly.
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
     ! make list and request the required nodes (marked as from other processors)
     ! (provide the mask which variables are required)
-    CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
+    CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)   !OLEG 04.15.2011: changed j_mx to j_lev, since there are no significant points above j_lev
 #endif
 
 !!$    CALL DB_PRINT_INFO
@@ -1475,7 +1549,7 @@ CONTAINS
     !   Value synchronization will be done directly in c_diff_fast()
     !   after the value of u is known )
 #ifdef MULTIPROC
-    DO trnsf_type =0, 0
+    DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
        END DO
@@ -1489,7 +1563,7 @@ CONTAINS
     END IF
 #endif
 #endif
-    DO trnsf_type =0,0
+    DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
        END DO
@@ -1535,7 +1609,7 @@ CONTAINS
        ! Add nodes which are required for the transform inside the current processor
        ! (some of these nodes may belong to other processors)
        IF (par_size.GT.1) THEN
-          DO trnsf_type =0, 0
+          DO trnsf_type =0,n_trnsf_type
              DO wlt_fmly = 0, n_wlt_fmly
                 CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
              END DO
@@ -1671,7 +1745,7 @@ CONTAINS
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer here, in init_DB
-    n_var_to_transfer = n_var_db                                        ! at least, n_var
+    n_var_to_transfer = n_var_db                                           ! at least, n_var
     IF (sgsmodel.NE.0) n_var_to_transfer = MAX( n_var_to_transfer, 6 )  ! tau_ij(6) in Smagorinsky model
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
 

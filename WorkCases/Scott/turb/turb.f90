@@ -611,11 +611,12 @@ MODULE parfft
   INTEGER, INTENT(IN) :: Nseq
   REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),Nseq)
   REAL(pr), INTENT(IN) :: klo, khi
-  INTEGER :: k, j, i, m, knum, num, totnum, allnum, numzeros, num2add
+  INTEGER :: k, j, i, m, knum, num, totnum, allnum, totallnum, numzeros, num2add
   REAL(pr) :: rad, sumn(Nseq+1), Cvals(Nseq), espec
   REAL(pr) :: kmag, const
 
   totnum = 0
+  totallnum = 0
   !Imposing Spectrum on X
   DO knum = 0,kmax
     rad=REAL(knum,pr)
@@ -631,10 +632,7 @@ MODULE parfft
                 IF (i==0) numzeros = numzeros + 1
                 IF (j==0) numzeros = numzeros + 1
                 IF (k==0) numzeros = numzeros + 1
-                IF (numzeros == 0) num2add = 8
-                IF (numzeros == 1) num2add = 4
-                IF (numzeros == 2) num2add = 2
-                IF (numzeros == 3) num2add = 1
+                num2add = 2**(3-numzeros)
                 allnum = allnum + num2add
              END IF
           END DO
@@ -645,7 +643,7 @@ MODULE parfft
           DO i=1,nxyzs(1,1)/2
              kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
              IF ((knum==0 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
-                IF (i==1) THEN
+                IF (par_rank==0 .AND. i==1) THEN
                    num=num+1
                    DO m=1,Nseq
                       sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
@@ -660,10 +658,12 @@ MODULE parfft
           END DO
        END DO
     END DO
+    CALL parallel_global_sum(INTEGER=num)
     IF (myverblev .GT. 0) PRINT *, par_rank, 'k-rad, num: ', knum, num, allnum
     totnum = totnum + num
+    totallnum = totallnum + allnum 
     sumn(Nseq+1)=REAL(num,pr) !number of wavenumbers in shell
-    DO m=1,Nseq+1
+    DO m=1,Nseq
        CALL parallel_global_sum(REAL=sumn(m))
     END DO
     IF (sumn(Nseq+1)<0.5_pr) THEN
@@ -702,19 +702,19 @@ MODULE parfft
        END DO
     END DO
   END DO
-  CALL parallel_global_sum(INTEGER=totnum)
-  IF (myverblev .GT. 0) PRINT *, par_rank, 'totnum vs. Nglob:', totnum, (Nglob(1)-1)*Nglob(2)*Nglob(3)
+  IF (myverblev .GT. 0) PRINT *, par_rank, 'totnum vs. Nglob:', totnum, (Nglob(1)-1)*Nglob(2)*Nglob(3), totallnum
   END SUBROUTINE parf_Xspec
 
   SUBROUTINE parf_velspec(ersatzuu,kcut,kpeak,erat)
   IMPLICIT NONE
   REAL(pr), INTENT(IN) :: kcut, kpeak, erat
   REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),6)
-  INTEGER :: k, j, i, m, knum, num, totnum, allnum, numzeros, num2add
+  INTEGER :: k, j, i, m, knum, num, totnum, allnum, totallnum, numzeros, num2add
   REAL(pr) :: rad, sumn(7), Cvals(6), espec
   REAL(pr) :: kmag, const
 
   totnum = 0
+  totallnum = 0
   !Imposing Spectrum on velocity
   DO knum = 0,kmax
     rad=REAL(knum,pr)
@@ -730,10 +730,7 @@ MODULE parfft
                 IF (i==0) numzeros = numzeros + 1
                 IF (j==0) numzeros = numzeros + 1
                 IF (k==0) numzeros = numzeros + 1
-                IF (numzeros == 0) num2add = 8
-                IF (numzeros == 1) num2add = 4
-                IF (numzeros == 2) num2add = 2
-                IF (numzeros == 3) num2add = 1
+                num2add = 2**(3-numzeros)
                 allnum = allnum + num2add
              END IF
           END DO
@@ -744,7 +741,7 @@ MODULE parfft
           DO i=1,nxyzs(1,1)/2
              kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
              IF ((knum==0 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
-                IF (i==1) THEN
+                IF (par_rank==0 .AND. i==1) THEN
                    num=num+1
                    DO m=1,6
                       sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
@@ -759,12 +756,14 @@ MODULE parfft
           END DO
        END DO
     END DO
+    CALL parallel_global_sum(INTEGER=num)
     IF (myverblev .GT. 0) PRINT *, par_rank, 'k-rad, num: ', knum, num, allnum
     totnum = totnum + num
+    totallnum = totallnum + allnum 
     sumn(1:3)=sumn(1)+sumn(2)+sumn(3) !Total kinetic energy in shell
     sumn(4:6)=sumn(4)+sumn(5)+sumn(6) 
     sumn(7)=REAL(num,pr) !number of wavenumbers in shell
-    DO m=1,7
+    DO m=1,6
        CALL parallel_global_sum(REAL=sumn(m))
     END DO
     IF (sumn(7)<0.5_pr) THEN
@@ -804,8 +803,7 @@ MODULE parfft
        END DO
     END DO
   END DO
-  CALL parallel_global_sum(INTEGER=totnum)
-  IF (myverblev .GT. 0) PRINT *, par_rank, 'totnum vs. Nglob:', totnum, (Nglob(1)-1)*Nglob(2)*Nglob(3)
+  IF (myverblev .GT. 0) PRINT *, par_rank, 'totnum vs. Nglob:', totnum, (Nglob(1)-1)*Nglob(2)*Nglob(3), totallnum
   END SUBROUTINE parf_velspec
  
   SUBROUTINE parf_writespecs(ersatzuu,ne_uu,specfilename,doingYspec)
@@ -2646,7 +2644,7 @@ CONTAINS
           uur(:,:,:,1:3)=uur(:,:,:,1:3)+uur(:,:,:,4:6) !Add together solenoidal and dilatational parts
           IF (checkdivg) CALL parf_checkKE(uur(:,:,:,1:3),KEnew) !actual <KE> will be greater than KE, but dilatatational part should be small
           myu(:,:,:,nvel(1):nvel(3)) = uur(:,:,:,1:3) !FINAL PUT: u^0_i or u^01_i
-      
+
           !SOLVING FOR PRESSURE
           DO ii=1,3
             CALL parrtoft(myu(:,:,:,nvel(ii)),uuf(:,:,:,ii))
@@ -2999,7 +2997,7 @@ CONTAINS
          !uur(:,4) = dp/dt
          !uur(:,5) = p
          !uur(:,6) = rho
-      
+
          myu(:,:,:,nprs) = uur(:,:,:,5)
          myu(:,:,:,neng) = uur(:,:,:,6)
       

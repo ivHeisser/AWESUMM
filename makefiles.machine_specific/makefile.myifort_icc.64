@@ -15,7 +15,7 @@ HDFINC    = /usr/local/hdf.4.1r5-linux/include
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS=YES
 CGNSLIBDIR = /home/ScotReck/software/cgnslib_2.5/LINUX/
-CGNSINC = /home/ScotReck/software/cgnslib_2.5/LINUX
+CGNSINC = /home/ScotReck/software/cgnslib_2.5/
 
 # MPI library (standard compilation)
 MPIINC  =       -I/usr/local/include/

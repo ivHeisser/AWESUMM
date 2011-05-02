@@ -157,6 +157,7 @@ Node::~Node()
 #endif
   delete[] val;
   delete[] ival;
+  id = 0;
   
   
 #if TREE_VERSION == 0
@@ -274,6 +275,15 @@ void Node::set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
   for ( i=0; i<VAL_NUM_I; i++)
     ival [i] = 0;
 }
+
+void Node::zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
+{
+  if (!val) return;
+  int i;
+  for ( i=0; i<VAL_NUM; i++) val [i] = 0;
+  for ( i=0; i<VAL_NUM_I; i++) ival [i] = 0;
+}
+
 #endif //TREE_VERSION
 
 
@@ -2111,22 +2121,19 @@ void Forest::clean_the_forest ()
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
-    if ( (path_node[0]->id == zero_id) ||                 // treat tree roots
-	 (path_node[0]->id == intermediate_id) ||
-	 (path_node[0]->id == old_id) ) {
+    if ( !(path_node[0]->id & (significant_id | adjacent_id | ghost_id))) { // treat tree roots
+        //O+A+AR 04.23.2011: logical bug fixed
+	//if ( (path_node[0]->id == zero_id) ||                 
+	// (path_node[0]->id == intermediate_id) ||
+	// (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
 	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
+      path_node[0]->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
       
 #ifdef EBUG_MM
       printf ("$ set to intermediate_id root node %d %d\n",node->ii[0],node->ii[1]);
 #endif
-      
-      int i;
-      for ( i=0; i<g->VAL_NUM; ++i)
-	path_node[0]->val[i] = 0.0;
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	path_node[0]->ival[i] = 0;
     }
     
     while (true) {                                  // the main cycle ===============================
@@ -2148,7 +2155,9 @@ void Forest::clean_the_forest ()
 	//num_nodes++;
 	//printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
 	if ( ( totc == 0 ) && ( main_index > 0 ) &&
-	     ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
+             ( !(node->id & (significant_id | adjacent_id | ghost_id)) )
+             //O+A+AR 04.23.2011: logical bug fixed
+	     // ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
 	     ) {
 #if TREE_VERSION == 0
 	  //printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
@@ -2254,8 +2263,8 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 	node = node->leaves [ci];
 	
       } else {
- 	if ( (mode && (node->id & significant_id)) ||
- 	     (!mode && (node->id & (significant_id | adjacent_id))) ) {
+ 	if ( (mode && (node->id & significant_id)) ||                              // visualization mode
+ 	     (!mode && (node->id & (significant_id | adjacent_id | old_id))) ) {   // tree migration mode
 	  //	if ( node->id & significant_id) {
 	  
 	  if (out_nodes) {               // writing mode
@@ -2376,12 +2385,9 @@ void Forest::delete_the_forest (int proc_to_exempt)
 	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
 	trees[si]->get_root()->get_tlp()->tlp_node_exclude (trees[si]->get_root());
       trees[si]->get_root()->id = intermediate_id;
-      for ( i=0; i<g->VAL_NUM; ++i)
-	trees[si]->get_root()->val[i] = 0.0;
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	trees[si]->get_root()->ival[i] = 0;
-      
-    }                                                          // for each tree ----------------------
+      trees[si]->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+    }
+  //   for each tree ----------------------
 #else //TREE_VERSION
   terminate ("Forest::delete_the_forest()");
 #endif //TREE_VERSION

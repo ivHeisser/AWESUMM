@@ -4,21 +4,27 @@ close all
 dim=3;
 j_mx=6;
 np=32;
-numfiles=3;
+numfiles=6;
 is = 0;%[10];
 is2 = [3:6];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
-dolog=0
+dolog=0;
 
 logstats = 5+dim+j_mx+12*np;
 
 for fiter=1:numfiles
     switch fiter
         case 1
-            filebase='turb_case04';
+            filebase='turb_case01';
         case 2
-            filebase='turb_case05';
+            filebase='turb_case02';
         case 3
+            filebase='turb_case03';
+        case 4
+            filebase='turb_case04';
+        case 5
+            filebase='turb_case05';
+        case 6
             filebase='turb_case06';
         otherwise
             filebase='turb_case01';
@@ -183,10 +189,16 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='turb_case04';
+                filebase='turb_case01';
             case 2
-                filebase='turb_case05';
+                filebase='turb_case02';
             case 3
+                filebase='turb_case03';
+            case 4
+                filebase='turb_case04';
+            case 5
+                filebase='turb_case05';
+            case 6
                 filebase='turb_case06';
             otherwise
                 filebase='turb_case01';
