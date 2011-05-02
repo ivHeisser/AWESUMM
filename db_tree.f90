@@ -844,14 +844,14 @@ CONTAINS
     INTEGER  :: ierr, id
     
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
-#ifdef MULTIPROC
-    !Oleg 04.27.2011: this part is written to clean nodes on the higher level. If works, it needs to be implemented on the lower level
-    CALL DB_get_id_by_pointer ( c_pointer, id )
-    IF(loc_list == list_gho .AND. IBITS(id,pos_sig,pos_adj-pos_sig+1) == 0 ) THEN
-       CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
-       CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
-    END IF
-#endif
+!#ifdef MULTIPROC
+!    !Oleg 04.27.2011: this part is written to clean nodes on the higher level. If works, it needs to be implemented on the lower level
+!    CALL DB_get_id_by_pointer ( c_pointer, id )
+!    IF(loc_list == list_gho .AND. IBITS(id,pos_sig,pos_adj-pos_sig+1) == 0 ) THEN
+!       CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
+!       CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
+!    END IF
+!#endif
     
   END SUBROUTINE set_id
   

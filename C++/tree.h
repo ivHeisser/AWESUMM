@@ -220,7 +220,7 @@ class Node
   
   void set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   void rearrange_leaves (const int&, const int&);
-  
+  void zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   
   
 #elif TREE_VERSION == 1

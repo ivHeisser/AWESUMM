@@ -534,6 +534,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  // put it into del list
 	  //if (current_in_sig_list->level != 0)
 	  f->f_sig.tlp_node_exclude (current_in_sig_list);
+	  current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
 	}
       }
       current_in_sig_list = next_current;
@@ -557,6 +558,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  // put it into del list
 	  //if (current_in_gho_list->level != 0)
 	  f->f_gho.tlp_node_exclude (current_in_gho_list);
+	  current_in_gho_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
 	}
       }
       current_in_gho_list = next_current;
@@ -594,6 +596,7 @@ void DB_REMOVE_FROM_LIST_BY_POINTER (P_SIZE* p_in) {
   Node* node = (Node*) *p_in;
   if (node->get_tlp()) {
     node->get_tlp()->tlp_node_exclude (node);
+    node->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
     node->id = intermediate_id;
   }
 }
