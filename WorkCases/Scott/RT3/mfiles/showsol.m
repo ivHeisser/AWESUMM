@@ -1038,8 +1038,6 @@ elseif (strcmp(myplot_comp , 'bdcod'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     u_var=-(du_var+u_var/Fr^2);
-    Fr^2
-    pause
 elseif (strcmp(myplot_comp , 'bdmat'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -1281,9 +1279,6 @@ if numsits==2 && sit==2
         u_var=u_var_1(1:stp1:end,1:stp1:end)-u_var(1:stp2:end,1:stp2:end);
     end
 end
-length(u_var(:))
-    sqrt(sum((u_var(:) - sum(u_var(:))/length(u_var(:))).^2)/length(u_var(:)))
-    pause
 end
 
 if numsits==2
@@ -1659,9 +1654,9 @@ if (dogrid==1)
     if sidebyside==1
         subplot(1,2,2)
     end
-    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm1,filebase,iter)
+    showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm1,filebase,iter)
     if sidebyside==1
         subplot(1,2,1)
-        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm2,filebase2,iter2)        
+        showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm2,filebase2,iter2)        
     end
 end

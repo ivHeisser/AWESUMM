@@ -242,7 +242,7 @@ dosimpleX = F   # T to do 1D simple X
     adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
-    savepardom = T  # savepardom: T to save parallel domain as additional var
+    savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
     adaptMagVort = F  # adaptMagVort: Adapt on the magnitude of vorticity

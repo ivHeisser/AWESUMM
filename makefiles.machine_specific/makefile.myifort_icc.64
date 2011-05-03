@@ -33,7 +33,7 @@ FC	=	ifort
 FC77    =       $(FC)
 CC	=	icc
 LINK	=	$(FC)
-LINKLIB =	-lstdc++ -shared-intel #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
+LINKLIB =	-lstdc++ #-shared-intel #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 LOCAL_COMPILE_MODE=3
 

@@ -390,6 +390,7 @@ CONTAINS
     USE precision
     USE sizes
     USE wlt_vars    ! dim
+    USE user_case_db      ! max_dim, n_var_db
     USE db_tree 
     USE debug_vars
     USE parallel
@@ -399,6 +400,7 @@ CONTAINS
     INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
     !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
     INTEGER :: i, idim, ii
+    INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
@@ -412,24 +414,34 @@ CONTAINS
        END DO
     END IF
 
-
-    CALL  write_DB (u, nlocal, 1, ie, j_in)
-
-
-    IF( debug_c_diff_fast>=2) THEN
-       PRINT *, 'in c_diff_fast before wlt_diff_DB'
-       CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+    !Oleg 05.02.2011: if ie > n_var_db, cycle through derivative calcualtions)
+    IF(MOD(ie,n_var_db) == 0) THEN
+       n_diff_cycles = ie/n_var_db
+    ELSE
+       n_diff_cycles = (ie - MOD(ie,n_var_db))/n_var_db+1
     END IF
-    IF( debug_c_diff_fast>=3) THEN
-       DO i=1,nlocal
-          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
-       END DO
-       PAUSE 'before wlt_diff_DB'
-    END IF
+    DERIVATIVE_LOOP: DO diff_cycle = 1, n_diff_cycles
+       diff_size = MIN(ie - (diff_cycle-1)*n_var_db,n_var_db)
+       diff_l = (diff_cycle-1)*n_var_db+1
+       diff_h = (diff_cycle-1)*n_var_db+diff_size
+
+       CALL  write_DB (u(:,diff_l:diff_h), nlocal, 1, diff_size, j_in)
+
+       IF( debug_c_diff_fast>=2) THEN
+          PRINT *, 'in c_diff_fast before wlt_diff_DB'
+          CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+       END IF
+       IF( debug_c_diff_fast>=3) THEN
+          DO i=1,nlocal
+             WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+          END DO
+          PAUSE 'before wlt_diff_DB'
+       END IF
+       
+       CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
     
-    CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
-    
-    
+    END DO DERIVATIVE_LOOP
+
     IF( debug_c_diff_fast>=1) THEN
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
@@ -457,7 +469,6 @@ CONTAINS
        END DO
        PAUSE 'after wlt_diff_DB'
     END IF
-    
     
   END SUBROUTINE c_diff_fast
   
@@ -978,7 +989,14 @@ CONTAINS
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
-    
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
+       STOP
+    END IF
+#endif    
 
     ! OLEG: some old_id, former sig, have been moved to gho list while their values
     ! are still in the database; for a scaler code, when n_update \= 0, these values are used for inverse transform. 
@@ -986,7 +1004,7 @@ CONTAINS
 
     ! WARNING - this is for testing only, we zero all the old_id nodes and compare parallel vs. single proc run
 !!$     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-!!$     CALL DB_update_DB
+     CALL DB_update_DB
     ! WARNING
     !OLEG: 04.15.2011: If we remove old and ghost points for parallel vesion, the ghost list is empty at this point, no need for this call
 #ifdef MULTIPROC
@@ -1214,7 +1232,7 @@ CONTAINS
 !!$    CALL DB_PRINT_INFO
 
 !OLEG 04.15.2011:  NEED TO CLARIFY with ALEXEY why we need it.  It seam redundunat, since we already checked the ghost list after rec
-!OLEG 04.15.2011: IF CALL make_list_and_inform (1, list_all, pos_gho) (SEE NOTE(***)) is present, perfrming resonstruction check makes each processor haveing identical tree
+!OLEG 04.15.2011: IF CALL make_list_and_inform (1, list_all, pos_gho) (SEE NOTE(***)) is present, perfrming resonstruction check makes each processor having communicating all ghost points to corresponding processors
 !OLEG 04.15.2011: I belive the reconstruction check below shoudl be commented
 #ifdef MULTIPROC
     ! add nodes which are required for the transform inside the current processor
@@ -1503,6 +1521,14 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
+       STOP
+    END IF
+#endif    
 
 
 #ifdef MULTIPROC
@@ -1745,6 +1771,9 @@ CONTAINS
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer here, in init_DB
+    !Oleg 02.05.2011: For problems that require derivatives of large vector funciton n_var_db could be larger than n_var, 
+    !                 resulting in larger size of DB, larger communication cost in adapt grid, 
+    !                 yet the derivatives will be calcualted faster.  
     n_var_to_transfer = n_var_db                                           ! at least, n_var
     IF (sgsmodel.NE.0) n_var_to_transfer = MAX( n_var_to_transfer, 6 )  ! tau_ij(6) in Smagorinsky model
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
@@ -1983,6 +2012,14 @@ CONTAINS
        END DO
        
        CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
+       STOP
+    END IF
+#endif    
        
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
