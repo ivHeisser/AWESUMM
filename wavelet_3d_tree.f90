@@ -992,8 +992,8 @@ CONTAINS
 #ifdef MULTIPROC
     ii=1
     CALL parallel_global_sum( INTEGER=ii )
-    IF (ii \= par_size) THEN
-       WRITE(*,'("ERROR: ii \= par_size")')
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
        STOP
     END IF
 #endif    
@@ -1524,8 +1524,8 @@ CONTAINS
 #ifdef MULTIPROC
     ii=1
     CALL parallel_global_sum( INTEGER=ii )
-    IF (ii \= par_size) THEN
-       WRITE(*,'("ERROR: ii \= par_size")')
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
        STOP
     END IF
 #endif    
@@ -2015,8 +2015,8 @@ CONTAINS
 #ifdef MULTIPROC
     ii=1
     CALL parallel_global_sum( INTEGER=ii )
-    IF (ii \= par_size) THEN
-       WRITE(*,'("ERROR: ii \= par_size")')
+    IF (ii /= par_size) THEN
+       WRITE(*,'("ERROR: ii /= par_size")')
        STOP
     END IF
 #endif    

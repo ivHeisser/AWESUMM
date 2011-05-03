@@ -84,7 +84,7 @@ extern "C" void DB_PRINT_INFO () {
 }
 extern "C" void db1_ (const P_SIZE* p_in) {
   Node* n = (Node*) *p_in;
-  printf ("testing node [%d %d] at %d, tlp=%x, id=%d\n",
+  printf ("testing node [%d %d] at %d, tlp=%p, id=%d\n",
 	  n->ii[0],n->ii[1],g->par_rank,n->get_tlp(),n->id);
   if ( n->get_tlp() == & f->f_sig ) printf ("of SIG list\n");
   if ( n->get_tlp() == & f->f_gho ) printf ("of GHO list\n");
