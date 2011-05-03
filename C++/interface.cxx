@@ -619,11 +619,11 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
       next_current = current_in_sig_list->next_tlp;
       
       if (!(current_in_sig_list->id & (significant_id | adjacent_id))) {
-      //if ((current_in_sig_list->id == zero_id) ||       // put the node into gho list
-      //	  (current_in_sig_list->id == old_id)) {
+	//if ((current_in_sig_list->id == zero_id) ||       // put the node into gho list
+      	//  (current_in_sig_list->id == old_id)) {
 	f->f_sig.tlp_node_exclude (current_in_sig_list);
 	
-	//current_in_sig_list->id = intermediate_id;
+	current_in_sig_list->id = intermediate_id;
 	// int i;
         // if (current_in_sig_list->val)
 	//  for ( i=0; i<g->VAL_NUM; ++i)
@@ -631,7 +631,8 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
         //if (current_in_sig_list->ival)
 	//  for ( i=0; i<g->VAL_NUM_I; ++i)
 	//    current_in_sig_list->ival[i] = 0;
-	f->f_gho.tlp_node_include_b (current_in_sig_list);
+	//f->f_gho.tlp_node_include_b (current_in_sig_list);
+	current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
 	// num ++;
       }
       current_in_sig_list = next_current;
