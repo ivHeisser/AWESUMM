@@ -989,7 +989,14 @@ CONTAINS
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
-    
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii \= par_size) THEN
+       WRITE(*,'("ERROR: ii \= par_size")')
+       STOP
+    END IF
+#endif    
 
     ! OLEG: some old_id, former sig, have been moved to gho list while their values
     ! are still in the database; for a scaler code, when n_update \= 0, these values are used for inverse transform. 
@@ -1514,6 +1521,14 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii \= par_size) THEN
+       WRITE(*,'("ERROR: ii \= par_size")')
+       STOP
+    END IF
+#endif    
 
 
 #ifdef MULTIPROC
@@ -1997,6 +2012,14 @@ CONTAINS
        END DO
        
        CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+#ifdef MULTIPROC
+    ii=1
+    CALL parallel_global_sum( INTEGER=ii )
+    IF (ii \= par_size) THEN
+       WRITE(*,'("ERROR: ii \= par_size")')
+       STOP
+    END IF
+#endif    
        
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
