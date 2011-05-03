@@ -1225,7 +1225,7 @@ CONTAINS
 !!$    CALL DB_PRINT_INFO
 
 !OLEG 04.15.2011:  NEED TO CLARIFY with ALEXEY why we need it.  It seam redundunat, since we already checked the ghost list after rec
-!OLEG 04.15.2011: IF CALL make_list_and_inform (1, list_all, pos_gho) (SEE NOTE(***)) is present, perfrming resonstruction check makes each processor haveing identical tree
+!OLEG 04.15.2011: IF CALL make_list_and_inform (1, list_all, pos_gho) (SEE NOTE(***)) is present, perfrming resonstruction check makes each processor having communicating all ghost points to corresponding processors
 !OLEG 04.15.2011: I belive the reconstruction check below shoudl be commented
 #ifdef MULTIPROC
     ! add nodes which are required for the transform inside the current processor
