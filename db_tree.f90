@@ -844,14 +844,6 @@ CONTAINS
     INTEGER  :: ierr, id
     
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
-!#ifdef MULTIPROC
-!    !Oleg 04.27.2011: this part is written to clean nodes on the higher level. If works, it needs to be implemented on the lower level
-!    CALL DB_get_id_by_pointer ( c_pointer, id )
-!    IF(loc_list == list_gho .AND. IBITS(id,pos_sig,pos_adj-pos_sig+1) == 0 ) THEN
-!       CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
-!       CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
-!    END IF
-!#endif
     
   END SUBROUTINE set_id
   
@@ -3745,6 +3737,7 @@ CONTAINS
     INTEGER,   ALLOCATABLE :: ivaluebuffer(:)           ! integer values to transfer                    !AR 2/20/2011! added by AR
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                           !AR 2/20/2011! added by AR
     INTEGER*8              :: i_p(0:dim)                                                                !AR 2/20/2011! added by AR
+    INTEGER :: id
     !AR 2/20/2011!  
     ! NOTE::  ivaluebuffer(:)  is not (global 1D ID) but is Node->id which is of Type ID (an integer equal to: 0,1,2,4,8,16,32,64,128)
 
@@ -3943,9 +3936,9 @@ CONTAINS
                             ! add nodes which were present and
                             ! exclude non-present nodes with marked ID (if required by IGNORE_NEN flag)
                             IF (ivaluebuffer(num).NE.ID_of_nonpresent_node) THEN
-!                               PRINT *, ' I DO NOT KNOW WHAT TO DO  ivaluebuffer(num) ',ivaluebuffer(num)                         !AR 2/20/2011! added by AR
-                               CALL DB_set_id_by_pointer( c_pointer2, ivaluebuffer(num) )
-!                               PRINT *, ' I DO NOT KNOW WHAT TO DO   ivaluebuffer(num) is 64b BUT Node->id is 32b ????????'      !AR 2/20/2011! added by AR
+                               CALL DB_get_id_by_pointer (c_pointer2, id)
+                               id = IOR(ivaluebuffer(num),id)
+                               CALL DB_set_id_by_pointer( c_pointer2, id )
                             ELSE
                                IF (.NOT.IGNORE_NEN) CALL DB_remove_from_list_by_pointer( c_pointer2 )
                             END IF
