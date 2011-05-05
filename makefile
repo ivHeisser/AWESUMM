@@ -168,8 +168,7 @@ LINKLIB += $(MPILIB)
 NMP_OBJ = nmp_aux.o nmp_main.o
 NMP_OUT = n2m
 EXECTYPE = parallel
-MULTIPROC_FLAG = -DMULTIPROC
-CCFLAG += $(MULTIPROC_FLAG)
+CCFLAG += -DMULTIPROC
 else
 EXECTYPE = $(DB)
 endif
