@@ -6555,8 +6555,8 @@ CONTAINS
     LOGICAL :: dodiffhere
 
     mynwlt_global = nwlt
-    fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
-    allnwlt = PRODUCT(mxyz(:)*2**(j_mx-1))
+    fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
+    allnwlt = PRODUCT(mxyz(1:dim)*2**(j_mx-1))
     CALL parallel_global_sum (INTEGER=mynwlt_global)
     nwltper = REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
     nwltcomp = 100.0_pr*(1.0_pr-nwltper)

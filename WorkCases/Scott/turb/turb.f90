@@ -2291,7 +2291,7 @@ CONTAINS
       Tbar=Tint !Pbar/rhobar/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
 
       t_startup = t
-      fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+      fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
       mynwlt_global=nwlt 
       CALL parallel_global_sum(INTEGER=mynwlt_global)
       avgnwlt = mynwlt_global/par_size 
@@ -2328,8 +2328,8 @@ CONTAINS
              CALL parallel_finalize
              STOP
           END IF
-          Nxyz_init(:)=mxyz(:)*2**(myj_IC-1)
-          Lxyz_init(:)=xyzlimits(2,:)-xyzlimits(1,:)
+          Nxyz_init(1:dim)=mxyz(1:dim)*2**(myj_IC-1)
+          Lxyz_init(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
           CALL init_parfft(Nxyz_init,Lxyz_init,oddball,nxyz_r,nxyz_f)
           IF (ALLOCATED(uur)) DEALLOCATE(uur)
           ALLOCATE(uur(nxyz_r(1),nxyz_r(2),nxyz_r(3),3))
@@ -2520,8 +2520,8 @@ CONTAINS
           IF (par_rank==0) PRINT *, 'DONE WITH SPECTRA STUFF... '
        END IF
       ELSE
-       Nxyz_init(:)=mxyz(:)*2**(myj_IC-1)
-       Lxyz_init(:)=xyzlimits(2,:)-xyzlimits(1,:)
+       Nxyz_init(1:dim)=mxyz(1:dim)*2**(myj_IC-1)
+       Lxyz_init(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
        delxyz = MAXVAL(Lxyz_init(:)/REAL(Nxyz_init(:),pr))
        ntot = PRODUCT(Nxyz_init)
        pi2=2.0_pr*pi
@@ -3886,8 +3886,8 @@ CONTAINS
    INTEGER, PARAMETER :: meth=1
 
    mynwlt_global = nwlt
-   fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
-   allnwlt = PRODUCT(mxyz(:)*2**(j_mx-1))
+   fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
+   allnwlt = PRODUCT(mxyz(1:dim)*2**(j_mx-1))
    CALL parallel_global_sum (INTEGER=mynwlt_global)
    nwltper = REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
    nwltcomp = 100.0_pr*(1.0_pr-nwltper)
@@ -3896,20 +3896,20 @@ CONTAINS
 
    IF (mystart .OR. ReMeth.gt.0) THEN 
       IF (ABS(ReMeth).eq.1) THEN
-         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+         delxyz=MAXVAL((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
       ELSEIF (ABS(ReMeth).eq.2) THEN
-         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC-1),pr))  !delxyz=max(L/N)  in every direction
+         delxyz=MAXVAL((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(myj_IC-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC=', myj_IC
       ELSEIF (ABS(ReMeth).eq.3) THEN
-         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC),pr))  !delxyz=max(L/N)  in every direction
+         delxyz=MAXVAL((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(myj_IC),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC+1=', myj_IC+1
       ELSEIF (ABS(ReMeth).eq.4) THEN
-         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
+         delxyz=MAXVAL((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_max=', j_mx 
       END IF
    ELSE
-      delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+      delxyz=MAXVAL((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
       IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
    END IF
 
@@ -4808,7 +4808,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
-  fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+  fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
   avgnwlt = mynwlt_global/par_size 
   maxnwlt = nwlt

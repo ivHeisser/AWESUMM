@@ -60,7 +60,7 @@ cd(local_dir)
         
 eps=0.0;
 plot_type = 'surf';
-j_range=[0 20];
+j_range=[0 6];
 bounds=[0];
 az=0;
 el=90;
