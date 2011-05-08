@@ -14,7 +14,6 @@
 #error Please define correct TREE_VERSION
 #endif
 
-!AR 2/??/2011!  The following 6 lines are added by AR
 !#if TREE_VERSION == 0
 !#define TREE_VERSION_0
 !#endif
@@ -51,7 +50,7 @@ MODULE parallel
        parallel_broadcast,               & ! broadcast 0 proc value to all athers
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
-       parallel_gather_rank,             &                                                                        !AR 3/4/2011! added by AR
+       parallel_gather_rank,             &                                     
        test_error                          ! terminate if nonzero input
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs - GLOBAL -
@@ -90,20 +89,16 @@ MODULE parallel
   !                              ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
   
   
-! INTEGER, ALLOCATABLE, TARGET :: nodebuffer_to_send(:), & ! 1D index of nodes to be sent                         !AR 2/21/2011! commented by AR
-!      nodebuffer_to_recv(:),                    & ! and received from other processors                           !AR 2/21/2011! commented by AR
-  INTEGER, ALLOCATABLE, TARGET :: &                                                                               !AR 2/21/2011! added by AR
+  INTEGER, ALLOCATABLE, TARGET :: &         
        procbuffer_to_send(:,:),                  & ! number of such nodes (lev,proc)
        procbuffer_to_recv(:,:),                  &
-!      nodebuffer_to_send_gho(:),                &                                                                !AR 2/21/2011! commented by AR
-!      nodebuffer_to_recv_gho(:),                &                                                                !AR 2/21/2011! commented by AR
        procbuffer_to_send_gho(:,:),              &
        procbuffer_to_recv_gho(:,:)
 
-  INTEGER*8, ALLOCATABLE, TARGET :: nodebuffer_to_send(:), &  ! 1D index of nodes to be sent                      !AR 2/21/2011! added by AR
-                                    nodebuffer_to_recv(:), &  ! and received from other processors                !AR 2/21/2011! added by AR
-                                    nodebuffer_to_send_gho(:), &                                                  !AR 2/21/2011! added by AR
-                                    nodebuffer_to_recv_gho(:)                                                     !AR 2/21/2011! added by AR
+  INTEGER*8, ALLOCATABLE, TARGET :: nodebuffer_to_send(:), &  ! 1D index of nodes to be sent        
+                                    nodebuffer_to_recv(:), &  ! and received from other processors  
+                                    nodebuffer_to_send_gho(:), &                                    
+                                    nodebuffer_to_recv_gho(:)                                       
 
 
   INTEGER(pointer_pr), ALLOCATABLE :: nodeptrbuffer_to_send(:)
@@ -134,7 +129,6 @@ MODULE parallel
 
   
   ! DEBUG: local output inside communicators
-!#define INTEGER8_DEBUG_AR                                                                                         !AR 2/21/2011! added by AR
 !!$#define COMMDEBUG_comm_mlfc
 !!$##define COMMDEBUG_comm_rkl
 !!$#define COMMDEBUG_comm_rkl_gho
@@ -142,6 +136,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_adj
 !!$#define COMMDEBUG_comm_wgh
 !!$#define COMMDEBUG_comm_bnd
+!!$#define INTEGER8_DEBUG_AR  
 
 CONTAINS
   !===========================!
@@ -210,15 +205,14 @@ CONTAINS
     INTEGER, INTENT(IN) :: n_var_comm ! maximum number of variables to transmit
     LOGICAL, INTENT(IN) :: do_ghosts
     INTEGER :: ierror, proc, i, k, kk, &                            ! counters
-!        ixyz(1:dim), i_p(0:dim), id, &                             ! and other buffers                           !AR 2/21/2011! commented by AR
-         ixyz(1:dim), id, &                                         ! and other buffers                           !AR 2/21/2011! added by AR
+         ixyz(1:dim), id, &                                         ! and other buffers         
          pbs(0:par_size-1), pbr(0:par_size-1), &
          pbs_gho(0:par_size-1), pbr_gho(0:par_size-1), &
          number_of_nodes_to_send, number_of_nodes_to_send_gho, &
          sdispl(0:par_size-1), rdispl(0:par_size-1)                 ! send/recv displacements
     INTEGER, PARAMETER :: pos_sig  = 0, pos_adj  = 1                ! similar to db_tree !
     
-    INTEGER*8          :: i_p(0:dim)                                                                              !AR 2/21/2011! added by AR
+    INTEGER*8          :: i_p(0:dim)                                                            
 
 
 #ifdef COMMDEBUG_comm_mlfc
@@ -324,10 +318,10 @@ CONTAINS
     END DO
     CALL MPI_ALLTOALLV( nodebuffer_to_recv,  &
          pbr,                                &
-         sdispl, MPI_INTEGER8,               &                                                     !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+         sdispl, MPI_INTEGER8,               &                                                     
          nodebuffer_to_send,                 &
          pbs,                                &
-         rdispl, MPI_INTEGER8,               &                                                     !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+         rdispl, MPI_INTEGER8,               &                                                     
          MPI_COMM_WORLD, ierror )
     
     IF (do_ghosts) THEN
@@ -339,10 +333,10 @@ CONTAINS
        END DO
        CALL MPI_ALLTOALLV( nodebuffer_to_recv_gho,  &
             pbr_gho,                                &
-            sdispl, MPI_INTEGER8,                   &                                              !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+            sdispl, MPI_INTEGER8,                   &                                            
             nodebuffer_to_send_gho,                 &
             pbs_gho,                                &
-            rdispl, MPI_INTEGER8,                   &                                              !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+            rdispl, MPI_INTEGER8,                   &                                            
             MPI_COMM_WORLD, ierror )
     END IF
     
@@ -394,7 +388,6 @@ CONTAINS
 
 
 
-!AR 2/21/2011!  The following 9 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12)')                'parallel_comm_mlfc  par_rank=', par_rank, ' i_p=', i_p
     WRITE (*,'(A, I4, A, 3I5, A, 3I4, A, 3I5)') 'parallel_comm_mlfc  par_rank=', par_rank, ' ixyz=', ixyz, ' mxyz=', mxyz, ' nxyz=', nxyz  
@@ -730,11 +723,10 @@ CONTAINS
        nodebuffer_recv, num_recv)
     USE precision
     USE debug_vars     ! timers
-!   INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)                          !AR 2/21/2011! commented by AR
-    INTEGER,   INTENT(IN)  :: num, procbuffer(0:par_size-1)                                        !AR 2/21/2011! added by AR
-    INTEGER*8, INTENT(IN)  :: nodebuffer(num)                                                      !AR 2/21/2011! added by AR
+    INTEGER,   INTENT(IN)  :: num, procbuffer(0:par_size-1)                                        
+    INTEGER*8, INTENT(IN)  :: nodebuffer(num)                                                      
     INTEGER,   INTENT(OUT) :: num_recv
-    INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                   !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                   
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
 #ifdef COMMDEBUG_comm_adj
@@ -774,8 +766,8 @@ CONTAINS
     WRITE (DU,*) 'I want to send the values:',nodebuffer
 #endif
     
-    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &                            !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
-         nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                     !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &                        
+         nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                 
     
 #ifdef COMMDEBUG_comm_adj
     WRITE (DU,*) 'received values:',nodebuffer_recv
@@ -785,7 +777,6 @@ CONTAINS
 
     CALL timer_stop(6)
 
-!AR 2/21/2011!  The following 4 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     IF (num_recv.EQ.0) THEN !=================================================================
        WRITE (*,'(A, I10, A, I12)')          'parallel_comm_adj  par_rank=', par_rank, ' num_recv=', num_recv 
@@ -807,13 +798,11 @@ CONTAINS
        nodebuffer_recv, valuebuffer_recv, num_recv)
     USE precision
     USE debug_vars     ! timers
-!   INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)                                         !AR 2/21/2011! commented by AR
-    INTEGER, INTENT(IN)   :: num, procbuffer(0:par_size-1)                                                        !AR 2/21/2011! added by AR
-    INTEGER*8, INTENT(IN) :: nodebuffer(num)                                                                      !AR 2/21/2011! added by AR
+    INTEGER, INTENT(IN)   :: num, procbuffer(0:par_size-1)      
+    INTEGER*8, INTENT(IN) :: nodebuffer(num)                    
     REAL(pr), INTENT(IN) :: valuebuffer(num)
     INTEGER, INTENT(OUT) :: num_recv
-!   INTEGER, POINTER :: nodebuffer_recv(:)                                                                        !AR 2/21/2011! commented by AR
-    INTEGER*8, POINTER :: nodebuffer_recv(:)                                                                      !AR 2/21/2011! added by AR
+    INTEGER*8, POINTER :: nodebuffer_recv(:)      
     REAL(pr), POINTER :: valuebuffer_recv(:)
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
@@ -827,18 +816,13 @@ CONTAINS
 
 
 
-!AR 2/26/2011!  The following 11 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
-#ifdef PTR_INTEGER8                                                                                               !AR 2/26/2011! added by AR
-! INTEGER*8, PARAMETER :: POINTER_TYPE = 0                                                                        !AR 2/26/2011! added by AR
-! PRINT *, 'db_tree_vars.f90          PTR_INTEGER8  :: INTEGER*8  pointer'                                        !AR 2/26/2011! added by AR
-  WRITE (*,'(A, I2, A, I2)') 'db_tree_vars.f90     PTR_INTEGER8 :: INTEGER*8  pointer   /   pointer_pr=', pointer_pr, '   KIND(POINTER_TYPE)=',KIND(POINTER_TYPE)  !AR 2/26/2011! added by AR
-#else                                                                                                             !AR 2/26/2011! added by AR
-! INTEGER*4, PARAMETER :: POINTER_TYPE = 0                                                                        !AR 2/26/2011! added by AR
-! PRINT *, 'db_tree_vars.f90          NO PTR_INTEGER8  :: INTEGER*4  pointer'                                     !AR 2/26/2011! added by AR
-  WRITE (*,'(A, I2, A, I2)') 'db_tree_vars.f90     NO PTR_INTEGER8 :: INTEGER*4  pointer   /   pointer_pr=', pointer_pr, '   KIND(POINTER_TYPE)=',KIND(POINTER_TYPE)  !AR 2/26/2011! added by AR
-#endif                                                                                                            !AR 2/26/2011! added by AR
-#endif                                                                                                            !AR 2/26/2011! added by AR
+#ifdef PTR_INTEGER8                                                                                               
+  WRITE (*,'(A, I2, A, I2)') 'db_tree_vars.f90     PTR_INTEGER8 :: INTEGER*8  pointer   /   pointer_pr=', pointer_pr, '   KIND(POINTER_TYPE)=',KIND(POINTER_TYPE)  
+#else                                                                                                            
+  WRITE (*,'(A, I2, A, I2)') 'db_tree_vars.f90     NO PTR_INTEGER8 :: INTEGER*4  pointer   /   pointer_pr=', pointer_pr, '   KIND(POINTER_TYPE)=',KIND(POINTER_TYPE) 
+#endif                                                                                                           
+#endif                                                                                                           
 
 
 
@@ -876,8 +860,8 @@ CONTAINS
     WRITE (DU,*) 'I want to send the values:',nodebuffer, valuebuffer
 #endif
     
-    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &                            !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
-         nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                     !AR 2/21/2011!  MPI_INTEGER changed to MPI_INTEGER8
+    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &               
+         nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )        
     CALL MPI_ALLTOALLV( valuebuffer, procbuffer, sdispl, MPI_DOUBLE_PRECISION, &
          valuebuffer_recv, buff, rdispl, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
     
@@ -890,7 +874,6 @@ CONTAINS
     CALL timer_stop(6)
     
 
-!AR 2/21/2011!  The following 6 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(nodebuffer(:))       =', MAXVAL(nodebuffer(:))
     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:))  =', MAXVAL(nodebuffer_recv(:))
@@ -908,7 +891,7 @@ CONTAINS
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
     USE debug_vars     ! timers
-    INTEGER*8, POINTER :: add_index(:)  ! 1D coord of boundary nodes from other processors              !AR 2/23/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8, POINTER :: add_index(:)  ! 1D coord of boundary nodes from other processors       
     REAL(pr), POINTER :: add_u(:,:)   ! u value of the nodes (1:n_var,iwlt)
     INTEGER, INTENT(OUT) :: add_size  ! total number of the nodes
     INTEGER, INTENT(IN) :: n_var, tr_size                    ! n_var, number of trees to receive
@@ -918,9 +901,8 @@ CONTAINS
          sdispl(0:par_size-1), rdispl(0:par_size-1), &
          proc, i, j, size_to_send, buff2(0:par_size-1), &
          buff3(0:par_size-1), hs, hs1, hsa, ierror
-!   INTEGER,   ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:), index_to_send(:)                !AR 2/23/2011! commented by AR  
-    INTEGER,   ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:)                                  !AR 2/23/2011! added by AR
-    INTEGER*8, ALLOCATABLE :: index_to_send(:)                                                          !AR 2/23/2011! added by AR
+    INTEGER,   ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:)       
+    INTEGER*8, ALLOCATABLE :: index_to_send(:)                               
     
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
 #ifdef COMMDEBUG_comm_bnd
@@ -1042,12 +1024,11 @@ CONTAINS
     WRITE (DU,*) 'rdispl=',rdispl(0:par_size-1)
 #endif
 
-    CALL MPI_ALLTOALLV( index_to_send, buff3, rdispl, MPI_INTEGER8, &                              !AR 2/23/2011!  MPI_INTEGER changed to MPI_INTEGER8
-         add_index, buff2, sdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                          !AR 2/23/2011!  MPI_INTEGER changed to MPI_INTEGER8
+    CALL MPI_ALLTOALLV( index_to_send, buff3, rdispl, MPI_INTEGER8, &                      
+         add_index, buff2, sdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                  
 
 
 
-!AR 2/23/2011!  The following 4 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, I12)')    'parallel_comm_bnd  par_rank=', par_rank, ' MAXVAL(index_to_send(:))  =', MAXVAL(index_to_send(:))
     WRITE (*,'(A, I4, A, I12)')    'parallel_comm_bnd  par_rank=', par_rank, ' MAXVAL(add_index(:))      =', MAXVAL(add_index(:))
@@ -1093,33 +1074,28 @@ CONTAINS
     INTEGER, INTENT(IN) :: mode                   ! transfer: 0-real, 1-IDs
     INTEGER, INTENT(IN) :: size_node, size_var, & ! array sizes
          n_var                                    ! total number of variables (global n_var)
-!    INTEGER, INTENT(IN) :: index_to_recv(1:size_node)            ! 1D coord of the nodes to request         !AR 2/20/2011! commented by AR
     REAL(pr), INTENT(OUT) :: value_to_recv(1:size_var*size_node) ! values to request
     INTEGER, INTENT(OUT) :: ivalue_to_recv(1:size_var*size_node) ! integer values to request              
     LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)                  ! which variables to request
 
-    INTEGER*8, INTENT(IN)  :: index_to_recv(1:size_node)            ! 1D coord of the nodes to request       !AR 2/20/2011! added by AR
-!   INTEGER*8, INTENT(OUT) :: ivalue_to_recv(1:size_var*size_node)  ! integer values to request              !AR 2/20/2011! added by AR
+    INTEGER*8, INTENT(IN)  :: index_to_recv(1:size_node)            ! 1D coord of the nodes to request      
 
 
     INTEGER :: ierror, proc, i, k, kk, &     ! counters
-!         ixyz(1:dim), i_p(0:dim), &                                                                         !AR 2/20/2011! commented by AR
-         ixyz(1:dim), &                                                                                      !AR 2/20/2011! added by AR
+         ixyz(1:dim), &                                                                                     
          pbs(0:par_size-1), &
          number_of_nodes_to_send, &
          sdispl(0:par_size-1), rdispl(0:par_size-1)  ! send/recv displacements
-!    INTEGER, ALLOCATABLE :: index_to_send(:), &                  ! 1D coord to send                         !AR 2/20/2011! commented by AR
-!         ivalue_to_send(:)                                       ! integer values to send                   !AR 2/20/2011! commented by AR
     REAL(pr), ALLOCATABLE :: value_to_send(:)                    ! values to send
     REAL(pr) :: val_tmp(1:n_var)            ! temporal value storage
     INTEGER :: id                           ! ID
     
-    INTEGER :: maxixyz                                                                                       !AR 2/??/2011! added by AR
+    INTEGER :: maxixyz                                                                                      
 
 
-    INTEGER*8, ALLOCATABLE :: index_to_send(:)                     ! 1D coord to send                        !AR 2/20/2011! added by AR
-    INTEGER,   ALLOCATABLE :: ivalue_to_send(:)                    ! integer values to send                  !AR 2/20/2011! added by AR
-    INTEGER*8              :: i_p(0:dim)                                                                     !AR 2/20/2011! added by AR
+    INTEGER*8, ALLOCATABLE :: index_to_send(:)                     ! 1D coord to send                       
+    INTEGER,   ALLOCATABLE :: ivalue_to_send(:)                    ! integer values to send                 
+    INTEGER*8              :: i_p(0:dim)                                                                    
 
     
 #ifdef COMMDEBUG_comm
@@ -1158,7 +1134,6 @@ CONTAINS
 
 
 
-!AR 2/??/2011!  The following 3 lines are added by AR
 !#ifdef TREE_VERSION_0
 !    PRINT *, ' TREE_VERSION_0 ' 
 !#endif    
@@ -1175,7 +1150,6 @@ CONTAINS
 !    PRINT *, ' TREE_NODE_POINTER_STYLE_F ' 
 !#endif
 
-!AR 2/21/2011!  The following 5 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     PRINT *, ' parallel_comm >> number_of_nodes_to_send :: ', number_of_nodes_to_send
     PRINT *, ' parallel_comm >> number_of_nodes_to_send*size_var :: ', number_of_nodes_to_send*size_var
@@ -1193,10 +1167,10 @@ CONTAINS
 
     CALL MPI_ALLTOALLV( index_to_recv,       & ! 1D index of the nodes the current processor wants from others
          procbuffer,                         & ! number of such nodes ...
-         sdispl, MPI_INTEGER8,               & ! displacements ...                                                !AR 2/20/2011!  MPI_INTEGER changed to MPI_INTEGER8
+         sdispl, MPI_INTEGER8,               & ! displacements ...                                              
          index_to_send,                      & ! 1D index of the nodes the current processor has to send
          pbs,                                & ! number of such nodes ...
-         rdispl, MPI_INTEGER8,               & ! displacements ...                                                !AR 2/20/2011!  MPI_INTEGER changed to MPI_INTEGER8
+         rdispl, MPI_INTEGER8,               & ! displacements ...                                              
          MPI_COMM_WORLD, ierror )
 
 
@@ -1317,7 +1291,6 @@ CONTAINS
 
 
 
-!AR 2/19/2011! & 2/25/2011  The following 23 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12)')                'parallel_comm  par_rank=', par_rank, ' i_p=', i_p
     WRITE (*,'(A, I4, A, 3I5, A, 3I4, A, 3I5)') 'parallel_comm  par_rank=', par_rank, ' ixyz=', ixyz, ' mxyz=', mxyz, ' nxyz=', nxyz  
@@ -1425,7 +1398,6 @@ CONTAINS
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     
-!AR 2/26/2011!  The following 3 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I10)')           'parallel_set_files_to_read  par_rank=', par_rank, ' number_of_trees=', number_of_trees 
@@ -1449,7 +1421,6 @@ CONTAINS
        IC_i_pt(i) = IC_i_pt(i-1)*( IC_mxyz(i)*2**(IC_j_tree_root-1) + 1 - IC_prd(i) )
     END DO
 
-!AR 2/27/2011!  The following 3 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
@@ -1565,7 +1536,6 @@ CONTAINS
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
-!AR 2/26/2011!  The following 4 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I12, A, I12)') 'parallel_domain_decompose  par_rank=', par_rank, ' number_of_trees=', number_of_trees, ' number_of_fat_trees=', number_of_fat_trees 
@@ -1784,7 +1754,6 @@ CONTAINS
           t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
        END DO
        
-!AR 2/26/2011!  The following 4 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
           IF (dim.EQ.3) &
@@ -1885,10 +1854,9 @@ CONTAINS
          recv_num_nodes(number_of_trees), &
          tot_num_to_send, &
          tot_num_to_recv, &
-!        i_pm(0:dim), &                                                                                 !AR 2/26/2011! commented by AR
          n_var_DB                           ! n_var as in the database
-    INTEGER*8              :: i_pm(0:dim)                                                               !AR 2/26/2011! added by AR
-    INTEGER*8, ALLOCATABLE :: &                                                                         !AR 2/26/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8              :: i_pm(0:dim)                                                               
+    INTEGER*8, ALLOCATABLE :: &                                                                         
          index_to_send(:), &                         ! (1D coord,ID) of the nodes to be sent to others
          index_to_recv(:)                            ! (1D coord,ID) of the nodes to be received
     REAL(pr), ALLOCATABLE :: value_to_send(:,:), &   ! real values of the nodes to be sent to others
@@ -2013,8 +1981,8 @@ CONTAINS
     WRITE (DU,*) 'sdispl=',sdispl,',  rdispl=',rdispl
 #endif
     
-    CALL MPI_ALLTOALLV( index_to_send, sbuff*2, sdispl*2, MPI_INTEGER8, &                          !AR 2/26/2011!  MPI_INTEGER changed to MPI_INTEGER8
-         index_to_recv, rbuff*2, rdispl*2, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                  !AR 2/26/2011!  MPI_INTEGER changed to MPI_INTEGER8
+    CALL MPI_ALLTOALLV( index_to_send, sbuff*2, sdispl*2, MPI_INTEGER8, &                          
+         index_to_recv, rbuff*2, rdispl*2, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                  
     
     CALL MPI_ALLTOALLV( value_to_send, & ! values the current processor sends to others
          sbuff*n_var_DB,               &
@@ -2037,7 +2005,6 @@ CONTAINS
        i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
     END DO
 
-!AR 2/26/2011!  The following 3 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12)')           'parallel_migrate  par_rank=', par_rank, ' i_pm=', i_pm
 #endif
@@ -2448,7 +2415,6 @@ CONTAINS
        t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
     END DO
     
-!AR 2/26/2011!  The following 3 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
@@ -2599,7 +2565,6 @@ CONTAINS
        i_p(i) = i_p(i-1)*mxyz_grid(i)
     END DO
 
-!AR 2/26/2011!  The following 4 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
@@ -2686,7 +2651,6 @@ CONTAINS
     
   END SUBROUTINE parallel_finalize
 
-!AR 3/4/2011!
   SUBROUTINE parallel_gather_rank(MyRank_nwlt_gather)
     USE sizes
     USE pde
@@ -2776,7 +2740,6 @@ CONTAINS
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
   END SUBROUTINE parallel_finalize
   
-!AR 3/4/2011!
   SUBROUTINE parallel_gather_rank(MyRank_nwlt_gather)
     USE sizes
     USE pde

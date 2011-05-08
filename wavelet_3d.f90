@@ -430,10 +430,9 @@ CONTAINS
     REAL (pr), INTENT (INOUT)    :: h_arr(dim,nwlt)
 
     INTEGER, DIMENSION (dim)   :: ixyz
-!   INTEGER   :: i, k, ii, j, j_df, wlt_type, face_type, idim                                      !AR 2/22/2011! commented by AR
-    INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim                                      !AR 2/22/2011! added by AR
-    INTEGER*8 :: ii                                                                                !AR 2/22/2011! added by AR
-    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim              
+    INTEGER*8 :: ii                                                        
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                     
 
     i_p(0) = 1
     DO i=1,dim
@@ -491,10 +490,9 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal, ne
     REAL(pr), DIMENSION(nlocal, ne) :: ulocal
     INTEGER, DIMENSION (dim)   :: ixyz
-!   INTEGER :: i, k, ii, j, j_df, wlt_type, face_type                                              !AR 2/22/2011! commented by AR
-    INTEGER :: i, k,     j, j_df, wlt_type, face_type                                              !AR 2/22/2011! added by AR
-    INTEGER*8 :: ii                                                                                !AR 2/22/2011! added by AR
-    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER :: i, k,     j, j_df, wlt_type, face_type                                            
+    INTEGER*8 :: ii                                                                              
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                                           
     
     i_p(0) = 1
     DO i=1,dim
@@ -570,10 +568,9 @@ CONTAINS
     INTEGER, DIMENSION(nwlt,1:dim), INTENT (OUT) :: indx
     INTEGER, DIMENSION(nwlt), INTENT (OUT) :: deriv_lev_loc
     INTEGER :: wlt_type, face_type, k, j, j_df
-    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
-!   INTEGER   :: dnloc, ixyz                                                                       !AR 2/22/2011! commented by AR
-    INTEGER   :: dnloc                                                                             !AR 2/22/2011! added by AR
-    INTEGER*8 :: ixyz                                                                              !AR 2/22/2011! added by AR
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                                      
+    INTEGER   :: dnloc                                                                           
+    INTEGER*8 :: ixyz                                                                            
 
     nloc  = 0
     dnloc = 0
