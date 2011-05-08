@@ -16,7 +16,6 @@
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
 
-!#define INTEGER8_DEBUG_AR                                                                                         !AR 2/21/2011! added by AR
 
 
 ! tree
@@ -38,6 +37,7 @@ MODULE wlt_trns_mod
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
+!!$#define INTEGER8_DEBUG_AR                                                                                         !AR 2/21/2011! added by AR
 
   !==========================================================================================================================
 
@@ -989,14 +989,17 @@ CONTAINS
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
 
     ! OLEG: some old_id, former sig, have been moved to gho list while their values
     ! are still in the database; for a scaler code, when n_update \= 0, these values are used for inverse transform. 
@@ -1119,7 +1122,17 @@ CONTAINS
 !!$    !O+A: logically  we do not need that. Once the bugs are fixed, this line need to be commented out
 !!OLEG 04.15.2011: if the line below is uncommented, ALL ghost points are added to all processors. 
 !!OLEG 04.15.2011: NOTE(***) Moreover, the ghost points contain adjacent points
+!!$    CALL make_list_and_inform (1, list_all, pos_gho)
 
+!!$    Prior "Revision 1032", the following 6 Stabilizer were added in order to decompose the above one.
+!!$    And it was observed that only the 6th one [make_list_and_inform (1, list_gho, pos_gho)] stabilize the code
+
+!!$    Prior "Revision 1032",  Either [ make_list_and_inform (1, list_all, pos_gho) ], 
+!!$                                   [ make_list_and_inform (1, list_gho, pos_gho) ],  or  
+!!$                                   [ DB_update_DB (after  DB_move_zero_sig_to_gho) +  "f->f_gho.tlp_node_include_b (current_in_sig_list)" inside DB_move_zero_sig_to_gho ]
+!!$                            could stabilize the code. 
+
+!!$
 
 !!$ ******************** THIS LINE STABILIZES THE CODE *********************   
 !!$    WRITE(*,'("Before the code is stabilized")')
@@ -1134,31 +1147,31 @@ CONTAINS
 !!$
 !!$    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_adj")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_gho")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_sig")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_adj")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
-!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
+!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER     
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_gho")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$ ************************************************************************
@@ -1521,14 +1534,17 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
 
 
 #ifdef MULTIPROC
@@ -2012,14 +2028,17 @@ CONTAINS
        END DO
        
        CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
        
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
