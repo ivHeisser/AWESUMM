@@ -622,12 +622,15 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
 	f->f_sig.tlp_node_exclude (current_in_sig_list);
 	
 	//Oleg 05.02.2011: For scalar code, n_update /= 0, thus ghost values are used in adapt grid
-// #ifdef MULTIPROC
-// 	current_in_sig_list->id = intermediate_id;
-// 	current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
-//#else  
-	f->f_gho.tlp_node_include_b (current_in_sig_list); 
-//#endif
+#ifdef MULTIPROC
+    current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+    current_in_sig_list->id = intermediate_id;
+    //f->f_gho.tlp_node_include_b (current_in_sig_list); 
+    //printtfPARALLEL();   // This erroneous line is intentionally added. By uncommenting it, you can make sure whether "#ifdef MULTIPROC" is working properly.
+#else  
+    f->f_gho.tlp_node_include_b (current_in_sig_list);
+    //printfSERIAL();      // This erroneous line is intentionally added. By uncommenting it, you can make sure whether "#ifdef MULTIPROC" is working properly.
+#endif
       }
       current_in_sig_list = next_current;
     }

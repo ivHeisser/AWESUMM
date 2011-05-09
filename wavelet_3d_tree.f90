@@ -16,7 +16,6 @@
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
 
-!#define INTEGER8_DEBUG_AR                                                                                         !AR 2/21/2011! added by AR
 
 
 ! tree
@@ -38,6 +37,7 @@ MODULE wlt_trns_mod
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
+!!$#define INTEGER8_DEBUG_AR   
 
   !==========================================================================================================================
 
@@ -989,14 +989,17 @@ CONTAINS
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
 
     ! OLEG: some old_id, former sig, have been moved to gho list while their values
     ! are still in the database; for a scaler code, when n_update \= 0, these values are used for inverse transform. 
@@ -1004,7 +1007,7 @@ CONTAINS
 
     ! WARNING - this is for testing only, we zero all the old_id nodes and compare parallel vs. single proc run
 !!$     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-     CALL DB_update_DB
+!!$     CALL DB_update_DB
     ! WARNING
     !OLEG: 04.15.2011: If we remove old and ghost points for parallel vesion, the ghost list is empty at this point, no need for this call
 #ifdef MULTIPROC
@@ -1119,7 +1122,17 @@ CONTAINS
 !!$    !O+A: logically  we do not need that. Once the bugs are fixed, this line need to be commented out
 !!OLEG 04.15.2011: if the line below is uncommented, ALL ghost points are added to all processors. 
 !!OLEG 04.15.2011: NOTE(***) Moreover, the ghost points contain adjacent points
+!!$    CALL make_list_and_inform (1, list_all, pos_gho)
 
+!!$    Prior "Revision 1032", the following 6 Stabilizer were added in order to decompose the above one.
+!!$    And it was observed that only the 6th one [make_list_and_inform (1, list_gho, pos_gho)] stabilize the code
+
+!!$    Prior "Revision 1032",  Either [ make_list_and_inform (1, list_all, pos_gho) ], 
+!!$                                   [ make_list_and_inform (1, list_gho, pos_gho) ],  or  
+!!$                                   [ DB_update_DB (after  DB_move_zero_sig_to_gho) +  "f->f_gho.tlp_node_include_b (current_in_sig_list)" inside DB_move_zero_sig_to_gho ]
+!!$                            could stabilize the code. 
+
+!!$
 
 !!$ ******************** THIS LINE STABILIZES THE CODE *********************   
 !!$    WRITE(*,'("Before the code is stabilized")')
@@ -1134,31 +1147,31 @@ CONTAINS
 !!$
 !!$    CALL make_list_and_inform (1, list_sig, pos_adj) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_sig - pos_sig")')
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_adj")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_sig, pos_gho) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_sig pos_gho")')
+!!$    WRITE(*,'("After the code is stabilized list_sig - pos_gho")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_gho, pos_sig) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_sig")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_sig")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
 !!$    CALL make_list_and_inform (1, list_gho, pos_adj) ! STABILIZER
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_adj")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_adj")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$
-!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER
+!!$    CALL make_list_and_inform (1, list_gho, pos_gho) ! STABILIZER     
 !!$
-!!$    WRITE(*,'("After the code is stabilized list_gho pos_gho")')
+!!$    WRITE(*,'("After the code is stabilized list_gho - pos_gho")')
 !!$    CALL diagnostics_list_id(list_sig, pos_sig, pos_adj, .FALSE.)
 !!$    CALL diagnostics_list_id(list_gho, pos_sig, pos_adj, .TRUE.)
 !!$ ************************************************************************
@@ -1521,14 +1534,17 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
 
 
 #ifdef MULTIPROC
@@ -1857,9 +1873,9 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: COMPUTE_new_grid             ! do set output new_grid value
     LOGICAL :: lchk
     INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type                                                    
-    INTEGER*8 :: ii_64b                                                                                                !AR 2/22/2011! added by AR
-                              ! This  extra ii_64b  is defined because ii is not just used for  indx_DB()%p()%ixyz     !AR 2/22/2011! added by AR
-                              !                     but it is used for CALL DB_get_initial_type_level_node as well     !AR 2/22/2011! added by AR
+    INTEGER*8 :: ii_64b                                                                                              
+                              ! This  extra ii_64b  is defined because ii is not just used for  indx_DB()%p()%ixyz   
+                              !                     but it is used for CALL DB_get_initial_type_level_node as well   
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
     INTEGER :: iy,iy_l,iy_h
     INTEGER :: iz,iz_l,iz_h
@@ -1871,7 +1887,7 @@ CONTAINS
     INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr, proc
     INTEGER :: face_dim, face_val
     INTEGER, DIMENSION(dim) :: wlt, face
-    INTEGER*8, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt                                 !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt             
     !!                                              !!!!!!!!!!!!!!!!!!!!!! N O T E !!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/21/2011! added by AR
     !!                                              !!!   i_p_prd, i_p_face, i_p_wlt   must be INTEGER*8 !!!      !AR 2/21/2011! added by AR
@@ -1918,8 +1934,8 @@ CONTAINS
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
-                      ii_64b = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz     ! 1D coordinate of the node       !AR 2/21/2011!  ii  changed to ii_64b
-                      ixyz(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1))                                    !AR 2/21/2011!  ii  changed to ii_64b
+                      ii_64b = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz     ! 1D coordinate of the node
+                      ixyz(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1))                             
                       CALL DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
                       IF (cproc.EQ.par_rank) THEN
                          count = count + 1
@@ -2012,14 +2028,17 @@ CONTAINS
        END DO
        
        CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
-#ifdef MULTIPROC
-    ii=1
-    CALL parallel_global_sum( INTEGER=ii )
-    IF (ii /= par_size) THEN
-       WRITE(*,'("ERROR: ii /= par_size")')
-       STOP
-    END IF
-#endif    
+!!$ 05.06.2011    
+!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
+!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
+!!$#ifdef MULTIPROC
+!!$    ii=1
+!!$    CALL parallel_global_sum( INTEGER=ii )
+!!$    IF (ii /= par_size) THEN
+!!$       WRITE(*,'("ERROR: ii /= par_size")')
+!!$       STOP
+!!$    END IF
+!!$#endif    
        
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
@@ -2263,10 +2282,10 @@ CONTAINS
     IF (ireg.NE.-1) THEN
        DO j = j_mn_local, j_lev
           count = Nwlt_lev(j,1)
-#ifdef INTEGER8_DEBUG_AR                                                                                               !AR 2/21/2011! added by AR
-           WRITE (*,'(A, I4, A, I2, A, I12, A)') &                                                                     !AR 2/21/2011! added by AR
-                    'indices_tree  par_rank=', par_rank, ' j=', j, 'Nwlt_lev=', count, '    CHECK !!!!!!!!!!!!!!!!!!'  !AR 2/21/2011! added by AR
-#endif                                                                                                                 !AR 2/21/2011! added by AR
+#ifdef INTEGER8_DEBUG_AR                                                                                              
+           WRITE (*,'(A, I4, A, I2, A, I12, A)') &                                                                    
+                    'indices_tree  par_rank=', par_rank, ' j=', j, 'Nwlt_lev=', count, '    CHECK !!!!!!!!!!!!!!!!!!' 
+#endif                                                                                                                
           CALL parallel_global_sum( INTEGER=count )
           IF ( count == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  THEN
              j_full = j
@@ -2284,9 +2303,6 @@ CONTAINS
     !CALL check_active_nodes
     !PAUSE
 
-
-
-!AR 2/21/2011!  The following 4 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12, A, 4I12, A, 4I12, A, 4I12, A)')    'indices_tree  par_rank=', par_rank, &
              ' i_p=', i_p, ' i_p_prd=', i_p_prd, ' i_p_face=', i_p_face, ' i_p_wlt=', i_p_wlt, '    CHECK !!!!!!!!!!!!!!!!!!'
@@ -2301,8 +2317,7 @@ CONTAINS
     USE db_tree
     USE parallel
     IMPLICIT NONE
-!   INTEGER   :: i, j, id, ixyz(dim), i_p_prd(0:dim), nproc                                                       !AR 2/23/2011! commented by AR
-    INTEGER   :: i, j, id, ixyz(dim),                 nproc                                                       !AR 2/23/2011! added by AR
+    INTEGER   :: i, j, id, ixyz(dim),                 nproc      
     INTEGER*8 :: i_p_prd(0:dim)                                                                                   !AR 2/23/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!! N O T E !!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/23/2011! added by AR
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/23/2011! added by AR
@@ -2341,7 +2356,6 @@ CONTAINS
        END IF
     END DO
 
-!AR 2/21/2011!  The following 3 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12, A)')    'check_active_nodes  par_rank=', par_rank, ' i_p_prd=', i_p_prd, '    CHECK !!!!!!!!!!!!!!!!!!'
 #endif
@@ -2449,12 +2463,11 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: lxyz
     REAL (pr) :: shft(dim,2), dAh, tmp_wgh
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
-!        ierr, i_p(0:dim), i_p_cube(0:dim), &                                                                     !AR 2/21/2011! commented by AR
-         ierr, &                                                                                                  !AR 2/21/2011! added by AR
+         ierr, &   
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
          ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
 
-    INTEGER*8              :: i_p(0:dim)                                                                          !AR 2/21/2011! added by AR
+    INTEGER*8              :: i_p(0:dim)    
     INTEGER                :: i_p_cube(0:dim)                                                                     !AR 2/21/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!! N O T E !!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/21/2011! added by AR
@@ -2469,16 +2482,14 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
     INTEGER, PARAMETER :: nvarI_wgh = 1               ! position to store dA inside the database
-!   INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                                       !AR 2/21/2011! commented by AR
     REAL(pr), ALLOCATABLE :: valuebuffer(:)           ! values to transfer
-!   INTEGER, POINTER :: nodebuffer_recv(:)                                                                        !AR 2/21/2011! commented by AR
     REAL(pr), POINTER :: valuebuffer_recv(:)
 
-    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                                     !AR 2/21/2011! added by AR
-    INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                                  !AR 2/21/2011! added by AR
+    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
+    INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
 
 #ifdef INTEGER8_DEBUG_AR
-     INTEGER               :: max_ipcube                                                                          !AR 2/21/2011! added by AR
+     INTEGER               :: max_ipcube                                       
 #endif
 
 #ifdef WEIGHTSDEBUG
@@ -2499,7 +2510,7 @@ CONTAINS
 #endif
     
 #ifdef INTEGER8_DEBUG_AR
-     max_ipcube = 0                                                                                               !AR 2/21/2011! added by AR
+     max_ipcube = 0                                                                                         
 #endif
 
 !!$#ifdef WEIGHTSDEBUG
@@ -2707,7 +2718,7 @@ CONTAINS
                       i_p_cube(1:dim) = (i_h-i_l)/step2 + 1
 #ifdef INTEGER8_DEBUG_AR
 !                     WRITE (*,'(A, I4, A, 4I12)')  ' weights >> par_rank >> ',par_rank,'>> i_p_cube = ',i_p_cube
-                      max_ipcube = MAX(max_ipcube, MAXVAL(i_p_cube(:)))                                           !AR 2/21/2011! added by AR
+                      max_ipcube = MAX(max_ipcube, MAXVAL(i_p_cube(:)))        
 #endif
                       DO idim =1, dim
                          i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
@@ -2929,7 +2940,6 @@ CONTAINS
 
 
 
-!AR 2/21/2011!  The following 8 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A,  I12, A)')             'weights  par_rank=', par_rank, ' max_ipcube=', max_ipcube, '    CHECK !!!!!!!!!!!!!!!!!!'
     WRITE (*,'(A, I4, A, 4I12)')                'weights  par_rank=', par_rank, ' i_p=', i_p
@@ -2956,7 +2966,7 @@ CONTAINS
 
     INTEGER :: i, ii, j, k, kk, j_df, wlt_type, face_type, id
     INTEGER, DIMENSION(dim) :: ixyz
-    INTEGER*8, DIMENSION(0:dim) :: i_p                                                             !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8, DIMENSION(0:dim) :: i_p     
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
@@ -3052,10 +3062,9 @@ CONTAINS
     USE parallel
     INTEGER, INTENT(IN) :: nwlt, n_var
     REAL(pr), INTENT(IN) :: u(1:nwlt,1:n_var)
-!   INTEGER   :: i, ixyz(dim), j, wlt_type, face_type, j_df, k, ii, i_p(0:dim), iwlt                              !AR 2/21/2011! commented by AR
-    INTEGER   :: i, ixyz(dim), j, wlt_type, face_type, j_df, k, iwlt                                              !AR 2/21/2011! added by AR
-    INTEGER*8 :: i_p(0:dim)                                                                                       !AR 2/21/2011! added by AR
-    INTEGER*8 :: ii                                                                                               !AR 2/22/2011! added by AR
+    INTEGER   :: i, ixyz(dim), j, wlt_type, face_type, j_df, k, iwlt   
+    INTEGER*8 :: i_p(0:dim)                                            
+    INTEGER*8 :: ii                                                    
     
     i_p(0) = 1
     DO i=1,dim
@@ -3103,11 +3112,9 @@ CONTAINS
     REAL (pr), DIMENSION(j_lev) :: delta_lev
     INTEGER, DIMENSION(dim) :: ixyz, ixyz1
     REAL (pr), DIMENSION(dim) :: lxyz
-!   INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube                                    !AR 2/22/2011! commented by AR
-    INTEGER :: i1(1),     j_df, wlt_type, face_type, dir_type, step, step_cube                                    !AR 2/22/2011! added by AR
-    INTEGER*8 :: ii                                                                                               !AR 2/22/2011! added by AR
-!   INTEGER, DIMENSION(0:dim)   :: i_p, i_p_cube                                                                  !AR 2/21/2011! commented by AR
-    INTEGER*8, DIMENSION(0:dim) :: i_p                                                                            !AR 2/21/2011! added by AR
+    INTEGER :: i1(1),     j_df, wlt_type, face_type, dir_type, step, step_cube    
+    INTEGER*8 :: ii                                                               
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                            
     INTEGER,   DIMENSION(0:dim) :: i_p_cube                                                                       !AR 2/21/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!! N O T E !!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/21/2011! added by AR
@@ -3199,7 +3206,6 @@ CONTAINS
     END DO
 
 
-!AR 2/21/2011!  The following 3 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, A, 4I12)')       'delta_from_mask  ', ' i_p     =', i_p
     WRITE (*,'(A, A, 4I12, A)')    'delta_from_mask  ', ' i_p_cube=', i_p_cube, '    CHECK !!!!!!!!!!!!!!!!!!'
