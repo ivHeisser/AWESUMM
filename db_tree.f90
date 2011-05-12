@@ -1021,6 +1021,25 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
+    
+
+
+
+
+
+    IF ( Adp_Eps_Spatial ) THEN  
+
+
+       IF   ( .NOT. ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+          IF (par_rank.EQ.0) PRINT *,' At the moment, Spatial Variable Thresholding can only be applied to all variables '
+          IF (par_rank.EQ.0) PRINT *,' (neither a subset of them nor different thresholding methodologies for diferent variabbles) are Supported '
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       END IF
+
+
+    IF ( do_in_adapt_grid ) THEN
+
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1035,29 +1054,22 @@ CONTAINS
                       CALL DB_get_id_by_pointer ( c_pointer, id )
                       
                       
-                      IF   ( Adp_Eps_Spatial ) THEN  
-                         IF   ( ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                        
+                      !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                      !leps_adapt_eps = leps
+                      !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
                             
-                            CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
-                            !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
-                            
-                            !leps_adapt_eps = eps_SpatialSpace(eps_i)
-                            !leps_adapt_eps = leps
-                            !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
-                            
-                            !eps_SpatialSpace(eps_i) = leps
-                            scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
-                            leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
-                            !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
-                         END IF
-                      ELSE             
-                         leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
-                      END IF
+                      !eps_SpatialSpace(eps_i) = leps
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
                       
-                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decision = .FALSE.
-                      IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
+                      
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                                        
                          
-                         IF (do_in_adapt_grid) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(idp(pos_sig),pos_old)
                             ELSE
@@ -1066,20 +1078,15 @@ CONTAINS
                             inum = inum +1
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                             j_lev = MAX(j,j_lev)
-                         ELSE
-                            id = IBSET(id,pos_msk)
-                         END IF
                          
                       ELSE
                          
-                         IF (do_in_adapt_grid ) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(0,pos_old)
                             ELSE
                                id = 0
                             END IF
                             inum1 = inum1 +1
-                         END IF
                          
                       END IF
                       
@@ -1099,6 +1106,184 @@ CONTAINS
           END DO
        END DO
     END DO
+
+
+    ELSE     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                        
+                      !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                      !leps_adapt_eps = leps
+                      !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
+                            
+                      !eps_SpatialSpace(eps_i) = leps
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
+                      
+                      
+                      IF( leps_Decision) THEN                    
+                         
+                            id = IBSET(id,pos_msk)
+                         
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+
+    ELSE       !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+    IF (do_in_adapt_grid ) THEN
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+   
+                      
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                     
+                         
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(idp(pos_sig),pos_old)
+                            ELSE
+                               id = idp(pos_sig)
+                            END IF
+                            inum = inum +1
+                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                            j_lev = MAX(j,j_lev)
+                         
+                      ELSE
+                         
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(0,pos_old)
+                            ELSE
+                               id = 0
+                            END IF
+                            inum1 = inum1 +1
+                         
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    ELSE       !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+   
+                      
+                      IF( leps_Decision) THEN        
+                         
+                            id = IBSET(id,pos_msk)
+                         
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    END IF     !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+
+
+
+
+
     
     IF (.NOT.do_in_adapt_grid) RETURN
     
