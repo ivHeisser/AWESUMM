@@ -4,7 +4,6 @@ if opfigs
 close all
 close all hidden
 end
-spm=spm1;
 
 xoffset=6;
 yshift=0;

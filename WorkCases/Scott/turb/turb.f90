@@ -1992,7 +1992,7 @@ MODULE user_case
   INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
   LOGICAL :: oddball,ReEta 
   LOGICAL :: checkdivg, mydebug, doPDF, doallPDF, statprint
-  LOGICAL :: mystart = .TRUE.
+  LOGICAL :: mystart = .FALSE.
   INTEGER :: itPDF, itspec, PDFinitit, specinitit, Nbins
   LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs, dosimpleX 
 
@@ -3884,6 +3884,71 @@ CONTAINS
    CHARACTER(LEN=64)::stat_filebase_temp
    REAL (pr), DIMENSION (4,nwlt,dim) :: du, d2u
    INTEGER, PARAMETER :: meth=1
+   REAL (pr), DIMENSION(15) :: minvals, maxvals, avevals
+
+   minvals = 0.0_pr
+   maxvals = 0.0_pr
+   avevals = 0.0_pr
+
+   DO i=1,nwlt
+      du(1,i,1) = SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1)) + (u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec) !rhoR
+   END DO
+
+   du(1,:,2) = u(:,nspc(1))/MW_in(1)/du(1,:,1) !X
+   minvals(1) =MINVAL(u(:,nden))
+   minvals(2) =MINVAL(u(:,nvel(1)))
+   minvals(3) =MINVAL(u(:,nvel(2)))
+   IF (dim==3) minvals(4) =MINVAL(u(:,nvel(3)))
+   minvals(5) =MINVAL(u(:,nvel(1))/u(:,nden))
+   minvals(6) =MINVAL(u(:,nvel(2))/u(:,nden))
+   IF (dim==3) minvals(7) =MINVAL(u(:,nvel(3))/u(:,nden))
+   minvals(8) =MINVAL(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2))
+   minvals(9) =MINVAL(u(:,neng))
+   minvals(10)=MINVAL(u(:,neng)/u(:,nden))
+   minvals(11)=MINVAL(u(:,nspc(1)))
+   minvals(12)=MINVAL(u(:,nspc(1))/u(:,nden))
+   minvals(13)=MINVAL(du(1,:,2))
+   minvals(14)=MINVAL(u(:,nprs))
+   minvals(15)=MINVAL(u(:,nprs)/du(1,:,1))
+
+   maxvals(1) =MAXVAL(u(:,nden))
+   maxvals(2) =MAXVAL(u(:,nvel(1)))
+   maxvals(3) =MAXVAL(u(:,nvel(2)))
+   IF (dim==3) maxvals(4) =MAXVAL(u(:,nvel(3)))
+   maxvals(5) =MAXVAL(u(:,nvel(1))/u(:,nden))
+   maxvals(6) =MAXVAL(u(:,nvel(2))/u(:,nden))
+   IF (dim==3) maxvals(7) =MAXVAL(u(:,nvel(3))/u(:,nden))
+   maxvals(8) =MAXVAL(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2))
+   maxvals(9) =MAXVAL(u(:,neng))
+   maxvals(10)=MAXVAL(u(:,neng)/u(:,nden))
+   maxvals(11)=MAXVAL(u(:,nspc(1)))
+   maxvals(12)=MAXVAL(u(:,nspc(1))/u(:,nden))
+   maxvals(13)=MAXVAL(du(1,:,2))
+   maxvals(14)=MAXVAL(u(:,nprs))
+   maxvals(15)=MAXVAL(u(:,nprs)/du(1,:,1))
+   
+   avevals(1) =SUM(dA*u(:,nden))
+   avevals(2) =SUM(dA*u(:,nvel(1)))
+   avevals(3) =SUM(dA*u(:,nvel(2)))
+   IF (dim==3) avevals(4) =SUM(dA*u(:,nvel(3)))
+   avevals(5) =SUM(dA*u(:,nvel(1))/u(:,nden))
+   avevals(6) =SUM(dA*u(:,nvel(2))/u(:,nden))
+   IF (dim==3) avevals(7) =SUM(dA*u(:,nvel(3))/u(:,nden))
+   avevals(8) =SUM(dA*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2))
+   avevals(9) =SUM(dA*u(:,neng))
+   avevals(10)=SUM(dA*u(:,neng)/u(:,nden))
+   avevals(11)=SUM(dA*u(:,nspc(1)))
+   avevals(12)=SUM(dA*u(:,nspc(1))/u(:,nden))
+   avevals(13)=SUM(dA*du(1,:,2))
+   avevals(14)=SUM(dA*u(:,nprs))
+   avevals(15)=SUM(dA*u(:,nprs)/du(1,:,1))
+   
+   DO i=1,15
+      CALL parallel_global_sum(REALMAXVAL=maxvals(i))
+      CALL parallel_global_sum(REALMINVAL=minvals(i))
+      CALL parallel_global_sum(REAL      =avevals(i))
+      avevals(i)=avevals(i)/sumdA_global
+   END DO
 
    mynwlt_global = nwlt
    fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
@@ -4012,6 +4077,10 @@ CONTAINS
                     Cf0,t_eta,t_eddy_turnover
       WRITE(*,'("*         Ma=",E12.5,"             CFL=",E12.5,"        dt=",E12.5,5x," *")') &
                     MAreport,CFLreport,dt
+      DO i=1,15
+         WRITE(*,'("*     varmax=",E12.5,"          varmin=",E12.5,"    varave=",E12.5,5x," *")') &
+                       maxvals(i),minvals(i),avevals(i)
+      END DO
       WRITE(*,'("************************************************************************************")')
       WRITE(*,'(" ")')
    END IF
@@ -4019,10 +4088,16 @@ CONTAINS
    IF (par_rank==0) THEN
       WRITE (procnum,'(I8)') par_rank          
       OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
-      WRITE(UNIT=55,ADVANCE='YES', FMT='( 2(e16.8 , '' ''),i12, '' '', 36(e16.8 , '' '')  )' )  &
+      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 36(e16.8 , '' '')  )' )  &
                t,eps,mynwlt_global, nwltper,nwltcomp,nwltpermx,nwltcompmx,timer_val(2),scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)), & 
                Re,Ret,Rei,Rek,lambda,ldiss,eta,MAXeta,MINeta,delxyz,delxyz/eta,uprime,u_eta,resolved_diss_av, KE_av,nuave, Smodavg,Sbar,bDave,Ymodavg,dissY,      &
                Cf0,t_eta,t_eddy_turnover,MAreport,CFLreport,dt
+      DO i=1,14
+         WRITE(UNIT=55,ADVANCE='NO', FMT='( 3(e16.8 , '' '') )' )  &
+                  maxvals(i),minvals(i),avevals(i)
+      END DO
+      WRITE(UNIT=55,ADVANCE='YES', FMT='( 3(e16.8 , '' '') )' )  &
+               maxvals(15),minvals(15),avevals(15)
       CLOSE(55)
    END IF
 
