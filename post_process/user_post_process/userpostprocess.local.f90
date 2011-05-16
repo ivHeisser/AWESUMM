@@ -4,7 +4,7 @@
 #define userpostprocess_parallel_misbalance
 
 ! DEBUG: local output inside   PROGRAM wlt3d_user_post_process
-#define userpostprocess_DEBUG
+!!#define userpostprocess_DEBUG
 
 
 
@@ -15,15 +15,12 @@ PROGRAM wlt3d_user_post_process
   USE sizes
   USE wlt_trns_mod              ! init_DB(), c_wlt_trns_mask()
   USE field                     ! u
-!3/4/2011  USE turbulence_statistics
   USE io_3D                     ! read_solution_dim()
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
-!3/4/2011  USE ft_aux
   USE util_mod                  ! set_weights()
   USE wlt_trns_vars             ! indx_DB
   USE wlt_trns_util_mod         ! imp6
   USE input_file_reader
-!3/4/2011  USE spectrum_parameters
   USE parallel                  ! MPI related subroutines
   USE util_vars                 ! dA
 
@@ -94,25 +91,6 @@ PROGRAM wlt3d_user_post_process
   REAL (pr) :: Psgs_diss_goal__AdpEpsSp, Goal_Ratio, Forcing_Factor__AdpEpsSp, tmp1, my_nu
   
   REAL (pr), ALLOCATABLE   :: Array_Temp(:)  
-  
-
-  
-    my_nu = 0.09_pr
-    
-    Forcing_Factor__AdpEpsSp = 400.0_pr
-    Psgs_diss_goal__AdpEpsSp = 0.3_pr
-    Goal_Ratio = Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp)
-
-
-    !IF( do_Adp_Eps_Spatial ) THEN      
-       Forcing_Norm_Denom__av  = 0.0_pr
-       Number__av              = 0
-    !ENDIF
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN      
-       Forcing_Norm_Denom__av_Evol  = 0.0_pr
-       Number__av_Evol              = 0
-    !ENDIF
-
 #endif   
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -189,19 +167,34 @@ PROGRAM wlt3d_user_post_process
         WRITE(22,'("% time          dt             <DISS_res>     <DISS_SGS>     fracSGS_DISS   <DISS_SGS/(DISS_res+DISS_SGS)         (Min,Max,Mean)( SGSD/(SGSD+RD)               (Min,Max,Mean) Forcing_TimeScale             (Min,Max,Mean)Forcing_NormDenom_Min          Forcing_Norm_Denom__av     EpsSpatial_Forcing_TimeScale")')
         CLOSE(22)
      ENDIF
+
+    my_nu = 0.09_pr
+    
+    Forcing_Factor__AdpEpsSp = 400.0_pr
+    Psgs_diss_goal__AdpEpsSp = 0.3_pr
+    Goal_Ratio = Psgs_diss_goal__AdpEpsSp/(1-Psgs_diss_goal__AdpEpsSp)
+
+
+    !IF( do_Adp_Eps_Spatial ) THEN      
+       Forcing_Norm_Denom__av  = 0.0_pr
+       Number__av              = 0
+    !ENDIF
+    !IF( do_Adp_Eps_Spatial_Evol ) THEN      
+       Forcing_Norm_Denom__av_Evol  = 0.0_pr
+       Number__av_Evol              = 0
+    !ENDIF
+     
 #endif
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
 
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! CUSTOM  POST  PROCESS  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!      MisBalance Calculations      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #ifdef userpostprocess_parallel_misbalance
 
+     IF(       ALLOCATED(MyRank_nwlt) )        DEALLOCATE (MyRank_nwlt)
      IF( .not. ALLOCATED(MyRank_nwlt) )        ALLOCATE   (MyRank_nwlt(0:par_size-1), STAT=Allocate_Status)
-     IF(       ALLOCATED(MyRank_nwlt) ) THEN
-                                               DEALLOCATE (MyRank_nwlt)
-                                               ALLOCATE   (MyRank_nwlt(0:par_size-1), STAT=Allocate_Status)
-     ENDIF
 
      IF (par_rank.EQ.0) THEN
         outputfile = 'results/'//TRIM(file_gen)//'.'
@@ -209,6 +202,7 @@ PROGRAM wlt3d_user_post_process
         WRITE(22,'("% station_num     time       par_size      Total_Nwlt                     rank_nwlt")')
         CLOSE(22)
      ENDIF
+
 #endif
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -234,8 +228,7 @@ PROGRAM wlt3d_user_post_process
 
 
 !AR 3/4/2011!  The following 17 lines are added by AR     ( Copied from  PROGRAM res2vis  [/post_process/visualization/code1.f90]  )
-     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
-          PRINT *, 'Process station_num ',station_num
+     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
      
      
      !IF ( SINGLE_FILE ) THEN
@@ -252,11 +245,8 @@ PROGRAM wlt3d_user_post_process
      WRITE(file_num_str,FILE_NUM_FMT) station_num
      IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
 
-     PRINT *, ' rank/station/file_num_str=', par_rank, station_num, file_num_str
-     PRINT *, ' rank/station/file_gen    =', par_rank, station_num, file_gen
-
 #ifdef userpostprocess_DEBUG
-     WRITE (*,'(A, I6, A, A)')          ' par_rank=', par_rank, ' IC_filename = ', IC_filename
+     WRITE (*,'(A, 2I6, A, A, A, A, A)')   ' station/rank/file_num_str/file_gen/IC_filename = ', station_num, par_rank, '     ', file_num_str, '     ', TRIM(file_gen), '     ', TRIM(IC_filename)
 #endif     
      
      verb_read = 0
@@ -380,9 +370,11 @@ PROGRAM wlt3d_user_post_process
      !-----------------------------------------------------------!
 
      
+#ifdef userpostprocess_DEBUG
      PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+#endif     
 
 
      ! initialize fft's and internal i_p array
@@ -421,15 +413,15 @@ PROGRAM wlt3d_user_post_process
 
      CALL pre_init_DB
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+                  j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
      
-  CALL set_weights()
+     CALL set_weights()
 
      ! this is conditioned by non-updated init_DB subroutine for db_lines,
      ! as soon as it is updated, inverse transform to be removed for all the databases
-     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
-          CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+     !IF (TYPE_DB.EQ.DB_TYPE_LINES) &
+     !     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+     !     nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
      !-------------------------------------------------------------------------------------------------
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------
@@ -449,11 +441,8 @@ PROGRAM wlt3d_user_post_process
 #ifdef userpostprocess_AdpEpsSpatialEvolution
 
 
+     IF(       ALLOCATED(Array_Temp) )         DEALLOCATE (Array_Temp)
      IF( .not. ALLOCATED(Array_Temp) )         ALLOCATE   (Array_Temp(1:nwlt), STAT=Allocate_Status)
-     IF(       ALLOCATED(Array_Temp) ) THEN
-                                               DEALLOCATE (Array_Temp)
-                                               ALLOCATE   (Array_Temp(1:nwlt), STAT=Allocate_Status)
-     ENDIF
 
 
 
@@ -547,7 +536,9 @@ PROGRAM wlt3d_user_post_process
      !CALL MPI_ALLTOALL( nwlt, 1, MPI_INTEGER, MyRank_nwlt(par_rank), 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
      CALL parallel_gather_rank(MyRank_nwlt(:))
      
+#ifdef userpostprocess_DEBUG
      WRITE (*,'(A, I6, A, 10I6)')  ' par_rank=', par_rank, ' MyRank_nwlt(:) = ', MyRank_nwlt(:)
+#endif
      
      
      !DO i = 1, par_size-1  
@@ -577,9 +568,9 @@ PROGRAM wlt3d_user_post_process
 !!!!!          enrg_total, diss_total, e1d_total, e1d_num )
 
      ! allocated in MAIN
-     DEALLOCATE (n_var_adapt)
-     DEALLOCATE (n_var_interpolate)
-     DEALLOCATE (n_var_index)
+     IF (ALLOCATED (n_var_adapt))        DEALLOCATE (n_var_adapt)
+     IF (ALLOCATED (n_var_interpolate))  DEALLOCATE (n_var_interpolate)
+     IF (ALLOCATED (n_var_index))        DEALLOCATE (n_var_index)
      ! allocated in READ_SOLUTION()
      IF (ALLOCATED (u_variable_names) )  DEALLOCATE (u_variable_names)
      IF (ALLOCATED (xx))                 DEALLOCATE (xx)

@@ -1398,10 +1398,10 @@ CONTAINS
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I10)')           'parallel_set_files_to_read  par_rank=', par_rank, ' number_of_trees=', number_of_trees 
-!#endif    
+#endif    
     
     IC_number_of_trees = SIZE( IC_par_proc_tree )
     ! find IC_j_tree_root level
@@ -1421,14 +1421,14 @@ CONTAINS
        IC_i_pt(i) = IC_i_pt(i-1)*( IC_mxyz(i)*2**(IC_j_tree_root-1) + 1 - IC_prd(i) )
     END DO
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
           WRITE (*,'(A, I6, A, 4I12, A, 4I12)')     'parallel_set_files_to_read  par_rank=', par_rank, ' i_pt=', i_pt, ' IC_i_pt=', IC_i_pt
        IF (dim.EQ.2) &
           WRITE (*,'(A, I6, A, 3I12, A, 3I12)')     'parallel_set_files_to_read  par_rank=', par_rank, ' i_pt=', i_pt, ' IC_i_pt=', IC_i_pt
     ENDIF
-!#endif
+#endif
 
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
@@ -1556,10 +1556,10 @@ CONTAINS
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I12, A, I12)') 'parallel_domain_decompose  par_rank=', par_rank, ' number_of_trees=', number_of_trees, ' number_of_fat_trees=', number_of_fat_trees 
-!#endif    
+#endif    
 
 
     
