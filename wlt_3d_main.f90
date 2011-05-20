@@ -1208,7 +1208,7 @@ PROGRAM wavelet_transform
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
-        IF (wlog) WRITE (6,*) "Saving data ..."
+        !IF (wlog) WRITE (6,*) "Saving data ..."
         twrite = twrite + dtwrite
         iwrite = iwrite + 1
      END IF

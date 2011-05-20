@@ -1742,7 +1742,7 @@ CONTAINS
           IF (num_per_proc(i).EQ.0) THEN
 !!!!         PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank   ! Commented on !05.08.2011!
 !$!          PRINT *,'this processor has been assigned zero trees - not supported yet:', i          
-             IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees - not supported yet:', i          
+             IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -2824,14 +2824,14 @@ CONTAINS
        i_p(i) = i_p(i-1)*mxyz_grid(i)
     END DO
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
           WRITE (*,'(A, I6, A, 4I12, A, 4I12, A, 3I12)')   'parallel_domain_decompose_zoltan  par_rank=', par_rank, ' i_p=', i_p
        IF (dim.EQ.2) &
           WRITE (*,'(A, I6, A, 3I12, A, 3I12, A, 2I12)')   'parallel_domain_decompose_zoltan  par_rank=', par_rank, ' i_p=', i_p
     ENDIF
-!#endif  
+#endif  
     
     
     ii = 1
