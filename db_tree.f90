@@ -873,6 +873,11 @@ CONTAINS
     jminl = 1;
     IF (PRESENT(JMIN)) jminl = JMIN
     
+
+
+    IF (.NOT.PRESENT(ZERO)) THEN
+
+
     DO j = jminl, j_in
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -885,12 +890,10 @@ CONTAINS
                    c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
 #endif
                    
-                   IF (.NOT.PRESENT(ZERO)) THEN
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       tmp_u = u(iloc,1:ihigh-ilow+1)
 !!$                      CALL DB_get_coordinates_by_pointer (c_pointer, ixyz, j_mx)
 !!$                      PRINT *, 'iloc', iloc, tmp_u, ixyz(1:dim)
-                   END IF
                    
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
                 END DO
@@ -898,6 +901,34 @@ CONTAINS
           END DO
        END DO
     END DO
+
+
+    ELSE           !IF (.NOT.PRESENT(ZERO)) THEN
+
+
+    DO j = jminl, j_in
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   
+#ifdef TREE_NODE_POINTER_STYLE_C
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#elif defined TREE_NODE_POINTER_STYLE_F
+                   c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#endif
+                   
+                   
+                   CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    END IF         !IF (.NOT.PRESENT(ZERO)) THEN
+
 
 
 
@@ -1021,6 +1052,25 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
+    
+
+
+
+
+
+    IF ( Adp_Eps_Spatial ) THEN  
+
+
+       IF   ( .NOT. ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+          IF (par_rank.EQ.0) PRINT *,' At the moment, Spatial Variable Thresholding can only be applied to all variables '
+          IF (par_rank.EQ.0) PRINT *,' (neither a subset of them nor different thresholding methodologies for different variables) are Supported '
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       END IF
+
+
+    IF ( do_in_adapt_grid ) THEN
+
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1028,36 +1078,24 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
                 IF(ii > 0) THEN
                    
-
                    DO WHILE (is_ok(c_pointer))
                       
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                       CALL DB_get_id_by_pointer ( c_pointer, id )
                       
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                      !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                      !leps_adapt_eps = leps
+                      !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
+                      !eps_SpatialSpace(eps_i) = leps
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
                       
-                      IF   ( Adp_Eps_Spatial ) THEN  
-                         IF   ( ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
-                            
-                            CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
-                            !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
-                            
-                            !leps_adapt_eps = eps_SpatialSpace(eps_i)
-                            !leps_adapt_eps = leps
-                            !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
-                            
-                            !eps_SpatialSpace(eps_i) = leps
-                            scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
-                            leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
-                            !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
-                         END IF
-                      ELSE             
-                         leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
-                      END IF
-                      
-                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decision = .FALSE.
-                      IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                                        
                          
-                         IF (do_in_adapt_grid) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(idp(pos_sig),pos_old)
                             ELSE
@@ -1066,20 +1104,15 @@ CONTAINS
                             inum = inum +1
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                             j_lev = MAX(j,j_lev)
-                         ELSE
-                            id = IBSET(id,pos_msk)
-                         END IF
                          
                       ELSE
                          
-                         IF (do_in_adapt_grid ) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(0,pos_old)
                             ELSE
                                id = 0
                             END IF
                             inum1 = inum1 +1
-                         END IF
                          
                       END IF
                       
@@ -1099,6 +1132,159 @@ CONTAINS
           END DO
        END DO
     END DO
+
+
+    ELSE     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      
+                      IF( leps_Decision) THEN                    
+                            id = IBSET(id,pos_msk)
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+
+    ELSE       !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+    IF (do_in_adapt_grid ) THEN
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                     
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(idp(pos_sig),pos_old)
+                            ELSE
+                               id = idp(pos_sig)
+                            END IF
+                            inum = inum +1
+                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                            j_lev = MAX(j,j_lev)
+                      ELSE
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(0,pos_old)
+                            ELSE
+                               id = 0
+                            END IF
+                            inum1 = inum1 +1
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    ELSE       !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      
+                      IF( leps_Decision) THEN        
+                            id = IBSET(id,pos_msk)
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    END IF     !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+
+
+
+
+
     
     IF (.NOT.do_in_adapt_grid) RETURN
     
@@ -1262,6 +1448,8 @@ CONTAINS
           END DO
        END DO
     END DO
+
+!05.13.2011!  Not sure how to take  "IF(adj_type(jadj) == 0) THEN...  ELSE IF(adj_type(jadj) == 1) THEN..."   out of loop
 
     IF (.NOT.do_in_adapt_grid) RETURN
 
@@ -2928,6 +3116,11 @@ CONTAINS
           j_df_l = jj
           j_df_h = j_lev
        END IF
+
+
+       IF(order < 3) THEN
+
+
        DO j = 1, jj
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -2942,12 +3135,34 @@ CONTAINS
 
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      IF(order < 3) THEN
                          DO idim = 1,dim
                             du(iloc,idim) = wgh_df_DB(0,ixyz_DB(idim),jj,meth,order,idim)
                             !PRINT *,' du()=',du(iloc,idim),ixyz_DB(idim),jj,meth,order,idim
                           END DO
-                      ELSE IF(order == 3) THEN
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+
+
+       ELSE IF(order == 3) THEN        ! IF(order < 3) THEN
+
+
+       DO j = 1, jj
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j_df_l, j_df_h
+                   DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#endif
+
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO idim = 1,dim
                             i_l(idim)  = MAX(lh_diff(meth, first_order, low_limit,  jj, ixyz_DB(idim), idim), &
                                              -lh_diff(meth1, first_order, high_limit, jj, ixyz_DB(idim), idim) )
@@ -2959,12 +3174,16 @@ CONTAINS
                                                                wgh_df_DB(-ipm,ixyz_DB(idim),jj,meth1,first_order,idim)
                             END DO
                          END DO
-                      END IF
                    END DO
                 END DO
              END DO
           END DO
        END DO
+
+
+       END IF      ! IF(order < 3) THEN
+
+
     END DO
 
 !!$    PRINT *,'out=',du
@@ -3559,6 +3778,7 @@ CONTAINS
                       DO WHILE (is_ok(c_pointer))
                          
                          ! transfer real function values mode
+!05.13.2011!  Not sure how to take  "DO kk=1,var_size  IF (var(kk)) THEN..."   out of loop
                          DO kk=1,var_size
                             IF (var(kk)) THEN
                                !PRINT *, 'writen obtained value', num, valuebuffer_to_recv(num)
@@ -3866,8 +4086,15 @@ CONTAINS
 #endif
 
 
+
+
+
+
     ! write the obtained values
     num = 0
+    IF (mode.EQ.0) THEN
+
+
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
           DO j = 1, maxlev
@@ -3877,10 +4104,10 @@ CONTAINS
                    IF(ii > 0) THEN
                       DO WHILE (is_ok(c_pointer))
                          
-                         IF (mode.EQ.0) THEN
                             ! transfer real function values mode
-                            DO kk=1,var_size
-                               IF (var(kk)) THEN
+!05.13.2011!  Not sure how to take  "DO kk=1,var_size  IF (var(kk)) THEN..."   out of loop
+                             DO kk=1,var_size
+                                IF (var(kk)) THEN
                                   num = num + 1
                                   CALL DB_set_function_by_pointer( c_pointer, kk, kk, valuebuffer(num) )
                                END IF
@@ -3891,7 +4118,28 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                             CALL DB_get_next_type_level_node (c_pointer)
 #endif                    
-                         ELSE IF (mode.EQ.1) THEN
+                         
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+
+
+    ELSE IF (mode.EQ.1) THEN      ! IF (mode.EQ.0) THEN
+
+
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, maxlev
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         
                             ! transfer IDs mode (ID_of_nonpresent_node corresponds to an absent node)
                             ! these nodes were marked as old in add_ghost_DB_paralle_antea(),
                             ! so we set they real IDs now
@@ -3917,7 +4165,6 @@ CONTAINS
                             END IF
 !!$                            CALL DB_get_coordinates_by_pointer ( c_pointer2, ixyz )
 !!$                            IF (par_rank.EQ.0) PRINT *,'@@@',ivaluebuffer(num),'ixyz=',ixyz
-                         END IF
                          
                       END DO
                    END IF
@@ -3926,6 +4173,14 @@ CONTAINS
           END DO
        END IF
     END DO
+
+    END IF   ! ELSE IF (mode.EQ.1) THEN
+
+
+
+
+
+
 !!$    IF (par_rank.EQ.0) WRITE (*,*) 'proc',par_rank,'make_list_and_request: wrote values:',num
 
 

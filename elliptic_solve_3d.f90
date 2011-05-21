@@ -117,8 +117,35 @@ CONTAINS
     tolh = tol * scl_local
     
     !---------- Standard multigrid strategy ------------------------
-    jmin = 1
+#ifdef MULTIPROC                                   !05.18.2011!O+AR!
+    jmin = j_tree_root
+    IF ( j_tree_root .GT. j_lev ) THEN
+       IF (par_rank.EQ.0)  THEN
+          WRITE (*,'(A)')                ' ERROR: In Linsolve() [elliptic_solve_3d.f90]:  j_tree_root  must be <  j_lev '
+          WRITE (*,'(A, A, I3, A, I3)')  ' j_tree_root is high, set it at the most equal to j_lev', '     j_tree_root=',j_tree_root, '   j_lev=',j_lev
+          PRINT *,                       ' Exiting ...'
+       END IF
+       CALL parallel_finalize; STOP                   
+    END IF
+#else
+    jmin = 1  
+#endif
     jmax = j_lev
+
+    
+    IF ( ANY( Nwlt_lev(jmin:jmax,1) .LE. 0 ))   THEN
+       DO j = jmin, jmax
+         IF ( Nwlt_lev(j,1) .LE. 0 ) WRITE (*,'(A, I6, A, I3, A, I9)')  'rank=',par_rank, '   Nwlt_lev(j=',j,',1)=',Nwlt_lev(j,1)
+       END DO
+       IF (par_rank.EQ.0)  THEN
+          WRITE (*,'(A)')                ' ERROR: In Linsolve() [elliptic_solve_3d.f90]:  nlocal=Nwlt_lev(j,1)=0  must be >  0 '
+          WRITE (*,'(A)')                ' j_tree_root is high, reduce it (not less than j_min)'
+          PRINT *,                       ' Exiting ...'
+       END IF
+       CALL parallel_finalize; STOP                   
+    END IF
+    
+
     
     IF(diagnostics_elliptic) THEN
        PRINT *,'Initial iterative solver'
@@ -586,7 +613,7 @@ CONTAINS
 
        k = k+1
        IF( repeart_corrections > 4) THEN
-          WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
+          IF(par_rank.EQ.0) WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
        END IF
 
@@ -704,8 +731,35 @@ CONTAINS
     tolh = tol * scl_local
     
     !---------- Standard multigrid strategy ------------------------
-    jmin = 1
+#ifdef MULTIPROC                                   !05.18.2011!O+AR!
+    jmin = j_tree_root
+    IF ( j_tree_root .GT. j_lev ) THEN
+       IF (par_rank.EQ.0)  THEN
+          WRITE (*,'(A)')                ' ERROR: In WLinsolve() [elliptic_solve_3d.f90]:  j_tree_root  must be <  j_lev '
+          WRITE (*,'(A, A, I3, A, I3)')  ' j_tree_root is high, set it at the most equal to j_lev', '     j_tree_root=',j_tree_root, '   j_lev=',j_lev
+          PRINT *,                       ' Exiting ...'
+       END IF
+       CALL parallel_finalize; STOP                   
+    END IF
+#else
+    jmin = 1  
+#endif
     jmax = j_lev
+
+    
+    IF ( ANY( Nwlt_lev(jmin:jmax,1) .LE. 0 ))   THEN
+       DO j = jmin, jmax
+         IF ( Nwlt_lev(j,1) .LE. 0 ) WRITE (*,'(A, I6, A, I3, A, I9)')  'rank=',par_rank, '   Nwlt_lev(j=',j,',1)=',Nwlt_lev(j,1)
+       END DO
+       IF (par_rank.EQ.0)  THEN
+          WRITE (*,'(A)')                ' ERROR: In WLinsolve() [elliptic_solve_3d.f90]:  nlocal=Nwlt_lev(j,1)=0  must be >  0 '
+          WRITE (*,'(A)')                ' j_tree_root is high, reduce it (not less than j_min)'
+          PRINT *,                       ' Exiting ...'
+       END IF
+       CALL parallel_finalize; STOP                   
+    END IF
+    
+
     
     IF(diagnostics_elliptic) THEN
        PRINT *,'Initial iterative solver'
@@ -1165,7 +1219,7 @@ CONTAINS
 #endif                                                                                                                      
        k = k+1
        IF( repeart_corrections > 4) THEN
-          WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
+          IF(par_rank.EQ.0) WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
        END IF
 
@@ -1243,7 +1297,7 @@ CONTAINS
     IF (MINVAL(prd) == 1) THEN  ! all directions periodic 
        i_clip = 1
     ELSE ! atleast one direction is non-periodic
-       i_clip = Nwlt_lev(jlev,0) + 1! + mxyz(2)/2
+       i_clip = 1   !05.17.2011!Oleg!  Nwlt_lev(jlev,0) + 1! + mxyz(2)/2
     END IF
 
 
@@ -1564,8 +1618,8 @@ CONTAINS
     iclip = i_clip(jlev)
 
 #ifdef DEBUG_GMRES
-    PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
-    PRINT *,'nlocal=',nlocal,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
+    WRITE (*,'(A, I6, A, F, A, F)')                  'rank=',par_rank, '   gmres 0: MIN/MAX(psi)=',MINVAL(psi),'   ',MAXVAL(psi)
+    WRITE (*,'(A, I6, A, I9, A, I3, A, I3, A, I3)')  'rank=',par_rank, '   nlocal=',nlocal, '   ne_local=',ne_local, '   iclip=',iclip, '   clip=',clip
 #endif
 
     DO ie=1, ne_local

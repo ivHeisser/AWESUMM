@@ -1398,10 +1398,10 @@ CONTAINS
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I10)')           'parallel_set_files_to_read  par_rank=', par_rank, ' number_of_trees=', number_of_trees 
-!#endif    
+#endif    
     
     IC_number_of_trees = SIZE( IC_par_proc_tree )
     ! find IC_j_tree_root level
@@ -1421,14 +1421,14 @@ CONTAINS
        IC_i_pt(i) = IC_i_pt(i-1)*( IC_mxyz(i)*2**(IC_j_tree_root-1) + 1 - IC_prd(i) )
     END DO
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
           WRITE (*,'(A, I6, A, 4I12, A, 4I12)')     'parallel_set_files_to_read  par_rank=', par_rank, ' i_pt=', i_pt, ' IC_i_pt=', IC_i_pt
        IF (dim.EQ.2) &
           WRITE (*,'(A, I6, A, 3I12, A, 3I12)')     'parallel_set_files_to_read  par_rank=', par_rank, ' i_pt=', i_pt, ' IC_i_pt=', IC_i_pt
     ENDIF
-!#endif
+#endif
 
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
@@ -1504,6 +1504,26 @@ CONTAINS
          PARTITION = 0,   &
          REPARTITION = 1, &
          REFINE = 2
+
+
+  !============================= Handling Empty Processor (Avoiding zero trees error)
+  TYPE Map_Empty_Proc                                                                    ! TYPE structure for Map_Empty_Proc 
+     INTEGER,              DIMENSION(1:max_dim) :: nxyz_min
+     INTEGER,              DIMENSION(1:max_dim) :: nxyz_max
+    !INTEGER, ALLOCATABLE, DIMENSION(:, 1:dim)   :: nxyz_Tree
+     INTEGER                                     :: maptoProc
+     INTEGER                                     :: LargestSpan                              
+  END TYPE Map_Empty_Proc
+ 
+  TYPE (Map_Empty_Proc), ALLOCATABLE, DIMENSION(:) :: map_Proc
+  INTEGER,               ALLOCATABLE, DIMENSION(:) :: Tree_to_be_mapped
+  INTEGER,               ALLOCATABLE, DIMENSION(:) :: Index__sorted_num_per_proc
+  
+  INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, counter, k, kk                                            
+  !=================================================================================
+
+
+
     
     do_verb = 1
     IF (PRESENT(VERBLEVEL)) do_verb = VERBLEVEL
@@ -1536,10 +1556,10 @@ CONTAINS
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I12, A, I12)') 'parallel_domain_decompose  par_rank=', par_rank, ' number_of_trees=', number_of_trees, ' number_of_fat_trees=', number_of_fat_trees 
-!#endif    
+#endif    
 
 
     
@@ -1685,6 +1705,7 @@ CONTAINS
     ! print decomposition statistics (if do_verb)
     CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
+
     
     ! test if decomposition is OK
     OK_marker = .FALSE.                                    ! == no errors
@@ -1702,7 +1723,15 @@ CONTAINS
        wum_per_proc(par_proc_tree(i)) = wum_per_proc(par_proc_tree(i)) + Nwlt_per_Tree(i)
     END DO
     
-    
+    ! terminate if decomposition is not OK
+    CALL parallel_global_sum (LOGICALOR=OK_marker)
+    IF (OK_marker) THEN
+       CALL parallel_finalize
+       STOP 1
+    END IF
+
+
+
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
        IF (do_verb.GT.0) WRITE (*,'("#")')
@@ -1711,7 +1740,9 @@ CONTAINS
        wave = 0; wmin = wum_per_proc(0); wmax = 0
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
-             PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank
+!!!!         PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank   ! Commented on !05.08.2011!
+!$!          PRINT *,'this processor has been assigned zero trees - not supported yet:', i          
+             IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -1723,12 +1754,240 @@ CONTAINS
        END DO
     END IF
     
-    ! terminate if decomposition is not OK
+
+
+
+
+
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  [.....Testing.....]  
+!!$#define ZeroTreeProc_DEBUG
+  
     CALL parallel_global_sum (LOGICALOR=OK_marker)
     IF (OK_marker) THEN
-       CALL parallel_finalize
-       STOP 1
+    IF ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) THEN 
+    IF (ANY(prd(1:dim) .EQ. 1)) THEN
+
+
+#ifdef ZeroTreeProc_DEBUG
+       IF (par_rank.EQ.0) THEN
+         !WRITE (*,'(A,I4,A,I)')  'par_rank=', par_rank, '   num_per_proc(:) = ', num_per_proc(:)               
+          PRINT *, 'par_rank=', par_rank, '   num_per_proc(:) = ', num_per_proc(:)                             
+          PRINT *, 'par_rank=', par_rank, '   wum_per_proc(:) = ', wum_per_proc(:)                             
+       END IF
+#endif  
+
+
+
+       i_pt(0) = 1                                                             ! 1D tree coordinate transform
+       DO i=1,dim
+          i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+          t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
+       END DO
+
+
+    
+       IF (ALLOCATED(map_Proc))                   DEALLOCATE (map_Proc)
+       IF (ALLOCATED(Index__sorted_num_per_proc)) DEALLOCATE (Index__sorted_num_per_proc)
+       ALLOCATE (map_Proc(0:par_size-1))
+       ALLOCATE (Index__sorted_num_per_proc(0:par_size-1))
+
+
+
+       ! Finding   map_Proc%nxyz[Min - Max]  Bounding-Box   for each Processor :: Min & Max in each direction of nxyz of all trees on each proc.
+       DO k=1,dim
+          map_Proc(0:par_size-1)%nxyz_min(k) = t_max_coord(k)
+          map_Proc(0:par_size-1)%nxyz_max(k) = 0
+       END DO
+       DO i=1,number_of_trees
+          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+       
+          !IF ( ANY(t_coord(1:dim)) >= map_Proc(par_proc_tree(i))%nxyz_max(1:dim) )   map_Proc(par_proc_tree(i))%nxyz_max(1:dim) = t_coord(1:dim)
+          !IF ( ANY(t_coord(1:dim)) <= map_Proc(par_proc_tree(i))%nxyz_min(1:dim) )   map_Proc(par_proc_tree(i))%nxyz_min(1:dim) = t_coord(1:dim)
+          DO k=1,dim
+             IF ( t_coord(k) >= map_Proc(par_proc_tree(i))%nxyz_max(k) )   map_Proc(par_proc_tree(i))%nxyz_max(k) = t_coord(k)
+             IF ( t_coord(k) <= map_Proc(par_proc_tree(i))%nxyz_min(k) )   map_Proc(par_proc_tree(i))%nxyz_min(k) = t_coord(k)
+          ENDDO
+       END DO
+
+
+
+       ! Finding   LargestSpan   of  map_Proc%nxyz[Min - Max]  Bounding-Box   for each Processor
+       DO i=0,par_size-1
+          !map_Proc(i)%LargestSpan = MINVAL(MAXLOC( map_Proc(i)%nxyz_max(1:dim) ))                  
+          map_Proc(i)%LargestSpan = MINVAL(MAXLOC( map_Proc(i)%nxyz_max(1:dim) - map_Proc(i)%nxyz_min(1:dim) ))                  
+#ifdef ZeroTreeProc_DEBUG
+          IF (par_rank.EQ.0) THEN
+             IF     (dim.EQ.3) THEN 
+                WRITE (*,'(A,I5,A,3I4,A,3I4,A,I4)') 'i   map_Proc(i)%nxyz_min(1:dim)   map_Proc(i)%nxyz_max(1:dim)   map_Proc(i)%LargestSpan = ', i, ' [', map_Proc(i)%nxyz_min(1:dim), '][', map_Proc(i)%nxyz_max(1:dim), ']  ', map_Proc(i)%LargestSpan      
+             ELSEIF (dim.EQ.2) THEN 
+                WRITE (*,'(A,I5,A,2I4,A,2I4,A,I4)') 'i   map_Proc(i)%nxyz_min(1:dim)   map_Proc(i)%nxyz_max(1:dim)   map_Proc(i)%LargestSpan = ', i, ' [', map_Proc(i)%nxyz_min(1:dim), '][', map_Proc(i)%nxyz_max(1:dim), ']  ', map_Proc(i)%LargestSpan      
+             END IF
+          END IF
+#endif  
+       END DO
+    
+    
+    
+       ! Finding   Index   of   Descending Sort of num_per_proc
+       i = 0
+       counter = 0
+       Prev_Max = MAXVAL(num_per_proc) + 100                                                       ! 100 is an arbitrary number just to set Prev_Max > MAXVAL(num_per_proc)
+       DO WHILE ( i .LE. par_size-1 )
+          Next_Max = MAXVAL(num_per_proc, mask = num_per_proc .LT. Prev_Max)
+          counter = COUNT(num_per_proc .EQ. Next_Max)
+       
+#ifdef ZeroTreeProc_DEBUG
+          IF (par_rank.EQ.0) WRITE (*,'(A,3I5,I9)') 'i  counter  i+counter-1  Next_Max = ', i, counter, i+counter-1, Next_Max      
+#endif  
+         !Index__sorted_num_per_proc(i:i+counter-1) = MAXLOC(num_per_proc, mask = num_per_proc .EQ. Next_Max) - 1                   ! This is wrong B/C MAXLOC returns only one value
+          k = i  ! i:i+counter-1
+          ii = 0 ! 0:par_size-1
+          DO WHILE ( k .LE. i+counter-1 )
+             IF ( num_per_proc(ii) .EQ. Next_Max) THEN
+                Index__sorted_num_per_proc(k) = ii
+                k = k +1
+             END IF
+             ii = ii + 1
+          END DO
+          
+          Prev_Max = Next_Max
+          i = i + counter
+       END DO
+#ifdef ZeroTreeProc_DEBUG
+       IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   Index__sorted_num_per_proc(:) = ', Index__sorted_num_per_proc(:)   ! Just for debugging
+#endif  
+    
+    
+
+       ! Mapping
+       IF (ALLOCATED(Tree_to_be_mapped))          DEALLOCATE (Tree_to_be_mapped)
+       ALLOCATE (Tree_to_be_mapped(1:MAXVAL(num_per_proc)))                                            ! OR (1:num_per_proc(Index__sorted_num_per_proc(0))))
+       !start_empty_proc = MINVAL(MINLOC(num_per_proc(Index__sorted_num_per_proc(0):Index__sorted_num_per_proc(par_size-1)))) - 1 
+       !IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc   ! Just for debugging
+       start_empty_proc = par_size - COUNT(num_per_proc .EQ. 0)
+       IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc    ! Just for debugging
+    
+       ! Finding   map_Proc%maptoProc   for  each Processor
+       map_Proc(0:par_size-1)%maptoProc = -1
+       IF ( (par_size - start_empty_proc + 1) .GT. start_empty_proc  ) THEN
+          IF (par_rank.EQ.0) PRINT *,' No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet'
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       END IF
+       DO i=start_empty_proc,par_size-1
+          map_Proc(Index__sorted_num_per_proc(i))%maptoProc = Index__sorted_num_per_proc(i - start_empty_proc)
+       END DO
+
+       DO i=start_empty_proc,par_size-1
+          !t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+       
+          ii = map_Proc(Index__sorted_num_per_proc(i))%maptoProc
+       
+          Tree_to_be_mapped(:) = 0
+         !Tree_to_be_mapped(:) = PACK(par_proc_tree, mask = par_proc_tree .EQ. ii)  !!!! wrong !!!!
+          kk=1
+          DO k=1,number_of_trees
+             IF (par_proc_tree(k) .EQ. ii) THEN
+                Tree_to_be_mapped(kk) = k
+                kk = kk +1
+             END IF
+          END DO
+       
+          Do k=1,num_per_proc(ii)
+             t_coord(1:dim) = INT(MOD( Tree_to_be_mapped(k) -1,i_pt(1:dim))/i_pt(0:dim-1))
+          
+            !Mid_Span = ( map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) + map_Proc(ii)%nxyz_max(map_Proc(ii)%LargestSpan) ) / 2
+           !!IF ( ANY(t_coord(1:dim)) >= Mid_Span )  
+            !IF ( t_coord(map_Proc(ii)%LargestSpan) .GT. Mid_Span ) par_proc_tree(Tree_to_be_mapped(k)) = i 
+             Proc_Mid_Span = ( map_Proc(ii)%nxyz_max(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) ) / 2
+             Tree_Span = ( t_coord(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) )
+             IF ( Tree_Span .GT. Proc_Mid_Span ) par_proc_tree(Tree_to_be_mapped(k)) = Index__sorted_num_per_proc(i)
+          END DO
+       END DO
+    
+    
+
+       IF (ALLOCATED(map_Proc))                   DEALLOCATE (map_Proc)
+       IF (ALLOCATED(Tree_to_be_mapped))          DEALLOCATE (Tree_to_be_mapped)
+       IF (ALLOCATED(Index__sorted_num_per_proc)) DEALLOCATE (Index__sorted_num_per_proc)
+
+
+
+       ! Sanity Check ........................................................ begin
+       ! test if decomposition is OK
+       OK_marker = .FALSE.                                    ! == no errors
+
+       ! count number of trees and wavelets per processor
+       num_per_proc(0:par_size-1) = 0
+       wum_per_proc(0:par_size-1) = 0
+       DO i=1,number_of_trees
+          IF (par_proc_tree(i).GE.par_size.OR.par_proc_tree(i).LT.0) THEN
+             WRITE (*,'(3(A,I5))') &
+                  'wrong par_proc_tree(',i,') = ',par_proc_tree(i),' at proc',par_rank
+             OK_marker = .TRUE.
+          END IF
+          num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
+          wum_per_proc(par_proc_tree(i)) = wum_per_proc(par_proc_tree(i)) + Nwlt_per_Tree(i)
+       END DO
+    
+       ! terminate if decomposition is not OK
+       CALL parallel_global_sum (LOGICALOR=OK_marker)
+       IF (OK_marker) THEN
+          CALL parallel_finalize
+          STOP 1
+       END IF
+
+
+
+       ! test if every processor has some trees
+       IF (.NOT.OK_marker) THEN
+          IF (do_verb.GT.0) WRITE (*,'("#")')
+          IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
+          zave = 0; zmin = num_per_proc(0); zmax = 0
+          wave = 0; wmin = wum_per_proc(0); wmax = 0
+          DO i=0,par_size-1
+             IF (num_per_proc(i).EQ.0) THEN
+                IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees - not supported yet:', i
+                OK_marker = .TRUE.
+             END IF
+             zave = zave + num_per_proc(i)
+             wave = wave + wum_per_proc(i)
+             zmin = MIN(zmin,num_per_proc(i))
+             wmin = MIN(wmin,wum_per_proc(i))
+             zmax = MAX(zmax,num_per_proc(i))
+             wmax = MAX(wmax,wum_per_proc(i))
+          END DO
+       END IF
+
+       ! terminate if decomposition is not OK
+       CALL parallel_global_sum (LOGICALOR=OK_marker)
+       IF (OK_marker) THEN
+          CALL parallel_finalize
+          STOP 1
+       END IF
+       ! Sanity Check ........................................................ end
+    
+
+
+#ifdef ZeroTreeProc_DEBUG
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'par_rank=', par_rank, '   num_per_proc(:) = ', num_per_proc(:)                             
+          PRINT *, 'par_rank=', par_rank, '   wum_per_proc(:) = ', wum_per_proc(:)                             
+       END IF
+#endif  
+
+    ELSE
+       IF (par_rank.EQ.0) PRINT *,' Non-Periodic Probelm with Empty_Processors(zero trees) - Not Supported yet'
+       IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+       CALL parallel_finalize; STOP
     END IF
+    END IF
+    END IF
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+
+
+
+
 
     
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
@@ -2565,14 +2824,14 @@ CONTAINS
        i_p(i) = i_p(i-1)*mxyz_grid(i)
     END DO
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) THEN
        IF (dim.EQ.3) &
           WRITE (*,'(A, I6, A, 4I12, A, 4I12, A, 3I12)')   'parallel_domain_decompose_zoltan  par_rank=', par_rank, ' i_p=', i_p
        IF (dim.EQ.2) &
           WRITE (*,'(A, I6, A, 3I12, A, 3I12, A, 2I12)')   'parallel_domain_decompose_zoltan  par_rank=', par_rank, ' i_p=', i_p
     ENDIF
-!#endif  
+#endif  
     
     
     ii = 1

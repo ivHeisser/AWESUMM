@@ -75,6 +75,7 @@ else
         szs=maxsz;
     end
 end
+szs(:)=maxsz;
 
 myjcs=zeros(clevs+1,1);
 prv=0;
