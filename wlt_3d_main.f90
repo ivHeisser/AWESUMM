@@ -1098,8 +1098,13 @@ PROGRAM wavelet_transform
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+! JDR 4-7-2011 - This doesn't function properly, it will always go back to dt_original
+! There used to be a more adaptive timestepping feature that adjusted itself to the residuals of the previous timestep. What happened to it? This is my temporary fix.
+!!$        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+!!$        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
+        dt = MIN(dtmax,dt * cflmax/cfl)
+
         !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.
         !IF( dt >= dtwrite ) THEN
