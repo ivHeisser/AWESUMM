@@ -1,0 +1,18 @@
+The directory contains the source files to build the adaptive version of
+post_process/view_spectra/c_wlt_turbstats.out code for turbulent statistics.
+
+To build the code indicate required DB and CASE and type in this directory,
+
+	( cd ../../.. && gmake DB=db_wrk \
+          CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum_adaptive )
+	( cd ../../.. && gmake DB=db_lines \
+          CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum_adaptive )
+
+Control parameters are in the file "parameters.f90". Choose them reasonably.
+Some information is available in "readme.pdf" and "parameters.f90" itself.
+
+
+
+Some testing is available. To run the tests,
+	( cd ../ && gmake tests )
+
