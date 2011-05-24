@@ -18,7 +18,9 @@ typedef unsigned long long int  P_SIZE;     //  integer*8
 typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 on 64 bits
 #endif                                      //
 
-#include <stdlib.h>
+//#include <stdlib.h>  // JDR 
+#include <cstdlib> // JDR 
+#include <cstdio> // JDR 
 
 #ifdef EBUG_SAFE
 #include <iostream>
