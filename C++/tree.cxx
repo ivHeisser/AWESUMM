@@ -8,7 +8,6 @@
 /*                                                                */
 /*----------------------------------------------------------------*/
 #include <vector>
-#include <cstdio> // JDR - Compiling on other platforms
 #include <iostream>
 #include <math.h>
 #include "tree.h"
