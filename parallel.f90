@@ -1632,7 +1632,7 @@ CONTAINS
        
        ! set task value based on the method and repartition tolerances
        CALL parallel_domain_imbalanced (task, (do_verb.GT.0), number_of_trees)
-       
+ 
        CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', (do_verb.GT.1))
        
 !!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
@@ -1703,7 +1703,8 @@ CONTAINS
     
     
     ! print decomposition statistics (if do_verb)
-    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
+! Too much printing to screen
+!    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
 
     

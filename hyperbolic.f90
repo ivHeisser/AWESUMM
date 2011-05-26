@@ -144,7 +144,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
-    INTEGER :: i
+    INTEGER :: i,j
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
@@ -154,6 +154,11 @@ CONTAINS
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     ! Get coefficients for maxima locations
+    
+    ! Minimum density fix
+    REAL (pr) :: den_min
+
+    den_min=0.1_pr
 
     CALL get_all_local_h (h_arr)
     DO i=1,dim
@@ -185,6 +190,16 @@ CONTAINS
 
           ! Try volume filter
           vMask_loc = ABS(visc)
+          
+          ! Prevent density from getting too small
+          IF (i==1) THEN
+             DO j=1,n
+                IF (u(j,1) .LT. den_min) THEN
+                   vMask_loc(j)=1.0_pr
+                END IF
+             END DO
+          END IF
+
           CALL hyper_filter(vMask_loc, j_lev, n, 1)
           uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
        END IF
@@ -217,7 +232,7 @@ CONTAINS
     q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
     CALL parallel_global_sum( REALMAXVAL=q_wght )
     
-    print*, 'dt q_wght ', dt, q_wght
+ !   print*, 'dt q_wght ', dt, q_wght
     IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
     DO i=1,dim
