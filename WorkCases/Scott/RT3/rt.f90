@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport
+  REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -6739,7 +6739,7 @@ CONTAINS
           VolXtot = VolXtop + VolXbot + VolXmix
 
    !ORDER OF STATS WRITE TO FILE
-   ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix'
+   ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix'
    IF (par_rank==0) THEN
       WRITE(*,'(" ")')
       WRITE(*,'("************************ RayTayInst Statistics on the Fly **************************")')
@@ -6753,8 +6753,10 @@ CONTAINS
                     scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1))
       WRITE(*,'("*     vonscl=",E12.5,"          tmpscl=",E12.5,"    sonscl=",E12.5,5x," *")') &
                     scl_global(nvon(1)),scl_global(nton),scl_global(nson(1))
-      WRITE(*,'("*         Ma=",E12.5,"             CFL=",E12.5,"        dt=",E12.5,5x," *")') &
-                    MAreport,CFLreport,dt
+      WRITE(*,'("*        CFL=",E12.5,"         CFLconv=",E12.5,"   CFLacou=",E12.5,5x," *")') &
+                    CFLreport,CFLconv,CFLacou
+      WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"        dt=",E12.5,5x," *")') &
+                    MAreport,maxsos,dt
       WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
                     layertop, layerbot, layerwidth
       WRITE(*,'("*    VolXtop=",E12.5,"         VolXbot=",E12.5,"   VolXmix=",E12.5,5x," *")') &
@@ -6777,7 +6779,7 @@ CONTAINS
       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 21(e16.8 , '' ''),i12, '' ''  )' )  &
                     t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                     scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
-                    MAreport,CFLreport,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, ptsdifftot
+                    CFLreport,CFLconv,CFLacou,MAreport,maxsos,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, ptsdifftot
       DO i=1,15
          WRITE(UNIT=55,ADVANCE='NO', FMT='( 3(e16.8 , '' '') )' )  maxvals(i),minvals(i),avevals(i)
       END DO
@@ -7084,7 +7086,7 @@ CONTAINS
                 PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
                 OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
                 WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
-                WRITE(55,ADVANCE='NO', FMT='( '' Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+                WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
                 DO i=1,ptsdifftot-1
                    WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
                 END DO
@@ -7109,7 +7111,7 @@ CONTAINS
           PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
           OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
           WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
-          WRITE(55,ADVANCE='NO', FMT='( '' Ma CFL dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+          WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
           DO i=1,ptsdifftot-1
              WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
           END DO
@@ -7637,7 +7639,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
   INTEGER                    :: i
   REAL (pr)                  :: flor
-  REAL (pr), DIMENSION(nwlt,dim) :: cfl
+  REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
   INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
@@ -7657,16 +7659,23 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   END DO
   gam(:) = gam(:)/(gam(:)-sos(:))
   sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
+  maxsos = MAXVAL(sos(:))
+  CALL parallel_global_sum(REALMAXVAL=maxsos)
 
   maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
 
-  IF (convcfl) sos(:) = 0.0_pr
   DO i=1,dim
-     cfl(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
+     cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
+     cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
+     cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
   END DO
-  cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
-  CALL parallel_global_sum(REALMAXVAL=cfl_out)
+  CFLreport = MAXVAL(cfl(:,:))
+  CFLconv   = MAXVAL(cfl_conv(:,:))
+  CFLacou   = MAXVAL(cfl_acou(:,:))
+  CALL parallel_global_sum(REALMAXVAL=CFLreport)
+  CALL parallel_global_sum(REALMAXVAL=CFLconv)
+  CALL parallel_global_sum(REALMAXVAL=CFLacou)
 
   mynwlt_global = nwlt
   fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
@@ -7678,7 +7687,11 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
   minnwlt=-minnwlt
   MAreport = maxMa
-  CFLreport = cfl_out
+  IF (convcfl) THEN
+     cfl_out = MAX(cfl_out, CFLconv)
+  ELSE
+     cfl_out = MAX(cfl_out, CFLreport)
+  END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'max Ma = ', maxMa

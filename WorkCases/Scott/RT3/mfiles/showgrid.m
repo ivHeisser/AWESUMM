@@ -112,14 +112,14 @@ for curc=1:clevs
             set(gca,'FontSize',16)
             grid on
         else
-            plot(xmax+1,ymax+1,'o','Markersize',legmarksz,'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+            plot(ymax+1,xmax+1,'o','Markersize',legmarksz,'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
             minlen=min((xmax-xmin),(ymax-ymin));
             xasp=min((xmax-xmin)/minlen,maxrat);
             yasp=min((ymax-ymin)/minlen,maxrat);
             zasp=min((zmax-zmin)/minlen,maxrat);
-            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
+            set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp]);
             set(gca,'FontSize',16)
-            set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+            set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
         end
         if j_max==j_min
             tempstr=['level ' num2str(j_max)];

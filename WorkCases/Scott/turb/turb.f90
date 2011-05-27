@@ -1969,7 +1969,8 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, deltakmax, maxMa, MAreport, CFLreport
+  REAL (pr) :: peakchange, deltakmax, maxMa
+  REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos
   REAL (pr) :: Tint, Pint, gammR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  bD_in, gr_in, mu_in, kk_in, cp_in, MW_in, gamm, YR  
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -1988,13 +1989,13 @@ MODULE user_case
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp
   REAL(pr) :: kpk, klo, khi, Eratio
   REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, etadel, deltadel
-  REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup
+  REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup, layerthresh
   INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
   LOGICAL :: oddball,ReEta 
   LOGICAL :: checkdivg, mydebug, doPDF, doallPDF, statprint
   LOGICAL :: mystart = .FALSE.
   INTEGER :: itPDF, itspec, PDFinitit, specinitit, Nbins
-  LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs, dosimpleX 
+  LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs, dosimpleX, convcfl 
 
 CONTAINS
 
@@ -3872,7 +3873,7 @@ CONTAINS
    REAL (pr) :: area !area of domain to normalize dA
    INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
    REAL (pr), DIMENSION (1:nwlt,6) :: S_ij
-   REAL (pr), DIMENSION (1:nwlt) :: Smod, nu, Ymod, bdiff, scalarY
+   REAL (pr), DIMENSION (1:nwlt) :: Smod, nu, Ymod, bdiff, scalarY, Xvals
    REAL (pr) :: resolved_diss_av, dissY, Rek, KE_av, Cf0, nuave, bDave, Sbar, Smodavg, Ymodavg
    REAL (pr) :: lambda, uprime, duprime, Ret, Rei, ldiss, t_eddy_turnover, eta, u_eta, t_eta
    REAL (pr), DIMENSION (nwlt,dim) :: uact
@@ -3880,11 +3881,12 @@ CONTAINS
    REAL (pr) :: nwltper, nwltcomp, nwltpermx, nwltcompmx
    REAL (pr) :: delxyz, Rerat, avespot, maxspot, minspot, delspot
    REAL(pr), DIMENSION(Nbins,4) :: bins, binvals
-   CHARACTER(LEN=8) :: procnum, numstrng, PDFtype
+   CHARACTER(LEN=8) :: procnum, numstrng
    CHARACTER(LEN=64)::stat_filebase_temp
    REAL (pr), DIMENSION (4,nwlt,dim) :: du, d2u
    INTEGER, PARAMETER :: meth=1
    REAL (pr), DIMENSION(15) :: minvals, maxvals, avevals
+   REAL (pr) :: VolXheavy, VolXlight, VolXtotal, VolXmixed, Xheavyg, Xlightg
 
    minvals = 0.0_pr
    maxvals = 0.0_pr
@@ -4046,8 +4048,34 @@ CONTAINS
    ldiss = uprime**3/resolved_diss_av
    Rei = uprime*ldiss/nuave
 
+   Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
+   DO i=1,Nspec-1
+      Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
+   END DO
+   Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+
+   Xheavyg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
+   Xlightg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
+
+   VolXheavy = 0.0_pr
+   VolXlight = 0.0_pr
+   VolXmixed = 0.0_pr
+   DO i=1,nwlt
+      IF (Xvals(i) .GT. Xheavyg) THEN
+         VolXheavy = VolXheavy + dA(i) 
+      ELSEIF (Xvals(i) .LT. Xlightg) THEN
+         VolXlight = VolXlight + dA(i) 
+      ELSE 
+         VolXmixed = VolXmixed + dA(i) 
+      END IF
+   END DO
+   CALL parallel_global_sum (REAL=VolXheavy)
+   CALL parallel_global_sum (REAL=VolXlight)
+   CALL parallel_global_sum (REAL=VolXmixed)
+   VolXtotal = VolXheavy + VolXlight + VolXmixed
+
    !ORDER OF STATS WRITE TO FILE
-   ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar dissY bDave Ymodavg Cf0 teta teddy MAreport CFLreport dt'
+   ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar dissY bDave Ymodavg Cf0 teta teddy CFL CFLconv CFLacou MAreport maxsos dt'
    IF (par_rank==0) THEN
       WRITE(*,'(" ")')
       WRITE(*,'("************************ Turbulence Statistics on the Fly **************************")')
@@ -4075,8 +4103,12 @@ CONTAINS
                     bDave, Ymodavg, dissY
       WRITE(*,'("*       <Cf>=",E12.5,"           t_eta=",E12.5,"    t_eddy=",E12.5,5x," *")') &
                     Cf0,t_eta,t_eddy_turnover
-      WRITE(*,'("*         Ma=",E12.5,"             CFL=",E12.5,"        dt=",E12.5,5x," *")') &
-                    MAreport,CFLreport,dt
+      WRITE(*,'("*        CFL=",E12.5,"         CFLconv=",E12.5,"   CFLacou=",E12.5,5x," *")') &
+                    CFLreport,CFLconv,CFLacou
+      WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"        dt=",E12.5,5x," *")') &
+                    MAreport,maxsos,dt
+      WRITE(*,'("*  VolXheavy=",E12.5,"       VolXlight=",E12.5," VolXmixed=",E12.5,5x," *")') &
+                    VolXheavy,VolXlight,VolXmixed
       DO i=1,15
          WRITE(*,'("*     varmax=",E12.5,"          varmin=",E12.5,"    varave=",E12.5,5x," *")') &
                        maxvals(i),minvals(i),avevals(i)
@@ -4091,7 +4123,7 @@ CONTAINS
       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 36(e16.8 , '' '')  )' )  &
                t,eps,mynwlt_global, nwltper,nwltcomp,nwltpermx,nwltcompmx,timer_val(2),scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)), & 
                Re,Ret,Rei,Rek,lambda,ldiss,eta,MAXeta,MINeta,delxyz,delxyz/eta,uprime,u_eta,resolved_diss_av, KE_av,nuave, Smodavg,Sbar,bDave,Ymodavg,dissY,      &
-               Cf0,t_eta,t_eddy_turnover,MAreport,CFLreport,dt
+               Cf0,t_eta,t_eddy_turnover,CFLreport,CFLconv,CFLacou,MAreport,maxsos,dt
       DO i=1,14
          WRITE(UNIT=55,ADVANCE='NO', FMT='( 3(e16.8 , '' '') )' )  &
                   maxvals(i),minvals(i),avevals(i)
@@ -4182,10 +4214,13 @@ CONTAINS
                END IF
             END DO
             IF (par_rank==0) THEN
-               WRITE (PDFtype,'(I8)') i
-               stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF_"//TRIM(ADJUSTL(PDFtype))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+               stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
                IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-               OPEN(unit=85,file=TRIM(stat_filebase_temp))
+               IF (i==1) THEN
+                  OPEN(unit=85,file=TRIM(stat_filebase_temp))
+               ELSE
+                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
+               END IF
                WRITE(85,*) binvals
                WRITE(85,*) bins
                CLOSE(85)
@@ -4236,10 +4271,9 @@ CONTAINS
                   END IF
                END DO
                IF (par_rank==0) THEN
-                  WRITE (PDFtype,'(I8)') i+4
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF_"//TRIM(ADJUSTL(PDFtype))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
                   IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp))
+                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
                   WRITE(85,*) binvals
                   WRITE(85,*) bins
                   CLOSE(85)
@@ -4290,10 +4324,9 @@ CONTAINS
                   END IF
                END DO
                IF (par_rank==0) THEN
-                  WRITE (PDFtype,'(I8)') i+8
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF_"//TRIM(ADJUSTL(PDFtype))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
                   IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp))
+                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
                   WRITE(85,*) binvals
                   WRITE(85,*) bins
                   CLOSE(85)
@@ -4347,10 +4380,9 @@ CONTAINS
                   END IF
                END DO
                IF (par_rank==0) THEN
-                  WRITE (PDFtype,'(I8)') i+12
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF_"//TRIM(ADJUSTL(PDFtype))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
                   IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp))
+                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
                   WRITE(85,*) binvals
                   WRITE(85,*) bins
                   CLOSE(85)
@@ -4407,6 +4439,7 @@ CONTAINS
     CALL input_real ('u2avg',u2avg,'stop', 'u2avg: average value for u2 velocity')
     CALL input_real ('u0avg',u0avg,'stop', 'u0avg: average value for u0 velocity')
     CALL input_real ('dt_PDF',dt_PDF,'stop', 'dt_PDF: save PDFs at every dt_PDF, set <0 for every timestep')
+    call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
 
     CALL input_integer ('rndsd1',rndsd1,'stop','rndsd1: random seed 1')
     CALL input_integer ('rndsd2',rndsd2,'stop','rndsd2: random seed 2')
@@ -4440,6 +4473,7 @@ CONTAINS
     CALL input_logical ('usespecfilename',usespecfilename,'stop', 'logical: T use old filegen for spec_filebase')
     CALL input_logical ('statprint',statprint,'stop', 'T to print spec stats')
     CALL input_logical ('dosimpleX',dosimpleX,'stop', 'T to do 1D simple X')
+    call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
 
     CALL input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
     CALL input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
@@ -4484,7 +4518,8 @@ CONTAINS
                 PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
                 OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
                 WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
-                WRITE(55,ADVANCE='YES', FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar bDave Ymodavg dissY Cf0 teta teddy Ma CFL dt'')')
+                WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
+                WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt'')')
                 CLOSE(55)
              END IF
           END IF
@@ -4507,7 +4542,8 @@ CONTAINS
           IF (NOT(getspec) .AND. IC_restart_mode.NE.1) THEN
              OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
              WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
-             WRITE(55,ADVANCE='YES', FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar bDave Ymodavg dissY Cf0 teta teddy  Ma CFL dt'')')
+             WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
+             WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt'')')
              CLOSE(55)
           END IF
        END IF
@@ -4531,7 +4567,7 @@ CONTAINS
        myiter=0
        WRITE (numstrng,'(I8)') myiter
        DO WHILE (checkit)
-          stat_filebase_temp = TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF_1.p0.txt"
+          stat_filebase_temp = TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p0.txt"
           INQUIRE(FILE=stat_filebase_temp,EXIST=checkit)
           IF (checkit) THEN
              myiter=myiter+1
@@ -4574,7 +4610,8 @@ CONTAINS
        IF (par_rank==0) THEN
           OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
           WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
-          WRITE(55,ADVANCE='YES', FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar bDave Ymodavg dissY Cf0 teta teddy  Ma CFL dt'')')
+          WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
+          WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt'')')
           CLOSE(55)
        END IF
     END IF
@@ -4853,7 +4890,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
   INTEGER                    :: i
   REAL (pr)                  :: flor
-  REAL (pr), DIMENSION(nwlt,dim) :: cfl
+  REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
   INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
@@ -4873,17 +4910,26 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   END DO
   gam(:) = gam(:)/(gam(:)-sos(:))
   sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
-
-  DO i=1,dim
-     cfl(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
-  END DO
-  cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
-  CALL parallel_global_sum(REALMAXVAL=cfl_out)
+  maxsos = MAXVAL(sos(:))
+  CALL parallel_global_sum(REALMAXVAL=maxsos)
 
   maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
+
+  DO i=1,dim
+     cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
+     cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
+     cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
+  END DO
+  CFLreport = MAXVAL(cfl(:,:))
+  CFLconv   = MAXVAL(cfl_conv(:,:))
+  CFLacou   = MAXVAL(cfl_acou(:,:))
+  CALL parallel_global_sum(REALMAXVAL=CFLreport)
+  CALL parallel_global_sum(REALMAXVAL=CFLconv)
+  CALL parallel_global_sum(REALMAXVAL=CFLacou)
+
   mynwlt_global = nwlt
-  fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
+  fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
   avgnwlt = mynwlt_global/par_size 
   maxnwlt = nwlt
@@ -4891,8 +4937,12 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
   CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
   minnwlt=-minnwlt
-  MAreport=maxMa
-  CFLreport=cfl_out
+  MAreport = maxMa
+  IF (convcfl) THEN
+     cfl_out = MAX(cfl_out, CFLconv)
+  ELSE
+     cfl_out = MAX(cfl_out, CFLreport)
+  END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'max Ma = ', maxMa

@@ -2,18 +2,18 @@ function showme_statread_turb
 close all
 
 dim=[3, 3, 3];
-j_mx=[2, 5, 5];
-np=[4, 64, 256];
+j_mx=[4, 5, 5];
+np=[128, 64, 256];
 numfiles=1;
 is = 0;%40:86;
 is2 = 0;%[3:6];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
-dostats=0;
-dolog=1;
+dostats=1;
+dolog=0;
 begoff=0;
 endoff=0;
-dorestart=2;
-donegcheck=1;
+dorestart=0;
+%donegcheck=1;
 
 logstats = 5+dim+j_mx+12*np;
 
@@ -21,7 +21,7 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='turb_testRS_1';
+                filebase='turb_case80';
             case 2
                 filebase='turb_case41';
             case 3
@@ -306,7 +306,7 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='turb_testRS_1';
+                filebase='turb_case80';
             case 2
                 filebase='turb_case41';
             case 3
