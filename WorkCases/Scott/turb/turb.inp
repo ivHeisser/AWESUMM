@@ -260,6 +260,7 @@ dosimpleX = F   # T to do 1D simple X
 stat_filebase = 'stats/noname'
 same_filename = T  #use filegen for stat_filebase
 erase_old     = F  #write over existing stat_filebase
+layerthresh   = 0.4   # layerthresh: threshold for VolX calculation
 
 getspec = F          #getspec: calculating spectra and writing to file
 usespecfilename = T  #spec_filename: T to use old filegen for spec_filebase
