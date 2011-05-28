@@ -1766,7 +1766,7 @@ CONTAINS
     CALL parallel_global_sum (LOGICALOR=OK_marker)
     IF (OK_marker) THEN
     IF ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) THEN 
-    IF (ANY(prd(1:dim) .EQ. 1)) THEN
+!!$    IF (ANY(prd(1:dim) .EQ. 1)) THEN
 
 
 #ifdef ZeroTreeProc_DEBUG
@@ -1977,11 +1977,11 @@ CONTAINS
        END IF
 #endif  
 
-    ELSE
-       IF (par_rank.EQ.0) PRINT *,' Non-Periodic Probelm with Empty_Processors(zero trees) - Not Supported yet'
-       IF (par_rank.EQ.0) PRINT *,' Exiting ...'
-       CALL parallel_finalize; STOP
-    END IF
+!!$    ELSE
+!!$       IF (par_rank.EQ.0) PRINT *,' Non-Periodic Probelm with Empty_Processors(zero trees) - Not Supported yet'
+!!$       IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+!!$       CALL parallel_finalize; STOP
+!!$    END IF
     END IF
     END IF
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end

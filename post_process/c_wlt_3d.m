@@ -414,6 +414,15 @@ if( strcmp(fig_type , 'solution') )
       end
     end
     
+  elseif( strcmp(plot_type , 'plot'))
+      set(cla,'nextplot','replace')
+      clf;
+      x=x'; %'
+      plot(x,u(1,:))
+      %axis([xmin xmax ymin ymax]);
+      set(gca,'fontsize',16);
+
+    
   elseif(  strcmp(plot_type , 'isosurface'))
     clf;
     % Smooth data
