@@ -2,14 +2,14 @@ function showme_statread_turb
 close all
 
 dim=[3, 3, 3];
-j_mx=[4, 5, 5];
-np=[128, 64, 256];
+j_mx=[3, 5, 5];
+np=[4, 64, 256];
 numfiles=1;
 is = 0;%40:86;
 is2 = 0;%[3:6];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
 dostats=1;
-dolog=0;
+dolog=1;
 begoff=0;
 endoff=0;
 dorestart=0;
@@ -21,7 +21,7 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='turb_case80';
+                filebase='turb_testy_5';
             case 2
                 filebase='turb_case41';
             case 3
@@ -74,54 +74,60 @@ if dostats==1
         % 34: Cf0
         % 35: teta
         % 36: teddy
-        % 37: Ma
-        % 38: CFL
-        % 39: dt
-        % 40: rho maxval
-        % 41: rho minval
-        % 42: rho aveval
-        % 43: rhou maxval
-        % 44: rhou minval
-        % 45: rhou aveval
-        % 46: rhov maxval
-        % 47: rhov minval
-        % 48: rhov aveval
-        % 49: rhow maxval
-        % 50: rhow minval
-        % 51: rhow aveval
-        % 52: u maxval
-        % 53: u minval
-        % 54: u aveval
-        % 55: v maxval
-        % 56: v minval
-        % 57: v aveval
-        % 58: w maxval
-        % 59: w minval
-        % 60: w aveval
-        % 61: KE maxval
-        % 62: KE minval
-        % 63: KE aveval
-        % 64: rhoe maxval
-        % 65: rhoe minval
-        % 66: rhoe aveval
-        % 67: e maxval
-        % 68: e minval
-        % 69: e aveval
-        % 70: rhoY maxval
-        % 71: rhoY minval
-        % 72: rhoY aveval
-        % 73: Y maxval
-        % 74: Y minval
-        % 75: Y aveval
-        % 76: X maxval
-        % 77: X minval
-        % 78: X aveval
-        % 79: P maxval
-        % 80: P minval
-        % 81: P aveval
-        % 82: T maxval
-        % 83: T minval
-        % 84: T aveval
+        % 37: CFLreport
+        % 38: CFLconv
+        % 39: CFLacou
+        % 40: Ma
+        % 41: maxsos
+        % 42: dt
+        % 43: VolXheavy
+        % 44: VolXlight
+        % 45: VolXmixed
+        % 46: rho maxval
+        % 47: rho minval
+        % 48: rho aveval
+        % 49: rhou maxval
+        % 50: rhou minval
+        % 51: rhou aveval
+        % 52: rhov maxval
+        % 53: rhov minval
+        % 54: rhov aveval
+        % 55: rhow maxval
+        % 56: rhow minval
+        % 57: rhow aveval
+        % 58: u maxval
+        % 59: u minval
+        % 60: u aveval
+        % 61: v maxval
+        % 62: v minval
+        % 63: v aveval
+        % 64: w maxval
+        % 65: w minval
+        % 66: w aveval
+        % 67: KE maxval
+        % 68: KE minval
+        % 69: KE aveval
+        % 70: rhoe maxval
+        % 71: rhoe minval
+        % 72: rhoe aveval
+        % 73: e maxval
+        % 74: e minval
+        % 75: e aveval
+        % 76: rhoY maxval
+        % 77: rhoY minval
+        % 78: rhoY aveval
+        % 79: Y maxval
+        % 80: Y minval
+        % 81: Y aveval
+        % 82: X maxval
+        % 83: X minval
+        % 84: X aveval
+        % 85: P maxval
+        % 86: P minval
+        % 87: P aveval
+        % 88: T maxval
+        % 89: T minval
+        % 90: T aveval
         
         
         M=importdata(filename,' ',1);
@@ -132,10 +138,10 @@ if dostats==1
             iter=iter+1;
         end
         if is==0
-            is=2:84;
+            is=2:90;
         end
         is=is(is>1);
-        is=is(is<=84);
+        is=is(is<=90);
         
         mytime=M.data(iter+begoff:end-endoff,1);
         mymasknums=ones(1,length(mytime));
@@ -162,7 +168,7 @@ if dostats==1
         
         for j=1:length(is)
             i=is(j);
-            if i<=39 || mod(i-39,3)==1
+            if i<=42 || mod(i-42,3)==1
                 xstr='time';
                 switch i
                     case 2
@@ -236,47 +242,55 @@ if dostats==1
                     case 36
                         varstr = 'teddy';
                     case 37
-                        varstr = 'Ma';
+                        varstr = 'CFLreport';
                     case 38
-                        varstr = 'CFL';
+                        varstr = 'CFLconv';
                     case 39
-                        varstr = 'dt';
+                        varstr = 'CFLacou';
                     case 40
-                        varstr = 'rho';
+                        varstr = 'Ma';
+                    case 41
+                        varstr = 'max speed of sound';
+                    case 42
+                        varstr = 'dt';
                     case 43
-                        varstr = 'rhou';
+                        varstr = 'VolX';
                     case 46
-                        varstr = 'rhov';
+                        varstr = 'rho';
                     case 49
-                        varstr = 'rhow';
+                        varstr = 'rhou';
                     case 52
-                        varstr = 'u';
+                        varstr = 'rhov';
                     case 55
-                        varstr = 'v';
+                        varstr = 'rhow';
                     case 58
-                        varstr = 'w';
+                        varstr = 'u';
                     case 61
-                        varstr = 'KE';
+                        varstr = 'v';
                     case 64
-                        varstr = 'rhoe';
+                        varstr = 'w';
                     case 67
-                        varstr = 'e';
+                        varstr = 'KE';
                     case 70
-                        varstr = 'rhoY';
+                        varstr = 'rhoe';
                     case 73
-                        varstr = 'Y';
+                        varstr = 'e';
                     case 76
-                        varstr = 'X';
+                        varstr = 'rhoY';
                     case 79
-                        varstr = 'P';
+                        varstr = 'Y';
                     case 82
+                        varstr = 'X';
+                    case 85
+                        varstr = 'P';
+                    case 88
                         varstr = 'T';
                     otherwise
                         varstr = 'time';
                 end
                 figure(i)
                 set(gca,'FontSize',16)
-                if i>39
+                if i>42
                     myvar=M.data(iter+begoff:end-endoff,i);
                     plot(mytime(mymask),myvar(mymask),linestys(fiter))
                     hold on
@@ -306,7 +320,7 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='turb_case80';
+                filebase='turb_testy_5';
             case 2
                 filebase='turb_case41';
             case 3

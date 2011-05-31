@@ -5,7 +5,7 @@ close all
 close all hidden
 end
 
-xoffset=6;
+xoffset=0;
 yshift=0;
 maxrat=10;
 myAt=0.1;
@@ -1234,8 +1234,10 @@ elseif (strcmp(myplot_comp , 'dlnRdxmu'))
 
     u_var=u_var-u_var3;   
 else
-    cd('mfiles')
-    stop
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,myplot_comp,[j_min,j_max],station_num,spm);
+    %cd('mfiles')
+    %stop
 end
 cd('mfiles')
 

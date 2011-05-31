@@ -6776,7 +6776,7 @@ CONTAINS
    IF (par_rank==0) THEN
       WRITE (procnum,'(I8)') par_rank          
       OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
-      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 21(e16.8 , '' ''),i12, '' ''  )' )  &
+      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 24(e16.8 , '' ''),i12, '' ''  )' )  &
                     t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                     scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
                     CFLreport,CFLconv,CFLacou,MAreport,maxsos,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, ptsdifftot
@@ -7087,6 +7087,9 @@ CONTAINS
                 OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
                 WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
                 WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+                DO i=1,15
+                   WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
+                END DO
                 DO i=1,ptsdifftot-1
                    WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
                 END DO
@@ -7112,6 +7115,9 @@ CONTAINS
           OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
           WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
           WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix diffpts'')')
+          DO i=1,15
+             WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
+          END DO
           DO i=1,ptsdifftot-1
              WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
           END DO

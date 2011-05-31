@@ -9,7 +9,7 @@ is = 0;%[10];
 is2 = 0;%[3];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
 dostats=1;
-dolog=0;
+dolog=1;
 begoff=0;
 endoff=0;
 dorestart=2;
@@ -21,7 +21,7 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_testinRS';
+                filebase='rt_testinRS_4';
             case 2
                 filebase='rt_testin_105';
             case 3
@@ -47,61 +47,64 @@ if dostats==1
         % 13: vonscl
         % 14: tmpscl
         % 15: sonscl
-        % 16: Ma
-        % 17: CFL
-        % 18: dt
-        % 19: layertop
-        % 20: layerbot
-        % 21: layerwid
-        % 22: VolXtop
-        % 23: VolXbot
-        % 24: VolXmix
-        % 25: diffpts
-        % 26: rho maxval
-        % 27: rho minval
-        % 28: rho aveval
-        % 29: rhou maxval
-        % 30: rhou minval
-        % 31: rhou aveval
-        % 32: rhov maxval
-        % 33: rhov minval
-        % 34: rhov aveval
-        % 35: rhow maxval
-        % 36: rhow minval
-        % 37: rhow aveval
-        % 38: u maxval
-        % 39: u minval
-        % 40: u aveval
-        % 41: v maxval
-        % 42: v minval
-        % 43: v aveval
-        % 44: w maxval
-        % 45: w minval
-        % 46: w aveval
-        % 47: KE maxval
-        % 48: KE minval
-        % 49: KE aveval
-        % 50: rhoe maxval
-        % 51: rhoe minval
-        % 52: rhoe aveval
-        % 53: e maxval
-        % 54: e minval
-        % 55: e aveval
-        % 56: rhoY maxval
-        % 57: rhoY minval
-        % 58: rhoY aveval
-        % 59: Y maxval
-        % 60: Y minval
-        % 61: Y aveval
-        % 62: X maxval
-        % 63: X minval
-        % 64: X aveval
-        % 65: P maxval
-        % 66: P minval
-        % 67: P aveval
-        % 68: T maxval
-        % 69: T minval
-        % 70: T aveval
+        % 16: CFLreport
+        % 17: CFLconv
+        % 18: CFLacou
+        % 19: Ma
+        % 20: maxsos
+        % 21: dt
+        % 22: layertop
+        % 23: layerbot
+        % 24: layerwid
+        % 25: VolXtop
+        % 26: VolXbot
+        % 27: VolXmix
+        % 28: diffpts
+        % 29: rho maxval
+        % 30: rho minval
+        % 31: rho aveval
+        % 32: rhou maxval
+        % 33: rhou minval
+        % 34: rhou aveval
+        % 35: rhov maxval
+        % 36: rhov minval
+        % 37: rhov aveval
+        % 38: rhow maxval
+        % 39: rhow minval
+        % 40: rhow aveval
+        % 41: u maxval
+        % 42: u minval
+        % 43: u aveval
+        % 44: v maxval
+        % 45: v minval
+        % 46: v aveval
+        % 47: w maxval
+        % 48: w minval
+        % 49: w aveval
+        % 50: KE maxval
+        % 51: KE minval
+        % 52: KE aveval
+        % 53: rhoe maxval
+        % 54: rhoe minval
+        % 55: rhoe aveval
+        % 56: e maxval
+        % 57: e minval
+        % 58: e aveval
+        % 59: rhoY maxval
+        % 60: rhoY minval
+        % 61: rhoY aveval
+        % 62: Y maxval
+        % 63: Y minval
+        % 64: Y aveval
+        % 65: X maxval
+        % 66: X minval
+        % 67: X aveval
+        % 68: P maxval
+        % 69: P minval
+        % 70: P aveval
+        % 71: T maxval
+        % 72: T minval
+        % 73: T aveval
         % ..: ydiff
         % ..: zdiff
         % ..: difflayer
@@ -115,14 +118,14 @@ if dostats==1
             iter=iter+1;
         end
         
-        diffpts=M.data(1,25);
+        diffpts=M.data(1,28);
         
         if is==0
-            is=2:70+diffpts*5;
+            is=2:73+diffpts*5;
         end
         
         is=is(is>1);
-        is=is(is<=70+diffpts*5);
+        is=is(is<=73+diffpts*5);
         
         mytime=M.data(iter+begoff:end-endoff,1);
         mymasknums=ones(1,length(mytime));
@@ -150,7 +153,7 @@ if dostats==1
         
         for j=1:length(is)
             i=is(j);
-            if i<=18 || (mod(i-18,3)==1 && i<=24 && i>18) || (mod(i-25,3)==1 && i<=70 && i>25) || (mod(i-70,5)==1 && i>70)
+            if i<=21 || (mod(i-21,3)==1 && i<=27 && i>11) || (mod(i-28,3)==1 && i<=73 && i>28) || (mod(i-73,5)==1 && i>73)
                 xstr='time';
                 switch i
                     case 2
@@ -182,60 +185,66 @@ if dostats==1
                     case 15
                         varstr = 'sonscl';
                     case 16
-                        varstr = 'Ma';
+                        varstr = 'CFLreport';
                     case 17
-                        varstr = 'CFL';
+                        varstr = 'CFLconv';
                     case 18
-                        varstr = 'dt';
+                        varstr = 'CFLacou';
                     case 19
-                        varstr = 'mixlayer';
+                        varstr = 'Ma';
+                    case 20
+                        varstr = 'max speed of sound';
+                    case 21
+                        varstr = 'dt';
                     case 22
-                        varstr = 'VolX';
+                        varstr = 'mixlayer';
                     case 25
+                        varstr = 'VolX';
+                    case 28
                         varstr = 'diffpts';
-                    case 26
-                        varstr = 'rho';
                     case 29
-                        varstr = 'rhou';
+                        varstr = 'rho';
                     case 32
-                        varstr = 'rhov';
+                        varstr = 'rhou';
                     case 35
-                        varstr = 'rhow';
+                        varstr = 'rhov';
                     case 38
-                        varstr = 'u';
+                        varstr = 'rhow';
                     case 41
-                        varstr = 'v';
+                        varstr = 'u';
                     case 44
-                        varstr = 'w';
+                        varstr = 'v';
                     case 47
-                        varstr = 'KE';
+                        varstr = 'w';
                     case 50
-                        varstr = 'rhoe';
+                        varstr = 'KE';
                     case 53
-                        varstr = 'e';
+                        varstr = 'rhoe';
                     case 56
-                        varstr = 'rhoY';
+                        varstr = 'e';
                     case 59
-                        varstr = 'Y';
+                        varstr = 'rhoY';
                     case 62
-                        varstr = 'X';
+                        varstr = 'Y';
                     case 65
-                        varstr = 'P';
+                        varstr = 'X';
                     case 68
+                        varstr = 'P';
+                    case 71
                         varstr = 'T';
                     otherwise
                         varstr = 'time';
                 end
-                if i>70
+                if i>73
                     varstr=['difflayer at y=',num2str(M.data(1,i)),' and z=', num2str(M.data(1,i+1))];
                 end
                 figure(i)
                 set(gca,'FontSize',16)
-                if i>18 && i<=70
+                if i>21 && i<=73
                     myvar=M.data(iter+begoff:end-endoff,i);
                     myvar=myvar(mymask);
                     mytime1=mytime(mymask);
-                    if donegcheck==1 && i==19
+                    if donegcheck==1 && i==22
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
                     end
@@ -244,10 +253,10 @@ if dostats==1
                     myvar=M.data(iter+begoff:end-endoff,i+1);
                     myvar=myvar(mymask);
                     mytime1=mytime(mymask);
-                    if i==19
+                    if i==22
                         myvar=-myvar;
                     end
-                    if donegcheck==1 && i==19
+                    if donegcheck==1 && i==22
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
                     end
@@ -256,12 +265,12 @@ if dostats==1
                     myvar=M.data(iter+begoff:end-endoff,i+2);
                     myvar=myvar(mymask);
                     mytime1=mytime(mymask);
-                    if donegcheck==1 && i==19
+                    if donegcheck==1 && i==22
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
                     end
                     plot(mytime1,myvar,linestys(fiter))
-                elseif i>70
+                elseif i>73
                     myvar=M.data(iter+begoff:end-endoff,i+2);
                     mytime1=mytime(mymask);
                     myvar=myvar(mymask);
@@ -309,7 +318,7 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_testinRS';
+                filebase='rt_testinRS_4';
             case 2
                 filebase='rt_testin_105';
             case 3

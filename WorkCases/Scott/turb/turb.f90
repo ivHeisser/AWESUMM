@@ -4120,7 +4120,7 @@ CONTAINS
    IF (par_rank==0) THEN
       WRITE (procnum,'(I8)') par_rank          
       OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
-      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 36(e16.8 , '' '')  )' )  &
+      WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 42(e16.8 , '' '')  )' )  &
                t,eps,mynwlt_global, nwltper,nwltcomp,nwltpermx,nwltcompmx,timer_val(2),scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)), & 
                Re,Ret,Rei,Rek,lambda,ldiss,eta,MAXeta,MINeta,delxyz,delxyz/eta,uprime,u_eta,resolved_diss_av, KE_av,nuave, Smodavg,Sbar,bDave,Ymodavg,dissY,      &
                Cf0,t_eta,t_eddy_turnover,CFLreport,CFLconv,CFLacou,MAreport,maxsos,dt,VolXheavy,VolXlight,VolXmixed
@@ -4404,7 +4404,7 @@ CONTAINS
   SUBROUTINE user_read_input()
     IMPLICIT NONE
     LOGICAL :: checkit
-    INTEGER :: myiter
+    INTEGER :: myiter, i
     CHARACTER(LEN=8):: numstrng
     CHARACTER(LEN=8) :: procnum  
     CHARACTER(LEN=64)::stat_filebase_temp
@@ -4519,7 +4519,11 @@ CONTAINS
                 OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
                 WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
                 WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
-                WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+                WRITE(55,ADVANCE='NO',  FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+                DO i=1,14
+                   WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
+                END DO
+                WRITE(55,ADVANCE='YES', FMT='( '' maxval minval aveval '')')
                 CLOSE(55)
              END IF
           END IF
@@ -4543,7 +4547,11 @@ CONTAINS
              OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
              WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
              WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
-             WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+             WRITE(55,ADVANCE='NO',  FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+             DO i=1,14
+                WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
+             END DO
+             WRITE(55,ADVANCE='YES', FMT='( '' maxval minval aveval '')')
              CLOSE(55)
           END IF
        END IF
@@ -4611,7 +4619,11 @@ CONTAINS
           OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
           WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl Re Ret Rei Rek '')')
           WRITE(55,ADVANCE='NO',  FMT='( '' lambda ldiss eta etamax etamin delta deltaeta uprime ueta diss KE nuave Smodavg Sbar '')')
-          WRITE(55,ADVANCE='YES', FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+          WRITE(55,ADVANCE='NO',  FMT='( '' bDave Ymodavg dissY Cf0 teta teddy CFL CFLconv CFLacou Ma maxsos dt VolXheavy VolXlight VolXmixed '')')
+          DO i=1,14
+             WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
+          END DO
+          WRITE(55,ADVANCE='YES', FMT='( '' maxval minval aveval '')')
           CLOSE(55)
        END IF
     END IF
