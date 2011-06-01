@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'ibTest.'
+file_gen = 'ibTest200.'
 dimension = 2		#  dim (1,2,3), # of dimensions
 
 
@@ -32,7 +32,7 @@ startup_flag = 1
  
 
 coord_min = -1.0, -1.0, -1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 1.2, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_max = 1.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
 coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
@@ -51,7 +51,7 @@ J_MX = 2             	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT=2		#  Min root for tree
 
-M_vector = 154,2	#  Mx, etc
+M_vector = 200,2	#  Mx, etc
 periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -71,7 +71,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.000000e+00 	#  tend  
+t_end = 1.400000e+00 	#  tend  
 dt = 5.0000000e-04 	#  dt
 dtmax = 1.000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
