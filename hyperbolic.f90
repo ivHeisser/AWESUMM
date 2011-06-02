@@ -27,10 +27,11 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
-  REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
-
+  REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: c_sound 
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: chi
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: nHat
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag, add_obstacle
+       hyperbolic, hyperbolic_diag, add_obstacle,v_back
   
 CONTAINS
   
@@ -69,6 +70,8 @@ CONTAINS
           n_var_hyper = .FALSE.
        END IF
        IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+       ! Don't create viscosity based upon y-momentum variations
+       !n_var_hyper(3) = .FALSE. ! JDRdebug
     END IF
 
   END SUBROUTINE hyper_setup
@@ -244,11 +247,11 @@ CONTAINS
     CALL shift_by(vMask, phiTemp, nwlt, -1)
     v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
 
-    ! Non-conservative formulation
-    DO i=1,dim
-       v_for(1:nwlt,i) = visc(1:nwlt)
-       v_back(1:nwlt,i) = visc(1:nwlt)
-    END DO
+!!$    ! Non-conservative formulation
+!!$    DO i=1,dim
+!!$       v_for(1:nwlt,i) = visc(1:nwlt)
+!!$       v_back(1:nwlt,i) = visc(1:nwlt)
+!!$    END DO
 
 
   END SUBROUTINE set_diffusion
@@ -279,11 +282,11 @@ CONTAINS
                 IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
                    IF( min_wall_type(idim).NE.0 ) THEN
                       v_back(iloc(1:nloc),idim) = 0.0_pr
-                      !                      v_for(iloc(1:nloc),idim) = 0.0_pr
+                      v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
                    IF( max_wall_type(idim).NE.0 ) THEN
-                      !                      v_back(iloc(1:nloc),idim) = 0.0_pr
+                      v_back(iloc(1:nloc),idim) = 0.0_pr
                       v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 END IF
@@ -299,13 +302,56 @@ CONTAINS
     INTEGER, INTENT (IN) :: nwlt
     REAL (pr), DIMENSION (nwlt) :: mask
     INTEGER :: idim
+    REAL (PR), DIMENSION (dim,nwlt) :: nHat
+    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, vNorm_back, vNorm_for
 
+    ! If module not used return
+    IF(hypermodel == 0) THEN
+       RETURN
+    END IF
+
+!!$    ! Create obstacle mask
+!!$    IF(ALLOCATED(chi))DEALLOCATE(chi)
+!!$    ALLOCATE(chi(1:nwlt))
+!!$    chi(1:nwlt)=mask(1:nwlt)
+!!$    
+!!$    ! Create obstacle normal vector
+!!$    IF(ALLOCATED(nHat))DEALLOCATE(nHat)
+!!$    ALLOCATE(nHat(1:dim,1:nwlt))
+!!$    nHat(1,1:nwlt)=-1.0_pr
+!!$    nHat(2,1:nwlt)=0.0_pr
+
+
+    ! Calculate nHat for mask
+    ! nHat in this case is localized around the mask interface so
+    ! use of the mask in implementation is not needed.
+    CALL c_diff_fast(mask,du(:,1:dim),d2u(:,1:dim),j_lev,nwlt,0,10,1,1,1)
     DO idim=1,dim
-       v_back(1:nwlt,idim) = v_back(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
-       v_for(1:nwlt,idim) = v_for(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
+       nHat(idim,:)=du(:,idim)/(abs(du(:,idim))+1.0e-8_pr)
     END DO
-    visc(1:nwlt) = visc(1:nwlt)*(1.0_pr-mask(1:nwlt))
 
+    ! Create normal projection of viscosity vector
+    vNorm_back=0.0_pr
+    vNorm_for=0.0_pr
+    DO idim=1,dim
+       vNorm_back(:,idim)=v_back(:,idim)*nHat(idim,:)
+       vNorm_for(:,idim)=v_for(:,idim)*nHat(idim,:)
+    END DO
+
+    ! Subtract normal component of viscosity vector
+    DO idim=1,dim
+       v_back(:,idim) = v_back(:,idim)-vNorm_back(:,idim)*nHat(idim,:)
+       v_for(:,idim) = v_for(:,idim)-vNorm_for(:,idim)*nHat(idim,:)
+    END DO
+
+
+
+!!$
+!!$    DO idim=1,dim
+!!$       v_back(1:nwlt,idim) = v_back(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
+!!$       v_for(1:nwlt,idim) = v_for(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
+!!$    END DO
+!!$    visc(1:nwlt) = visc(1:nwlt)*(1.0_pr-mask(1:nwlt))
 
   END SUBROUTINE add_obstacle
 
@@ -479,15 +525,22 @@ CONTAINS
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
     REAL (pr), DIMENSION (ng,n_integrated) :: F
     REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
-    INTEGER :: shift, i
+    INTEGER :: shift, i, j
     REAL (pr), DIMENSION(dim,ng) :: h_arr
     REAL (pr), DIMENSION(dim) :: hhx
+
+    REAL (pr), DIMENSION(ng,dim) :: Fn
     
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hhx(i)=MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hhx(i) )
-    END DO
+    ! If hypermodel is turned off return
+    IF(hypermodel == 0) THEN
+       RETURN
+    END IF
+
+!!$    CALL get_all_local_h (h_arr)
+!!$    DO i=1,dim
+!!$       hhx(i)=MINVAL(h_arr(i,:))
+!!$       CALL parallel_global_sum( REALMINVAL=hhx(i) )
+!!$    END DO
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
@@ -516,14 +569,31 @@ CONTAINS
        END DO
 
     END IF
+
+!!$    ! Modify flux for obstacles
+!!$    ! Create normal flux projection
+!!$    Fn(1:ng,1:dim)=0.0_pr
+!!$    DO j=1,dim
+!!$       i=n_var_mom(j)
+!!$       shift=(i-1)*ng
+!!$       Fn(1:ng,j)=Fn(1:ng,j)+rhs(shift+1:shift+ng)*nHat(j,1:ng)
+!!$    END DO
+!!$    ! Subtract normal flux inside obstacle
+!!$    DO j=1,dim
+!!$       i=n_var_mom(j)
+!!$       shift=(i-1)*ng
+!!$       rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng)-chi(1:ng)*nHat(j,1:ng)*Fn(1:ng,j)
+!!$    END DO
+
   END SUBROUTINE hyperbolic
 
   SUBROUTINE hyperbolic_diag(rhs, ng)
     IMPLICIT NONE
-    INTEGER :: ng, ieq, idim
+    INTEGER :: ng, ieq, idim, i, j
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
     REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift
+    REAL (pr), DIMENSION (ng,dim) :: Fn
 
     IF (hyper_mode == 1) THEN
        CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
@@ -549,6 +619,21 @@ CONTAINS
        END DO
 
     END IF
+
+!!$    ! Modify flux for obstacles
+!!$    ! Create normal flux projection
+!!$    Fn(1:ng,1:dim)=0.0_pr
+!!$    DO j=1,dim
+!!$       i=n_var_mom(j)
+!!$       shift=(i-1)*ng
+!!$       Fn(1:ng,j)=Fn(1:ng,j)+rhs(shift+1:shift+ng)*nHat(j,1:ng)
+!!$    END DO
+!!$    ! Subtract normal flux inside obstacle
+!!$    DO j=1,dim
+!!$       i=n_var_mom(j)
+!!$       shift=(i-1)*ng
+!!$       rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng)-chi(1:ng)*nHat(j,1:ng)*Fn(1:ng,j)
+!!$    END DO
 
   END SUBROUTINE hyperbolic_diag
 

@@ -37,6 +37,10 @@ MODULE user_case
   INTEGER startup_flag
 !  REAL (pr), DIMENSION(2+dim) :: scl_global
 
+ ! Testing
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: nHat_test
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: chi_test
+
 
 CONTAINS
 
@@ -778,24 +782,23 @@ CONTAINS
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,n_integrated) :: S,dotProd
+    REAL (pr), DIMENSION (ng,n_integrated) :: S
     REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
     ! 
     ! Obstacle variables
     !
     REAL (pr), DIMENSION (dim) :: nHat
     REAL (pr), DIMENSION (ng) :: chi
+    REAL (pr), DIMENSION (ng,dim) :: Fn
 
     !set up for arbitrary dimensionality
 
     !
     !--Modify flux for immersed boundary
     !
-    nHat(1) = 1.0_pr ! xHat
+    nHat(1) =-1.0_pr ! xHat
     nHat(2) = 0.0_pr ! yHat
     chi = user_chi(ng,t)
-
-!!$    u(:,2)=u(:,2)*(1.0_pr-chi(:))
 
     ! Impose zero velocity condition
     p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
@@ -816,19 +819,6 @@ CONTAINS
        F(:,n_var_energy,j) = ( u_integrated(:,n_var_energy) + p(:) )*u_integrated(:,j+1)/u_integrated(:,1) ! (e+p)*u_j
     END DO
 
-!!$    dotProd=0.0_pr
-!!$   DO ie=1,n_integrated
-!!$       DO j=1,dim
-!!$          dotProd(1:ng,ie)=dotProd(1:ng,ie)+F(1:ng,ie,j)*nHat(j)
-!!$       END DO
-!!$    END DO
-!!$
-!!$    DO ie=1,n_integrated
-!!$       DO j=1,dim
-!!$          F(1:ng,ie,j)=F(1:ng,ie,j)-chi(1:ng)*F(1:ng,ie,j)*nHat(j)
-!!$       END DO
-!!$    END DO
-
     ! Set up Euler Equations
     user_rhs = 0.0_pr
     DO j = 1, dim
@@ -836,12 +826,23 @@ CONTAINS
        DO i = 1, n_integrated
           shift=(i-1)*ng
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
-          if (i == 2) then
-             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1-chi(1:ng))
-          end if
        END DO
     END DO
 
+    ! Subtract normal component of momentum into obstacle
+    ! Create normal flux projection
+    Fn(1:ng,1:dim)=0.0_pr
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       Fn(1:ng,j)=Fn(1:ng,j)+user_rhs(shift+1:shift+ng)*nHat(j)
+    END DO
+    ! Subtract normal flux inside obstacle
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-chi(1:ng)*nHat(j)*Fn(1:ng,1)
+    END DO
 
 
     ! Create source term
@@ -887,6 +888,7 @@ CONTAINS
     !
     REAL (pr), DIMENSION (dim) :: nHat
     REAL (pr), DIMENSION (ng) :: chi
+    REAL (pr), DIMENSION (ng,dim) :: Fn
 
     !set up for arbitrary dimensionality
 
@@ -896,10 +898,6 @@ CONTAINS
     nHat(1) =-1.0_pr ! xHat
     nHat(2) = 0.0_pr ! yHat
     chi = user_chi(ng,t)
-
-!!$    u_prev(:,2)=u_prev(:,2)*(1.0_pr-chi(:))
-!!$    u(:,2)=u(:,2)*(1.0_pr-chi(:))
-
 
     p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
     p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
@@ -927,23 +925,31 @@ CONTAINS
                     + ( u_prev(:,n_var_energy) + p_b(:) )*(u(:,j+1)/u_prev(:,1)-u_prev(:,j+1)/u_prev(:,1)**2*u(:,1) )
     END DO
 
-!!$    DO ie=1,n_integrated
-!!$       DO j=1,dim
-!!$          F(1:ng,ie,j)=F(1:ng,ie,j)-chi(1:ng)*F(1:ng,ie,j)*nHat(j)
-!!$       END DO
-!!$    END DO
-
-
     user_Drhs = 0.0_pr
     DO j = 1, dim
        CALL c_diff_fast(F(:,1:n_integrated,j), du(1:n_integrated,:,:), d2u(1:n_integrated,:,:), j_lev, ng, meth, 10, n_integrated, 1, n_integrated) ! du(i,:,k)=dF_ij/dx_k
        DO i = 1, n_integrated
           shift=(i-1)*ng
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
-          if (i == 2) then
-             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1-chi(1:ng))
-          end if
+!!$          if (i == 2) then
+!!$             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1-chi(1:ng))
+!!$          end if
        END DO
+    END DO
+
+    ! Subtract normal component of momentum into obstacle
+    ! Create normal flux projection
+    Fn(1:ng,1:dim)=0.0_pr
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       Fn(1:ng,j)=Fn(1:ng,j)+user_Drhs(shift+1:shift+ng)*nHat(j)
+    END DO
+    ! Subtract normal flux inside obstacle
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-chi(1:ng)*nHat(j)*Fn(1:ng,1)
     END DO
 
 
@@ -993,6 +999,7 @@ CONTAINS
     !
     REAL (pr), DIMENSION (dim) :: nHat
     REAL (pr), DIMENSION (ng) :: chi
+    REAL (pr), DIMENSION (ng,dim) :: Fn
 
     !set up for arbitrary dimensionality
 
@@ -1002,10 +1009,6 @@ CONTAINS
     nHat(1) =-1.0_pr ! xHat
     nHat(2) = 0.0_pr ! yHat
     chi = user_chi(ng,t)
-
-!!$    u_prev(:,2)=u_prev(:,2)*(1.0_pr-chi(:))
-!!$    u(:,2)=u(:,2)*(1.0_pr-chi(:))
-
 
    p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
     p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
@@ -1042,13 +1045,6 @@ CONTAINS
        F(:,n_var_energy,j) = gamma*u_prev(:,j+1)/u_prev(:,1)
     END DO
     
-!!$    DO ie=1,n_integrated
-!!$       DO j=1,dim
-!!$          F(1:ng,ie,j)=F(1:ng,ie,j)-chi(1:ng)*F(1:ng,ie,j)*nHat(j)
-!!$       END DO
-!!$    END DO
-
-
     user_Drhs_diag = 0.0_pr
     DO j = 1, dim
        CALL c_diff_fast(F(:,1:n_integrated,j), du(1:n_integrated,:,:), d2u(1:n_integrated,:,:), &
@@ -1056,11 +1052,27 @@ CONTAINS
        DO i = 1, n_integrated
           shift=(i-1)*ng
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-          if (i == 2) then
-             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1-chi(1:ng))/F(:,i,j)
-          end if
+!!$          if (i == 2) then
+!!$             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1-chi(1:ng))
+!!$          end if
        END DO
     END DO
+
+    ! Subtract normal component of momentum into obstacle
+    ! Create normal flux projection
+    Fn(1:ng,1:dim)=0.0_pr
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       Fn(1:ng,j)=Fn(1:ng,j)+user_Drhs_diag(shift+1:shift+ng)*nHat(j)
+    END DO
+    ! Subtract normal flux inside obstacle
+    DO j=1,dim
+       i=n_var_mom(j)
+       shift=(i-1)*ng
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)-chi(1:ng)*nHat(j)*Fn(1:ng,1)
+    END DO
+
 
     ! Create Source Terms
     S=0.0_pr
@@ -1093,6 +1105,25 @@ CONTAINS
     user_chi = 0.5_pr * ( 1.0_pr + sign(1.0_pr,(x(:,1)-xR)) )
 
   END FUNCTION user_chi
+
+  SUBROUTINE user_obstacle (nlocal,t_local,chi,nHat)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    INTEGER :: i
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal) :: chi
+    REAL (PR), DIMENSION (dim,nlocal) :: h_arr, nHat
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+
+    CALL get_all_local_h (h_arr)
+
+    chi = user_chi(nlocal,t_local)
+    CALL c_diff_fast(chi(1:nlocal),du(1:nlocal,1:dim),d2u(1:nlocal,1:dim), j_lev,nlocal,0,11,1,1,1)
+    DO i=1,dim
+       nHat(i,:)=du(:,i)/(abs(du(:,i))+1.0e-8_pr)
+    END DO
+
+  END SUBROUTINE user_obstacle
 
 
   !
@@ -1219,7 +1250,14 @@ CONTAINS
 !
 ! Calculate additional field variables
 !
- 
+ ! Test getting obstacle and nHat          
+  IF(ALLOCATED(chi_test)) DEALLOCATE(chi_test)
+  ALLOCATE(chi_test(nwlt))
+  IF(ALLOCATED(nHat_test)) DEALLOCATE(nHat_test)
+  ALLOCATE(nHat_test(dim,nwlt))
+  CALL user_obstacle(nwlt,t_local,chi_test,nHat_test)
+
+
 !!$    IF(.NOT. flag) THEN
 !!$       c = SQRT( gamma*(gamma-1.0_pr)* &
 !!$            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! sound speed
@@ -1234,10 +1272,10 @@ CONTAINS
 !!$! Jonathan's non-dimensionalization
 !!$    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
 !!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-    u(:,n_var_heat) = heat_addition(nwlt, t_local)
+    u(:,n_var_heat) = nHat_test(1,:)!heat_addition(nwlt, t_local)
     We = w_e(u, u, nwlt, n_integrated, 0)
-    u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
-    u(:,n_var_temp) = u(:,n_var_pressure)/u(:,1) ! Temperature
+    u(:,n_var_reaction) = nHat_test(2,:)!We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
+    u(:,n_var_temp) = chi_test(:)!u(:,n_var_pressure)/u(:,1) ! Temperature
 !    u(:,n_var_visc) = visc(:)
 
   END SUBROUTINE user_additional_vars
