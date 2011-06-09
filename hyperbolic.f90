@@ -28,10 +28,10 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: c_sound 
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: chi
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: nHat
+!  REAL (pr), DIMENSION (:), ALLOCATABLE :: chi
+!  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: nHat
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag, add_obstacle,v_back
+       hyperbolic, hyperbolic_diag, add_obstacle, min_wall_type, max_wall_type
   
 CONTAINS
   
@@ -256,7 +256,7 @@ CONTAINS
 
   END SUBROUTINE set_diffusion
 
-  SUBROUTINE add_BC (nlocal, jlev)
+  SUBROUTINE add_bc (nlocal, jlev)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev,nlocal
     INTEGER :: i, idim
@@ -280,8 +280,8 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              DO idim=1,dim
                 IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
-                   IF( min_wall_type(idim).NE.0 ) THEN
-                      v_back(iloc(1:nloc),idim) = 0.0_pr
+                   IF( min_wall_type(idim).NE.0 ) THEN ! Reflecting Wall Conditions
+                      v_back(iloc(1:nloc),idim) = 0.0_pr ! Set normal flux to zero
                       v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
@@ -295,7 +295,67 @@ CONTAINS
        END IF
     END DO
 
-  END SUBROUTINE add_BC
+  END SUBROUTINE add_bc
+
+  SUBROUTINE nHat_bc (nlocal, nHat)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (PR), DIMENSION (dim,nwlt), INTENT(INOUT) :: nHat
+    INTEGER :: i,ii, idim
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    !NOTE: this conditions are not perfect, since they overrde each other and do not distinguish 
+    !      between corners, edges, faces.  This can be modified in the future to make it more flexible
+    !      using face_type information.  In this ces the input will hae to be modified.
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             DO idim=1,dim
+                IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
+                   IF (min_wall_type(idim).EQ.0 ) THEN ! Immersed boundary on domain edge
+                      DO i=1,dim
+                         IF (i == idim) THEN
+                            nHat(i,iloc(1:nloc)) = 0.0_pr ! Normal flux to zero and tangential to 1
+                         ELSE 
+                            DO ii=1,nloc
+                               IF(nHat(i,iloc(ii)) /= 0.0_pr) THEN
+                                  nHat(i,iloc(ii)) = sign(1.0_pr,nHat(i,iloc(ii))) !1.0_pr/SQRT(REAL(dim)-1.0_pr)
+                               END IF
+                            END DO
+                         END IF
+                      END DO
+                   END IF
+                ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
+                   IF (min_wall_type(idim).EQ.0 ) THEN ! Immersed boundary on domain edge
+                      DO i=1,dim
+                         IF (i == idim) THEN
+                            nHat(i,iloc(1:nloc)) = 0.0_pr ! Normal flux to zero and tangential to 1
+                         ELSE 
+                            DO ii=1,nloc
+                               IF(nHat(i,iloc(ii)) /= 0.0_pr) THEN
+                                  nHat(i,iloc(ii)) = sign(1.0_pr,nHat(i,iloc(ii))) !1.0_pr/SQRT(REAL(dim)-1.0_pr)
+                               END IF
+                            END DO
+                         END IF
+                      END DO
+                   END IF
+                END IF
+             END DO
+          END IF
+       END IF
+    END DO
+
+  END SUBROUTINE nHat_bc
 
   SUBROUTINE add_obstacle (nwlt,mask)
     IMPLICIT NONE
@@ -327,8 +387,11 @@ CONTAINS
     ! use of the mask in implementation is not needed.
     CALL c_diff_fast(mask,du(:,1:dim),d2u(:,1:dim),j_lev,nwlt,0,10,1,1,1)
     DO idim=1,dim
-       nHat(idim,:)=du(:,idim)/(abs(du(:,idim))+1.0e-8_pr)
+       nHat(idim,:)=du(:,idim)/(SQRT(SUM(du(:,:)**2,DIM=2))+1.0e-8_pr)
     END DO
+
+    ! Correct nHat on boundaries
+    CALL nHat_bc(nwlt,nHat)
 
     ! Create normal projection of viscosity vector
     vNorm_back=0.0_pr

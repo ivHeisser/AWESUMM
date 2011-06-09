@@ -96,7 +96,7 @@ LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
 
-LOCAL_COMPILE_MODE=2
+LOCAL_COMPILE_MODE=1
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging

@@ -391,6 +391,10 @@ if( strcmp(fig_type , 'solution') )
 	wmax = max(max(u(:,:,zslice)))
       end
       axis([xmin xmax ymin ymax]);
+      if size(bounds,2) == 6
+	 wmin=bounds(5);
+	 wax=bounds(6);
+      end
       caxis([wmin wmax]);
       view(0,90);
       ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
