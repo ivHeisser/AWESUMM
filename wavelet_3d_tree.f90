@@ -1408,6 +1408,8 @@ CONTAINS
     IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'
     !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
+    !CALL count_DB_InternalBoundary( OUTPUT=.TRUE., FILE=666, VERB=.TRUE. )
+    
   END SUBROUTINE adapt_grid
 
 
