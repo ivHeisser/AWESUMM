@@ -7,7 +7,7 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-POSTPROCESS_DIR = '/home/jregele/research/wlt/jregele/post_process'
+POSTPROCESS_DIR = '/home/jregele/personal/wlt_code/jregele/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
 %POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process']
 
@@ -52,8 +52,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Temperature' ...% plot_comp,
-, 130 ...% station_num,
+, 'Visc' ...% plot_comp,
+, 0 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ... % n0 

@@ -1703,8 +1703,7 @@ CONTAINS
     
     
     ! print decomposition statistics (if do_verb)
-! Too much printing to screen
-!    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
+    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.1) ! JDR changed to > 1 rather than zero
     
 
     

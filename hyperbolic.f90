@@ -161,7 +161,7 @@ CONTAINS
     ! Minimum density fix
     REAL (pr) :: den_min
 
-    den_min=0.1_pr
+    den_min=0.01_pr
 
     CALL get_all_local_h (h_arr)
     DO i=1,dim
@@ -194,14 +194,14 @@ CONTAINS
           ! Try volume filter
           vMask_loc = ABS(visc)
           
-          ! Prevent density from getting too small
-          IF (i==1) THEN
-             DO j=1,n
-                IF (u(j,1) .LT. den_min) THEN
-                   vMask_loc(j)=1.0_pr
-                END IF
-             END DO
-          END IF
+!!$          ! Prevent density from getting too small
+!!$          IF (i==1) THEN
+!!$             DO j=1,n
+!!$                IF (u(j,1) .LT. den_min) THEN
+!!$                   vMask_loc(j)=1.0_pr
+!!$                END IF
+!!$             END DO
+!!$          END IF
 
           CALL hyper_filter(vMask_loc, j_lev, n, 1)
           uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
@@ -212,6 +212,12 @@ CONTAINS
     DO i=1,n
        vMask_loc(i) = MIN(vMask_loc(i),1.0_pr)
     END DO
+
+    ! Force viscosity everywhere if density is too small
+    IF (MINVAL(u(1:n,1)) .LT. den_min) THEN
+       vMask_loc(1:n)=1.0_pr
+       PRINT*, 'MINIMUM DENSITY: ', MINVAL(u(1:n,1))
+    END IF
     
     IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
        WRITE(*,'("ERROR: n_var_mom is either not allocated or not set up right")') 
@@ -247,11 +253,11 @@ CONTAINS
     CALL shift_by(vMask, phiTemp, nwlt, -1)
     v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
 
-!!$    ! Non-conservative formulation
-!!$    DO i=1,dim
-!!$       v_for(1:nwlt,i) = visc(1:nwlt)
-!!$       v_back(1:nwlt,i) = visc(1:nwlt)
-!!$    END DO
+    ! Non-conservative formulation
+    DO i=1,dim
+       v_for(1:nwlt,i) = visc(1:nwlt)
+       v_back(1:nwlt,i) = visc(1:nwlt)
+    END DO
 
 
   END SUBROUTINE set_diffusion
