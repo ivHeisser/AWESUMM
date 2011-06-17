@@ -16,7 +16,7 @@ file_gen   = 'hpe_IT.'
 
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0, normal; 1, hard restart; 2, soft restart; 3, restart from IC
-IC_filename 		= 'results/hpe_slip_eta1.0750.res'
+IC_filename 		= 'results/hpe_IT.0000.p0.res'
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
@@ -25,10 +25,10 @@ IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no g
 
 dimension  = 3		 	#  dimensions
 t_begin	   = 0.00e+00    	#  tbeg
-t_end      = 1.00e+01     	#  tend
+t_end      = 1.00e+02     	#  tend
 t_adapt    = 1.00e+09       	# when t > t_adapt use an adaptive time step if possible
-dt         = 5.00e-03	        #  dt
-dtwrite    = 5.00e-03		#  dtwrite
+dt         = 1.00e-05	        #  dt
+dtwrite    = 5.00e-05		#  dtwrite
 dtmax = 1.0000000e+02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 
@@ -43,7 +43,7 @@ M_vector   = 10, 5, 5	  				#  Mx, My, Mz
 j_mn_init  = 3            			#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN
-J_MX 	   = 3         					#  J_MX
+J_MX 	   = 8         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 1,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -129,7 +129,7 @@ wavenumber       = 6.2832				# wavenumber for analytic solution
 Fr      	 = 1.0e-00    				# Froud number
 
 #viscosity 
-Re      	 = 1.0e+00   				# Reynolds number
+Re      	 = 1.0e+02   				# Reynolds number
 A_LH             = 1.0e+02                              # L/H, U/W, ratio of horizontal to depth length scales (and velocity scales)
 nu_ratio         = 1.0e-04                              # nu_v/nu_h, ratio of vertical to horizontal viscosities
 visconoff        = 1.0					# 1-turns visc on, 0-turns visc off

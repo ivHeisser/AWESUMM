@@ -1,4 +1,4 @@
-MODULE user_case
+ MODULE user_case
   ! CASE 2 D Shallow Water Equations
   USE precision
   USE wlt_vars

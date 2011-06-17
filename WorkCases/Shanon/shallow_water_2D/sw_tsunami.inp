@@ -12,16 +12,16 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'sw_tsunami_fornewics.'
+file_gen = 'sw_tsunami.'
 dimension = 2		#  dim (2,3), # of dimensions
 #IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
-IC_restart_mode = 1    #  0, normal; 1, hard restart; 2, soft restart; 3, restart from IC
+IC_restart_mode = 3    #  0, normal; 1, hard restart; 2, soft restart; 3, restart from IC
 #IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
-IC_filename = 'results/sw_tsunami_fornewics.3581.p0.res'
+IC_filename = 'results/sw_tsunami_fornewics.0000.res'
 #IC_filename = 'results/cshallow_water_2d_CASE3.9999.res'
 
 

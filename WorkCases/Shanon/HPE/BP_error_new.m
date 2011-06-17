@@ -29,7 +29,8 @@ n0=[[0 1 1]' [0 1 -1]'];
 procnum='p';
 slice=50;
 
-eta_temp=[1, 2, 3, 4];
+eta_temp=[5, 1, 6, 2, 3];
+%eta_temp=[1, 2, 3, 4];
 file_nobp='hpe_slip.';
 file_bp_beg='hpe_slip_eta';
 file_bp_end='.';
@@ -86,20 +87,20 @@ end
         uvar_anal(j, :) = (1+y(j))/2;
     end
 
-    %Plotting
-    figure  %Error vs. z analytical
-    for i=1:length(eta_temp)
-        semilogy(y, abs(uvar_anal(:, slice)-uvar_bp(:, slice, i)),'Linewidth', 2)
-        legendtext(i, :) = ['\eta_{pen}=', num2str(eta_v(i), '%10.0e')];
-        hold all
-    end
-    legendtextfinal=cellstr(legendtext);
-    legend(legendtextfinal)
-    title('Error wrt z, Analytical', 'fontsize', 20, 'fontweight', 'b')
-    xlabel('z', 'fontsize', 20, 'fontweight', 'b')
-    ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
-    set(gca,  'FontSize',20)
-    hold off
+%     %Plotting
+%     figure  %Error vs. z analytical
+%     for i=1:length(eta_temp)
+%         semilogy(y, abs(uvar_anal(:, slice)-uvar_bp(:, slice, i)),'Linewidth', 2)
+%         legendtext(i, :) = ['\eta_{pen}=', num2str(eta_v(i), '%10.0e')];
+%         hold all
+%     end
+%     legendtextfinal=cellstr(legendtext);
+%     legend(legendtextfinal)
+%     title('Error wrt z, Analytical', 'fontsize', 20, 'fontweight', 'b')
+%     xlabel('z', 'fontsize', 20, 'fontweight', 'b')
+%     ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
+%     set(gca,  'FontSize',20)
+%     hold off
     
     figure  %Error vs. z numerical
     for i=1:length(eta_temp)
@@ -109,25 +110,26 @@ end
     end
     legendtextfinal=cellstr(legendtext);
     legend(legendtextfinal)
-    title('Error wrt z, Numerical', 'fontsize', 20, 'fontweight', 'b')
-    xlabel('z', 'fontsize', 20, 'fontweight', 'b')
-    ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
+    title('Error wrt z', 'fontsize', 20)
+    xlabel('z', 'fontsize', 20)
+    ylabel('Error', 'fontsize', 20)
     set(gca,  'FontSize',20)
+   
     hold off
     
-    figure  %velocity profiles, analytical
-    for i=1:length(eta_temp)
-        plot(y, uvar_bp(:, slice, i), 'Linewidth', 2)
-        legendtext(i, :) = ['\eta_{pen}=', num2str(eta_v(i), '%10.0e')];
-        hold all
-        %legend(legendtext(i, :))
-    end
-    legendtextfinal=cellstr(legendtext);
-    plot(y, uvar_anal(:, slice), 'Linewidth', 2)
-    title('Velocity Profiles with Analytical', 'fontsize', 20, 'fontweight', 'b')
-    xlabel('z', 'fontsize', 20, 'fontweight', 'b')
-    ylabel('U(z)', 'fontsize', 20, 'fontweight', 'b')
-    legend(legendtextfinal,'Anal')
+%     figure  %velocity profiles, analytical
+%     for i=1:length(eta_temp)
+%         plot(y, uvar_bp(:, slice, i), 'Linewidth', 2)
+%         legendtext(i, :) = ['\eta_{pen}=', num2str(eta_v(i), '%10.0e')];
+%         hold all
+%         %legend(legendtext(i, :))
+%     end
+%     legendtextfinal=cellstr(legendtext);
+%     plot(y, uvar_anal(:, slice), 'Linewidth', 2)
+%     title('Velocity Profiles with Analytical', 'fontsize', 20, 'fontweight', 'b')
+%     xlabel('z', 'fontsize', 20, 'fontweight', 'b')
+%     ylabel('U(z)', 'fontsize', 20, 'fontweight', 'b')
+%     legend(legendtextfinal,'Anal')
     
         figure  %velocity profiles, numerical
     for i=1:length(eta_temp)
@@ -144,6 +146,7 @@ end
     legend(legendtextfinal,'Num-NoBP')
 
     
+    
     error=zeros(size(eta_v));
     for  i=1:length(eta_temp)       
         %error(i)=sqrt(sum(sum((uvar_nobp_temp-uvar_bp_temp).^2)))/length(uvar_nobp_temp(:))/max(max(uvar_nobp_temp(:, :)));
@@ -156,25 +159,32 @@ end
         l2err2(i)=sqrt(sum((l2errtemp2(:).^2)/length(l2errtemp2(:))))/abs(max(uvar_nobp(:)));
     end
     
-    figure
-    loglog(eta_v, error1, 'r', 'Linewidth', 2)
-    hold all
-    loglog(eta_v, l2err1, 'b', 'Linewidth', 2)
-    title('Error Convergence, Analytical', 'fontsize', 20, 'fontweight', 'b')
-    xlabel('\eta_{pen}', 'fontsize', 20, 'fontweight', 'b')
-    ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
-    legend('max', 'L2')
-    hold off
-    
+%     figure
+%     loglog(eta_v, error1, 'r', 'Linewidth', 2)
+%     hold all
+%     loglog(eta_v, l2err1, 'b', 'Linewidth', 2)
+%     title('Error Convergence, Analytical', 'fontsize', 20, 'fontweight', 'b')
+%     xlabel('\eta_{pen}', 'fontsize', 20, 'fontweight', 'b')
+%     ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
+%     legend('max', 'L2')
+%     hold off
+%     
 figure
-    loglog(eta_v, error2, 'r', 'Linewidth', 2)
-    hold all
-    loglog(eta_v, l2err2, 'b', 'Linewidth', 2)
-    title('Error Convergence, Numerical', 'fontsize', 20, 'fontweight', 'b')
-    xlabel('\eta_{pen}', 'fontsize', 20, 'fontweight', 'b')
-    ylabel('Error', 'fontsize', 20, 'fontweight', 'b')
-    legend('max', 'L2')
-
+    %loglog(eta_v, error2, 'r', 'Linewidth', 2)
+    %hold all
+    
+    slope_max = polyfit(log(eta_v), log(l2err2), 1);
+    fitfunc=exp(slope_max(2))*eta_v.^(slope_max(1));
+    loglog(eta_v, l2err2, 'ko', 'Linewidth', 2, 'MarkerEdgeColor','k', 'MarkerFaceColor','r')
+    hold on
+    loglog(eta_v, fitfunc, '--k', 'Linewidth', 2)
+    %title('Error Convergence, Numerical', 'fontsize', 20, 'fontweight', 'b')
+    xlabel('\eta_{pen}', 'fontsize', 20)
+    ylabel('L_{2} Error', 'fontsize', 20)
+    %legend('max', 'L2')
+    axis([1e-3 5e-1 1e-6, 3e-5])
+    grid on
+    
     function [jmax1, nx, ny, nz]=getjmax(file)
         var='U';
         m=5;
@@ -182,7 +192,7 @@ figure
         [uvar,x,y,z,nx,ny,nz,dim,time] ...
             =  inter3d(file,eps,bounds,var,j_range1,station_num, procnum);
         jmax1=log(nx/m)/log(2) + 1;
-        jmax1=10;
+        jmax1=8;
         j_range1=[0 jmax1];
         [uvar,x,y,z,nx,ny,nz,dim,time] ...
             =  inter3d(file,eps,bounds,var,j_range1,station_num, procnum);
@@ -190,6 +200,13 @@ figure
 
     function [eta_out]=geteta(eta_in)
         eta_str=['1e-', num2str(eta_in)];
+        if eta_in==5
+            eta_str=['5e-1'];
+        elseif eta_in==6
+            eta_str=['5e-2'];
+        elseif eta_in==7
+            eta_str=['5e-3'];
+        end
         eta_out=str2num(eta_str);
     end
 

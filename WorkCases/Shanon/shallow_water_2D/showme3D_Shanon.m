@@ -49,12 +49,12 @@ mrkcl = [0,0,0];
 mrksz = 1;
 eps=0.0;
 bounds=[0];
-j_range= [0 5];
+j_range= [0 9];
 station_num= iter;
 plot_type = 'surf';
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='s';
+procnum='p';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');

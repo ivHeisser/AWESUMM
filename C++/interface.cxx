@@ -84,7 +84,7 @@ extern "C" void DB_PRINT_INFO () {
 }
 extern "C" void db1_ (const P_SIZE* p_in) {
   Node* n = (Node*) *p_in;
-  printf ("testing node [%d %d] at %d, tlp=%x, id=%d\n",
+  printf ("testing node [%d %d] at %d, tlp=%p, id=%d\n",
 	  n->ii[0],n->ii[1],g->par_rank,n->get_tlp(),n->id);
   if ( n->get_tlp() == & f->f_sig ) printf ("of SIG list\n");
   if ( n->get_tlp() == & f->f_gho ) printf ("of GHO list\n");
@@ -534,6 +534,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  // put it into del list
 	  //if (current_in_sig_list->level != 0)
 	  f->f_sig.tlp_node_exclude (current_in_sig_list);
+	  current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
 	}
       }
       current_in_sig_list = next_current;
@@ -557,6 +558,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  // put it into del list
 	  //if (current_in_gho_list->level != 0)
 	  f->f_gho.tlp_node_exclude (current_in_gho_list);
+	  current_in_gho_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
 	}
       }
       current_in_gho_list = next_current;
@@ -594,6 +596,7 @@ void DB_REMOVE_FROM_LIST_BY_POINTER (P_SIZE* p_in) {
   Node* node = (Node*) *p_in;
   if (node->get_tlp()) {
     node->get_tlp()->tlp_node_exclude (node);
+    node->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
     node->id = intermediate_id;
   }
 }
@@ -616,20 +619,18 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
       next_current = current_in_sig_list->next_tlp;
       
       if (!(current_in_sig_list->id & (significant_id | adjacent_id))) {
-      //if ((current_in_sig_list->id == zero_id) ||       // put the node into gho list
-      //	  (current_in_sig_list->id == old_id)) {
 	f->f_sig.tlp_node_exclude (current_in_sig_list);
 	
-	//current_in_sig_list->id = intermediate_id;
-	// int i;
-        // if (current_in_sig_list->val)
-	//  for ( i=0; i<g->VAL_NUM; ++i)
-	//    current_in_sig_list->val[i] = 0.0;
-        //if (current_in_sig_list->ival)
-	//  for ( i=0; i<g->VAL_NUM_I; ++i)
-	//    current_in_sig_list->ival[i] = 0;
-	f->f_gho.tlp_node_include_b (current_in_sig_list);
-	// num ++;
+	//Oleg 05.02.2011: For scalar code, n_update /= 0, thus ghost values are used in adapt grid
+#ifdef MULTIPROC
+    current_in_sig_list->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+    current_in_sig_list->id = intermediate_id;
+    //f->f_gho.tlp_node_include_b (current_in_sig_list); 
+    //printtfPARALLEL();   // This erroneous line is intentionally added. By uncommenting it, you can make sure whether "#ifdef MULTIPROC" is working properly.
+#else  
+    f->f_gho.tlp_node_include_b (current_in_sig_list);
+    //printfSERIAL();      // This erroneous line is intentionally added. By uncommenting it, you can make sure whether "#ifdef MULTIPROC" is working properly.
+#endif
       }
       current_in_sig_list = next_current;
     }

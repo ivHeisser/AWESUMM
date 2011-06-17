@@ -18,7 +18,9 @@ typedef unsigned long long int  P_SIZE;     //  integer*8
 typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 on 64 bits
 #endif                                      //
 
-#include <stdlib.h>
+//#include <stdlib.h>  // JDR 
+#include <cstdlib> // JDR 
+#include <cstdio> // JDR 
 
 #ifdef EBUG_SAFE
 #include <iostream>
@@ -220,7 +222,7 @@ class Node
   
   void set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   void rearrange_leaves (const int&, const int&);
-  
+  void zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   
   
 #elif TREE_VERSION == 1

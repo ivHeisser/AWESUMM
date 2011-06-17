@@ -1,5 +1,3 @@
-!#define INTEGER8_DEBUG_AR                                                                                         !AR 2/21/2011! added by AR
-
 !-------------------------------------------------------!
 ! define whether to use C or Fortran style node pointer !
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -26,6 +24,8 @@
 #define DECLARE_NODE_POINTER TYPE(node), POINTER
 #endif
 
+!#define INTEGER8_DEBUG_AR   
+
 MODULE db_tree
   USE precision
 !!$  USE wlt_trns_vars
@@ -40,23 +40,21 @@ MODULE db_tree
   INTEGER, PUBLIC  :: j_mn_init_DB
   INTEGER, DIMENSION(:), ALLOCATABLE :: mxyz_DB, nxyz_DB, prd_DB
   INTEGER, DIMENSION(:), ALLOCATABLE :: ixyz_DB, ixyz1_DB, ixyz_wlt_DB, ixyz_shift
-! INTEGER, DIMENSION(:), ALLOCATABLE :: i_l, i_h, i_p                                              !AR 2/21/2011! commented by AR
-  INTEGER, DIMENSION(:), ALLOCATABLE :: i_l, i_h                                                   !AR 2/21/2011! added by AR
-  INTEGER*8, DIMENSION(:), ALLOCATABLE :: i_p                                                      !AR 2/21/2011! added by AR
+  INTEGER, DIMENSION(:), ALLOCATABLE :: i_l, i_h  
+  INTEGER*8, DIMENSION(:), ALLOCATABLE :: i_p     
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: ivec
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
   INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx_DB, h_DB
-!AR 2/8/2011!  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)
 #ifdef COP_1
   ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
   !         and save memory for large J_MX .inp parameters
   PRIVATE :: wgh_DB
-  PRIVATE :: wgh_df_DB                                                         !AR 2/8/2011!
+  PRIVATE :: wgh_df_DB 
 #else
   !         default is undefined and wgh_DB() is an allocatable array
   REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:)
-  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)                              !AR 2/8/2011!
+  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)  
 #endif
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
@@ -82,6 +80,7 @@ MODULE db_tree
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
+  LOGICAL :: first_call_of_DBIB = .TRUE.
 
 
   !===================================================================!
@@ -96,6 +95,7 @@ MODULE db_tree
        clean_id_DB,            &
        compare_DB,             &
        count_DB,               &
+       count_DB_InternalBoundary, &
        diff_diag_aux_DB,       &
        indices_DB,             &
        init_DB_tree_aux,       & ! set tree and the domain decomposition
@@ -163,9 +163,6 @@ CONTAINS
   
   
   
-  !AR 2/8/2011!
-  ! This Function is added by AR on 2/8/2011
-  !
   FUNCTION wgh_df_DB (ipm, i, j, meth, order, idim)
     USE wlt_trns_util_mod ! wgh
     USE wlt_vars          ! j_mx
@@ -279,7 +276,7 @@ CONTAINS
     USE share_consts
     USE wlt_trns_util_mod
     USE debug_vars
-!!$    USE parallel
+    USE parallel                                         ! Only needed for  PRINT  statements
     IMPLICIT NONE
     INTEGER, INTENT(IN), OPTIONAL :: RESET               ! n_updt/n_prdct has been changed
     INTEGER  :: i, i1, j, jj, ipm 
@@ -291,7 +288,7 @@ CONTAINS
     INTEGER:: do_reset
     INTEGER, PARAMETER :: INI = 15
 
-    INTEGER*8 :: print_number                                                                                               !AR 3/9/2011! added by AR
+    INTEGER*8 :: print_number 
     
     ! 1111   - 15 - initial call
     ! 0001   -  1 - reset lh_wlt
@@ -316,15 +313,13 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_wlt)) &
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
 
-         !AR 2/10/2011!
-         !PRINT *, '  #INT variables in (lh_wlt) :: ', 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-         !AR 3/9/2011!  The following 7 lines are added by AR
+!PRINT *, '  #INT variables in (lh_wlt) :: ', 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
 !#ifdef INTEGER8_DEBUG_AR
-         !IF (par_rank.EQ.0) THEN
+         IF (par_rank.EQ.0) THEN
             print_number = 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-            PRINT *, '  #INT variables in (lh_wlt) :: ', print_number
-         !ENDIF
+            PRINT *, '  #INT variables in (lh_wlt) ::  ', print_number
+         ENDIF
 !#endif
 
 
@@ -399,15 +394,14 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_diff) ) &
          ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
  
-         !AR 2/10/2011!
-         !PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-         !AR 3/9/2011!  The following 7 lines are added by AR
+         
+!PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
 !#ifdef INTEGER8_DEBUG_AR
-         !IF (par_rank.EQ.0) THEN
+         IF (par_rank.EQ.0) THEN
             print_number = (n_df+1) * 2 * 2 * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_diff) :: ', print_number
-         !ENDIF
+         ENDIF
 !#endif
          
          
@@ -509,22 +503,25 @@ CONTAINS
 
     
     IF ( BTEST(do_reset,2) ) THEN
+
+!#ifdef INTEGER8_DEBUG_AR
+       IF (par_rank.EQ.0) THEN
+         !PRINT *, '  #REAL variables saved (wgh_DB) :: ', (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1) * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim  !AR 2/8/2011!
+          print_number = (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1)
+          print_number = print_number * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim
+#ifdef COP_1
+          PRINT *, '  #REAL variables saved (wgh_DB)    :: ', print_number
+#else
+          PRINT *, '  #REAL variables in (wgh_DB)    :: ', print_number
+#endif
+       ENDIF
+!#endif
+
+
 #ifdef COP_1
   ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
   !         and save memory for large J_MX .inp parameters
   !         default is undefined and wgh_DB() is an allocatable array
-      
-       !AR 2/8/2011!
-       !PRINT *, '  #REAL variables saved (wgh_DB) :: ', (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1) * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim
-       !AR 3/9/2011!  The following 7 lines are added by AR
-!#ifdef INTEGER8_DEBUG_AR
-       !IF (par_rank.EQ.0) THEN
-          print_number = (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1)
-          print_number = print_number * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim
-          PRINT *, '  #REAL variables saved (wgh_DB) :: ', print_number
-       !ENDIF
-!#endif
-
 #else
        IF (ALLOCATED(wgh_DB)) DEALLOCATE( wgh_DB )
        ALLOCATE( wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
@@ -578,26 +575,26 @@ CONTAINS
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     
     IF ( BTEST(do_reset,3) ) THEN
+
+!#ifdef INTEGER8_DEBUG_AR
+       IF (par_rank.EQ.0) THEN
+          print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
+          print_number = print_number * j_mx * (n_df+1) * 2 * dim
 #ifdef COP_1
-  !AR 2/8/2011!
+          PRINT *, '  #REAL variables saved (wgh_df_DB) :: ', print_number
+#else
+          PRINT *, '  #REAL variables in (wgh_df_DB) :: ', print_number
+#endif
+       ENDIF
+!#endif
+
+
+#ifdef COP_1
   ! This   #ifdef   is added by AR on 2/8/2011
   !
   ! COP_1 - compilation optimization parameter 1 - define to call wgh_df_DB() as a function
   !         and save memory for large J_MX .inp parameters
   !         default is undefined and wgh_df_DB() is an allocatable array
-  
-       !PRINT *, '  #REAL variables saved (wgh_df_DB) :: ', (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1) * j_mx * (n_df+1) * 2 * dim
-       !PRINT *, '  #REAL variables saved (wgh_df_DB) 1 :: ', (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
-       !PRINT *, '  #REAL variables saved (wgh_df_DB) 2 :: ', j_mx * (n_df+1) * 2 * dim
-       !AR 3/9/2011!  The following 7 lines are added by AR
-!#ifdef INTEGER8_DEBUG_AR
-       !IF (par_rank.EQ.0) THEN
-          print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
-          print_number = print_number * j_mx * (n_df+1) * 2 * dim
-          PRINT *, '  #REAL variables saved (wgh_df_DB) :: ', print_number
-       !ENDIF
-!#endif
-  
 #else
        IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
        ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim))
@@ -625,7 +622,7 @@ CONTAINS
              END DO
           END DO
        END DO
-#endif            !AR 2/8/2011!
+#endif           
     END IF
 
   END SUBROUTINE setup_lh_bounds_DB
@@ -672,7 +669,6 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: ixyz
 
 
-!AR 2/21/2011!  The following 3 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
                       WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
 #endif
@@ -790,7 +786,6 @@ CONTAINS
                       indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz = &
                            1+SUM(ixyz(1:dim)*i_p(0:dim-1)) ! index on j_lev level
 
-!AR 2/21/2011!  The following 3 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
 !                      IF ( (1+SUM(ixyz(1:dim)*i_p(0:dim-1))) .GT. 2000000000 .AND. (1+SUM(ixyz(1:dim)*i_p(0:dim-1))) .LT. 2400000000 ) THEN
 !                      WRITE (*,'(A, I2, A, I, A, I)')    'indices_DB par_rank=', par_rank, ' 1+SUM(...) ', 1+SUM(ixyz(1:dim)*i_p(0:dim-1)), '   indx_DB(..)%p(indx_DB(..)%length)%ixyz ', indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
@@ -844,14 +839,6 @@ CONTAINS
     INTEGER  :: ierr, id
     
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
-#ifdef MULTIPROC
-    !Oleg 04.27.2011: this part is written to clean nodes on the higher level. If works, it needs to be implemented on the lower level
-    CALL DB_get_id_by_pointer ( c_pointer, id )
-    IF(loc_list == list_gho .AND. IBITS(id,pos_sig,pos_adj-pos_sig+1) == 0 ) THEN
-       CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
-       CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
-    END IF
-#endif
     
   END SUBROUTINE set_id
   
@@ -888,6 +875,11 @@ CONTAINS
     jminl = 1;
     IF (PRESENT(JMIN)) jminl = JMIN
     
+
+
+    IF (.NOT.PRESENT(ZERO)) THEN
+
+
     DO j = jminl, j_in
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -900,12 +892,10 @@ CONTAINS
                    c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
 #endif
                    
-                   IF (.NOT.PRESENT(ZERO)) THEN
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       tmp_u = u(iloc,1:ihigh-ilow+1)
 !!$                      CALL DB_get_coordinates_by_pointer (c_pointer, ixyz, j_mx)
 !!$                      PRINT *, 'iloc', iloc, tmp_u, ixyz(1:dim)
-                   END IF
                    
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
                 END DO
@@ -913,6 +903,34 @@ CONTAINS
           END DO
        END DO
     END DO
+
+
+    ELSE           !IF (.NOT.PRESENT(ZERO)) THEN
+
+
+    DO j = jminl, j_in
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   
+#ifdef TREE_NODE_POINTER_STYLE_C
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#elif defined TREE_NODE_POINTER_STYLE_F
+                   c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#endif
+                   
+                   
+                   CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    END IF         !IF (.NOT.PRESENT(ZERO)) THEN
+
 
 
 
@@ -1036,6 +1054,25 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
+    
+
+
+
+
+
+    IF ( Adp_Eps_Spatial ) THEN  
+
+
+       IF   ( .NOT. ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+          IF (par_rank.EQ.0) PRINT *,' At the moment, Spatial Variable Thresholding can only be applied to all variables '
+          IF (par_rank.EQ.0) PRINT *,' (neither a subset of them nor different thresholding methodologies for different variables) are Supported '
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       END IF
+
+
+    IF ( do_in_adapt_grid ) THEN
+
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1043,36 +1080,24 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
                 IF(ii > 0) THEN
                    
-
                    DO WHILE (is_ok(c_pointer))
                       
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                       CALL DB_get_id_by_pointer ( c_pointer, id )
                       
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                      !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                      !leps_adapt_eps = leps
+                      !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
+                      !eps_SpatialSpace(eps_i) = leps
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
                       
-                      IF   ( Adp_Eps_Spatial ) THEN  
-                         IF   ( ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
-                            
-                            CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
-                            !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
-                            
-                            !leps_adapt_eps = eps_SpatialSpace(eps_i)
-                            !leps_adapt_eps = leps
-                            !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
-                            
-                            !eps_SpatialSpace(eps_i) = leps
-                            scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
-                            leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
-                            !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
-                         END IF
-                      ELSE             
-                         leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
-                      END IF
-                      
-                      IF (do_in_adapt_grid .AND. j > j_mx_adj) leps_Decision = .FALSE.
-                      IF( leps_Decision) THEN                                              ! Spatial Adaptive Epsilon
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                                        
                          
-                         IF (do_in_adapt_grid) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(idp(pos_sig),pos_old)
                             ELSE
@@ -1081,20 +1106,15 @@ CONTAINS
                             inum = inum +1
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                             j_lev = MAX(j,j_lev)
-                         ELSE
-                            id = IBSET(id,pos_msk)
-                         END IF
                          
                       ELSE
                          
-                         IF (do_in_adapt_grid ) THEN
                             IF(BTEST(id,pos_old)) THEN
                                id=IBSET(0,pos_old)
                             ELSE
                                id = 0
                             END IF
                             inum1 = inum1 +1
-                         END IF
                          
                       END IF
                       
@@ -1114,6 +1134,159 @@ CONTAINS
           END DO
        END DO
     END DO
+
+
+    ELSE     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                      
+                      IF( leps_Decision) THEN                    
+                            id = IBSET(id,pos_msk)
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+
+    ELSE       !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+    IF (do_in_adapt_grid ) THEN
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      
+                      IF (j > j_mx_adj) leps_Decision = .FALSE.
+                      IF( leps_Decision) THEN                     
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(idp(pos_sig),pos_old)
+                            ELSE
+                               id = idp(pos_sig)
+                            END IF
+                            inum = inum +1
+                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                            j_lev = MAX(j,j_lev)
+                      ELSE
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(0,pos_old)
+                            ELSE
+                               id = 0
+                            END IF
+                            inum1 = inum1 +1
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    ELSE       !  IF ( do_in_adapt_grid ) THEN    
+
+
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      
+                      leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      
+                      IF( leps_Decision) THEN        
+                            id = IBSET(id,pos_msk)
+                      END IF
+                      
+                      inum2 = inum2 +1
+                      CALL DB_set_id_by_pointer ( c_pointer, id )
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    END IF     !  IF ( do_in_adapt_grid ) THEN    
+
+
+    END IF     !  IF ( Adp_Eps_Spatial ) THEN
+
+
+
+
+
+
+
+
     
     IF (.NOT.do_in_adapt_grid) RETURN
     
@@ -1174,12 +1347,11 @@ CONTAINS
     
     INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
          wlt_type, face_type, i, ii, jadj, ixyz(dim), idim,   &
-!        id, proc, i_p(0:dim), size_node, num, num_recv, &                                              !AR 2/21/2011! commented by AR
-         id, proc, size_node, num, num_recv, &                                                          !AR 2/21/2011! added by AR
+         id, proc, size_node, num, num_recv, &
          pos_try, &                                         ! set 'adjacent' to pos_try nodes
          pos_set                                            ! set 'adjacent' as pos_set
 
-    INTEGER*8              :: i_p(0:dim)                                                                !AR 2/21/2011! added by AR
+    INTEGER*8              :: i_p(0:dim) 
 
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
@@ -1279,6 +1451,8 @@ CONTAINS
        END DO
     END DO
 
+!05.13.2011!  Not sure how to take  "IF(adj_type(jadj) == 0) THEN...  ELSE IF(adj_type(jadj) == 1) THEN..."   out of loop
+
     IF (.NOT.do_in_adapt_grid) RETURN
 
 
@@ -1325,10 +1499,9 @@ CONTAINS
     INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck, id, id1, num, &
          n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim), &
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
-!        i_p(0:dim), i_p_cube(0:dim), ierr, face_type, wlt_type, proc                                   !AR 2/21/2011! commented by AR
-         i_p_cube(0:dim), ierr, face_type, wlt_type, proc                                               !AR 2/21/2011! added by AR
+         i_p_cube(0:dim), ierr, face_type, wlt_type, proc  
 
-    INTEGER*8              :: i_p(0:dim)                                                                !AR 2/21/2011! added by AR
+    INTEGER*8              :: i_p(0:dim) 
 
     LOGICAL :: check, check1(1:dim)
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
@@ -1931,15 +2104,14 @@ CONTAINS
     INTEGER :: i, j, j_d, jj, step_jj, &
          wlt_type, face_type, proc, &
          ii, ipm, idim, jxyz(dim), ixyz(dim), &
-!        id, tmp_i(5), i_p(0:dim), size_node, num, num_recv, maxlevel                              !AR 2/21/2011! commented by AR
-         id, tmp_i(5), size_node, num, num_recv, maxlevel                                          !AR 2/21/2011! added by AR
+         id, tmp_i(5), size_node, num, num_recv, maxlevel 
     
     REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk, do_clean
     
-    INTEGER*8              :: i_p(0:dim)                                                           !AR 2/21/2011! added by AR
-    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                      !AR 2/21/2011!  INTEGER changed to INTEGER*8
-    INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                   !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8              :: i_p(0:dim)  
+    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
+    INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
     
     do_clean = .TRUE.
     IF (PRESENT( CLEAN )) do_clean = CLEAN
@@ -2222,7 +2394,219 @@ CONTAINS
 #endif
     
   END SUBROUTINE count_DB
+    
+  SUBROUTINE count_DB_InternalBoundary( OUTPUT, FILE, VERB )
+    USE precision
+    USE wlt_vars
+    USE sizes
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
+    USE debug_vars
+    IMPLICIT NONE
+    LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
+    INTEGER, INTENT(IN), OPTIONAL :: FILE                    ! output to file unit
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB                    ! print all nodes
+    LOGICAL :: DO_OUTPUT, do_file
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
+    INTEGER :: ii, i, j, &
+         iSig_I, &
+         iSig_B, &
+         iGho_I, &
+         iGho_B, &
+         iAdj_I, &
+         iAdj_B, &
+         iAdjOnly_I, & 
+         iAdjOnly_B, &
+         iGhoOnly_I, &
+         iGhoOnly_B, &         
+         iSig, &
+         iAdj, &
+         iGho, &
+         iAdjOnly, &
+         iGhoOnly, &
+         i_total, &    ! total number of nodes in the list
+         i_tree, &     ! significant, ghost, or adjacent
+         i_new,  &     ! new points (without pos_old flag set)
+         i_old,  &     ! old points (with pos_old flag set)
+         id,     &
+         list , &
+         wlt_type, &
+         face_type, &
+         proc, proc_l, proc_h
+         
+    INTEGER      :: io_status
+    CHARACTER(8) :: name
+    REAL(pr)     :: counter_all_proc(1:10*par_size)      
+    
+    
+    DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
+    IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
+
+    do_file = .FALSE.
+    IF (PRESENT(FILE)) do_file = .TRUE.
+    
+    proc_l = 0                                 ! default - statistics for all processor nodes
+    proc_h = par_size-1                        ! ...
+    IF (.NOT.DO_OUTPUT) THEN                   ! this is to compute number of ghosts
+       proc_l = par_rank                       ! (used in debugging from main)
+       proc_h = par_rank
+    END IF
+
+    
+       iSig_I = 0
+       iSig_B = 0
+       iGho_I = 0
+       iGho_B = 0
+       iAdj_I = 0
+       iAdj_B = 0
+       iAdjOnly_I = 0
+       iAdjOnly_B = 0       
+       iGhoOnly_I = 0
+       iGhoOnly_B = 0
+          
+       iSig = 0
+       iAdj = 0
+       iGho = 0
+       iAdjOnly = 0
+       iGhoOnly = 0
+
+       i_tree = 0
+       i_new  = 0
+       i_old  = 0;
+
+
+    DO proc = proc_l, proc_h
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_all)
+                IF(ii > 0) THEN
+                   !PRINT *, wlt_type,j,face_type,ii
+                      
+                   DO WHILE (is_ok(c_pointer))
+
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                         
+                         
+                      IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) THEN
+                                                    iSig   = iSig    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                    iSig_I = iSig_I  + 1
+                         ELSE
+                                                    iSig_B = iSig_B  + 1
+                         END IF
+                      END IF
+
+!                     IF(BTEST(id,pos_adj)) THEN
+!                                                   iAdj   = iAdj    + 1
+!                        IF (proc.EQ.par_rank) THEN
+!                                                   iAdj_I = iAdj_I  + 1
+!                        ELSE
+!                                                   iAdj_B = iAdj_B  + 1
+!                        END IF
+!                     END IF
+
+                      IF(BTEST(id,pos_gho)) THEN
+                                                    iGho   = iGho    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                    iGho_I = iGho_I  + 1
+                         ELSE
+                                                    iGho_B = iGho_B  + 1
+                         END IF
+                      END IF
+
+                      i_total = i_total + 1
+
+!                     IF(BTEST(id,pos_adj) .AND. .NOT.BTEST(id,pos_sig) ) THEN    
+!                                                                       iAdjOnly   = iAdjOnly    + 1
+!                        IF (proc.EQ.par_rank) THEN
+!                                                                       iAdjOnly_I = iAdjOnly_I  + 1
+!                        ELSE
+!                                                                       iAdjOnly_B = iAdjOnly_B  + 1
+!                        END IF
+!                     END IF
+                     
+                      IF(BTEST(id,pos_gho) .AND. .NOT.(BTEST(id,pos_sig) .OR. BTEST(id,pos_adj))  ) THEN
+                                                                                                   iGhoOnly   = iGhoOnly    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                                                                   iGhoOnly_I = iGhoOnly_I  + 1
+                         ELSE
+                                                                                                   iGhoOnly_B = iGhoOnly_B  + 1
+                         END IF
+                      END IF
+                      
+                      IF(BTEST(id,pos_gho) .OR. BTEST(id,pos_sig) .OR. BTEST(id,pos_adj)  )        i_tree   = i_tree   + 1
+
+                      IF (BTEST(id,pos_old)) THEN
+                         i_old = i_old + 1
+                      ELSE
+                         i_new = i_new + 1
+                      END IF
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_all)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                      
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    IF (DO_OUTPUT) THEN
+       IF (do_file) THEN
+
+          counter_all_proc(1)  = 1.0_pr* nwlt
+          counter_all_proc(2)  = 1.0_pr* iSig
+          counter_all_proc(3)  = 1.0_pr* iSig_I
+          counter_all_proc(4)  = 1.0_pr* iSig_B
+          counter_all_proc(5)  = 1.0_pr* iGho
+          counter_all_proc(6)  = 1.0_pr* iGho_I
+          counter_all_proc(7)  = 1.0_pr* iGho_B
+          counter_all_proc(8)  = 1.0_pr* iGhoOnly
+          counter_all_proc(9)  = 1.0_pr* iGhoOnly_I
+          counter_all_proc(10) = 1.0_pr* iGhoOnly_B
+          CALL parallel_gather( counter_all_proc, counter_all_proc, 10 )
+
+   
+          IF ( par_rank.EQ.0 ) THEN
+             OPEN (UNIT=FILE, FILE='count_DB_InternalBoundary.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+
+             IF ( first_call_of_DBIB ) THEN
+                WRITE (UNIT=FILE, ADVANCE='NO', FMT='("% NWLT_Total")') 
+                DO i=0, par_size-1
+                   WRITE(name ,FMT='( i5 )' ) i
+                   WRITE (UNIT=FILE, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
+                   WRITE (UNIT=FILE, ADVANCE='NO', FMT='(",  iSig,  iSig_I,  iSig_B, iGho, iGho_I, iGho_B, iGhoOnly, iGhoOnly_I, iGhoOnly_B")')
+                END DO
+                WRITE (UNIT=FILE, FMT='(" ")')
+                first_call_of_DBIB = .FALSE.
+             END IF
+
+             WRITE (UNIT=FILE, ADVANCE='NO', FMT='(i10,1x)') nwlt_global
+            
+             DO i=0, par_size-1
+                WRITE (UNIT=FILE, ADVANCE='NO', FMT='(10(i10,1x))') INT(counter_all_proc(1+10*i:10+10*i))
+             END DO
+
+             WRITE (UNIT=FILE, ADVANCE='YES', FMT='(1x)')
+             CLOSE (FILE)                           
+          END IF
+
+       ELSE
+          WRITE( *, '("DB info: list_all, proc=",I8,"nwlt=",I8," Nsig=",I8," Nsig_I=",I8," Nsig_B=",I8," Ngho=",I8," Ngho_I=",I8," Ngho_B=",I8," Ngho_only=",I8," Ngho_only_I=",I8," Ngho_only_B=",I8,"old = ",I8," new = ",I8)') &
+                       par_rank, nwlt, iSig,  iSig_I,  iSig_B, iGho, iGho_I, iGho_B, iGhoOnly, iGhoOnly_I, iGhoOnly_B, i_old, i_new
+       END IF
+    END IF    
+   
+  END SUBROUTINE count_DB_InternalBoundary  
+  
   SUBROUTINE clean_DB( list, Rvec_clean, Ivec_clean,  proc_l, proc_h )
     USE precision
     USE wlt_vars
@@ -2946,6 +3330,11 @@ CONTAINS
           j_df_l = jj
           j_df_h = j_lev
        END IF
+
+
+       IF(order < 3) THEN
+
+
        DO j = 1, jj
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -2960,12 +3349,34 @@ CONTAINS
 
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      IF(order < 3) THEN
                          DO idim = 1,dim
                             du(iloc,idim) = wgh_df_DB(0,ixyz_DB(idim),jj,meth,order,idim)
                             !PRINT *,' du()=',du(iloc,idim),ixyz_DB(idim),jj,meth,order,idim
                           END DO
-                      ELSE IF(order == 3) THEN
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+
+
+       ELSE IF(order == 3) THEN        ! IF(order < 3) THEN
+
+
+       DO j = 1, jj
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j_df_l, j_df_h
+                   DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#endif
+
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO idim = 1,dim
                             i_l(idim)  = MAX(lh_diff(meth, first_order, low_limit,  jj, ixyz_DB(idim), idim), &
                                              -lh_diff(meth1, first_order, high_limit, jj, ixyz_DB(idim), idim) )
@@ -2977,12 +3388,16 @@ CONTAINS
                                                                wgh_df_DB(-ipm,ixyz_DB(idim),jj,meth1,first_order,idim)
                             END DO
                          END DO
-                      END IF
                    END DO
                 END DO
              END DO
           END DO
        END DO
+
+
+       END IF      ! IF(order < 3) THEN
+
+
     END DO
 
 !!$    PRINT *,'out=',du
@@ -3245,12 +3660,11 @@ CONTAINS
     
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     INTEGER :: proc, j, wlt_type, face_type, ii, &
-!         num, num_gs, ixyz(dim), i_p(0:dim),  &                                                                  !AR 2/21/2011! commented by AR
-         num, num_gs, ixyz(dim),  &                                                                               !AR 2/21/2011! added by AR
+         num, num_gs, ixyz(dim),  &  
          kk, size_node_to_recv, size_node_to_recv_gho, list, &
          num_gho, num_gho_which_are_sig, i
          
-    INTEGER*8            :: i_p(0:dim)                                                                            !AR 2/21/2011! added by AR
+    INTEGER*8            :: i_p(0:dim) 
 
     
 #ifdef MULTIPROC
@@ -3515,7 +3929,6 @@ CONTAINS
 #endif
 
 
-!AR 2/21/2011!  The following 7 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR                                                                                                         
 #ifdef MULTIPROC
     WRITE (*,'(A, I4, A, 4I12)') 'make_lists_for_communications  par_rank=', par_rank, ' i_p=', i_p
@@ -3579,6 +3992,7 @@ CONTAINS
                       DO WHILE (is_ok(c_pointer))
                          
                          ! transfer real function values mode
+!05.13.2011!  Not sure how to take  "DO kk=1,var_size  IF (var(kk)) THEN..."   out of loop
                          DO kk=1,var_size
                             IF (var(kk)) THEN
                                !PRINT *, 'writen obtained value', num, valuebuffer_to_recv(num)
@@ -3626,12 +4040,11 @@ CONTAINS
 #ifdef MULTIPROC
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     INTEGER :: proc, j, wlt_type, face_type, ii, &
-!        i_p(0:dim), size_node, num, num_recv, &                                                        !AR 2/21/2011! commented by AR
-         size_node, num, num_recv, &                                                                    !AR 2/21/2011! added by AR
+         size_node, num, num_recv, &   
          ixyz(dim), i
-    INTEGER*8              :: i_p(0:dim)                                                                !AR 2/21/2011! added by AR
-    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                           !AR 2/21/2011!  INTEGER changed to INTEGER*8
-    INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                        !AR 2/21/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8              :: i_p(0:dim)   
+    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index 
+    INTEGER*8, POINTER     :: nodebuffer_recv(:) 
     
     ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
     procbuffer(0:par_size-1) = 0
@@ -3730,29 +4143,26 @@ CONTAINS
          IGNORENONEXISTENT                            ! don't delete nonexistent on other pr nodes from the curr pr
 #ifdef MULTIPROC
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
-!    INTEGER, ALLOCATABLE :: nodebuffer(:), &          ! store 1D node index                            !AR 2/20/2011! commented by AR
-!         ivaluebuffer(:)                              ! integer values to transfer                     !AR 2/20/2011! commented by AR
     REAL(pr), ALLOCATABLE :: valuebuffer(:)           ! values to transfer
     INTEGER :: proc, j, wlt_type, face_type, ii, &
-         !num, ixyz(dim), i_p(0:dim),  &                                                                !AR 2/20/2011! commented by AR
-         num, ixyz(dim), &                                                                              !AR 2/20/2011! added by AR
+         num, ixyz(dim), &
          size_node, active_var, kk, &
          mode                                         ! transfer: 0-real, 1-ID
     INTEGER, PARAMETER :: ID_of_nonpresent_node = -1  ! mark non-present nodes with that ID in parallel_comm
     LOGICAL :: IGNORE_NEN                             ! don't delete nonexistent on other pr nodes from the curr pr
 
 
-    INTEGER,   ALLOCATABLE :: ivaluebuffer(:)           ! integer values to transfer                    !AR 2/20/2011! added by AR
-    INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index                           !AR 2/20/2011! added by AR
-    INTEGER*8              :: i_p(0:dim)                                                                !AR 2/20/2011! added by AR
-    !AR 2/20/2011!  
+    INTEGER,   ALLOCATABLE :: ivaluebuffer(:)         ! integer values to transfer 
+    INTEGER*8, ALLOCATABLE :: nodebuffer(:)           ! store 1D node index        
+    INTEGER*8              :: i_p(0:dim)                                             
+    INTEGER :: id
     ! NOTE::  ivaluebuffer(:)  is not (global 1D ID) but is Node->id which is of Type ID (an integer equal to: 0,1,2,4,8,16,32,64,128)
 
 
-!#define COMMDEBUG__make_list_and_request                                                                    !AR 2/27/2011! added by AR
-#ifdef COMMDEBUG__make_list_and_request                                                                      !AR 2/27/2011! added by AR
-    INTEGER, PARAMETER :: DU = 555                                                                           !AR 2/27/2011! added by AR
-#endif                                                                                                       !AR 2/27/2011! added by AR
+!#define COMMDEBUG__make_list_and_request 
+#ifdef COMMDEBUG__make_list_and_request   
+    INTEGER, PARAMETER :: DU = 555        
+#endif                                    
 
 
 
@@ -3768,9 +4178,9 @@ CONTAINS
     IF (PRESENT(IGNORENONEXISTENT)) IGNORE_NEN = IGNORENONEXISTENT
 
 
-#ifdef COMMDEBUG__make_list_and_request                                                                      !AR 2/27/2011! added by AR
-    OPEN (UNIT=DU,FILE='debug.parallel_make_list_and_request'//par_rank_str)                                 !AR 2/27/2011! added by AR
-    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'                                                     !AR 2/27/2011! added by AR
+#ifdef COMMDEBUG__make_list_and_request      
+    OPEN (UNIT=DU,FILE='debug.parallel_make_list_and_request'//par_rank_str)   
+    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'                       
 #endif    
     
     ! set numbers of nodes to request from other processors
@@ -3788,13 +4198,11 @@ CONTAINS
 
 #ifdef TREE_NODE_POINTER_STYLE_C
 
-!AR 2/27/2011!  The following 4 lines are added by AR
 !#ifdef INTEGER8_DEBUG_AR
 !     WRITE (*,'(A, I4, A, I4, A, I4, A, I4, A, I4, A, I4, A, I4, A, I4)') &
 !     'make_list_and_request  par_rank=',par_rank, ' proc=',proc , ' wlt_type=',wlt_type, ' j=',j, ' face_type=',face_type, ' c_pointer=',c_pointer, ' c_pointer1=',c_pointer1, ' list=',list
 !#endif
 
-!AR 2/27/2011!  The following 3 lines are added by AR
 #ifdef COMMDEBUG__make_list_and_request
     WRITE (DU,*) ' proc=',proc , ' wlt_type=',wlt_type, ' j=',j, ' face_type=',face_type, ' c_pointer=',c_pointer, ' c_pointer1=',c_pointer1, ' list=',list
 #endif
@@ -3834,9 +4242,8 @@ CONTAINS
     END DO
 
 #ifdef INTEGER8_DEBUG_AR
-    PRINT *, ' par_rank=', par_rank, ' size_node=', size_node, ' active_var=', active_var                                !AR 2/14/2011!
-   !PRINT *, ' par_rank=', par_rank, ' i_p=', i_p                                                                        !AR 2/14/2011!
-    WRITE (*,'(A, I4, A, 4I12)') '  par_rank=', par_rank, ' i_p=', i_p                                                   !AR 2/19/2011!
+    PRINT *, ' par_rank=', par_rank, ' size_node=', size_node, ' active_var=', active_var       
+    WRITE (*,'(A, I4, A, 4I12)') '  par_rank=', par_rank, ' i_p=', i_p                          
 #endif
 
     
@@ -3853,7 +4260,6 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                          num = num + 1
                          nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
-!                         PRINT *, ' par_rank=', par_rank, ' num=', num, ' nodebuffer(num)=', nodebuffer(num)            !AR 2/14/2011!
 !!$                         PRINT *,'@@ ixyz=', ixyz
 #ifdef TREE_NODE_POINTER_STYLE_C
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
@@ -3871,11 +4277,8 @@ CONTAINS
 
 
 #ifdef INTEGER8_DEBUG_AR
-   !PRINT *, ' par_rank=', par_rank, ' ixyz=', ixyz                                                                      !AR 2/19/2011!
-   !PRINT *, ' par_rank=', par_rank, ' mxyz=', mxyz                                                                      !AR 2/19/2011!
-   !PRINT *, ' par_rank=', par_rank, ' nxyz=', nxyz                                                                      !AR 2/19/2011!
-    WRITE (*,'(A, I4, A, 3I5, A, 3I4, A, 3I5)') '  par_rank=', par_rank, ' ixyz=', ixyz, ' mxyz=', mxyz, ' nxyz=', nxyz  !AR 2/19/2011!
-    PRINT *, '1 par_rank=', par_rank, ' MAXVAL(nodebuffer(:))=', MAXVAL(nodebuffer(:))                                   !AR 2/19/2011!
+    WRITE (*,'(A, I4, A, 3I5, A, 3I4, A, 3I5)') '  par_rank=', par_rank, ' ixyz=', ixyz, ' mxyz=', mxyz, ' nxyz=', nxyz  
+    PRINT *, '1 par_rank=', par_rank, ' MAXVAL(nodebuffer(:))=', MAXVAL(nodebuffer(:))                                   
 #endif
     
 
@@ -3886,22 +4289,26 @@ CONTAINS
     CALL parallel_comm(nodebuffer, valuebuffer, ivaluebuffer, var, size_node, active_var, var_size, mode)
     
 
-!AR 2/19/2011! & 2/25/2011  The following 11 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     IF (mode.EQ.0) THEN !=================================================================
-       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(nodebuffer(:))  =', MAXVAL(nodebuffer(:))                                   !AR 2/19/2011!
-       WRITE (*,'(A, I4, A, I1, A, F)')   '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(valuebuffer(:)) =', MAXVAL(valuebuffer(:))                                 !AR 2/19/2011!
+       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(nodebuffer(:))  =', MAXVAL(nodebuffer(:))   
+       WRITE (*,'(A, I4, A, I1, A, F)')   '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(valuebuffer(:)) =', MAXVAL(valuebuffer(:))  
     ELSE IF (mode.EQ.1) THEN !============================================================
-       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(nodebuffer(:))  =', MAXVAL(nodebuffer(:))                                   !AR 2/19/2011!
-       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(ivaluebuffer(:))=', MAXVAL(ivaluebuffer(:))                                 !AR 2/19/2011!
+       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(nodebuffer(:))  =', MAXVAL(nodebuffer(:))   
+       WRITE (*,'(A, I4, A, I1, A, I12)') '2 par_rank=', par_rank, ' mode=', mode, ' MAXVAL(ivaluebuffer(:))=', MAXVAL(ivaluebuffer(:)) 
     END IF !==============================================================================
-!    PRINT *, '2 par_rank=', par_rank, ' MAXVAL(nodebuffer(:))  =', MAXVAL(nodebuffer(:))                                   !AR 2/19/2011!
-!    PRINT *, '2 par_rank=', par_rank, ' MAXVAL(ivaluebuffer(:))=', MAXVAL(ivaluebuffer(:))                                 !AR 2/19/2011!
 #endif
+
+
+
+
 
 
     ! write the obtained values
     num = 0
+    IF (mode.EQ.0) THEN
+
+
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
           DO j = 1, maxlev
@@ -3911,10 +4318,10 @@ CONTAINS
                    IF(ii > 0) THEN
                       DO WHILE (is_ok(c_pointer))
                          
-                         IF (mode.EQ.0) THEN
                             ! transfer real function values mode
-                            DO kk=1,var_size
-                               IF (var(kk)) THEN
+!05.13.2011!  Not sure how to take  "DO kk=1,var_size  IF (var(kk)) THEN..."   out of loop
+                             DO kk=1,var_size
+                                IF (var(kk)) THEN
                                   num = num + 1
                                   CALL DB_set_function_by_pointer( c_pointer, kk, kk, valuebuffer(num) )
                                END IF
@@ -3925,7 +4332,28 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                             CALL DB_get_next_type_level_node (c_pointer)
 #endif                    
-                         ELSE IF (mode.EQ.1) THEN
+                         
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+
+
+    ELSE IF (mode.EQ.1) THEN      ! IF (mode.EQ.0) THEN
+
+
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, maxlev
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         
                             ! transfer IDs mode (ID_of_nonpresent_node corresponds to an absent node)
                             ! these nodes were marked as old in add_ghost_DB_paralle_antea(),
                             ! so we set they real IDs now
@@ -3943,15 +4371,14 @@ CONTAINS
                             ! add nodes which were present and
                             ! exclude non-present nodes with marked ID (if required by IGNORE_NEN flag)
                             IF (ivaluebuffer(num).NE.ID_of_nonpresent_node) THEN
-!                               PRINT *, ' I DO NOT KNOW WHAT TO DO  ivaluebuffer(num) ',ivaluebuffer(num)                         !AR 2/20/2011! added by AR
-                               CALL DB_set_id_by_pointer( c_pointer2, ivaluebuffer(num) )
-!                               PRINT *, ' I DO NOT KNOW WHAT TO DO   ivaluebuffer(num) is 64b BUT Node->id is 32b ????????'      !AR 2/20/2011! added by AR
+                               CALL DB_get_id_by_pointer (c_pointer2, id)
+                               id = IOR(ivaluebuffer(num),id)
+                               CALL DB_set_id_by_pointer( c_pointer2, id )
                             ELSE
                                IF (.NOT.IGNORE_NEN) CALL DB_remove_from_list_by_pointer( c_pointer2 )
                             END IF
 !!$                            CALL DB_get_coordinates_by_pointer ( c_pointer2, ixyz )
 !!$                            IF (par_rank.EQ.0) PRINT *,'@@@',ivaluebuffer(num),'ixyz=',ixyz
-                         END IF
                          
                       END DO
                    END IF
@@ -3960,12 +4387,20 @@ CONTAINS
           END DO
        END IF
     END DO
+
+    END IF   ! ELSE IF (mode.EQ.1) THEN
+
+
+
+
+
+
 !!$    IF (par_rank.EQ.0) WRITE (*,*) 'proc',par_rank,'make_list_and_request: wrote values:',num
 
 
 
-#ifdef COMMDEBUG__make_list_and_request                                                                      !AR 2/27/2011! added by AR
-    CLOSE (DU)                                                                                               !AR 2/27/2011! added by AR
+#ifdef COMMDEBUG__make_list_and_request  
+    CLOSE (DU)                           
 #endif 
 
     ! clean the buffers
@@ -3980,7 +4415,7 @@ CONTAINS
     USE precision
     USE parallel
     USE wlt_vars     ! dim, j_lev
-    INTEGER*8, POINTER :: add_coord(:) ! 1D coord of boundary nodes from other processors               !AR 2/23/2011!  INTEGER changed to INTEGER*8
+    INTEGER*8, POINTER :: add_coord(:) ! 1D coord of boundary nodes from other processors   
     REAL(pr), POINTER :: add_u(:,:)    ! u value of the nodes (1:n_var,iwlt)
     INTEGER, INTENT(OUT) :: add_size   ! total number of the nodes
     INTEGER, INTENT(IN) :: var_size, & ! n_var
@@ -3988,10 +4423,8 @@ CONTAINS
          prd_old(1:dim)                ! the periodicity of the original grid (to transfer external bourders)
 #ifdef MULTIPROC
     INTEGER :: i, ii, dir_type, dm, &
-!        i_pt(0:dim), iveclocal(1:dim), &                                                                         !AR 2/23/2011! commented by AR
-                      iveclocal(1:dim), &                                                                         !AR 2/23/2011! added by AR
-!        t_coord(1:dim), t2_coord(1:dim), t_max(1:dim), &                                                         !AR 2/23/2011! commented by AR
-         t_coord(1:dim), t2_coord(1:dim), &                                                                       !AR 2/23/2011! added by AR
+                      iveclocal(1:dim), &   
+         t_coord(1:dim), t2_coord(1:dim), & 
          number_of_trees_to_request, tn
 
     INTEGER*8 :: i_pt(0:dim), t_max(1:dim)                                                                        !AR 2/23/2011! added by AR
@@ -4020,7 +4453,6 @@ CONTAINS
     END DO
     
 
-!AR 2/21/2011!  The following 4 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
     WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
@@ -4117,7 +4549,6 @@ CONTAINS
 
  
 
-!AR 2/23/2011!  The following 7 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I4, A, 4I12, A, 3I12, A)')       'request_boundary_nodes  par_rank=', par_rank, ' i_pt=', i_pt, ' t_max=', t_max, ' CHECK !!!!!!!!!!!!!!!'  
 

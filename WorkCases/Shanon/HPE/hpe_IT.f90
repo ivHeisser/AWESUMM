@@ -60,7 +60,7 @@ CONTAINS
 
     PRINT * ,''
     PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE ISOTURB '
+    PRINT * ,'CASE HPE - Isolated Top '
     PRINT *, '*****************************************************'
 
 
@@ -596,7 +596,7 @@ CONTAINS
     CALL c_diff_fast(u_prev(:, 1:dim), du(1:dim, :, :), d2u, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !need dun/dz
 
     DO i=2, (dim-1)
-       u(:, i) = u(:, i) - (dt/2.0_pr)*((1/Fr**2)*du(n_var_eta, :, i-1) + (u(:, n_var_U(dim)) + w_correction(1:ng) )*du(i, :, dim))    !u_new = u* - (dt/2Fr^2)*(eta_new_cor - eta*) + (1/2)*(deltaw*)(du*/dz)
+       u(:, i) = u(:, i) + (dt/2.0_pr)*((1/Fr**2)*du(n_var_eta, :, i-1) - (u(:, n_var_U(dim)) - w_correction(1:ng) )*du(i, :, dim))    !u_new = u* - (dt/2Fr^2)*(eta_new_cor - eta*) + (1/2)*(deltaw*)(du*/dz)
     END DO
 
     CALL vert_integ_w (u(:, 2:dim), u(:, n_var_U(dim)))    
@@ -1150,10 +1150,10 @@ lift = 0.0_pr
 
 ! Allocate additional variables
     u(:, n_var_pressure) = (u(:, n_var_eta) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
-    !u(:, n_var_U(dim)) = u(:, n_var_U(dim))
-    u(:, n_var_U(dim)) = 0.0_pr
+    u(:, n_var_U(dim)) = u(:, n_var_U(dim))
+    !u(:, n_var_U(dim)) = 0.0_pr
     u(:, n_var_mask) = user_chi(nwlt, t_local) 
-    u(:, n_var_eta) = 0.0_pr
+    !u(:, n_var_eta) = 0.0_pr
 
 
   END SUBROUTINE user_additional_vars

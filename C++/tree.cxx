@@ -157,6 +157,7 @@ Node::~Node()
 #endif
   delete[] val;
   delete[] ival;
+  id = 0;
   
   
 #if TREE_VERSION == 0
@@ -274,6 +275,15 @@ void Node::set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
   for ( i=0; i<VAL_NUM_I; i++)
     ival [i] = 0;
 }
+
+void Node::zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
+{
+  if (!val) return;
+  int i;
+  for ( i=0; i<VAL_NUM; i++) val [i] = 0;
+  for ( i=0; i<VAL_NUM_I; i++) ival [i] = 0;
+}
+
 #endif //TREE_VERSION
 
 
@@ -2119,16 +2129,11 @@ void Forest::clean_the_forest ()
       if (path_node[0]->tlp != 0)
 	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
+      path_node[0]->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
       
 #ifdef EBUG_MM
       printf ("$ set to intermediate_id root node %d %d\n",node->ii[0],node->ii[1]);
 #endif
-      
-      int i;
-      for ( i=0; i<g->VAL_NUM; ++i)
-	path_node[0]->val[i] = 0.0;
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	path_node[0]->ival[i] = 0;
     }
     
     while (true) {                                  // the main cycle ===============================
@@ -2380,12 +2385,9 @@ void Forest::delete_the_forest (int proc_to_exempt)
 	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
 	trees[si]->get_root()->get_tlp()->tlp_node_exclude (trees[si]->get_root());
       trees[si]->get_root()->id = intermediate_id;
-      for ( i=0; i<g->VAL_NUM; ++i)
-	trees[si]->get_root()->val[i] = 0.0;
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	trees[si]->get_root()->ival[i] = 0;
-      
-    }                                                          // for each tree ----------------------
+      trees[si]->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+    }
+  //   for each tree ----------------------
 #else //TREE_VERSION
   terminate ("Forest::delete_the_forest()");
 #endif //TREE_VERSION
