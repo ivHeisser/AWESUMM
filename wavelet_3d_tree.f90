@@ -2464,10 +2464,12 @@ CONTAINS
     INTEGER, DIMENSION(3,2) :: i_k
     REAL (pr), DIMENSION(dim) :: lxyz
     REAL (pr) :: shft(dim,2), dAh, tmp_wgh
-    INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
+    INTEGER :: i1(1), ii, id, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, &   
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
-         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
+         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp, &
+         FILE_1, FILE_2, io_status             
+
 
     INTEGER*8              :: i_p(0:dim)    
     INTEGER                :: i_p_cube(0:dim)                                                                     !AR 2/21/2011! added by AR
@@ -2514,6 +2516,16 @@ CONTAINS
 #ifdef INTEGER8_DEBUG_AR
      max_ipcube = 0                                                                                         
 #endif
+
+
+!!$#ifdef WEIGHTSDEBUG
+     FILE_1 = 101010
+     FILE_2 = 101011
+     OPEN (UNIT=FILE_1, FILE='Zero_i1.log',       FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+     OPEN (UNIT=FILE_2, FILE='NodeNotExist.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+!!$#endif                                                                                                                
+
+
 
 !!$#ifdef WEIGHTSDEBUG
 !!$    WRITE (DU,*) 'link-list:'
@@ -2742,6 +2754,16 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
 !!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
+!!$#ifdef WEIGHTSDEBUG
+                               IF ( i1(1) .LE. 0 ) THEN
+                                  CALL DB_get_id_by_pointer ( c_pointer, id )
+                               !!!WRITE (*,'(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') & 
+                               !!!         'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer
+                                  WRITE (UNIT=FILE_1, ADVANCE='YES', FMT='(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') &
+                                         'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer                               
+                               END IF
+!!$#endif
+                                  
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
                                CALL parallel_finalize; STOP 'in weights'
@@ -2851,11 +2873,16 @@ CONTAINS
 !!$             PRINT *, 'adding',ixyz
                 dA(ii) = dA(ii) + valuebuffer_recv(i)
              ELSE
-                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist', c_pointer
                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
-                PRINT *, 'get_proc_by_coordinates = ', ierr
+             !!!WRITE (*,'(A, I6, A, 3I6, A, I12, A, I3)') & 
+             !!!         'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
+!!$#ifdef WEIGHTSDEBUG
+                WRITE (UNIT=FILE_2, ADVANCE='YES', FMT='(A, I6, A, 3I6, A, I12, A, I3)') &
+                       'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
+!!$#endif 
+                
 !!$                ierr = 1
-                CALL parallel_finalize; STOP 1
+!6.20.2011!AR!  CALL parallel_finalize; STOP 1
              END IF
           END DO
 !!$          IF (ierr.NE.0) THEN
@@ -2950,6 +2977,12 @@ CONTAINS
 !   IF(ALLOCATED(nodebuffer))      WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer(:))      =', MAXVAL(nodebuffer(:))
 !                                  WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:)) =', MAXVAL(nodebuffer_recv(:))
 #endif
+
+!!$#ifdef WEIGHTSDEBUG
+    CLOSE (FILE_1)
+    CLOSE (FILE_2)
+!!$#endif                                                                                                                
+
 
   END SUBROUTINE weights
   
