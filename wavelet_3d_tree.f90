@@ -1471,6 +1471,8 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 553
     OPEN (UNIT=DU, FILE='debug.init_db'//par_rank_str)
 #endif
+
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
     
     
     ! n_prdct change during restart will cause the second call of init_DB
@@ -1624,6 +1626,13 @@ CONTAINS
           END DO
        END DO
     END IF
+
+!06.20.2011!O+AR!
+! Analogous to adapt_grid  
+#ifdef MULTIPROC
+    CALL make_list_and_request( tmp_void, 1, list_gho, j_mx, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. )       
+#endif
+
 #ifdef INIT_DBDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'("=== init_DB: after indices_DB and reconstruction check ghosts ==")')
@@ -2052,6 +2061,11 @@ CONTAINS
        j_lev_old = j_lev
        nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
+
+
+    !06.20.2011!O+AR!
+    ! Regardless of  ireg  value, it is required to move zero id from list_sig to list_gho.
+    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list   
     
     !
     ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
@@ -2464,11 +2478,10 @@ CONTAINS
     INTEGER, DIMENSION(3,2) :: i_k
     REAL (pr), DIMENSION(dim) :: lxyz
     REAL (pr) :: shft(dim,2), dAh, tmp_wgh
-    INTEGER :: i1(1), ii, id, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
+    INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, &   
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
-         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp, &
-         FILE_1, FILE_2, io_status             
+         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
 
 
     INTEGER*8              :: i_p(0:dim)    
@@ -2496,9 +2509,10 @@ CONTAINS
      INTEGER               :: max_ipcube                                       
 #endif
 
-#ifdef WEIGHTSDEBUG
-    INTEGER, PARAMETER :: DU = 553
-#endif
+!#ifdef WEIGHTSDEBUG
+    !INTEGER, PARAMETER :: DU = 553
+    INTEGER            :: FILE_1, FILE_2, io_status, id             
+!#endif
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2882,7 +2896,7 @@ CONTAINS
 !!$#endif 
                 
 !!$                ierr = 1
-!6.20.2011!AR!  CALL parallel_finalize; STOP 1
+!06.20.2011!AR!  CALL parallel_finalize; STOP 1
              END IF
           END DO
 !!$          IF (ierr.NE.0) THEN
