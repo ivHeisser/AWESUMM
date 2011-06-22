@@ -358,7 +358,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
      
@@ -612,7 +612,7 @@ PROGRAM wavelet_transform
            IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
            ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'c_sound in main', nwlt )
-           c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
 
@@ -1029,7 +1029,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
 

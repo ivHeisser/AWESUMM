@@ -963,7 +963,7 @@ CONTAINS
     CALL DB_clean_other_proc_nodes !O+A 04.05.2011
 
 !Oleg: begin changes after talking with Alexei 11/02/2010
-    !------------- Performing a reconstruction check  ----------
+    !------------- !Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
@@ -1531,31 +1531,11 @@ CONTAINS
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
 
-    
-    ! add ghosts (parallel version requires some preparation and cleaning)
-    ! --- WARNING ---
-    ! it seems that we might not have to inform others about ghosts and
-    ! the only reason of that is the conformity with serial version
-    ! currently ghosts values will be requested in c_diff_fast
-    CALL DB_move_zero_sig_to_gho
-!!$ 05.06.2011    
-!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
-!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
-!!$#ifdef MULTIPROC
-!!$    ii=1
-!!$    CALL parallel_global_sum( INTEGER=ii )
-!!$    IF (ii /= par_size) THEN
-!!$       WRITE(*,'("ERROR: ii /= par_size")')
-!!$       STOP
-!!$    END IF
-!!$#endif    
-
 
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
 #endif
 
-    
     CALL add_ghost_DB (par_rank, par_rank)
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
@@ -1595,6 +1575,7 @@ CONTAINS
     !   Value synchronization will be done directly in c_diff_fast()
     !   after the value of u is known )
 #ifdef MULTIPROC
+    !OLEG: 06/21/2011 - this do loop may be deleted, since it is redundunt with the next doo loop
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
@@ -1615,11 +1596,11 @@ CONTAINS
        END DO
     END DO
 
-
     !
     ! reconstruction check if restarting or in multiprocessor mode, which is
     ! required for c_diff_fast()
     IF( IC_from_restart_file.OR.par_size.GT.1 ) THEN
+       !OLEG: 06/21/2011 - this do loop may be deleted, since it is redundunt with the previous do loop
        DO trnsf_type =0, 0
           DO wlt_fmly = 0, n_wlt_fmly   
              CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
@@ -1993,6 +1974,10 @@ CONTAINS
        ! Some wavelets in indx_DB may be located outside the current processor, and
        ! their iwlt may exceed nwlt of the current processor
 
+       !06.20.2011!O+AR!
+       ! Regardless of  ireg  value, it is required to move zero id from list_sig to list_gho.
+       CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list   
+    
     ELSE IF (ireg == 0) THEN !first initialization call
 
        j_lev = MAX(j_mn_local,j_lev_init) ! set current wavelet transform level to at least minimum level
@@ -2016,7 +2001,7 @@ CONTAINS
        !------------------ setting id=0 to points that are above j_lev
        id = 0
        proc = par_rank
-       DO j = j_lev+1,j_tree_root
+       DO j = j_lev+1,j_tree_root  !??????? OLEG: why j_tree_root and not j_mx????????????
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
@@ -2062,11 +2047,6 @@ CONTAINS
        nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
 
-
-    !06.20.2011!O+AR!
-    ! Regardless of  ireg  value, it is required to move zero id from list_sig to list_gho.
-    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list   
-    
     !
     ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
     !
@@ -2490,8 +2470,6 @@ CONTAINS
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/21/2011! added by AR
     !!                                              !!!   i_p_cube(0:dim)   must be INTEGER*8            !!!      !AR 2/21/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
-    
-    
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
