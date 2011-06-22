@@ -2700,7 +2700,7 @@ CONTAINS
     
   END SUBROUTINE clean_DB
 
-  !OLEG: 06/21/201 - this sets all ISs in the given list on the processors  to 0 if no bits in positions pos_l:pos_h are present
+  !OLEG: 06/21/201 - this sets all IDs in the given list on the processors  to 0 if no bits in positions pos_l:pos_h are present
   SUBROUTINE clean_id_by_list (list, pos_l, pos_h, proc_l, proc_h)
     USE precision
     USE wlt_vars

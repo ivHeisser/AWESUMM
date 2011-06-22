@@ -1920,10 +1920,10 @@ CONTAINS
        ! (during creation of indx_DB in indices_DB subroutine)
 
 
-    !O+AR 06.21.2011: begin changes to make it consistent with adapt_grid 
-    CALL clean_id_by_list(list_gho, pos_sig, pos_gho) ! set all ids on ghost list to zero if no bits beetween pso_sig:pos_adj
+    !O+AR 06.21.2011: begin changes
+    CALL clean_id_by_list(list_all, pos_sig, pos_adj) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
     CALL DB_update_DB ! working together with the previous line all ghost points that are not significant ot adjacent are deleted
-    !O+AR 06.21.2011: end changes to make it consistent with adapt_grid 
+    !O+AR 06.21.2011: end changes
 
        count = 0
        DO j = 1, j_lev
@@ -2053,10 +2053,10 @@ CONTAINS
        nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
 
-    !O+AR 06.21.2011: begin changes to make it consistent with adapt_grid 
-    CALL clean_id_by_list(list_gho, pos_sig, pos_gho) ! set all ids on ghost list to zero if no bits beetween pso_sig:pos_adj
+    !O+AR 06.21.2011: begin changes
+    CALL clean_id_by_list(list_gho, pos_sig, pos_adj) ! set all IDs on ghost list to zero if no bits beetween pso_sig:pos_adj
     CALL DB_update_DB ! working together with the previous line all ghost points that are not significant ot adjacent are deleted
-    !O+AR 06.21.2011: end changes to make it consistent with adapt_grid 
+    !O+AR 06.21.2011: end changes
 
 
     !
