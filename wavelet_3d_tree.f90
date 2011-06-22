@@ -1921,7 +1921,11 @@ CONTAINS
 
 
     !O+AR 06.21.2011: begin changes
-    CALL clean_id_by_list(list_all, pos_sig, pos_adj) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
+    CALL clean_id_by_list(list_all, pos_sig, pos_sig) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
+    CALL clean_id_by_list(list_all, pos_adj, pos_adj) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
+    CALL clean_id_by_list(list_all, pos_gho, pos_gho) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
+    CALL clean_id_by_list(list_all, pos_old, pos_old) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
+    CALL clean_id_by_list(list_all, pos_amr, pos_amr) ! set all IDs on sig+ghost list to zero if no bits beetween pso_sig:pos_adj
     CALL DB_update_DB ! working together with the previous line all ghost points that are not significant ot adjacent are deleted
     !O+AR 06.21.2011: end changes
 
