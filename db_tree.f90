@@ -93,6 +93,7 @@ MODULE db_tree
        bnd_zone_DB,            &
        clean_DB,               &
        clean_id_DB,            &
+       clean_id_by_list,       &
        compare_DB,             &
        count_DB,               &
        count_DB_InternalBoundary, &
