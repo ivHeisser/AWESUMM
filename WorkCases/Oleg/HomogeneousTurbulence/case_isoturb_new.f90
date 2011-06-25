@@ -297,6 +297,8 @@ MODULE user_case
   USE spectra_module
   USE SGS_incompressible
 
+  USE VT                      ! Spatial Adaptive Epsilon
+
   !
   ! case specific variables
   !
@@ -390,9 +392,12 @@ CONTAINS
                    WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
     IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
-    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
-    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
+    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'Pressure  '
+    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij  ' !'|Wij|  '
+    IF( adaptNormS .OR. saveNormS)     WRITE (u_variable_names(n_var_modSij),  u_variable_names_fmt) 'modSij  ' !'|Sij|  '
+    
+    
+    
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -420,7 +425,7 @@ CONTAINS
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
     IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
-    IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
+    IF( saveNormS )   n_var_interpolate(n_var_modSij,:)  = .TRUE.
     !
     ! setup which components we have an exact solution for
 
@@ -489,6 +494,8 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+    CALL user_setup_pde__VT
+
 
   END SUBROUTINE  user_setup_pde
 
@@ -535,6 +542,8 @@ CONTAINS
    KE = 5.E2_pr
    call input_real ('KE',KE,'default', &
        ' KE: average kinetic energy')
+
+   CALL user_read_input__VT
 
   END SUBROUTINE  user_read_input
 
@@ -583,6 +592,8 @@ CONTAINS
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr
     END IF
+
+    CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
   END SUBROUTINE user_initial_conditions
 
@@ -893,6 +904,11 @@ CONTAINS
 
     !--Set operator on boundaries
     IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    
+    
+    
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u)
   
 END FUNCTION user_rhs
 
@@ -972,6 +988,11 @@ END FUNCTION user_rhs
     END DO
 
     IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+    
+    
+    
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)
 
   END FUNCTION user_Drhs
 
@@ -1021,6 +1042,11 @@ END FUNCTION user_rhs
     END DO
 
     IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    
+
+    
+    IF( do_Adp_Eps_Spatial_Evol ) &
+    CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
   END FUNCTION user_Drhs_diag
 
@@ -1452,6 +1478,8 @@ END FUNCTION user_rhs
        END DO
     END IF
 
+    
+    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
     
   END SUBROUTINE user_post_process
 
