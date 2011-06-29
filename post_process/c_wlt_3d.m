@@ -25,6 +25,7 @@ function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
 		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
 global RYB
 global Umn
+global Zmn Zmx
 
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
@@ -321,7 +322,15 @@ if( strcmp(fig_type , 'solution') )
     end
     zmin=min(min(min(u)));
     zmax=max(max(max(u)));
+ 
     
+    if ~isempty(Zmn)
+         zmin=Zmn;
+    end
+    if ~isempty(Zmx)
+         zmax=Zmx;
+    end
+
     for zslice = 1:nz
       set(cla,'nextplot','replace')
       clf;

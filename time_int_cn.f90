@@ -85,6 +85,8 @@ CONTAINS
              du = 0.0_pr
              p_b = p
              IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
+             IF(.NOT. stationary_obstacle) &
+                penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
              CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) 
              dt = dt/2.0_pr ! set dt to 1/2 time step
           ELSE
@@ -161,7 +163,7 @@ CONTAINS
        END IF
     ELSE !--Non-adaptive time step
        !user_chi is set up for t_local + dt in wlt_3d_main
-       !IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
+       IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
             PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
