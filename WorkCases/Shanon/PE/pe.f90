@@ -697,9 +697,27 @@ CONTAINS
                          DO ie1 = 1, dim !no stress: du/dn=0, n - normal
                             Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
                          END DO
-                      END IF
+                    ELSE IF( face(dim) == -1  ) THEN                      ! bottom face                  
+                       IF (ie == 3) THEN !W
+                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+                       END IF
                    END IF
                 END IF
+
+                 IF(ie <= dim) THEN 
+                    IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
+                       IF(ie == 1) THEN !U
+                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+                       ELSE IF(ie == 2) THEN !V
+                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+                       END IF
+                    ELSE IF( ABS(face(dim-1)) == 1  ) THEN                          ! N, S faces
+                       IF(ie == 2) THEN !V
+                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                       ENDIF
+                    END IF
+
+                 END IF
 
 !!$                !--BCs for velocities
 !!$                IF(ie <= dim) THEN 

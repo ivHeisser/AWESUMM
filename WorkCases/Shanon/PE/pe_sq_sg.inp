@@ -1,0 +1,195 @@
+#------------------------------------------------------------------#
+# General input file format                                        #
+#                                                                  #
+# comments start with # till the end of the line                   #
+# string constant are quoted by "..." or '...'                     #
+# boolean can be (T F 1 0 on off) in or without ' or " quotes      #
+# integers are integers                                            #
+# real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
+# vector elements are separated by commas                          #
+# spaces between tokens are not important                          #
+# empty or comment lines are not important                         #
+# order of lines is not important                                  #
+#------------------------------------------------------------------#
+
+file_gen   = 'pe.'
+#***************************************************************************************
+IC_restart_mode 	= 0    #  0, normal; 1, hard restart; 2, soft restart; 3, restart from IC
+IC_filename 		= 'results/cpe.0100.res'
+#IC_restart 		= F    #  ICrestart
+IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
+#IC_from_file 		= F    # Do a new run with IC from a restart file
+IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
+Data_file_format 	= F    #  T = formatted, F = unformatted
+IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+#***************************************************************************************
+
+dimension  	= 3		#  dimensions
+
+time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
+t_begin	   = 0.00e+00    	# tbeg
+t_end      = 5.00e+01     	# tend
+t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
+dt         = 1.00e-02	        # dt
+dtwrite    = 1.00e-02 		# dtwrite
+
+dtmax = 1.0000000e-01   #  dtmax
+dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+
+# cfl = 1.0000000e-00 	#  cfl
+cflmax = 0.7500000e-00 	#  cflmax
+cflmin = 0.0000000e-00 	#  cflmin
+
+coord_min  =  0.0,  0.0,  -0.01	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.0,  1.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
+
+# ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
+coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
+coord_zone_max =   9.0e+00,  -0.1e+00,  1.0e+02  # XMAXzone, etc
+
+
+M_vector 	 = 4, 4, 2	#  Mx, My, Mz 
+j_mn_init  = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
+J_MN 	   = 3         		#  J_MN
+J_MX 	   = 5        		#  J_MX
+j_IC       = 4           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_FILT     = 20          	        #  J_FILT
+#j_zn       = 4
+J_TREE_ROOT = 3                 # for domain splitting
+
+periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
+
+tol1 			 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 			 = 1.00e-05	#  tol2 used to set tolerence for solenoidal half-step
+tol3 			 = 1.00e-05     #  used to set tolerence for time step
+
+eps_init 	 = 1.00e-03	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run 	 = 1.00e-03  	#  EPS used in run  
+eps_adapt_steps =  2    	# eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_expl = 1.00e-3         	# eps_expl - threshold sed for explicit filtering
+
+Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2(vector), 3-L2(physical)
+scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scaleCoeff = 1 1 1 1 1 1 1 1
+
+i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
+N_predict = 2           #  N_predict
+N_predict_low_order = 1 # 1 N_predict_low_order
+N_update =0           	#  N_update
+N_update_low_order = 0  # 0 N_update_low_order
+N_diff = 2             		#  N_diff
+
+IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type = 1,1,1        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  = F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth  = 1      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+# IC_processors = 1
+# domain_imbalance_tol = 0,0,0
+###############################################################################################################################################################
+
+BNDzone = F	  	#  BNDzone
+BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+
+nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
+Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+
+u0 = 0.0000000e+00 	#  u0
+theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
+theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
+
+debug_force_wrk_wlt_order = F
+debug_level = 0                #  debug
+debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag = T              	#  GMRESflag
+BiCGSTABflag = F              	#  BiCGSTABflag
+
+verb_level=0
+
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = F           # GMRES_correction 
+
+kry_p = 5			#  kry_p
+kry_perturb = 2			#  kry_perturb
+kry_p_coarse = 100           	#  kry_p_coarse
+len_bicgstab = 6             	#  len_bicgstab
+len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_iter = 10            	#  len_iter
+
+W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
+W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
+W2 = 0.6666667e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
+
+tol_gmres =  1.0e-4
+tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
+
+wlog = F              	#  wlog
+
+dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
+Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
+
+Cf = 6.0                        #  Linear forcing coefficient
+
+#-------------- Parameters related to sponge layer settings:
+sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
+x_sponge      = 26.0, 24.0  # x_sponge: (xmin,xmax) locations of sponge layer to dump velocity fluctuations
+del_sponge    = 0.3, 0.1    # del_sponge: widths of sponge layer at x_sponge(0:1) locations
+eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge layer
+
+
+#----------------- Parameters related to Obstacle 
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
+eta_chi 	 = 1.00e-04					#  eta_chi
+
+
+#-------------- Parameters relted to Ocean Circulation
+#Re   = 1.0e+00       # Reynolds number
+#Fr   = 1.0	     # Froude number
+t_force_adapt = 1.0  # time when grid sencitivy to wind forcing is back to normal
+Ftop = 1.0e-01       # magnitude of distributed force at the top layer
+Htop = 5.0e-03       # thickness of distributed force at the top layer
+Rfloor = 2.0         # radius of the ocean floor
+xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor
+
+#New Case Parameters
+delta_i    =  0.1      # Charney boundary layer scale, inertial boundary layer thickness
+delta_m    =  0.5  #0.0684    # Munk boundary layer scale, frictional boundary layer thickness   
+delta_s    =  0.0       # Bottom drag coefficient
+Fr         =  0.5       # Fr: Froude Number, U/sqrt(gD)
+Pl         =  0.1       # Planetary number, beta*L/f_0
+A_LH       =  100       # ratio
+#NOTE:  Re=(delta_i/delta_m)^3,  Re = 0.5 (steady), 1 (weakly unstable), 3 (strongly unstable), 5 (inertial gyre filling the domain)
+
+
+pressure_BC_implicit = T        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
+W_eta                =-1.0e-00  # in the volume eta gets convected by W_eta velocity (must non-positive)
+eta_eta              = 1.0e+010  # eta_eta: parameter for vertical diffusion of eta
+#hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+dynamic_pressure = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+divergence_correction = T         # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
+
+#Parameters for making eta not vary with depth
+c_s = 2.0   #  time to stop integrating
+c_z = 0.1   #  to set time step delta tao = c_z delta z
+tol_ex = 1e-06  #stop integration if error is less than tol_ex
