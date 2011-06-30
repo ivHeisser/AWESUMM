@@ -59,11 +59,11 @@ MODULE db_tree
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
-       pos_adj  = 1,  & !   /* 0 0010 */
-       pos_gho  = 2,  & !   /* 0 0100 */
-       pos_old  = 3,  & !   /* 0 1000 */
-       pos_msk  = 4,  & !   /* 1 0000 */
-       pos_amr  = 7     !   128
+                                  pos_adj  = 1,  & !   /* 0 0010 */
+                                  pos_gho  = 2,  & !   /* 0 0100 */
+                                  pos_old  = 3,  & !   /* 0 1000 */
+                                  pos_msk  = 4,  & !   /* 1 0000 */
+                                  pos_amr  = 7     !   128
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -93,6 +93,7 @@ MODULE db_tree
        bnd_zone_DB,            &
        clean_DB,               &
        clean_id_DB,            &
+       clean_id_by_list,       &
        compare_DB,             &
        count_DB,               &
        count_DB_InternalBoundary, &
@@ -1913,12 +1914,46 @@ CONTAINS
                          j_d = j_d_old
                       END IF
                       
-!!$                   IF (par_rank.EQ.1) PRINT *,'coord',ixyz_DB,'j_d',j_d
-!!$                   IF (ixyz_DB(1).EQ.0.AND.ixyz_DB(2).EQ.16) THEN
-!!$                      PRINT *, 'SIG POINT:',ixyz_DB,j_d,par_rank
-!!$
-!!$                   END IF
-                      !num = num + 1
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+#ifdef MULTIPROC
+    !O+AR 06.21.2011: begin changes to make it consistent with adapt_grid
+    ! delete nodes marked as from other processors from link lists and db
+    CALL DB_clean_other_proc_nodes
+    !O+AR 06.21.2011: end changes to make it consistent with adapt_grid 
+#endif
+
+
+    num = 0
+    DO j = 1,j_lev
+       DO face_type = 0, 3**dim - 1
+          DO wlt_type = MIN(1,j-1),2**dim-1
+             DO proc = proc_l_, proc_h_
+                
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list)
+                
+                IF(ii > 0) THEN
+                   num = num + ii
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_d )
+
                       DO jj = j, j_d  
                          step_jj  = 2**(j_mx-jj)
                          DO idim = 1, dim
@@ -2665,6 +2700,67 @@ CONTAINS
     
   END SUBROUTINE clean_DB
 
+  !OLEG: 06/21/201 - this sets all IDs in the given list on the processors to 0 if no bits in positions pos_l:pos_h are present
+  SUBROUTINE clean_id_by_list (list, pos_l, pos_h, proc_l, proc_h)
+    USE precision
+    USE wlt_vars
+    USE debug_vars
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: list
+    INTEGER, INTENT (IN) :: pos_l, pos_h
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h ! for processors [proc_l, proc_h]
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+    
+    INTEGER :: ii,j, &
+         id, wlt_type, face_type, proc, &
+         proc_l_, proc_h_, num
+    
+    ! set processor limits
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l).AND.PRESENT(proc_h)) THEN
+       proc_l_ = proc_l
+       proc_h_ = proc_h
+    END IF
+
+    num = 0
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      IF (IBITS(id,pos_l,pos_h-pos_l+1) == 0) THEN
+                         id = 0
+                         CALL DB_set_id_by_pointer ( c_pointer, id )
+                      END IF
+                      num = num + 1
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'DB id is cleaned: num=', num
+    
+  END SUBROUTINE clean_id_by_list
+
   !OLEG: 03/16/2007 - modify, not to clean id for in/out point, once introduced, and flag idicates to do so
   !  make sure that there could be multiple objects
   SUBROUTINE clean_id_DB (list, proc_l, proc_h)
@@ -2727,7 +2823,6 @@ CONTAINS
          PRINT *,'DB id is cleaned: num=', num
     
   END SUBROUTINE clean_id_DB
-
 
   SUBROUTINE COMPARE_DB (pos_high)
     USE precision
