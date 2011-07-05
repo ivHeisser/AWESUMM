@@ -21,7 +21,7 @@ MODULE ft_aux
   
   REAL (pr), DIMENSION (:), POINTER, PRIVATE :: scl               ! scl(1:n_var)
   COMPLEX, DIMENSION (:,:), ALLOCATABLE, PRIVATE :: PSI, PHI      ! tabulated wavelet functions
-  INTEGER, PRIVATE :: i_p(0:MAXDIM)                               ! coordinate transformation array
+  INTEGER*8, PRIVATE :: i_p(0:MAXDIM)                             ! coordinate transformation array
   REAL(pr), ALLOCATABLE, PRIVATE :: fsq(:)                        ! k^2 linear array
 
 CONTAINS
@@ -207,6 +207,7 @@ CONTAINS
     ! DO_SHELL_SPECTRA, FT_RESULT_ON, FT_RESULT_FILE, FT_RESULT_READ, FT_RESULT_PRINT
     USE spectrum_parameters
     USE wlt_vars
+    USE parallel                ! MPI related subroutines
     
     CHARACTER (LEN=*) , INTENT(IN)    :: afilename
     REAL(pr), INTENT(OUT) :: the_tke, the_tdiss        ! sum of shell averaged k \in [1,N/2]
@@ -222,9 +223,12 @@ CONTAINS
     INTEGER :: delta, r, np, ii, xyz(1:dim)
     INTEGER, ALLOCATABLE :: knum(:), klim(:,:)         ! number of points in a bin, bin limits
     INTEGER :: anob                                    ! actual number of bins
-    INTEGER :: i_pe(0:dim)                             ! local analog of I_P()
+    INTEGER*8 :: i_pe(0:dim)                           ! local analog of I_P()
     REAL(pr) :: mult, tmp1, tmp2, tmpv(1:dim), e
     INTEGER :: k_max_size
+
+    ! Temporary variables for Parallel Mathematical Operations (e.g. SUM, MIN, MAX)
+    REAL (pr)   :: tmp5, tmp6
     
     e1d_num = 0
     e1d_total = 0.0_pr
@@ -285,7 +289,7 @@ CONTAINS
     
     
     ! compute spectrum
-    IF ( FT_RESULT_ON ) OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
+    IF ( FT_RESULT_ON )  IF (par_rank.EQ.0)  OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
     
     DO j=1,anob
        np = INT( knum(j)*PERCENT_OF_POINTS_PER_BIN_TO_USE/100.0_pr )   ! number of k-vectors to initialize inside the shell
@@ -293,16 +297,22 @@ CONTAINS
        np = MIN( np, knum(j) )                                         !  np < knum
        appb = np/( 1.0_pr*knum(j) )                                    ! actual percent of points per bin
        
-       IF ( FT_RESULT_PRINT ) WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
+       IF ( FT_RESULT_PRINT ) &
+       IF (par_rank.EQ.0) &
+       WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
             j, np, knum(j), INT(appb*100)
        
        IF ((.NOT.FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN  ! ------- compute Fourier transform ------
           
-          IF ( j.LE.UNIQUE_LIMIT ) THEN
-             CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
-          ELSE
-             CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
+          !!!!!!  set_ku & set_k   are only called from  par_rank.EQ.0  in order to   have unique   k(1:dim, 1:k_size)   on all processes
+          IF (par_rank.EQ.0) THEN
+             IF ( j.LE.UNIQUE_LIMIT ) THEN
+                CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
+             ELSE
+                CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
+             END IF
           END IF
+          CALL MPI_BCAST ( k, dim*k_size, MPI_INIT, 0, MPI_COMM_WORLD, ierror)
 
           CALL ft_compute( res, k, np, ie, dim )                        ! compute FT for the given k-points
           DO ii=1,np                                                    ! set k=N/2 to zero
@@ -313,6 +323,7 @@ CONTAINS
        END IF                                                                     ! ------- read/write
        IF (FT_RESULT_ON) THEN
           IF ( .NOT. FT_RESULT_READ ) THEN
+             IF (par_rank.EQ.0) &
              WRITE (77) res, k, np, appb
           ELSE
              READ (77) res, k, np, appb
@@ -322,7 +333,7 @@ CONTAINS
        CALL total_k ( res, k, np, enrg(j), diss(j), appb, &             ! average k-values inside the shell
             e1d_total, e1d_num )                                        ! precompute value for "1D spectrum"
        
-       IF ( FT_RESULT_PRINT ) PRINT *, '#', j,enrg(j), diss(j)
+       IF ( FT_RESULT_PRINT )  IF (par_rank.EQ.0) PRINT *, '#', j,enrg(j), diss(j)
     END DO
     
     ! total through the shells
@@ -352,11 +363,12 @@ CONTAINS
     END IF
     IF (FT_RESULT_ON) THEN
        IF ( .NOT. FT_RESULT_READ ) THEN
+          IF (par_rank.EQ.0) &
           WRITE (77) res, k, np, appb
        ELSE
           READ (77) res, k, np, appb
        END IF
-       CLOSE (77)
+       IF (par_rank.EQ.0) CLOSE (77)
     END IF
 
     tmp1 = 0.0_pr
@@ -376,17 +388,39 @@ CONTAINS
     enrg_total = the_tke + tmp1                 ! energy through the whole area
     diss_total = the_tdiss + tmp2               ! dissipation ...
 
+    CALL parallel_global_sum( REAL=enrg_total )
+    CALL parallel_global_sum( REAL=diss_total )
+
+    CALL parallel_global_sum( REAL=the_tke )
+    CALL parallel_global_sum( REAL=the_tdiss )
+
+
+
     appb = anob/( 1.0_pr*N )
     spectrafile = 10
-    OPEN(FILE=afilename,UNIT=spectrafile)
-    WRITE (spectrafile,*) '% wave_number enrg1 diss1 '
+    IF (par_rank.EQ.0) THEN
+       OPEN(FILE=afilename,UNIT=spectrafile)
+       WRITE (spectrafile,*) '% wave_number enrg1 diss1 '
+    END IF
     DO r=1,N
        DO j=1,anob
           IF ((r.GT.klim(j,1)).AND.(r.LE.klim(j,2))) THEN
-             WRITE (spectrafile,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
+             !!!!!!!!!!!!!  NOTE :::   We can not Do  parallel_global_sum()  of   enrg(j)*appb & diss(j)*appb
+             !!!!!                     Immediately After  CALL total_k (...)
+             !!!!!                     Because after that CALL  enrg_total & diss_total  are calculated based on local  enrg(j) & diss(j)
+             !!!!!                     That is why   parallel_global_sum()   is done here
+             tmp5 = enrg(j)*appb
+             tmp6 = diss(j)*appb
+             CALL parallel_global_sum( REAL=tmp5 )
+             CALL parallel_global_sum( REAL=tmp6 )
+                
+             IF (par_rank.EQ.0) &
+             WRITE (spectrafile,*) r,' ',tmp5,' ',tmp6
+             !!!WRITE (spectrafile,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
           END IF
        END DO
     END DO
+    IF (par_rank.EQ.0) &
     CLOSE(spectrafile)
 
     DEALLOCATE( enrg, diss, k, res, knum, klim, STAT=ios )
@@ -565,6 +599,10 @@ CONTAINS
     INTEGER :: xyz(1:MAXDIM), ii, iwlt, done, step
     COMPLEX :: summ(ie_size), fac(1:MAXDIM), ONE
 
+    ! Temporary variables 
+    REAL (pr)   :: tmp_Re, tmp_Im
+
+
     ONE = -1.0D0
     fac(1:dim) = -2.0D0 * DACOS (-1.0D0) * CSQRT(ONE) / nxyz(1:dim)     ! -2\pi i / N(1:dim)
     
@@ -627,7 +665,14 @@ CONTAINS
              END DO
           END DO
           
-          res (ie_cur,k_cur) = summ(ie_cur)
+          tmp_Re = real(summ(ie_cur))
+          tmp_Im = aimag(summ(ie_cur))
+
+          CALL parallel_global_sum( REAL=tmp_Re )
+          CALL parallel_global_sum( REAL=tmp_Im )
+
+
+          res (ie_cur,k_cur) = (tmp_Re,tmp_Im)
        END DO
     END DO
 
