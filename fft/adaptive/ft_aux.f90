@@ -289,7 +289,7 @@ CONTAINS
     
     
     ! compute spectrum
-    IF ( FT_RESULT_ON )  IF (par_rank.EQ.0)  OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
+    IF ( FT_RESULT_ON .AND. par_rank.EQ.0 )  OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
     
     DO j=1,anob
        np = INT( knum(j)*PERCENT_OF_POINTS_PER_BIN_TO_USE/100.0_pr )   ! number of k-vectors to initialize inside the shell
@@ -297,8 +297,7 @@ CONTAINS
        np = MIN( np, knum(j) )                                         !  np < knum
        appb = np/( 1.0_pr*knum(j) )                                    ! actual percent of points per bin
        
-       IF ( FT_RESULT_PRINT ) &
-       IF (par_rank.EQ.0) &
+       IF ( FT_RESULT_PRINT .AND. par_rank.EQ.0 ) &
        WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
             j, np, knum(j), INT(appb*100)
        
@@ -312,7 +311,9 @@ CONTAINS
                 CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
              END IF
           END IF
-          CALL MPI_BCAST ( k, dim*k_size, MPI_INIT, 0, MPI_COMM_WORLD, ierror)
+#ifdef MULTIPROC
+          CALL parallel_broadcast_int_array ( k, dim*np )
+#endif     
 
           CALL ft_compute( res, k, np, ie, dim )                        ! compute FT for the given k-points
           DO ii=1,np                                                    ! set k=N/2 to zero
@@ -333,7 +334,7 @@ CONTAINS
        CALL total_k ( res, k, np, enrg(j), diss(j), appb, &             ! average k-values inside the shell
             e1d_total, e1d_num )                                        ! precompute value for "1D spectrum"
        
-       IF ( FT_RESULT_PRINT )  IF (par_rank.EQ.0) PRINT *, '#', j,enrg(j), diss(j)
+       IF ( FT_RESULT_PRINT .AND. par_rank.EQ.0 ) PRINT *, '#', j,enrg(j), diss(j)
     END DO
     
     ! total through the shells
@@ -588,7 +589,9 @@ CONTAINS
   SUBROUTINE ft_compute( res, k, k_size, ie, ie_size )
     USE pde
     USE field
+    USE parallel         
     USE wlt_trns_vars
+    
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
     INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
@@ -672,7 +675,7 @@ CONTAINS
           CALL parallel_global_sum( REAL=tmp_Im )
 
 
-          res (ie_cur,k_cur) = (tmp_Re,tmp_Im)
+          res (ie_cur,k_cur) = CMPLX(tmp_Re,tmp_Im,kind(tmp_Re))
        END DO
     END DO
 

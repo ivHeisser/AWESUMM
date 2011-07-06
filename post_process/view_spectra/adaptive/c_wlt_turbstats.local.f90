@@ -25,7 +25,7 @@ PROGRAM wavelet_interpolation
   INTEGER   :: i, llc
   CHARACTER (LEN=10)    :: epsname  
   CHARACTER (LEN=256)  :: outputfile
-  INTEGER   :: begin_station_num, end_station_num, station_num, NUMBER_OF_BINS_READ
+  INTEGER   :: begin_station_num, end_station_num, step_station_num, station_num, NUMBER_OF_BINS_READ
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
   REAL(pr)       :: e1d_total              ! ... for "1D spectrum" (by print_spectra_a)
@@ -33,6 +33,9 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: viscosity
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
   LOGICAL        :: print__trb_stats
+  LOGICAL        :: DO_APPEND
+  INTEGER        :: verb_read
+
   
   ! inverse wavelet transform things
   LOGICAL :: new_grid
@@ -95,7 +98,7 @@ PROGRAM wavelet_interpolation
   !
   !-- Loop through each data file 
   !
-  DO station_num = begin_station_num, end_station_numm, step_station_num
+  DO station_num = begin_station_num, end_station_num, step_station_num
 
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
 
