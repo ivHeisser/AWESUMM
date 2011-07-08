@@ -31,7 +31,7 @@ t_begin	   = 0.00e+00    	# tbeg
 t_end      = 5.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
 dt         = 1.00e-02	        # dt
-dtwrite    = 1.00e-02 		# dtwrite
+dtwrite    = 1.00e-00 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -44,8 +44,8 @@ coord_min  =  0.0,  0.0,  -0.01	#  XMIN, YMIN, ZMIN, etc
 coord_max  =  1.0,  1.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
-coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
-coord_zone_max =   9.0e+00,  -0.1e+00,  1.0e+02  # XMAXzone, etc
+coord_zone_min =  -1.0e+10, -1.0e+10, -1.0e+10  # XMINzone, etc
+coord_zone_max =   1.0e+10,  1.0e+10,  1.0e+10  # XMAXzone, etc
 
 
 M_vector 	 = 4, 4, 2	#  Mx, My, Mz 
