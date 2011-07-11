@@ -862,8 +862,8 @@ END IF  !IF (  (IC_restart  ....
               tmp3 = tmp3 / nwlt
               tmp4 = tmp4 / sumdA_global
               IF (par_rank.EQ.0) THEN
-              PRINT *,  ' VT:  EpsSpatial_Forcing_TimeScale       = ', EpsSpatial_Forcing_TimeScale
-              WRITE(*,'(" VT:  (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )   = ",E12.5,E12.5,E12.5,E12.5)') tmp1, tmp2, tmp3, tmp4
+              WRITE(*,'(" VT:  EpsSpatial_Forcing_TimeScale                     = ",F12.5)')                   EpsSpatial_Forcing_TimeScale
+              WRITE(*,'(" VT:  (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )   = ",F12.5,F12.5,F12.5,F12.5)') tmp1, tmp2, tmp3, tmp4
               END IF
 !#endif
            
@@ -963,18 +963,18 @@ END IF  !IF (  (IC_restart  ....
 
     IF      ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.FALSE. ) THEN  
                                                                                        eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
-                                                                                       PRINT *,' TRUE FALSE'
+                                                                                       !PRINT *,' TRUE FALSE'
     ELSE IF ( do_Adp_Eps_Spatial==.FALSE. .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
                                                                                        eps_in_SpatialSpace(:) = u(:,n_var_EpsilonEvol)
-                                                                                       PRINT *,' FALSE TRUE'
+                                                                                       !PRINT *,' FALSE TRUE'
     ELSE IF ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
                                                                                    SELECT CASE(Choice__AdpEpsSp)
                                                                                           CASE(1)
                                                                                              eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
-                                                                                             PRINT *,' TRUE TRUE 1'
+                                                                                             !PRINT *,' TRUE TRUE 1'
                                                                                           CASE(2)
                                                                                              eps_in_SpatialSpace(:) = u(:,n_var_EpsilonEvol)
-                                                                                             PRINT *,' TRUE TRUE 2'
+                                                                                             !PRINT *,' TRUE TRUE 2'
                                                                                           CASE DEFAULT
                                                                                              IF (par_rank.EQ.0) THEN
                                                                                              PRINT *, 'Error ::   Unknown  Variable Thresholding   Choice__AdpEpsSp  in  user_post_process__VT()'
