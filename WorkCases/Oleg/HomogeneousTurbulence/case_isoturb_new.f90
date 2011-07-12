@@ -494,6 +494,7 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_setup_pde__VT
 
 
@@ -593,6 +594,7 @@ CONTAINS
        u(:,n_var_pressure) = 0.0_pr
     END IF
 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
   END SUBROUTINE user_initial_conditions
@@ -1479,6 +1481,7 @@ END FUNCTION user_rhs
     END IF
 
     
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
     
   END SUBROUTINE user_post_process
