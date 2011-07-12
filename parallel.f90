@@ -1381,6 +1381,7 @@ CONTAINS
   ! IC_mxyz and IC_prd are from .res file (if present there)
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
     USE wlt_vars                                ! dim, j_lev, j_mx
+    USE io_3D_vars
     LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
     INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
     INTEGER :: number_of_trees, IC_number_of_trees, &
@@ -1444,6 +1445,7 @@ CONTAINS
     ENDIF
 #endif
 
+    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
        DO i=1,number_of_trees
