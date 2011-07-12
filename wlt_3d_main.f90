@@ -294,6 +294,10 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t)
      END IF
 
+     
+     IF (IC_restart_mode .eq. 3) it = 0
+
+     
      CALL user_pre_process
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
