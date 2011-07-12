@@ -2514,7 +2514,8 @@ CONTAINS
 
     ELSE
 
-       IF (par_rank.EQ.0) PRINT *, 'no model for Ksgs_dissipation: prescribed C_eps_sgs=', C_eps_sgs
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
+           PRINT *, 'no model for Ksgs_dissipation: prescribed C_eps_sgs=', C_eps_sgs
        IF( mdl_form == 0 ) THEN                                                ! explicit formulation
           eps_sgs(:) = C_eps_sgs*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
        ELSE

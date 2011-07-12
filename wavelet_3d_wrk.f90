@@ -4648,13 +4648,13 @@ CONTAINS
     END DO
     !
 
-    WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
+    WRITE (6,'("Before reconstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
     DO trnsf_type =0, 0
        DO wlt_fmly = 0, n_wlt_fmly   
           CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
        END DO
     END DO
-    WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
+    WRITE (6,'("After  reconstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
     
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')

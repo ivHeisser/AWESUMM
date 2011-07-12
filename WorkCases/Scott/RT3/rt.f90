@@ -1418,10 +1418,31 @@ CONTAINS
   END SUBROUTINE smoothpert
 
   SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
+    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
+    !written by Scott Reckinger
+    !
+    !PARAMETERS:
+    !   smoothu      - Both input and output of field that will be smoothed
+    !   nlocal       - field size (number of points in smoothu)
+    !   ne_local     - number of variables in smoothu
+    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order) 
+    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
+    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
+    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
+    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
+    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
+    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
+    !   j_st_in      - level to set dx, dy, and dz for stability
+    !   BCtype       - type of boundary treatment; ODD=Dirichlet (use input boundary values)
+    !                                              EVEN=Diffuse parallel to boundary only
+    !                                               >2 for Neumann BCs at final iteration
+    !                                               >4 for N BCs every iteration
+    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
+    !
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Nuemann, 3=Diffuse in parallel direction to boundary 
+    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !ODD=Dirichlet, EVEN=Diffuse in parallel direction to boundary, >2 for Neumann BCs at final iteration, >4 for Neumann BCs every iteration
     INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
     LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
     REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
@@ -1487,7 +1508,7 @@ CONTAINS
                 CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
                 IF(nloc > 0 ) THEN 
                    IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
+                      IF (MOD(BCtype,2) .EQ. 0) THEN !diffuse parallel to boundaries
                          IF (diffdir .EQ. 0) THEN
                             smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
                          ELSE
@@ -1496,9 +1517,7 @@ CONTAINS
                          DO ii=1,dim                   
                             IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*d2u(i,iloc(1:nloc),ii)
                          END DO
-                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
-   
-                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
+                      END IF !IF BCtype==ODD, Dirichlet conditions require nothing to be done on boundaries
                    ELSE
                       IF (diffdir .EQ. 0) THEN
                          smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
@@ -1509,6 +1528,7 @@ CONTAINS
                 END IF
              END DO
           END DO
+!Neumann BCs here
           IF (boundit) THEN
              DO i=1,ne_local
                 DO ii=1,nlocal

@@ -102,6 +102,10 @@ MODULE pde
                                                            ! that should be used for calculation of numerical
                                                            ! viscosity if hypermodel == 1 
 
+  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper_active ! Logical map into Variables in u(,)
+                                                           ! that indicates for which evolution equations apply numerical
+                                                           ! viscosity if hypermodel == 1 
+
   ! These are indices that map the locations of variables at each time step 
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 

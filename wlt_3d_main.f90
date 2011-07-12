@@ -294,6 +294,10 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t)
      END IF
 
+     
+     IF (IC_restart_mode .eq. 3) it = 0
+
+     
      CALL user_pre_process
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
@@ -358,7 +362,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
      
@@ -612,7 +616,7 @@ PROGRAM wavelet_transform
            IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
            ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'c_sound in main', nwlt )
-           c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
 
@@ -920,7 +924,7 @@ PROGRAM wavelet_transform
   
   
   first_time_integration_iter = .TRUE.
-  IF (IC_restart_mode < 1) dt_original = dt
+
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1029,7 +1033,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
 
@@ -1110,8 +1114,9 @@ PROGRAM wavelet_transform
         dt_changed = .TRUE.
      ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
         dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
-        IF( dt == dt_original) dt_changed = .FALSE.
+        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+        dt_changed = .FALSE.
+        IF( dt < dt_original) dt_changed = .TRUE.
      END IF
      CALL timer_stop(8)
      

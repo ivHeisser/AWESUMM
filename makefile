@@ -319,7 +319,7 @@ spectrum_adaptive: theDB
 	(cd  post_process/view_spectra/adaptive; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB

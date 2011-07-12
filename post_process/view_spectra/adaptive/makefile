@@ -12,6 +12,12 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 FFLAGS += $(DBEXTRAFLAG)
 CCFLAG += $(DBEXTRAFLAG)
 
+# Set MPI related flags
+ifeq ($(MULTIPROC),1)
+FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
+LINKLIB += $(MPILIB)
+endif
+
 # Define rule to make .o and .cc.o files
 %.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -28,7 +34,9 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 		additional_nodes.o \
-		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o \
+		domain_geometric.o domain_zoltan_empty.o parallel.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		io.cc.o io_3d.o \
 		tll_tree.cc.o \

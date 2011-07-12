@@ -1,3 +1,5 @@
+!#define AdaptiveSpectrum_DEBUG  ! DEBUG: local output inside   PROGRAM wavelet_interpolation
+
 
 PROGRAM wavelet_interpolation
   USE precision
@@ -12,9 +14,10 @@ PROGRAM wavelet_interpolation
   USE ft_aux
   USE util_mod                ! set_weights()
   USE wlt_trns_vars           ! indx_DB
-  USE wlt_trns_util_mod  ! imp6
+  USE wlt_trns_util_mod       ! imp6
   USE input_file_reader
   USE spectrum_parameters
+  USE parallel                ! MPI related subroutines
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl
@@ -22,13 +25,17 @@ PROGRAM wavelet_interpolation
   INTEGER   :: i, llc
   CHARACTER (LEN=10)    :: epsname  
   CHARACTER (LEN=256)  :: outputfile
-  INTEGER   :: begin_station_num, end_station_num, station_num, NUMBER_OF_BINS_READ
+  INTEGER   :: begin_station_num, end_station_num, step_station_num, station_num, NUMBER_OF_BINS_READ
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
   REAL(pr)       :: e1d_total              ! ... for "1D spectrum" (by print_spectra_a)
   INTEGER        :: e1d_num                ! ...
   REAL(pr)       :: viscosity
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
+  LOGICAL        :: print__trb_stats
+  LOGICAL        :: DO_APPEND
+  INTEGER        :: verb_read
+
   
   ! inverse wavelet transform things
   LOGICAL :: new_grid
@@ -38,46 +45,45 @@ PROGRAM wavelet_interpolation
   INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
   INTEGER :: i_h_inp, i_l_inp
 
+  ! Temporary variables for Parallel Mathematical Operations (e.g. SUM, MIN, MAX)
+  REAL (pr)   :: tmp1, tmp2, tmp3
+
+
+
+
+  ! initialize parallel module
+  CALL parallel_init
   
+
     ! READ ARGUMENTS from stdin
      !----------- inputs
      CALL read_command_line_input
 
      CALL start_reader(TRIM(file_name))      ! initialize general file reader
 
-     CALL input_string ('file_name',file_gen,'stop', &
-          '  base file name')
+     CALL input_string ('file_name',file_gen,'stop', '  base file name')
 
-     CALL input_integer ('begin_station_num',begin_station_num,'stop', &
-          '  begin_station_num')
+     CALL input_integer ('begin_station_num', begin_station_num, 'stop','  begin_station_num')
+     CALL input_integer ('end_station_num',   end_station_num,   'stop','  end_station_num')
+     CALL input_integer ('step_station_num',  step_station_num,  'stop','  step_station_num')
 
-     CALL input_integer ('end_station_num',end_station_num,'stop', &
-          '  end_station_num')
 
-     CALL input_real ('eps_post',eps_post,'stop', &
-          '  post-processing threshold value')
+     CALL input_real ('eps_post', eps_post, 'stop',   '  post-processing threshold value')
+     CALL input_real ('eps_sim',  eps_sim,  'stop',   '  simulation threshold value')
 
-     CALL input_real ('eps_sim',eps_sim,'stop', &
-          '  simulation threshold value')
-
-     CALL input_real ('viscosity',viscosity,'stop', &
-          '  viscosity')  
+     CALL input_real ('viscosity',viscosity,'stop',   '  viscosity')  
 
      MIN_POINTS_PER_BIN = 100
-     CALL input_integer ('MIN_POINTS_PER_BIN',MIN_POINTS_PER_BIN,'default', &
-          '  minimum # of points in wavenumber space per shell')
+     CALL input_integer ('MIN_POINTS_PER_BIN',MIN_POINTS_PER_BIN,'default', '  minimum # of points in wavenumber space per shell')
 
      MAX_POINTS_PER_BIN = 50000
-     CALL input_integer ('MAX_POINTS_PER_BIN',MAX_POINTS_PER_BIN,'default', &
-          '  maximum # of points in wavenumber space per shell')
+     CALL input_integer ('MAX_POINTS_PER_BIN',MAX_POINTS_PER_BIN,'default', '  maximum # of points in wavenumber space per shell')
 
      PERCENT_OF_POINTS_PER_BIN_TO_USE = 1.0_pr
-     CALL input_real ('PERCENT_OF_POINTS_PER_BIN',PERCENT_OF_POINTS_PER_BIN_TO_USE,'default', &
-          '  percentage of points in a shell if between MIN and MAX_POINTS_PER_BIN')
+     CALL input_real ('PERCENT_OF_POINTS_PER_BIN',PERCENT_OF_POINTS_PER_BIN_TO_USE,'default',  '  percentage of points in a shell if between MIN and MAX_POINTS_PER_BIN')
      
      NUMBER_OF_BINS_READ = 2**12
-     CALL input_integer ('NUMBER_OF_BINS',NUMBER_OF_BINS_READ,'default', &
-          '  # of shells in wavenumber space')
+     CALL input_integer ('NUMBER_OF_BINS',NUMBER_OF_BINS_READ,'default',   '  # of shells in wavenumber space')
  
      CALL stop_reader           ! clean reader's memory
   ! IC_restart is assumed to be known so it is not passed as a parameter into new
@@ -86,16 +92,57 @@ PROGRAM wavelet_interpolation
   IC_restart = .FALSE.
   
   
+  
+  
+  
   !
   !-- Loop through each data file 
   !
-  DO station_num = begin_station_num, end_station_num
-     PRINT *, 'Process station_num ',station_num
+  DO station_num = begin_station_num, end_station_num, step_station_num
+
+     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
+
      !-----------------------------------------------------------
      WRITE(file_num_str,FILE_NUM_FMT) station_num
+
+
+
+#ifdef MULTIPROC
+     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+#else
      IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
-     CALL read_solution( scl, IC_filename, &
-          DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
+#endif     
+
+
+
+#ifdef MULTIPROC
+     verb_read = 0
+     DO_APPEND = .TRUE.
+     CALL read_solution( scl, &
+                         IC_filename, &
+                         DO_READ_ALL_VARS_TRUE, &
+                         VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
+                         EXACT=.TRUE., &           ! get data without any assumptions
+                                                   !    read_solution from a stand-alone application to read exactly what is inside .res file,
+                                                   !    without making assumptions if it is a restart or initial condition.
+                                                   !    In a stand alone application we don't care, we need exact data.
+                         IGNOREINIT = .TRUE., &    ! ingore .inp values
+                         APPEND=DO_APPEND, &       ! append data from multiple .res files
+                         CLEAN_IC_DD=.FALSE. )     ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+                                                   !    and set a new repartitioning, except for called with
+                                                   !    domain_meth=-1 res2vis and n2m
+#else
+     CALL read_solution( scl, &
+                         IC_filename, &
+                         DO_READ_ALL_VARS_TRUE, &
+                         EXACT=.TRUE., &
+                         IGNOREINIT = .TRUE. )
+#endif     
+
+
+
+
+
 
      n_var = SIZE(u_variable_names(:))
 
@@ -118,6 +165,7 @@ PROGRAM wavelet_interpolation
     
     IC_adapt_grid = .FALSE. 
 
+!!!!????????????????????????????????????    ARE THESE LOCAL  or  GLOBAL maxval ??????????????????????????????????????????  ASK
      maxval_n_updt = maxval(n_updt)
      maxval_n_prdct = maxval(n_prdct)
      n_diff = maxval(n_prdct)
@@ -194,9 +242,22 @@ PROGRAM wavelet_interpolation
      !-----------------------------------------------------------!
 
      
-     PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
-     PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
-     PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+#ifdef AdaptiveSpectrum_DEBUG
+     tmp1 = MAXVAL( ABS(u(1:nwlt,1)) )
+     tmp2 = MAXVAL( ABS(u(1:nwlt,2)) )
+     tmp3 = MAXVAL( ABS(u(1:nwlt,3)) )
+     CALL parallel_global_sum( REALMAXVAL=tmp1 )
+     CALL parallel_global_sum( REALMAXVAL=tmp2 )
+     CALL parallel_global_sum( REALMAXVAL=tmp3 )
+     IF (par_rank.EQ.0) THEN
+       PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', tmp1
+       PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', tmp2
+       PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', tmp3
+     END IF
+     !!!PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
+     !!!PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
+     !!!PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+#endif     
 
 
      ! initialize fft's and internal i_p array
@@ -217,17 +278,19 @@ PROGRAM wavelet_interpolation
      END IF
      
      ! print spectra and dissipation into a file
-     CALL print_spectra_a( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, &
-          enrg_total, diss_total, e1d_total, e1d_num )
+     CALL print_spectra_a( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, enrg_total, diss_total, e1d_total, e1d_num )
      
      !write log file
-     OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats',&
-          STATUS='UNKNOWN',POSITION='APPEND')
-     WRITE(1,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
-     WRITE(1,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
-     CLOSE(1)
-     WRITE(*,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
-     WRITE(*,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
+     IF (par_rank.EQ.0) THEN
+        OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats', STATUS='UNKNOWN',POSITION='APPEND')
+        WRITE(1,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
+        WRITE(1,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
+        CLOSE(1)
+#ifdef AdaptiveSpectrum_DEBUG
+        WRITE(*,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
+        WRITE(*,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
+#endif     
+     END IF
 
      !-------------------------------------------------------------------------------------------------
      !--  inverse the database
@@ -248,33 +311,59 @@ PROGRAM wavelet_interpolation
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------
      
-     PRINT *,' MAXVAL(ABS(u_out(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
-     PRINT *,' MAXVAL(ABS(u_out(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
-     PRINT *,' MAXVAL(ABS(u_out(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+     
+#ifdef AdaptiveSpectrum_DEBUG
+     tmp1 = MAXVAL( ABS(u(1:nwlt,1)) )
+     tmp2 = MAXVAL( ABS(u(1:nwlt,2)) )
+     tmp3 = MAXVAL( ABS(u(1:nwlt,3)) )
+     CALL parallel_global_sum( REALMAXVAL=tmp1 )
+     CALL parallel_global_sum( REALMAXVAL=tmp2 )
+     CALL parallel_global_sum( REALMAXVAL=tmp3 )
+     IF (par_rank.EQ.0) THEN
+       PRINT *,' MAXVAL(ABS(u_out(1:nwlt,1))) = ', tmp1
+       PRINT *,' MAXVAL(ABS(u_out(1:nwlt,2))) = ', tmp2
+       PRINT *,' MAXVAL(ABS(u_out(1:nwlt,3))) = ', tmp3
+     END IF
+     !!!PRINT *,' MAXVAL(ABS(u_out(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
+     !!!PRINT *,' MAXVAL(ABS(u_out(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
+     !!!PRINT *,' MAXVAL(ABS(u_out(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+#endif     
+
+#ifdef AdaptiveSpectrum_DEBUG
+    print__trb_stats = .TRUE.
+#else
+    print__trb_stats = .FALSE.
+#endif     
+
 
      !calculate turbulent stats
      CALL trb_stats( viscosity, scl, eps_post, eps_sim, &
-          outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE., &
-          enrg_total, diss_total, e1d_total, e1d_num )
+                    outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', print__trb_stats, &
+                    enrg_total, diss_total, e1d_total, e1d_num )
 
      ! allocated in MAIN
      DEALLOCATE (n_var_adapt)
      DEALLOCATE (n_var_interpolate)
      DEALLOCATE (n_var_index)
      ! allocated in READ_SOLUTION()
-     IF (ALLOCATED (u_variable_names) ) DEALLOCATE (u_variable_names)
-     IF (ALLOCATED(xx)) DEALLOCATE (xx)
-     IF (ALLOCATED(indx_DB)) DEALLOCATE (indx_DB)
-     IF (ALLOCATED(u)) DEALLOCATE (u)
-     IF (ASSOCIATED(scl)) DEALLOCATE (scl)
-     IF (ASSOCIATED(scl_global)) DEALLOCATE(scl_global)
-     IF (ALLOCATED(n_var_wlt_fmly)) DEALLOCATE(n_var_wlt_fmly)
+     IF (ALLOCATED  (u_variable_names) ) DEALLOCATE (u_variable_names)
+     IF (ALLOCATED  (xx))                DEALLOCATE (xx)
+     IF (ALLOCATED  (indx_DB))           DEALLOCATE (indx_DB)
+     IF (ALLOCATED  (u))                 DEALLOCATE (u)
+     IF (ASSOCIATED (scl))               DEALLOCATE (scl)
+     IF (ASSOCIATED (scl_global))        DEALLOCATE (scl_global)
+     IF (ALLOCATED  (n_var_wlt_fmly))    DEALLOCATE (n_var_wlt_fmly)
 
      CALL DB_finalize
      ! clean allocated in read_solution()
      CALL read_solution_free (scl)
      
   END DO !loop through stations
+
+
+
+  CALL parallel_finalize
+
 END PROGRAM wavelet_interpolation
 
 

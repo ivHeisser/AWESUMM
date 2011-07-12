@@ -59,11 +59,11 @@ MODULE db_tree
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
-       pos_adj  = 1,  & !   /* 0 0010 */
-       pos_gho  = 2,  & !   /* 0 0100 */
-       pos_old  = 3,  & !   /* 0 1000 */
-       pos_msk  = 4,  & !   /* 1 0000 */
-       pos_amr  = 7     !   128
+                                  pos_adj  = 1,  & !   /* 0 0010 */
+                                  pos_gho  = 2,  & !   /* 0 0100 */
+                                  pos_old  = 3,  & !   /* 0 1000 */
+                                  pos_msk  = 4,  & !   /* 1 0000 */
+                                  pos_amr  = 7     !   128
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -80,6 +80,7 @@ MODULE db_tree
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
+  LOGICAL :: first_call_of_DBIB = .TRUE.
 
 
   !===================================================================!
@@ -92,8 +93,10 @@ MODULE db_tree
        bnd_zone_DB,            &
        clean_DB,               &
        clean_id_DB,            &
+       clean_id_by_list,       &
        compare_DB,             &
        count_DB,               &
+       count_DB_InternalBoundary, &
        diff_diag_aux_DB,       &
        indices_DB,             &
        init_DB_tree_aux,       & ! set tree and the domain decomposition
@@ -1911,12 +1914,46 @@ CONTAINS
                          j_d = j_d_old
                       END IF
                       
-!!$                   IF (par_rank.EQ.1) PRINT *,'coord',ixyz_DB,'j_d',j_d
-!!$                   IF (ixyz_DB(1).EQ.0.AND.ixyz_DB(2).EQ.16) THEN
-!!$                      PRINT *, 'SIG POINT:',ixyz_DB,j_d,par_rank
-!!$
-!!$                   END IF
-                      !num = num + 1
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+#ifdef MULTIPROC
+    !O+AR 06.21.2011: begin changes to make it consistent with adapt_grid
+    ! delete nodes marked as from other processors from link lists and db
+    CALL DB_clean_other_proc_nodes
+    !O+AR 06.21.2011: end changes to make it consistent with adapt_grid 
+#endif
+
+
+    num = 0
+    DO j = 1,j_lev
+       DO face_type = 0, 3**dim - 1
+          DO wlt_type = MIN(1,j-1),2**dim-1
+             DO proc = proc_l_, proc_h_
+                
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list)
+                
+                IF(ii > 0) THEN
+                   num = num + ii
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_d )
+
                       DO jj = j, j_d  
                          step_jj  = 2**(j_mx-jj)
                          DO idim = 1, dim
@@ -2392,7 +2429,219 @@ CONTAINS
 #endif
     
   END SUBROUTINE count_DB
+    
+  SUBROUTINE count_DB_InternalBoundary( OUTPUT, FILE, VERB )
+    USE precision
+    USE wlt_vars
+    USE sizes
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
+    USE debug_vars
+    IMPLICIT NONE
+    LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
+    INTEGER, INTENT(IN), OPTIONAL :: FILE                    ! output to file unit
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB                    ! print all nodes
+    LOGICAL :: DO_OUTPUT, do_file
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
+    INTEGER :: ii, i, j, &
+         iSig_I, &
+         iSig_B, &
+         iGho_I, &
+         iGho_B, &
+         iAdj_I, &
+         iAdj_B, &
+         iAdjOnly_I, & 
+         iAdjOnly_B, &
+         iGhoOnly_I, &
+         iGhoOnly_B, &         
+         iSig, &
+         iAdj, &
+         iGho, &
+         iAdjOnly, &
+         iGhoOnly, &
+         i_total, &    ! total number of nodes in the list
+         i_tree, &     ! significant, ghost, or adjacent
+         i_new,  &     ! new points (without pos_old flag set)
+         i_old,  &     ! old points (with pos_old flag set)
+         id,     &
+         list , &
+         wlt_type, &
+         face_type, &
+         proc, proc_l, proc_h
+         
+    INTEGER      :: io_status
+    CHARACTER(8) :: name
+    REAL(pr)     :: counter_all_proc(1:10*par_size)      
+    
+    
+    DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
+    IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
+
+    do_file = .FALSE.
+    IF (PRESENT(FILE)) do_file = .TRUE.
+    
+    proc_l = 0                                 ! default - statistics for all processor nodes
+    proc_h = par_size-1                        ! ...
+    IF (.NOT.DO_OUTPUT) THEN                   ! this is to compute number of ghosts
+       proc_l = par_rank                       ! (used in debugging from main)
+       proc_h = par_rank
+    END IF
+
+    
+       iSig_I = 0
+       iSig_B = 0
+       iGho_I = 0
+       iGho_B = 0
+       iAdj_I = 0
+       iAdj_B = 0
+       iAdjOnly_I = 0
+       iAdjOnly_B = 0       
+       iGhoOnly_I = 0
+       iGhoOnly_B = 0
+          
+       iSig = 0
+       iAdj = 0
+       iGho = 0
+       iAdjOnly = 0
+       iGhoOnly = 0
+
+       i_tree = 0
+       i_new  = 0
+       i_old  = 0;
+
+
+    DO proc = proc_l, proc_h
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_all)
+                IF(ii > 0) THEN
+                   !PRINT *, wlt_type,j,face_type,ii
+                      
+                   DO WHILE (is_ok(c_pointer))
+
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                         
+                         
+                      IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) THEN
+                                                    iSig   = iSig    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                    iSig_I = iSig_I  + 1
+                         ELSE
+                                                    iSig_B = iSig_B  + 1
+                         END IF
+                      END IF
+
+!                     IF(BTEST(id,pos_adj)) THEN
+!                                                   iAdj   = iAdj    + 1
+!                        IF (proc.EQ.par_rank) THEN
+!                                                   iAdj_I = iAdj_I  + 1
+!                        ELSE
+!                                                   iAdj_B = iAdj_B  + 1
+!                        END IF
+!                     END IF
+
+                      IF(BTEST(id,pos_gho)) THEN
+                                                    iGho   = iGho    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                    iGho_I = iGho_I  + 1
+                         ELSE
+                                                    iGho_B = iGho_B  + 1
+                         END IF
+                      END IF
+
+                      i_total = i_total + 1
+
+!                     IF(BTEST(id,pos_adj) .AND. .NOT.BTEST(id,pos_sig) ) THEN    
+!                                                                       iAdjOnly   = iAdjOnly    + 1
+!                        IF (proc.EQ.par_rank) THEN
+!                                                                       iAdjOnly_I = iAdjOnly_I  + 1
+!                        ELSE
+!                                                                       iAdjOnly_B = iAdjOnly_B  + 1
+!                        END IF
+!                     END IF
+                     
+                      IF(BTEST(id,pos_gho) .AND. .NOT.(BTEST(id,pos_sig) .OR. BTEST(id,pos_adj))  ) THEN
+                                                                                                   iGhoOnly   = iGhoOnly    + 1
+                         IF (proc.EQ.par_rank) THEN
+                                                                                                   iGhoOnly_I = iGhoOnly_I  + 1
+                         ELSE
+                                                                                                   iGhoOnly_B = iGhoOnly_B  + 1
+                         END IF
+                      END IF
+                      
+                      IF(BTEST(id,pos_gho) .OR. BTEST(id,pos_sig) .OR. BTEST(id,pos_adj)  )        i_tree   = i_tree   + 1
+
+                      IF (BTEST(id,pos_old)) THEN
+                         i_old = i_old + 1
+                      ELSE
+                         i_new = i_new + 1
+                      END IF
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_all)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                      
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+
+    IF (DO_OUTPUT) THEN
+       IF (do_file) THEN
+
+          counter_all_proc(1)  = 1.0_pr* nwlt
+          counter_all_proc(2)  = 1.0_pr* iSig
+          counter_all_proc(3)  = 1.0_pr* iSig_I
+          counter_all_proc(4)  = 1.0_pr* iSig_B
+          counter_all_proc(5)  = 1.0_pr* iGho
+          counter_all_proc(6)  = 1.0_pr* iGho_I
+          counter_all_proc(7)  = 1.0_pr* iGho_B
+          counter_all_proc(8)  = 1.0_pr* iGhoOnly
+          counter_all_proc(9)  = 1.0_pr* iGhoOnly_I
+          counter_all_proc(10) = 1.0_pr* iGhoOnly_B
+          CALL parallel_gather( counter_all_proc, counter_all_proc, 10 )
+
+   
+          IF ( par_rank.EQ.0 ) THEN
+             OPEN (UNIT=FILE, FILE='count_DB_InternalBoundary.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+
+             IF ( first_call_of_DBIB ) THEN
+                WRITE (UNIT=FILE, ADVANCE='NO', FMT='("% NWLT_Total")') 
+                DO i=0, par_size-1
+                   WRITE(name ,FMT='( i5 )' ) i
+                   WRITE (UNIT=FILE, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
+                   WRITE (UNIT=FILE, ADVANCE='NO', FMT='(",  iSig,  iSig_I,  iSig_B, iGho, iGho_I, iGho_B, iGhoOnly, iGhoOnly_I, iGhoOnly_B")')
+                END DO
+                WRITE (UNIT=FILE, FMT='(" ")')
+                first_call_of_DBIB = .FALSE.
+             END IF
+
+             WRITE (UNIT=FILE, ADVANCE='NO', FMT='(i10,1x)') nwlt_global
+            
+             DO i=0, par_size-1
+                WRITE (UNIT=FILE, ADVANCE='NO', FMT='(10(i10,1x))') INT(counter_all_proc(1+10*i:10+10*i))
+             END DO
+
+             WRITE (UNIT=FILE, ADVANCE='YES', FMT='(1x)')
+             CLOSE (FILE)                           
+          END IF
+
+       ELSE
+          WRITE( *, '("DB info: list_all, proc=",I8,"nwlt=",I8," Nsig=",I8," Nsig_I=",I8," Nsig_B=",I8," Ngho=",I8," Ngho_I=",I8," Ngho_B=",I8," Ngho_only=",I8," Ngho_only_I=",I8," Ngho_only_B=",I8,"old = ",I8," new = ",I8)') &
+                       par_rank, nwlt, iSig,  iSig_I,  iSig_B, iGho, iGho_I, iGho_B, iGhoOnly, iGhoOnly_I, iGhoOnly_B, i_old, i_new
+       END IF
+    END IF    
+   
+  END SUBROUTINE count_DB_InternalBoundary  
+  
   SUBROUTINE clean_DB( list, Rvec_clean, Ivec_clean,  proc_l, proc_h )
     USE precision
     USE wlt_vars
@@ -2450,6 +2699,67 @@ CONTAINS
          PRINT *,'DB is cleaned'
     
   END SUBROUTINE clean_DB
+
+  !OLEG: 06/21/201 - this sets all IDs in the given list on the processors to 0 if no bits in positions pos_l:pos_h are present
+  SUBROUTINE clean_id_by_list (list, pos_l, pos_h, proc_l, proc_h)
+    USE precision
+    USE wlt_vars
+    USE debug_vars
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: list
+    INTEGER, INTENT (IN) :: pos_l, pos_h
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h ! for processors [proc_l, proc_h]
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+    
+    INTEGER :: ii,j, &
+         id, wlt_type, face_type, proc, &
+         proc_l_, proc_h_, num
+    
+    ! set processor limits
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l).AND.PRESENT(proc_h)) THEN
+       proc_l_ = proc_l
+       proc_h_ = proc_h
+    END IF
+
+    num = 0
+    DO proc = proc_l_, proc_h_
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list)
+                IF(ii > 0) THEN
+                   
+                   DO WHILE (is_ok(c_pointer))
+                      
+                      CALL DB_get_id_by_pointer ( c_pointer, id )
+                      IF (IBITS(id,pos_l,pos_h-pos_l+1) == 0) THEN
+                         id = 0
+                         CALL DB_set_id_by_pointer ( c_pointer, id )
+                      END IF
+                      num = num + 1
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'DB id is cleaned: num=', num
+    
+  END SUBROUTINE clean_id_by_list
 
   !OLEG: 03/16/2007 - modify, not to clean id for in/out point, once introduced, and flag idicates to do so
   !  make sure that there could be multiple objects
@@ -2513,7 +2823,6 @@ CONTAINS
          PRINT *,'DB id is cleaned: num=', num
     
   END SUBROUTINE clean_id_DB
-
 
   SUBROUTINE COMPARE_DB (pos_high)
     USE precision

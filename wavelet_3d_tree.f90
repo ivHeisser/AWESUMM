@@ -959,11 +959,11 @@ CONTAINS
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (1, list_sig, pos_adj)
     
-    !O+A 04.05.2011 - clean adjacent other processr nodes to elliminate adjacent points that are not required for teh current processor
+    !O+A 04.05.2011 - clean adjacent other processr nodes to elliminate adjacent points that are not required for the current processor
     CALL DB_clean_other_proc_nodes !O+A 04.05.2011
 
 !Oleg: begin changes after talking with Alexei 11/02/2010
-    !------------- Performing a reconstruction check  ----------
+    !------------- !Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
@@ -1408,6 +1408,8 @@ CONTAINS
     IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'
     !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
+    !CALL count_DB_InternalBoundary( OUTPUT=.TRUE., FILE=666, VERB=.TRUE. )
+    
   END SUBROUTINE adapt_grid
 
 
@@ -1469,6 +1471,8 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 553
     OPEN (UNIT=DU, FILE='debug.init_db'//par_rank_str)
 #endif
+
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
     
     
     ! n_prdct change during restart will cause the second call of init_DB
@@ -1526,32 +1530,10 @@ CONTAINS
     !    reallocate x(nwlt), xx, etc (if necessary), set new_grid
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
-
-    
-    ! add ghosts (parallel version requires some preparation and cleaning)
-    ! --- WARNING ---
-    ! it seems that we might not have to inform others about ghosts and
-    ! the only reason of that is the conformity with serial version
-    ! currently ghosts values will be requested in c_diff_fast
-    CALL DB_move_zero_sig_to_gho
-!!$ 05.06.2011    
-!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
-!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
-!!$#ifdef MULTIPROC
-!!$    ii=1
-!!$    CALL parallel_global_sum( INTEGER=ii )
-!!$    IF (ii /= par_size) THEN
-!!$       WRITE(*,'("ERROR: ii /= par_size")')
-!!$       STOP
-!!$    END IF
-!!$#endif    
-
-
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
 #endif
 
-    
     CALL add_ghost_DB (par_rank, par_rank)
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
@@ -1591,6 +1573,7 @@ CONTAINS
     !   Value synchronization will be done directly in c_diff_fast()
     !   after the value of u is known )
 #ifdef MULTIPROC
+    !OLEG: 06/28/2011 - this loop is required if the mesh is changed due to additional adaptation
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
@@ -1611,17 +1594,12 @@ CONTAINS
        END DO
     END DO
 
+!06.20.2011!O+AR!
+! Analogous to adapt_grid  
+#ifdef MULTIPROC
+    CALL make_list_and_request( tmp_void, 1, list_gho, j_mx, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. )       
+#endif
 
-    !
-    ! reconstruction check if restarting or in multiprocessor mode, which is
-    ! required for c_diff_fast()
-    IF( IC_from_restart_file.OR.par_size.GT.1 ) THEN
-       DO trnsf_type =0, 0
-          DO wlt_fmly = 0, n_wlt_fmly   
-             CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
-          END DO
-       END DO
-    END IF
 #ifdef INIT_DBDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'("=== init_DB: after indices_DB and reconstruction check ghosts ==")')
@@ -1636,6 +1614,7 @@ CONTAINS
     ! and all gho and others are in gho list
     ! (  indices_tree() may set some IDs to 0  )
     CALL DB_update_type_level
+
 #ifdef INIT_DBDEBUG
     IF ( BTEST(debug_level,4) ) THEN
        WRITE (DU,*) 'after DB_update_type_level'
@@ -1643,7 +1622,6 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif    
-    
     
     !
     ! make inverse transform in case of restart
@@ -1690,7 +1668,7 @@ CONTAINS
           ! (use nodes of all the processors (since some were added during the reconstruction
           !  and may belong to other processors)
           mask = n_var_interpolate(:,flag)
-          
+
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
                 CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
@@ -1927,6 +1905,11 @@ CONTAINS
        ! coordinates indx_DB()%p()%ixyz <--> nxyz <--> j_lev
        ! (during creation of indx_DB in indices_DB subroutine)
 
+
+       !O 06.28.2011: begin changes
+       CALL DB_update_DB ! all ghost points that are not significant or adjacent are deleted
+       !O 06.28.2011: end changes
+
        count = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
@@ -1943,13 +1926,17 @@ CONTAINS
                          
                          tmp_u = u(i,1:n_var)
                          CALL DB_set_function_by_pointer( c_pointer, 1, n_var, tmp_u )            ! add U values
-                         
-#ifdef TREE_NODE_POINTER_STYLE_C
-                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
-#elif defined TREE_NODE_POINTER_STYLE_F
-                         c_pointer%ival( nvarI_nwlt ) = i
-#endif
-                         
+
+!***************************************************************************************************************
+!O 06.28.2011: begin changes                         
+! the inverse mapping is wrong at this point due to wrong order, will be done later, no need to do it here.
+!#ifdef TREE_NODE_POINTER_STYLE_C
+!                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, count ) 
+!#elif defined TREE_NODE_POINTER_STYLE_F
+!                         c_pointer%ival( nvarI_nwlt ) = count
+!#endif
+!O 06.28.2011: end changes                        
+ !***************************************************************************************************************
                       END IF
                    END DO
                 END DO
@@ -1979,9 +1966,6 @@ CONTAINS
        j_lev_old=j_lev
        nwlt_old_l = nwlt_l
        
-       ! Some wavelets in indx_DB may be located outside the current processor, and
-       ! their iwlt may exceed nwlt of the current processor
-
     ELSE IF (ireg == 0) THEN !first initialization call
 
        j_lev = MAX(j_mn_local,j_lev_init) ! set current wavelet transform level to at least minimum level
@@ -2005,7 +1989,7 @@ CONTAINS
        !------------------ setting id=0 to points that are above j_lev
        id = 0
        proc = par_rank
-       DO j = j_lev+1,j_tree_root
+       DO j = j_lev+1,j_tree_root  ! sets id=0 for all points for j: j_lev < j <= j_tree_root, if j_lev < j_tree_root
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
@@ -2028,29 +2012,16 @@ CONTAINS
        END DO
        
        CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
-!!$ 05.06.2011    
-!!$ Before "Revision 1032", while debugging the code, it was thought that it might be necessary to add this forced Barrier. 
-!!$ Because, in parallel (np=2), when the code hanged in IC, after killing the code, one of the ranks was in  reconstr_check_DB(pos_sig, pos_gho)  and the other in  make_list_and_request(list_gho).
-!!$#ifdef MULTIPROC
-!!$    ii=1
-!!$    CALL parallel_global_sum( INTEGER=ii )
-!!$    IF (ii /= par_size) THEN
-!!$       WRITE(*,'("ERROR: ii /= par_size")')
-!!$       STOP
-!!$    END IF
-!!$#endif    
        
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
        nwlt_old_l=0
        j_lev_old=0
     ELSE
-       !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
-       !OLEG: possibley can rearrange this
        j_lev_old = j_lev
        nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
-    
+
     !
     ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
     !
@@ -2096,15 +2067,12 @@ CONTAINS
                    IF(ii > 0) THEN
                       
                       DO WHILE (is_ok(c_pointer))
-#ifdef TREE_NODE_POINTER_STYLE_C
                          nwlt_l = nwlt_l + 1
-                         !IF (ireg.NE.-1)
+#ifdef TREE_NODE_POINTER_STYLE_C
                          CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l )
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                         nwlt_l = nwlt_l + 1
-                         !IF (ireg.NE.-1)
                          c_pointer%ival( nvarI_nwlt ) = nwlt_l
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif
@@ -2467,14 +2435,13 @@ CONTAINS
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
          ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
 
+
     INTEGER*8              :: i_p(0:dim)    
     INTEGER                :: i_p_cube(0:dim)                                                                     !AR 2/21/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!! N O T E !!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
     !!                                              !!! AR IS NOT SURE WHETHER                           !!!      !AR 2/21/2011! added by AR
     !!                                              !!!   i_p_cube(0:dim)   must be INTEGER*8            !!!      !AR 2/21/2011! added by AR
     !!                                              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!      !AR 2/21/2011! added by AR
-    
-    
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -2492,9 +2459,10 @@ CONTAINS
      INTEGER               :: max_ipcube                                       
 #endif
 
-#ifdef WEIGHTSDEBUG
-    INTEGER, PARAMETER :: DU = 553
-#endif
+!#ifdef WEIGHTSDEBUG
+    !INTEGER, PARAMETER :: DU = 553
+    INTEGER            :: FILE_1, FILE_2, io_status, id             
+!#endif
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2512,6 +2480,16 @@ CONTAINS
 #ifdef INTEGER8_DEBUG_AR
      max_ipcube = 0                                                                                         
 #endif
+
+
+!!$#ifdef WEIGHTSDEBUG
+     FILE_1 = 101010
+     FILE_2 = 101011
+     OPEN (UNIT=FILE_1, FILE='Zero_i1.log',       FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+     OPEN (UNIT=FILE_2, FILE='NodeNotExist.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+!!$#endif                                                                                                                
+
+
 
 !!$#ifdef WEIGHTSDEBUG
 !!$    WRITE (DU,*) 'link-list:'
@@ -2740,6 +2718,16 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
 !!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
+!!$#ifdef WEIGHTSDEBUG
+                               IF ( i1(1) .LE. 0 ) THEN
+                                  CALL DB_get_id_by_pointer ( c_pointer, id )
+                               !!!WRITE (*,'(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') & 
+                               !!!         'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer
+                                  WRITE (UNIT=FILE_1, ADVANCE='YES', FMT='(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') &
+                                         'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer                               
+                               END IF
+!!$#endif
+                                  
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
                                CALL parallel_finalize; STOP 'in weights'
@@ -2849,11 +2837,16 @@ CONTAINS
 !!$             PRINT *, 'adding',ixyz
                 dA(ii) = dA(ii) + valuebuffer_recv(i)
              ELSE
-                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist', c_pointer
                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
-                PRINT *, 'get_proc_by_coordinates = ', ierr
+             !!!WRITE (*,'(A, I6, A, 3I6, A, I12, A, I3)') & 
+             !!!         'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
+!!$#ifdef WEIGHTSDEBUG
+                WRITE (UNIT=FILE_2, ADVANCE='YES', FMT='(A, I6, A, 3I6, A, I12, A, I3)') &
+                       'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
+!!$#endif 
+                
 !!$                ierr = 1
-                CALL parallel_finalize; STOP 1
+!06.20.2011!AR!  CALL parallel_finalize; STOP 1
              END IF
           END DO
 !!$          IF (ierr.NE.0) THEN
@@ -2948,6 +2941,12 @@ CONTAINS
 !   IF(ALLOCATED(nodebuffer))      WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer(:))      =', MAXVAL(nodebuffer(:))
 !                                  WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:)) =', MAXVAL(nodebuffer_recv(:))
 #endif
+
+!!$#ifdef WEIGHTSDEBUG
+    CLOSE (FILE_1)
+    CLOSE (FILE_2)
+!!$#endif                                                                                                                
+
 
   END SUBROUTINE weights
   
