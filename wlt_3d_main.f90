@@ -924,7 +924,7 @@ PROGRAM wavelet_transform
   
   
   first_time_integration_iter = .TRUE.
-  IF (IC_restart_mode < 1) dt_original = dt
+
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1114,8 +1114,9 @@ PROGRAM wavelet_transform
         dt_changed = .TRUE.
      ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
         dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
-        IF( dt == dt_original) dt_changed = .FALSE.
+        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+        dt_changed = .FALSE.
+        IF( dt < dt_original) dt_changed = .TRUE.
      END IF
      CALL timer_stop(8)
      
