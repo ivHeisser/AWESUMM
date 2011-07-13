@@ -6,6 +6,11 @@
 !#define PRINT_IGNORED_TIMERS ! show messages for ignored timers
 !
 
+#ifdef USE_DEBUG_TIMERS_S
+#define USE_DEBUG_TIMERS
+#endif
+
+
 MODULE debug_vars
   
   INTEGER, PUBLIC :: verb_level      ! Set screen printing level:
