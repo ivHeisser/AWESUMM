@@ -349,6 +349,12 @@ CONTAINS
 
     n_integrated = dim ! uvw - # of equations to solve without SGS model
  
+    ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_EpsilonEvol  = n_integrated  +  1
+        n_integrated       = n_integrated  +  1
+    END IF
+ 
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
     n_time_levels = 1  !--# time levels
@@ -374,6 +380,13 @@ CONTAINS
        n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
 
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
+    END IF
+
+
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     !
@@ -392,7 +405,7 @@ CONTAINS
                    WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
     IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'Pressure  '
+    WRITE (u_variable_names(n_var_pressure),   u_variable_names_fmt) 'Pressure  '
     IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij  ' !'|Wij|  '
     IF( adaptNormS .OR. saveNormS)     WRITE (u_variable_names(n_var_modSij),  u_variable_names_fmt) 'modSij  ' !'|Sij|  '
     
@@ -417,6 +430,7 @@ CONTAINS
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
     
 
+
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
 
@@ -426,6 +440,7 @@ CONTAINS
 
     IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
     IF( saveNormS )   n_var_interpolate(n_var_modSij,:)  = .TRUE.
+    
     !
     ! setup which components we have an exact solution for
 
@@ -446,7 +461,7 @@ CONTAINS
     !
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
 
-    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
+    IF( saveMagVort ) n_var_save(n_var_modvort) = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
 
 	!OPTIONAL: set up variables useed for calculation of numerical viscosity
@@ -485,6 +500,7 @@ CONTAINS
        PRINT *, 'n_integrated       = ',n_integrated 
        PRINT *, 'n_time_levels      = ',n_time_levels
        PRINT *, 'n_var_time_levels  = ',n_var_time_levels 
+       PRINT *, 'n_var_additional   = ',n_var_additional
        PRINT *, 'n_var              = ',n_var 
        PRINT *, 'n_var_exact        = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'

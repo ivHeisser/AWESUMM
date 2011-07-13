@@ -105,13 +105,6 @@ CONTAINS
     INTEGER :: i
     
     
-    IF (par_rank.EQ.0) THEN
-       PRINT * ,''
-       PRINT *, '************** Setting up SGS module ****************'
-       PRINT * ,' SGS module'
-       PRINT *, '*****************************************************'
-    END IF
-    
     IF(ireg == 0) THEN
         IF( sgsmodel == sgsmodel_LDM ) THEN
           n_var_SGS = 2 ! two scalars Ilm, Imm
@@ -208,16 +201,20 @@ CONTAINS
              WRITE (u_variable_names(n_var_RD),   u_variable_names_fmt) 'RD  '
           ENDIF
 
-          IF (par_rank.EQ.0) THEN
-             PRINT *, 'n_var_SGS  :::::      ',  n_var_SGS
-             PRINT *, 'n_var_SGSD :::::      ',  n_var_SGSD
-             PRINT *, 'n_var_RD   :::::      ',  n_var_RD
-          END IF
-
        ENDIF
  
        IF (par_rank.EQ.0) THEN
-          PRINT *, ' PRINT   from   SUBROUTINE SGS_setup'
+          PRINT * ,''; PRINT * ,''
+          PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
+          PRINT *, '************** Setting up SGS module ****************'
+          PRINT * ,' SGS module'
+          PRINT *, '*****************************************************'
+          PRINT *, 'n_var_SGS         = ',  n_var_SGS
+          IF( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. saveSGSD ) THEN
+          PRINT *, 'n_var_SGSD        = ',  n_var_SGSD
+          PRINT *, 'n_var_RD          = ',  n_var_RD
+          END IF
+          PRINT *, '- - - - - - - - - - - - - - - - - -'
           PRINT *, 'n_integrated      = ',n_integrated 
           PRINT *, 'n_time_levels     = ',n_time_levels
           PRINT *, 'n_var_time_levels = ',n_var_time_levels 
