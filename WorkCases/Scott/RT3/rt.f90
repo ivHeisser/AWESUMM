@@ -60,7 +60,7 @@ MODULE user_case
   CHARACTER (LEN=64)  ::  stat_filebase
   INTEGER :: nmvt, ncvt(3), nmvl, nnms  !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
+  LOGICAL :: boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
@@ -6989,6 +6989,7 @@ CONTAINS
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
     call input_logical ('preconorig',preconorig,'stop', 'preconorig: T=use 0th functions, F=use nth functions')
     call input_logical ('temphump',temphump,'stop', 'temphump: T to add temperature hump')
+    call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -7790,26 +7791,24 @@ END SUBROUTINE  user_sgs_force
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
-    IMPLICIT NONE
-    INTEGER :: i
-    !DO i=1,Nspec-1
-    !   u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
-    !END DO
-    !DO i=1,dim
-    !   u(:,nvel(i)) = u(:,nvel(i))*u(:,nden)
-    !END DO
-  END SUBROUTINE user_pre_process
+SUBROUTINE  user_pre_process
+  IMPLICIT NONE
+  INTEGER :: i
+    IF (boundY) THEN
+       DO i=1,nwlt
+          u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
+       END DO
+    END IF
+END SUBROUTINE user_pre_process
 
-  SUBROUTINE  user_post_process
-    IMPLICIT NONE
-    INTEGER :: i
-    !DO i=1,Nspec-1
-    !   u(:,nspc(i)) = u(:,nspc(i))/u(:,nden)
-    !END DO
-    !DO i=1,dim
-    !   u(:,nvel(i)) = u(:,nvel(i))/u(:,nden)
-    !END DO
-  END SUBROUTINE user_post_process
+SUBROUTINE  user_post_process
+  IMPLICIT NONE
+  INTEGER :: i
+    IF (boundY) THEN
+       DO i=1,nwlt
+          u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
+       END DO
+    END IF
+END SUBROUTINE user_post_process
 
 END MODULE user_case

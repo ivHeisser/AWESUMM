@@ -186,6 +186,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 Nspec = 2      # Nsp: number of species
 GRAV = T       # GRAV: T to include body force terms, F to ingore them
 convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
+boundY = F     # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
 ########## NONDIMENSIONALS ##########

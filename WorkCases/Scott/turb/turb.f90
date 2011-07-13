@@ -1992,7 +1992,7 @@ MODULE user_case
   REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup, layerthresh
   INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
   LOGICAL :: oddball,ReEta 
-  LOGICAL :: checkdivg, mydebug, doPDF, doallPDF, statprint
+  LOGICAL :: boundY, checkdivg, mydebug, doPDF, doallPDF, statprint
   LOGICAL :: mystart = .FALSE.
   INTEGER :: itPDF, itspec, PDFinitit, specinitit, Nbins
   LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs, dosimpleX, convcfl 
@@ -4474,6 +4474,7 @@ CONTAINS
     CALL input_logical ('statprint',statprint,'stop', 'T to print spec stats')
     CALL input_logical ('dosimpleX',dosimpleX,'stop', 'T to do 1D simple X')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
     CALL input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
     CALL input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
@@ -4675,7 +4676,7 @@ CONTAINS
     REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
-
+    
     d2u(1,:,2) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))*cp_in(Nspec)
     d2u(1,:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))/MW_in(Nspec)
     DO l=1,Nspec-1
@@ -4988,11 +4989,25 @@ FUNCTION user_sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt) :: user_sound_speed
   user_sound_speed(:) = 0.0_pr
 END FUNCTION user_sound_speed
+
 SUBROUTINE  user_pre_process
   IMPLICIT NONE
+  INTEGER :: i
+    IF (boundY) THEN
+       DO i=1,nwlt
+          u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
+       END DO
+    END IF
 END SUBROUTINE user_pre_process
+
 SUBROUTINE  user_post_process
   IMPLICIT NONE
+  INTEGER :: i
+    IF (boundY) THEN
+       DO i=1,nwlt
+          u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
+       END DO
+    END IF
 END SUBROUTINE user_post_process
 
 END MODULE user_case

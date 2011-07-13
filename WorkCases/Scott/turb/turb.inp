@@ -183,6 +183,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 Nspec = 2      # Nsp: number of species
 myverblev = 0   # myverblev: my verb level 0=print nothing,1=print some things,2=print all things
 convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
+boundY = F     # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
 ########## NONDIMENSIONALS ##########
