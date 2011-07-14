@@ -24,6 +24,7 @@ MODULE random_spectra_init
   USE wlt_vars
   USE field
 
+
   IMPLICIT NONE
   INTEGER, INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
   REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kxyz
@@ -313,6 +314,7 @@ MODULE user_case
   LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
+  REAL (pr) :: expl_filt_diss
 
 CONTAINS
 
@@ -728,10 +730,11 @@ CONTAINS
     !
     CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
 
+
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-   !
+    !
     ! Find 2nd deriviative of u.  d( du ) 
     !
     IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
@@ -875,6 +878,8 @@ CONTAINS
     END DO
   END FUNCTION Laplace_diag
 
+
+
   FUNCTION user_rhs (u_integrated,p)
     USE parallel
     IMPLICIT NONE
@@ -889,7 +894,7 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
 
-    IF( zero_mean ) THEN
+    IF( Zero_Mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u_integrated(:,ie)*dA)
           CALL parallel_global_sum( REAL=tmp1 )
@@ -909,14 +914,36 @@ CONTAINS
 
     !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
 
-    !--Form right hand side of Navier-Stokes equations
+    !--Form right hand side of Navier-Stokes equations (nonlinear terms only)
     DO ie = 1, dim
        shift=(ie-1)*ng
-       user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+       user_rhs(shift+1:shift+ng) = 0.0_pr
        DO ie1 = 1,dim
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)-Uav(ie1)+Umn(ie1))*du(ie,:,ie1) 
        END DO
     END DO
+
+     !
+     ! Apply grid filter if an explicit filter to convective term
+     ! Note: can also filter SGS term, but the order needs to be changed.
+     !
+!     IF ( (sgsmodel /= 0) .AND. ExplicitFilterNL ) THEN
+     IF ( ExplicitFilterNL ) THEN
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter to the convective term'
+        
+        CALL mdl_filt_by_type(user_rhs(1:dim*ng),dim,GRIDfilter)
+        PRINT *,'...................', dim, dim*ng  
+        IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
+           WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        END IF
+     END IF
+
+    !--Form right hand side of Navier-Stokes equations (linear terms only)
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+    END DO
+
 
     IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
@@ -950,7 +977,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION(dim) :: Uav_prev, Uav
     REAL (pr) :: tmp1, tmp2
 
-    IF( zero_mean ) THEN
+    IF( Zero_Mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u_prev(:,ie)*dA)
           CALL parallel_global_sum( REAL=tmp1 )
@@ -994,16 +1021,39 @@ END FUNCTION user_rhs
     END IF
     !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
 
-    !--Form right hand side of Navier--Stokes equations
+    !--Form right hand side of Navier-Stokes equations (nonlinear terms only)
     DO ie = 1, dim
        shift=(ie-1)*ng
        
-       user_Drhs(shift+1:shift+ng) =  nu*SUM(d2u(ie,:,:),2) + Cf*u(:,ie)
+       user_Drhs(shift+1:shift+ng) =  0.0_pr
        DO ie1 = 1, dim
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) & 
                                                                     - (u(:,ie1)-Uav(ie1))*du(ne+ie,:,ie1) 
        END DO
     END DO
+
+     !
+     ! Apply grid filter if an explicit filter to convective term
+     ! Note: can also filter SGS term, but the order needs to be changed.
+     !
+!     IF ( (sgsmodel /= 0) .AND. ExplicitFilterNL ) THEN
+     IF ( ExplicitFilterNL ) THEN
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter to the convective term'
+        
+        CALL mdl_filt_by_type(user_Drhs(1:dim*ng),dim,GRIDfilter)
+        
+        IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
+           WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        END IF
+     END IF
+
+
+    !--Form right hand side of Navier-Stokes equations (linear terms only)
+    DO ie = 1, dim
+       shift=(ie-1)*ng       
+       user_Drhs(shift+1:shift+ng) =   user_Drhs(shift+1:shift+ng) + nu*SUM(d2u(ie,:,:),2) + Cf*u(:,ie)
+    END DO
+
 
     IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
     
@@ -1031,7 +1081,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION(dim) :: Uav_prev
     REAL (pr) :: tmp1
 
-    IF( zero_mean ) THEN
+    IF( Zero_Mean ) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
           tmp1 = SUM(u_prev_timestep(shift+1:shift+ng)*dA)
@@ -1201,13 +1251,13 @@ END FUNCTION user_rhs
        OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
        IF( startup_flag == 0 ) THEN
           WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-               '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon'
+               '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon       expl_filt_diss'
        END IF
        IF(resolved_diss_av > 0.0_pr) &
-            WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
+            WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,9(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
             REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &
             eta/maxval((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)), &
-            KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS, eps 
+            KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS, eps, expl_filt_diss
        CLOSE (UNIT=UNIT_USER_STATS)
     END IF
 
@@ -1470,7 +1520,7 @@ END FUNCTION user_rhs
     REAL (pr) :: tmp1
     INTEGER :: i, ie
     
-    IF( zero_mean ) THEN
+    IF( Zero_Mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u(:,ie)*dA)
           CALL parallel_global_sum( REAL=tmp1 )
@@ -1488,7 +1538,7 @@ END FUNCTION user_rhs
     REAL (pr) :: tmp1
     INTEGER :: i, ie
 
-    IF( zero_mean ) THEN
+    IF( Zero_Mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u(:,ie)*dA)
           CALL parallel_global_sum( REAL=tmp1 )
