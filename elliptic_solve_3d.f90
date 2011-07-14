@@ -1534,23 +1534,20 @@ CONTAINS
 !!$       PRINT *,'MINMAX(t_local)',MINVAL(t_local),MAXVAL(t_local)
        !PAUSE
 
-       tmp1 = DOT_PRODUCT (t_local, s1)
-       tmp2 = DOT_PRODUCT (t_local, t_local)
-       tmp3 = DOT_PRODUCT (s1, s1)
+       tmpl = (MAXVAL(ABS(t_local)) >= floor)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+#endif
+       IF (tmpl) THEN
+          tmp1 = DOT_PRODUCT (t_local, s1)
+          tmp2 = DOT_PRODUCT (t_local, t_local)
 #ifdef MULTIPROC
        CALL parallel_global_sum( REAL=tmp1 )
        CALL parallel_global_sum( REAL=tmp2 )
-       CALL parallel_global_sum( REAL=tmp3 )
 #endif
-       IF (ABS(tmp1) > 0.1_pr*SQRT(tmp2)*SQRT(tmp3) ) THEN
           omega1 = tmp1 / tmp2
-       ELSE 
-          IF (SQRT(tmp3) > floor*SQRT(tmp2) ) THEN
-             omega1 = SIGN(0.1_pr,tmp1)*SQRT(tmp3)/SQRT(tmp2)
-          ELSE
-             WRITE(*,'("ERROR: BiCGSTAB is diverged, omega1 = 0")')
-             STOP
-          END IF
+       ELSE
+          omega1 = 0.0_pr
        END IF
 !!$       PRINT *,'omega1 ',omega1
 
