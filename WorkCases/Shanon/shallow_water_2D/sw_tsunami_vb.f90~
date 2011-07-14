@@ -1,4 +1,4 @@
-MODULE user_case
+ MODULE user_case
   ! CASE 2 D Shallow Water Equations
   USE precision
   USE wlt_vars
@@ -142,8 +142,8 @@ CONTAINS
     IF(imask_obstacle) THEN
     n_var_adapt(n_var_mask,0) = .TRUE.
     n_var_adapt(n_var_mask,1) = .TRUE.   
-    n_var_adapt(n_var_bathy,0) = .FALSE.
-    n_var_adapt(n_var_bathy,1) = .FALSE.              !           !
+    n_var_adapt(n_var_bathy,0) = .TRUE.
+    n_var_adapt(n_var_bathy,1) = .TRUE.              !           !
     ENDIF   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 

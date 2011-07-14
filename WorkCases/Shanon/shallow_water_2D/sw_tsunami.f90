@@ -313,6 +313,11 @@ CONTAINS
        !u(:,n_var_pressure) = 1.0_pr
     ELSE IF (IC_restart_mode==3) THEN
 
+    IF (par_rank.EQ.0) THEN
+     PRINT *, 'it     = ', it,             '  t       = ', t
+     PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+     PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+     PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
 
     ELSE IF (IC_restart_mode==0) THEN  !initialization from random field
 !    PRINT *, 'Size Size Size', SIZE(x(:,1)), SIZE(u(:,n_var_eta))

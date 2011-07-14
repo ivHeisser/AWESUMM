@@ -26,10 +26,10 @@ bounds=[0];
 station_num= iter;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='p';
+procnum='s';
 slice=50;
 
-eta_temp=[5, 1, 6, 2, 3];
+eta_temp=[2, 7, 5, 6, 3];
 %eta_temp=[1, 2, 3, 4];
 file_nobp='hpe_slip.';
 file_bp_beg='hpe_slip_eta';
@@ -172,8 +172,7 @@ end
 figure
     %loglog(eta_v, error2, 'r', 'Linewidth', 2)
     %hold all
-    
-    slope_max = polyfit(log(eta_v), log(l2err2), 1);
+    slope_max = polyfit(log(eta_v), log(l2err2), 1)
     fitfunc=exp(slope_max(2))*eta_v.^(slope_max(1));
     loglog(eta_v, l2err2, 'ko', 'Linewidth', 2, 'MarkerEdgeColor','k', 'MarkerFaceColor','r')
     hold on
@@ -182,7 +181,7 @@ figure
     xlabel('\eta_{pen}', 'fontsize', 20)
     ylabel('L_{2} Error', 'fontsize', 20)
     %legend('max', 'L2')
-    axis([1e-3 5e-1 1e-6, 3e-5])
+    %axis([1e-3 5e-1 1e-6, 3e-5])
     grid on
     
     function [jmax1, nx, ny, nz]=getjmax(file)
@@ -201,11 +200,11 @@ figure
     function [eta_out]=geteta(eta_in)
         eta_str=['1e-', num2str(eta_in)];
         if eta_in==5
-            eta_str=['5e-1'];
-        elseif eta_in==6
-            eta_str=['5e-2'];
-        elseif eta_in==7
             eta_str=['5e-3'];
+        elseif eta_in==6
+            eta_str=['2.5e-3'];
+        elseif eta_in==7
+            eta_str=['7.5e-3'];
         end
         eta_out=str2num(eta_str);
     end

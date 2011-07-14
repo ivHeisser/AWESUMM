@@ -36,6 +36,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars
     USE util_vars
+    USE parallel                ! MPI related subroutines
 
     REAL (pr), INTENT (IN) :: vis 
     REAL (pr), INTENT (IN) :: scl(1:3)
@@ -102,55 +103,50 @@ CONTAINS
     ! 
     ! Open file put header
     !
-    outputfileUNIT = 157
-    OPEN (UNIT = outputfileUNIT, FILE =outputfile, STATUS='unknown',&
-         POSITION='APPEND')
+    IF (par_rank.EQ.0) THEN
+       outputfileUNIT = 157
+       OPEN (UNIT = outputfileUNIT, FILE =outputfile, STATUS='unknown',&
+            POSITION='APPEND')
 
 
-    write(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='( ''% Time eps_sim, eps_post, scl.u, scl.v, scl.w, nwlt, '')' )       
-    write(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='( ''percent.compression uprime tke tke.from.Fourier.Components '')' )
-    write(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='( '' uprime skew.u kurt.u duprime skew.du kurt.du dduprime skew.dd  kurt.ddu  '')' )
-    write(UNIT=outputfileUNIT,ADVANCE='YES', &
-         FMT= '( ''  vis ediss  eta  lambda  ldiss int.length duprime/dduprime kts lett  ret rei  '' ) ' )
+       write(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='( ''% Time eps_sim, eps_post, scl.u, scl.v, scl.w, nwlt, '')' )       
+       write(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='( ''percent.compression uprime tke tke.from.Fourier.Components '')' )
+       write(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='( '' uprime skew.u kurt.u duprime skew.du kurt.du dduprime skew.dd  kurt.ddu  '')' )
+       write(UNIT=outputfileUNIT,ADVANCE='YES', &
+            FMT= '( ''  vis ediss  eta  lambda  ldiss int.length duprime/dduprime kts lett  ret rei  '' ) ' )
 
-    write(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='(  6(e15.7 , '' ''), i11 , '' '' , 1(e15.7 , '' '') )' ) &
-         t, eps_sim, eps_post, scl(1), scl(2), scl(3), nwlt,&
-         100.0_pr*(1.0_pr- (REAL(nwlt,pr)/REAL(PRODUCT(nxyz(1:dim)),pr)))
-    ! For some reason the compression does not always calculate correctly.
-    ! some times it says 0.00 compression when it is not??
+       write(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='(  6(e15.7 , '' ''), i11 , '' '' , 1(e15.7 , '' '') )' ) &
+            t, eps_sim, eps_post, scl(1), scl(2), scl(3), nwlt,&
+            100.0_pr*(1.0_pr- (REAL(nwlt,pr)/REAL(PRODUCT(nxyz(1:dim)),pr)))
+       ! For some reason the compression does not always calculate correctly.
+       ! some times it says 0.00 compression when it is not??
+    END IF
     
     sspvc = SUM( SUM( u(:,1:dim)**2, DIM=2 ) * dA ) / sumdA
     scpvc = SUM( SUM( u(:,1:dim)**3, DIM=2 ) * dA ) / sumdA 
     sfpvc = SUM( SUM( u(:,1:dim)**4, DIM=2 ) * dA ) / sumdA
+
+    CALL parallel_global_sum( REAL=sspvc )
+    CALL parallel_global_sum( REAL=scpvc )
+    CALL parallel_global_sum( REAL=sfpvc )
+
     
     tke = 0.5_pr * sspvc
     uprime = SQRT( sspvc/ 3.0_pr )
     skew_u = scpvc/ ( 3.0_pr * uprime**3 )
     kurt_u = sfpvc/ ( 3.0_pr * uprime**4 )
     
-    IF ( print_stats ) THEN
-       WRITE(*,'(''*************************************************************************'')')
-       WRITE(*,'(''* uprime: '', e12.5,50x,''*'')') uprime
-       WRITE(*,'(''* TKE from physical components: '', e12.5,28x,''*'')') tke
-    END IF
-    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  uprime
-    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke
 
     ! an estimate of TKE from fourier components
     tke2 = 2.0_pr * enrg_total
+
     
-    IF ( print_stats ) THEN
-       WRITE(*,'(''* TKE from fourier components: '', e12.5,29x,''*'')') tke2
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' ) &
-            tke2
-       WRITE(*,'(''* uprime, skew_u, kurt_u: '', 3(1x, e12.5),7x,''*'')')  &
-            uprime, skew_u, kurt_u
-    END IF
-    
+   
+
 
     !     calculate derivative statistics
     !     -----------------------------------------
@@ -187,8 +183,18 @@ CONTAINS
     END DO
 
     DEALLOCATE ( du, d2u )
+
+    CALL parallel_global_sum( REAL=ssdpvc  )
+    CALL parallel_global_sum( REAL=scdpvc  )
+    CALL parallel_global_sum( REAL=sfdpvc  )
+    CALL parallel_global_sum( REAL=ssddpvc )
+    CALL parallel_global_sum( REAL=scddpvc )
+    CALL parallel_global_sum( REAL=sfddpvc )
+    CALL parallel_global_sum( REAL=ediss )
+
     ! -----------------------------------------------------------------------------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
+
 
     duprime = sqrt(ssdpvc/3.0_pr)
     dduprime = sqrt(ssddpvc/3.0_pr)
@@ -201,6 +207,7 @@ CONTAINS
     
     ediss = vis * ediss 
 
+
     !------------------------------------------------------------------------------------
     !     calucalte 1D spectrum of velocity
     !------------------------------------------------------------------------------------
@@ -210,94 +217,101 @@ CONTAINS
     !------------------------------------------------------------------------------------
     
     
-    !     -----------------------------------------
-    IF ( print_stats ) THEN
-       WRITE(*,'(''* duprime, skew_du, kurt_du: '', 3(1x, e12.5),4x,''*'')')  &
-            duprime, skew_du, kurt_du
-       WRITE(*,'(''* dduprime, skew_ddu, kurt_ddu: '', 3(1x, e12.5),1x,''*'')')  &
-            dduprime, skew_ddu, kurt_ddu
-       WRITE(*,'(''* Viscosity: '', e12.5,47x,''*'')') vis
-       WRITE(*,'(''* Kinetic energy dissipation: '', e12.5,30x,''*'')') ediss
-    END IF
     
-    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='(9(e15.7 , '' '')  )' )  &
-         uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
-    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='( 2(e15.7 , '' '')  )' )  &
-         vis,ediss
+
 
     !
     !     length scales
     !
     
     !     Kolmogorov length scale
-    
     eta = (vis**3/ediss)**(.25_pr)
-    if( print_stats ) &
-         write(*,'(''* Kolmogorov length scale: '', e12.5,33x,''*'')') eta
     
     !     Taylor microscale
-    
     lambda = uprime/duprime
-    if( print_stats ) write(*,'(''* Taylor microscale: '', e12.5,39x,''*'')') lambda
     
     !     Dissipation length scale
-    
     ldiss = uprime**3/ediss
-    if( print_stats ) &
-         write(*,'(''* Dissipation length scale: '', e12.5,32x,''*'')') ldiss
     
     !     Integral length scale
     !int_length = pi_local/(2.0_pr*uprime**2) * (e11_1 + e12_1 + e13_1) / 3.0_pr
     int_length = pi_local/(2.0_pr*uprime**2) * (e1_sum) / 3.0_pr
 
-    if( print_stats ) &
-         write(*,'(''* Integral length scale: '', e12.5,35x,''*'')') int_length
-
     !     Velocity derivative microscale
 
-    if( print_stats ) &
-         write(*,'(''* Velocity derivative microscale: '', e12.5,26x,''*'')')  &
-         duprime/dduprime
+
+
+
+
+
     !
     !     Time scales
     !      
 
     !     Kolmogorov time scale
-
     kts = (vis/ediss)**0.5_pr
-    if( print_stats ) &
-         write(*,'(''* Kolmogorov time scale: '', e12.5,35x,''*'')') kts
 
     !     Large eddy turnover time
-
     lett = ldiss/uprime
-    if( print_stats ) &
-         write(*,'(''* Large-eddy turnover time (diss length scale): '',  e12.5,12x,''*'')') lett
+
+
+
+
 
     !
     !     Reynolds numbers
     !
 
     !     Taylor Re
-
     ret = uprime * lambda / vis
-    if( print_stats ) &
-         write(*,'(''* Taylor microscale Reynolds number: '', e12.5,23x,''*'')') ret
 
     !     Integral Re
-
     rei = uprime * ldiss / vis
-    if( print_stats ) &
-         write(*,'(''* Dissipation scale Reynolds number: '', e12.5,23x,''*'')') rei
-    if( print_stats ) &
-         write(*,'(''*************************************************************************'')')
-    write(UNIT=outputfileUNIT,ADVANCE='YES', &
-         FMT='( 9(e15.7 , '' '')  )' )  &
-         eta, lambda, ldiss,int_length,duprime/dduprime,kts,lett,ret,rei
+    
+    
+    
+    
+    
+    !     -----------------------------------------
+    IF (par_rank.EQ.0) THEN
+       if( print_stats ) then            
+            WRITE(*,'(''****************************************************************************************'')')
+            WRITE(*,'(''* uprime:                                       '',  e12.5,27x,''*'')')          uprime
+            WRITE(*,'(''* TKE from physical components:                 '',  e12.5,27x,''*'')')          tke
+            WRITE(*,'(''* TKE from fourier components:                  '',  e12.5,27x,''*'')')          tke2
+            WRITE(*,'(''* uprime, skew_u, kurt_u:                       '',  3(1x, e12.5),15x,''*'')')   uprime, skew_u, kurt_u
+            WRITE(*,'(''* duprime, skew_du, kurt_du:                    '',  3(1x, e12.5),15x,''*'')')   duprime, skew_du, kurt_du
+            WRITE(*,'(''* dduprime, skew_ddu, kurt_ddu:                 '',  3(1x, e12.5),15x,''*'')')   dduprime, skew_ddu, kurt_ddu
+            WRITE(*,'(''* Viscosity:                                    '',  e12.5,27x,''*'')')          vis
+            WRITE(*,'(''* Kinetic energy dissipation:                   '',  e12.5,27x,''*'')')          ediss
+            write(*,'(''* Kolmogorov length scale:                      '',  e12.5,12x,''*'')')          eta
+            write(*,'(''* Taylor microscale:                            '',  e12.5,12x,''*'')')          lambda
+            write(*,'(''* Dissipation length scale:                     '',  e12.5,12x,''*'')')          ldiss
+            write(*,'(''* Integral length scale:                        '',  e12.5,12x,''*'')')          int_length
+            write(*,'(''* Velocity derivative microscale:               '',  e12.5,12x,''*'')')          duprime/dduprime
+            write(*,'(''* Kolmogorov time scale:                        '',  e12.5,12x,''*'')')          kts
+            write(*,'(''* Large-eddy turnover time (diss length scale): '',  e12.5,12x,''*'')')          lett
+            write(*,'(''* Taylor microscale Reynolds number:            '',  e12.5,12x,''*'')')          ret            
+            write(*,'(''* Dissipation scale Reynolds number:            '',  e12.5,12x,''*'')')          rei
+            write(*,'(''****************************************************************************************'')')
+       end if
+       
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  uprime
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke2
 
-    CLOSE(UNIT=outputfileUNIT)
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='(9(e15.7 , '' '')  )' )  &
+            uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
+            FMT='( 2(e15.7 , '' '')  )' )  &
+            vis,ediss
+       write(UNIT=outputfileUNIT,ADVANCE='YES', &
+            FMT='( 9(e15.7 , '' '')  )' )  &
+            eta, lambda, ldiss,int_length,duprime/dduprime,kts,lett,ret,rei
+
+       CLOSE(UNIT=outputfileUNIT)
+    END IF
 
 
 

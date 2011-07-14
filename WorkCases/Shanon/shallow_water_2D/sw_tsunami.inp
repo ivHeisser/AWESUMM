@@ -54,8 +54,8 @@ coord_max = 1.5, 1.0, 0.0	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5.65, -5e+00		# XMINzone, etc
 coord_zone_max = 5.65, 5e+00		# XMAXzone, etc
 
-eps_init = 5.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run = 5.0000000e-3   	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-3   	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
@@ -135,7 +135,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 2.0000000e+03    #  Re: Reynolds Number 
+Re    = 2.000000e+03    #  Re: Reynolds Number 
 Fr    = 1.0000000e-00    #  Fr: Froude Number
 Af    = 0.00 #4.0000000e-03    #  Af: amplitude of double-gyre forcing
 alpha = 1.0000000e-00    #  1/R0: Rossby Number

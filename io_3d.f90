@@ -95,15 +95,28 @@ CONTAINS
           WRITE(name ,FMT='( i3 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nxyz(", A, ")")') TRIM(ADJUSTL(name))
        END DO
-       ! columns  5+dim : 6+dim+j_mx
+       ! columns  5+dim : 5+dim+j_mx
        WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  eps")')
        DO i = 1,j_max
           WRITE(name ,FMT='( i3 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nwlt(j=", A, ")")') TRIM(ADJUSTL(name))
        END DO
        
-#ifdef USE_DEBUG_TIMERS
-       ! columns  7+dim+j_mx : 10+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+#ifdef USE_DEBUG_TIMERS_S
+       ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  (min, max, mean, stdev)NWLT,  (min, max, mean, stdev)GHO,  (min, max, mean, stdev)SEND,  (min, max, mean, stdev)RECV")')
+       DO tnum=1,NUMBER_OF_TIMERS
+          WRITE(timername ,FMT='( i5 )' ) tnum
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(" ")')
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+       DO tnum=1,NUMBER_OF_TIMERS
+          WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+#elif USE_DEBUG_TIMERS
+       ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
        DO i=0, par_size-1
           WRITE(name ,FMT='( i5 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
@@ -152,7 +165,12 @@ CONTAINS
          dt_loc                                  ! dt
     INTEGER :: io_status, i, tmp(1:j_loc), &
          tnum, tnum_all
-#ifdef USE_DEBUG_TIMERS
+#ifdef USE_DEBUG_TIMERS_S
+    INTEGER  :: j
+    REAL(pr) :: num_array(1:4*par_size), &       ! n_sig, n_gho, n_send, n_recv
+         timers_all_proc(1:NUMBER_OF_TIMERS), &  ! Only for par_rank=0
+         num_array_stats(1:16)                   ! (min,max,mean,stdev)[NWLT,GHO,SEND,RECV]
+#elif USE_DEBUG_TIMERS
     REAL(pr) :: num_array(1:4*par_size), &       ! n_sig, n_gho, n_send, n_recv
          timers_all_proc(1:NUMBER_OF_TIMERS*par_size)
 #endif
@@ -167,7 +185,7 @@ CONTAINS
        DO i=1,dim_local
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i6,1x)') nxyz_loc(i)
        END DO
-       ! columns  5+dim : 6+dim+j_mx
+       ! columns  5+dim : 5+dim+j_mx
        WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es10.4,1x)') epsilon
     END IF
     DO i=1,j_loc
@@ -183,8 +201,37 @@ CONTAINS
        END DO
     END IF
     
-#ifdef USE_DEBUG_TIMERS
-    ! columns  7+dim+j_mx : 7+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+#ifdef USE_DEBUG_TIMERS_S
+    ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
+    IF ( par_rank.EQ.0 ) THEN
+       DO tnum=1,NUMBER_OF_TIMERS
+          timers_all_proc(tnum) = timer_val(tnum)
+       END DO
+    END IF
+    
+    num_array(1) = 1.0_pr* nwlt_local
+    num_array(2) = 1.0_pr* nwlt_p_ghost_local
+    num_array(3) = 1.0_pr* n_transfer_send
+    num_array(4) = 1.0_pr* n_transfer_recv
+    CALL parallel_gather( num_array, num_array, 4 )
+    
+    IF ( par_rank.EQ.0 ) THEN !(min, max, mean, stdev)
+       j = 4*(par_size-1)
+       DO i=0, 3
+          num_array_stats(1+4*i) =    MINVAL( num_array(1+i:1+i+j:4))
+          num_array_stats(2+4*i) =    MAXVAL( num_array(1+i:1+i+j:4))
+          num_array_stats(3+4*i) =       SUM( num_array(1+i:1+i+j:4)) / REAL(par_size)
+          num_array_stats(4+4*i) = SQRT( SUM((num_array(1+i:1+i+j:4)-num_array_stats(3+4*i))**2) / REAL(par_size))
+       END DO
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(16(i10,1x))') INT(num_array_stats(1:16))
+       i=0
+       DO tnum=1,NUMBER_OF_TIMERS
+          tnum_all = i*NUMBER_OF_TIMERS+tnum
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es8.2,1x)') timers_all_proc(tnum_all)
+       END DO
+    END IF
+#elif USE_DEBUG_TIMERS
+    ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
     DO tnum=1,NUMBER_OF_TIMERS
        timers_all_proc(tnum) = timer_val(tnum)
     END DO

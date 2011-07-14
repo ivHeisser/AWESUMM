@@ -284,7 +284,7 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     ! Adapt on the 3 velocity components
     !
-    n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
+    n_var_adapt = .TRUE. !--Initially adapt on integrated variables at first time level
     n_var_adapt(n_var_eta,0) = .TRUE. !--Do not adapt on eta
     n_var_adapt(n_var_pressure,0) = .TRUE. !-- adapt on pressure
     n_var_adapt(n_var_force,0) = .TRUE. !-- adapt on wind forcing
@@ -515,7 +515,7 @@ CONTAINS
     
     pressure_BC_implicit = .TRUE. 
     call input_logical ('pressure_BC_implicit',pressure_BC_implicit,'default', &
-         '  if T - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P')
+         '  if T - decomposition P = p + eta is used.  Otherwise solved for P')
 
     dynamic_pressure = .TRUE. 
     call input_logical ('dynamic_pressure',dynamic_pressure,'default', &
@@ -610,11 +610,11 @@ CONTAINS
 
        u(:,dim) = 1e-10_pr
        u(:,n_var_pressure) = 1e-10_pr
-       !u(:,n_var_eta) = 1.0_pr   !e-10_pr  !0.0_pr   !1.0_pr !e-10 
+       u(:,n_var_eta) = 1.0e-10_pr  !0.0_pr   !1.0_pr !e-10 
        !u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.5_pr)**2)/0.004_pr)                !1D Gaussian
-       u(:, n_var_eta) = sin(PI*x(:, 2))*(cos(PI*(2.0_pr*x(:, 1)+1.0_pr))+1.0_pr)
-       u(:, 1) = -cos(PI*x(:, 2))*(cos(PI*(2.0_pr*x(:, 1)+1.0_pr))+1.0_pr)
-       u(:, 2) = -2.0_pr*PI*sin(PI*x(:, 2))*sin(PI*(2.0_pr*x(:, 1)+1.0_pr))
+       !u(:, n_var_eta) = sin(PI*x(:, 2))*(cos(PI*(2.0_pr*x(:, 1)+1.0_pr))+1.0_pr)
+       !u(:, 1) = -cos(PI*x(:, 2))*(cos(PI*(2.0_pr*x(:, 1)+1.0_pr))+1.0_pr)
+       !u(:, 2) = -2.0_pr*PI*sin(PI*x(:, 2))*sin(PI*(2.0_pr*x(:, 1)+1.0_pr))
 
 
     END IF
@@ -1007,6 +1007,12 @@ CONTAINS
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
+    IF(pressure_BC_implicit) THEN ! Correct for the vertically non-uniform eta
+       u(:,1:dim) = u(:,1:dim) + 0.5_pr*(delta_i**2)/(Fr**2)*dt*grad(u(:, n_var_eta), nlocal, j_lev, meth_central) 
+       CALL eta_vetical_correction
+       u(:,1:dim) = u(:,1:dim) - 0.5_pr*(delta_i**2)/(Fr**2)*dt*grad(u(:, n_var_eta), nlocal, j_lev, meth_central) 
+    END IF
+
     !--Make u  divergence free
     dp = 0.0_pr 
     f = Laplace_rhs (u(:,1:dim+1), p, dt, nlocal, dim+1, meth)
@@ -1020,46 +1026,11 @@ CONTAINS
 !PAUSE
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_forward)
-    p = p + (Fr**2)*dp(:,1)/dt/(delta_i**2)
+    p = p + 2.0_pr*(Fr**2)/dt/(delta_i**2)*dp(:,1)
 !PRINT *, 'after linsolve'
 !PAUSE
-
-    t_ex = 0.0_pr
-    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
-    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
-    delta_t_ex = c_z*delta_z
-    LHSerr = 1.0_pr
-
-    !Integrate deta/dz=0
-    DO WHILE (LHSerr.GT.tol_ex)    
-!    DO WHILE ((t_ex < t_stop) .AND. (LHSerr.GT.tol_ex))    
-       CALL c_diff_fast (u(:, n_var_eta), du, d2u, j_lev, nlocal, 5, 10, 1, 1, 1)
-           
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(dim) == 1 ) THEN  ! Zmax face (entire face) 
-                   du(1,iloc(1:nloc), dim) = 0.0_pr
-                END IF
-             END IF
-          END IF
-       END DO
-       
-       u(:, n_var_eta)=(delta_t_ex)*du(1, :, dim) + u(:, n_var_eta)
-       t_ex = t_ex + delta_t_ex
-       LHSerr = MAXVAL(ABS(du(1, :, dim)))
-       CALL parallel_global_sum( REALMAXVAL=LHSerr )
-       !PRINT *, 'max of LHS_eta', LHSerr
-    END DO
-
 
   END SUBROUTINE user_project
 
@@ -1444,11 +1415,11 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              IF( face(dim) == 1 .AND. ALL(face(1:dim-1) == 0)  ) THEN ! Zmax face (inernal points only) 
                 IF(pressure_BC_implicit) THEN
-                   !use partial pressure p, P=p+eta/Fr^2
+                   !use partial pressure p, P=p+eta
                    Laplace_rhs(iloc(1:nloc),1) = 0.0_pr   !(nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
                 ELSE 
-                   !use full pressure P, P=p+eta/Fr^2
-                   Laplace_rhs(iloc(1:nloc),1) = (u(iloc(1:nloc),dim+1))/Fr**2 !+nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc))*dt
+                   !use full pressure P, P=p+eta !Oleg using the way you normalized the equations, since you put delta_i^2/Fr^2 in front of P, which is by itself is strange.
+                   Laplace_rhs(iloc(1:nloc),1) = u(iloc(1:nloc),dim+1) !+nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc))*dt
                 END IF
              ELSE IF( face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)  ) THEN ! Zmax edges (corners) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr
@@ -1524,7 +1495,7 @@ CONTAINS
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
     !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
 
-    CALL c_diff_fast(u_integrated, duf, d2u, j_lev, ng, meth_central, 10, ne, 1, ne) !forward biased derivative
+    CALL c_diff_fast(u_integrated, duf, d2u, j_lev, ng, meth_forward, 10, ne, 1, ne) !forward biased derivative
 
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne) !derivatives are calculated 
 
@@ -1542,7 +1513,7 @@ CONTAINS
        !PRINT *, 'user_rhs here2', MINVAL(user_rhs), MAXVAL(user_rhs)
        !PAUSE
        IF(pressure_BC_implicit) THEN
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + grav(ie)*du(dim+1,:,ie)
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (delta_i**2)/(Fr**2)*du(dim+1,:,ie)
        END IF
        !PRINT *, 'user_rhs here3', MINVAL(user_rhs), MAXVAL(user_rhs)
        !PAUSE
@@ -1651,7 +1622,7 @@ CONTAINS
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)  !&
        ELSEIF (dim==3) THEN
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)  &
-                                      *(1/pi)*COS(pi*(x(:,2)))
+                                      *(1.0_pr/pi)*COS(pi*(x(:,2)))
        ENDIF
     !PRINT *, 'user_rhs here8', MINVAL(user_rhs), MAXVAL(user_rhs)
     !PAUSE
@@ -1703,7 +1674,7 @@ CONTAINS
     !PRINT *, 'here0', MINVAL(u), MAXVAL(u)
     !PAUSE
     ! find 1st and 2nd deriviative of u and
-    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_central, 10, ne, 1, ne )
+    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_forward, 10, ne, 1, ne )
     !PRINT *, 'here1', MINVAL(duf(1:ne,:,:)), MAXVAL(duf(1:ne,:,:))
     !PAUSE
 
@@ -1725,7 +1696,7 @@ CONTAINS
                                       - (delta_i**2)*(u(:,ie1))*du(ne+ie,:,ie1) 
        END DO
        IF(pressure_BC_implicit) THEN
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + grav(ie)*du(dim+1,:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (delta_i**2)/(Fr**2)*du(dim+1,:,ie)
        END IF
       !Coriolis
       IF (dim==3) THEN
@@ -2161,6 +2132,127 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
+!!$  SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+!!$       scl, scl_fltwt) !add
+!!$    USE parallel
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+!!$    LOGICAL , INTENT(INOUT) :: use_default
+!!$    INTEGER, INTENT (IN) :: nlocal, ne_local
+!!$    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
+!!$    LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
+!!$    INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
+!!$    REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+!!$    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+!!$    REAL (pr) :: floor, tmp
+!!$    INTEGER :: ie, ie_index, itmp
+!!$    REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
+!!$    LOGICAL  ,save :: startup_init = .TRUE.
+!!$    
+!!$
+!!$    !
+!!$    ! Ignore the output of this routine and use default scales routine
+!!$    !
+!!$    use_default = .FALSE. 
+!!$
+!!$    !
+!!$    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+!!$    !       Use the subroutine scales of default_util.f90 as an example,
+!!$    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+!!$    !       Already synchronized: sumdA_global
+!!$    !
+!!$    IF( .NOT. use_default ) THEN
+!!$       
+!!$       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+!!$       !
+!!$       ! ALLOCATE scl_old if it was not done previously in user_scales
+!!$       !
+!!$       IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+!!$          ALLOCATE( scl_old(1:ne_local) )
+!!$          scl_old = 0.0_pr
+!!$       END IF
+!!$       
+!!$       floor = 1.e-12_pr
+!!$       scl   =1.0_pr
+!!$       !
+!!$       ! Calculate scl per component
+!!$       !
+!!$       DO ie=1,ne_local
+!!$          IF(l_n_var_adapt(ie)) THEN
+!!$             ie_index = l_n_var_adapt_index(ie)
+!!$             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+!!$                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+!!$                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+!!$                
+!!$             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+!!$                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )
+!!$                itmp = nlocal
+!!$                CALL parallel_global_sum( REAL=scl(ie) )
+!!$                CALL parallel_global_sum( INTEGER=itmp )
+!!$                scl(ie) = SQRT ( scl(ie)/itmp  )
+!!$                
+!!$             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+!!$                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+!!$                CALL parallel_global_sum( REAL=scl(ie) )
+!!$                scl(ie)= SQRT ( scl(ie) / sumdA_global  )
+!!$                
+!!$             ELSE
+!!$                IF (par_rank.EQ.0) THEN
+!!$                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+!!$                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+!!$                   !PRINT *, 'Exiting ...'
+!!$                END IF
+!!$                CALL parallel_finalize; STOP
+!!$             END IF
+!!$             
+!!$             IF (par_rank.EQ.0) THEN
+!!$                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+!!$                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+!!$                !     ie, scl(ie), scaleCoeff(ie)
+!!$             END IF
+!!$             
+!!$          END IF
+!!$       END DO
+!!$       !
+!!$       ! take appropriate vector norm over scl(1:dim)
+!!$       IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+!!$          tmp = MAXVAL(scl(1:dim)) !this is statistically equivalent to velocity vector length
+!!$          scl(1:dim) = tmp
+!!$       ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+!!$          tmp = SQRT(SUM( scl(1:dim)**2 ) ) !now velocity vector length, rather than individual component
+!!$          scl(1:dim) = tmp
+!!$       ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+!!$          tmp = SQRT(SUM( scl(1:dim)**2 ) ) !now velocity vector length, rather than individual component
+!!$          scl(1:dim) = tmp
+!!$       END IF
+!!$       !
+!!$       ! Print out new scl
+!!$       !
+!!$       DO ie=1,ne_local
+!!$          IF(l_n_var_adapt(ie)) THEN
+!!$             !this is done if one of the variable is exactly zero inorder not to adapt to the nois
+!!$             IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
+!!$             tmp = scl(ie)
+!!$             ! temporally filter scl
+!!$             IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+!!$             scl = scaleCoeff * scl
+!!$             IF (par_rank.EQ.0) THEN
+!!$                !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+!!$                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+!!$                !     ie, scl(ie), scaleCoeff(ie)
+!!$                !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$       
+!!$       scl_old = scl !save scl for this time step
+!!$       startup_init = .FALSE.
+!!$       !PRINT *,'TEST scl_old ', scl_old
+!!$    END IF ! use default
+!!$    
+!!$    
+!!$  END SUBROUTINE user_scales
+
   SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE parallel
@@ -2172,12 +2264,12 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr), DIMENSION (1:ne_local):: mean
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
     INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
-    
 
     !
     ! Ignore the output of this routine and use default scales routine
@@ -2187,11 +2279,11 @@ CONTAINS
     !
     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
     !       Use the subroutine scales of default_util.f90 as an example,
-    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful6
     !       Already synchronized: sumdA_global
     !
     IF( .NOT. use_default ) THEN
-       
+
        !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -2201,27 +2293,66 @@ CONTAINS
           scl_old = 0.0_pr
        END IF
        
-       floor = 1.e-12_pr
+       floor = 1.0e-12_pr
        scl   =1.0_pr
+       !scl(n_var_U(dim)) = 0.0_pr
        !
        ! Calculate scl per component
        !
+      !Scale_Meth=2
+      mean = 0.0_pr
+      IF (.TRUE.) THEN
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                mean(ie)= 0.5_pr* ( MAXVAL ( u_loc(1:nlocal,ie_index)) - MINVAL ( u_loc(1:nlocal, ie_index)) )
+                CALL parallel_global_sum( REALMAXVAL=mean(ie) )
+                
+             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                mean(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )
+                itmp = nlocal
+                CALL parallel_global_sum( REAL=mean(ie) )
+                CALL parallel_global_sum( INTEGER=itmp )
+                mean(ie) = SQRT ( mean(ie)/itmp  )
+                
+             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                mean(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=mean(ie) )
+                mean(ie)= mean(ie) / sumdA_global
+             ELSE
+                IF (par_rank.EQ.0) THEN
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
+                END IF
+                CALL parallel_finalize; STOP
+             END IF
+             
+             IF (par_rank.EQ.0) THEN
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)             
+             END IF
+          END IF
+       END DO
+      END IF
+       DO ie=1,ne_local
+          IF(l_n_var_adapt(ie)) THEN
+             ie_index = l_n_var_adapt_index(ie)
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
                 CALL parallel_global_sum( REALMAXVAL=scl(ie) )
                 
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )
+                scl(ie)= SUM( ((u_loc(1:nlocal,ie_index)-mean(ie))**2) )
                 itmp = nlocal
                 CALL parallel_global_sum( REAL=scl(ie) )
                 CALL parallel_global_sum( INTEGER=itmp )
                 scl(ie) = SQRT ( scl(ie)/itmp  )
                 
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                scl(ie)= SUM( ((u_loc(1:nlocal,ie_index)-mean(ie))**2)*dA )
                 CALL parallel_global_sum( REAL=scl(ie) )
                 scl(ie)= SQRT ( scl(ie) / sumdA_global  )
                 
@@ -2237,12 +2368,14 @@ CONTAINS
              IF (par_rank.EQ.0) THEN
                 !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
                 !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                !     ie, scl(ie), scaleCoeff(ie)
+                !     ie, scl(ie), scaleCoeff(ie)             
              END IF
-             
           END IF
        END DO
+!PRINT *, 'check scl here', scl, 'something', l_n_var_adapt
+!PAUSE
        !
+      IF (.TRUE.) THEN
        ! take appropriate vector norm over scl(1:dim)
        IF( Scale_Meth == 1 ) THEN ! Use Linf scale
           tmp = MAXVAL(scl(1:dim)) !this is statistically equivalent to velocity vector length
@@ -2251,9 +2384,16 @@ CONTAINS
           tmp = SQRT(SUM( scl(1:dim)**2 ) ) !now velocity vector length, rather than individual component
           scl(1:dim) = tmp
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-          tmp = SQRT(SUM( scl(1:dim)**2 ) ) !now velocity vector length, rather than individual component
+          tmp = SQRT(SUM( scl(1:dim)**2 )) !now velocity vector length, rather than individual component
           scl(1:dim) = tmp
        END IF
+      END IF
+!PRINT *,'check scl indices', scl(n_var_U(1:dim)), n_var_U(1:dim)
+!STOP
+!       scl(n_var_U(dim)) = tmp
+!       scl(2:dim) = 1.0_pr
+!PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
+!PAUSE
        !
        ! Print out new scl
        !
@@ -2265,20 +2405,18 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             IF (par_rank.EQ.0) THEN
-                !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                !     ie, scl(ie), scaleCoeff(ie)
-                !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
-             END IF
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+             !     ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
        
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
-       !PRINT *,'TEST scl_old ', scl_old
+!       PRINT *,'TEST scl_old ', scl_old
+!       PAUSE
     END IF ! use default
-    
     
   END SUBROUTINE user_scales
 
@@ -2347,6 +2485,61 @@ CONTAINS
 
   END FUNCTION user_sound_speed
 
+  SUBROUTINE  eta_vetical_correction
+    USE parallel
+    USE elliptic_vars
+    IMPLICIT NONE
+    INTEGER, PARAMETER :: ne_local = 1
+    INTEGER :: meth_central, meth_backward, meth_forward 
+    INTEGER :: i
+    REAL (pr), DIMENSION (ne_local, nwlt, dim) :: du, d2u
+    REAL (pr) :: t_ex, t_stop, delta_t_ex, delta_z, LHSerr
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    
+    meth_central  = HIGH_ORDER + BIASING_NONE
+    meth_backward = HIGH_ORDER + BIASING_BACKWARD
+    meth_forward  = HIGH_ORDER + BIASING_FORWARD
+    
+    t_ex = 0.0_pr
+    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
+    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
+    delta_t_ex = c_z*delta_z
+    LHSerr = 1.0_pr
+
+    !Integrate deta/dz=0
+    DO WHILE (LHSerr.GT.tol_ex)    
+!    DO WHILE ((t_ex < t_stop) .AND. (LHSerr.GT.tol_ex))    
+       CALL c_diff_fast (u(:, n_var_eta), du, d2u, j_lev, nwlt, meth_forward, 10, ne_local, 1, ne_local)
+           
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(dim) == 1 ) THEN  ! Zmax face (entire face) 
+                   du(1,iloc(1:nloc), dim) = 0.0_pr
+                END IF
+             END IF
+          END IF
+       END DO
+       
+       u(:, n_var_eta)=(delta_t_ex)*du(1, :, dim) + u(:, n_var_eta)
+       t_ex = t_ex + delta_t_ex
+       LHSerr = MAXVAL(ABS(du(1, :, dim)))
+       CALL parallel_global_sum( REALMAXVAL=LHSerr )
+       !PRINT *, 'max of LHS_eta', LHSerr
+    END DO
+
+  END SUBROUTINE eta_vetical_correction
+
   SUBROUTINE  user_pre_process
     USE parallel
     USE elliptic_vars
@@ -2391,40 +2584,8 @@ CONTAINS
        u(:,1:dim) = u(:,1:dim) - grad(dp, nwlt, j_lev, meth_forward)
        !u(:, n_var_pressure) = 0.0_pr
     END IF
-    t_ex = 0.0_pr
-    t_stop = c_s*(xyzlimits(2, dim) - xyzlimits(1, dim))
-    delta_z = (xyzlimits(2, dim) - xyzlimits(1, dim))/REAL(mxyz(dim)*2**(j_lev-1), pr)
-    delta_t_ex = c_z*delta_z
-    LHSerr = 1.0_pr
 
-    !Integrate deta/dz=0
-    DO WHILE (LHSerr.GT.tol_ex)    
-!    DO WHILE ((t_ex < t_stop) .AND. (LHSerr.GT.tol_ex))    
-       CALL c_diff_fast (u(:, n_var_eta), du, d2u, j_lev, nwlt, 5, 10, 1, 1, 1)
-           
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(dim) == 1 ) THEN  ! Zmax face (entire face) 
-                   du(1,iloc(1:nloc), dim) = 0.0_pr
-                END IF
-             END IF
-          END IF
-       END DO
-       
-       u(:, n_var_eta)=(delta_t_ex)*du(1, :, dim) + u(:, n_var_eta)
-       t_ex = t_ex + delta_t_ex
-       LHSerr = MAXVAL(ABS(du(1, :, dim)))
-       CALL parallel_global_sum( REALMAXVAL=LHSerr )
-       !PRINT *, 'max of LHS_eta', LHSerr
-    END DO
+    CALL eta_vetical_correction
 
 !!$    IF( zero_mean ) THEN
 !!$       DO ie = 1, dim
@@ -2446,6 +2607,10 @@ CONTAINS
     END IF
     
   END SUBROUTINE user_pre_process
+
+
+
+
 
   SUBROUTINE  user_post_process
     USE parallel

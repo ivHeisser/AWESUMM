@@ -47,7 +47,8 @@ MODULE parallel
        parallel_comm_wgh,                & ! (weights)
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
-       parallel_broadcast,               & ! broadcast 0 proc value to all athers
+       parallel_broadcast,               & ! broadcast 0 proc value to all others
+       parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
@@ -677,6 +678,19 @@ CONTAINS
     CALL MPI_BCAST ( REAL, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:,:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int_array
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -1367,6 +1381,7 @@ CONTAINS
   ! IC_mxyz and IC_prd are from .res file (if present there)
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
     USE wlt_vars                                ! dim, j_lev, j_mx
+    USE io_3D_vars
     LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
     INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
     INTEGER :: number_of_trees, IC_number_of_trees, &
@@ -1430,6 +1445,7 @@ CONTAINS
     ENDIF
 #endif
 
+    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
        DO i=1,number_of_trees
@@ -2955,6 +2971,13 @@ CONTAINS
     USE precision
     REAL(pr), INTENT(INOUT) :: REAL
   END SUBROUTINE parallel_broadcast
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:,:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+  END SUBROUTINE parallel_broadcast_int_array
   !--------------------------------------------------------
   SUBROUTINE parallel_gather( REALARRAYIN, REALARRAYOUT, LENGTH )
     USE precision

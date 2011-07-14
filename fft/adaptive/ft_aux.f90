@@ -21,8 +21,10 @@ MODULE ft_aux
   
   REAL (pr), DIMENSION (:), POINTER, PRIVATE :: scl               ! scl(1:n_var)
   COMPLEX, DIMENSION (:,:), ALLOCATABLE, PRIVATE :: PSI, PHI      ! tabulated wavelet functions
-  INTEGER, PRIVATE :: i_p(0:MAXDIM)                               ! coordinate transformation array
+  INTEGER*8, PRIVATE :: i_p(0:MAXDIM)                             ! coordinate transformation array
   REAL(pr), ALLOCATABLE, PRIVATE :: fsq(:)                        ! k^2 linear array
+
+#define AdaptiveSpectrum_DEBUG  ! DEBUG: local output inside   PROGRAM wavelet_interpolation
 
 CONTAINS
 
@@ -48,7 +50,7 @@ CONTAINS
     INTEGER, INTENT(IN)  :: e1d_num        ! ...
     REAL(pr), INTENT(OUT) :: e1_sum
     
-    INTEGER :: ie_arr(1:dim), ii, knum(1:dim), i, np, sknum, mark_limit, rndi_index, &
+    INTEGER :: ie_arr(1:dim), knum(1:dim), i, np, sknum, mark_limit, rndi_index, &
          k_index, i1,i2,i3, cur_dim, xyz(1:dim), rnp(1:dim), N(1:dim)
     INTEGER, ALLOCATABLE :: kav(:,:), rndi(:), rndi_sorted(:)
     COMPLEX, ALLOCATABLE :: res(:,:)
@@ -64,7 +66,7 @@ CONTAINS
        RETURN
     END IF
 
-    N(1) = nxyz(1)/2+1                     ! (half space) for compilance with the
+    N(1) = nxyz(1)/2+1                     ! (half space) for compilance with the                  !?????????????????????????????????????????????????????
     N(2:dim) = nxyz(2:dim)                 ! previous non-adaptive version
     knum(1:dim) = PRODUCT( N(1:dim) )
     DO i=1,dim
@@ -86,7 +88,7 @@ CONTAINS
        CALL RANDOM_NUMBER( rnd )                       ! rnd \in [0..1]
        rndi = INT( rnd*sknum )                         ! rndi \in [0..knum]
        rndi_sorted = rndi
-       CALL IVEC_SORT_HEAP_A( sknum,rndi_sorted )
+       CALL IVEC_SORT_HEAP_A( sknum,rndi_sorted )                                                  !??????????????????   broadcast  ???????????????????
        mark_limit = rndi_sorted( np )                  ! mark all below the limit
        rndi_index = 1                                  ! current index in rndi(:)
        k_index = 1                                     ! current index in k(1:dim,:)
@@ -164,8 +166,8 @@ CONTAINS
     END IF
 
     ! compute Fourier transform
-    CALL ft_compute( res, kav, np, ie_arr, dim )
-
+    CALL ft_compute( res, kav, np, ie_arr, dim )                                          !?????? right now, parallel_global_sum is done in ft_compute.  ???????????????????
+                                                                                          !?????? Shouldn't we do the ft_compute locally and Then  parallel_global_sum( REAL=e1_sum ) in this subroutine as it is commented below  ???????????????????
     ! --------------------------------------------------------------
     ! set k=N/2 values to zero according to the non-adaptive version
     ! and compute averages
@@ -189,6 +191,8 @@ CONTAINS
     END DO
     e1(1:3) = e1(1:3) * knum(1:3)/(1.0_pr*rnp(1:3))
     e1_sum = SUM( e1(1:3) )
+   !CALL parallel_global_sum( REAL=e1_sum )                                                        !?????????????????????????????????????????????????????
+
     DEALLOCATE ( kav, res )
     IF ( .NOT.DO_UNIQUE_POINTS ) THEN ! add precomputed points (non-unique case only)
        ! does not improve accuracy much
@@ -207,6 +211,7 @@ CONTAINS
     ! DO_SHELL_SPECTRA, FT_RESULT_ON, FT_RESULT_FILE, FT_RESULT_READ, FT_RESULT_PRINT
     USE spectrum_parameters
     USE wlt_vars
+    USE parallel                ! MPI related subroutines
     
     CHARACTER (LEN=*) , INTENT(IN)    :: afilename
     REAL(pr), INTENT(OUT) :: the_tke, the_tdiss        ! sum of shell averaged k \in [1,N/2]
@@ -222,9 +227,18 @@ CONTAINS
     INTEGER :: delta, r, np, ii, xyz(1:dim)
     INTEGER, ALLOCATABLE :: knum(:), klim(:,:)         ! number of points in a bin, bin limits
     INTEGER :: anob                                    ! actual number of bins
-    INTEGER :: i_pe(0:dim)                             ! local analog of I_P()
+    INTEGER*8 :: i_pe(0:dim)                           ! local analog of I_P()
+    INTEGER*8 :: ii_64b
     REAL(pr) :: mult, tmp1, tmp2, tmpv(1:dim), e
     INTEGER :: k_max_size
+
+#ifdef AdaptiveSpectrum_DEBUG
+    CHARACTER (LEN=par_LENSTR1) :: my_par_rank_str, &  ! par_rank_str of .res file
+                                   tmp_str
+#endif     
+
+    ! Temporary variables for Parallel Mathematical Operations (e.g. SUM, MIN, MAX)
+    REAL (pr)   :: tmp5, tmp6
     
     e1d_num = 0
     e1d_total = 0.0_pr
@@ -236,7 +250,7 @@ CONTAINS
        RETURN
     END IF
     
-    N = MINVAL( nxyz(1:dim) ) / 2               ! maximum K-vector's value
+    N = MINVAL( nxyz(1:dim) ) / 2               ! maximum K-vector's value                         !?????????????????????????????????????????????????????
     
     DO j=1,dim                                  ! FT for the first three variables
        ie(j) = j
@@ -262,8 +276,8 @@ CONTAINS
     END DO
 
     knum = 0                                    ! count number of points inside each shell
-    DO ii=1,PRODUCT( nxyz(1:dim) )
-       xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1     ! xyz \in [1..N]
+    DO ii_64b=1,PRODUCT( nxyz(1:dim) )                                                             !?????????????????????????????????????????????????????
+       xyz(1:dim) = INT(MOD(ii_64b-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1     ! xyz \in [1..N]
        r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
        
        IF ((r.GT.0).AND.(r.LE.N).AND.(xyz(1).LE.N+1)) THEN
@@ -285,7 +299,7 @@ CONTAINS
     
     
     ! compute spectrum
-    IF ( FT_RESULT_ON ) OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
+    IF ( FT_RESULT_ON .AND. par_rank.EQ.0 )  OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
     
     DO j=1,anob
        np = INT( knum(j)*PERCENT_OF_POINTS_PER_BIN_TO_USE/100.0_pr )   ! number of k-vectors to initialize inside the shell
@@ -293,16 +307,46 @@ CONTAINS
        np = MIN( np, knum(j) )                                         !  np < knum
        appb = np/( 1.0_pr*knum(j) )                                    ! actual percent of points per bin
        
-       IF ( FT_RESULT_PRINT ) WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
+       IF ( FT_RESULT_PRINT .AND. par_rank.EQ.0 ) &
+       WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
             j, np, knum(j), INT(appb*100)
        
        IF ((.NOT.FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN  ! ------- compute Fourier transform ------
           
-          IF ( j.LE.UNIQUE_LIMIT ) THEN
-             CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
-          ELSE
-             CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
+          !!!!!!  set_ku & set_k   are only called from  par_rank.EQ.0  in order to   have unique   k(1:dim, 1:k_size)   on all processes
+          IF (par_rank.EQ.0) THEN
+             IF ( j.LE.UNIQUE_LIMIT ) THEN
+                CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
+             ELSE
+                CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
+             END IF
           END IF
+
+#ifdef AdaptiveSpectrum_DEBUG
+    WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')' ) par_rank
+    my_par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
+    
+    OPEN(111,FILE=TRIM( 'k__'//TRIM(my_par_rank_str)//'.o' ), STATUS='UNKNOWN',POSITION='APPEND')
+    WRITE(111,'(" BEFORE   parallel_broadcast_int_array ")')
+    DO ii=1,np
+       WRITE(111,'(A, I6, A, I6, A, 3I6)') 'rank', par_rank, 'ii=', ii, 'k(:,ii)=', k(:,ii)
+    END DO
+    CLOSE(111)
+#endif     
+#ifdef MULTIPROC
+          CALL parallel_broadcast_int_array ( k, dim*np )
+#endif     
+#ifdef AdaptiveSpectrum_DEBUG
+    WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')' ) par_rank
+    my_par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
+    
+    OPEN(111,FILE=TRIM( 'k__'//TRIM(my_par_rank_str)//'.o' ), STATUS='UNKNOWN',POSITION='APPEND')
+    WRITE(111,'(" AFTER   CALL parallel_broadcast_int_array ( k, dim*np )")')
+    DO ii=1,np
+       WRITE(111,'(A, I6, A, I6, A, 3I6)') 'rank', par_rank, 'ii=', ii, 'k(:,ii)=', k(:,ii)
+    END DO
+    CLOSE(111)
+#endif     
 
           CALL ft_compute( res, k, np, ie, dim )                        ! compute FT for the given k-points
           DO ii=1,np                                                    ! set k=N/2 to zero
@@ -313,6 +357,7 @@ CONTAINS
        END IF                                                                     ! ------- read/write
        IF (FT_RESULT_ON) THEN
           IF ( .NOT. FT_RESULT_READ ) THEN
+             IF (par_rank.EQ.0) &
              WRITE (77) res, k, np, appb
           ELSE
              READ (77) res, k, np, appb
@@ -322,7 +367,7 @@ CONTAINS
        CALL total_k ( res, k, np, enrg(j), diss(j), appb, &             ! average k-values inside the shell
             e1d_total, e1d_num )                                        ! precompute value for "1D spectrum"
        
-       IF ( FT_RESULT_PRINT ) PRINT *, '#', j,enrg(j), diss(j)
+       IF ( FT_RESULT_PRINT .AND. par_rank.EQ.0 ) PRINT *, '#', j,enrg(j), diss(j)
     END DO
     
     ! total through the shells
@@ -352,11 +397,12 @@ CONTAINS
     END IF
     IF (FT_RESULT_ON) THEN
        IF ( .NOT. FT_RESULT_READ ) THEN
+          IF (par_rank.EQ.0) &
           WRITE (77) res, k, np, appb
        ELSE
           READ (77) res, k, np, appb
        END IF
-       CLOSE (77)
+       IF (par_rank.EQ.0) CLOSE (77)
     END IF
 
     tmp1 = 0.0_pr
@@ -376,17 +422,39 @@ CONTAINS
     enrg_total = the_tke + tmp1                 ! energy through the whole area
     diss_total = the_tdiss + tmp2               ! dissipation ...
 
+    CALL parallel_global_sum( REAL=enrg_total )
+    CALL parallel_global_sum( REAL=diss_total )
+
+    CALL parallel_global_sum( REAL=the_tke )
+    CALL parallel_global_sum( REAL=the_tdiss )
+
+
+
     appb = anob/( 1.0_pr*N )
     spectrafile = 10
-    OPEN(FILE=afilename,UNIT=spectrafile)
-    WRITE (spectrafile,*) '% wave_number enrg1 diss1 '
+    IF (par_rank.EQ.0) THEN
+       OPEN(FILE=afilename,UNIT=spectrafile)
+       WRITE (spectrafile,*) '% wave_number enrg1 diss1 '
+    END IF
     DO r=1,N
        DO j=1,anob
           IF ((r.GT.klim(j,1)).AND.(r.LE.klim(j,2))) THEN
-             WRITE (spectrafile,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
+             !!!!!!!!!!!!!  NOTE :::   We can not Do  parallel_global_sum()  of   enrg(j)*appb & diss(j)*appb
+             !!!!!                     Immediately After  CALL total_k (...)
+             !!!!!                     Because after that CALL  enrg_total & diss_total  are calculated based on local  enrg(j) & diss(j)
+             !!!!!                     That is why   parallel_global_sum()   is done here
+             tmp5 = enrg(j)*appb
+             tmp6 = diss(j)*appb
+             CALL parallel_global_sum( REAL=tmp5 )
+             CALL parallel_global_sum( REAL=tmp6 )
+                
+             IF (par_rank.EQ.0) &
+             WRITE (spectrafile,*) r,' ',tmp5,' ',tmp6
+             !!!WRITE (spectrafile,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
           END IF
        END DO
     END DO
+    IF (par_rank.EQ.0) &
     CLOSE(spectrafile)
 
     DEALLOCATE( enrg, diss, k, res, knum, klim, STAT=ios )
@@ -554,7 +622,9 @@ CONTAINS
   SUBROUTINE ft_compute( res, k, k_size, ie, ie_size )
     USE pde
     USE field
+    USE parallel         
     USE wlt_trns_vars
+    
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
     INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
@@ -562,8 +632,13 @@ CONTAINS
     INTEGER, INTENT(IN) :: ie(1:ie_size)                  ! array of variables to compute FFT for
     INTEGER :: ie_cur, k_cur                              ! current index
     INTEGER :: nn, j, wlt_type, face_type, j_df, kk, ios
-    INTEGER :: xyz(1:MAXDIM), ii, iwlt, done, step
+    INTEGER :: xyz(1:MAXDIM), iwlt, done, step
     COMPLEX :: summ(ie_size), fac(1:MAXDIM), ONE
+    INTEGER*8 :: ii
+
+    ! Temporary variables 
+    REAL (pr)   :: tmp_Re, tmp_Im
+
 
     ONE = -1.0D0
     fac(1:dim) = -2.0D0 * DACOS (-1.0D0) * CSQRT(ONE) / nxyz(1:dim)     ! -2\pi i / N(1:dim)
@@ -627,7 +702,14 @@ CONTAINS
              END DO
           END DO
           
-          res (ie_cur,k_cur) = summ(ie_cur)
+          tmp_Re = real(summ(ie_cur))
+          tmp_Im = aimag(summ(ie_cur))
+
+          CALL parallel_global_sum( REAL=tmp_Re )
+          CALL parallel_global_sum( REAL=tmp_Im )
+
+
+          res (ie_cur,k_cur) = CMPLX(tmp_Re,tmp_Im,kind(tmp_Re))
        END DO
     END DO
 
@@ -982,7 +1064,7 @@ CONTAINS
        
        IF (i_coef == 1) THEN ! direct transform
           DO j = 1, j_lev-1
-             call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &
+             call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &                                                   !????? wlt_xxx.f90  last changed in 2006,  IS it parallelized ???
                   lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
                   n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
@@ -1167,7 +1249,8 @@ CONTAINS
     USE sizes
     INTEGER :: ie_cur                                     ! current number of variable
     INTEGER :: j, wlt_type, face_type, j_df, kk, ios
-    INTEGER :: xyz(1:MAXDIM), ii, iwlt, i
+    INTEGER :: xyz(1:MAXDIM), iwlt, i
+    INTEGER*8 :: ii
     REAL, ALLOCATABLE :: data(:,:)
     
     WRITE (*,*) 'nxyz=', nxyz, 'mxyz=', mxyz, 'nwlt=', nwlt, 'j_lev=',j_lev, &

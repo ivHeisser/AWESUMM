@@ -300,8 +300,9 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    IMPLICIT NONE
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter) 
+    USE penalization   
+    IMPLICIT NONE    
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
@@ -331,11 +332,15 @@ CONTAINS
 !       u(:, 2:dim) = 0.0_pr
 
 ! Zero initial conditions
-       DO ie = 2, dim
-          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
-       END DO
+       !DO ie = 2, dim
+          !u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
+       !END DO
        u(:, 1) = 0.0E-10_pr
-       !u(:, 2) = (x(:, 2)+1.0_pr)/2.0_pr
+       IF (imask_obstacle) THEN
+          u(:, 2) = (10.0_pr*x(:, 2)+1.0_pr)/(1.0_pr + 10.0_pr)*(1.0_pr - penal) + (1.0_pr/(1.0_pr + 10.0_pr)*exp(10.0_pr*x(:, 2)))*penal
+       ELSE 
+          u(:, 2) = (10.0_pr*x(:, 2)+1.0_pr)/(1.0_pr + 10.0_pr)
+       END IF
        !PRINT *, 'here'
        !PAUSE
 

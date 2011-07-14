@@ -74,7 +74,7 @@ figure
    
 [X,Y]=meshgrid(x_v, y_v);
   
-contourf(x_v, y_v, eta, 1000)
+contourf(x_v, y_v, eta, 5)
 %caxis([-1e-6, 1e-6])
 colormap cool
 %vor_pal

@@ -46,6 +46,7 @@ MODULE SGS_incompressible
 !------------------ GDM  --------------------------------------------------------
   REAL (pr) :: total_neg_sgs_diss, backscatter_frac 
   REAL (pr) :: total_resolved_diss, total_sgs_diss
+  REAL (pr) :: total_residual_diss, total_Leonard_diss     ! by Giuliano
   REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
   LOGICAL   :: clip_nu_nut                                 ! if true clip nu + nu_t  in the sgs modeling
   LOGICAL   :: clip_Cs                                     ! if true clip  in the sgs modeling
@@ -56,7 +57,7 @@ MODULE SGS_incompressible
                                                            ! else  Lij=(ugrid ugrid)_test - u_test u_test 
 
 !---------------------------------   Ksgs based models  -----------------------------------------
-  REAL (pr) :: total_Ksgs
+  REAL (pr) :: total_Ksgs, Ksgs_init
 
 !------------------------------------------------------------------------------------------------
 
@@ -104,13 +105,6 @@ CONTAINS
     
     INTEGER :: i
     
-    
-    IF (par_rank.EQ.0) THEN
-       PRINT * ,''
-       PRINT *, '************** Setting up SGS module ****************'
-       PRINT * ,' SGS module'
-       PRINT *, '*****************************************************'
-    END IF
     
     IF(ireg == 0) THEN
         IF( sgsmodel == sgsmodel_LDM ) THEN
@@ -208,16 +202,20 @@ CONTAINS
              WRITE (u_variable_names(n_var_RD),   u_variable_names_fmt) 'RD  '
           ENDIF
 
-          IF (par_rank.EQ.0) THEN
-             PRINT *, 'n_var_SGS  :::::      ',  n_var_SGS
-             PRINT *, 'n_var_SGSD :::::      ',  n_var_SGSD
-             PRINT *, 'n_var_RD   :::::      ',  n_var_RD
-          END IF
-
        ENDIF
  
        IF (par_rank.EQ.0) THEN
-          PRINT *, ' PRINT   from   SUBROUTINE SGS_setup'
+          PRINT * ,''; PRINT * ,''
+          PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
+          PRINT *, '************** Setting up SGS module ****************'
+          PRINT * ,' SGS module'
+          PRINT *, '*****************************************************'
+          PRINT *, 'n_var_SGS         = ',  n_var_SGS
+          IF( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. saveSGSD ) THEN
+          PRINT *, 'n_var_SGSD        = ',  n_var_SGSD
+          PRINT *, 'n_var_RD          = ',  n_var_RD
+          END IF
+          PRINT *, '- - - - - - - - - - - - - - - - - -'
           PRINT *, 'n_integrated      = ',n_integrated 
           PRINT *, 'n_time_levels     = ',n_time_levels
           PRINT *, 'n_var_time_levels = ',n_var_time_levels 
@@ -338,6 +336,10 @@ CONTAINS
 
       call input_integer ('Ceps_model',Ceps_model,'stop', &
            ' Ceps_model: 0 - fixed coefficeint, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling')
+
+      Ksgs_init = 0.0_pr
+      call input_real ('Ksgs_init',Ksgs_init,'default', &
+        '  Ksgs_init, initial positive value for Ksgs')
 
    END IF
 
@@ -663,14 +665,15 @@ CONTAINS
          !PRINT *,'SGS_stats(), start = ', start 
           IF( start ) THEN
              write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-             '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps   total_neg_sgs_diss  backscatter_frac'
+             '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps   total_neg_sgs_diss  backscatter_frac  total_Leonard_diss  total_residual_diss'
 
           END IF
           start = .FALSE.
           write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 5(e14.7 , '' ''))' ) &
+               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 7(e14.7 , '' ''))' ) &
                t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
-               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps, total_neg_sgs_diss, backscatter_frac 
+               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps, total_neg_sgs_diss, &
+               backscatter_frac, total_Leonard_diss, total_residual_diss 
           CLOSE(UNIT = outputfileUNIT)
        END IF
 
@@ -1085,7 +1088,8 @@ CONTAINS
     END IF
  
     L(:,4:6) = u_in(:,1:3)  
-    IF(mdl_filt_type_grid ==0) THEN
+!    IF(mdl_filt_type_grid ==0) THEN
+    IF(mdl_filt_type_grid ==0 .OR. ExplicitFilterNL ) THEN          !by Giuliano
        !Sij are alredy calculated if no additional filtering is done
        S_ij = tau_ij
        Smod(:)=nu_t(:)
@@ -1106,6 +1110,7 @@ CONTAINS
     !
     ! test filter ||S_gridfilt|| Sij_gridfilt 
     !
+    IF ( ExplicitFilterNL ) CALL mdl_filt_by_type(tau_ij(:,1:6),6,GRIDfilter)     !by Giuliano
     CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
     !OLD syntax-CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
 
@@ -1129,12 +1134,16 @@ CONTAINS
     END DO
     !now SM == ||S>2eps|| Sij>2eps
 
+    IF ( ExplicitFilterNL ) THEN                             !by Giuliano
+       CALL mdl_filt_by_type(SM(:,1:6),6,GRIDfilter)
+       CALL mdl_filt_by_type(SM(:,1:6),6,TESTfilter)
+    END IF
+
     !
     ! find Mij
     DO i=1,6
        !IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
        !    PRINT *,' Mij =',Mcoeff ,'*  (|S|Sij )>2eps - |S>2eps| Sij>2eps '
-           
        SM(:,i) =  tau_ij(:,i) - Mcoeff* SM(:,i) 
     END DO
 
@@ -1182,10 +1191,16 @@ CONTAINS
 
     !
     ! The second  version is Lij = (ugrid ugrid - u_test u_test )_test
+    ! TO BE CHECKED BEFORE REMOVING COMMENTS!     !by Giuliano
     !
-    IF(  DynMdlFiltLijLast ) THEN
+!    IF(  DynMdlFiltLijLast ) THEN
+!       CALL mdl_filt_by_type(L(:,1:6),6,TESTfilter)
+!       !OLD syntax-CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij
+!    END IF
+
+    IF ( ExplicitFilterNL ) THEN                             !by Giuliano
+       CALL mdl_filt_by_type(L(:,1:6),6,GRIDfilter)
        CALL mdl_filt_by_type(L(:,1:6),6,TESTfilter)
-       !OLD syntax-CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
     END IF
 
     !
@@ -1285,6 +1300,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6) :: L 
     REAL (pr)                         :: rescale_tau_ij, eps_scale, tmp1, tmp2, tmp3, tmp4
     INTEGER                           :: i, ie, itmp1
+    
+    REAL (pr), DIMENSION (1:nlocal)   :: trace          !by Giuliano
     
     
     !debug
@@ -1452,9 +1469,48 @@ CONTAINS
     smod2(:) =            tau_ij(:,1)*s_ij(:,1) + tau_ij(:,2)*s_ij(:,2) + tau_ij(:,3)*s_ij(:,3) &
               + 2.0_pr *( tau_ij(:,4)*s_ij(:,4) + tau_ij(:,5)*s_ij(:,5) + tau_ij(:,6)*s_ij(:,6))
 
+    !
     ! calculate total SGS diss
+    !
     total_sgs_diss = SUM( dA* smod2 ) 
     CALL parallel_global_sum( REAL=total_sgs_diss )
+
+    !
+    ! adding dissipation by resolved Leonard stress -Lij Sij (by Giuliano)
+    !
+    IF( ExplicitFilterNL )THEN
+       IF (par_rank.EQ.0) PRINT *,'sgs_GDM_model: adding Leonard stress dissipation'
+       L(:,4) = u_in(:,1)*u_in(:,2)
+       L(:,5) = u_in(:,1)*u_in(:,3)
+       L(:,6) = u_in(:,2)*u_in(:,3)
+       L(:,1) = u_in(:,1)*u_in(:,1)
+       L(:,2) = u_in(:,2)*u_in(:,2)
+       L(:,3) = u_in(:,3)*u_in(:,3)
+       CALL mdl_filt_by_type(L(:,1:6),6,GRIDfilter)
+       L(:,4) = u_in(:,1)*u_in(:,2) - L(:,4)
+       L(:,5) = u_in(:,1)*u_in(:,3) - L(:,5)
+       L(:,6) = u_in(:,2)*u_in(:,3) - L(:,6)
+       L(:,1) = u_in(:,1)*u_in(:,1) - L(:,1)
+       L(:,2) = u_in(:,2)*u_in(:,2) - L(:,2)
+       L(:,3) = u_in(:,3)*u_in(:,3) - L(:,3)
+       IF( Lijtraceless ) THEN
+         trace(:) = (L(:,1) + L(:,2) + L(:,3))
+         DO i=1,nlocal
+            trace(i) =  trace(i)/3.0_pr
+            L(i,1:3) = L(i,1:3) - trace(i)
+         END DO
+       END IF
+       smod2(:) =   smod2(:) + L(:,1)*s_ij(:,1) + L(:,2)*s_ij(:,2) + L(:,3)*s_ij(:,3) &
+                   + 2.0_pr *( L(:,4)*s_ij(:,4) + L(:,5)*s_ij(:,5) + L(:,6)*s_ij(:,6))
+    !
+    !  calculate total residual & Leonard dissipation
+    !
+       total_residual_diss = SUM( dA* smod2 )
+       CALL parallel_global_sum( REAL=total_residual_diss )
+       total_Leonard_diss = total_residual_diss - total_sgs_diss
+       total_sgs_diss = total_residual_diss
+       total_residual_diss = total_sgs_diss - total_Leonard_diss
+    END IF
 
 
     ! Spatial Adaptive Epsilon
@@ -2706,7 +2762,8 @@ CONTAINS
     ! initialization for Ksgs
     !
     IF( init_flag ) THEN
-       u_in(:,n_var_k) = 0.5_pr*trace(:)
+!       u_in(:,n_var_k) = 0.5_pr*trace(:)
+       u_in(:,n_var_k) = MAX(Ksgs_init,0.5_pr*trace(:))      
        
        IF (verb_level.GT.0) THEN
           itmp1 = COUNT(u_in(:,n_var_k) < 0.0_pr)
@@ -2730,7 +2787,7 @@ CONTAINS
              CALL parallel_finalize; STOP
           END IF
        END IF
-       IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *, '....... initialized Ksgs to a its average'
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *, '....... initialized Ksgs to its average'
     END IF
     
     ttKsgs = SUM(dA*u_in(:,n_var_k))/sumdA_global
@@ -2973,7 +3030,8 @@ CONTAINS
        CALL parallel_finalize; STOP
     END IF
 
-    nu_t(:) = 0.06_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
+    nu_t(:) = 0.06_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))    !HT case
+!   nu_t(:) = 0.07_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))    !EF case
     
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL(  nu_t(:) )
