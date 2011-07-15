@@ -1382,13 +1382,13 @@ CONTAINS
   ! IC_mxyz and IC_prd are from .res file (if present there)
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
     USE wlt_vars                                ! dim, j_lev, j_mx
+    USE debug_vars
     USE io_3D_vars
     LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
     INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
     INTEGER :: number_of_trees, IC_number_of_trees, &
          ONE(dim), i_pt(0:dim), IC_i_pt(0:dim), i,  &
          t_coord(1:dim), IC_i, IC_j_tree_root
-    INTEGER  :: i
     LOGICAL :: domain_change    ! parallel domain decompose() output parameter
 
     
@@ -1461,7 +1461,7 @@ CONTAINS
 !!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
           ! the correspondent coordinates in .res file tree
           IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-          Nwlt_per_Tree(i) = IC_Nwlt_per_Tree(IC_i)+1)/2**(dim*(j_tree_root-IC_j_tree_root)) !splits tree with equivipartitioned sub-trees
+          Nwlt_per_Tree(i) = IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root)) !splits tree with equivipartitioned sub-trees
 !!$          PRINT *, ' '
        END DO
     ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
@@ -1489,7 +1489,7 @@ CONTAINS
           ! the correspondent coordinates in .res file tree
           IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
 !!$          PRINT *, 'IC_tree #',IC_i
-          par_proc_tree(i) = IC_par_proc_tree(IC_i)+1)
+          par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
        END DO
     ELSE ! repartition domain with correct load balancing
