@@ -1480,7 +1480,7 @@ CONTAINS
     END IF
     ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
     ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-    IF (par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. j_tree_root >= IC_j_tree_root)  THEN 
+    IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root >= IC_j_tree_root)  THEN 
        DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
           ! current processor's tree coordinates
@@ -1492,7 +1492,7 @@ CONTAINS
           par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
        END DO
-    ELSE ! repartition domain with correct load balancing
+    ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_pre_Tree) > 1 ) THEN ! repartition domain with correct load balancing
        !--------------- reset tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
