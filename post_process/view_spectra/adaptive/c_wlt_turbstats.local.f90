@@ -117,7 +117,7 @@ PROGRAM wavelet_interpolation
 
 #ifdef MULTIPROC
      verb_read = 0
-     DO_APPEND = .TRUE.
+     DO_APPEND = .FALSE.
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &
@@ -277,6 +277,7 @@ PROGRAM wavelet_interpolation
      END IF
      
      ! print spectra and dissipation into a file
+     ! Perform Shell Averaging
      CALL print_spectra_a( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, enrg_total, diss_total, e1d_total, e1d_num )
      
      !write log file
@@ -339,6 +340,15 @@ PROGRAM wavelet_interpolation
      CALL trb_stats( viscosity, scl, eps_post, eps_sim, &
                     outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', print__trb_stats, &
                     enrg_total, diss_total, e1d_total, e1d_num )
+
+
+#ifdef AdaptiveSpectrum_DEBUG
+    PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
+    CALL parallel_global_sum( REAL=e1d_total  )  ! Just to synchronize all ranks
+    PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
+#endif     
+
+
 
      ! allocated in MAIN
      DEALLOCATE (n_var_adapt)
