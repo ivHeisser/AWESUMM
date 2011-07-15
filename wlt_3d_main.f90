@@ -857,6 +857,9 @@ PROGRAM wavelet_transform
   CALL timer_stop(2)
 
   
+#ifdef USE_DEBUG_TIMERS_S
+#define USE_DEBUG_TIMERS
+#endif
   
 #ifdef USE_DEBUG_TIMERS
   ! output some timing

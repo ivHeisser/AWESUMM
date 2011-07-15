@@ -37,14 +37,15 @@ MODULE VT !variable_thresholding
   ! Specific Variables for
   ! Spatial Adaptive Epsilon
   !
-  REAL (pr)          :: Psgs_diss_goal__AdpEpsSp   ! Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon )   DefaultValue=0.5
-  REAL (pr)          :: eps_min__AdpEpsSp          ! Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   DefaultValue=0.1
-  REAL (pr)          :: eps_max__AdpEpsSp          ! Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   DefaultValue=1.0
-  REAL (pr)          :: max_eps_scale__AdpEpsSp    ! Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                              DefaultValue=1.0
+  REAL (pr)          :: Psgs_diss_goal__AdpEpsSp   ! Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon )   
+  REAL (pr)          :: eps_IC__AdpEpsSp           ! Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
+  REAL (pr)          :: eps_min__AdpEpsSp          ! Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
+  REAL (pr)          :: eps_max__AdpEpsSp          ! Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
+  REAL (pr)          :: max_eps_scale__AdpEpsSp    ! Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                              
   REAL (pr)          :: Forcing_Factor__AdpEpsSp   ! Factor   of   Epsilon Change   due to   Forcing Term
   REAL (pr)          :: C_nu_art_EpsEvol           ! Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon   DefaultValue=0.0
   
-  LOGICAL            :: initial_conditions__beforeTimeIntegration__IC_restart, post_process__beforeTimeIntegration__IC_restart
+  LOGICAL            :: initial_conditions__beforeTimeIntegration__IC_restart, post_process__beforeTimeIntegration__IC_restart, IC__AdpEpsSp__from_file
 
   INTEGER            :: Allocate_Status
   INTEGER            :: Choice__AdpEpsSp          ! DefaultValue = -1
@@ -120,6 +121,7 @@ CONTAINS
     Forcing_Type__AdpEpsSp = -1     !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
+    call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
     call input_real    ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
     call input_real    ('eps_max__AdpEpsSp ',        eps_max__AdpEpsSp ,        'stop',     ' eps_max__AdpEpsSp ')
     call input_real    ('max_eps_scale__AdpEpsSp',   max_eps_scale__AdpEpsSp,   'stop',     ' max_eps_scale__AdpEpsSp')
@@ -158,6 +160,11 @@ CONTAINS
     ENDIF
 
     ENDIF
+
+ 
+ 
+    IF ( IC_restart_mode.EQ.3 ) & 
+    call input_logical ('IC__AdpEpsSp__from_file',     IC__AdpEpsSp__from_file,        'stop',  ' IC__AdpEpsSp__from_file')
 
 
 
@@ -298,15 +305,22 @@ IF (initial_conditions__beforeTimeIntegration__IC_restart .OR. post_process__bef
     !END IF    
 
 
-#ifdef DEBUG_VT
-     IF (par_rank.EQ.0)  PRINT *, 'it     = ', it,     ' IC_restart ... ::: user_initial_conditions__VT'
-     IF (par_rank.EQ.0)  PRINT *, 'iwrite = ', iwrite, ' IC_restart ... ::: user_initial_conditions__VT'
-#endif
+!#ifdef DEBUG_VT
+     IF (par_rank.EQ.0)  WRITE (*,'(A, I6, A, I6, A)')   'it = ', it,' iwrite = ', iwrite, ' IC_restart ... ::: user_initial_conditions__VT'
+!#endif
    
         
 ELSE 
-    
 
+   IF ( IC_restart_mode.EQ.3 .AND. IC__AdpEpsSp__from_file) THEN
+!#ifdef DEBUG_VT
+    IF (par_rank.EQ.0)  WRITE (*,'(A, I6, A, I6, A)')   'it = ', it,' iwrite = ', iwrite, ' IC__AdpEpsSp__from_file ... ::: user_initial_conditions__VT'
+!#endif
+    
+   ELSE
+!#ifdef DEBUG_VT
+    IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  Perform  user_initial_conditions__VT'
+!#endif
 
 
     
@@ -314,9 +328,9 @@ ELSE
     
     
        IF ( IC_Type == 0 ) THEN  
-          DO i =1, nlocal
-                u_local(i,n_var_Epsilon) = eps_max__AdpEpsSp
-          END DO
+          !DO i =1, nlocal
+                u_local(:,n_var_Epsilon) = eps_IC__AdpEpsSp
+          !END DO
        END IF
     
     
@@ -447,7 +461,7 @@ ELSE
 
 
 
-
+   END IF !IF (IC_restart_mode .eq. 3) 
 END IF  !IF (  (IC_restart  ....
 
 
@@ -500,7 +514,6 @@ END IF  !IF (  (IC_restart  ....
 
 
 
-!#ifdef DEBUG_VT
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp)
     USE parallel
@@ -559,12 +572,15 @@ END IF  !IF (  (IC_restart  ....
       !IF (iwrite <= 1)     THEN
       !IF (it == 0 .OR. iwrite==IC_restart_station)     THEN
        IF (it == 0 .OR. post_process__beforeTimeIntegration__IC_restart)  THEN
-#ifdef DEBUG_VT
+!#ifdef DEBUG_VT
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps'
-#endif
+!#endif
          CALL user_initial_conditions__VT(u, nwlt, n_var)        
         
        ELSE    ! IF (it == 0)   ! IF (iwrite <= 1)   ! IF (t_local <= 0.01)
+!#ifdef DEBUG_VT
+         IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  Perform  user_post_process__VT  for Eps'
+!#endif
 
 
        eps_in_SpatialSpace(:)     =  u(:,n_var_Epsilon)       
@@ -935,6 +951,9 @@ END IF  !IF (  (IC_restart  ....
          CALL user_initial_conditions__VT(u, nwlt, n_var)        
         
        ELSE
+#ifdef DEBUG_VT
+         IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  Perform  user_post_process__VT  for Eps_Evol'
+#endif
 
          ! Bounding Epsilon 
          !Do i=1, nwlt
@@ -992,7 +1011,6 @@ END IF  !IF (  (IC_restart  ....
 
     
   END SUBROUTINE user_post_process__VT
-!#endif
 
 
 

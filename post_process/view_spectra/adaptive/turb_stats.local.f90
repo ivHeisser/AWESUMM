@@ -36,16 +36,17 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars
     USE util_vars
-    USE parallel                ! MPI related subroutines
+    USE parallel
 
-    REAL (pr), INTENT (IN) :: vis 
-    REAL (pr), INTENT (IN) :: scl(1:3)
-    REAL (pr), INTENT (IN) :: eps_post, eps_sim
-    CHARACTER (LEN=*), INTENT (IN) ::  outputfile
-    LOGICAL, INTENT (IN) ::  print_stats
-    REAL(pr), INTENT(IN) :: enrg_total, diss_total   ! precomputed estimate of spectral values through the whole area
-    REAL(pr), INTENT(IN) :: e1d_total                ! ... of 1D spectral energy
-    INTEGER, INTENT(IN)  :: e1d_num                  ! ...
+    REAL (pr), INTENT(IN) :: vis 
+    REAL (pr), INTENT(IN) :: scl(1:3)
+    REAL (pr), INTENT(IN) :: eps_post, eps_sim
+    CHARACTER (LEN=*), INTENT(IN) ::  outputfile
+    LOGICAL,   INTENT(IN) :: print_stats
+    REAL(pr),  INTENT(IN) :: enrg_total, diss_total   ! precomputed estimate of spectral values through the whole area
+    REAL(pr),  INTENT(IN) :: e1d_total                ! ... of 1D spectral energy
+    INTEGER,   INTENT(IN) :: e1d_num                  ! ...
+    
     REAL (pr) :: tke,  int_length
     REAL (pr) :: utmp, vtmp, wtmp
     REAL (pr) :: umag, mag, wmag, smag
@@ -209,7 +210,7 @@ CONTAINS
 
 
     !------------------------------------------------------------------------------------
-    !     calucalte 1D spectrum of velocity
+    !     calucalte 1D spectrum of velocity   (To calculate   Integral Length Scale)
     !------------------------------------------------------------------------------------
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)

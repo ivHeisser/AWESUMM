@@ -95,15 +95,28 @@ CONTAINS
           WRITE(name ,FMT='( i3 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nxyz(", A, ")")') TRIM(ADJUSTL(name))
        END DO
-       ! columns  5+dim : 6+dim+j_mx
+       ! columns  5+dim : 5+dim+j_mx
        WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  eps")')
        DO i = 1,j_max
           WRITE(name ,FMT='( i3 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nwlt(j=", A, ")")') TRIM(ADJUSTL(name))
        END DO
        
-#ifdef USE_DEBUG_TIMERS
-       ! columns  7+dim+j_mx : 10+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+#ifdef USE_DEBUG_TIMERS_S
+       ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  (min, max, mean, stdev)NWLT,  (min, max, mean, stdev)GHO,  (min, max, mean, stdev)SEND,  (min, max, mean, stdev)RECV")')
+       DO tnum=1,NUMBER_OF_TIMERS
+          WRITE(timername ,FMT='( i5 )' ) tnum
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(" ")')
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+       DO tnum=1,NUMBER_OF_TIMERS
+          WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+#elif USE_DEBUG_TIMERS
+       ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
        DO i=0, par_size-1
           WRITE(name ,FMT='( i5 )' ) i
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
@@ -152,7 +165,12 @@ CONTAINS
          dt_loc                                  ! dt
     INTEGER :: io_status, i, tmp(1:j_loc), &
          tnum, tnum_all
-#ifdef USE_DEBUG_TIMERS
+#ifdef USE_DEBUG_TIMERS_S
+    INTEGER  :: j
+    REAL(pr) :: num_array(1:4*par_size), &       ! n_sig, n_gho, n_send, n_recv
+         timers_all_proc(1:NUMBER_OF_TIMERS), &  ! Only for par_rank=0
+         num_array_stats(1:16)                   ! (min,max,mean,stdev)[NWLT,GHO,SEND,RECV]
+#elif USE_DEBUG_TIMERS
     REAL(pr) :: num_array(1:4*par_size), &       ! n_sig, n_gho, n_send, n_recv
          timers_all_proc(1:NUMBER_OF_TIMERS*par_size)
 #endif
@@ -167,7 +185,7 @@ CONTAINS
        DO i=1,dim_local
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i6,1x)') nxyz_loc(i)
        END DO
-       ! columns  5+dim : 6+dim+j_mx
+       ! columns  5+dim : 5+dim+j_mx
        WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es10.4,1x)') epsilon
     END IF
     DO i=1,j_loc
@@ -183,8 +201,37 @@ CONTAINS
        END DO
     END IF
     
-#ifdef USE_DEBUG_TIMERS
-    ! columns  7+dim+j_mx : 7+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+#ifdef USE_DEBUG_TIMERS_S
+    ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
+    IF ( par_rank.EQ.0 ) THEN
+       DO tnum=1,NUMBER_OF_TIMERS
+          timers_all_proc(tnum) = timer_val(tnum)
+       END DO
+    END IF
+    
+    num_array(1) = 1.0_pr* nwlt_local
+    num_array(2) = 1.0_pr* nwlt_p_ghost_local
+    num_array(3) = 1.0_pr* n_transfer_send
+    num_array(4) = 1.0_pr* n_transfer_recv
+    CALL parallel_gather( num_array, num_array, 4 )
+    
+    IF ( par_rank.EQ.0 ) THEN !(min, max, mean, stdev)
+       j = 4*(par_size-1)
+       DO i=0, 3
+          num_array_stats(1+4*i) =    MINVAL( num_array(1+i:1+i+j:4))
+          num_array_stats(2+4*i) =    MAXVAL( num_array(1+i:1+i+j:4))
+          num_array_stats(3+4*i) =       SUM( num_array(1+i:1+i+j:4)) / REAL(par_size)
+          num_array_stats(4+4*i) = SQRT( SUM((num_array(1+i:1+i+j:4)-num_array_stats(3+4*i))**2) / REAL(par_size))
+       END DO
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(16(i10,1x))') INT(num_array_stats(1:16))
+       i=0
+       DO tnum=1,NUMBER_OF_TIMERS
+          tnum_all = i*NUMBER_OF_TIMERS+tnum
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es8.2,1x)') timers_all_proc(tnum_all)
+       END DO
+    END IF
+#elif USE_DEBUG_TIMERS
+    ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
     DO tnum=1,NUMBER_OF_TIMERS
        timers_all_proc(tnum) = timer_val(tnum)
     END DO
@@ -475,6 +522,7 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
+    CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
     CALL RES_WRITE( it_2, prd, num_4 )                ! ...
@@ -662,7 +710,7 @@ CONTAINS
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
   !
-  ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+  ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree() anf IC_Nwlt_per_Tree. Normally we deallocate
   !                        and set a new repartitioning, except for called with
   !                        domain_meth=-1 res2vis and n2m
   !
@@ -687,7 +735,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! get data without any assumptions
     LOGICAL, INTENT(IN), OPTIONAL :: APPEND       ! append data from multiple .res files
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
-    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
     INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
@@ -755,7 +803,7 @@ CONTAINS
     
     !-----------------------------------------
     ! Read domain decomposition related data:
-    ! dim, IC_par_size, IC_par_proc_tree(:), allocate and set fntr(:)
+    ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
@@ -882,7 +930,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: APPEND                           ! append data from multiple .res files
     REAL (pr), POINTER, OPTIONAL :: UTMP(:,:), UOLD(:,:)  ! buffers for u array rearranging
     INTEGER, POINTER, OPTIONAL :: OLEN(:,:,:,:)           ! old length buffer for index_DB
-    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree() and IC_Nwlt_per_Tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
     INTEGER :: do_part_read
     INTEGER*4 :: ierr_4, num_4, version_len_4
@@ -919,7 +967,7 @@ CONTAINS
     do_exact = .FALSE.     ! make assumptions as if it is a restart
     do_append = .TRUE.     ! append data from multiple .res files;
     do_ignoreinit = .FALSE.! check for errors and compare with .inp data
-    do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() while reading .res files
+    do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() and IC_Nwlt_per_tree while reading .res files
     do_zero_update = .TRUE.! normally, set n_update to zero (n2m does not need that)
     IF (PRESENT(PART_READ)) do_part_read = PART_READ
     IF (PRESENT(EXACT)) do_exact = EXACT
@@ -1004,6 +1052,18 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
        END IF
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
+!OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=3 @') THEN
+          IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
+             IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
+          END IF
+          IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
+             ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
+             CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+          END IF
+          CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
+       END IF
+!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
@@ -1026,6 +1086,7 @@ CONTAINS
 
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
        END IF
        CALL close_res_file( filename )
        ! prepare for readings from multiple stations
@@ -1855,7 +1916,7 @@ CONTAINS
     
     IC_file_fmt = 0
     IC_adapt_grid = .TRUE.
-	IC_SINGLE_LOOP = .FALSE.
+    IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
     IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
@@ -1877,8 +1938,6 @@ CONTAINS
        call input_integer ('IC_restart_station',IC_restart_station,'stop', &
             ' IC_restart_station, after restart the next station number to use')
     END IF
-
-
 
     ! datafile_formatted is obsolete
     datafile_formatted = .FALSE.
@@ -3548,7 +3607,7 @@ CONTAINS
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
-    USE parallel                  ! IC_par_proc_tree
+    USE parallel                  ! IC_par_proc_tree & IC_Nwlt_per_Tree
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
     LOGICAL :: do_keep_u, do_keep_names
@@ -3570,6 +3629,7 @@ CONTAINS
          DEALLOCATE (u_variable_names)
 
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
     
   END SUBROUTINE read_solution_free
   

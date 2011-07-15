@@ -13,9 +13,11 @@ FFLAGS += $(DBEXTRAFLAG)
 CCFLAG += $(DBEXTRAFLAG)
 
 # Set MPI related flags
+EXECTYPE = $(DB)
 ifeq ($(MULTIPROC),1)
 FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
+EXECTYPE = parallel
 endif
 
 # Define rule to make .o and .cc.o files
@@ -50,7 +52,7 @@ else
 endif
 
 
-EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_adaptive_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_adaptive_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 all: $(OBJ)  c_wlt_turbstats.local.o
 	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o $(EXEC)
