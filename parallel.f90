@@ -1492,7 +1492,7 @@ CONTAINS
           par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
        END DO
-    ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_pre_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+    ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
        !--------------- reset tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
