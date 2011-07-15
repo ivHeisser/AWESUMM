@@ -522,6 +522,7 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
+    CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
     CALL RES_WRITE( it_2, prd, num_4 )                ! ...
@@ -709,7 +710,7 @@ CONTAINS
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
   !
-  ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+  ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree() anf IC_Nwlt_per_Tree. Normally we deallocate
   !                        and set a new repartitioning, except for called with
   !                        domain_meth=-1 res2vis and n2m
   !
@@ -734,7 +735,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! get data without any assumptions
     LOGICAL, INTENT(IN), OPTIONAL :: APPEND       ! append data from multiple .res files
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
-    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
     INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
@@ -802,7 +803,7 @@ CONTAINS
     
     !-----------------------------------------
     ! Read domain decomposition related data:
-    ! dim, IC_par_size, IC_par_proc_tree(:), allocate and set fntr(:)
+    ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
@@ -929,7 +930,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: APPEND                           ! append data from multiple .res files
     REAL (pr), POINTER, OPTIONAL :: UTMP(:,:), UOLD(:,:)  ! buffers for u array rearranging
     INTEGER, POINTER, OPTIONAL :: OLEN(:,:,:,:)           ! old length buffer for index_DB
-    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree() and IC_Nwlt_per_Tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
     INTEGER :: do_part_read
     INTEGER*4 :: ierr_4, num_4, version_len_4
@@ -966,7 +967,7 @@ CONTAINS
     do_exact = .FALSE.     ! make assumptions as if it is a restart
     do_append = .TRUE.     ! append data from multiple .res files;
     do_ignoreinit = .FALSE.! check for errors and compare with .inp data
-    do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() while reading .res files
+    do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() and IC_Nwlt_per_tree while reading .res files
     do_zero_update = .TRUE.! normally, set n_update to zero (n2m does not need that)
     IF (PRESENT(PART_READ)) do_part_read = PART_READ
     IF (PRESENT(EXACT)) do_exact = EXACT
@@ -1051,6 +1052,18 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
        END IF
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
+!OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=3 @') THEN
+          IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
+             IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
+          END IF
+          IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
+             ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
+             CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+          END IF
+          CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
+       END IF
+!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
@@ -1073,6 +1086,7 @@ CONTAINS
 
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
        END IF
        CALL close_res_file( filename )
        ! prepare for readings from multiple stations
@@ -1902,7 +1916,7 @@ CONTAINS
     
     IC_file_fmt = 0
     IC_adapt_grid = .TRUE.
-	IC_SINGLE_LOOP = .FALSE.
+    IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
     IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
@@ -1924,8 +1938,6 @@ CONTAINS
        call input_integer ('IC_restart_station',IC_restart_station,'stop', &
             ' IC_restart_station, after restart the next station number to use')
     END IF
-
-
 
     ! datafile_formatted is obsolete
     datafile_formatted = .FALSE.
@@ -3595,7 +3607,7 @@ CONTAINS
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
-    USE parallel                  ! IC_par_proc_tree
+    USE parallel                  ! IC_par_proc_tree & IC_Nwlt_per_Tree
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
     LOGICAL :: do_keep_u, do_keep_names
@@ -3617,6 +3629,7 @@ CONTAINS
          DEALLOCATE (u_variable_names)
 
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
     
   END SUBROUTINE read_solution_free
   
