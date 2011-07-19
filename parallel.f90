@@ -140,6 +140,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_wgh
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
+#define ICSETFILETOREAD_DEBUG  
 
 CONTAINS
   !===========================!
@@ -1468,6 +1469,9 @@ CONTAINS
     ! NOTE: j_tree_root DOES NOT need to be the same
     ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
     IF (j_tree_root >= IC_j_tree_root) THEN
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 1'
+#endif
        DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
           ! current processor's tree coordinates
@@ -1479,6 +1483,9 @@ CONTAINS
 !!$          PRINT *, ' '
        END DO
     ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 2'
+#endif
        Nwlt_per_tree=0
        DO IC_i=1,IC_number_of_trees
           ! coordinates in .res file tree
@@ -1494,7 +1501,15 @@ CONTAINS
     END IF
     ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
     ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-    IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root >= IC_j_tree_root)  THEN 
+    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 3'
+#endif
+       par_proc_tree(:) = IC_par_proc_tree(:)
+    ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 4'
+#endif
        DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
           ! current processor's tree coordinates
@@ -1507,6 +1522,9 @@ CONTAINS
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
        END DO
     ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 5'
+#endif
        !--------------- reset tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
@@ -2088,7 +2106,7 @@ CONTAINS
           END IF
        END IF
     END IF
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
 
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )
