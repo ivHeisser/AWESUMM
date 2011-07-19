@@ -159,12 +159,10 @@ CONTAINS
        call input_real_vector ('Vertex3__Triangle', Vertex__Triangle(3,:), dim, 'stop',  ' Vertex3__Triangle')
     ENDIF
 
-    ENDIF
-
- 
- 
     IF ( IC_restart_mode.EQ.3 ) & 
     call input_logical ('IC__AdpEpsSp__from_file',     IC__AdpEpsSp__from_file,        'stop',  ' IC__AdpEpsSp__from_file')
+
+    ENDIF
 
 
 
@@ -328,9 +326,9 @@ ELSE
     
     
        IF ( IC_Type == 0 ) THEN  
-          !DO i =1, nlocal
-                u_local(:,n_var_Epsilon) = eps_IC__AdpEpsSp
-          !END DO
+          DO i =1, nlocal
+                u_local(i,n_var_Epsilon) = eps_IC__AdpEpsSp
+          END DO
        END IF
     
     
@@ -428,7 +426,7 @@ ELSE
     
        IF ( IC_Type == 0 ) THEN  
           DO i =1, nlocal
-                u_local(i,n_var_EpsilonEvol) = eps_max__AdpEpsSp
+                u_local(i,n_var_EpsilonEvol) = eps_IC__AdpEpsSp
           END DO
        END IF
     
