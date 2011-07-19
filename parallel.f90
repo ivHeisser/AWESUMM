@@ -141,6 +141,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
 #define ICSETFILETOREAD_DEBUG  
+#define be_careful
 
 CONTAINS
   !===========================!
@@ -1464,6 +1465,44 @@ CONTAINS
 #endif
 
 
+
+
+
+
+
+#ifdef be_careful
+!!!  
+!!!  
+!!!  After any new call to parallel_domain_decompose,  OR manully updating the par_proc_tree(:); we MUST update the C-database as well.
+!!!  
+!!!  After first call to  parallel_domain_decompose  from  SUBROUTINE init_DB_tree_aux [db_tree.f90],    
+!!!  we    CALL DB_declare_globals.
+!!!  This C declaration function uses  “new” without check; so, we cannot call this function again 
+!!!  for the second call to parallel_domain_decompose or manual update of par_proc_tree as we may do either of them here in the following IF statements.
+!!!  
+!!!
+!!!  This is now the second call to parallel_domain_decompose/manual-change.
+!!!  
+!!!  The previous second call (which is now the third) is from  SUBROUTINE adapt_grid [wavelet_3d_tree.f90]   WITHOUT  FIRSTCALL=.TRUE.
+!!!  
+!!!  The parallel_domain_decompose  without  FIRSTCALL=.TRUE., will perform migration which will update the C database.
+!!!
+!!!  
+!!!  But this second parallel_domain_decompose/manual-change, is called with FIRSTCALL=.TRUE.  
+!!!  As a result, there is no database update after this call and user may encounter with “NodeNotExist” problem.
+!!!  
+!!!  
+!!!  Clean solution is to have another C function to just update par_proc_tree in database 
+!!!                                                  since nothing else is really changed and index_DB is not yet filled.
+!!!  Otherwise, we have to call parallel_migrate.
+!!!  
+!!!  
+!!!  All in all, for now, once you submit your job, keep monitoring  NodeNotExist.log and Zero_i1.log in your job directory. 
+!!!  As soon as, they become non-empty, kill your job and try another IC file.
+!!!  If none of your IC file works, then comment out  “#define be_careful” on Ln#144.
+!!!  
+!!!  
+!!!  
 !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
    ! Assign par_proc_tree and Nwlt_per_Tree based on IC_par_proc_tree and IC_Nwlt_per_Tree
     ! NOTE: j_tree_root DOES NOT need to be the same
@@ -1545,6 +1584,12 @@ CONTAINS
     ! The above loop replaces this line.
 !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
 !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
+#endif
+
+
+
+
+
 
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
