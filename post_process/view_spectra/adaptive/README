@@ -3,12 +3,28 @@ post_process/view_spectra/c_wlt_turbstats.out code for turbulent statistics.
 
 To build the code indicate required DB and CASE and type in this directory,
 
-	( cd ../../.. && gmake DB=db_wrk \
-          CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum_adaptive )
-	( cd ../../.. && gmake DB=db_lines \
-          CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum_adaptive )
 
-Control parameters are in the file "parameters.f90". Choose them reasonably.
+For Serial:
+        cd ../../.. && 
+        gmake  DB=db_tree  CASE=... spectrum_adaptive
+
+        e.g.  gmake  DB=db_tree  CASE=WorkCases/Oleg/HomogeneousTurbulence/case_isoturb_new spectrum_adaptive
+              exe name: ./c_wlt_turbstats_adaptive_db_tree_case_isoturb_new.out
+
+For Parallel:
+        cd ../../.. && 
+        gmake  MP=many DB=db_tree  CASE=... spectrum_adaptive
+
+        e.g.   gmake  MP=many DB=db_tree  CASE=WorkCases/Oleg/HomogeneousTurbulence/case_isoturb_new spectrum_adaptive
+               exe name: ./c_wlt_turbstats_adaptive_parallel_case_isoturb_new.out
+
+
+   
+The executable file will be generated in the CASE directory.
+
+
+
+Control parameters are in the file "parameters.local.f90". Choose them reasonably.
 Some information is available in "readme.pdf" and "parameters.f90" itself.
 
 

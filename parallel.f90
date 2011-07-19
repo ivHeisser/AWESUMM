@@ -49,6 +49,7 @@ MODULE parallel
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
+       parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
@@ -692,6 +693,19 @@ CONTAINS
     CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast_int_array
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int_1D_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int_1D_array
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -3049,6 +3063,13 @@ CONTAINS
     INTEGER, INTENT(IN)    :: LENGTH
     INTEGER                :: ierror
   END SUBROUTINE parallel_broadcast_int_array
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int_1D_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+  END SUBROUTINE parallel_broadcast_int_1D_array
   !--------------------------------------------------------
   SUBROUTINE parallel_gather( REALARRAYIN, REALARRAYOUT, LENGTH )
     USE precision

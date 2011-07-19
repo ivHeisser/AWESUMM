@@ -267,7 +267,7 @@ CONTAINS
        RETURN
     END IF
     
-    N = MINVAL( nxyz(1:dim) ) / 2               ! maximum K-vector's value                         !?????????????????????????????????????????????????????
+    N = MINVAL( nxyz(1:dim) ) / 2               ! maximum K-vector's value    
     
     DO j=1,dim                                  ! FT for the first three variables
        ie(j) = j
@@ -334,7 +334,9 @@ CONTAINS
        
        IF ((.NOT.FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN  ! ------- compute Fourier transform ------
           
-          !!!!!!  set_ku & set_k   are only called from  par_rank.EQ.0  in order to   have unique   k(1:dim, 1:k_size)   on all processes
+          !!!!!!  set_ku & set_k   need to be called only from  par_rank.EQ.0. 
+          !!!!!!  because in orer to have unique   k(1:dim, 1:k_size)   on all processes, we need  broadcast.
+          !!!!!!  But this seems not working correctly in serial! Not sure why! So, I commented the IF out and let all ranks call set_ku/set_k.
 !!          IF (par_rank.EQ.0) THEN
              IF ( j.LE.UNIQUE_LIMIT ) THEN
                 CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
@@ -413,7 +415,7 @@ CONTAINS
        END IF
     END DO
 #ifdef AdaptiveSpectrum_DEBUG
-    WRITE (*,'(A, I6, A, F12.5)')  'print_spectra_a  par_rank=', par_rank,  '  ii=', ii
+    WRITE (*,'(A, I6, A, I12.5)')  'print_spectra_a  par_rank=', par_rank,  '  ii=', ii
 #endif     
 
     IF ((.NOT. FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN
@@ -446,11 +448,8 @@ CONTAINS
     enrg_total = the_tke + tmp1                 ! energy through the whole area
     diss_total = the_tdiss + tmp2               ! dissipation ...
 
-    CALL parallel_global_sum( REAL=enrg_total )
-    CALL parallel_global_sum( REAL=diss_total )
-
-    CALL parallel_global_sum( REAL=the_tke )
-    CALL parallel_global_sum( REAL=the_tdiss )
+    ! Should not perform parallel_global_sum of  enrg_total,diss_total,the_tke,the_tdiss.
+    ! They are all global since  diss(:) and enrg(:)  are global. 
 
 
 
@@ -463,14 +462,10 @@ CONTAINS
     DO r=1,N
        DO j=1,anob
           IF ((r.GT.klim(j,1)).AND.(r.LE.klim(j,2))) THEN
-             !!!!!!!!!!!!!  NOTE :::   We can not Do  parallel_global_sum()  of   enrg(j)*appb & diss(j)*appb
-             !!!!!                     Immediately After  CALL total_k (...)
-             !!!!!                     Because after that CALL  enrg_total & diss_total  are calculated based on local  enrg(j) & diss(j)
-             !!!!!                     That is why   parallel_global_sum()   is done here
              tmp5 = enrg(j)*appb
              tmp6 = diss(j)*appb
-             !CALL parallel_global_sum( REAL=tmp5 )
-             !CALL parallel_global_sum( REAL=tmp6 )
+             ! There should not be any parallel_global_sum  on  diss(j)  and  enrg(j)
+             ! They are both global since  ft_compute()  returns global res(:,:) 
                 
              IF (par_rank.EQ.0) &
              WRITE (spectrafile,*) r,' ',tmp5,' ',tmp6
@@ -748,14 +743,15 @@ CONTAINS
           tmp_Re = real(summ(ie_cur))
           tmp_Im = aimag(summ(ie_cur))
 
-          CALL parallel_global_sum( REAL=tmp_Re )
+          ! res(:,:) is the Fourier Transform of  u  not  \psi^{j}_{k}  ;so, we need parallel_global_sum here. 
+          CALL parallel_global_sum( REAL=tmp_Re )  
           CALL parallel_global_sum( REAL=tmp_Im )
 
 
           res (ie_cur,k_cur) = CMPLX(tmp_Re,tmp_Im,kind(tmp_Re))
           
 #ifdef AdaptiveSpectrum_DEBUG
-    WRITE (*,'(A, I6, A, I12)')  ' par_rank=', par_rank, '  nn=', nn
+!    WRITE (*,'(A, I6, A, I12)')  ' par_rank=', par_rank, '  nn=', nn
 #endif     
        END DO
     END DO
@@ -1024,6 +1020,12 @@ CONTAINS
     x_local = 0.0_pr
 
     ALLOCATE( wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), STAT=ios )
+    
+#ifdef AdaptiveSpectrum_DEBUG
+    PRINT *, ' n_updt =', n_updt
+    PRINT *, ' nxyz   =', nxyz
+#endif     
+        
     CALL test_alloc (ios, 'wgh_updt in set_table_aux')
     ALLOCATE( wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), STAT=ios )
     CALL test_alloc (ios, 'wgh_prdct in set_table_aux')
@@ -1095,36 +1097,41 @@ CONTAINS
 
     wlt_fmly = 1        ! 1 - HIGH_ORDER
     trnsf_type = 0
-    
+       
     DO JJ=1,j_lev                           ! compute phi of the level JJ
-       x_local = 0.0_pr
+       x_local = 0.0_pr;
        x_local( N-2**(j_lev-JJ) ) = 1.0_pr
        
-       DO j=1,j_lev-1
-          D = 2**(j_lev-j-1)
-          DO ix = 1,M*2**(j-1)
-             ix_odd = (2*ix-1)*D
-             DO ixpm = -2*MAXVAL(n_prdct), 2*MAXVAL(n_prdct)
-                ix_even = 2*ix*D + 2*D*ixpm
-                ix_even = MOD( ix_even-1+N*MAXVAL(n_prdct), N ) + 1
-                x_local(ix_odd) = x_local(ix_odd) + x_local(ix_even) * wgh_updt(ixpm,0,1,1,1,1)
-             END DO
+       IF (i_coef == 1) THEN ! direct transform
+          DO j = 1, j_lev-1
+             call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &                                                   !! wlt_xxx.f90 is 1D transform; so, no need to be parallelized. 
+                  lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
+                  lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
           END DO
-       END DO
-       
+       ELSE                  ! inverse transform
+          DO j = JJ, j_out-1
+             call c_wlt_trns_aux_xxx( N, 1 , j, j_out, &
+                  nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
+                  lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
+          END DO
+       END IF
+
        ix = 2**(j_lev-JJ)
        PHI( JJ,1:ix ) = x_local( N-ix+1:N )
        PHI( JJ,ix+1:N ) = x_local( 1:N-ix )
     END DO
-    
-    
+
     DO JJ=2,j_lev                           ! compute psi of the level JJ
        x_local = 0.0_pr;
        x_local( N-2**(j_lev-JJ) ) = 1.0_pr
        
        IF (i_coef == 1) THEN ! direct transform
           DO j = 1, j_lev-1
-             call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &                                                   !!????!! wlt_xxx.f90 is 1D transform; so, perhaps no need to be parallelized. 
+             call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &                                                    
                   lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
                   n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
@@ -1158,8 +1165,8 @@ CONTAINS
     IF (VERB_1.EQ.1) THEN
        OPEN (99,FILE='phi.dat', STATUS='UNKNOWN')
        OPEN (88,FILE='psi.dat', STATUS='UNKNOWN')
-       WRITE (99,'("#",A7,1(1X,A18))') 'i','phi(lev=...)'
-       WRITE (88,'("#",A7,1(1X,A18))') 'i','psi(lev=...)'
+       WRITE (99,'("%#",A7,1(1X,A18))') 'i','phi(lev=...)'
+       WRITE (88,'("%#",A7,1(1X,A18))') 'i','psi(lev=...)'
        WRITE (99,'(I8,100(1X,E18.8))') 0, Real(PHI( 1:j_lev,N ))
        WRITE (88,'(I8,100(1X,E18.8))') 0, 0.0, Real(PSI( 2:j_lev,N ))
        DO ix=1,N
