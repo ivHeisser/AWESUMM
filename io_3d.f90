@@ -1058,7 +1058,6 @@ CONTAINS
        END IF
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
 !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
           IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
              IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
           END IF
@@ -1066,6 +1065,7 @@ CONTAINS
              ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
              CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
           END IF
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
           CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
        END IF
 !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
