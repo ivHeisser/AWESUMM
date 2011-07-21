@@ -26,6 +26,7 @@ MODULE io_3D_vars
   LOGICAL   :: IC_SINGLE_LOOP         ! If .TRUE., adapts grid on initial conditions once, 
                                       ! the parameter is used if native file is used for initial conditions, but 
                                       ! but either epsilon is differnet or J_IC .NE. j_lev_init 
+  LOGICAL   :: do_Sequential_run      ! If .TRUE., performs sequential run with  IC_restart_station  from  sequentialrun.log 
   
   INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
   
@@ -38,8 +39,9 @@ MODULE io_3D_vars
   INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
   
   !                                                 ! file units and names:
-  INTEGER, PARAMETER :: UNIT_USER_STATS = 11        ! ..._user_stats
-  INTEGER, PARAMETER :: UNIT_LOG  = 12              ! ..._log
+  INTEGER, PARAMETER :: UNIT_USER_STATS      = 11   ! ..._user_stats
+  INTEGER, PARAMETER :: UNIT_LOG             = 12   ! ..._log
+  INTEGER, PARAMETER :: UNIT_SEQUENTIAL_RUN  = 17   ! sequentialrun.log
   CHARACTER (LEN=FLEN) :: file_name_user_stats
   CHARACTER (LEN=FLEN) :: file_name_log
 

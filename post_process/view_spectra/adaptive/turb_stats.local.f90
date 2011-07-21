@@ -88,10 +88,10 @@ CONTAINS
     REAL (pr) :: scal_int_len
 
     REAL (pr) :: area
-    INTEGER :: i, j, k, ii, wlt_type, face_type, j_df, kk, iwlt, xyz(1:dim), i_pe(0:dim)
-    INTEGER :: outputfileUNIT, count, ie_arr(1:dim), k_size
-    INTEGER, ALLOCATABLE :: kav(:,:)
-    COMPLEX, ALLOCATABLE :: res(:,:)
+    INTEGER   :: i, j, k, ii, wlt_type, face_type, j_df, kk, iwlt, xyz(1:dim), i_pe(0:dim)
+    INTEGER   :: outputfileUNIT, count, ie_arr(1:dim), k_size
+    INTEGER,   ALLOCATABLE :: kav(:,:)
+    COMPLEX,   ALLOCATABLE :: res(:,:)
     REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:)
 
     !
@@ -111,25 +111,25 @@ CONTAINS
 
 
        write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( ''% Time eps_sim, eps_post, scl.u, scl.v, scl.w, nwlt, '')' )       
+            FMT='( ''% Time   eps_sim   eps_post   scl.u   scl.v   scl.w   nwlt   '')' )       
        write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( ''percent.compression uprime tke tke.from.Fourier.Components '')' )
+            FMT='( ''percent.compression   uprime   tke   tke.from.Fourier.Components   '')' )
        write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( '' uprime skew.u kurt.u duprime skew.du kurt.du dduprime skew.dd  kurt.ddu  '')' )
+            FMT='( ''uprime skew.u   kurt.u duprime   skew.du   kurt.du   dduprime   skew.dd    kurt.ddu   '')' )
        write(UNIT=outputfileUNIT,ADVANCE='YES', &
-            FMT= '( ''  vis ediss  eta  lambda  ldiss int.length duprime/dduprime kts lett  ret rei  '' ) ' )
+            FMT= '( ''vis   ediss   eta   lambda   ldiss   int.length   duprime/dduprime   kts   lett   ret   rei  '' ) ' )
 
        write(UNIT=outputfileUNIT,ADVANCE='NO', &
             FMT='(  6(e15.7 , '' ''), i11 , '' '' , 1(e15.7 , '' '') )' ) &
-            t, eps_sim, eps_post, scl(1), scl(2), scl(3), nwlt,&
-            100.0_pr*(1.0_pr- (REAL(nwlt,pr)/REAL(PRODUCT(nxyz(1:dim)),pr)))
+            t, eps_sim, eps_post, scl(1), scl(2), scl(3), nwlt_global,&
+            100.0_pr*(1.0_pr- (REAL(nwlt_global,pr)/REAL(PRODUCT(nxyz(1:dim)),pr)))
        ! For some reason the compression does not always calculate correctly.
        ! some times it says 0.00 compression when it is not??
     END IF
     
-    sspvc = SUM( SUM( u(:,1:dim)**2, DIM=2 ) * dA ) / sumdA
-    scpvc = SUM( SUM( u(:,1:dim)**3, DIM=2 ) * dA ) / sumdA 
-    sfpvc = SUM( SUM( u(:,1:dim)**4, DIM=2 ) * dA ) / sumdA
+    sspvc = SUM( SUM( u(:,1:dim)**2, DIM=2 ) * dA(:) ) / sumdA_global
+    scpvc = SUM( SUM( u(:,1:dim)**3, DIM=2 ) * dA(:) ) / sumdA_global 
+    sfpvc = SUM( SUM( u(:,1:dim)**4, DIM=2 ) * dA(:) ) / sumdA_global
 
     CALL parallel_global_sum( REAL=sspvc )
     CALL parallel_global_sum( REAL=scpvc )
@@ -167,19 +167,19 @@ CONTAINS
     scddpvc = 0.0_pr
     sfddpvc = 0.0_pr
     DO i = 1, dim
-       ssdpvc = ssdpvc + SUM( du(i,:,i)**2 * dA ) / sumdA
-       scdpvc = scdpvc + SUM( du(i,:,i)**3 * dA ) / sumdA
-       sfdpvc = sfdpvc + SUM( du(i,:,i)**4 * dA ) / sumdA
+       ssdpvc = ssdpvc + SUM( du(i,:,i)**2 * dA(:) ) / sumdA_global
+       scdpvc = scdpvc + SUM( du(i,:,i)**3 * dA(:) ) / sumdA_global
+       sfdpvc = sfdpvc + SUM( du(i,:,i)**4 * dA(:) ) / sumdA_global
        
-       ssddpvc = ssddpvc + SUM( d2u(i,:,i)**2 * dA ) / sumdA
-       scddpvc = scddpvc + SUM( d2u(i,:,i)**3 * dA ) / sumdA
-       sfddpvc = sfddpvc + SUM( d2u(i,:,i)**4 * dA ) / sumdA
+       ssddpvc = ssddpvc + SUM( d2u(i,:,i)**2 * dA(:) ) / sumdA_global
+       scddpvc = scddpvc + SUM( d2u(i,:,i)**3 * dA(:) ) / sumdA_global
+       sfddpvc = sfddpvc + SUM( d2u(i,:,i)**4 * dA(:) ) / sumdA_global
     END DO
     
     ediss = 0.0_pr
     DO i = 1, dim
        DO j = 1, dim
-          ediss = ediss + SUM( du(i,:,j)*du(i,:,j) * dA ) / sumdA
+          ediss = ediss + SUM( du(i,:,j)*du(i,:,j) * dA(:) ) / sumdA_global
        END DO
     END DO
 
@@ -197,7 +197,7 @@ CONTAINS
     ! -----------------------------------------------------------------------------------------------------------
 
 
-    duprime = sqrt(ssdpvc/3.0_pr)
+    duprime  = sqrt(ssdpvc/3.0_pr)
     dduprime = sqrt(ssddpvc/3.0_pr)
     
     skew_du = scdpvc/(3.0_pr)/duprime**3
@@ -213,7 +213,7 @@ CONTAINS
     !     calucalte 1D spectrum of velocity   (To calculate   Integral Length Scale)
     !------------------------------------------------------------------------------------
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+                          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
     CALL compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
     !------------------------------------------------------------------------------------
     
@@ -297,24 +297,18 @@ CONTAINS
             write(*,'(''****************************************************************************************'')')
        end if
        
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  uprime
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke2
-
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='(9(e15.7 , '' '')  )' )  &
-            uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
-       WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( 2(e15.7 , '' '')  )' )  &
-            vis,ediss
-       write(UNIT=outputfileUNIT,ADVANCE='YES', &
-            FMT='( 9(e15.7 , '' '')  )' )  &
-            eta, lambda, ldiss,int_length,duprime/dduprime,kts,lett,ret,rei
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO',  FMT='( e15.7   , '' ''  )' )  uprime
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO',  FMT='( e15.7   , '' ''  )' )  tke
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO',  FMT='( e15.7   , '' ''  )' )  tke2
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO',  FMT='(9(e15.7 , '' '')  )' )  uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
+       WRITE(UNIT=outputfileUNIT,ADVANCE='NO',  FMT='(2(e15.7 , '' '')  )' )  vis,ediss
+       WRITE(UNIT=outputfileUNIT,ADVANCE='YES', FMT='(9(e15.7 , '' '')  )' )  eta, lambda, ldiss,int_length,duprime/dduprime,kts,lett,ret,rei
 
        CLOSE(UNIT=outputfileUNIT)
     END IF
 
 
+    PRINT *, 'par_rank=', par_rank, '   sumdA=', sumdA, 'sumdA_global=', sumdA_global
 
   end subroutine trb_stats
 

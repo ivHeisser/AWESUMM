@@ -510,7 +510,7 @@ CONTAINS
     ! set integer and real types for RES_WRITE
     CALL set_default_types( it_2, rt_2 )
 
-    version_string = 'VERSION=3 @'                                                                                !AR 3/30/2011! added by AR   
+    version_string = 'VERSION=4 @'                                                                                !AR 3/30/2011! added by AR   
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                                         !AR 3/30/2011! added by AR   
@@ -958,6 +958,9 @@ CONTAINS
          isfirst                                         ! true if reading the very first .res file
     INTEGER :: alloc_stat                                ! allocation status
     INTEGER, POINTER :: mxyz_tmp(:), prd_tmp(:)
+!#ifdef INTEGER8_DEBUG_AR
+    INTEGER :: counter_tmp                               ! loop counter for 'read indx_DB'
+!#endif
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
@@ -1039,7 +1042,9 @@ CONTAINS
           IC_par_size = 1
        END IF
        
-    ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @' .OR. version_string(1:version_len_4) .EQ. 'VERSION=3 @') THEN
+    ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @' .OR. & 
+             version_string(1:version_len_4) .EQ. 'VERSION=3 @' .OR. &
+             version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
        ! file has been written after the addition of NtoM transform to the main code
        ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
        CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
@@ -1053,7 +1058,6 @@ CONTAINS
        END IF
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
 !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-       IF (version_string(1:version_len_4) .EQ. 'VERSION=3 @') THEN
           IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
              IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
           END IF
@@ -1061,6 +1065,7 @@ CONTAINS
              ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
              CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
           END IF
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
           CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
        END IF
 !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
@@ -1420,6 +1425,9 @@ CONTAINS
     ! allocate counter of old lengths (once for all the reads)
     IF (.NOT.ASSOCIATED(OLEN)) ALLOCATE( OLEN(1:j_lev,0:2**dim-1,0:3**dim - 1,1:j_lev) )
 
+!#ifdef INTEGER8_DEBUG_AR
+    counter_tmp = 0
+!#endif
     ! read indx_DB and store old real_length in OLEN
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -1434,6 +1442,9 @@ CONTAINS
                 ! allocate indx_DB (or increase the size for multiple .res files)
                 CALL allocate_indx_DB ( indx_DB_ptr, OLDLEN=len_old, NEWLEN=len_old+len_tmp ) !, IWLTADD=nwlt-nwlt_tmp )
                 
+!#ifdef INTEGER8_DEBUG_AR
+                counter_tmp = counter_tmp + 1
+!#endif
                 IF( len_tmp  > 0) THEN
                    num_4 = len_tmp
                    CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%i,    num_4 )
@@ -1443,7 +1454,7 @@ CONTAINS
                       CALL RES_READ( 'i4', ixyz_INTEGER4(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
                       indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER4(1:len_tmp)             !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER4) ) DEALLOCATE(ixyz_INTEGER4)                             !added by SR on 04/06/2011
-                   ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=3 @')   THEN                     !added by SR on 04/06/2011
+                   ELSE IF ( (version_string(1:version_len_4) .EQ. 'VERSION=3 @') .OR. (version_string(1:version_len_4) .EQ. 'VERSION=4 @') )   THEN                     !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
                       ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
                       CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
@@ -1469,6 +1480,9 @@ CONTAINS
        END DO
     END DO
     
+!#ifdef INTEGER8_DEBUG_AR
+    WRITE (*,'(A, I6, A, I12)')  '  par_rank=', par_rank, '     read indx_DB counter=', counter_tmp
+!#endif
 
     !read the scl array for this time step
     IF( .NOT. ASSOCIATED(scl_rst_file)   ) THEN
@@ -1837,7 +1851,8 @@ CONTAINS
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
-    INTEGER :: alloc_stat
+    INTEGER :: alloc_stat, io_status, tmp_int
+    CHARACTER (LEN=4) :: tmp_str                             
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -1937,6 +1952,32 @@ CONTAINS
        
        call input_integer ('IC_restart_station',IC_restart_station,'stop', &
             ' IC_restart_station, after restart the next station number to use')
+            
+       !
+       !do_Sequential_run
+       !
+       do_Sequential_run = .FALSE.
+       call input_logical ('do_Sequential_run', do_Sequential_run, 'default', ' do_Sequential_run')
+       IF (do_Sequential_run) THEN
+          OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 ) THEN
+             READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
+             IF (tmp_int .LE. IC_restart_station) CALL error ('IC_restart_station in  sequentialrun.log   <=   IC_restart_station in .inp file')
+             IC_restart_station = tmp_int
+             IC_restart_mode    = 1
+             IC_restart         = .TRUE.
+             IC_from_file       = .FALSE.
+             IC_adapt_grid      = .FALSE.             
+             tmp_int = tmp_int-1
+             tmp_str =    char(ichar('0') + mod(tmp_int/1000,10)) &
+                       // char(ichar('0') + mod(tmp_int/100,10))  &
+                       // char(ichar('0') + mod(tmp_int/10,10))   &
+                       // char(ichar('0') + mod(tmp_int,10)) 
+             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel
+          END IF
+          CLOSE (UNIT_SEQUENTIAL_RUN)
+       END IF
+            
     END IF
 
     ! datafile_formatted is obsolete

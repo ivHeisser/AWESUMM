@@ -21,38 +21,40 @@ PROGRAM wavelet_interpolation
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl
-  REAL (pr), SAVE ::  eps_post, eps_sim
-  INTEGER   :: i, llc
-  CHARACTER (LEN=10)    :: epsname  
-  CHARACTER (LEN=256)  :: outputfile
-  INTEGER   :: begin_station_num, end_station_num, step_station_num, station_num, NUMBER_OF_BINS_READ
-  REAL(pr)       :: the_tke,the_tdiss
-  REAL(pr)       :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
-  REAL(pr)       :: e1d_total              ! ... for "1D spectrum" (by print_spectra_a)
-  INTEGER        :: e1d_num                ! ...
-  REAL(pr)       :: viscosity
-  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
-  LOGICAL        :: print__trb_stats
-  LOGICAL        :: DO_APPEND
-  INTEGER        :: verb_read
+  REAL (pr), SAVE                   :: eps_post, eps_sim
 
+  CHARACTER (LEN=10)           :: epsname  
+  CHARACTER (LEN=256)          :: outputfile
+  CHARACTER (LEN=FILE_NUM_LEN) :: file_num_str
+
+  INTEGER  :: i, llc
+  INTEGER  :: begin_station_num, end_station_num, step_station_num, station_num, NUMBER_OF_BINS_READ
+  REAL(pr) :: the_tke,the_tdiss
+  REAL(pr) :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
+  REAL(pr) :: e1d_total              ! ... for "1D spectrum" (by print_spectra_a)
+  INTEGER  :: e1d_num                ! ...
+  REAL(pr) :: viscosity
+  LOGICAL  :: print__trb_stats
+  LOGICAL  :: DO_APPEND
+  INTEGER  :: verb_read
   
   ! inverse wavelet transform things
-  LOGICAL :: new_grid
-  INTEGER :: j_lev_old, j_filt
-  INTEGER :: trnsf_type
-  INTEGER :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-  INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
-  INTEGER :: i_h_inp, i_l_inp
+  LOGICAL  :: new_grid
+  INTEGER  :: j_lev_old, j_filt
+  INTEGER  :: trnsf_type
+  INTEGER  :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER  :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+  INTEGER  :: i_h_inp, i_l_inp
 
   ! Temporary variables for Parallel Mathematical Operations (e.g. SUM, MIN, MAX)
-  REAL (pr)   :: tmp1, tmp2, tmp3
+  REAL(pr) :: tmp1, tmp2, tmp3
 
 
 
 
   ! initialize parallel module
   CALL parallel_init
+  
   
 
     ! READ ARGUMENTS from stdin
@@ -61,17 +63,16 @@ PROGRAM wavelet_interpolation
 
      CALL start_reader(TRIM(file_name))      ! initialize general file reader
 
-     CALL input_string ('file_name',file_gen,'stop', '  base file name')
+     CALL input_string  ('file_name',         file_gen,          'stop',  '  base file name')
 
-     CALL input_integer ('begin_station_num', begin_station_num, 'stop','  begin_station_num')
-     CALL input_integer ('end_station_num',   end_station_num,   'stop','  end_station_num')
-     CALL input_integer ('step_station_num',  step_station_num,  'stop','  step_station_num')
+     CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
+     CALL input_integer ('end_station_num',   end_station_num,   'stop',  '  end_station_num')
+     CALL input_integer ('step_station_num',  step_station_num,  'stop',  '  step_station_num')
 
+     CALL input_real    ('eps_post',          eps_post,          'stop',  '  post-processing threshold value')
+     CALL input_real    ('eps_sim',           eps_sim,           'stop',  '  simulation threshold value')
 
-     CALL input_real ('eps_post', eps_post, 'stop',   '  post-processing threshold value')
-     CALL input_real ('eps_sim',  eps_sim,  'stop',   '  simulation threshold value')
-
-     CALL input_real ('viscosity',viscosity,'stop',   '  viscosity')  
+     CALL input_real    ('viscosity',         viscosity,         'stop',  '  viscosity')  
 
      MIN_POINTS_PER_BIN = 100
      CALL input_integer ('MIN_POINTS_PER_BIN',MIN_POINTS_PER_BIN,'default', '  minimum # of points in wavenumber space per shell')
@@ -93,6 +94,74 @@ PROGRAM wavelet_interpolation
   
   
   
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+     j_mn = 2
+     j_mx = 6
+     j_lev = 5
+     prd(:)= 1
+     mxyz(:) = 8
+
+#ifdef MULTIPROC
+     domain_meth = 1
+     domain_split = 1
+     domain_div = 0
+     domain_debug = .FALSE.
+     domain_imbalance_tol = (/ 0.1_pr, 0.5_pr, 0.75_pr /)
+     domain_zoltan_verb = 0
+#endif
+     
+     dim = 3
+
+
+
+     !-----------------------------------------------------------
+     ! CALL read_input(...)
+    
+     IC_adapt_grid  = .FALSE. 
+
+     maxval_n_updt  = maxval(n_updt)
+     maxval_n_prdct = maxval(n_prdct)
+     n_diff         = maxval(n_prdct)
+!     DO i=1,dim
+!        xyzlimits(1,i) = xx(0,i)
+!        xyzlimits(2,i) = xx(nxyz(i),i)
+!        xyzzone(1,i) =-1.0E+15_pr ! to ensure tha tall points are in the zone
+!        xyzzone(2,i) = 1.0E+15_pr ! to ensure tha tall points are in the zone
+!     END DO
+
+     Scale_Meth    = 3
+     Weights_Meth  = 1
+     j_tree_root   = j_mn                ! db_tree related variable (normally set in read_input)
+     j_mn_init     = j_mn                ! to make sure j_mn will not change in init_DB
+     j_mn_evol     = j_mn
+     j_lev_init    = j_lev
+     j_IC          = j_mx
+     j_filt        = j_mx + 20         
+
+     BNDzone       = .FALSE.
+     !-----------------------------------------------------------
+     !CALL read_input_finalize()
+     i_h_inp = 123456
+     i_l_inp = 111111
+
+  
+  CALL pre_init_DB
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+
+
+
   
   
   !
@@ -117,7 +186,7 @@ PROGRAM wavelet_interpolation
 
 #ifdef MULTIPROC
      verb_read = 0
-     DO_APPEND = .FALSE.
+     DO_APPEND = .TRUE.
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &
@@ -163,11 +232,11 @@ PROGRAM wavelet_interpolation
      !-----------------------------------------------------------
      ! CALL read_input(...)
     
-    IC_adapt_grid = .FALSE. 
+     IC_adapt_grid  = .FALSE. 
 
-     maxval_n_updt = maxval(n_updt)
+     maxval_n_updt  = maxval(n_updt)
      maxval_n_prdct = maxval(n_prdct)
-     n_diff = maxval(n_prdct)
+     n_diff         = maxval(n_prdct)
      DO i=1,dim
         xyzlimits(1,i) = xx(0,i)
         xyzlimits(2,i) = xx(nxyz(i),i)
@@ -175,16 +244,16 @@ PROGRAM wavelet_interpolation
         xyzzone(2,i) = 1.0E+15_pr ! to ensure tha tall points are in the zone
      END DO
 
-     Scale_Meth = 3
-     Weights_Meth = 1
-     j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
-     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
-     j_mn_evol = j_mn
-     j_lev_init = j_lev
-     j_IC = j_mx
-     j_filt = j_mx + 20         
+     Scale_Meth    = 3
+     Weights_Meth  = 1
+     j_tree_root   = j_mn                ! db_tree related variable (normally set in read_input)
+     j_mn_init     = j_mn                ! to make sure j_mn will not change in init_DB
+     j_mn_evol     = j_mn
+     j_lev_init    = j_lev
+     j_IC          = j_mx
+     j_filt        = j_mx + 20         
 
-     BNDzone = .FALSE.
+     BNDzone       = .FALSE.
      !-----------------------------------------------------------
      !CALL read_input_finalize()
      i_h_inp = 123456
@@ -283,7 +352,7 @@ PROGRAM wavelet_interpolation
      !write log file
      IF (par_rank.EQ.0) THEN
         OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats', STATUS='UNKNOWN',POSITION='APPEND')
-        WRITE(1,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
+        WRITE(1,'("% time   tke   total_diss   u_scaled_eps   v_scaled_eps   w_scaled_eps")')
         WRITE(1,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
         CLOSE(1)
 #ifdef AdaptiveSpectrum_DEBUG
@@ -296,9 +365,8 @@ PROGRAM wavelet_interpolation
      !--  inverse the database
      !-------------------------------------------------------------------------------------------------     
 
-     CALL pre_init_DB
-     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+     !CALL pre_init_DB
+     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
      
      CALL set_weights()
 
@@ -306,7 +374,7 @@ PROGRAM wavelet_interpolation
      ! as soon as it is updated, inverse transform to be removed for all the databases
      IF (TYPE_DB.EQ.DB_TYPE_LINES) &
           CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+                                nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
      !-------------------------------------------------------------------------------------------------
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------

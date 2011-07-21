@@ -49,6 +49,7 @@ MODULE parallel
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
+       parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
@@ -139,6 +140,8 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_wgh
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
+#define ICSETFILETOREAD_DEBUG  
+#define be_careful
 
 CONTAINS
   !===========================!
@@ -692,6 +695,19 @@ CONTAINS
     CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast_int_array
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int_1D_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int_1D_array
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -1449,11 +1465,52 @@ CONTAINS
 #endif
 
 
+
+
+
+
+
+#ifdef be_careful
+!!!  
+!!!  
+!!!  After any new call to parallel_domain_decompose,  OR manully updating the par_proc_tree(:); we MUST update the C-database as well.
+!!!  
+!!!  After first call to  parallel_domain_decompose  from  SUBROUTINE init_DB_tree_aux [db_tree.f90],    
+!!!  we    CALL DB_declare_globals.
+!!!  This C declaration function uses  “new” without check; so, we cannot call this function again 
+!!!  for the second call to parallel_domain_decompose or manual update of par_proc_tree as we may do either of them here in the following IF statements.
+!!!  
+!!!
+!!!  This is now the second call to parallel_domain_decompose/manual-change.
+!!!  
+!!!  The previous second call (which is now the third) is from  SUBROUTINE adapt_grid [wavelet_3d_tree.f90]   WITHOUT  FIRSTCALL=.TRUE.
+!!!  
+!!!  The parallel_domain_decompose  without  FIRSTCALL=.TRUE., will perform migration which will update the C database.
+!!!
+!!!  
+!!!  But this second parallel_domain_decompose/manual-change, is called with FIRSTCALL=.TRUE.  
+!!!  As a result, there is no database update after this call and user may encounter with “NodeNotExist” problem.
+!!!  
+!!!  
+!!!  Clean solution is to have another C function to just update par_proc_tree in database 
+!!!                                                  since nothing else is really changed and index_DB is not yet filled.
+!!!  Otherwise, we have to call parallel_migrate.
+!!!  
+!!!  
+!!!  All in all, for now, once you submit your job, keep monitoring  NodeNotExist.log and Zero_i1.log in your job directory. 
+!!!  As soon as, they become non-empty, kill your job and try another IC file.
+!!!  If none of your IC file works, then comment out  “#define be_careful” on Ln#144.
+!!!  
+!!!  
+!!!  
 !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
    ! Assign par_proc_tree and Nwlt_per_Tree based on IC_par_proc_tree and IC_Nwlt_per_Tree
     ! NOTE: j_tree_root DOES NOT need to be the same
     ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
     IF (j_tree_root >= IC_j_tree_root) THEN
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 1'
+#endif
        DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
           ! current processor's tree coordinates
@@ -1465,6 +1522,9 @@ CONTAINS
 !!$          PRINT *, ' '
        END DO
     ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 2'
+#endif
        Nwlt_per_tree=0
        DO IC_i=1,IC_number_of_trees
           ! coordinates in .res file tree
@@ -1480,7 +1540,15 @@ CONTAINS
     END IF
     ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
     ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-    IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root >= IC_j_tree_root)  THEN 
+    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 3'
+#endif
+       par_proc_tree(:) = IC_par_proc_tree(:)
+    ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 4'
+#endif
        DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
           ! current processor's tree coordinates
@@ -1493,6 +1561,9 @@ CONTAINS
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
        END DO
     ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+#ifdef ICSETFILETOREAD_DEBUG  
+       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 5'
+#endif
        !--------------- reset tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
@@ -1513,6 +1584,12 @@ CONTAINS
     ! The above loop replaces this line.
 !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
 !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
+#endif
+
+
+
+
+
 
     
     IF (j_tree_root.GT.IC_j_tree_root) THEN
@@ -2074,7 +2151,7 @@ CONTAINS
           END IF
        END IF
     END IF
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
 
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )
@@ -3049,6 +3126,13 @@ CONTAINS
     INTEGER, INTENT(IN)    :: LENGTH
     INTEGER                :: ierror
   END SUBROUTINE parallel_broadcast_int_array
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int_1D_array ( INTEGER_ARRAY_INOUT, LENGTH )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+  END SUBROUTINE parallel_broadcast_int_1D_array
   !--------------------------------------------------------
   SUBROUTINE parallel_gather( REALARRAYIN, REALARRAYOUT, LENGTH )
     USE precision

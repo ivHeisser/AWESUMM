@@ -1219,6 +1219,17 @@ PROGRAM wavelet_transform
         !IF (wlog) WRITE (6,*) "Saving data ..."
         twrite = twrite + dtwrite
         iwrite = iwrite + 1
+
+  
+        !
+        !do_Sequential_run
+        !
+        IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
+           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite
+           CLOSE (UNIT_SEQUENTIAL_RUN)
+        END IF
+
      END IF
 
      
@@ -1371,6 +1382,7 @@ PROGRAM wavelet_transform
   
   
   CALL user_stats(u, j_mn, -1) ! final user defined staistics output
+  
   
   
   ! clean alocated in main:
