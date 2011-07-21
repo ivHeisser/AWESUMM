@@ -1851,7 +1851,8 @@ CONTAINS
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
-    INTEGER :: alloc_stat
+    INTEGER :: alloc_stat, io_status, tmp_int
+    CHARACTER (LEN=4) :: tmp_str                             
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -1951,6 +1952,32 @@ CONTAINS
        
        call input_integer ('IC_restart_station',IC_restart_station,'stop', &
             ' IC_restart_station, after restart the next station number to use')
+            
+       !
+       !do_Sequential_run
+       !
+       do_Sequential_run = .FALSE.
+       call input_logical ('do_Sequential_run', do_Sequential_run, 'default', ' do_Sequential_run')
+       IF (do_Sequential_run) THEN
+          OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 ) THEN
+             READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
+             IF (tmp_int .LE. IC_restart_station) CALL error ('IC_restart_station in  sequentialrun.log   <=   IC_restart_station in .inp file')
+             IC_restart_station = tmp_int
+             IC_restart_mode    = 1
+             IC_restart         = .TRUE.
+             IC_from_file       = .FALSE.
+             IC_adapt_grid      = .FALSE.             
+             tmp_int = tmp_int-1
+             tmp_str =    char(ichar('0') + mod(tmp_int/1000,10)) &
+                       // char(ichar('0') + mod(tmp_int/100,10))  &
+                       // char(ichar('0') + mod(tmp_int/10,10))   &
+                       // char(ichar('0') + mod(tmp_int,10)) 
+             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel
+          END IF
+          CLOSE (UNIT_SEQUENTIAL_RUN)
+       END IF
+            
     END IF
 
     ! datafile_formatted is obsolete
