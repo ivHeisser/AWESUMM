@@ -1481,7 +1481,7 @@ CONTAINS
     END DO
     
 !#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, I6, A, I12)')  '  par_rank=', par_rank, '     read indx_DB counter=', counter_tmp
+    IF (par_rank .EQ. 0) WRITE (*,'(A, I6, A, I12)')  '  par_rank=', par_rank, '     read indx_DB counter=', counter_tmp
 !#endif
 
     !read the scl array for this time step
