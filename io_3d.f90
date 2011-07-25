@@ -717,8 +717,12 @@ CONTAINS
   ! ZERO_UPDATE (default T) set n_update to zero (n2m does not need that)
   !                         for parallel code only, otherwise - ignored
   !
+  ! POSTPROCESS_PRE_INIT_DB (default F)    CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
+  !                                        This can be used for post-processing tools (such as Adaptive Spectrum)
+  !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
+  !
   SUBROUTINE read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
-       CLEAN_IC_DD, ZERO_UPDATE )
+                             CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
@@ -737,12 +741,14 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
+    LOGICAL, INTENT(IN), OPTIONAL :: POSTPROCESS_PRE_INIT_DB   ! set PART_READ=3  [partial read - read all but u and indx_DB]
     INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
-         IC_par_rank, i                                ! counter of files to read
+         IC_par_rank, i, &                              ! counter of files to read
+         local_PART_READ
     LOGICAL :: do_exact, read_all_vars, &
          do_append, do_ignoreinit, do_clean_ic_dd, &
-         do_zero_update
+         do_zero_update, do_postprocess_preinitdb
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
@@ -767,6 +773,8 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
     do_zero_update = .TRUE.
     IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
+    do_postprocess_preinitdb = .FALSE.
+    IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
     IF (do_exact) THEN
@@ -806,8 +814,11 @@ CONTAINS
     ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
+    local_PART_READ = 2
+    IF (do_postprocess_preinitdb) local_PART_READ = 3
+        
     CALL read_solution_aux_1( &
-         scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
+         scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=local_PART_READ, FILENUMTOREAD=fntr, &
          IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     IF (ierr.NE.0 ) THEN
        ! warn users and
@@ -816,6 +827,9 @@ CONTAINS
        CALL read_solution_aux_0( scl, IC_restart, filename, do_read_all_vars, len_uvars )
        RETURN
     END IF
+    
+    IF (do_postprocess_preinitdb) RETURN
+    
     
     
     !-------------- parallel reading --------------

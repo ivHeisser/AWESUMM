@@ -10,6 +10,8 @@ MODULE turbulence_statistics
   USE ft_aux
   IMPLICIT NONE
   
+  LOGICAL, PUBLIC :: FIRST_STATION
+  
   PUBLIC :: trb_stats
 
 CONTAINS
@@ -110,14 +112,12 @@ CONTAINS
             POSITION='APPEND')
 
 
-       write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( ''% Time   eps_sim   eps_post   scl.u   scl.v   scl.w   nwlt   '')' )       
-       write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( ''percent.compression   uprime   tke   tke.from.Fourier.Components   '')' )
-       write(UNIT=outputfileUNIT,ADVANCE='NO', &
-            FMT='( ''uprime skew.u   kurt.u duprime   skew.du   kurt.du   dduprime   skew.dd    kurt.ddu   '')' )
-       write(UNIT=outputfileUNIT,ADVANCE='YES', &
-            FMT= '( ''vis   ediss   eta   lambda   ldiss   int.length   duprime/dduprime   kts   lett   ret   rei  '' ) ' )
+       IF (FIRST_STATION) &
+          write(UNIT=outputfileUNIT,ADVANCE='YES', &
+                FMT='( ''% Time   eps_sim   eps_post   scl.u   scl.v   scl.w   nwlt   '', &
+                       ''percent.compression   uprime   tke   tke.from.Fourier.Components   '', &
+                       ''uprime skew.u   kurt.u duprime   skew.du   kurt.du   dduprime   skew.dd    kurt.ddu   '', &
+                       ''vis   ediss   eta   lambda   ldiss   int.length   duprime/dduprime   kts   lett   ret   rei  '' ) ' )
 
        write(UNIT=outputfileUNIT,ADVANCE='NO', &
             FMT='(  6(e15.7 , '' ''), i11 , '' '' , 1(e15.7 , '' '') )' ) &
@@ -308,7 +308,7 @@ CONTAINS
     END IF
 
 
-    PRINT *, 'par_rank=', par_rank, '   sumdA=', sumdA, 'sumdA_global=', sumdA_global
+    !PRINT *, 'par_rank=', par_rank, '   sumdA=', sumdA, 'sumdA_global=', sumdA_global
 
   end subroutine trb_stats
 
