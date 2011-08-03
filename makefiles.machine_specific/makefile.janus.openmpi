@@ -18,6 +18,7 @@ CGNSLIBDIR = /usr/local/cgnslib_2.5/lib/
 CGNSINC    = /usr/local/cgnslib_2.5/include/
 
 # MPI library (standard compilation)
+# First, load this module:          use .openmpi-1.4.3_intel-12.0_ib
 MPIINC   =  
 MPILIB   =  
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
@@ -49,43 +50,50 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =  -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O2
-  F77FLAGS =	-fpp -w95 -w90  -cm -O2
-  CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8 -warn usage
+  F77FLAGS =	-O1 -fpp -warn usage
+  CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimized + Timers + -DCOP_1
-  FFLAGS   =  -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O1 -DCOP_1 -DUSE_DEBUG_TIMERS
-  F77FLAGS =	-fpp -w95 -w90  -cm -O1
+  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8 -warn usage -DCOP_1 -DUSE_DEBUG_TIMERS
+  F77FLAGS =	-O1 -fpp -warn usage
   CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),11)
   #optimized + Timers
-  FFLAGS   =  -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O1 -DUSE_DEBUG_TIMERS
-  F77FLAGS =	-fpp -w95 -w90  -cm -O1
+  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8 -warn usage -DUSE_DEBUG_TIMERS
+  F77FLAGS =	-O1 -fpp -warn usage
   CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized + debug 
-  FFLAGS   =  -O3 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
-  F77FLAGS =	-O3 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -warn usage -warn errors -traceback -check bounds
+  F77FLAGS =	-O2 -g -fpp -warn usage -warn errors -traceback -check bounds
   CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
+
+else
+ifeq ($(LOCAL_COMPILE_MODE),22)
+  #optimized + Extra debug 
+  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -warn usage -warn errors -traceback -check bounds     -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
+  F77FLAGS =	-O2 -g -fpp -warn usage -warn errors -traceback -check bounds                    -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
+  CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback   -fp-stack-check 
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
   #optimized + debug + profile
-  FFLAGS   =  -O1 -g -p -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
-  F77FLAGS =	-O1 -g -p -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O1 -g -p -fpp -DPTR_INTEGER8 -warn usage -warn errors -traceback -check bounds
+  F77FLAGS =	-O1 -g -p -fpp -warn usage -warn errors -traceback -check bounds 
   CCFLAG   =	-O1 -g -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),33)
   #optimized + profile
-  FFLAGS   =  -O1 -p -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib 
-  F77FLAGS =	-O1 -p -fpp -w95 -w90  -cm   
+  FFLAGS   =  -O1 -p -fpp -DPTR_INTEGER8 -warn usage
+  F77FLAGS =	-O1 -p -fpp -warn usage
   CCFLAG   =	-O1 -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
@@ -99,34 +107,35 @@ ifeq ($(LOCAL_COMPILE_MODE),4)
 else
 ifeq ($(LOCAL_COMPILE_MODE),5)
   #unoptimized + debug + profile + Timers + -DCOP_1
-  FFLAGS   =  -O0 -g -p -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -DCOP_1 -DUSE_DEBUG_TIMERS  -warn errors -traceback -check bounds
-  F77FLAGS =	-O0 -g -p -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O0 -g -p -fpp -DPTR_INTEGER8 -warn usage -DCOP_1 -DUSE_DEBUG_TIMERS  -warn errors -traceback -check bounds
+  F77FLAGS =	-O0 -g -p -fpp -warn usage -warn errors -traceback -check bounds 
   CCFLAG   =	-O0 -g -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),6)
   #unoptimized + debug + profile + Timers
-  FFLAGS   =  -O0 -g -p -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -DUSE_DEBUG_TIMERS  -warn errors -traceback -check bounds
-  F77FLAGS =	-O0 -g -p -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O0 -g -p -fpp -DPTR_INTEGER8 -warn usage -DUSE_DEBUG_TIMERS  -warn errors -traceback -check bounds
+  F77FLAGS =	-O0 -g -p -fpp -warn usage -warn errors -traceback -check bounds 
   CCFLAG   =	-O0 -g -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),7)
   #unoptimized + debug
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
-  F77FLAGS =	-O0 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn usage -warn errors -traceback -check bounds
+  F77FLAGS =	-O0 -g -fpp -warn usage -warn errors -traceback -check bounds 
   CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),8)
   #unoptimized + debug + -DCOP_1
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds -DCOP_1
-  F77FLAGS =	-O0 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn usage -Vaxlib -warn errors -traceback -check bounds -DCOP_1
+  F77FLAGS =	-O0 -g -fpp -warn usage -warn errors -traceback -check bounds 
   CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
   $(error wrong LOCAL_COMPILE_MODE marker)
 
+endif
 endif
 endif
 endif
@@ -154,6 +163,20 @@ endif
 #intel ifc compiler flags
 # -cm suppress all comment messages
 # -w95 Suppresses warning messages about  Fortran features which are deprecated or obsoleted in Fortran 95.
+#
+
+
+
+
+
+
+
+#
+# Deprecated  Flags  in Intel Compiler 12
+# -Vaxlib 
+# -cm       [ use -warn usage ]
+# -w95 
+# -w90
 #
 
 
