@@ -758,6 +758,7 @@ CONTAINS
     
     !============== GENERAL SECTION BEGIN =========================================================
     NULLIFY (fntr)
+    NULLIFY (olen)
     
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
@@ -1437,6 +1438,7 @@ CONTAINS
     END DO
     
     ! allocate counter of old lengths (once for all the reads)
+    !IF (.NOT.ASSOCIATED(OLEN)) WRITE (*,'(A, I6, A, 4I12)') ' rank', par_rank, ' OLEN is .NOT.ASSOCIATED     SHAPE(OLEN)=', SHAPE(OLEN)
     IF (.NOT.ASSOCIATED(OLEN)) ALLOCATE( OLEN(1:j_lev,0:2**dim-1,0:3**dim - 1,1:j_lev) )
 
 !#ifdef INTEGER8_DEBUG_AR
