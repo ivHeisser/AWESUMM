@@ -19,7 +19,7 @@ CGNSLIBDIR = /apps/steele/cgnslib_2.5/lib/
 CGNSINC = /apps/steele/cgnslib_2.5/include/
 
 # MPI library (standard compilation)
-# Instead of setting the paths, First do this::  module load mpich2-1.4-intel64    ( old version: module load mpich2-intel )
+# Instead of setting the paths, First do this::  module load mpich2-intel
 # If you use  FC=mpif90  instead of  FC=ifort    &    FC77=mpif77  instead of  FC77=$(FC)    Then no need to set MPILIB & MPIINC at all
 # MPIINC  =  -I/apps/steele/mpich-1.2.7p1/64/p4-intel-10.1.015/include/
 # MPILIB  =  -L/apps/steele/mpich-1.2.7p1/64/p4-intel-10.1.015/lib -lmpichf90 -lmpich -lpthread -lrt
@@ -74,8 +74,8 @@ ifeq ($(LOCAL_COMPILE_MODE),11)
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized + debug 
-  FFLAGS   =  -O3 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
-  F77FLAGS =	-O3 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
+  F77FLAGS =	-O2 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
   CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
