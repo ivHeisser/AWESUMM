@@ -759,6 +759,8 @@ CONTAINS
     !============== GENERAL SECTION BEGIN =========================================================
     NULLIFY (fntr)
     NULLIFY (olen)
+    NULLIFY (utmp)
+    NULLIFY (uold)
     
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
