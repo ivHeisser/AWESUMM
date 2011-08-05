@@ -28,12 +28,6 @@ Timers_No           = 1;                                   %  3- adapt_grid   4-
 Number_of_Timers    = 8;
 %Log_Info_Variable = Log_Info_Variable + Timers_No;
 
-%LastTime = 3.4028E-02; %3.1312E-02; %2.8995E-02; %2.1180E-02; %1.8875E-02; %1.6866E-02; %1.4432E-02; %1.2794E-02; %9.4285E-03; %8.6398E-03; %8.0457E-03;
-%LastTime = 1.70E-02;
-LastTime=4.3408E-03;   %Test_Number = 5
-doLastLine=true;
-LastLine1 = 16;    %77  Test_Number = 4     %16  Test_Number = 5
-
 
 
 % '._log'                F i l e     V a r i a b l e s  ::: 
@@ -87,8 +81,8 @@ Plot_CPUTime     = false;
 
 
 
-%% requin.sharcnet.ca  HP            tg-steele.purdue.teragrid.org  Dell
-Test_Number = 5;
+%% requin.sharcnet.ca[HP]     tg-steele.purdue.teragrid.org[Dell]     login-lincoln.ncsa.teragrid.org     lonestar.tacc.utexas.edu[Dell]    
+Test_Number = 1024.6;      % 256   512.1   512   1024   1024.6   2048   2048.3
 i=1;
 
 switch Test_Number
@@ -124,13 +118,15 @@ CaseDIR  = 'Re190_Nu015\April_2010\0256cpu\';
 CaseName = 'CVS_1024M8J8_eps2_nu015_Re190';      
 Case_Path_Name{i} = [DIR CaseDIR 'results\' CaseName File_Type];   %.p0_user_stats
 CaseLegend{i}      = ['256  cpu  Re=190'];
+
 Number_Processors{i} = 256;
 J_max(i) = 8;
 i=i+1;
+TIMERS_TYPE = 'Long';
 
 
 
-    case {2}
+    case {256}
 
 x_max = 0.02;
 
@@ -142,7 +138,7 @@ Title_Part_1 = 'CVS'; %'CVS  (( Initialized by CVS cinit-00375-eps005.0000.res (
 J_max_Title  = 6;
 Resolution_Title = 256;
         
-DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\requin.sharcnet.ca\CVS_Eps2_Cf666\Re070_Nu09\';
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\requin.sharcnet.ca\Re070_Nu09\';
 
 CaseDIR  = 'd1_4cpu_dt2e4_smallTol123\';
 CaseName = 'CVS_256M8J6_Cf666_eps2_nu09_Re70_dttol123_d1';
@@ -223,12 +219,13 @@ CaseLegend{i}      = ['d3  256cpu  Re=70'];
 Number_Processors{i} = 256;
 J_max(i) = 6;
 i=i+1;
+TIMERS_TYPE = 'Long';
 
 
 
 
 
-    case {3}
+    case {512.1}
 
 x_max = 0.026; 
 
@@ -259,14 +256,15 @@ CaseLegend{i}      = ['d3  32cpu  Re=120'];
 Number_Processors{i} = 32;
 J_max(i) = 7;
 i=i+1;
+TIMERS_TYPE = 'Long';
 
 
 
 
 
-    case {4}
+    case {512}
 
-x_max = 4.5E-02; 
+x_max = 8.0E-02; 
 
 eps = 0.2;
 nu  = 0.035;
@@ -276,7 +274,7 @@ Title_Part_1 = 'CVS'; %'CVS  (( Initialized by CVS cinit-00375-eps005.0000.res (
 J_max_Title  = 7;
 Resolution_Title = 512;
         
-DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\requin.sharcnet.ca\CVS_Eps2_Cf666\Re120_Nu035\';
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\requin.sharcnet.ca\Re120_Nu035\';
 
 
 
@@ -312,12 +310,30 @@ Number_Processors{i} = 256;
 J_max(i) = 7;
 i=i+1;
 
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\Lonestar\Re120_Nu035\';
+
+CaseDIR  = 'd3_64cpu_dt2e4_smallTol123\';
+CaseName = 'CVS_512M8J7_Cf666_eps2_nu035_Re120_dttol123_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  64cpu  Re=120 Lonestar'];
+Number_Processors{i} = 64;
+J_max(i) = 7;
+i=i+1;
 
 
 
-    case {5}
+LastTime   = 3.1312E-02;   %Test_Number = 4       %3.4028E-02; %3.1312E-02; %2.8995E-02; %2.1180E-02; %1.8875E-02; %1.6866E-02; %1.4432E-02; %1.2794E-02; %9.4285E-03; %8.6398E-03; %8.0457E-03;
+doLastLine = true;
+LastLine1  = 77;          %77  Test_Number = 4    
+TIMERS_TYPE = 'Long';
 
-x_max = 2E-02; 
+
+
+
+
+    case {1024}
+
+x_max = 5E-02; 
 
 eps = 0.2;
 nu  = 0.015;
@@ -350,10 +366,175 @@ i=i+1;
 CaseDIR  = 'requin.sharcnet.ca\Re190_Nu015\d3_256cpu_dt2e4_smallTol123\';
 CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dttol123_d3';
 Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
-CaseLegend{i}      = ['d3  256cpu  Re=190'];
+CaseLegend{i}      = ['d3  256cpu  Re=190 requin'];
 Number_Processors{i} = 256;
 J_max(i) = 8;
 i=i+1;
+
+CaseDIR  = 'requin.sharcnet.ca\Re190_Nu015\d3_256cpu_dt2e4_smallTol123\2\';
+CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dttol123_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=190 requin 1'];
+Number_Processors{i} = 256;
+J_max(i) = 8;
+i=i+1;
+
+CaseDIR  = 'requin.sharcnet.ca\Re190_Nu015\d3_256cpu_dt2e4__O3O2O2\';
+CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=190 requin Large Tol123'];
+Number_Processors{i} = 256;
+J_max(i) = 8;
+i=i+1;
+
+
+LastTime   = 4.3408E-03;
+doLastLine = true;
+LastLine1  = 16;        %77  Test_Number = 4     %16  Test_Number = 5
+TIMERS_TYPE = 'Long';
+
+
+
+
+
+
+    case {1024.6}
+
+x_max = 5E-02; 
+
+eps = 0.2;
+nu  = 0.015;
+C_f = 6.66667;
+
+Title_Part_1 = 'CVS'; %'CVS  (( Initialized by CVS cinit-00375-eps005.0000.res (serial) ))'
+J_max_Title  = 8;
+Resolution_Title = 1024;
+        
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\requin.sharcnet.ca\Re190_Nu015\';
+
+
+
+CaseDIR  = 'd3_256cpu_dt2e4__O3O2O2\6hours\';
+CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=190 requin Large Tol123'];
+Number_Processors{i} = 256;
+J_max(i) = 8;
+i=i+1;
+
+
+CaseDIR  = 'd3_512cpu_dt2e4__O3O2O2\6hours\';
+CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  512cpu  Re=190 requin Large Tol123'];
+Number_Processors{i} = 512;
+J_max(i) = 8;
+i=i+1;
+
+
+CaseDIR  = 'd3_1024cpu_dt2e4__O3O2O2\3hours\';
+CaseName = 'CVS_1024M8J8_Cf666_eps2_nu015_Re190_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  1024cpu  Re=190 requin Large Tol123'];
+Number_Processors{i} = 1024;
+J_max(i) = 8;
+i=i+1;
+
+LastTime   = 1.0518E-02;
+doLastLine = false;
+LastLine1  = 16;        %77  Test_Number = 4     %16  Test_Number = 5
+TIMERS_TYPE = 'Short';
+
+
+
+
+
+
+    case {2048}
+
+x_max = 5E-02; 
+
+eps = 0.2;
+nu  = 0.006;
+C_f = 6.66667;
+
+Title_Part_1 = 'CVS'; %'CVS  (( Initialized by CVS cinit-00375-eps005.0000.res (serial) ))'
+J_max_Title  = 9;
+Resolution_Title = 2048;
+        
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\Lincoln\Re320_Nu006\';
+
+
+
+CaseDIR  = 'd3_256cpu_dt2e4_smallTol123\';
+CaseName = 'CVS_2048M8J9_Cf666_eps2_nu006_Re320_dttol123_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=320   Small Tol123'];
+Number_Processors{i} = 256;
+J_max(i) = 9;
+i=i+1;
+
+CaseDIR  = 'd3_256cpu_dt2e4__O3O2O2\';
+CaseName = 'CVS_2048M8J9_Cf666_eps2_nu006_Re320_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=320   O3O2O2'];
+Number_Processors{i} = 256;
+J_max(i) = 9;
+i=i+1;
+
+
+
+LastTime   = 4.3408E-03;
+doLastLine = true;
+LastLine1  = 16;        %77  Test_Number = 4     %16  Test_Number = 5
+TIMERS_TYPE = '';
+
+
+
+
+
+
+    case {2048.3}
+
+x_max = 5E-02; 
+
+eps = 0.2;
+nu  = 0.006;
+C_f = 6.66667;
+
+Title_Part_1 = 'CVS'; %'CVS  (( Initialized by CVS cinit-00375-eps005.0000.res (serial) ))'
+J_max_Title  = 9;
+Resolution_Title = 2048;
+        
+DIR      = 'C:\Documents and Settings\Alireza\My Documents\T e r a__G r i d\CVS_Eps2_Cf666\requin.sharcnet.ca\Re320_Nu006\';
+
+
+
+CaseDIR  = 'd3_256cpu_dt2e4__O3O2O2\6hours\';
+CaseName = 'CVS_2048M8J9_Cf666_eps2_nu006_Re320_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  256cpu  Re=320   O3O2O2'];
+Number_Processors{i} = 256;
+J_max(i) = 9;
+i=i+1;
+
+
+
+CaseDIR  = 'd3_512cpu_dt2e4__O3O2O2\3hours\';
+CaseName = 'CVS_2048M8J9_Cf666_eps2_nu006_Re320_dt_d3';
+Case_Path_Name{i} = [DIR CaseDIR CaseName File_Type];   %.p0_user_stats
+CaseLegend{i}      = ['d3  512cpu  Re=320   O3O2O2'];
+Number_Processors{i} = 512;
+J_max(i) = 9;
+i=i+1;
+
+
+
+LastTime   = 1.1067E-02;
+doLastLine = false;
+LastLine1  = 16;        %77  Test_Number = 4     %16  Test_Number = 5
+TIMERS_TYPE = 'Short';
+
 
 
 
@@ -513,8 +694,12 @@ global CaseLegend
 Number_Case = i-1;
 
 
-
-
+switch TIMERS_TYPE
+    case {'Long'}
+        no_NWLT = 4;
+    case {'Short'}
+        no_NWLT = 16;
+end
 
 
 
@@ -787,7 +972,7 @@ do_average='F';
 %[Line_Number, message, CPUTime__For_Integration]  = textread( Case_CPUTime__Path_Name{7}, '%u %33c %f' );
 %Sum__CPUTime__For_Integration__2cpu = sum(CPUTime__For_Integration);
 Log_Info = load( Case_Path_Name{i_start} );
-Log_Info_Variable = no_columns + J_max(i_start) + 4 + Timers_No;                             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+Log_Info_Variable = no_columns + J_max(i_start) + no_NWLT + Timers_No;                             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
 
 switch do_average
    case 'T'
@@ -817,7 +1002,7 @@ for i = i_start:Number_Case  % ii:ii+2
     %SppedUp{i} = Sum__CPUTime__For_Integration__2cpu/sum(CPUTime__For_Integration)
 
     Log_Info = load( Case_Path_Name{i} );
-    Log_Info_Variable = no_columns + J_max(i) + 4 + Timers_No;                               %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+    Log_Info_Variable = no_columns + J_max(i) + no_NWLT + Timers_No;                               %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
 
     switch do_average   
         case 'T'
@@ -861,8 +1046,21 @@ plot( ideal_x, ideal_y, '--b')
 % xlim([1.9  Number_Processors{1}]);
 % ylim([0.9 Number_Processors{1}/2]);
 
-set(gca,'XTick',[2 4 8 16 32 64 128 256])
-set(gca,'YTick',[2 4 8 16 32 64 128 256])
+switch Number_Processors{Number_Case}
+   case 256
+       set(gca,'XTick',[2 4 8 16 32 64 128 256])
+       set(gca,'YTick',[2 4 8 16 32 64 128 256])
+   case 512
+       set(gca,'XTick',[2 4 8 16 32 64 128 256 512])
+       set(gca,'YTick',[2 4 8 16 32 64 128 256 512])
+   case 1024
+       set(gca,'XTick',[2 4 8 16 32 64 128 256 512 1024])
+       set(gca,'YTick',[2 4 8 16 32 64 128 256 512 1024])
+end
+
+xlim([0 Number_Processors{Number_Case}+10]);
+ylim([0 Number_Processors{Number_Case}+10]);
+
 %set(gca,'XTickLabel',{'2', '4', '8', '16', '32', '64', '128'})
 
 ylabel('Speed Up');
@@ -1023,7 +1221,7 @@ for i = 1:Number_Case
         length(Log_Info(:,1));
         
         for k = 1:Number_Processors{i}        
-            var_number = no_columns + J_max(i) + 1 + (k-1)*(4+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number = no_columns + J_max(i) + 1 + (k-1)*(no_NWLT+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
             Nwlt_per_proc(k) = Log_Info(j, var_number);    
         end
         
@@ -1083,7 +1281,7 @@ for i = 1:Number_Case
         length(Log_Info(:,1));
         
         for k = 1:Number_Processors{i}        
-            var_number = no_columns + J_max(i) + 1 + (k-1)*(4+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number = no_columns + J_max(i) + 1 + (k-1)*(no_NWLT+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
             Nwlt_per_proc(k) = Log_Info(j, var_number);    
         end
         
@@ -1132,7 +1330,7 @@ for i = 1:Number_Case
         length(Log_Info(:,1));
         
         for k = 1:Number_Processors{i}        
-            var_number = no_columns + J_max(i) + 1 + (k-1)*(4+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number = no_columns + J_max(i) + 1 + (k-1)*(no_NWLT+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
             Nwlt_per_proc(k) = Log_Info(j, var_number);    
         end
         
@@ -1183,7 +1381,7 @@ for i = 1:Number_Case
         length(Log_Info(:,1));
         
         for k = 1:Number_Processors{i}        
-            var_number = no_columns + J_max(i) + 2 + (k-1)*(4+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number = no_columns + J_max(i) + 2 + (k-1)*(no_NWLT+Number_of_Timers);             %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
             Nwlt_per_proc(k) = Log_Info(j, var_number);    
         end
         
@@ -1236,8 +1434,8 @@ for i = 1:Number_Case
         length(Log_Info(:,1));
         
         for k = 1:Number_Processors{i}        
-            var_number_nwlt   = no_columns + J_max(i) + 1 + (k-1)*(4+Number_of_Timers);       %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
-            var_number_NGhost = no_columns + J_max(i) + 2 + (k-1)*(4+Number_of_Timers);       %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number_nwlt   = no_columns + J_max(i) + 1 + (k-1)*(no_NWLT+Number_of_Timers);       %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
+            var_number_NGhost = no_columns + J_max(i) + 2 + (k-1)*(no_NWLT+Number_of_Timers);       %  [pr=??]  NWLT,  GHO,  SEND,  RECV     +    8 TIMER        
             Nwlt_per_proc(k)  = Log_Info(j, var_number_NGhost) / Log_Info(j, var_number_nwlt);
         end
         
@@ -1321,6 +1519,6 @@ end
 
 %legend('Variable \epsilon','Constant \epsilon');
 %legend('\fontsize{16} {\epsilon}       \fontsize{11} Np=Nu=2','\fontsize{16} {|| f ||}_{\infty}       \fontsize{11} Np=Nu=2', '\fontsize{16} {\epsilon}       \fontsize{11} Np=3 Nu=2','\fontsize{16} {|| f ||}_{\infty}       \fontsize{11} Np=3 Nu=2',  '\fontsize{16} {\epsilon}       \fontsize{11} Np=4 Nu=4','\fontsize{16} {|| f ||}_{\infty}       \fontsize{11} Np=4 Nu=4')
-legend('Location','NorthWest');
+legend('Location','NorthWest');   %NorthWest  SouthEast
     
 end
