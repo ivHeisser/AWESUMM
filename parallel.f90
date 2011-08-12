@@ -141,7 +141,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
 #define ICSETFILETOREAD_DEBUG  
-#define be_careful
+!!$#define be_careful
 
 CONTAINS
   !===========================!
