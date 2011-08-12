@@ -12,10 +12,10 @@
 # empty or comment lines are not important                         #
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
-domain_meth = 0
+domain_meth = 3  # Hypergraph Zoltan decomposition
 domain_split = 1,1,1
 
-file_gen   = 'sphere2d_parallel_Re550.'
+file_gen   = 'sphere3d_parallel_Re550_n64.'
 
 IC_from_file       = F  # Do a new run with IC from a restart file
 IC_filename = 'results/csphere2d_serial_Re550.0000.res'
@@ -23,31 +23,31 @@ IC_filename = 'results/csphere2d_serial_Re550.0000.res'
 IC_restart         = F  # ICrestart
 IC_restart_station = 0  # it_start, restart file number to use (NOT iteration!)
 
-dimension  = 2	# Dimension
+dimension  = 3	# Dimension
 
 t_begin	   = 0.0e+00    # tbeg
-t_end      = 3.5e+00    # tend
-dt         = 1.0e-05	# dt
-dtwrite    = 5.0e-01 	# dtwrite
+t_end      = 5.0e+00    # tend
+dt         = 1.0e-04	# dt
+dtwrite    = 1.0e+00	# dtwrite
 
 t_adapt    = 0.0e+04    # when t > t_adapt use an adaptive time step if possible
 
-tol1 = 1.00e-06 #  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-04	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.00e-04 #  used to set tolerence for time step
+tol1 = 1.00e-05 #  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-03	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.00e-03 #  used to set tolerence for time step
 
-coord_min  = -10.0e+00, -10.0e+00, -10.0e+00 #  XMIN, YMIN, ZMIN, etc
-coord_max  =  10.0e+00,  10.0e+00,  10.0e+00 #  XMAX, YMAX, ZMAX, etc
+coord_min  = -5.0e+00, -5.0e+00, -5.0e+00 #  XMIN, YMIN, ZMIN, etc
+coord_max  =  5.0e+00,  5.0e+00,  5.0e+00 #  XMAX, YMAX, ZMAX, etc
 
 periodic   = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform	   = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 M_vector   = 8, 8, 8	#  Mx, My, Mz 
-j_mn_init  = 1          #  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 1          #  force j_lev == j_lev_init when initializing
-J_MN 	   = 1          #  J_MN
-J_MX 	   = 8        	#  J_MX
-j_IC       = 8          #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_mn_init  = 3          #  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3          #  force j_lev == j_lev_init when initializing
+J_MN 	   = 3          #  J_MN
+J_MX 	   = 7        	#  J_MX
+j_IC       = 7          #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20         #  J_FILT
 j_zn       = 6
 
@@ -55,7 +55,7 @@ j_zn       = 6
 nu        = 1.81818182e-03 # viscosity
 obstacle  = T           # imask 
 R_obst    = 0.5         # Obstacle radius
-eta_chi   = 1.0e-04	   # eta_chi
+eta_chi   = 1.0e-03	   # eta_chi
 Zero_Mean = T          #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 
 #-------------- Parameters related to sponge layer settings:
@@ -70,15 +70,15 @@ Data_file_format   = F  # T = formatted, F = unformatted
 IC_adapt_grid      = F  # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #***************************************************************************************
 
-eps_init = 1.0e-04  #  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run  = 1.0e-04  #  EPS used in run  
-eps_expl = 1.0e-04  #  eps_expl - threshold sed for explicit filtering
+eps_init = 1.0e-03  #  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run  = 1.0e-03  #  EPS used in run  
+eps_expl = 1.0e-03  #  eps_expl - threshold sed for explicit filtering
 eps_adapt_steps = 2 #  eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 time_integration_method = 2 	    # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 dtmax                   = 1.0e-01 #  dtmax
 dtmin                   = 1.0e-08 #  dtmin-if dt < dtmin then exection stops(likely blowing up)
-cflmax                  = 1.0e-01 #  cflmax
+cflmax                  = 1.0e+00 #  cflmax
 cflmin                  = 0.0e-00 #  cflmin
 
 # ZONE parameters: outside of the zone the mesh is uniform at level J_mn
@@ -108,16 +108,16 @@ BiCGSTABflag = F          #  BiCGSTABflag
 
 Jacoby_correction    = T  # Jacoby_correction
 multigrid_correction = T  # multigrid_correction
-GMRES_correction     = T  # GMRES_correction 
+GMRES_correction     = F  # GMRES_correction 
 
-kry_p                = 3	 #  kry_p
+kry_p                = 2	 #  kry_p
 kry_perturb          = 3	 #  kry_perturb
 kry_p_coarse         = 100   #  kry_p_coarse
 
 len_bicgstab         = 6   # len_bicgstab
 len_bicgstab_coarse  = 100 # len_bicgstab_coarse
 
-len_iter             = 3   #  len_iter
+len_iter             = 5   #  len_iter
 
 W0    = 1.00e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1    = 1.00e+00 	#  W1 underrelaxation factor on the finest level
@@ -132,8 +132,10 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 wlog                      = F #  wlog
 debug_force_wrk_wlt_order = F
 debug_level               = 0 #  debug
+verb_level                = 0 
 debug_c_diff_fast         = 0 # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic      = F #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+diagnostics_elliptic      = F #  diagnostics_elliptic: If T print full diagnostic for elliptic solve
+domain_debug              = F
 
 #***************************************************************************************
 #  USER CASE INPUTS
