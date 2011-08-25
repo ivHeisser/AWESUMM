@@ -1274,8 +1274,8 @@ PROGRAM wavelet_transform
      CALL timer_stop(2)
      
      
-     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
-          t, dt, timer_val(2), j_lev, nwlt_global
+     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cfl=",es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+          t, dt, cfl, timer_val(2), j_lev, nwlt_global
      
      
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
