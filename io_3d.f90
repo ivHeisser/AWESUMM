@@ -406,20 +406,17 @@ CONTAINS
     ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
     save_vort = 0
 
-    
     IF( datafile_formatted ) THEN
        CALL clean_write (dim*(MAXVAL(nxyz(1:dim))+1), xx(0:MAXVAL(nxyz(1:dim)),1:dim), 1.0e-12_pr)
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
 
-
     !------------------------
     ! 02/01/2007 .res endian independent format
     ! this is the recommended format
     CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
     
-
   END SUBROUTINE save_solution
 
 
@@ -461,7 +458,6 @@ CONTAINS
     INTEGER              :: alloc_stat                            ! allocation status                              !AR 3/30/2011! added by AR 
     INTEGER (4)          :: version_len_4                         ! Length of version_string                       !AR 3/30/2011! added by AR   
 
-
     
     IF (name_len.GE.0) THEN
        ! output file name is provided exactly by variable name
@@ -493,8 +489,6 @@ CONTAINS
        END DO
     END IF
     
-    
-    
     ! open .res file for writing
     ! check tree-c/io.h for details
     ierr_4 = 0
@@ -522,6 +516,9 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
+    PRINT *, num_4
+    PRINT *, par_proc_tree
+    PRINT *, Nwlt_per_Tree
     CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
@@ -553,7 +550,7 @@ CONTAINS
     CALL RES_WRITE( it_2, n_var, 1_4 )
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
     CALL RES_WRITE( it_2, n_time_levels, 1_4 )
-    
+
     IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, TRIM(version_string)
        WRITE (*,'("# save_solution: proc #",I5)') par_rank
@@ -581,7 +578,6 @@ CONTAINS
        PRINT *,'n_integrated',n_integrated
        PRINT *,'n_time_levels',n_time_levels
     END IF
-
 
     CALL RES_WRITE( rt_2, t, 1_4 )
     CALL RES_WRITE( rt_2, dt, 1_4 )
@@ -641,7 +637,6 @@ CONTAINS
        PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
     END IF
     
-
     
     ! --- WARNING ---
     ! n_var_wlt_fmly is not defined in save/read_solution
@@ -677,9 +672,8 @@ CONTAINS
        END IF
     END DO
 
-    
     CALL close_res_file( res_file_out )
-    
+
   END SUBROUTINE save_solution_aux_1
 
 
