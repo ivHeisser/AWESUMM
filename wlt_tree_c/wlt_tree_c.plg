@@ -1,0 +1,415 @@
+<html>
+<body>
+<pre>
+<h1>Build Log</h1>
+<h3>
+--------------------Configuration: wlt_tree_c - Win32 Debug--------------------
+</h3>
+<h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP26.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\shared_modules.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP27.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\debug_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP28.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP29.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2A.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2B.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\zgetri.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\zgetrf.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2C.tmp" with contents
+[
+/browser:"Debug/" /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2D.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.PARAMS.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\db_tree_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2E.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2F.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\additional_nodes.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\domain_zoltan_empty.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\parallel.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\io_3d_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\db_tree.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP30.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\input_files_reader.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP31.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\io_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP34.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\vector_util.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\util_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP35.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP36.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\default_util.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP37.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\hyperbolic.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP38.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_data_wray.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP39.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:default /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_netcdf.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3A.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\spectra.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3B.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_init.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3C.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3D.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_cn.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3E.tmp" with contents
+[
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\tree.cxx"
+]
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3E.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3F.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\r1mach.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\needblas.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP40.tmp" with contents
+[
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\interface.cxx"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\io.cxx"
+]
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP40.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP41.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\gaussq.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP42.tmp" with contents
+[
+/browser:"Debug/" /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP43.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dtrsm.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dqage.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dqag.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgels.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgeev.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgamma.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\derfc.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\derf.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\d1mach.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP44.tmp" with contents
+[
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\amr.cxx"
+]
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP44.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP45.tmp" with contents
+[
+netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
+".\Debug\additional_nodes.obj"
+".\Debug\amr.obj"
+".\Debug\autoCAD_geometry.obj"
+".\Debug\ch_resolution_fs.obj"
+".\Debug\d1mach.obj"
+".\Debug\db_tree.obj"
+".\Debug\db_tree_vars.obj"
+".\Debug\debug_vars.obj"
+".\Debug\default_util.obj"
+".\Debug\derf.obj"
+".\Debug\derfc.obj"
+".\Debug\dgamma.obj"
+".\Debug\dgeev.obj"
+".\Debug\dgels.obj"
+".\Debug\domain_zoltan_empty.obj"
+".\Debug\dqag.obj"
+".\Debug\dqage.obj"
+".\Debug\dtrsm.obj"
+".\Debug\elliptic_solve_3d.obj"
+".\Debug\elliptic_solve_3d_vars.obj"
+".\Debug\fft.obj"
+".\Debug\fft.interface.temperton.obj"
+".\Debug\fft_util.obj"
+".\Debug\fftpacktvms.obj"
+".\Debug\gaussq.obj"
+".\Debug\hyperbolic.obj"
+".\Debug\input_files_reader.obj"
+".\Debug\interface.obj"
+".\Debug\io.obj"
+".\Debug\io_3d.obj"
+".\Debug\io_3d_vars.obj"
+".\Debug\needblas.obj"
+".\Debug\parallel.obj"
+".\Debug\r1mach.obj"
+".\Debug\read_data_wray.obj"
+".\Debug\read_init.obj"
+".\Debug\read_netcdf.obj"
+".\Debug\sgs_incompressible.obj"
+".\Debug\shared_modules.obj"
+".\Debug\spectra.obj"
+".\Debug\time-periodic.obj"
+".\Debug\time-periodic.PARAMS.obj"
+".\Debug\time_int_cn.obj"
+".\Debug\time_int_krylov_3d.obj"
+".\Debug\tree.obj"
+".\Debug\util_3d.obj"
+".\Debug\vector_util.obj"
+".\Debug\wavelet_3d.obj"
+".\Debug\wavelet_3d_tree.obj"
+".\Debug\wavelet_3d_tree_vars.obj"
+".\Debug\wavelet_3d_vars.obj"
+".\Debug\wavelet_filters.obj"
+".\Debug\wavelet_filters_vars.obj"
+".\Debug\wlt_3d_main.obj"
+".\Debug\wlt_3d_main_vars.obj"
+".\Debug\zgetrf.obj"
+".\Debug\zgetri.obj"
+]
+Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP45.tmp"
+<h3>Output Window</h3>
+Compiling Fortran...
+autoCAD_geometry.i90
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(7) : Error: Error in opening the Library module file.   [PRECISION]
+  USE precision
+------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(38) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: temp(datasize)                       ! temp file
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(39) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: thetax                               ! random rotation of x-y-z axes about x-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(40) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: psiy                                 ! random rotation of x-y-z axes about y-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(41) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: alphaz                               ! random rotation of x-y-z axes about z-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(58) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rots,rotf                            ! starting radians and ending radians of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(60) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: wline(3)                             ! unit vector of axis of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(61) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: axisrot(2,3),Srot(3,3)               ! axis of rotation and rotation matrix
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(62) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: drot(3)                              ! unit vector of axis of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(63) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: trotmax(50),trotmin(50)              ! parametric value of rotation line at surface plane
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(65) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: tolrndf = 3e-8_pr                    ! roundoff error for points coming in
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(66) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rotmat(3,3)                          ! rotation matrix to rotate axes for arbitrary ray intersections
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(67) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rotmatinv(3,3)                       ! rotation matrix inverse to rotate axes to initial orientations
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(68) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(datasize2,max_isect_length), &         ! intersection points are stored to prevent the algorithm
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(72) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(datasize2,max_isect_length), &
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(79) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), SAVE :: xmaxo(3,100), xmino(3,100)
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(84) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(max_vector_length), PRIVATE :: axarr,ayarr,bxarr,byarr, &
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: This name does not have a type, and must have an explicit type.   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+----------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: A kind-param must be a digit-string or a scalar-int-constant-name   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+----------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(65) : Error: A kind-param must be a digit-string or a scalar-int-constant-name   [PR]
+  REAL(pr), PRIVATE :: tolrndf = 3e-8_pr                    ! roundoff error for points coming in
+-------------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(107) : Error: Error in opening the Library module file.   [PRECISION]
+    USE precision
+--------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(128) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr), DIMENSION(3,np) :: xp = 0.0
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(134) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: tol,perturbation
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(174) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: xpstore(3,np),xpstore2(3,np),pointstore(3,np)
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(175) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: rotpoints(3,np)
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(550) : Error: Error in opening the Library module file.   [PRECISION]
+    USE precision
+--------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(570) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr), INTENT(INOUT), DIMENSION(3,np) :: xp
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(575) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: tol, perturbation
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(616) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: xpstore(3,np),xpstore2(3,np),pointstore(3,np)
+---------^
+(8117) : Severe: Too many errors, exiting
+debug_vars.i90
+Error executing df.exe.
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP69.tmp" with contents
+[
+/nologo /o"Debug/wlt_tree_c.bsc" 
+".\Debug\additional_nodes.sbr"
+".\Debug\amr.sbr"
+".\Debug\autoCAD_geometry.sbr"
+".\Debug\ch_resolution_fs.sbr"
+".\Debug\d1mach.sbr"
+".\Debug\db_tree.sbr"
+".\Debug\db_tree_vars.sbr"
+".\Debug\debug_vars.sbr"
+".\Debug\default_util.sbr"
+".\Debug\derf.sbr"
+".\Debug\derfc.sbr"
+".\Debug\dgamma.sbr"
+".\Debug\dgeev.sbr"
+".\Debug\dgels.sbr"
+".\Debug\domain_zoltan_empty.sbr"
+".\Debug\dqag.sbr"
+".\Debug\dqage.sbr"
+".\Debug\dtrsm.sbr"
+".\Debug\elliptic_solve_3d.sbr"
+".\Debug\elliptic_solve_3d_vars.sbr"
+".\Debug\fft.sbr"
+".\Debug\fft.interface.temperton.sbr"
+".\Debug\fft_util.sbr"
+".\Debug\fftpacktvms.sbr"
+".\Debug\gaussq.sbr"
+".\Debug\hyperbolic.sbr"
+".\Debug\input_files_reader.sbr"
+".\Debug\interface.sbr"
+".\Debug\io.sbr"
+".\Debug\io_3d.sbr"
+".\Debug\io_3d_vars.sbr"
+".\Debug\needblas.sbr"
+".\Debug\parallel.sbr"
+".\Debug\r1mach.sbr"
+".\Debug\read_data_wray.sbr"
+".\Debug\read_init.sbr"
+".\Debug\read_netcdf.sbr"
+".\Debug\sgs_incompressible.sbr"
+".\Debug\shared_modules.sbr"
+".\Debug\spectra.sbr"
+".\Debug\time-periodic.sbr"
+".\Debug\time-periodic.PARAMS.sbr"
+".\Debug\time_int_cn.sbr"
+".\Debug\time_int_krylov_3d.sbr"
+".\Debug\tree.sbr"
+".\Debug\util_3d.sbr"
+".\Debug\vector_util.sbr"
+".\Debug\wavelet_3d.sbr"
+".\Debug\wavelet_3d_tree.sbr"
+".\Debug\wavelet_3d_tree_vars.sbr"
+".\Debug\wavelet_3d_vars.sbr"
+".\Debug\wavelet_filters.sbr"
+".\Debug\wavelet_filters_vars.sbr"
+".\Debug\wlt_3d_main.sbr"
+".\Debug\wlt_3d_main_vars.sbr"
+".\Debug\zgetrf.sbr"
+".\Debug\zgetri.sbr"]
+Creating command line "bscmake.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP69.tmp"
+Creating browse info file...
+BSCMAKE: error BK1506 : cannot open file '.\Debug\additional_nodes.sbr': No such file or directory
+Error executing bscmake.exe.
+<h3>Output Window</h3>
+
+
+
+<h3>Results</h3>
+wlt_tree_c.exe - 33 error(s), 0 warning(s)
+</pre>
+</body>
+</html>

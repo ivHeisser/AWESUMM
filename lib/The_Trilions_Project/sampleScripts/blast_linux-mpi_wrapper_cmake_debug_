@@ -1,0 +1,26 @@
+#!/bin/bash
+
+TRILINOS_PATH=/root/The_Trilions_Project/trilinos-10.6.1-Source
+EXTRA_ARGS=$@
+FORTRAN_LIBRARIES=""
+
+cmake \
+          -D CMAKE_BUILD_TYPE:STRING=DEBUG \
+          -D TPL_ENABLE_MPI:BOOL=ON \
+          -D MPI_BASE_DIR:PATH=/usr/local/lam-7.1.4 \
+          -D CMAKE_CXX_COMPILER:FILEPATH=/usr/local/lam-7.1.4/bin/mpic++ \
+          -D CMAKE_C_COMPILER:FILEPATH=/usr/local/lam-7.1.4/bin/mpicc \
+          -D CMAKE_CXX_FLAGS:STRING="-g -traceback" \
+          -D CMAKE_C_FLAGS:STRING="-g -traceback" \
+          -D Trilinos_ENABLE_DEFAULT_PACKAGES:BOOL=OFF \
+          -D Trilinos_ENABLE_Epetra:BOOL=ON \
+          -D Trilinos_ENABLE_Tpetra:BOOL=ON \
+          -D Trilinos_ENABLE_Teuchos:BOOL=ON \
+          -D Trilinos_ENABLE_CTrilinos:BOOL=OFF \
+          -D Trilinos_ENABLE_AztecOO:BOOL=ON \
+          -D Trilinos_ENABLE_TESTS:BOOL=OFF \
+          -D CMAKE_VERBOSE_MAKEFILE:BOOL=TRUE       \
+          -D Trilinos_VERBOSE_CONFIGURE:BOOL=TRUE   \
+          -D CMAKE_INSTALL_PREFIX:PATH=/usr/local/trilinos-10.6.1__Install_mpi_wrapper_debug \
+          ${EXTRA_ARGS} \
+          ${TRILINOS_PATH}

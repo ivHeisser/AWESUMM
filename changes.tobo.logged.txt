@@ -1,0 +1,7 @@
+init_lines_db_backend() added flag to control if new points are actually added
+
+add_node() modified it so node_itself is passed in and returned with address
+of new node. This was done because SAVE for ptr didn't seem to work consistantly
+on pgif90 on dual operon linux machine. This fixed it.
+
+
