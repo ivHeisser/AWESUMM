@@ -49,13 +49,13 @@ LINKLIB  =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
 
-LOCAL_COMPILE_MODE=11
+LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =  -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O1
-  F77FLAGS =	-fpp -w95 -w90  -cm -O1
-  CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O2
+  F77FLAGS =	-fpp -w95 -w90  -cm -O2
+  CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
@@ -74,8 +74,8 @@ ifeq ($(LOCAL_COMPILE_MODE),11)
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized + debug 
-  FFLAGS   =  -O3 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
-  F77FLAGS =	-O3 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -warn errors -traceback -check bounds
+  F77FLAGS =	-O2 -g -fpp -w95 -w90  -cm  -warn errors -traceback -check bounds 
   CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else

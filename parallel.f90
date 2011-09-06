@@ -141,7 +141,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
 #define ICSETFILETOREAD_DEBUG  
-#define be_careful
+!!$#define be_careful
 
 CONTAINS
   !===========================!
@@ -1414,7 +1414,7 @@ CONTAINS
     fntr(1:IC_par_size) = .TRUE.
     IF (.NOT.ASSOCIATED(IC_mxyz)) RETURN
     
-    ! Single processor file has par_proc_tree(1)==0,
+    ! Single processor file has par_proc_tree(1)==0 and Nwlt_per_tree=0,
     ! therefore SIZE( IC_par_proc_tree ) is not giving number of trees
     ! and we will read that single file.
     ! Similarly, if run on a single processor, read all the files.
@@ -1732,6 +1732,7 @@ CONTAINS
     ! single processor shortcut
     IF (par_size.EQ.1) THEN
        par_proc_tree = 0
+       Nwlt_per_Tree = 0
        RETURN
     END IF
     
@@ -3143,9 +3144,10 @@ CONTAINS
   SUBROUTINE parallel_init
     par_rank_str = ''
     ! this is to shut up compiler warnings only
-    ! par_proc_tree is not to be used in single processor mode
-    ALLOCATE( par_proc_tree(1) )
+    ! par_proc_tree and Nwlt_per_Tree are not to be used in single processor mode
+    ALLOCATE( par_proc_tree(1), Nwlt_per_tree(1) )
     par_proc_tree = 0
+    Nwlt_per_Tree = 0
     ! number of sig/adj nodes to be sent/recieved by the current processor
     n_transfer_send = 0
     n_transfer_recv = 0

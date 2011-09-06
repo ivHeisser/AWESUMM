@@ -406,20 +406,17 @@ CONTAINS
     ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
     save_vort = 0
 
-    
     IF( datafile_formatted ) THEN
        CALL clean_write (dim*(MAXVAL(nxyz(1:dim))+1), xx(0:MAXVAL(nxyz(1:dim)),1:dim), 1.0e-12_pr)
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
 
-
     !------------------------
     ! 02/01/2007 .res endian independent format
     ! this is the recommended format
     CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
     
-
   END SUBROUTINE save_solution
 
 
@@ -461,7 +458,6 @@ CONTAINS
     INTEGER              :: alloc_stat                            ! allocation status                              !AR 3/30/2011! added by AR 
     INTEGER (4)          :: version_len_4                         ! Length of version_string                       !AR 3/30/2011! added by AR   
 
-
     
     IF (name_len.GE.0) THEN
        ! output file name is provided exactly by variable name
@@ -493,8 +489,6 @@ CONTAINS
        END DO
     END IF
     
-    
-    
     ! open .res file for writing
     ! check tree-c/io.h for details
     ierr_4 = 0
@@ -522,6 +516,9 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
+    PRINT *, num_4
+    PRINT *, par_proc_tree
+    PRINT *, Nwlt_per_Tree
     CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
@@ -553,7 +550,7 @@ CONTAINS
     CALL RES_WRITE( it_2, n_var, 1_4 )
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
     CALL RES_WRITE( it_2, n_time_levels, 1_4 )
-    
+
     IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, TRIM(version_string)
        WRITE (*,'("# save_solution: proc #",I5)') par_rank
@@ -581,7 +578,6 @@ CONTAINS
        PRINT *,'n_integrated',n_integrated
        PRINT *,'n_time_levels',n_time_levels
     END IF
-
 
     CALL RES_WRITE( rt_2, t, 1_4 )
     CALL RES_WRITE( rt_2, dt, 1_4 )
@@ -641,7 +637,6 @@ CONTAINS
        PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
     END IF
     
-
     
     ! --- WARNING ---
     ! n_var_wlt_fmly is not defined in save/read_solution
@@ -677,9 +672,8 @@ CONTAINS
        END IF
     END DO
 
-    
     CALL close_res_file( res_file_out )
-    
+
   END SUBROUTINE save_solution_aux_1
 
 
@@ -717,8 +711,12 @@ CONTAINS
   ! ZERO_UPDATE (default T) set n_update to zero (n2m does not need that)
   !                         for parallel code only, otherwise - ignored
   !
+  ! POSTPROCESS_PRE_INIT_DB (default F)    CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
+  !                                        This can be used for post-processing tools (such as Adaptive Spectrum)
+  !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
+  !
   SUBROUTINE read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
-       CLEAN_IC_DD, ZERO_UPDATE )
+                             CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
@@ -737,12 +735,14 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
+    LOGICAL, INTENT(IN), OPTIONAL :: POSTPROCESS_PRE_INIT_DB   ! set PART_READ=3  [partial read - read all but u and indx_DB]
     INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
-         IC_par_rank, i                                ! counter of files to read
+         IC_par_rank, i, &                              ! counter of files to read
+         local_PART_READ
     LOGICAL :: do_exact, read_all_vars, &
          do_append, do_ignoreinit, do_clean_ic_dd, &
-         do_zero_update
+         do_zero_update, do_postprocess_preinitdb
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
@@ -752,6 +752,9 @@ CONTAINS
     
     !============== GENERAL SECTION BEGIN =========================================================
     NULLIFY (fntr)
+    NULLIFY (olen)
+    NULLIFY (utmp)
+    NULLIFY (uold)
     
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
@@ -767,6 +770,8 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
     do_zero_update = .TRUE.
     IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
+    do_postprocess_preinitdb = .FALSE.
+    IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
     IF (do_exact) THEN
@@ -806,8 +811,11 @@ CONTAINS
     ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
+    local_PART_READ = 2
+    IF (do_postprocess_preinitdb) local_PART_READ = 3
+        
     CALL read_solution_aux_1( &
-         scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
+         scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=local_PART_READ, FILENUMTOREAD=fntr, &
          IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     IF (ierr.NE.0 ) THEN
        ! warn users and
@@ -816,6 +824,9 @@ CONTAINS
        CALL read_solution_aux_0( scl, IC_restart, filename, do_read_all_vars, len_uvars )
        RETURN
     END IF
+    
+    IF (do_postprocess_preinitdb) RETURN
+    
     
     
     !-------------- parallel reading --------------
@@ -1423,6 +1434,7 @@ CONTAINS
     END DO
     
     ! allocate counter of old lengths (once for all the reads)
+    !IF (.NOT.ASSOCIATED(OLEN)) WRITE (*,'(A, I6, A, 4I12)') ' rank', par_rank, ' OLEN is .NOT.ASSOCIATED     SHAPE(OLEN)=', SHAPE(OLEN)
     IF (.NOT.ASSOCIATED(OLEN)) ALLOCATE( OLEN(1:j_lev,0:2**dim-1,0:3**dim - 1,1:j_lev) )
 
 !#ifdef INTEGER8_DEBUG_AR
@@ -1481,7 +1493,7 @@ CONTAINS
     END DO
     
 !#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, I6, A, I12)')  '  par_rank=', par_rank, '     read indx_DB counter=', counter_tmp
+    IF (par_rank .EQ. 0) WRITE (*,'(A, I6, A, I12)')  '  par_rank=', par_rank, '     read indx_DB counter=', counter_tmp
 !#endif
 
     !read the scl array for this time step

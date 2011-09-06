@@ -695,10 +695,8 @@ PROGRAM wavelet_transform
            u_old = u
         END IF
 
-
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -1136,8 +1134,6 @@ PROGRAM wavelet_transform
      CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
           n_var_index(:),scl, scl_fltwt)
 
-     
-     
      IF ( BTEST(debug_level,0) ) THEN
         DO i=1,n_var
            tmp1 = MINVAL(u(1:nwlt,i)); tmp2 = MAXVAL(u(1:nwlt,i))
@@ -1147,8 +1143,6 @@ PROGRAM wavelet_transform
                 i,' scl=',scl(i),' Uminmax=',tmp1,tmp2,MAX(ABS(tmp1),ABS(tmp2))
         END DO
      END IF
-     
-     
      
      !
      IF (verb_level.GT.0.AND.t >= twrite.AND.par_rank.EQ.0) &
@@ -1175,7 +1169,6 @@ PROGRAM wavelet_transform
           .FALSE., nwlt, &
           nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
      CALL timer_stop(7)
-     
 
      !
      ! This print out of wavelet coefficients is only for wrk version,
@@ -1213,7 +1206,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
         !IF (wlog) WRITE (6,*) "Saving data ..."
@@ -1274,8 +1266,8 @@ PROGRAM wavelet_transform
      CALL timer_stop(2)
      
      
-     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
-          t, dt, timer_val(2), j_lev, nwlt_global
+     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cfl=",es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+          t, dt, cfl, timer_val(2), j_lev, nwlt_global
      
      
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN

@@ -63,6 +63,11 @@ PROGRAM wavelet_interpolation
 
      CALL start_reader(TRIM(file_name))      ! initialize general file reader
 
+     res_path = 'results/'
+     call input_string ('results_dir',        res_path,          'default','results_dir')
+     res_path = TRIM(ADJUSTL(res_path))
+     IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+
      CALL input_string  ('file_name',         file_gen,          'stop',  '  base file name')
 
      CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
@@ -102,26 +107,86 @@ PROGRAM wavelet_interpolation
   
   
   
+
+
   
   
-  
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-     j_mn = 2
-     j_mx = 6
-     j_lev = 5
-     prd(:)= 1
-     mxyz(:) = 8
+  !
+  !-- Loop through each data file 
+  !
+  FIRST_STATION = .TRUE.
+  DO station_num = begin_station_num, end_station_num, step_station_num
+
+     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
+
+     !-----------------------------------------------------------
+     WRITE(file_num_str,FILE_NUM_FMT) station_num
+
+
 
 #ifdef MULTIPROC
-     domain_meth = 1
+     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+#else
+     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+#endif     
+
+
+
+
+
+  
+  
+  !-begin-------------------------------------------------------------------------------------------------------------------------------------------
+  ! partial read  +  pre_init_DB
+  
+     ! POSTPROCESS_PRE_INIT_DB=.TRUE.  will   CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
+     !                                        so that we have the solution dim, j_mn, j_mx, j_lev, prd(:), mxyz(:), ...
+     !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
+  
+#ifdef MULTIPROC
+     verb_read = 0
+     DO_APPEND = .TRUE.
+     CALL read_solution( scl, &
+                         IC_filename, &
+                         DO_READ_ALL_VARS_TRUE, &
+                         VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
+                         EXACT=.TRUE., &           ! get data without any assumptions
+                                                   !    read_solution from a stand-alone application to read exactly what is inside .res file,
+                                                   !    without making assumptions if it is a restart or initial condition.
+                                                   !    In a stand alone application we don't care, we need exact data.
+                         IGNOREINIT = .TRUE., &    ! ingore .inp values
+                         APPEND=DO_APPEND, &       ! append data from multiple .res files
+                         CLEAN_IC_DD=.FALSE., &    ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+                                                   !    and set a new repartitioning, except for called with
+                                                   !    domain_meth=-1 res2vis and n2m
+                         POSTPROCESS_PRE_INIT_DB= .TRUE. )
+#else
+     CALL read_solution( scl, &
+                         IC_filename, &
+                         DO_READ_ALL_VARS_TRUE, &
+                         EXACT=.TRUE., &
+                         IGNOREINIT = .TRUE., &
+                         POSTPROCESS_PRE_INIT_DB= .TRUE. )
+#endif     
+
+  
+
+!     j_mn = 2
+!     j_mx = 6
+!     j_lev = 5
+!     prd(:)= 1
+!     mxyz(:) = 8
+!     dim = 3
+
+#ifdef MULTIPROC
+     domain_meth  = 1
      domain_split = 1
-     domain_div = 0
+     domain_div   = 0
      domain_debug = .FALSE.
      domain_imbalance_tol = (/ 0.1_pr, 0.5_pr, 0.75_pr /)
-     domain_zoltan_verb = 0
+     domain_zoltan_verb   = 0
 #endif
      
-     dim = 3
 
 
 
@@ -155,32 +220,22 @@ PROGRAM wavelet_interpolation
      i_h_inp = 123456
      i_l_inp = 111111
 
+!#ifdef AdaptiveSpectrum_DEBUG
+     WRITE(*,'( A,I6, 5(A,I4), A,3I3, 2(A,3I6), 2(A,2I3) )') &
+                         ' par_rank=', par_rank, ' dim=', dim, ' j_mn=', j_mn, ' j_mx=', j_mx, ' j_lev=', j_lev, ' j_tree_root=', j_tree_root, &
+                         ' prd(:)=', prd(:), ' mxyz(:)=', mxyz(:), ' nxyz(:)=', nxyz(:), ' n_prdct(:)=', n_prdct(:), ' n_updt(:)=', n_updt(:)
+!#endif     
+
   
-  CALL pre_init_DB
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+     ! In parallel prior to  reading the full solution, pre_init_DB  must be called  in order to have a decomposition 
+     ! pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals 
+     CALL pre_init_DB                       
+  !                                       
+  !-end---------------------------------------------------------------------------------------------------------------------------------------------
 
 
 
 
-  
-  
-  !
-  !-- Loop through each data file 
-  !
-  DO station_num = begin_station_num, end_station_num, step_station_num
-
-     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
-
-     !-----------------------------------------------------------
-     WRITE(file_num_str,FILE_NUM_FMT) station_num
-
-
-
-#ifdef MULTIPROC
-     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
-#else
-     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
-#endif     
 
 
 
@@ -352,7 +407,7 @@ PROGRAM wavelet_interpolation
      !write log file
      IF (par_rank.EQ.0) THEN
         OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats', STATUS='UNKNOWN',POSITION='APPEND')
-        WRITE(1,'("% time   tke   total_diss   u_scaled_eps   v_scaled_eps   w_scaled_eps")')
+        IF (FIRST_STATION) WRITE(1,'("% time   tke   total_diss   u_scaled_eps   v_scaled_eps   w_scaled_eps")')
         WRITE(1,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
         CLOSE(1)
 #ifdef AdaptiveSpectrum_DEBUG
@@ -410,10 +465,13 @@ PROGRAM wavelet_interpolation
                     enrg_total, diss_total, e1d_total, e1d_num )
 
 
+     FIRST_STATION = .FALSE.
+
+
 #ifdef AdaptiveSpectrum_DEBUG
-    PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
-    CALL parallel_global_sum( REAL=e1d_total  )  ! Just to synchronize all ranks
-    PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
+     PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
+     CALL parallel_global_sum( REAL=e1d_total  )  ! Just to synchronize all ranks
+     PRINT *, ' par_rank', par_rank, '    e1d_total=', e1d_total
 #endif     
 
 
@@ -431,7 +489,9 @@ PROGRAM wavelet_interpolation
      IF (ASSOCIATED (scl_global))        DEALLOCATE (scl_global)
      IF (ALLOCATED  (n_var_wlt_fmly))    DEALLOCATE (n_var_wlt_fmly)
 
-     CALL DB_finalize
+     CALL release_memory_DB
+     !CALL DB_finalize   No need; it is called by  release_memory_DB
+     
      ! clean allocated in read_solution()
      CALL read_solution_free (scl)
      
