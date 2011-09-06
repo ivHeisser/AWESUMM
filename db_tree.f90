@@ -246,8 +246,14 @@ CONTAINS
 !!!!    IF( (IC_restart_mode > 0) .AND. (IC_COMMONFILE) ) THEN
 
 #define init_DB_tree_aux_DEBUG  
+
        ONE(1:dim) = 1
        number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
+
+       IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree) ! one rank per one tree number
+       ALLOCATE( par_proc_tree(1:number_of_trees) )
+       IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree) ! active wavelets per tree
+       ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
 
        IC_number_of_trees = SIZE( IC_par_proc_tree )
        ! find IC_j_tree_root level
@@ -275,6 +281,10 @@ CONTAINS
        IF (j_tree_root >= IC_j_tree_root) THEN
 #ifdef init_DB_tree_aux_DEBUG  
           IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
+          PRINT *, 'init_DB_tree_aux     j_tree_root     =', j_tree_root
+          PRINT *, 'init_DB_tree_aux     IC_j_tree_root  =', IC_j_tree_root
+          PRINT *, 'init_DB_tree_aux     SIZE(Nwlt_per_Tree)    =', SIZE(Nwlt_per_Tree)
+          PRINT *, 'init_DB_tree_aux     SIZE(IC_Nwlt_per_Tree) =', SIZE(IC_Nwlt_per_Tree)
 #endif
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
@@ -283,7 +293,8 @@ CONTAINS
 !!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
              ! the correspondent coordinates in .res file tree
              IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-             Nwlt_per_Tree(i) = IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root)) !splits tree with equivipartitioned sub-trees
+             PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
+             Nwlt_per_Tree(i) = INT(IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root))) !splits tree with equivipartitioned sub-trees
 !!$          PRINT *, ' '
           END DO
        ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.

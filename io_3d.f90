@@ -531,9 +531,6 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
-    PRINT *, num_4
-    PRINT *, par_proc_tree
-    PRINT *, Nwlt_per_Tree
     CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
@@ -592,6 +589,9 @@ CONTAINS
        PRINT *,'n_var',n_var
        PRINT *,'n_integrated',n_integrated
        PRINT *,'n_time_levels',n_time_levels
+       PRINT *, ' number_of_trees = ',  SIZE(par_proc_tree)
+       PRINT *, ' par_proc_tree   : ',  par_proc_tree
+       PRINT *, ' Nwlt_per_Tree   : ',  Nwlt_per_Tree
     END IF
 
     CALL RES_WRITE( rt_2, t, 1_4 )
@@ -796,9 +796,6 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
-    PRINT *, num_4
-    PRINT *, par_proc_tree
-    PRINT *, Nwlt_per_Tree
     CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...
@@ -857,6 +854,9 @@ CONTAINS
        PRINT *,'n_var',n_var
        PRINT *,'n_integrated',n_integrated
        PRINT *,'n_time_levels',n_time_levels
+       PRINT *, ' number_of_trees = ',  SIZE(par_proc_tree)
+       PRINT *, ' par_proc_tree   : ',  par_proc_tree
+       PRINT *, ' Nwlt_per_Tree   : ',  Nwlt_per_Tree
     END IF
 
     CALL RES_WRITE( rt_2, t, 1_4 )
@@ -1118,6 +1118,7 @@ CONTAINS
          len_uvars, ierr,                       &
          IC_par_rank, i, &                              ! counter of files to read
          local_PART_READ
+    INTEGER :: alloc_stat                               ! allocation status
     LOGICAL :: do_exact, read_all_vars, &
          do_append, do_ignoreinit, do_clean_ic_dd, &
          do_zero_update, do_postprocess_preinitdb
@@ -1129,11 +1130,6 @@ CONTAINS
     
     
     !============== GENERAL SECTION BEGIN =========================================================
-    NULLIFY (fntr)
-    NULLIFY (olen)
-    NULLIFY (utmp)
-    NULLIFY (uold)
-    
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
          verb_level_local = io_verb_flag (VERBLEVEL)
@@ -1150,6 +1146,14 @@ CONTAINS
     IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
+
+
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
+       NULLIFY (fntr)
+       NULLIFY (olen)
+       NULLIFY (utmp)
+       NULLIFY (uold)
+    END IF
 
 
     IF (do_exact) THEN
@@ -1199,8 +1203,8 @@ CONTAINS
        IF (do_read_commonfile) &
        CALL read_solution_aux_2common( &
             scl, &
-            TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'com.res' ), &
-            .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=local_PART_READ, FILENUMTOREAD=fntr, &
+            TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), &
+            .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, FILENUMTOREAD=fntr, &
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     ELSE
        CALL read_solution_aux_1( &
@@ -1219,6 +1223,28 @@ CONTAINS
     IF (do_read_commonfile)       RETURN
     
     
+
+
+
+    !-----------------------------------------
+    ! CALL parallel_set_files_to_read(...) :
+    ! read_solution_aux_2common(...)  does not CALL parallel_set_files_to_read(...)
+    ! since par_proc_tree() is not allocated  before  CALL read_solution_aux_2common(...)
+    ! par_proc_tree() is now allocated after first  CALL parallel_domain_decompose(...)  via  CALL pre_init_DB.
+    IF ( (IC_RES_VERSION .EQ. 5) .AND. (.NOT.do_read_commonfile) ) THEN
+       ! define which files to read
+       IF (.NOT.ASSOCIATED(fntr)) THEN
+          ALLOCATE( fntr(IC_par_size), STAT=alloc_stat )
+          CALL test_alloc( alloc_stat, 'fntr in read_solution', IC_par_size )
+          ! set fntr - which files to read
+          CALL parallel_set_files_to_read (fntr, IC_mxyz_global, IC_prd_global)
+
+       END IF
+    END IF
+
+
+
+
     
     !-------------- parallel reading --------------
     ! compute which files to read,
@@ -2177,6 +2203,8 @@ CONTAINS
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
+    NULLIFY(IC_mxyz_global)
+    NULLIFY(IC_prd_global)
 
     ! set default values:
     do_part_read    = 0        ! read all the file
@@ -2256,16 +2284,14 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
        END IF
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
-          IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
-          END IF
-          IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
-             CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
-          END IF
-       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
-          CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
+       IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
        END IF
+       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
+          CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+       END IF
+       CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
@@ -2275,35 +2301,33 @@ CONTAINS
     END IF
     
     
-    IF (ALLOCATED(IC_mxyz_global)) DEALLOCATE(IC_mxyz_global)
-    IF (ALLOCATED(IC_prd_global))  DEALLOCATE(IC_prd_global)
-    ALLOCATE( IC_mxyz_global(1:dim), STAT=alloc_stat )
-    ALLOCATE( IC_prd_global(1:dim),  STAT=alloc_stat )
+    IF (.NOT.ASSOCIATED(IC_mxyz_global)) ALLOCATE( IC_mxyz_global(1:dim), STAT=alloc_stat )
+    IF (.NOT.ASSOCIATED(IC_prd_global))  ALLOCATE( IC_prd_global(1:dim),  STAT=alloc_stat )    
     IC_mxyz_global(1:dim) =  mxyz_tmp(1:dim)
     IC_prd_global(1:dim)  =  prd_tmp(1:dim)
 
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
-    ! partial read - initial read of parallel restart
-    IF (do_part_read.EQ.2) THEN
-       ! define which files to read
-       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
-          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
-          ! set FILENUMTOREAD - which files to read
-          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
-
+!!    ! partial read - initial read of parallel restart
+!!    IF (do_part_read.EQ.2) THEN
+!!       ! define which files to read
+!!       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
+!!          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
+!!          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
+!!          ! set FILENUMTOREAD - which files to read
+!!          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
+!!
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
-       END IF
-       CALL close_res_file( filename )
+!!       END IF
+!!       CALL close_res_file( filename )
        ! prepare for readings from multiple stations
        IF(ALLOCATED(xx) ) DEALLOCATE(xx)
        IF(ALLOCATED(u) ) DEALLOCATE(u)
-       RETURN
-    END IF
+!!       RETURN
+!!    END IF
     
     
     CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
