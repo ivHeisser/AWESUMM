@@ -209,7 +209,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
     LOGICAL :: domain_change    ! parallel domain decompose() output parameter
-    INTEGER :: number_of_trees, IC_number_of_trees, i_pt(0:dim), IC_i_pt(0:dim), t_coord(1:dim), IC_i, IC_j_tree_root, ONE(dim)
+    INTEGER :: number_of_trees, IC_number_of_trees, i_pt(0:dim), IC_i_pt(0:dim), t_coord(1:dim), IC_coord(1:dim), IC_i, IC_j_tree_root, ONE(dim), N_tree_split
 
     NvecR_DB = nvec
     
@@ -279,12 +279,18 @@ CONTAINS
        ! NOTE: j_tree_root DOES NOT need to be the same
        ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
        IF (j_tree_root >= IC_j_tree_root) THEN
+          N_tree_split = 2**(dim*(j_tree_root-IC_j_tree_root))
+          IF(N_tree_split <=0) THEN  ! SANITY CHECK
+             WRITE(*,'("ERROR: N_tree_split <=0")') 
+             STOP
+          END IF
 #ifdef init_DB_tree_aux_DEBUG  
           IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
           PRINT *, 'init_DB_tree_aux     j_tree_root     =', j_tree_root
           PRINT *, 'init_DB_tree_aux     IC_j_tree_root  =', IC_j_tree_root
           PRINT *, 'init_DB_tree_aux     SIZE(Nwlt_per_Tree)    =', SIZE(Nwlt_per_Tree)
           PRINT *, 'init_DB_tree_aux     SIZE(IC_Nwlt_per_Tree) =', SIZE(IC_Nwlt_per_Tree)
+          PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
 #endif
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
@@ -292,9 +298,9 @@ CONTAINS
              t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
 !!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
              ! the correspondent coordinates in .res file tree
-             IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
+             IC_i = 1+SUM( INT(t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)) *IC_i_pt(0:dim-1) )
              PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
-             Nwlt_per_Tree(i) = INT(IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root))) !splits tree with equivipartitioned sub-trees
+             Nwlt_per_Tree(i) = MAX(1,INT(IC_Nwlt_per_Tree(IC_i)/N_tree_split)) !splits tree with equivipartitioned sub-trees
 !!$          PRINT *, ' '
           END DO
        ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
