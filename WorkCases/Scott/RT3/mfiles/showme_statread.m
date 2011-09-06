@@ -21,7 +21,7 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_testinRS_4';
+                filebase='rt_case00';
             case 2
                 filebase='rt_testin_105';
             case 3
@@ -318,7 +318,7 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_testinRS_4';
+                filebase='rt_case00';
             case 2
                 filebase='rt_testin_105';
             case 3
