@@ -60,6 +60,11 @@ MODULE io_3D
 
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
 
+ ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
+ !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
+ !   and used in            SUBROUTINE read_solution_aux_2(...) 
+  INTEGER, PRIVATE ::     n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global
+
 !#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
 !#define RES_READ_INTEGER4_ixyz_AR                                                                                 !AR 2/27/2011! added by AR
 !                          We need this variable in order to read the  32bit integer .res files.                   !AR 3/14/2011! added by Scott&AR
@@ -821,7 +826,7 @@ CONTAINS
     CALL RES_WRITE( it_2, j_mn, 1_4 )
     CALL RES_WRITE( it_2, j_mx, 1_4 )
     CALL RES_WRITE( it_2, j_lev, 1_4 )
-    CALL RES_WRITE( it_2, nlocal, 1_4 )
+!!  CALL RES_WRITE( it_2, nlocal, 1_4 )
     CALL RES_WRITE( it_2, it, 1_4 )
     CALL RES_WRITE( it_2, iwrite, 1_4 )
     CALL RES_WRITE( it_2, n_var, 1_4 )
@@ -848,7 +853,7 @@ CONTAINS
        PRINT *,'j_mn ',j_mn
        PRINT *,'j_mx ',j_mx
        PRINT *,'j_lev',j_lev
-       PRINT *,'nwlt ',nlocal
+!!     PRINT *,'nwlt ',nlocal
        PRINT *,'it',it
        PRINT *,'iwrite',iwrite
        PRINT *,'n_var',n_var
@@ -963,6 +968,10 @@ CONTAINS
     version_len_4 = num_4                                                                              
     CALL RES_WRITE( 'i4', num_4, 1_4 )                ! here we save string's length
     CALL RES_WRITE( 'i1', version_string, num_4 )     ! here we save the string
+
+
+    CALL RES_WRITE( it_2, nlocal, 1_4 )
+    IF (verb.GE.2) PRINT *,' nwlt =', nlocal
 
 
 
@@ -1311,6 +1320,8 @@ CONTAINS
     END DO
     
     
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
     IF (ASSOCIATED(utmp)) DEALLOCATE (utmp)
     IF (ASSOCIATED(uold)) DEALLOCATE (uold)
     IF (ASSOCIATED(olen)) DEALLOCATE (olen)
@@ -2318,9 +2329,9 @@ CONTAINS
 !!          ! set FILENUMTOREAD - which files to read
 !!          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
 !!
-          ! clean allocated
-          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
-          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+!!          ! clean allocated
+!!          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+!!          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
 !!       END IF
 !!       CALL close_res_file( filename )
        ! prepare for readings from multiple stations
@@ -2422,8 +2433,8 @@ CONTAINS
     CALL RES_READ( it_2, j_mx_read, 1_4 )
     CALL RES_READ( it_2, j_lev, 1_4 )
 
-    CALL RES_READ( it_2, nwlt_tmp, 1_4 )             ! number of wavelets in that particular file
-    nwlt = nwlt + nwlt_tmp
+!!  CALL RES_READ( it_2, nwlt_tmp, 1_4 )             ! number of wavelets in that particular file
+!!  nwlt = nwlt + nwlt_tmp
 
     
     CALL RES_READ( it_2, it, 1_4 )
@@ -2477,7 +2488,7 @@ CONTAINS
        PRINT *,'j_mn =',j_mn_read
        PRINT *,'j_mx =',j_mx_read
        PRINT *,'j_lev=',j_lev
-       PRINT *,'nwlt =',nwlt_tmp, nwlt
+!!     PRINT *,'nwlt =',nwlt_tmp, nwlt
        IF (verb.GE.2) THEN
           PRINT *,'it',it
           PRINT *,'iwrite (in .res file) = ', iwrite_read, ', iwrite = ', iwrite
@@ -2579,6 +2590,12 @@ CONTAINS
     END IF
     dt = MIN(dt, dt_original)
       
+
+    ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
+    n_var_rst_file__aux_2__global   = n_var_rst_file
+    card_n_var_save__aux_2__global  = card_n_var_save
+    save_vort__aux_2__global        = save_vort
+
 
 
     CALL close_res_file( filename )
@@ -2696,6 +2713,13 @@ CONTAINS
 
     
     
+    ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
+    n_var_rst_file  = n_var_rst_file__aux_2__global  
+    card_n_var_save = card_n_var_save__aux_2__global   
+    save_vort       = save_vort__aux_2__global   
+
+
+
     ! open .res file for reading
     ! check tree-c/io.h for details
     CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
@@ -2714,8 +2738,12 @@ CONTAINS
     CALL RES_READ( 'i4', version_len_4, 1_4 )                   ! version string size
     CALL RES_READ( 'i1', version_string, version_len_4 )        ! version string
     
+    CALL RES_READ( it_2, nwlt_tmp, 1_4 )                        ! number of wavelets in that particular file
+    nwlt = nwlt + nwlt_tmp
+
     ! if required, include version control here
     IF( verb.GE.1 ) WRITE (*,'(A)') version_string(1:version_len_4)
+    IF( verb.GE.1 ) PRINT *,'nwlt =', nwlt_tmp, nwlt
       
     ! ------------------------------------------------------
     ! prepare for single file reading

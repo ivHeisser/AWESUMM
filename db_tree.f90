@@ -251,8 +251,8 @@ CONTAINS
        number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
 
        IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree) ! one rank per one tree number
-       ALLOCATE( par_proc_tree(1:number_of_trees) )
        IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree) ! active wavelets per tree
+       ALLOCATE( par_proc_tree(1:number_of_trees) )
        ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
 
        IC_number_of_trees = SIZE( IC_par_proc_tree )
@@ -280,17 +280,19 @@ CONTAINS
        ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
        IF (j_tree_root >= IC_j_tree_root) THEN
           N_tree_split = 2**(dim*(j_tree_root-IC_j_tree_root))
-          IF(N_tree_split <=0) THEN  ! SANITY CHECK
-             WRITE(*,'("ERROR: N_tree_split <=0")') 
-             STOP
-          END IF
 #ifdef init_DB_tree_aux_DEBUG  
           IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
-          PRINT *, 'init_DB_tree_aux     j_tree_root     =', j_tree_root
-          PRINT *, 'init_DB_tree_aux     IC_j_tree_root  =', IC_j_tree_root
-          PRINT *, 'init_DB_tree_aux     SIZE(Nwlt_per_Tree)    =', SIZE(Nwlt_per_Tree)
-          PRINT *, 'init_DB_tree_aux     SIZE(IC_Nwlt_per_Tree) =', SIZE(IC_Nwlt_per_Tree)
-          PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
+!!$       IF(N_tree_split <=0) THEN  ! SANITY CHECK
+!!$          WRITE(*,'("ERROR: N_tree_split <=0")') 
+!!$          STOP
+!!$       END IF
+!!$       PRINT *, 'init_DB_tree_aux     j_tree_root     =', j_tree_root
+!!$       PRINT *, 'init_DB_tree_aux     IC_j_tree_root  =', IC_j_tree_root
+!!$       PRINT *, 'init_DB_tree_aux     SIZE(Nwlt_per_Tree)    =', SIZE(Nwlt_per_Tree)
+!!$       PRINT *, 'init_DB_tree_aux     SIZE(IC_Nwlt_per_Tree) =', SIZE(IC_Nwlt_per_Tree)
+!!$       PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
+!!$       IF (ALLOCATED(IC_Nwlt_per_Tree))      PRINT *, ' IC_Nwlt_per_Tree   allocated '
+!!$       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) PRINT *, ' IC_Nwlt_per_Tree   NOT allocated '
 #endif
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
@@ -299,7 +301,7 @@ CONTAINS
 !!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
              ! the correspondent coordinates in .res file tree
              IC_i = 1+SUM( INT(t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)) *IC_i_pt(0:dim-1) )
-             PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
+!!$          PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
              Nwlt_per_Tree(i) = MAX(1,INT(IC_Nwlt_per_Tree(IC_i)/N_tree_split)) !splits tree with equivipartitioned sub-trees
 !!$          PRINT *, ' '
           END DO
@@ -307,12 +309,13 @@ CONTAINS
 #ifdef init_DB_tree_aux_DEBUG  
           IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
 #endif
-          Nwlt_per_tree=0
+          Nwlt_per_tree(:)=0
+          N_tree_split = 2**(IC_j_tree_root-j_tree_root)
           DO IC_i=1,IC_number_of_trees
              ! coordinates in .res file tree
              t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
              ! the correspondent current processor's tree coordinates
-             i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
+             i = 1+SUM( t_coord(1:dim)/N_tree_split *i_pt(0:dim-1) )
              Nwlt_per_Tree(i) = Nwlt_per_Tree(i) + IC_Nwlt_per_Tree(IC_i) !Adds multiple trees to one
           END DO
        END IF
@@ -335,13 +338,14 @@ CONTAINS
 #ifdef init_DB_tree_aux_DEBUG  
           IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 4'
 #endif
+          N_tree_split = 2**(j_tree_root-IC_j_tree_root)
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
              ! current processor's tree coordinates
              t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
 !!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
              ! the correspondent coordinates in .res file tree
-             IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
+             IC_i = 1+SUM( t_coord(1:dim)/N_tree_split *IC_i_pt(0:dim-1) )
 !!$          PRINT *, 'IC_tree #',IC_i
              par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
@@ -371,7 +375,6 @@ CONTAINS
        !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
        !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
 #endif
-
     ELSE
        !--------------- setup tree structure -----------------------------------------
        ! distribute domains among processors
