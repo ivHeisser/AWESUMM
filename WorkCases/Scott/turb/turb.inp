@@ -180,10 +180,11 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
-Nspec = 2      # Nsp: number of species
-myverblev = 0   # myverblev: my verb level 0=print nothing,1=print some things,2=print all things
-convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
-boundY = F     # boundY: T to bound Y to [0,1] in user_pre/post_process
+Nspec = 2                 # Nsp: number of species
+mydt_orig = 1.0000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
+myverblev = 0             # myverblev: my verb level 0=print nothing,1=print some things,2=print all things
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
 ########## NONDIMENSIONALS ##########

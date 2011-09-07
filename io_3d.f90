@@ -516,9 +516,11 @@ CONTAINS
     num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
     CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
     CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
-    PRINT *, num_4
-    PRINT *, par_proc_tree
-    PRINT *, Nwlt_per_Tree
+    IF (verb.GE.2) THEN            ! (verb==2)
+       PRINT *, num_4
+       PRINT *, par_proc_tree
+       PRINT *, Nwlt_per_Tree
+    END IF
     CALL RES_WRITE( it_2, Nwlt_per_Tree, num_4 )      ! OLEG: 07.14.2011 for beter load balancing of restart files
     num_4 = dim
     CALL RES_WRITE( it_2, mxyz, num_4 )               ! ...

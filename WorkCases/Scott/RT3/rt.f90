@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos
+  REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos, mydt_orig
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -6926,6 +6926,7 @@ CONTAINS
     call input_real ('smTP_deltadel',smTP_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
     call input_real ('tempsig',tempsig,'stop', 'tempsig: sigma for temperature hump')
     call input_real ('tempamp',tempamp,'stop', 'tempamp: amplitude for temperature hump')
+    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
@@ -7002,6 +7003,9 @@ CONTAINS
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
+
+    IF (mydt_orig < 0.0_pr) mydt_orig = dt
+    IF (IC_restart_mode==1) dt_original = mydt_orig
 
     IF (NOT(buffBC) .AND. NOT(cnvtBC)) modwallvals=.FALSE.
 
@@ -7670,6 +7674,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
   INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
+
+  IF (it>0) dt_original = mydt_orig
 
   use_default = .FALSE.
 

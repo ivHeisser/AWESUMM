@@ -1969,7 +1969,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, deltakmax, maxMa
+  REAL (pr) :: peakchange, deltakmax, maxMa, mydt_orig
   REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos
   REAL (pr) :: Tint, Pint, gammR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  bD_in, gr_in, mu_in, kk_in, cp_in, MW_in, gamm, YR  
@@ -4440,6 +4440,7 @@ CONTAINS
     CALL input_real ('u0avg',u0avg,'stop', 'u0avg: average value for u0 velocity')
     CALL input_real ('dt_PDF',dt_PDF,'stop', 'dt_PDF: save PDFs at every dt_PDF, set <0 for every timestep')
     call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
+    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
 
     CALL input_integer ('rndsd1',rndsd1,'stop','rndsd1: random seed 1')
     CALL input_integer ('rndsd2',rndsd2,'stop','rndsd2: random seed 2')
@@ -4494,6 +4495,9 @@ CONTAINS
     CALL input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
     CALL input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     CALL input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
+
+    IF (mydt_orig < 0.0_pr) mydt_orig = dt
+    IF (IC_restart_mode==1) dt_original = mydt_orig
 
     IF (myj_IC == -1) THEN
        myj_IC=j_mx
@@ -4908,6 +4912,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(nwlt) :: gam, sos
   INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
+  IF (it>0) dt_original = mydt_orig
+  
   use_default = .FALSE.
 
   flor = 1e-12_pr

@@ -75,7 +75,7 @@ time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-03      #  dt
+dt = 1.0000000e-05      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -88,13 +88,13 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0500      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/rt_testinRS_6.0900.p0.res'
+IC_filename = 'results/rt_testinRS_6.0002.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -183,10 +183,11 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
-Nspec = 2      # Nsp: number of species
-GRAV = T       # GRAV: T to include body force terms, F to ingore them
-convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
-boundY = F     # boundY: T to bound Y to [0,1] in user_pre/post_process
+Nspec = 2                 # Nsp: number of species
+mydt_orig = 1.0000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
+GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
 ########## NONDIMENSIONALS ##########
