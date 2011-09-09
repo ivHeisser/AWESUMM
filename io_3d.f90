@@ -3415,34 +3415,33 @@ CONTAINS
        
        call input_integer ('IC_restart_station',IC_restart_station,'stop', &
             ' IC_restart_station, after restart the next station number to use')
-            
-       !
-       !do_Sequential_run
-       !
-       do_Sequential_run = .FALSE.
-       call input_logical ('do_Sequential_run', do_Sequential_run, 'default', ' do_Sequential_run')
-       IF (do_Sequential_run) THEN
-          OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
-          IF( io_status == 0 ) THEN
-             READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
-             IF (tmp_int .LE. IC_restart_station) CALL error ('IC_restart_station in  sequentialrun.log   <=   IC_restart_station in .inp file')
-             IC_restart_station = tmp_int
-             IC_restart_mode    = 1
-             IC_restart         = .TRUE.
-             IC_from_file       = .FALSE.
-             IC_adapt_grid      = .FALSE.             
-             tmp_int = tmp_int-1
-             tmp_str =    char(ichar('0') + mod(tmp_int/1000,10)) &
-                       // char(ichar('0') + mod(tmp_int/100,10))  &
-                       // char(ichar('0') + mod(tmp_int/10,10))   &
-                       // char(ichar('0') + mod(tmp_int,10)) 
-             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel
-          END IF
-          CLOSE (UNIT_SEQUENTIAL_RUN)
-       END IF
-            
     END IF
 
+    !
+    !do_Sequential_run
+    !
+    do_Sequential_run = .FALSE.
+    call input_logical ('do_Sequential_run', do_Sequential_run, 'default', ' do_Sequential_run')
+    IF (do_Sequential_run) THEN
+       OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+       IF( io_status == 0 ) THEN
+          READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
+          IF (tmp_int .LE. IC_restart_station) CALL error ('iwrite in  .sequentialrun.log   <=   IC_restart_station in .inp file')
+          IC_restart_station = tmp_int+1
+          IC_restart_mode    = 1
+          IC_restart         = .TRUE.
+          IC_from_file       = .FALSE.
+          IC_adapt_grid      = .FALSE.             
+          !tmp_int = tmp_int-1
+          tmp_str =    char(ichar('0') + mod(tmp_int/1000,10)) &
+                    // char(ichar('0') + mod(tmp_int/100,10))  &
+                    // char(ichar('0') + mod(tmp_int/10,10))   &
+                    // char(ichar('0') + mod(tmp_int,10)) 
+          IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel
+       END IF
+       CLOSE (UNIT_SEQUENTIAL_RUN)
+    END IF
+  
     ! datafile_formatted is obsolete
     datafile_formatted = .FALSE.
     call input_logical ('Data_file_format',datafile_formatted,'default', &
@@ -3606,6 +3605,15 @@ CONTAINS
 
     call input_real ('t_end',t_end,'stop', &
          ' tend')
+
+    !
+    !IC_SINGLE_LOOP   for   do_Sequential_run=T & t_begin<t_end (Time Integration Problems)
+    !
+    IF ( do_Sequential_run .AND. (t_begin < t_end) ) THEN
+       OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+       IF( io_status == 0 )  IC_SINGLE_LOOP = .TRUE.
+       CLOSE (UNIT_SEQUENTIAL_RUN)
+    END IF
 
     call input_real ('dt',dt,'stop', &
          ' dt')

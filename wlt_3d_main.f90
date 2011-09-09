@@ -105,6 +105,9 @@ PROGRAM wavelet_transform
        nwlt_tmp                       ! counter
     
   INTEGER :: i1(1), ixyz(3) !test 
+
+  CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
+  INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
   
 
 #ifdef OLEG_CONV
@@ -1223,8 +1226,13 @@ PROGRAM wavelet_transform
         !do_Sequential_run
         !
         IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
-           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite
+           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
+           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
+           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
+                                                     'This is the last sattion number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
+                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                     ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
            CLOSE (UNIT_SEQUENTIAL_RUN)
         END IF
 
