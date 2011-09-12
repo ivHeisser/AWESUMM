@@ -48,6 +48,7 @@ MODULE parallel
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
+       parallel_broadcast_int,           & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
        parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
@@ -681,6 +682,19 @@ CONTAINS
     CALL MPI_BCAST ( REAL, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (value of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+    
+    INTEGER :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_INOUT, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int
 
   !-----------------------------------------------------------
   ! perform global broadcast operation
@@ -2992,6 +3006,11 @@ CONTAINS
     USE precision
     REAL(pr), INTENT(INOUT) :: REAL
   END SUBROUTINE parallel_broadcast
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+  END SUBROUTINE parallel_broadcast_int
   !--------------------------------------------------------
   SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
     USE precision

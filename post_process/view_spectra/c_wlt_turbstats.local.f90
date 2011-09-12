@@ -53,8 +53,14 @@ PROGRAM wavelet_interpolation
 
   call start_reader(TRIM(file_name))      ! initialize general file reader
 
+  res_path = 'results/'
+  call input_string ('results_dir',        res_path,          'default','results_dir')
+  res_path = TRIM(ADJUSTL(res_path))
+  IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+
   call input_string ('file_name',file_gen,'stop', &
          '  base file name')
+  IF (file_gen(LEN_TRIM(file_gen):LEN_TRIM(file_gen)) .NE. '.') file_gen = TRIM(ADJUSTL(file_gen))//'.'
 
   call input_integer ('begin_station_num',begin_station_num,'stop', &
          '  begin_station_num')
@@ -111,12 +117,23 @@ PROGRAM wavelet_interpolation
     !--------------------
 
      WRITE(file_num_str,FILE_NUM_FMT) station_num
-     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+
+
+     CALL read_solution_version( IC_filename )
+     IF ( IC_RES_VERSION .EQ. 5 ) THEN
+        WRITE (*,'("unsupported version: ",I6)') IC_RES_VERSION      
+        PRINT *, 'ERROR: Non-Adaptive Spectrum code only reads serial .res files.'
+        PRINT *, 'Exiting ...'                                            
+        STOP
+     END IF
+
+
      ! IC_restart is assumed to be known so it is not passed as a parameter into new
      ! endien independent format read_solution_aux...
      ! It is a parameter for read_solution for backward compatibility only.
      IC_restart = .FALSE.
-     CALL read_solution( scl, IC_filename, &
+     CALL read_solution( scl, IC_filename, DO_READ_COMMONFILE_FALSE, &
 	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 
 
@@ -201,7 +218,7 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
      ! this filter eps_post is added to the file name.
      !
      IF( eps_post == 0.0 ) THEN
-        outputfile = 'results/'//TRIM(file_gen)//'.'
+        outputfile = 'results/'//TRIM(file_gen)
      ELSE
         WRITE (epsname, '(f10.6)') eps_post
         ! WRITE leaves initial blanks if the non-decimal part is not big

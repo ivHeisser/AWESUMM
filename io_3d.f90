@@ -63,7 +63,7 @@ MODULE io_3D
  ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
  !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
  !   and used in            SUBROUTINE read_solution_aux_2(...) 
-  INTEGER, PRIVATE ::     n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global
+  INTEGER, PRIVATE ::     len_uvars__aux_2__global, n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global
 
 !#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
 !#define RES_READ_INTEGER4_ixyz_AR                                                                                 !AR 2/27/2011! added by AR
@@ -1133,6 +1133,8 @@ CONTAINS
          do_zero_update, do_postprocess_preinitdb
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
+    CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_read_string
+    CHARACTER (LEN=1024)        :: fntr_read_string
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
     REAL (pr), POINTER :: utmp(:,:), uold(:,:)         ! buffers for u array rearranging
     INTEGER, POINTER :: olen(:,:,:,:)        ! old length buffer for index_DB
@@ -1157,43 +1159,43 @@ CONTAINS
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
+    !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
-    END IF
 
 
-    IF (do_exact) THEN
-       IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
-       read_all_vars = .TRUE.                                          ! reset flags
-       !! why do we do this !!!!!!!!!!!!!!!
-       !!  IC_restart = .FALSE.                                            ! ...
-       !! why do we do this !!!!!!!!!!!!!!!
-    ELSE
-       ! Check arguments make sense
-       IF ( do_read_all_vars .AND. IC_restart ) &
-            CALL error ( &
-            'Error calling  read_solution()', &
-            'do_read_all_vars=T and IC_restart=T', &
-            'Both arguments may not be set to true while calling read_solution()' )
-       
-    END IF
-    
-    
-    len_uvars = 0
-    IF (ALLOCATED(u_variable_names)) &
-         len_uvars = SIZE(u_variable_names(:))
-    
-    
-    IF (verb_level_local.EQ.1) THEN
-       IF (par_rank.EQ.0) THEN
-          WRITE (*,'(" ")')
-          WRITE (*, '("Reading Solution file(s): ",A)') TRIM(filename)
+       IF (do_exact) THEN
+          IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
+          read_all_vars = .TRUE.                                          ! reset flags
+          !! why do we do this !!!!!!!!!!!!!!!
+          !!  IC_restart = .FALSE.                                            ! ...
+          !! why do we do this !!!!!!!!!!!!!!!
+       ELSE
+          ! Check arguments make sense
+          IF ( do_read_all_vars .AND. IC_restart ) &
+               CALL error ( &
+               'Error calling  read_solution()', &
+               'do_read_all_vars=T and IC_restart=T', &
+               'Both arguments may not be set to true while calling read_solution()' )
        END IF
-    ELSE
-       WRITE (*, '("Reading Solution file(s): ",A)') TRIM(filename)
+    
+    
+       len_uvars = 0
+       IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
+    END IF
+
+
+
+    IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
+    IF (par_rank.EQ.0) THEN 
+       IF (do_read_commonfile) THEN
+          WRITE (*, '("Reading Common Solution file(s): ",A,"   by ",I6," processes")') TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), par_size
+       ELSE IF (do_postprocess_preinitdb) THEN        
+          WRITE (*, '("Reading Solution file(s): ",       A,"   by ",I6," processes")') TRIM(filename), par_size
+       END IF
     END IF
     !============== GENERAL SECTION END ===========================================================
 
@@ -1228,9 +1230,7 @@ CONTAINS
        END IF
     END IF
 
-    IF (do_postprocess_preinitdb) RETURN
-    IF (do_read_commonfile)       RETURN
-    
+    IF (do_postprocess_preinitdb .OR. do_read_commonfile)  RETURN
     
 
 
@@ -1251,6 +1251,19 @@ CONTAINS
        END IF
     END IF
 
+    IF (verb_level_local.GE.2) PRINT *, IC_RES_VERSION, local_PART_READ, do_read_commonfile, do_postprocess_preinitdb, IC_par_size, IC_restart
+
+    fntr_read_string = ""
+    DO IC_par_rank = 0,IC_par_size-1
+       !!WRITE (*, ADVANCE='NO', '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=")') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )
+       IF (fntr(IC_par_rank+1)) THEN
+          WRITE(IC_par_rank_read_string,'(I6)') IC_par_rank
+          fntr_read_string = TRIM(ADJUSTL(fntr_read_string))//IC_par_rank_read_string
+          !!WRITE (*, ADVANCE='NO', '(I6)') IC_par_rank
+       END IF
+    END DO
+    WRITE (*, '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=",A)') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), fntr_read_string
+    !!WRITE (*, ADVANCE='YES', '(" ")')   
 
 
 
@@ -1434,6 +1447,7 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
     IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
     
+
     
     ! open .res file for reading
     ! check tree-c/io.h for details
@@ -2004,7 +2018,7 @@ CONTAINS
                 scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
-                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var: ', tmp_name_str
+                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var  : ', tmp_name_str
                 exit ! exit loop
              END IF
           END DO
@@ -2230,8 +2244,9 @@ CONTAINS
     IF (PRESENT(IGNOREINIT))   do_ignoreinit = IGNOREINIT
     IF (PRESENT(CLEAN_IC_DD))  do_clean_ic_dd = CLEAN_IC_DD
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
+
     
-    
+
     ! open .res file for reading
     ! check tree-c/io.h for details
     CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
@@ -2456,14 +2471,14 @@ CONTAINS
     CALL RES_READ( it_2, n_time_levels, 1_4 )
 
     
-    ! partial read - read all but u and indx_DB
-    IF (do_part_read.EQ.3) THEN
-       mxyz(1:dim) = mxyz_tmp(1:dim)
-       j_mn = j_mn_read
-       j_mx = j_mx_read
-       CALL close_res_file( filename )
-       RETURN
-    END IF
+!!    ! partial read - read all but u and indx_DB
+!!    IF (do_part_read.EQ.3) THEN
+!!       mxyz(1:dim) = mxyz_tmp(1:dim)
+!!      j_mn = j_mn_read
+!!       j_mx = j_mx_read
+!!       CALL close_res_file( filename )
+!!       RETURN
+!!    END IF
 
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
@@ -2592,9 +2607,17 @@ CONTAINS
       
 
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
+    len_uvars__aux_2__global        = len_uvars
     n_var_rst_file__aux_2__global   = n_var_rst_file
     card_n_var_save__aux_2__global  = card_n_var_save
     save_vort__aux_2__global        = save_vort
+
+    IF (verb.GE.2) THEN
+       PRINT *, 'read_solution_aux_2common  len_uvars       : ', len_uvars 
+       PRINT *, 'read_solution_aux_2common  n_var_rst_file  : ', n_var_rst_file 
+       PRINT *, 'read_solution_aux_2common  card_n_var_save : ', card_n_var_save 
+       PRINT *, 'read_solution_aux_2common  save_vort       : ', save_vort 
+    END IF
 
 
 
@@ -2714,6 +2737,7 @@ CONTAINS
     
     
     ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
+    len_uvars       = len_uvars__aux_2__global
     n_var_rst_file  = n_var_rst_file__aux_2__global  
     card_n_var_save = card_n_var_save__aux_2__global   
     save_vort       = save_vort__aux_2__global   
@@ -2925,7 +2949,7 @@ CONTAINS
                 scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
-                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var: ', tmp_name_str
+                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var  : ', tmp_name_str
                 exit ! exit loop
              END IF
           END DO
@@ -2961,16 +2985,17 @@ CONTAINS
        !PRINT *,' card_n_var_save ', card_n_var_save
        ! if we saved vorticity then add dim to card_n_var_save 
        IF( save_vort == 1 ) card_n_var_save = card_n_var_save + dim
+       !!PRINT *, 'card_n_var_save & len_uvars & dim:', card_n_var_save, len_uvars, dim 
 
        DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
           num_4 = LEN(tmp_name_str)
           CALL RES_READ( 'i1', tmp_name_str, num_4 )
           CALL RES_READ( it_2, u_slot, 1_4 )
-          !PRINT *, 'Read var name header: ', tmp_name_str 
+          !!PRINT *, 'Read var name header: ', tmp_name_str 
           !find if this variable is requested in u_variable_names
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
-             !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
+             !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
              IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
                   TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                 found = .TRUE. 
@@ -3022,8 +3047,14 @@ CONTAINS
        
        !check that we got all the variables requested
        IF( .NOT. done .AND. IC_restart ) &
+       !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
        
+       IF (verb.GE.2) THEN
+          DO i = 1,  len_uvars
+             WRITE(*,'( A, I6, A, I3, 2A )') ' par_rank ', par_rank, ' u_variable_names(', i, ')', u_variable_names(i)
+          END DO
+       END IF
     END IF
     ! --------------------------- end ---------------------------
     ! ---------------------------- U ----------------------------
@@ -3083,48 +3114,63 @@ CONTAINS
     
 
   
-    
-    ! open .res file for reading
-    ! check tree-c/io.h for details
-    CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
-    IF (ierr_4.NE.0_4) THEN
-       WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
-       ierr = 1
-       IF (ierr.NE.0 ) CALL error ('Error while reading solution file')
-       RETURN
-    END IF
     ierr = 0
+
+    IF (par_rank .EQ. 0) THEN
+      
+       ! open .res file for reading
+       ! check tree-c/io.h for details
+       CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
+       IF (ierr_4 .EQ. 0_4) THEN
+
+          ! set integer and real types for RES_READ
+          CALL set_default_types( it_2, rt_2 )
+    
+          ! each RES_READ here should have a correspondent
+          ! RES_WRITE in save_solution_aux_1
+          CALL RES_READ( 'i4', version_len_4, 1_4 )                   ! version string size
+          CALL RES_READ( 'i1', version_string, version_len_4 )        ! version string
     
 
-    ! set integer and real types for RES_READ
-    CALL set_default_types( it_2, rt_2 )
-    
-    ! each RES_READ here should have a correspondent
-    ! RES_WRITE in save_solution_aux_1
-    CALL RES_READ( 'i4', version_len_4, 1_4 )                   ! version string size
-    CALL RES_READ( 'i1', version_string, version_len_4 )        ! version string
-    
+          SELECT CASE (version_string(1:version_len_4))   
+             CASE ('VERSION=1 @')    
+                IC_RES_VERSION = 1
+             CASE ('VERSION=2 @')    
+                IC_RES_VERSION = 2
+             CASE ('VERSION=3 @')    
+                IC_RES_VERSION = 3
+             CASE ('VERSION=4 @')    
+                IC_RES_VERSION = 4
+             CASE ('VERSION=5 @')    
+                IC_RES_VERSION = 5
+             CASE DEFAULT        ! something else
+                ierr = 2
+          END SELECT
 
-    SELECT CASE (version_string(1:version_len_4))   
-       CASE ('VERSION=1 @')    
-          IC_RES_VERSION = 1
-       CASE ('VERSION=2 @')    
-          IC_RES_VERSION = 2
-       CASE ('VERSION=3 @')    
-          IC_RES_VERSION = 3
-       CASE ('VERSION=4 @')    
-          IC_RES_VERSION = 4
-       CASE ('VERSION=5 @')    
-          IC_RES_VERSION = 5
-       CASE DEFAULT        ! something else
-          IF (par_rank.EQ.0) WRITE (*,'("unsupported version: ",A)') TRIM(version_string)      
-          IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
-          CALL parallel_finalize; STOP                                                         
-    END SELECT
+       ELSE
+          ierr = 1
+       END IF
+       CALL close_res_file( filename )
+    END IF
 
 
 
-    CALL close_res_file( filename )
+    CALL parallel_broadcast_int( IC_RES_VERSION )
+    CALL parallel_broadcast_int( ierr )
+   
+   
+    IF (ierr .NE. 0)  THEN
+       SELECT CASE (ierr)   
+          CASE (1)    
+             IF (par_rank.EQ.0) WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
+             CALL error ('Error while reading solution file')
+          CASE (2)    
+             IF (par_rank.EQ.0) WRITE (*,'("unsupported version: ",A)') TRIM(version_string)      
+             IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
+       END SELECT
+       CALL parallel_finalize; STOP
+    END IF
+ 
     
   END SUBROUTINE read_solution_version
 
