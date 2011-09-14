@@ -26,10 +26,12 @@ MODULE io_3D
        read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_aux_2,           &  ! 09/01/2011 format
+       read_solution_aux_2common,     &  ! 09/01/2011 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_hdr,             &  ! obsolete 01/31/2007 format, auxiliary function, do NOT edit
        save_solution_aux_1,           &  ! 02/01/2007 format
        save_solution_aux_2,           &  ! 09/01/2011 format
+       save_solution_aux_2common,     &  ! 09/01/2011 format
        serious_warning_message,       &  ! warning if the format is obsolete
        set_default_types,             &  ! find the storage size of default integer and real
        set_zero_n_updt_for_multiproc, &  ! set n_updt to zero
@@ -1192,7 +1194,7 @@ CONTAINS
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
        IF (do_read_commonfile) THEN
-          WRITE (*, '("Reading Common Solution file(s): ",A,"   by ",I6," processes")') TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), par_size
+          WRITE (*, '("Reading Common Solution file(s): ",A,"   by   rank=0")')         TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' )
        ELSE IF (do_postprocess_preinitdb) THEN        
           WRITE (*, '("Reading Solution file(s): ",       A,"   by ",I6," processes")') TRIM(filename), par_size
        END IF
@@ -2249,7 +2251,9 @@ CONTAINS
 
     ! open .res file for reading
     ! check tree-c/io.h for details
-    CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
+    IF (par_rank.EQ.0) &
+       CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
+    CALL parallel_broadcast_int( ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
        ierr = 1
@@ -2257,19 +2261,25 @@ CONTAINS
     END IF
     ierr = 0
 
-    ! set integer and real types for RES_READ
-    CALL set_default_types( it_2, rt_2 )
+    IF (par_rank.EQ.0) THEN
+       ! set integer and real types for RES_READ
+       CALL set_default_types( it_2, rt_2 )
     
-    ! each RES_READ here should have a correspondent
-    ! RES_WRITE in save_solution_aux_1
-    CALL RES_READ( 'i4', version_len_4, 1_4 )                   ! version string size
-    CALL RES_READ( 'i1', version_string, version_len_4 )        ! version string
+       ! each RES_READ here should have a correspondent
+       ! RES_WRITE in save_solution_aux_1
+       CALL RES_READ( 'i4', version_len_4, 1_4 )                   ! version string size
+       CALL RES_READ( 'i1', version_string, version_len_4 )        ! version string
     
-    ! if required, include version control here
-    IF( verb.GE.1 ) WRITE (*,'(A)') version_string(1:version_len_4)
+       ! if required, include version control here
+       IF( verb.GE.1 ) WRITE (*,'(A)') version_string(1:version_len_4)
     
-    ! read dimension; for restart it should coincide with .inp
-    CALL RES_READ( it_2, i, 1_4 )
+       ! read dimension; for restart it should coincide with .inp
+       CALL RES_READ( it_2, i, 1_4 )
+    END IF
+    CALL parallel_broadcast_int( i )    
+    CALL parallel_broadcast_int( version_len_4 )    
+    CALL parallel_broadcast_char( version_string, version_len_4 )    
+    !!WRITE (*,'(A,I6,2A)') 'par_rank=',par_rank,'   version_string=', version_string(1:version_len_4)
     IF (.NOT.(do_exact.OR.do_ignoreinit) ) THEN
        IF (i.NE.dim) CALL error ('unsupported: different dimension in .res and .inp files')
     END IF
@@ -2277,7 +2287,8 @@ CONTAINS
     
     ! partial read - read dimension
     IF (do_part_read.EQ.1) THEN
-       CALL close_res_file( filename )
+       IF (par_rank.EQ.0) &
+          CALL close_res_file( filename )
        RETURN
     END IF
 
@@ -2300,8 +2311,13 @@ CONTAINS
        !              for old parallel run and .p*.res              are saved for each station   but
        ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
        !
-       CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
-       CALL RES_READ( 'i4', num_4, 1_4 )                                ! size of par_proc_tree(:)
+       IF (par_rank.EQ.0) THEN
+          CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
+          CALL RES_READ( 'i4', num_4, 1_4 )                                ! size of par_proc_tree(:)
+       END IF
+       CALL parallel_broadcast_int( IC_par_size )    
+       CALL parallel_broadcast_int( num_4 )    
+      
        IF (ALLOCATED(IC_par_proc_tree)) THEN
           IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
        END IF
@@ -2309,7 +2325,11 @@ CONTAINS
           ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
           CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
        END IF
-       CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
+
+       IF (par_rank.EQ.0) &
+          CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
+       CALL parallel_broadcast_int_1D_array( IC_par_proc_tree, num_4 )   
+
        IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
           IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
        END IF
@@ -2317,10 +2337,19 @@ CONTAINS
           ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
           CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
        END IF
-       CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
-       num_4 = dim
-       CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
-       CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
+   
+       IF (par_rank.EQ.0) &
+          CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
+       CALL parallel_broadcast_int_1D_array( IC_Nwlt_per_Tree, num_4 )   
+
+       IF (par_rank.EQ.0) THEN
+          num_4 = dim
+          CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
+          CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
+       END IF
+       CALL parallel_broadcast_int( num_4 )    
+       CALL parallel_broadcast_int_1D_array( mxyz_tmp, num_4 )   
+       CALL parallel_broadcast_int_1D_array( prd_tmp, num_4 )   
     ELSE
        WRITE (*,'("[read_solution_aux_2common]  unsupported version: ",A)') TRIM(version_string)
        CALL error
@@ -2356,7 +2385,9 @@ CONTAINS
 !!    END IF
     
     
-    CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
+    IF (par_rank.EQ.0) &
+       CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
+    CALL parallel_broadcast_int( n_wlt_fmly_tmp )
 
     !
     ! --- WARNING ---
@@ -2389,8 +2420,12 @@ CONTAINS
     ! --------------------------------------------------------
 
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
-    CALL RES_READ( it_2, n_prdct_resfile, num_4 )
-    CALL RES_READ( it_2, n_updt_resfile, num_4 )
+    IF (par_rank.EQ.0) THEN
+       CALL RES_READ( it_2, n_prdct_resfile, num_4 )
+       CALL RES_READ( it_2, n_updt_resfile,  num_4 )
+    END IF
+    CALL parallel_broadcast_int_1D_array( n_prdct_resfile, num_4 )
+    CALL parallel_broadcast_int_1D_array( n_updt_resfile,  num_4 )
     IF ( par_size.GT.1 .AND. ANY( n_updt_resfile(0:n_wlt_fmly).NE.0) ) &
          CALL error ( &
          '  Attempt to restart from .res file with N_update>0 on several processors.', &
@@ -2419,20 +2454,34 @@ CONTAINS
     
 
     
-    CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
-    CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
-    CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
-    CALL RES_READ( it_2, n_assym_updt_bnd, num_4 )   ! ...
+    IF (par_rank.EQ.0) THEN
+       CALL RES_READ( it_2, n_assym_prdct,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
+       CALL RES_READ( it_2, n_assym_updt,      num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_updt_bnd,  num_4 )  ! ...
 
-    CALL RES_READ( it_2, card_n_var_save, 1_4 )
-    CALL RES_READ( it_2, save_vort, 1_4 )
+       CALL RES_READ( it_2, card_n_var_save, 1_4 )
+       CALL RES_READ( it_2, save_vort, 1_4 )
+    END IF
+    CALL parallel_broadcast_int_array( n_assym_prdct,     num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt,      num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_prdct_bnd, num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt_bnd,  num_4 )   
+    CALL parallel_broadcast_int( card_n_var_save )    
+    CALL parallel_broadcast_int( save_vort )    
 
     num_4 = dim
-    CALL RES_READ( it_2, nxyz, num_4 )               ! the arrays are (1:dim)
+    IF (par_rank.EQ.0) &
+       CALL RES_READ( it_2, nxyz, num_4 )               ! the arrays are (1:dim)
+    CALL parallel_broadcast_int_1D_array( nxyz, num_4 )   
     
     IF (version_string(1:version_len_4) .EQ. 'VERSION=1 @') THEN ! it is moved to domain decomposition section
-       CALL RES_READ( it_2, mxyz_tmp, num_4 )                    ! for higher versions
-       CALL RES_READ( it_2, prd_tmp, num_4 )                         ! ...
+       IF (par_rank.EQ.0) THEN
+          CALL RES_READ( it_2, mxyz_tmp, num_4 )                    ! for higher versions
+          CALL RES_READ( it_2, prd_tmp,  num_4 )                    ! ...
+       END IF
+       CALL parallel_broadcast_int_1D_array( mxyz_tmp, num_4 )   
+       CALL parallel_broadcast_int_1D_array( prd_tmp,  num_4 )   
     END IF
     
     ! assign periodicity
@@ -2442,20 +2491,35 @@ CONTAINS
     END IF
     prd(1:dim) = prd_tmp(1:dim)
 
-    CALL RES_READ( it_2, grid, num_4 )               ! ...
+    IF (par_rank.EQ.0) THEN
+       CALL RES_READ( it_2, grid, num_4 )               ! ...
 
-    CALL RES_READ( it_2, j_mn_read, 1_4 )
-    CALL RES_READ( it_2, j_mx_read, 1_4 )
-    CALL RES_READ( it_2, j_lev, 1_4 )
+       CALL RES_READ( it_2, j_mn_read, 1_4 )
+       CALL RES_READ( it_2, j_mx_read, 1_4 )
+       CALL RES_READ( it_2, j_lev,     1_4 )
 
-!!  CALL RES_READ( it_2, nwlt_tmp, 1_4 )             ! number of wavelets in that particular file
-!!  nwlt = nwlt + nwlt_tmp
+       !! nwlt is local and moved to .res file
+       !!  CALL RES_READ( it_2, nwlt_tmp, 1_4 )             ! number of wavelets in that particular file
+       !!  nwlt = nwlt + nwlt_tmp
+    
+       CALL RES_READ( it_2, it, 1_4 )    
+    
+       CALL RES_READ( it_2, iwrite_read, 1_4 )
+       
+       CALL RES_READ( it_2, n_var_rst_file,   1_4 )
+       CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
+       CALL RES_READ( it_2, n_time_levels,    1_4 )
+    END IF
+    CALL parallel_broadcast_int_1D_array( grid, num_4 )    
+    CALL parallel_broadcast_int( j_mn_read )    
+    CALL parallel_broadcast_int( j_mx_read )    
+    CALL parallel_broadcast_int( j_lev )    
+    CALL parallel_broadcast_int( it )    
+    CALL parallel_broadcast_int( iwrite_read )    
+    CALL parallel_broadcast_int( n_var_rst_file )    
+    CALL parallel_broadcast_int( n_integrated_tmp )    
+    CALL parallel_broadcast_int( n_time_levels )    
 
-    
-    CALL RES_READ( it_2, it, 1_4 )
-    
-    
-    CALL RES_READ( it_2, iwrite_read, 1_4 )
     SELECT CASE (IC_restart_mode)
     CASE (0)                          ! new run
        iwrite = 0
@@ -2466,9 +2530,6 @@ CONTAINS
     END SELECT
     
     
-    CALL RES_READ( it_2, n_var_rst_file, 1_4 )
-    CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
-    CALL RES_READ( it_2, n_time_levels, 1_4 )
 
     
 !!    ! partial read - read all but u and indx_DB
@@ -2579,8 +2640,12 @@ CONTAINS
     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. IC_restart ) mxyz(1:3) = mxyz_tmp(1:3)
 
-    CALL RES_READ( rt_2, t, 1_4 )
-    CALL RES_READ( rt_2, dt_tmp, 1_4 )
+    IF (par_rank.EQ.0) THEN
+       CALL RES_READ( rt_2, t,      1_4 )
+       CALL RES_READ( rt_2, dt_tmp, 1_4 )
+    END IF
+    CALL parallel_broadcast( t )    
+    CALL parallel_broadcast( dt_tmp )    
 
     !
     ! Use dt from input file if we are doing a restart
@@ -2621,7 +2686,8 @@ CONTAINS
 
 
 
-    CALL close_res_file( filename )
+    IF (par_rank.EQ.0) &
+       CALL close_res_file( filename )
     
     ! clean memory
     IF (ASSOCIATED(mxyz_tmp)) DEALLOCATE (mxyz_tmp)
@@ -3155,9 +3221,7 @@ CONTAINS
 
 
 
-    CALL parallel_broadcast_int( IC_RES_VERSION )
     CALL parallel_broadcast_int( ierr )
-   
    
     IF (ierr .NE. 0)  THEN
        SELECT CASE (ierr)   
@@ -3170,6 +3234,8 @@ CONTAINS
        END SELECT
        CALL parallel_finalize; STOP
     END IF
+
+    CALL parallel_broadcast_int( IC_RES_VERSION )
  
     
   END SUBROUTINE read_solution_version
@@ -3360,7 +3426,7 @@ CONTAINS
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
-    INTEGER :: alloc_stat, io_status, tmp_int
+    INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
     CHARACTER (LEN=4) :: tmp_str                             
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
@@ -3469,10 +3535,28 @@ CONTAINS
     do_Sequential_run = .FALSE.
     call input_logical ('do_Sequential_run', do_Sequential_run, 'default', ' do_Sequential_run')
     IF (do_Sequential_run) THEN
-       OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
-       IF( io_status == 0 ) THEN
-          READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
-          IF (tmp_int .LE. IC_restart_station) CALL error ('iwrite in  .sequentialrun.log   <=   IC_restart_station in .inp file')
+       seqrun_status = 0
+       IF (par_rank.EQ.0) THEN
+          OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 ) THEN
+             READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  tmp_int
+             IF (tmp_int .LE. IC_restart_station) THEN
+                seqrun_status = 1
+             ELSE
+                seqrun_status = 2
+             END IF
+          ELSE
+             seqrun_status = 3
+          END IF
+          CLOSE (UNIT_SEQUENTIAL_RUN)
+       END IF
+       
+       CALL parallel_broadcast_int( seqrun_status )    
+       SELECT CASE (seqrun_status)
+       CASE (1)   
+          CALL error ('iwrite in  .sequentialrun.log   <=   IC_restart_station in .inp file')
+       CASE (2)   
+          CALL parallel_broadcast_int( tmp_int )    
           IC_restart_station = tmp_int+1
           IC_restart_mode    = 1
           IC_restart         = .TRUE.
@@ -3483,9 +3567,8 @@ CONTAINS
                     // char(ichar('0') + mod(tmp_int/100,10))  &
                     // char(ichar('0') + mod(tmp_int/10,10))   &
                     // char(ichar('0') + mod(tmp_int,10)) 
-          IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel
-       END IF
-       CLOSE (UNIT_SEQUENTIAL_RUN)
+          IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel           
+       END SELECT
     END IF
   
     ! datafile_formatted is obsolete
@@ -3656,9 +3739,14 @@ CONTAINS
     !IC_SINGLE_LOOP   for   do_Sequential_run=T & t_begin<t_end (Time Integration Problems)
     !
     IF ( do_Sequential_run .AND. (t_begin < t_end) ) THEN
-       OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
-       IF( io_status == 0 )  IC_SINGLE_LOOP = .TRUE.
-       CLOSE (UNIT_SEQUENTIAL_RUN)
+       seqrun_status = 4
+       IF (par_rank.EQ.0) THEN
+          OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 )  seqrun_status = 5
+          CLOSE (UNIT_SEQUENTIAL_RUN)
+       END IF
+       CALL parallel_broadcast_int( seqrun_status )    
+       IF (seqrun_status .EQ. 5)  IC_SINGLE_LOOP = .TRUE.
     END IF
 
     call input_real ('dt',dt,'stop', &

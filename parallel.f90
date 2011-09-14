@@ -723,6 +723,19 @@ CONTAINS
   END SUBROUTINE parallel_broadcast_int_1D_array
 
   !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_char ( CHARACTER_INOUT, LENGTH )
+    USE precision
+    CHARACTER (LEN=LENGTH), INTENT(INOUT) :: CHARACTER_INOUT
+    INTEGER,                INTENT(IN)    :: LENGTH
+    INTEGER                               :: ierror
+    
+    CALL MPI_BCAST ( CHARACTER_INOUT, LENGTH, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_char
+
+  !-----------------------------------------------------------
   ! perform global operation (across all the processors)
   ! INTEGER, REAL             - global summation
   ! LOGICALOR                 - global OR operation
