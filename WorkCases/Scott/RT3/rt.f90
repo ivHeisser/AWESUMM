@@ -445,7 +445,7 @@ CONTAINS
      IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
-        PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
         PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
         PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
@@ -1093,7 +1093,7 @@ CONTAINS
              PRINT *, '*****************AFTER************************************'
              PRINT *, 'max Ma = ', maxMa
              PRINT *, 'IC iter= ', iter,           '  t       = ', t
-             PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+             PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
              PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
              PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
              PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
@@ -7003,6 +7003,8 @@ CONTAINS
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
+    
+    IF (do_Sequential_run) erase_old = .TRUE.
 
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
@@ -7730,7 +7732,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'it     = ', it,             '  t       = ', t
-       PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+       PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
