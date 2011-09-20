@@ -48,6 +48,7 @@ MODULE parallel
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
+       parallel_broadcast_int,           & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
        parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
@@ -141,7 +142,6 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
 #define ICSETFILETOREAD_DEBUG  
-!!$#define be_careful
 
 CONTAINS
   !===========================!
@@ -685,6 +685,19 @@ CONTAINS
 
   !-----------------------------------------------------------
   ! perform global broadcast operation
+  ! (value of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+    
+    INTEGER :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_INOUT, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
   ! (values of processors 0 is spreaded across all the processors)
   SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
     USE precision
@@ -708,6 +721,19 @@ CONTAINS
     CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast_int_1D_array
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_char ( CHARACTER_INOUT, LENGTH )
+    USE precision
+    CHARACTER (LEN=LENGTH), INTENT(INOUT) :: CHARACTER_INOUT
+    INTEGER,                INTENT(IN)    :: LENGTH
+    INTEGER                               :: ierror
+    
+    CALL MPI_BCAST ( CHARACTER_INOUT, LENGTH, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_char
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -1470,128 +1496,7 @@ CONTAINS
 
 
 
-#ifdef be_careful
-!!!  
-!!!  
-!!!  After any new call to parallel_domain_decompose,  OR manully updating the par_proc_tree(:); we MUST update the C-database as well.
-!!!  
-!!!  After first call to  parallel_domain_decompose  from  SUBROUTINE init_DB_tree_aux [db_tree.f90],    
-!!!  we    CALL DB_declare_globals.
-!!!  This C declaration function uses  “new” without check; so, we cannot call this function again 
-!!!  for the second call to parallel_domain_decompose or manual update of par_proc_tree as we may do either of them here in the following IF statements.
-!!!  
-!!!
-!!!  This is now the second call to parallel_domain_decompose/manual-change.
-!!!  
-!!!  The previous second call (which is now the third) is from  SUBROUTINE adapt_grid [wavelet_3d_tree.f90]   WITHOUT  FIRSTCALL=.TRUE.
-!!!  
-!!!  The parallel_domain_decompose  without  FIRSTCALL=.TRUE., will perform migration which will update the C database.
-!!!
-!!!  
-!!!  But this second parallel_domain_decompose/manual-change, is called with FIRSTCALL=.TRUE.  
-!!!  As a result, there is no database update after this call and user may encounter with “NodeNotExist” problem.
-!!!  
-!!!  
-!!!  Clean solution is to have another C function to just update par_proc_tree in database 
-!!!                                                  since nothing else is really changed and index_DB is not yet filled.
-!!!  Otherwise, we have to call parallel_migrate.
-!!!  
-!!!  
-!!!  All in all, for now, once you submit your job, keep monitoring  NodeNotExist.log and Zero_i1.log in your job directory. 
-!!!  As soon as, they become non-empty, kill your job and try another IC file.
-!!!  If none of your IC file works, then comment out  “#define be_careful” on Ln#144.
-!!!  
-!!!  
-!!!  
-!OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-   ! Assign par_proc_tree and Nwlt_per_Tree based on IC_par_proc_tree and IC_Nwlt_per_Tree
-    ! NOTE: j_tree_root DOES NOT need to be the same
-    ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
-    IF (j_tree_root >= IC_j_tree_root) THEN
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 1'
-#endif
-       DO i=1,number_of_trees
-!!$          PRINT *, 'tree #',i
-          ! current processor's tree coordinates
-          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
-          ! the correspondent coordinates in .res file tree
-          IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-          Nwlt_per_Tree(i) = IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root)) !splits tree with equivipartitioned sub-trees
-!!$          PRINT *, ' '
-       END DO
-    ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 2'
-#endif
-       Nwlt_per_tree=0
-       DO IC_i=1,IC_number_of_trees
-          ! coordinates in .res file tree
-          t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
-          ! the correspondent current processor's tree coordinates
-          i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
-          Nwlt_per_Tree(i) = Nwlt_per_Tree(i) + IC_Nwlt_per_Tree(IC_i) !Adds multiple trees to one
-       END DO
-    END IF
-    IF(SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)) THEN
-       WRITE(*,'("ERROR: SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)")')
-       CALl parallel_finalize; STOP
-    END IF
-    ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
-    ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 3'
-#endif
-       par_proc_tree(:) = IC_par_proc_tree(:)
-    ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 4'
-#endif
-       DO i=1,number_of_trees
-!!$          PRINT *, 'tree #',i
-          ! current processor's tree coordinates
-          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
-          ! the correspondent coordinates in .res file tree
-          IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-!!$          PRINT *, 'IC_tree #',IC_i
-          par_proc_tree(i) = IC_par_proc_tree(IC_i)
-!!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
-       END DO
-    ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 5'
-#endif
-       !--------------- reset tree structure -----------------------------------------
-       ! distribute domains among processors
-       ! (j_tree_root will be used in domain decomposition to find the number of trees,
-       !   optional integer argument meth - method of decomposition,
-       !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-       
-       !   This is the first call of domain partitioning,
-       !   the second one is in adapt_grid after synchronizing all the adjacent.
-       i = 0
-       IF (par_rank.EQ.0) i = verb_level
-       CALL parallel_domain_decompose ( &
-            domain_change,              &
-            VERBLEVEL=i,                &
-            METH=domain_meth,           &
-            FIRSTCALL=.TRUE.,           &
-            USESAVEDPARTITIONING=.TRUE. )
-    END IF
-    ! The above loop replaces this line.
-!!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
-!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
-#endif
-
-
-
-
-
-
-    
+  
     IF (j_tree_root.GT.IC_j_tree_root) THEN
        DO i=1,number_of_trees
           IF (par_rank.EQ.par_proc_tree(i)) THEN
@@ -1934,7 +1839,6 @@ CONTAINS
     CALL parallel_global_sum (LOGICALOR=OK_marker)
     IF (OK_marker) THEN
        IF ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) THEN 
-          IF (ANY(prd(1:dim) .EQ. 1)) THEN
 
 
 #ifdef ZeroTreeProc_DEBUG
@@ -2145,11 +2049,6 @@ CONTAINS
              END IF
 #endif  
              
-          ELSE
-             IF (par_rank.EQ.0) PRINT *,' Non-Periodic Probelm with Empty_Processors(zero trees) - Not Supported yet'
-             IF (par_rank.EQ.0) PRINT *,' Exiting ...'
-             CALL parallel_finalize; STOP
-          END IF
        END IF
     END IF
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
@@ -3120,6 +3019,11 @@ CONTAINS
     USE precision
     REAL(pr), INTENT(INOUT) :: REAL
   END SUBROUTINE parallel_broadcast
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+  END SUBROUTINE parallel_broadcast_int
   !--------------------------------------------------------
   SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
     USE precision

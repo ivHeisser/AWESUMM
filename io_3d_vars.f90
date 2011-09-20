@@ -6,6 +6,8 @@ MODULE io_3D_vars
   LOGICAL, PARAMETER :: DO_RESTART_TRUE        = .TRUE.
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
+  LOGICAL, PARAMETER :: DO_READ_COMMONFILE_FALSE = .FALSE.
+  LOGICAL, PARAMETER :: DO_READ_COMMONFILE_TRUE  = .TRUE.
   
 
   INTEGER :: IC_restart_mode ! 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
@@ -21,6 +23,8 @@ MODULE io_3D_vars
 
 
   
+  INTEGER   :: IC_RES_VERSION         ! VERSION of the IC_filename
+
   LOGICAL   :: IC_adapt_grid          ! If .FALSE., no grid addaptation is perfromed
                                       ! actiivated only in restart from IC and IC_file_fmt = 0
   LOGICAL   :: IC_SINGLE_LOOP         ! If .TRUE., adapts grid on initial conditions once, 
@@ -35,6 +39,8 @@ MODULE io_3D_vars
   INTEGER   :: IC_restart_station     ! Station # to use when restarting from a restart file
   INTEGER   :: j_IC                   ! Limits resolution of IC
   
+  INTEGER, POINTER :: IC_mxyz_global(:), IC_prd_global(:)
+
   CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'  ! format for making file number (some_case.XXXX.res)
   INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
   

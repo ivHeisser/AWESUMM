@@ -1969,7 +1969,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, deltakmax, maxMa, mydt_orig
+  REAL (pr) :: peakchange, deltakmax, maxMa
   REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos
   REAL (pr) :: Tint, Pint, gammR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  bD_in, gr_in, mu_in, kk_in, cp_in, MW_in, gamm, YR  
@@ -2304,7 +2304,7 @@ CONTAINS
       IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
-        PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
         PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
         PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
@@ -3092,7 +3092,7 @@ CONTAINS
           PRINT *, '*****************AFTER************************************'
           PRINT *, 'max Ma = ', maxMa
           PRINT *, 'IC iter= ', iter,           '  t       = ', t
-          PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+          PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
           PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
           PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
           PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
@@ -4440,7 +4440,6 @@ CONTAINS
     CALL input_real ('u0avg',u0avg,'stop', 'u0avg: average value for u0 velocity')
     CALL input_real ('dt_PDF',dt_PDF,'stop', 'dt_PDF: save PDFs at every dt_PDF, set <0 for every timestep')
     call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
-    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
 
     CALL input_integer ('rndsd1',rndsd1,'stop','rndsd1: random seed 1')
     CALL input_integer ('rndsd2',rndsd2,'stop','rndsd2: random seed 2')
@@ -4496,9 +4495,14 @@ CONTAINS
     CALL input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     CALL input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
 
+<<<<<<< .mine
+    IF (do_Sequential_run) erase_old = .TRUE.
+
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
 
+=======
+>>>>>>> .r1151
     IF (myj_IC == -1) THEN
        myj_IC=j_mx
     ELSE IF (myj_IC == -2) THEN
@@ -4912,8 +4916,6 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(nwlt) :: gam, sos
   INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
-  IF (it>0) dt_original = mydt_orig
-  
   use_default = .FALSE.
 
   flor = 1e-12_pr
@@ -4967,7 +4969,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'it     = ', it,             '  t       = ', t
-       PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+       PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
