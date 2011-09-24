@@ -134,17 +134,14 @@ PROGRAM wavelet_interpolation
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
 
      IF (do_par_read.EQ.0) THEN
-        ! read .res file from a single processor
-        CALL read_solution( scl, &
-             'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE.) !, VERBLEVEL=2 )
+        IC_filename = 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res'
      ELSE
-        ! read multiple processor .res files
         IC_filename = 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
-        CALL read_solution( scl, &
-             IC_filename ,& 
-             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.TRUE. )
      END IF
+
+     CALL read_solution_version( IC_filename )
+     IF ( IC_RES_VERSION .EQ. 5 ) CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE , IGNOREINIT = .TRUE. ) !, APPEND=appendit) !, VERBLEVEL=2 )
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE , IGNOREINIT = .TRUE. ) !, APPEND=appendit) !, VERBLEVEL=2 )
      
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)

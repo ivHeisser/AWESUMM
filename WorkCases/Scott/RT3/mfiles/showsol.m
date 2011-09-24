@@ -5,7 +5,7 @@ close all
 close all hidden
 end
 
-xoffset=6.0;
+xoffset=0.0;
 yshift=0;
 maxrat=10;
 myAt=0.1;
@@ -59,7 +59,7 @@ cd(local_dir)
         
 eps=0.0;
 plot_type = 'surf';
-j_range=[0 4];
+j_range=[0 20];
 bounds=[0];
 az=0;
 el=90;

@@ -51,6 +51,7 @@ MODULE parallel
        parallel_broadcast_int,           & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
        parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
+       parallel_broadcast_char,          & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
@@ -1706,7 +1707,7 @@ CONTAINS
        
        ! set task value based on the method and repartition tolerances
        CALL parallel_domain_imbalanced (task, (do_verb.GT.0), number_of_trees)
-       
+      
        CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', (do_verb.GT.1))
        
 !!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
@@ -3038,6 +3039,13 @@ CONTAINS
     INTEGER, INTENT(IN)    :: LENGTH
     INTEGER                :: ierror
   END SUBROUTINE parallel_broadcast_int_1D_array
+  SUBROUTINE parallel_broadcast_char ( CHARACTER_INOUT, LENGTH )
+    USE precision
+    CHARACTER (LEN=LENGTH), INTENT(INOUT) :: CHARACTER_INOUT
+    INTEGER,                INTENT(IN)    :: LENGTH
+    INTEGER                               :: ierror
+  END SUBROUTINE parallel_broadcast_char
+
   !--------------------------------------------------------
   SUBROUTINE parallel_gather( REALARRAYIN, REALARRAYOUT, LENGTH )
     USE precision
