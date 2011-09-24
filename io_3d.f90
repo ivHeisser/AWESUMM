@@ -2932,9 +2932,19 @@ CONTAINS
 !                counter_tmp = counter_tmp + 1
 !#endif
                 IF( len_tmp  > 0) THEN
+
                    num_4 = len_tmp
                    CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%i,    num_4 )
+
+#if (DB==db_wrk)
+                      IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
+                      ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
+                      CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
+                      indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER8(1:len_tmp)             !added by SR on 04/06/2011
+                      IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
+#elif
                    CALL RES_READ( 'i8', indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )                              
+#endif
                    ii = indx_DB_ptr%p(1+len_old)%ixyz
 
 #ifdef INTEGER8_DEBUG_AR
