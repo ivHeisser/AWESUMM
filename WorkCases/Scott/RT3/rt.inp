@@ -31,7 +31,7 @@ j_lev_init = 2          	#  starts adapting IC by having all the points on this 
 J_MN = 2         	#  J_MN
 J_MX = 4            	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 4         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
@@ -89,7 +89,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed

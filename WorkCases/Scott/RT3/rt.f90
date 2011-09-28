@@ -444,6 +444,7 @@ CONTAINS
      minnwlt=-minnwlt
      IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
+        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
         PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
         PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
@@ -1091,6 +1092,7 @@ CONTAINS
           MAreport = maxMa
           IF (par_rank.EQ.0) THEN
              PRINT *, '*****************AFTER************************************'
+             PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
              PRINT *, 'max Ma = ', maxMa
              PRINT *, 'IC iter= ', iter,           '  t       = ', t
              PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
@@ -7729,6 +7731,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
+       PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'it     = ', it,             '  t       = ', t
