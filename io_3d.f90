@@ -2945,13 +2945,13 @@ CONTAINS
                    num_4 = len_tmp
                    CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%i,    num_4 )
 
-#if (DB==db_wrk)
+#ifdef DBWRK_IO3D
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
                       ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
                       CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
                       indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER8(1:len_tmp)             !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
-#elif
+#else
                    CALL RES_READ( 'i8', indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )                              
 #endif
                    ii = indx_DB_ptr%p(1+len_old)%ixyz
@@ -3026,8 +3026,10 @@ CONTAINS
 
           found = .FALSE.
           DO ie2 = 1,  n_var
-             IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(ie2))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             IF(INDEX(u_variable_names( ie2 ), &
+                  TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
+!             IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+!                   LEN_TRIM(u_variable_names(ie2))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
                 scl(ie2) = scl_rst_file(u_slot)
@@ -3080,9 +3082,11 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. &
-                 ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(i))==LEN_TRIM(ADJUSTL(tmp_name_str))) ) THEN
+             IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
+                  TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
+!             IF( do_read_all_vars .OR. &
+!                 ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+!                   LEN_TRIM(u_variable_names(i))==LEN_TRIM(ADJUSTL(tmp_name_str))) ) THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
