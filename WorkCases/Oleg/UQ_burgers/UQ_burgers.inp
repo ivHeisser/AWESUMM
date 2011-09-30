@@ -13,7 +13,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'UQ_burgers_10new.'
+file_gen   = 'UQ_burgers_9.'
 #***************************************************************************************
 IC_filename 		= 'results/start.res'
 IC_restart 		= F    #  ICrestart
@@ -30,29 +30,29 @@ time_integration_method = 2	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
 t_end      = 1.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
-dt         = 2.50e-04	        # dt
+dt         = 5.00e-04	        # dt
 dtwrite    = 1.00e-01 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 
 # cfl =  0.5000000e-00 	#  cfl
-cflmax = 0.7500000e-00 	#  cflmax
+cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  =  0.0, -1.0, -2.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  1.0,  1.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  0.0, -1.25, -2.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.0,  1.25,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
 coord_zone_min =  -3.0e+10, -3.0e+10, -1.0e+10  # XMINzone, etc
 coord_zone_max =   5.0e+10,  3.0e+10,  1.0e+10  # XMAXzone, etc
 
 
-M_vector 	 = 4, 4, 8	#  Mx, My, Mz 
+M_vector 	 = 4, 5, 8	#  Mx, My, Mz 
 j_mn_init  = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  J_MN
-J_MX 	   = 10        		#  J_MX
+J_MX 	   = 9        		#  J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 #j_zn       = 20
@@ -80,7 +80,7 @@ N_update =0           	#  N_update
 N_update_low_order = 0  # 0 N_update_low_order
 N_diff = 2             		#  N_diff
 
-IJ_ADJ   = 1,1,1	# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
@@ -90,8 +90,8 @@ nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 
 u0 = 0.0000000e+00 	#  u0
-theta = 0.0000000e+01 	#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
-theta1 = -4.5000000e+01 #  theta1 (in degrees) (angle of 2D Burger's equation)
+theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
+theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
  
 debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
@@ -235,8 +235,8 @@ hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
-min_wall_type = 1,1,1	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
-max_wall_type = 1,1,1	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
+min_wall_type = 0,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
+max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 ###############################################################################################################################################################
 
 verb_level = -1         # conrols the amount of the output

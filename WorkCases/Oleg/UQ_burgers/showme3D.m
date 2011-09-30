@@ -1,10 +1,8 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
-function showme3D(fileName,varName,st_num,fig_type,usestat)
+function showme3D(fileName,varName,st_num,fig_type)
 global RYB
 global Umn
-global xh yh zh uh % for UQ use
-
 Umn = 0.0;
 varName
 if ~isempty(strmatch(varName,'modWij','exact'))
@@ -70,36 +68,3 @@ c_wlt_3d( ...
 , [[0 1 0]' [1 0 0]'] ) % n0 
 set(gca,'View',[0 90])
 
-if nargin> 4 & usestat==1
-  Jrefine=3;
-  il=find(max(0,yh+1+1e-12),1,'first');
-  ir=find(max(0,yh-1+1e-12),1,'first');
-  Xi=linspace(min(xh),max(xh),(length(xh)-1)*2^Jrefine+1);
-  for iy=il:ir
-      i=iy-il+1;
-      Ui=abs(interp1(xh,uh(iy,:,1),Xi,'spline'));
-      Ys(i)=yh(iy);
-      Xs(i)=Xi(find(max(0,Ui-max(Ui)+1.e-12),1));
-      Xse(i)=atan2(sqrt(1.0-yh(iy)^2),-yh(iy))/pi;
-  end
-  figure(2);
-  plot(Ys,Xs,Ys,Xse);
-  legend('numerical','theoretical',0);
-  ylabel('\beta');
-  xlabel('x_s');
-
-  %PDF distribution
-  Npdf=10^7;
-  alph =0.6*randn(Npdf,1);
-  bet=0*alph;
-  ind=find(alph);
-  bet(ind) = (-1+sqrt(1+4*alph(ind).^2))/2./alph(ind);
-  Xbet=interp1(Ys,Xs,bet,'spline');
-  Xsbet=atan2(sqrt(1.0-bet.^2),bet)/pi;
-  figure(3);
-  [xf,yf]=ksdensity(Xbet);
-  [xe,ye]=ksdensity(Xsbet);
-  plot(yf,xf,ye,xe);
-  legend('numerical','theoretical',0);
-end
-    
