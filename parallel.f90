@@ -1776,7 +1776,6 @@ CONTAINS
     ! ---------------------------------------------------------------------------
     
     
-    
     ! print decomposition statistics (if do_verb)
     CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
@@ -1813,11 +1812,11 @@ CONTAINS
        IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
+       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
-!!!!         PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank   ! Commented on !05.08.2011!
-!$!          PRINT *,'this processor has been assigned zero trees - not supported yet:', i          
-             IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
+             !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
+             IF (par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i       
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -1827,6 +1826,7 @@ CONTAINS
           zmax = MAX(zmax,num_per_proc(i))
           wmax = MAX(wmax,wum_per_proc(i))
        END DO
+       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
     END IF
     
 
@@ -1939,12 +1939,14 @@ CONTAINS
              !start_empty_proc = MINVAL(MINLOC(num_per_proc(Index__sorted_num_per_proc(0):Index__sorted_num_per_proc(par_size-1)))) - 1 
              !IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc   ! Just for debugging
              start_empty_proc = par_size - COUNT(num_per_proc .EQ. 0)
+#ifdef ZeroTreeProc_DEBUG
              IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc    ! Just for debugging
+#endif  
              
              ! Finding   map_Proc%maptoProc   for  each Processor
              map_Proc(0:par_size-1)%maptoProc = -1
              IF ( (par_size - start_empty_proc + 1) .GT. start_empty_proc  ) THEN
-                IF (par_rank.EQ.0) PRINT *,' No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet'
+                IF (par_rank.EQ.0) WRITE (*,'(" No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet")')
                 IF (par_rank.EQ.0) PRINT *,' Exiting ...'
                 CALL parallel_finalize; STOP
              END IF

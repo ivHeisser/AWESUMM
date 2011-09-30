@@ -20,6 +20,9 @@ OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		parallel.o input_files_reader.o \
 		io.cc.o io_3d.o 
 
+# Set DB_WRK 32b-Integer related flag for  "SUBROUTINE read_solution_aux_2(...) [io_3d.f90]"
+FFLAGS += -DDBWRK_IO3D
+
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
 else

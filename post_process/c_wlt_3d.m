@@ -30,7 +30,6 @@ global Zmn Zmx
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
 
-
 color_scheme = 0;                                  % 0 standard, 1 - for vorticity
 
 
@@ -53,7 +52,7 @@ end
 
 if size(j_range,2) == 1                           % set j_min and j_max
   j_min=j_range;
-  j_max=j_range;
+                                    j_max=j_range;
 elseif size(j_range,2) == 2  
   j_min=j_range(1);
   j_max=j_range(2);
@@ -270,6 +269,7 @@ if( strcmp(fig_type , 'solution') )
 
   [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
+ 
   
   if plot_component == 'U'
       if ~isempty(Umn)
@@ -511,7 +511,8 @@ if( strcmp(fig_type , 'solution') )
     figure(fignum)
     clf;
     sliceomatic(u)
-  else 
+                                        
+  else
     fprintf(1,'Unknown plot_type: %s \n',plot_type);  
     return
   end

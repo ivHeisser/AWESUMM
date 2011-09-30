@@ -55,10 +55,11 @@ MODULE user_case
   INTEGER :: globFlux, dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
-  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS  !4extra - this whole line
+  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: same_filename, erase_old
   CHARACTER (LEN=64)  ::  stat_filebase
-  INTEGER :: nmvt, ncvt(3), nmvl, nnms  !4extra - this whole line
+  INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
+  INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp
@@ -91,13 +92,45 @@ CONTAINS
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1
-    IF (adapttmp) n_var_additional = n_var_additional + 1 ! +1  temperature
-    IF (adaptvelonly) n_var_additional = n_var_additional + dim ! +d  velocities
-    IF (adaptspconly) n_var_additional = n_var_additional + Nspec - 1 ! +N_s-1  mass fractions
-    IF (adaptbuffRe) n_var_additional = n_var_additional + 1 ! +1  mask function
 
-    IF (savebuoys) n_var_additional = n_var_additional + 2
-    IF (savepardom) n_var_additional = n_var_additional + 1
+    IF (adapttmp) THEN
+       n_var_additional = n_var_additional + 1
+       nton = n_var_time_levels + n_var_additional
+    END IF
+
+    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
+    ALLOCATE (nvon(dim))
+    IF (adaptvelonly) THEN
+       DO i=1,dim
+          n_var_additional = n_var_additional + 1
+          nvon(l) = n_var_time_levels + n_var_additional
+       END DO
+    END IF
+
+    IF (ALLOCATED(nson)) DEALLOCATE(nson)
+    ALLOCATE (nson(Nspec-1))
+    IF (adaptspconly) THEN
+       DO l=1,Nspec-1
+          n_var_additional = n_var_additional + 1
+          nson(l) = n_var_time_levels + n_var_additional
+       END DO
+    END IF
+
+    IF (adaptbuffRe) THEN
+       n_var_additional = n_var_additional + 1
+       nmsk = n_var_time_levels + n_var_additional
+    END IF
+
+    IF (savebuoys) THEN
+       n_var_additional = n_var_additional + 2
+       ndpx = n_var_time_levels + n_var_additional - 1
+       nboy = n_var_time_levels + n_var_additional
+    END IF
+
+    IF (savepardom) THEN
+       n_var_additional = n_var_additional + 1
+       ndom = n_var_time_levels + n_var_additional
+    END IF
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) THEN
@@ -122,6 +155,14 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        nnms = n_var_time_levels + n_var_additional
     END IF
+    IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
+    ALLOCATE(ngdy(Nspec-1))
+    IF( adaptGradY   .OR. saveGradY   ) THEN
+       DO l=1,Nspec-1
+          n_var_additional = n_var_additional + 1
+          ngdy(l) = n_var_time_levels + n_var_additional
+       END DO
+    END IF
 
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -132,10 +173,8 @@ CONTAINS
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
-    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
-    IF (ALLOCATED(nson)) DEALLOCATE(nson)
 
-    ALLOCATE(nvel(dim),nspc(Nspec-1),nvon(dim),nson(Nspec-1))
+    ALLOCATE(nvel(dim),nspc(Nspec-1))
 
     nden = 1
     DO i=1,dim 
@@ -146,42 +185,6 @@ CONTAINS
        nspc(i) = dim+2+i
     END DO
     nprs = dim+2+Nspec
-
-    IF (adapttmp) THEN
-       nton = nprs + 1
-    ELSE
-       nton = nprs
-    END IF
-    IF (adaptvelonly) THEN
-       DO i=1,dim
-          nvon(i) = nton + i
-       END DO
-    ELSE
-       nvon(:) = nton
-    END IF
-    IF (adaptspconly) THEN
-       DO i=1,Nspec-1
-          nson(i) = nvon(dim) + i
-       END DO
-    ELSE
-       nson(:) = nvon(dim)
-    END IF
-
-    IF (adaptbuffRe) THEN
-       nmsk = nson(Nspec-1) + 1 
-    ELSE
-       nmsk = nson(Nspec-1) 
-    END IF
-
-    IF (savebuoys) THEN
-       ndpx = nmsk + 1
-       nboy = nmsk + 2
-    ELSE
-       ndpx = nmsk
-       nboy = nmsk
-    END IF
-
-    IF (savepardom) ndom = nboy + 1
 
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
@@ -247,6 +250,12 @@ CONTAINS
     END IF
     IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
     IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
+    IF( adaptGradY   .or. saveGradY   ) THEN
+       DO l=1,Nspec-1
+          WRITE (specnum,'(I8)') l
+          WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
+       END DO
+    END IF
 
     !
     ! setup logical variable mapping arrays
@@ -274,11 +283,11 @@ CONTAINS
     IF (adaptbuoy) n_var_adapt(nboy,:)    = .TRUE.
 
     !4extra - adapt
-    IF( adaptMagVort ) n_var_adapt(nmvt,:)             = .TRUE.
-    IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)  = .TRUE.
-    IF( adaptMagVel  ) n_var_adapt(nmvl,:)             = .TRUE.
-    IF( adaptNormS   ) n_var_adapt(nnms,:)             = .TRUE.
-
+    IF( adaptMagVort ) n_var_adapt(nmvt,:)                  = .TRUE.
+    IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)       = .TRUE.
+    IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
+    IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
+    IF( adaptGradY   ) n_var_adapt(ngdy(1):ngdy(Nspec-1),:) = .TRUE.
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -295,10 +304,11 @@ CONTAINS
     IF (savebuoys) n_var_interpolate(nboy,:)    = .TRUE.
 
     !4extra - need these
-    IF( saveMagVort ) n_var_interpolate(nmvt,:)             = .TRUE.
-    IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)  = .TRUE.
-    IF( saveMagVel  ) n_var_interpolate(nmvl,:)             = .TRUE.
-    IF( saveNormS   ) n_var_interpolate(nnms,:)             = .TRUE.
+    IF( saveMagVort ) n_var_interpolate(nmvt,:)                   = .TRUE.
+    IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)        = .TRUE.
+    IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
+    IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
+    IF( saveGradY   ) n_var_interpolate(ngdy(1):ngdy(Nspec-1),:)  = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -321,6 +331,7 @@ CONTAINS
     IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
+    IF( saveGradY   ) n_var_save(ngdy(1):ngdy(Nspec-1)) = .TRUE.
     n_var_req_restart = n_var_save
 
     !
@@ -6999,10 +7010,12 @@ CONTAINS
     call input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
     call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
     call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
+    call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
     call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
     call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
     call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
+    call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
     
@@ -7017,6 +7030,9 @@ CONTAINS
     IF (NOT(buffRe)) adaptbuffRe=.FALSE.
     dobuffRe = buffRe
     IF (buffRewait) dobuffRe = .FALSE.
+
+    IF (Nspec<2) adaptspc=.FALSE. 
+    IF (Nspec<2) adaptspconly=.FALSE. 
 
     IF (NOT(evolBC)) LODIit=0 
     IF (evolBC) BCver=-1    
@@ -7365,7 +7381,7 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr) :: cp, R, mygr, cmax, uval
     INTEGER :: l, i, j, myiter
-    REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
+    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspec-1)) :: du, d2u    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
 
@@ -7413,11 +7429,17 @@ CONTAINS
        END DO
        IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
        DO i=1,dim
           du(1,:,i) = u(:,nvel(i))/u(:,nden)
        END DO
-       CALL bonusvars(du(1,:,:))  !4extra - call it
+       CALL bonusvars_vel(du(1,:,1:dim))  !4extra - call it
+    END IF
+    IF( adaptGradY .OR. saveGradY) THEN
+       DO i=1,Nspec-1
+          du(1,:,i) = u(:,nspc(i))/u(:,nden)
+       END DO
+       CALL bonusvars_spc(du(1,:,1:Nspec-1))  !4extra - call it
     END IF
 
        IF (modczn) THEN
@@ -7471,7 +7493,7 @@ CONTAINS
 
   END SUBROUTINE user_additional_vars
 
-  SUBROUTINE bonusvars(velvec)   !4extra - this whole subroutine
+  SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
@@ -7505,7 +7527,22 @@ CONTAINS
           u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
        END IF
     END IF
-  END SUBROUTINE bonusvars
+  END SUBROUTINE bonusvars_vel
+
+  SUBROUTINE bonusvars_spc(spcvec)   !4extra - this whole subroutine
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: spcvec(nwlt,Nspec-1) !species
+    REAL (pr), DIMENSION(Nspec-1,nwlt,dim) :: du, d2u    
+    INTEGER :: i
+    INTEGER, PARAMETER :: meth=1
+
+    IF( adaptGradY .OR. saveGradY) THEN
+       CALL c_diff_fast(spcvec(:,1:Nspec-1), du(1:Nspec-1,:,:), d2u(1:Nspec-1,:,:), j_lev, nwlt,meth, 10, Nspec-1, 1, Nspec-1)  !dY/dx
+       DO i=1,Nspec-1
+          u(:,ngdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|
+       END DO
+    END IF
+  END SUBROUTINE bonusvars_spc
 
   !
   ! calculate any additional scalar variables

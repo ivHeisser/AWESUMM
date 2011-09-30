@@ -14,10 +14,15 @@ FFLAGS += $(DBEXTRAFLAG)
 CCFLAG += $(DBEXTRAFLAG)
 
 # Set MPI related flags
+EXECTYPE = $(DB)
 ifeq ($(MULTIPROC),1)
 FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
+EXECTYPE = parallel
 endif
+
+# Set RES2VIS related flag for  "SUBROUTINE read_solution(...) [io_3d.f90]"
+FFLAGS += -DVIS_IO3D
 
 # Define rule to make f90 files
 %.o : $(TOP)%.f90
@@ -39,7 +44,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		io.cc.o io_3d.o \
 		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
 
-EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(TOP)$(dir ${CASE})/res2vis_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}

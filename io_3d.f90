@@ -752,17 +752,8 @@ CONTAINS
     ! generate no output for verb=0,
     ! some at rank 0 for verb=1
     ! more for all the processors for verb=2
-    IF (verb.LE.1) THEN                ! (verb==1)
-       IF (par_rank.EQ.0) THEN
-          WRITE (*,'(" ")')
-          IF (par_size.EQ.1) THEN
-             WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
-          ELSE
-             WRITE (*,'(" Saving Solution files: ",A,", ... for ", I4," processors")') TRIM(res_file_out), par_size
-          END IF
-       END IF
-    ELSE IF (verb.GE.2) THEN           ! (verb>=2)
-       WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
+    IF (verb.GE.1) THEN                ! (verb>=1)
+       WRITE (*,'(" Saving Common Solution file: ",A)') TRIM(res_file_out)
 !       DO i=1,n_var
 !          WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
 !               i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nlocal,i)),MAXVAL(u(1:nlocal,i)),MAXVAL(ABS(u(1:nlocal,i)))
@@ -934,7 +925,16 @@ CONTAINS
     ! generate no output for verb=0,
     ! some at rank 0 for verb=1
     ! more for all the processors for verb=2
-    IF (verb.GE.2) THEN           ! (verb>=2)
+    IF (verb.LE.1) THEN           ! (verb<=1)
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'(" ")')
+          IF (par_size.EQ.1) THEN
+             WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
+          ELSE
+             WRITE (*,'(" Saving Solution files: ",A,".p*.res, ... for ", I4," processors")') TRIM( res_file_out( 1:INDEX(res_file_out(1:LEN_TRIM(res_file_out)-4),'.',BACK=.TRUE.)-1 )), par_size
+          END IF
+       END IF
+    ELSE                          ! (verb>=2)
        WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
        DO i=1,n_var
           WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
@@ -1255,18 +1255,21 @@ CONTAINS
 
     IF (verb_level_local.GE.2) PRINT *, IC_RES_VERSION, local_PART_READ, do_read_commonfile, do_postprocess_preinitdb, IC_par_size, IC_restart
 
-    fntr_read_string = ""
-    DO IC_par_rank = 0,IC_par_size-1
-       !!WRITE (*, ADVANCE='NO', '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=")') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )
-       IF (fntr(IC_par_rank+1)) THEN
-          WRITE(IC_par_rank_read_string,'(I6)') IC_par_rank
-          fntr_read_string = TRIM(ADJUSTL(fntr_read_string))//IC_par_rank_read_string
-          !!WRITE (*, ADVANCE='NO', '(I6)') IC_par_rank
-       END IF
-    END DO
-    WRITE (*, '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=",A)') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), fntr_read_string
-    !!WRITE (*, ADVANCE='YES', '(" ")')   
-
+    IF (verb_level_local.GE.1) THEN
+       fntr_read_string = ""
+       DO IC_par_rank = 0,IC_par_size-1
+          !!WRITE (*, ADVANCE='NO', '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=")') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )
+          IF (fntr(IC_par_rank+1)) THEN
+             WRITE(IC_par_rank_read_string,'(I6)') IC_par_rank
+             fntr_read_string = TRIM(ADJUSTL(fntr_read_string))//IC_par_rank_read_string
+             !!WRITE (*, ADVANCE='NO', '(I6)') IC_par_rank
+          END IF
+       END DO
+       WRITE (*, '("par_rank:", I6, "   Reading Solution file(s): ",A,"   from  IC_par_rank=",A)') par_rank, TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), fntr_read_string
+       !!WRITE (*, ADVANCE='YES', '(" ")')   
+    ELSE
+       IF (par_rank.EQ.0)   WRITE (*, '("Reading Solution file(s):        ",A,".p*.res   by ",I6," processes")') TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), par_size
+    END IF
 
 
     
@@ -1335,8 +1338,14 @@ CONTAINS
     END DO
     
     
+#ifdef VIS_IO3D        
+    ! For rs2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
+    ! SUBROUTINE read_solution_free(...), which is called at end of the loop through data files, will DEALLOCATE both IC_par_proc_tree(:) & IC_Nwlt_per_Tree(:).
+    !!$PRINT *,' #ifdef VIS_IO3D'
+#else
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+#endif
     IF (ASSOCIATED(utmp)) DEALLOCATE (utmp)
     IF (ASSOCIATED(uold)) DEALLOCATE (uold)
     IF (ASSOCIATED(olen)) DEALLOCATE (olen)
@@ -2012,8 +2021,8 @@ CONTAINS
 
           found = .FALSE.
           DO ie2 = 1,  n_var
-             IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(ie2))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+                   LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
                 scl(ie2) = scl_rst_file(u_slot)
@@ -2066,8 +2075,8 @@ CONTAINS
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
              IF( do_read_all_vars .OR. &
-                 ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(i))==LEN_TRIM(ADJUSTL(tmp_name_str))) ) THEN
+                 ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -2936,13 +2945,13 @@ CONTAINS
                    num_4 = len_tmp
                    CALL RES_READ( it_2, indx_DB_ptr%p(1+len_old:len_old+len_tmp)%i,    num_4 )
 
-#if (DB==db_wrk)
+#ifdef DBWRK_IO3D
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
                       ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
                       CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
                       indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER8(1:len_tmp)             !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
-#elif
+#else
                    CALL RES_READ( 'i8', indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )                              
 #endif
                    ii = indx_DB_ptr%p(1+len_old)%ixyz
@@ -3017,8 +3026,8 @@ CONTAINS
 
           found = .FALSE.
           DO ie2 = 1,  n_var
-             IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(ie2))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+                   LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
                 scl(ie2) = scl_rst_file(u_slot)
@@ -3072,8 +3081,8 @@ CONTAINS
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
              IF( do_read_all_vars .OR. &
-                 ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(u_variable_names(i))==LEN_TRIM(ADJUSTL(tmp_name_str))) ) THEN
+                 ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -4807,8 +4816,7 @@ CONTAINS
 
              found = .FALSE.
              DO ie2 = 1,  n_var
-                IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                      LEN_TRIM(u_variable_names(ie2))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+                IF( INDEX(u_variable_names(ie2),TRIM(ADJUSTL(tmp_name_str))) /= 0 ) THEN
                    READ (10) u(1:nwlt,u_slot)
                    ie_found(ie2) = .TRUE.
                    found = .TRUE.
@@ -4857,8 +4865,7 @@ CONTAINS
              DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
                 !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
                 IF( do_read_all_vars .OR. &
-                    ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                      LEN_TRIM(u_variable_names(i))==LEN_TRIM(ADJUSTL(tmp_name_str))) ) THEN
+                    ( INDEX(u_variable_names(i),TRIM(ADJUSTL(tmp_name_str))) /= 0 ) ) THEN
                    found = .TRUE. 
                    num_found = num_found+1
                 ELSE

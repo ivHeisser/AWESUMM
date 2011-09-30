@@ -184,7 +184,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
-Nspec = 2                 # Nsp: number of species
+Nspec = 1                 # Nsp: number of species
 mydt_orig = 1.0000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -371,10 +371,12 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
     adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
+    adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
     saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
+    saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
 #####################################
 
 ########## STATS ##########
