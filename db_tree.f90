@@ -302,7 +302,8 @@ CONTAINS
              ! the correspondent coordinates in .res file tree
              IC_i = 1+SUM( INT(t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)) *IC_i_pt(0:dim-1) )
 !!$          PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
-             Nwlt_per_Tree(i) = MAX(1,INT(IC_Nwlt_per_Tree(IC_i)/N_tree_split)) !splits tree with equivipartitioned sub-trees
+             Nwlt_per_Tree(i) = INT(IC_Nwlt_per_Tree(IC_i)/N_tree_split) !splits tree with equivipartitioned sub-trees
+             ! add counter to make sure it is exact
 !!$          PRINT *, ' '
           END DO
        ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
@@ -321,7 +322,7 @@ CONTAINS
        END IF
     
     
-       IF(SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)) THEN
+       IF(j_tree_root <= IC_j_tree_root .AND. SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)) THEN
           WRITE(*,'("ERROR: SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)")')
           CALl parallel_finalize; STOP
        END IF

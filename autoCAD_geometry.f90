@@ -1,3 +1,463 @@
+!****************************************************************************************
+!* Module for finding inverses, determinants, eigenvalues, and eigenvectors of a matrix *
+!****************************************************************************************
+MODULE matrixAlgebra  
+ 
+   ! Uses module precision to normalize precision in each subroutine
+   USE precision
+   ! Subroutines to be used by programs using this module
+   PUBLIC :: powerMethod,det,inverse,inversePowerMethod,&
+   &QRDecomposition,householderQRDecomposition,getEigenvalues
+   
+   CONTAINS
+   
+   !-------------------------------------------------------------------------------------
+   ! Uses diagonalization to find the determinant of a matrix
+   !------------Variables------------
+   ! A1 is the matrix being entered to find its determinant
+   ! detA is the determinant of A and is returned by the subroutine
+   ! n is the dimension of the matrix (n x n matrix)  
+   FUNCTION det(A1,n)
+      INTEGER :: n
+      REAL(pr) :: A1(n,n)
+
+      INTEGER :: x,y,i
+      REAL(pr) :: A(n,n),B(n,n),det,tol
+
+      tol = 1e-12
+      A = A1
+      B = A1
+      
+      ! Get the pivots and pivot the matrix values
+      DO x=1,n
+         DO y=x,n
+            IF(ABS(A(x,y)) > ABS(B(x,y))) THEN
+               DO i=1,n
+                  B(y,i) = B(x,i)      
+                  B(x,i) = A(y,i)
+               END DO
+               DO i=1,n   
+                  A(y,i) = B(y,i)      
+                  A(x,i) = B(x,i)
+               END DO
+            END IF
+         END DO
+      END DO
+     
+      ! Diagonalize the matrix
+      DO x=1,n
+         DO y=x,n
+            DO i=1,n
+               IF (x /= y) THEN
+                  IF (ABS(B(x,x)) < tol) THEN
+                     A(y,i) = 0.0
+                  ELSE
+                     A(y,i) = B(y,i) - B(x,i) * B(y,x) / B(x,x)
+                  END IF
+               END IF
+            END DO
+            DO i=1,n       
+              B(y,i) = A(y,i)  
+            END DO
+         END DO
+      END DO
+
+      ! Get the determinant by multiplying the diagonals
+      det = 1.0
+      DO x=1,n
+         det = det * A(x,x)
+      END DO     
+   END FUNCTION det
+   
+   !-------------------------------------------------------------------------------------
+   ! Uses the power method to find the maximum eigenvalue
+   !------------Variables------------
+   ! A1 is the matrix being entered to find its maximum eigenvalue
+   ! x1 is the guess for the eigenvector associated with the maximum eigenvalue
+   ! A guess of x1 = 1 (for all indices) usually works well
+   ! x1 is also the eigenvector associated with the maximum eigenvalue
+   ! and x1 is returned by the powerMethod
+   ! lambda is the maximum eigenvalue returned by powerMethod
+   ! n is the dimension of the matrix (n x n matrix)
+   SUBROUTINE powerMethod(A1,x1,lambda,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(IN) :: A1(n,n)
+      REAL(pr), INTENT(INOUT) :: x1(n,1)
+      REAL(pr), INTENT(OUT) :: lambda(1,1)
+
+      INTEGER :: x,count
+      REAL(pr) :: A(n,n),lambdaOld(1,1),y1Norm,y1(n,1)
+      REAL(pr) :: tol = 1e-12
+      INTEGER :: countMax = 100
+     
+      A = A1
+      
+      count = 0
+      lambda = 0.0
+      lambdaOld(1,1) = lambda(1,1) + 1.0
+      
+      ! run until the eigenvalue converges
+      DO WHILE (ABS(lambdaOld(1,1) - lambda(1,1)) > tol .AND. count < countMax)
+         count = count + 1
+         
+         ! Get dummy vector
+         y1 = MATMUL(A,x1)
+   
+         ! Get 2-Norm of dummy vector
+         y1Norm = 0.0
+         DO x=1,n
+            y1Norm = y1Norm + y1(x,1)**2
+         END DO
+       
+         ! Get approximate eigenvector
+         IF (y1Norm < tol) THEN
+            y1Norm = tol
+         END IF
+         x1 = y1 / SQRT(y1Norm)
+       
+         lambdaOld = lambda
+         lambda = 0.0
+       
+         ! Get approximate eigenvalue
+         lambda = MATMUL(TRANSPOSE(x1),MATMUL(A,x1))
+      END DO
+   END SUBROUTINE powerMethod
+
+   !-------------------------------------------------------------------------------------
+   ! Uses Gaussian Elimination with pivoting to determine the inverse of a matrix by
+   ! transforming the matrix into Reduced Row Echelon Form (RREF)
+   !------------Variables------------
+   ! A is the matrix being entered to find its inverse
+   ! invB is the inverse of A and is returned by the subroutine
+   ! n is the dimension of the matrix (n x n matrix)    
+   SUBROUTINE inverse(A1,invB,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(IN) :: A1(n,n)
+      REAL(pr), INTENT(OUT) :: invB(n,n)
+   
+      INTEGER :: x,y,i    
+      REAL(pr) ::  B(n,n),invA(n,n),A(n,n)
+
+      invA = 0.0
+      invB = 0.0 
+      A = A1
+
+      B = A
+      DO x=1,n
+         invA(x,x) = 1.0
+         invB(x,x) = 1.0
+      END DO
+     
+      ! Get the pivots and pivot the matrix values
+      DO x=1,n
+         DO y=x,n
+            IF(ABS(A(x,y)) > ABS(B(x,y))) THEN
+               DO i=1,n
+                  B(y,i) = B(x,i)
+                  invB(y,i) = invB(x,i)
+                  B(x,i) = A(y,i)
+                  invB(x,i) = invA(y,i)
+               END DO
+               DO i=1,n   
+                  A(y,i) = B(y,i)      
+                  invA(y,i) = invB(y,i)
+                  A(x,i) = B(x,i)
+                  invA(x,i) = invB(x,i)
+               END DO
+            END IF
+         END DO
+      END DO
+     
+      ! Use RREF to find the inverse of the matrix
+      DO x=1,n
+         DO y=1,n
+            DO i=1,n
+               IF (x == y) THEN
+                  A(y,i) = B(y,i) / B(y,y)
+                  invA(y,i) = invB(y,i) / B(y,y)
+               END IF
+               IF (x /= y) THEN
+                  A(y,i) = B(y,i) - B(x,i)* B(y,x) / B(x,x)
+                  invA(y,i) = invB(y,i) - invB(x,i) * B(y,x) / B(x,x)
+               END IF
+            END DO
+            DO i=1,n
+               B(y,i) = A(y,i)
+               invB(y,i) = invA(y,i)
+            END DO
+         END DO
+      END DO
+   END SUBROUTINE inverse 
+   
+   !-------------------------------------------------------------------------------------
+   ! Uses the power method to find the eigenvalue closest to the guessed eigenvalue
+   !------------Variables------------
+   ! A1 is the matrix being entered to find its eigenvalue closest to 
+   ! the guessed eigenvalue
+   ! x1 is the guess for the eigenvector associated with the guessed eigenvalue
+   ! A guess of x1 = 1 (for all indices) usually works well
+   ! x1 is also the eigenvector associated with the eigenvalue
+   ! and x1 is returned by the powerMethod
+   ! lambda is the eigenvalue closest to the guessed eigenvalue and
+   ! is returned by powerMethod
+   ! lambdaGuess is the guessed eigenvalue (often called the shift)
+   ! n is the dimension of the matrix (n x n matrix) 
+   SUBROUTINE inversePowerMethod(A1,x1,lambda,lambdaGuess,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(IN) :: A1(n,n),lambdaGuess
+      REAL(pr), INTENT(OUT) :: lambda(1,1)
+      REAL(pr), INTENT(INOUT) :: x1(n,1)
+
+      INTEGER :: x,count
+      REAL(pr) :: y1(n,1),lambdaOld(1,1),A(n,n),B(n,n),shift,S(n,n)
+      REAL(pr) :: invB(n,n),y1Norm
+      REAL(pr) :: tol = 1e-12
+      INTEGER :: countMax = 100
+
+      A = A1
+
+      ! Create Shift matrix S
+      S = 0.0
+      shift = lambdaGuess
+      DO x=1,n
+         S(x,x) = shift
+      END DO
+
+      ! Get inverse of matrix minus shift
+      B = A - S
+      CALL inverse(B,invB,n)
+
+      count = 0
+      lambda = 0.0
+      lambdaOld(1,1) = lambda(1,1) + 1.0
+      ! Run until the eigenvalue converges
+      DO WHILE(ABS(lambdaOld(1,1)-lambda(1,1))>tol .AND. count < countMax)
+         count = count + 1
+         ! Zero dummy vector
+         y1 = 0
+
+         ! Get dummy vector
+         y1 = MATMUL(invB,x1)
+           
+         ! Get 2-Norm of dummy vector
+         y1Norm = 0.0
+         DO x=1,n
+            y1Norm = y1Norm + y1(x,1)**2
+         END DO
+
+         ! Get approximate eigenvector
+         x1 = y1 / SQRT(y1Norm)
+           
+         lambdaOld = lambda
+         lambda = shift   
+
+         !Get approximate eigenvalue
+         lambda = MATMUL(TRANSPOSE(x1),MATMUL(invB,x1))
+      END DO      
+   END SUBROUTINE inversePowerMethod
+   
+   !-------------------------------------------------------------------------------------
+   ! Obtains the Q-R decomposition of a matrix
+   !------------Variables------------
+   ! Q is the Q matrix in the Q-R decomposition and is returned by the subroutine
+   ! R is the R matrix in the Q-R decomposition and is returned by the subroutine
+   ! A1 is the matrix being entered to find its Q-R decomposition
+   ! n is the dimension of the matrix (n x n matrix) 
+   SUBROUTINE QRDecomposition(Q,R,A1,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(OUT) :: Q(n,n),R(n,n)
+      REAL(pr), INTENT(IN) :: A1(n,n)
+
+      INTEGER :: x,y,i,j
+      REAL(pr) :: u(n,n),A(n,n),projSum(n,n),dotSum,uNorm,rowSum
+
+      A = A1
+
+      ! Getting Q
+      DO x=1,n
+         DO y=1,n
+            DO i=1,x-1
+               dotSum = 0.0;
+               DO j=1,n
+                  dotSum = dotSum + Q(j,i) * A(j,x)
+               END DO
+               DO j=1,n
+                  projSum(j,i) = dotSum * Q(j,i)
+               END DO
+            END DO
+            uNorm = 0.0
+            DO i=1,n
+               rowSum = 0.0
+               DO j=1,x-1
+                  rowSum = rowSum + projSum(i,j)
+               END DO
+               u(i,x) = A(i,x) - rowSum
+            END DO
+            DO i=1,n
+               uNorm = uNorm + u(i,x)**2
+            END DO
+            Q(y,x) = u(y,x) / SQRT(uNorm)
+         END DO
+      END DO
+
+      ! Getting R
+      R = 0.0
+!$$$$$$       R = MATMUL(Q,A)
+      DO x=1,n
+         DO y=x,n
+            dotSum = 0.0
+            DO i=1,n
+               dotSum = dotSum + Q(i,x) * A(i,y)
+            END DO
+            R(x,y) = dotSum
+         END DO
+      END DO       
+   END SUBROUTINE QRDecomposition   
+   
+   !-------------------------------------------------------------------------------------
+   ! Obtains the Q-R decomposition of a matrix using householder reflections
+   !------------Variables------------
+   ! Q is the Q matrix in the Q-R decomposition and is returned by the subroutine
+   ! R is the R matrix in the Q-R decomposition and is returned by the subroutine
+   ! A1 is the matrix being entered to find its Q-R decomposition
+   ! n is the dimension of the matrix (n x n matrix) 
+   SUBROUTINE householderQRDecomposition(Q,R,A1,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(OUT) :: Q(n,n),R(n,n)
+      REAL(pr), INTENT(IN) :: A1(n,n)
+
+      INTEGER :: x,y,i,j
+      REAL(pr) :: u(n,n),A(n,n),Q1(n,n),Q2(n,n)
+      REAL(pr) :: ANorm, uNorm,uiAiy(n,1),Q1yiui(n,1),uiQ1iy(n,1)
+
+      A = A1
+      u = 0.0
+      R = 0.0
+      Q2 = 0.0
+      
+      DO x=1,n
+         Q2(x,x) = 1.0
+      END DO
+
+      DO x=1,n
+         Q = 0.0
+         Q1 = 0.0
+         DO y=1,n
+            Q1(y,y) = 1.0
+         END DO
+         
+         ! house(A)
+         ANorm = 0.0
+         uNorm = 0.0
+         DO y=x,n
+            ANorm = ANorm + A(y,x)**2
+         END DO
+         ANorm = SQRT(ANorm)
+         DO y=x,n
+            IF (x==y) THEN
+               u(y,x) = A(y,x) + A(y,x) / ABS(A(y,x)) * ANorm
+            ELSE
+               u(y,x) = A(y,x)
+            END IF
+            uNorm = uNorm + u(y,x)**2
+         END DO
+
+         ! Get Q
+         DO y=x,n
+            uiAiy(y,1) = 0.0
+            Q1yiui(y,1) = 0.0
+            uiQ1iy(y,1) = 0.0
+            DO i=x,n
+               Q1yiui(y,1) = Q1yiui(y,1) + u(i,x) * Q1(y,i)
+               uiAiy(y,1) = uiAiy(y,1) + u(i,x) * A(i,y)
+               uiQ1iy(y,1) = uiQ1iy(y,1) + u(i,x) * Q1(i,y)
+            END DO
+         END DO
+         DO y=x,n
+            DO i=x,n
+               A(y,i) = A(y,i) - 2 / uNorm * u(y,x) * uiAiy(i,1)
+               Q1(y,i) = Q1(y,i) - 2 / uNorm * u(y,x) * uiQ1iy(i,1)
+            END DO
+         END DO
+         DO y=1,n
+            DO i=1,n
+               DO j=1,n
+                  Q(y,i) = Q(y,i) + Q2(y,j) * Q1(j,i)
+               END DO
+            END DO
+         END DO
+         Q2 = Q
+      END DO 
+
+      ! Get R
+      R = A
+   END SUBROUTINE householderQRDecomposition
+
+   !-------------------------------------------------------------------------------------
+   ! Uses the Q-R Decomposition to determine all eigenvalues of matrix A1
+   !------------Variables------------
+   ! lam is a vector containing all eigenvalues of A and is returned by the subroutine
+   ! A1 is the matrix being entered to find its eigenvalues
+   ! n is the dimension of the matrix (n x n matrix) 
+   SUBROUTINE getEigenvalues(lam,A1,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(IN) :: A1(n,n)
+      REAL(pr), INTENT(OUT) :: lam(n,1)
+      
+      INTEGER :: x,y,i,count
+      REAL(pr) :: A(n,n),Q(n,n),R(n,n),store
+      REAL(pr) :: tol = 1e-12
+      INTEGER :: countMax = 100
+      
+      A = A1
+
+      store = A(1,1) + 1.0
+      count = 0
+      DO WHILE (ABS(store-A(1,1)) > tol .AND. count < countMax)
+         count = count + 1
+         store = A(1,1)
+         CALL householderQRDecomposition(Q,R,A,n)
+         A = 0.0
+         DO x=1,n
+            DO y=1,n 
+               DO i=1,n
+                  A(x,y) = A(x,y) + R(x,i) * Q(i,y)
+               END DO
+            END DO
+         END DO
+      END DO
+
+      DO x=1,n
+         lam(x,1) = A(x,x)
+      END DO
+   END SUBROUTINE getEigenvalues
+
+   !-------------------------------------------------------------------------------------
+   ! Uses inversePowerMethod to determine all eigenvectors of a matrix
+   !------------Variables------------
+   ! A is the matrix being entered to find its eigenvalues
+   ! lam is a vector containing all eigenvalues of A
+   ! xVecs is a matrix storing all eigenvectors of A
+   ! n is the dimension of the matrix (n x n matrix) 
+   SUBROUTINE getEigenVectors(A,lam,xVecs,n)
+      INTEGER, INTENT(IN) :: n
+      REAL(pr), INTENT(IN) :: A(n,n),lam(n,1)
+      REAL(pr),INTENT(OUT) :: xVecs(n,n)
+      
+      INTEGER :: x
+      REAL(pr) :: lamDummy(1,1)
+      
+      xVecs = 1.0
+      DO x=1,n
+         CALL inversePowerMethod(A,xVecs(:,x:x),lamDummy,lam(x,1),n)
+      END DO
+   END SUBROUTINE getEigenVectors
+END MODULE matrixAlgebra
+!***********************************************************************************************
+!* End of Module for finding inverses, determinants, eigenvalues, and eigenvectors of a matrix *
+!***********************************************************************************************
+
+
 ! Module for finding geometry of object and generating points outside object
 ! ---2011-06-29 Modifications---
 ! Changed resizeLineData columns from 14 to 6
@@ -5010,458 +5470,3 @@ e128: DO
 END MODULE threedobject
 
 
-!****************************************************************************************
-!* Module for finding inverses, determinants, eigenvalues, and eigenvectors of a matrix *
-!****************************************************************************************
-MODULE matrixAlgebra  
- 
-   ! Uses module precision to normalize precision in each subroutine
-   USE precision
-   ! Subroutines to be used by programs using this module
-   PUBLIC :: powerMethod,det,inverse,inversePowerMethod,&
-   &QRDecomposition,householderQRDecomposition,getEigenvalues
-   
-   CONTAINS
-   
-   !-------------------------------------------------------------------------------------
-   ! Uses diagonalization to find the determinant of a matrix
-   !------------Variables------------
-   ! A1 is the matrix being entered to find its determinant
-   ! detA is the determinant of A and is returned by the subroutine
-   ! n is the dimension of the matrix (n x n matrix)  
-   FUNCTION det(A1,n)
-      INTEGER :: n
-      REAL(pr) :: A1(n,n)
-
-      INTEGER :: x,y,i
-      REAL(pr) :: A(n,n),B(n,n),det,tol
-
-      tol = 1e-12
-      A = A1
-      B = A1
-      
-      ! Get the pivots and pivot the matrix values
-      DO x=1,n
-         DO y=x,n
-            IF(ABS(A(x,y)) > ABS(B(x,y))) THEN
-               DO i=1,n
-                  B(y,i) = B(x,i)      
-                  B(x,i) = A(y,i)
-               END DO
-               DO i=1,n   
-                  A(y,i) = B(y,i)      
-                  A(x,i) = B(x,i)
-               END DO
-            END IF
-         END DO
-      END DO
-     
-      ! Diagonalize the matrix
-      DO x=1,n
-         DO y=x,n
-            DO i=1,n
-               IF (x /= y) THEN
-                  IF (ABS(B(x,x)) < tol) THEN
-                     A(y,i) = 0.0
-                  ELSE
-                     A(y,i) = B(y,i) - B(x,i) * B(y,x) / B(x,x)
-                  END IF
-               END IF
-            END DO
-            DO i=1,n       
-              B(y,i) = A(y,i)  
-            END DO
-         END DO
-      END DO
-
-      ! Get the determinant by multiplying the diagonals
-      det = 1.0
-      DO x=1,n
-         det = det * A(x,x)
-      END DO     
-   END FUNCTION det
-   
-   !-------------------------------------------------------------------------------------
-   ! Uses the power method to find the maximum eigenvalue
-   !------------Variables------------
-   ! A1 is the matrix being entered to find its maximum eigenvalue
-   ! x1 is the guess for the eigenvector associated with the maximum eigenvalue
-   ! A guess of x1 = 1 (for all indices) usually works well
-   ! x1 is also the eigenvector associated with the maximum eigenvalue
-   ! and x1 is returned by the powerMethod
-   ! lambda is the maximum eigenvalue returned by powerMethod
-   ! n is the dimension of the matrix (n x n matrix)
-   SUBROUTINE powerMethod(A1,x1,lambda,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(IN) :: A1(n,n)
-      REAL(pr), INTENT(INOUT) :: x1(n,1)
-      REAL(pr), INTENT(OUT) :: lambda(1,1)
-
-      INTEGER :: x,count
-      REAL(pr) :: A(n,n),lambdaOld(1,1),y1Norm,y1(n,1)
-      REAL(pr) :: tol = 1e-12
-      INTEGER :: countMax = 100
-     
-      A = A1
-      
-      count = 0
-      lambda = 0.0
-      lambdaOld(1,1) = lambda(1,1) + 1.0
-      
-      ! run until the eigenvalue converges
-      DO WHILE (ABS(lambdaOld(1,1) - lambda(1,1)) > tol .AND. count < countMax)
-         count = count + 1
-         
-         ! Get dummy vector
-         y1 = MATMUL(A,x1)
-   
-         ! Get 2-Norm of dummy vector
-         y1Norm = 0.0
-         DO x=1,n
-            y1Norm = y1Norm + y1(x,1)**2
-         END DO
-       
-         ! Get approximate eigenvector
-         IF (y1Norm < tol) THEN
-            y1Norm = tol
-         END IF
-         x1 = y1 / SQRT(y1Norm)
-       
-         lambdaOld = lambda
-         lambda = 0.0
-       
-         ! Get approximate eigenvalue
-         lambda = MATMUL(TRANSPOSE(x1),MATMUL(A,x1))
-      END DO
-   END SUBROUTINE powerMethod
-
-   !-------------------------------------------------------------------------------------
-   ! Uses Gaussian Elimination with pivoting to determine the inverse of a matrix by
-   ! transforming the matrix into Reduced Row Echelon Form (RREF)
-   !------------Variables------------
-   ! A is the matrix being entered to find its inverse
-   ! invB is the inverse of A and is returned by the subroutine
-   ! n is the dimension of the matrix (n x n matrix)    
-   SUBROUTINE inverse(A1,invB,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(IN) :: A1(n,n)
-      REAL(pr), INTENT(OUT) :: invB(n,n)
-   
-      INTEGER :: x,y,i    
-      REAL(pr) ::  B(n,n),invA(n,n),A(n,n)
-
-      invA = 0.0
-      invB = 0.0 
-      A = A1
-
-      B = A
-      DO x=1,n
-         invA(x,x) = 1.0
-         invB(x,x) = 1.0
-      END DO
-     
-      ! Get the pivots and pivot the matrix values
-      DO x=1,n
-         DO y=x,n
-            IF(ABS(A(x,y)) > ABS(B(x,y))) THEN
-               DO i=1,n
-                  B(y,i) = B(x,i)
-                  invB(y,i) = invB(x,i)
-                  B(x,i) = A(y,i)
-                  invB(x,i) = invA(y,i)
-               END DO
-               DO i=1,n   
-                  A(y,i) = B(y,i)      
-                  invA(y,i) = invB(y,i)
-                  A(x,i) = B(x,i)
-                  invA(x,i) = invB(x,i)
-               END DO
-            END IF
-         END DO
-      END DO
-     
-      ! Use RREF to find the inverse of the matrix
-      DO x=1,n
-         DO y=1,n
-            DO i=1,n
-               IF (x == y) THEN
-                  A(y,i) = B(y,i) / B(y,y)
-                  invA(y,i) = invB(y,i) / B(y,y)
-               END IF
-               IF (x /= y) THEN
-                  A(y,i) = B(y,i) - B(x,i)* B(y,x) / B(x,x)
-                  invA(y,i) = invB(y,i) - invB(x,i) * B(y,x) / B(x,x)
-               END IF
-            END DO
-            DO i=1,n
-               B(y,i) = A(y,i)
-               invB(y,i) = invA(y,i)
-            END DO
-         END DO
-      END DO
-   END SUBROUTINE inverse 
-   
-   !-------------------------------------------------------------------------------------
-   ! Uses the power method to find the eigenvalue closest to the guessed eigenvalue
-   !------------Variables------------
-   ! A1 is the matrix being entered to find its eigenvalue closest to 
-   ! the guessed eigenvalue
-   ! x1 is the guess for the eigenvector associated with the guessed eigenvalue
-   ! A guess of x1 = 1 (for all indices) usually works well
-   ! x1 is also the eigenvector associated with the eigenvalue
-   ! and x1 is returned by the powerMethod
-   ! lambda is the eigenvalue closest to the guessed eigenvalue and
-   ! is returned by powerMethod
-   ! lambdaGuess is the guessed eigenvalue (often called the shift)
-   ! n is the dimension of the matrix (n x n matrix) 
-   SUBROUTINE inversePowerMethod(A1,x1,lambda,lambdaGuess,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(IN) :: A1(n,n),lambdaGuess
-      REAL(pr), INTENT(OUT) :: lambda(1,1)
-      REAL(pr), INTENT(INOUT) :: x1(n,1)
-
-      INTEGER :: x,count
-      REAL(pr) :: y1(n,1),lambdaOld(1,1),A(n,n),B(n,n),shift,S(n,n)
-      REAL(pr) :: invB(n,n),y1Norm
-      REAL(pr) :: tol = 1e-12
-      INTEGER :: countMax = 100
-
-      A = A1
-
-      ! Create Shift matrix S
-      S = 0.0
-      shift = lambdaGuess
-      DO x=1,n
-         S(x,x) = shift
-      END DO
-
-      ! Get inverse of matrix minus shift
-      B = A - S
-      CALL inverse(B,invB,n)
-
-      count = 0
-      lambda = 0.0
-      lambdaOld(1,1) = lambda(1,1) + 1.0
-      ! Run until the eigenvalue converges
-      DO WHILE(ABS(lambdaOld(1,1)-lambda(1,1))>tol .AND. count < countMax)
-         count = count + 1
-         ! Zero dummy vector
-         y1 = 0
-
-         ! Get dummy vector
-         y1 = MATMUL(invB,x1)
-           
-         ! Get 2-Norm of dummy vector
-         y1Norm = 0.0
-         DO x=1,n
-            y1Norm = y1Norm + y1(x,1)**2
-         END DO
-
-         ! Get approximate eigenvector
-         x1 = y1 / SQRT(y1Norm)
-           
-         lambdaOld = lambda
-         lambda = shift   
-
-         !Get approximate eigenvalue
-         lambda = MATMUL(TRANSPOSE(x1),MATMUL(invB,x1))
-      END DO      
-   END SUBROUTINE inversePowerMethod
-   
-   !-------------------------------------------------------------------------------------
-   ! Obtains the Q-R decomposition of a matrix
-   !------------Variables------------
-   ! Q is the Q matrix in the Q-R decomposition and is returned by the subroutine
-   ! R is the R matrix in the Q-R decomposition and is returned by the subroutine
-   ! A1 is the matrix being entered to find its Q-R decomposition
-   ! n is the dimension of the matrix (n x n matrix) 
-   SUBROUTINE QRDecomposition(Q,R,A1,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(OUT) :: Q(n,n),R(n,n)
-      REAL(pr), INTENT(IN) :: A1(n,n)
-
-      INTEGER :: x,y,i,j
-      REAL(pr) :: u(n,n),A(n,n),projSum(n,n),dotSum,uNorm,rowSum
-
-      A = A1
-
-      ! Getting Q
-      DO x=1,n
-         DO y=1,n
-            DO i=1,x-1
-               dotSum = 0.0;
-               DO j=1,n
-                  dotSum = dotSum + Q(j,i) * A(j,x)
-               END DO
-               DO j=1,n
-                  projSum(j,i) = dotSum * Q(j,i)
-               END DO
-            END DO
-            uNorm = 0.0
-            DO i=1,n
-               rowSum = 0.0
-               DO j=1,x-1
-                  rowSum = rowSum + projSum(i,j)
-               END DO
-               u(i,x) = A(i,x) - rowSum
-            END DO
-            DO i=1,n
-               uNorm = uNorm + u(i,x)**2
-            END DO
-            Q(y,x) = u(y,x) / SQRT(uNorm)
-         END DO
-      END DO
-
-      ! Getting R
-      R = 0.0
-!$$$$$$       R = MATMUL(Q,A)
-      DO x=1,n
-         DO y=x,n
-            dotSum = 0.0
-            DO i=1,n
-               dotSum = dotSum + Q(i,x) * A(i,y)
-            END DO
-            R(x,y) = dotSum
-         END DO
-      END DO       
-   END SUBROUTINE QRDecomposition   
-   
-   !-------------------------------------------------------------------------------------
-   ! Obtains the Q-R decomposition of a matrix using householder reflections
-   !------------Variables------------
-   ! Q is the Q matrix in the Q-R decomposition and is returned by the subroutine
-   ! R is the R matrix in the Q-R decomposition and is returned by the subroutine
-   ! A1 is the matrix being entered to find its Q-R decomposition
-   ! n is the dimension of the matrix (n x n matrix) 
-   SUBROUTINE householderQRDecomposition(Q,R,A1,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(OUT) :: Q(n,n),R(n,n)
-      REAL(pr), INTENT(IN) :: A1(n,n)
-
-      INTEGER :: x,y,i,j
-      REAL(pr) :: u(n,n),A(n,n),Q1(n,n),Q2(n,n)
-      REAL(pr) :: ANorm, uNorm,uiAiy(n,1),Q1yiui(n,1),uiQ1iy(n,1)
-
-      A = A1
-      u = 0.0
-      R = 0.0
-      Q2 = 0.0
-      
-      DO x=1,n
-         Q2(x,x) = 1.0
-      END DO
-
-      DO x=1,n
-         Q = 0.0
-         Q1 = 0.0
-         DO y=1,n
-            Q1(y,y) = 1.0
-         END DO
-         
-         ! house(A)
-         ANorm = 0.0
-         uNorm = 0.0
-         DO y=x,n
-            ANorm = ANorm + A(y,x)**2
-         END DO
-         ANorm = SQRT(ANorm)
-         DO y=x,n
-            IF (x==y) THEN
-               u(y,x) = A(y,x) + A(y,x) / ABS(A(y,x)) * ANorm
-            ELSE
-               u(y,x) = A(y,x)
-            END IF
-            uNorm = uNorm + u(y,x)**2
-         END DO
-
-         ! Get Q
-         DO y=x,n
-            uiAiy(y,1) = 0.0
-            Q1yiui(y,1) = 0.0
-            uiQ1iy(y,1) = 0.0
-            DO i=x,n
-               Q1yiui(y,1) = Q1yiui(y,1) + u(i,x) * Q1(y,i)
-               uiAiy(y,1) = uiAiy(y,1) + u(i,x) * A(i,y)
-               uiQ1iy(y,1) = uiQ1iy(y,1) + u(i,x) * Q1(i,y)
-            END DO
-         END DO
-         DO y=x,n
-            DO i=x,n
-               A(y,i) = A(y,i) - 2 / uNorm * u(y,x) * uiAiy(i,1)
-               Q1(y,i) = Q1(y,i) - 2 / uNorm * u(y,x) * uiQ1iy(i,1)
-            END DO
-         END DO
-         DO y=1,n
-            DO i=1,n
-               DO j=1,n
-                  Q(y,i) = Q(y,i) + Q2(y,j) * Q1(j,i)
-               END DO
-            END DO
-         END DO
-         Q2 = Q
-      END DO 
-
-      ! Get R
-      R = A
-   END SUBROUTINE householderQRDecomposition
-
-   !-------------------------------------------------------------------------------------
-   ! Uses the Q-R Decomposition to determine all eigenvalues of matrix A1
-   !------------Variables------------
-   ! lam is a vector containing all eigenvalues of A and is returned by the subroutine
-   ! A1 is the matrix being entered to find its eigenvalues
-   ! n is the dimension of the matrix (n x n matrix) 
-   SUBROUTINE getEigenvalues(lam,A1,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(IN) :: A1(n,n)
-      REAL(pr), INTENT(OUT) :: lam(n,1)
-      
-      INTEGER :: x,y,i,count
-      REAL(pr) :: A(n,n),Q(n,n),R(n,n),store
-      REAL(pr) :: tol = 1e-12
-      INTEGER :: countMax = 100
-      
-      A = A1
-
-      store = A(1,1) + 1.0
-      count = 0
-      DO WHILE (ABS(store-A(1,1)) > tol .AND. count < countMax)
-         count = count + 1
-         store = A(1,1)
-         CALL householderQRDecomposition(Q,R,A,n)
-         A = 0.0
-         DO x=1,n
-            DO y=1,n 
-               DO i=1,n
-                  A(x,y) = A(x,y) + R(x,i) * Q(i,y)
-               END DO
-            END DO
-         END DO
-      END DO
-
-      DO x=1,n
-         lam(x,1) = A(x,x)
-      END DO
-   END SUBROUTINE getEigenvalues
-
-   !-------------------------------------------------------------------------------------
-   ! Uses inversePowerMethod to determine all eigenvectors of a matrix
-   !------------Variables------------
-   ! A is the matrix being entered to find its eigenvalues
-   ! lam is a vector containing all eigenvalues of A
-   ! xVecs is a matrix storing all eigenvectors of A
-   ! n is the dimension of the matrix (n x n matrix) 
-   SUBROUTINE getEigenVectors(A,lam,xVecs,n)
-      INTEGER, INTENT(IN) :: n
-      REAL(pr), INTENT(IN) :: A(n,n),lam(n,1)
-      REAL(pr),INTENT(OUT) :: xVecs(n,n)
-      
-      INTEGER :: x
-      REAL(pr) :: lamDummy(1,1)
-      
-      xVecs = 1.0
-      DO x=1,n
-         CALL inversePowerMethod(A,xVecs(:,x:x),lamDummy,lam(x,1),n)
-      END DO
-   END SUBROUTINE getEigenVectors
-END MODULE matrixAlgebra
