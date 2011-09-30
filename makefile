@@ -137,6 +137,8 @@ theDB:
 else
 # working array version
 ifeq ($(DB),db_wrk)
+# Set DB_WRK 32b-Integer related flag for  "SUBROUTINE read_solution_aux_2(...) [io_3d.f90]"
+FFLAGS += -DDBWRK_IO3D
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
 DATA_STRUCT_SPECIFIC_VT = 

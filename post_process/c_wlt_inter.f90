@@ -236,6 +236,11 @@ PROGRAM wavelet_interpolation
      WRITE (1) t
      CLOSE(1)
 
+     ! clear the memory after READ SOLUTION
+     ! ( last arguments: store function values (0) or iwlt number (1) inside visualization tree
+     !   effects here as KEEP_U=.FALSE. - deallocate u, KEEP_U=.TRUE - do not deallocate u;
+     !   u_variable_names are not deallocated)
+     CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
 
      DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
