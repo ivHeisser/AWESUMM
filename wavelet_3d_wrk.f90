@@ -76,7 +76,7 @@ MODULE wlt_trns_mod
        mdl_filt_EPSplus, &
        indx, &                   ! need this as public for convert_output (See if they break others..)
        pre_init_DB, &              ! EMPTY
-       delta_from_mask
+       delta_from_mask, rearrange_i_in
 
 CONTAINS
 
@@ -4435,6 +4435,7 @@ CONTAINS
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
        adj_type, scl ,new_grid)
     USE precision
+    USE io_3d_vars
     USE share_consts
     USE pde
     USE sizes
@@ -4686,7 +4687,10 @@ CONTAINS
        END DO
     END DO
     
-    
+
+    IF(read_geometry) THEN
+       CALL rearrange_i_in (j_lev_old)
+    END IF
     IF (nwlt /= nwlt_old) THEN
        DEALLOCATE (u)  
        ALLOCATE   (u(1:nwlt,1:n_var)) 
@@ -4991,6 +4995,7 @@ CONTAINS
   !  (ii) u is saved in the order specific to database
   SUBROUTINE rearrange_u (j_lev_old) 
     USE precision
+    USE threedobject
     USE wlt_vars
     USE sizes
     USE field ! u
@@ -5001,43 +5006,104 @@ CONTAINS
     INTEGER :: i, inum, idenom, ie
     REAL(pr), DIMENSION(:,:), ALLOCATABLE :: u_tmp
 
-    WRITE (*,'("rearrange_u: j_lev=",I3,", j_lev_old=",I3)') j_lev, j_lev_old
+    IF(ALLOCATED(i_in)) THEN
+       WRITE (*,'("rearrange_u: j_lev=",I3,", j_lev_old=",I3)') j_lev, j_lev_old
 
-    ALLOCATE ( u_tmp(1:nwlt,1:n_var))
-    u_tmp = u
+       ALLOCATE ( u_tmp(1:nwlt,1:n_var))
+       u_tmp = u
+       inum=1
+       idenom=1
+       ixyz = 0
+       IF(j_lev > j_lev_old) inum=2**(j_lev-j_lev_old)
+       IF(j_lev < j_lev_old) idenom=2**(j_lev_old-j_lev)
+       DO ie = 1, n_var
+          IF(j_lev_old <= j_lev) THEN
+             DO i=1, nwlt_old
+                ixyz(1:dim) = indx_old(i,1:dim)*inum/idenom
+                wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
+             END DO
+          ELSE 
+             DO i=1, nwlt_old
+                ixyz(1:dim) = indx_old(i,1:dim)
+                IF(ixyz2j(ixyz(1:dim),j_lev_old) <= j_lev) THEN
+                   ixyz(1:dim) = ixyz(1:dim)*inum/idenom
+                   wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
+                END IF
+             END DO
+          END IF
+          DO i=1, nwlt
+             ixyz(1:dim) = indx(i,1:dim)
+             u(i,ie)=wrk(ixyz(1),ixyz(2),ixyz(3))
+          END DO
+       END DO
+       DO i=1, nwlt
+          ixyz(1:dim) = indx(i,1:dim)
+          wrk(ixyz(1),ixyz(2),ixyz(3))=0.0_pr
+       END DO
+
+       DEALLOCATE(u_tmp)
+    ELSE
+       ALLOCATE(i_in(2,nwlt))
+       i_in = .FALSE.
+    END IF
+
+  END SUBROUTINE rearrange_u
+
+
+  SUBROUTINE rearrange_i_in (j_lev_old) 
+    USE precision
+    USE wlt_vars
+    USE sizes
+    USE field ! u
+    USE pde ! n_var
+    USE threedobject 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: j_lev_old
+    INTEGER, DIMENSION(3) :: ixyz
+    INTEGER :: i, inum, idenom, ie
+    LOGICAL,  DIMENSION(:,:,:,:), ALLOCATABLE :: i_in_tmp ! 1 - in/out, 2 - old/new
+     
+    WRITE (*,'("rearrange_i_in: j_lev=",I3,", j_lev_old=",I3)') j_lev, j_lev_old
+
+   
+    ALLOCATE(i_in_tmp(2,0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+    i_in_tmp = .FALSE.
+
     inum=1
     idenom=1
     ixyz = 0
     IF(j_lev > j_lev_old) inum=2**(j_lev-j_lev_old)
     IF(j_lev < j_lev_old) idenom=2**(j_lev_old-j_lev)
-    DO ie = 1, n_var
-       IF(j_lev_old <= j_lev) THEN
-          DO i=1, nwlt_old
-             ixyz(1:dim) = indx_old(i,1:dim)*inum/idenom
-             wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
-          END DO
-       ELSE 
-          DO i=1, nwlt_old
-             ixyz(1:dim) = indx_old(i,1:dim)
-             IF(ixyz2j(ixyz(1:dim),j_lev_old) <= j_lev) THEN
-                ixyz(1:dim) = ixyz(1:dim)*inum/idenom
-                wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
-             END IF
-          END DO
-       END IF
-       DO i=1, nwlt
-          ixyz(1:dim) = indx(i,1:dim)
-          u(i,ie)=wrk(ixyz(1),ixyz(2),ixyz(3))
+    IF(j_lev_old <= j_lev) THEN
+       DO i=1, nwlt_old
+          ixyz(1:dim) = indx_old(i,1:dim)*inum/idenom
+          i_in_tmp(1,ixyz(1),ixyz(2),ixyz(3)) = i_in(1,i)
+          i_in_tmp(2,ixyz(1),ixyz(2),ixyz(3)) = .TRUE.
        END DO
-    END DO
+    ELSE 
+       DO i=1, nwlt_old
+          ixyz(1:dim) = indx_old(i,1:dim)
+          IF(ixyz2j(ixyz(1:dim),j_lev_old) <= j_lev) THEN
+             ixyz(1:dim) = ixyz(1:dim)*inum/idenom
+             i_in_tmp(1,ixyz(1),ixyz(2),ixyz(3)) = i_in(1,i)
+             i_in_tmp(2,ixyz(1),ixyz(2),ixyz(3)) = .TRUE.
+          END IF
+       END DO
+    END IF
+    IF(nwlt /= nwlt_old) THEN 
+       IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
+       ALLOCATE(i_in(2,nwlt))
+    END IF
+    i_in = .FALSE.
     DO i=1, nwlt
        ixyz(1:dim) = indx(i,1:dim)
-       wrk(ixyz(1),ixyz(2),ixyz(3))=0.0_pr
+       i_in(:,i)=i_in_tmp(:,ixyz(1),ixyz(2),ixyz(3))
     END DO
 
-    DEALLOCATE(u_tmp)
+    DEALLOCATE(i_in_tmp)
 
-  END SUBROUTINE rearrange_u
+  END SUBROUTINE rearrange_i_in
+
 
 
 
