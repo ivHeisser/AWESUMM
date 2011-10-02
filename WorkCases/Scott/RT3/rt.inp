@@ -188,7 +188,7 @@ Nspec = 1                 # Nsp: number of species
 mydt_orig = 1.0000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
+boundY = T                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
 ########## NONDIMENSIONALS ##########
