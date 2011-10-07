@@ -1280,7 +1280,7 @@ PROGRAM wavelet_transform
      CALL timer_stop(2)
      
      
-     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cfl=",es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es13.6, " dt= ", es13.6, " cfl=", es13.6, " cpu= ", es13.6, " j_lev= ", i2, " nwlt= ", i12/)') &
           t, dt, cfl, timer_val(2), j_lev, nwlt_global
      
      

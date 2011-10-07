@@ -1584,6 +1584,8 @@ CONTAINS
   INTEGER,               ALLOCATABLE, DIMENSION(:) :: Index__sorted_num_per_proc
   
   INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, counter, k, kk                                            
+
+  REAL(pr) :: wnum_stats(1:4)             ! (min,max,mean,stdev)[NWLT]
   !=================================================================================
 
 
@@ -1808,15 +1810,17 @@ CONTAINS
 
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
+       counter = 0
        IF (do_verb.GT.0) WRITE (*,'("#")')
        IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
-       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
+       IF ( do_verb.GE.1 .AND. par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
              !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
-             IF (par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i       
+             IF (do_verb.GE.1 .AND. par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i     
+             counter = counter + 1  
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -1826,15 +1830,35 @@ CONTAINS
           zmax = MAX(zmax,num_per_proc(i))
           wmax = MAX(wmax,wum_per_proc(i))
        END DO
-       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
+       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) ) THEN
+          SELECT CASE(do_verb)
+                 CASE(0)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='(  '' Number of processors which have been assigned zero trees: '' i6 )' ) counter
+                 CASE(1 :)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
+                 CASE DEFAULT
+                    IF (par_rank.EQ.0) THEN
+                       PRINT *, 'Error ::   Unknown verb_level  in  parallel_domain_decompose()'
+                       PRINT *,' Exiting ...'
+                    END IF
+                    CALL parallel_finalize
+                    STOP
+         END SELECT
+         !(min, max, mean, stdev)[NWLT]
+         wnum_stats(:) = 0
+         wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1), mask = wum_per_proc .GT. 0 )         
+         wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+         wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+         wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+         WRITE (UNIT=*, ADVANCE='YES', FMT='( '' Before Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x)   '' min here is the Non-zero min -- MINVAL(NWLT)='' i12,1x )') INT(wnum_stats(1:4)), MINVAL( wum_per_proc(0:par_size-1) )
+       END IF
     END IF
     
 
 
 
 
-
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  [.....Testing.....]  
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  
 !!$#define ZeroTreeProc_DEBUG
   
     CALL parallel_global_sum (LOGICALOR=OK_marker)
@@ -2051,10 +2075,26 @@ CONTAINS
                 PRINT *, 'par_rank=', par_rank, '   wum_per_proc(:) = ', wum_per_proc(:)                             
              END IF
 #endif  
+
+
+             !(min, max, mean, stdev)[NWLT]
+             IF ( par_rank.EQ.0 ) THEN 
+                wnum_stats(:) = 0
+                wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+                wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+                WRITE (UNIT=*, ADVANCE='YES', FMT='( '' After  Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x))') INT(wnum_stats(1:4))
+             END IF
+             
              
        END IF
     END IF
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+
+
+
+
 
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )
