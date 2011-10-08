@@ -31,7 +31,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
-		additional_nodes.o \
+		matrixalgebra.o autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
 		domain_geometric.o domain_zoltan_empty.o parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
