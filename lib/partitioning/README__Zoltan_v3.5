@@ -36,3 +36,42 @@ NOTE: Do not forget to update   ZOLTANLIB and ZOLTANINC   in your machine-specif
 
 
 Ref.: http://www.cs.sandia.gov/zoltan/ug_html/ug_usage.html
+
+
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+On  requin.sharcnet.ca  :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz
+unpack the archive
+mkdir Zoltan_v3.5/build
+cd Zoltan_v3.5/build
+export FCFLAGS='-I/opt/sharcnet/hpmpi/2.3.1/include -fno-second-underscore'
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-libs="-lmpi"
+make everything
+make install
+
+Ref. : Ticket 14523,  https://www.sharcnet.ca/my/problems/ticket/14523
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+On  orca.sharcnet.ca  :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+export FCFLAGS='-I/opt/sharcnet/openmpi/1.4.2/intel/include' 
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-libs="-lmpi_f90 -lmpi_f77 -lmpi" 
+make everything 
+make install
+
+Ref. : Ticket 14508,  https://www.sharcnet.ca/my/problems/ticket/14508
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+

@@ -105,6 +105,9 @@ PROGRAM wavelet_transform
        nwlt_tmp                       ! counter
     
   INTEGER :: i1(1), ixyz(3) !test 
+
+  CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
+  INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
   
 
 #ifdef OLEG_CONV
@@ -226,6 +229,12 @@ PROGRAM wavelet_transform
   
   ! Initialize tree and compute initial domain decomposition
   ! (we have already read all the input parameters)
+  IF(IC_restart_mode > 0 ) THEN
+     CALL read_solution_version( IC_filename )
+     !!!!IF ( IC_COMMONFILE ) &
+     IF ( IC_RES_VERSION .EQ. 5 ) &
+        CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
+  END IF
   CALL pre_init_DB
   
 
@@ -246,7 +255,7 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, VERBLEVEL=verb_level )
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_level )
      
 
      !j_lev_old = j_lev ! added DG I think this is correct
@@ -1217,8 +1226,13 @@ PROGRAM wavelet_transform
         !do_Sequential_run
         !
         IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
-           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite
+           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
+           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
+           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
+                                                     'This is the last sattion number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
+                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                     ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
            CLOSE (UNIT_SEQUENTIAL_RUN)
         END IF
 
@@ -1266,7 +1280,7 @@ PROGRAM wavelet_transform
      CALL timer_stop(2)
      
      
-     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cfl=",es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+     IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es13.6, " dt= ", es13.6, " cfl=", es13.6, " cpu= ", es13.6, " j_lev= ", i2, " nwlt= ", i12/)') &
           t, dt, cfl, timer_val(2), j_lev, nwlt_global
      
      

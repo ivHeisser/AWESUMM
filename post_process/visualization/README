@@ -15,7 +15,7 @@ the tests output to be found in the directory TEST_LOGS/.
 --------------------- NOTES -------------------------
 CGNS note:
 	Please modify machine specific makefile parameter SUPPORT_CGNS=YES/NO
-	to add the support of SGNS format to res2vis code.
+	to add the support of CGNS format to res2vis code.
 CASE note:
 	The compiled res2vis file to be found in the case directory.
 HELP note:

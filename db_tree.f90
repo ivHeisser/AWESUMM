@@ -209,6 +209,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
     LOGICAL :: domain_change    ! parallel domain decompose() output parameter
+    INTEGER :: number_of_trees, IC_number_of_trees, i_pt(0:dim), IC_i_pt(0:dim), t_coord(1:dim), IC_coord(1:dim), IC_i, IC_j_tree_root, ONE(dim), N_tree_split
 
     NvecR_DB = nvec
     
@@ -240,21 +241,163 @@ CONTAINS
     
     
     
-    !--------------- setup tree structure -----------------------------------------
-    ! distribute domains among processors
-    ! (j_tree_root will be used in domain decomposition to find the number of trees,
-    !   optional integer argument meth - method of decomposition,
-    !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
+    IF( (IC_restart_mode > 0) .AND. (IC_RES_VERSION .EQ. 5) ) THEN
+#ifdef MULTIPROC
+!!!!    IF( (IC_restart_mode > 0) .AND. (IC_COMMONFILE) ) THEN
 
-    !   This is the first call of domain partitioning,
-    !   the second one is in adapt_grid after synchronizing all the adjacent.
-    i = 0
-    IF (par_rank.EQ.0) i = verb_level
-    CALL parallel_domain_decompose ( &
-         domain_change,              &
-         VERBLEVEL=i,                &
-         METH=domain_meth,           &
-         FIRSTCALL=.TRUE.          )
+#define init_DB_tree_aux_DEBUG  
+
+       ONE(1:dim) = 1
+       number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
+
+       IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree) ! one rank per one tree number
+       IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree) ! active wavelets per tree
+       ALLOCATE( par_proc_tree(1:number_of_trees) )
+       ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
+
+       IC_number_of_trees = SIZE( IC_par_proc_tree )
+       ! find IC_j_tree_root level
+       IC_j_tree_root = 1
+       DO WHILE (IC_number_of_trees.NE.PRODUCT( IC_mxyz_global(1:dim)*2**(IC_j_tree_root-1) + ONE(1:dim) - IC_prd_global(1:dim) ) )
+          IC_j_tree_root = IC_j_tree_root + 1
+       END DO
+!!$    PRINT *, 'IC_j_tree_root=',IC_j_tree_root
+!!$    PRINT *, 'j_tree_root   =',j_tree_root
+       ! pass through par_proc_tree(1:number_of_trees);
+       ! recompute tree coordinates into IC_number_of_trees(1:IC_number_of_trees);
+       ! find out to which processor belongs each tree of the current processor
+       i_pt(0) = 1
+       IC_i_pt(0) = 1
+       DO i=1,dim
+          i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+          IC_i_pt(i) = IC_i_pt(i-1)*( IC_mxyz_global(i)*2**(IC_j_tree_root-1) + 1 - IC_prd_global(i) )
+       END DO
+
+
+       !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
+       ! Assign par_proc_tree and Nwlt_per_Tree based on IC_par_proc_tree and IC_Nwlt_per_Tree
+       ! NOTE: j_tree_root DOES NOT need to be the same
+       ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
+       IF (j_tree_root >= IC_j_tree_root) THEN
+          N_tree_split = 2**(dim*(j_tree_root-IC_j_tree_root))
+#ifdef init_DB_tree_aux_DEBUG  
+          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
+!!$       IF(N_tree_split <=0) THEN  ! SANITY CHECK
+!!$          WRITE(*,'("ERROR: N_tree_split <=0")') 
+!!$          STOP
+!!$       END IF
+!!$       PRINT *, 'init_DB_tree_aux     j_tree_root     =', j_tree_root
+!!$       PRINT *, 'init_DB_tree_aux     IC_j_tree_root  =', IC_j_tree_root
+!!$       PRINT *, 'init_DB_tree_aux     SIZE(Nwlt_per_Tree)    =', SIZE(Nwlt_per_Tree)
+!!$       PRINT *, 'init_DB_tree_aux     SIZE(IC_Nwlt_per_Tree) =', SIZE(IC_Nwlt_per_Tree)
+!!$       PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
+!!$       IF (ALLOCATED(IC_Nwlt_per_Tree))      PRINT *, ' IC_Nwlt_per_Tree   allocated '
+!!$       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) PRINT *, ' IC_Nwlt_per_Tree   NOT allocated '
+#endif
+          DO i=1,number_of_trees
+!!$          PRINT *, 'tree #',i
+             ! current processor's tree coordinates
+             t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
+             ! the correspondent coordinates in .res file tree
+             IC_i = 1+SUM( INT(t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)) *IC_i_pt(0:dim-1) )
+!!$          PRINT *, 'par_rank,i,IC_i =', par_rank,i, IC_i
+             Nwlt_per_Tree(i) = INT(IC_Nwlt_per_Tree(IC_i)/N_tree_split) !splits tree with equivipartitioned sub-trees
+             ! add counter to make sure it is exact
+!!$          PRINT *, ' '
+          END DO
+       ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
+#ifdef init_DB_tree_aux_DEBUG  
+          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
+#endif
+          Nwlt_per_tree(:)=0
+          N_tree_split = 2**(IC_j_tree_root-j_tree_root)
+          DO IC_i=1,IC_number_of_trees
+             ! coordinates in .res file tree
+             t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
+             ! the correspondent current processor's tree coordinates
+             i = 1+SUM( t_coord(1:dim)/N_tree_split *i_pt(0:dim-1) )
+             Nwlt_per_Tree(i) = Nwlt_per_Tree(i) + IC_Nwlt_per_Tree(IC_i) !Adds multiple trees to one
+          END DO
+       END IF
+    
+    
+       IF(j_tree_root <= IC_j_tree_root .AND. SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)) THEN
+          WRITE(*,'("ERROR: SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)")')
+          CALl parallel_finalize; STOP
+       END IF
+    
+    
+       ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
+       ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
+       IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
+#ifdef init_DB_tree_aux_DEBUG  
+          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 3'
+#endif
+          par_proc_tree(:) = IC_par_proc_tree(:)
+       ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
+#ifdef init_DB_tree_aux_DEBUG  
+          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 4'
+#endif
+          N_tree_split = 2**(j_tree_root-IC_j_tree_root)
+          DO i=1,number_of_trees
+!!$          PRINT *, 'tree #',i
+             ! current processor's tree coordinates
+             t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
+             ! the correspondent coordinates in .res file tree
+             IC_i = 1+SUM( t_coord(1:dim)/N_tree_split *IC_i_pt(0:dim-1) )
+!!$          PRINT *, 'IC_tree #',IC_i
+             par_proc_tree(i) = IC_par_proc_tree(IC_i)
+!!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
+          END DO
+       ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+#ifdef init_DB_tree_aux_DEBUG  
+          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 5'
+#endif
+          !--------------- setup tree structure -----------------------------------------
+          ! distribute domains among processors
+          ! (j_tree_root will be used in domain decomposition to find the number of trees,
+          !   optional integer argument meth - method of decomposition,
+          !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
+       
+          !   This is the first call of domain partitioning,
+          !   the second one is in adapt_grid after synchronizing all the adjacent.
+          i = 0
+          IF (par_rank.EQ.0) i = verb_level
+          CALL parallel_domain_decompose ( &
+               domain_change,              &
+               VERBLEVEL=i,                &
+               METH=domain_meth,           &
+               FIRSTCALL=.TRUE.,           &
+               USESAVEDPARTITIONING=.TRUE. )
+       END IF
+       ! The above loop replaces this line.
+       !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
+       !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
+#endif
+    ELSE
+       !--------------- setup tree structure -----------------------------------------
+       ! distribute domains among processors
+       ! (j_tree_root will be used in domain decomposition to find the number of trees,
+       !   optional integer argument meth - method of decomposition,
+       !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
+ 
+       !   This is the first call of domain partitioning,
+       !   the second one is in adapt_grid after synchronizing all the adjacent.
+       i = 0
+       IF (par_rank.EQ.0) i = verb_level
+       CALL parallel_domain_decompose ( &
+            domain_change,              &
+            VERBLEVEL=i,                &
+            METH=domain_meth,           &
+            FIRSTCALL=.TRUE.          )
+    
+    
+    END IF
+    
+
+
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &

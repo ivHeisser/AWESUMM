@@ -137,6 +137,8 @@ theDB:
 else
 # working array version
 ifeq ($(DB),db_wrk)
+# Set DB_WRK 32b-Integer related flag for  "SUBROUTINE read_solution_aux_2(...) [io_3d.f90]"
+FFLAGS += -DDBWRK_IO3D
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
 DATA_STRUCT_SPECIFIC_VT = 
@@ -229,7 +231,7 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o $(LOCALMATH) matrixalgebra.o autoCAD_geometry.o additional_nodes.o \
+		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
 		$(DOMAIN_DECOMPOSITION) parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \

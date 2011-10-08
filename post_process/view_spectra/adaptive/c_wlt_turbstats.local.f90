@@ -23,6 +23,7 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr), SAVE                   :: eps_post, eps_sim
 
+  CHARACTER (LEN=4)            :: station_string
   CHARACTER (LEN=10)           :: epsname  
   CHARACTER (LEN=256)          :: outputfile
   CHARACTER (LEN=FILE_NUM_LEN) :: file_num_str
@@ -36,6 +37,7 @@ PROGRAM wavelet_interpolation
   REAL(pr) :: viscosity
   LOGICAL  :: print__trb_stats
   LOGICAL  :: DO_APPEND
+  LOGICAL  :: station_subdir
   INTEGER  :: verb_read
   
   ! inverse wavelet transform things
@@ -69,6 +71,10 @@ PROGRAM wavelet_interpolation
      IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
 
      CALL input_string  ('file_name',         file_gen,          'stop',  '  base file name')
+     IF (file_gen(LEN_TRIM(file_gen):LEN_TRIM(file_gen)) .NE. '.') file_gen = TRIM(ADJUSTL(file_gen))//'.'
+
+     station_subdir = .FALSE.
+     CALL input_logical ('station_subdir',    station_subdir,    'default','station_subdir')
 
      CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
      CALL input_integer ('end_station_num',   end_station_num,   'stop',  '  end_station_num')
@@ -123,12 +129,20 @@ PROGRAM wavelet_interpolation
      WRITE(file_num_str,FILE_NUM_FMT) station_num
 
 
-
+     IF ( station_subdir ) THEN    
+        WRITE(station_string,'(I4.4)') station_num
 #ifdef MULTIPROC
-     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+        IC_filename = TRIM( TRIM(res_path)//TRIM(station_string)//'/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
 #else
-     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+        IC_filename = TRIM( TRIM(res_path)//TRIM(station_string)//'/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
 #endif     
+     ELSE
+#ifdef MULTIPROC
+        IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+#else
+        IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+#endif     
+    END IF
 
 
 
@@ -139,44 +153,53 @@ PROGRAM wavelet_interpolation
   !-begin-------------------------------------------------------------------------------------------------------------------------------------------
   ! partial read  +  pre_init_DB
   
-     ! POSTPROCESS_PRE_INIT_DB=.TRUE.  will   CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
-     !                                        so that we have the solution dim, j_mn, j_mx, j_lev, prd(:), mxyz(:), ...
-     !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
+
+
+     CALL read_solution_version( IC_filename )
+     IF ( IC_RES_VERSION .EQ. 5 ) THEN
+        CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level, EXACT=.TRUE., IGNOREINIT = .TRUE. )
+     ELSE
+
+        ! POSTPROCESS_PRE_INIT_DB=.TRUE.  will   CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
+        !                                        so that we have the solution dim, j_mn, j_mx, j_lev, prd(:), mxyz(:), ...
+        !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
   
 #ifdef MULTIPROC
-     verb_read = 0
-     DO_APPEND = .TRUE.
-     CALL read_solution( scl, &
-                         IC_filename, &
-                         DO_READ_ALL_VARS_TRUE, &
-                         VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
-                         EXACT=.TRUE., &           ! get data without any assumptions
-                                                   !    read_solution from a stand-alone application to read exactly what is inside .res file,
-                                                   !    without making assumptions if it is a restart or initial condition.
-                                                   !    In a stand alone application we don't care, we need exact data.
-                         IGNOREINIT = .TRUE., &    ! ingore .inp values
-                         APPEND=DO_APPEND, &       ! append data from multiple .res files
-                         CLEAN_IC_DD=.FALSE., &    ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
-                                                   !    and set a new repartitioning, except for called with
-                                                   !    domain_meth=-1 res2vis and n2m
-                         POSTPROCESS_PRE_INIT_DB= .TRUE. )
+        verb_read = 0
+        DO_APPEND = .TRUE.
+        CALL read_solution( scl, &
+                            IC_filename, &
+                            DO_READ_ALL_VARS_TRUE, &
+                            DO_READ_COMMONFILE_FALSE,&! Not read .com.res
+                            VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
+                            EXACT=.TRUE., &           ! get data without any assumptions
+                                                      !    read_solution from a stand-alone application to read exactly what is inside .res file,
+                                                      !    without making assumptions if it is a restart or initial condition.
+                                                      !    In a stand alone application we don't care, we need exact data.
+                            IGNOREINIT = .TRUE., &    ! ingore .inp values
+                            APPEND=DO_APPEND, &       ! append data from multiple .res files
+                            CLEAN_IC_DD=.FALSE., &    ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+                                                      !    and set a new repartitioning, except for called with
+                                                      !    domain_meth=-1 res2vis and n2m
+                            POSTPROCESS_PRE_INIT_DB= .TRUE. )
 #else
-     CALL read_solution( scl, &
-                         IC_filename, &
-                         DO_READ_ALL_VARS_TRUE, &
-                         EXACT=.TRUE., &
-                         IGNOREINIT = .TRUE., &
-                         POSTPROCESS_PRE_INIT_DB= .TRUE. )
+        CALL read_solution( scl, &
+                            IC_filename, &
+                            DO_READ_ALL_VARS_TRUE, &
+                            DO_READ_COMMONFILE_FALSE,&! Not read .com.res
+                            EXACT=.TRUE., &
+                            IGNOREINIT = .TRUE., &
+                            POSTPROCESS_PRE_INIT_DB= .TRUE. )
 #endif     
 
-  
-
-!     j_mn = 2
-!     j_mx = 6
-!     j_lev = 5
-!     prd(:)= 1
-!     mxyz(:) = 8
-!     dim = 3
+     END IF
+     
+     !  j_mn = 2
+     !  j_mx = 6
+     !  j_lev = 5
+     !  prd(:)= 1
+     !  mxyz(:) = 8
+     !  dim = 3
 
 #ifdef MULTIPROC
      domain_meth  = 1
@@ -193,6 +216,7 @@ PROGRAM wavelet_interpolation
      !-----------------------------------------------------------
      ! CALL read_input(...)
     
+     IC_restart_mode= 1          ! In order to have   par_proc_tree(:)=IC_par_proc_tree(:)   in   SUBROUTINE init_DB_tree_aux
      IC_adapt_grid  = .FALSE. 
 
      maxval_n_updt  = maxval(n_updt)
@@ -220,11 +244,12 @@ PROGRAM wavelet_interpolation
      i_h_inp = 123456
      i_l_inp = 111111
 
-!#ifdef AdaptiveSpectrum_DEBUG
+#ifndef AdaptiveSpectrum_DEBUG
+     IF (par_rank.EQ.0) &
+#endif     
      WRITE(*,'( A,I6, 5(A,I4), A,3I3, 2(A,3I6), 2(A,2I3) )') &
                          ' par_rank=', par_rank, ' dim=', dim, ' j_mn=', j_mn, ' j_mx=', j_mx, ' j_lev=', j_lev, ' j_tree_root=', j_tree_root, &
                          ' prd(:)=', prd(:), ' mxyz(:)=', mxyz(:), ' nxyz(:)=', nxyz(:), ' n_prdct(:)=', n_prdct(:), ' n_updt(:)=', n_updt(:)
-!#endif     
 
   
      ! In parallel prior to  reading the full solution, pre_init_DB  must be called  in order to have a decomposition 
@@ -245,6 +270,7 @@ PROGRAM wavelet_interpolation
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &
+                         DO_READ_COMMONFILE_FALSE,&! Not read .com.res
                          VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
                          EXACT=.TRUE., &           ! get data without any assumptions
                                                    !    read_solution from a stand-alone application to read exactly what is inside .res file,
@@ -259,6 +285,7 @@ PROGRAM wavelet_interpolation
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &
+                         DO_READ_COMMONFILE_FALSE,&! Not read .com.res
                          EXACT=.TRUE., &
                          IGNOREINIT = .TRUE. )
 #endif     
@@ -391,13 +418,13 @@ PROGRAM wavelet_interpolation
      ! this filter eps_post is added to the file name.
      !
      IF( eps_post == 0.0 ) THEN
-        outputfile = 'results/'//TRIM(file_gen)//'.'
+        outputfile = TRIM(res_path)//TRIM(file_gen)
      ELSE
         WRITE (epsname, '(f10.6)') eps_post
         ! WRITE leaves initial blanks if the non-decimal part is not big
         !enough. So we first use INDEX to find where the real number begins
         llc = INDEX(epsname,' ',BACK=.TRUE.)+1; 
-        outputfile = 'results/'//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st.'
+        outputfile = TRIM(res_path)//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st.'
      END IF
      
      ! print spectra and dissipation into a file

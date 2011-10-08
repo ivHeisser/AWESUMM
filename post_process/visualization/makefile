@@ -14,10 +14,15 @@ FFLAGS += $(DBEXTRAFLAG)
 CCFLAG += $(DBEXTRAFLAG)
 
 # Set MPI related flags
+EXECTYPE = $(DB)
 ifeq ($(MULTIPROC),1)
 FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
+EXECTYPE = parallel
 endif
+
+# Set RES2VIS related flag for  "SUBROUTINE read_solution(...) [io_3d.f90]"
+FFLAGS += -DVIS_IO3D
 
 # Define rule to make f90 files
 %.o : $(TOP)%.f90
@@ -31,7 +36,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
-		matrixalgebra.o autoCAD_geometry.o additional_nodes.o \
+		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
 		domain_geometric.o domain_zoltan_empty.o parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
@@ -39,7 +44,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		io.cc.o io_3d.o \
 		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
 
-EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(TOP)$(dir ${CASE})/res2vis_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}

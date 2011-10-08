@@ -231,16 +231,16 @@ CONTAINS
     !--Set operator on boundaries
     ! (to compute du all the processors have to enter)
     set_boundaries = ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) )
-
     CALL parallel_global_sum( LOGICALOR=set_boundaries )
     IF( set_boundaries ) THEN
        IF(diagnostics_elliptic) WRITE(*,'("Before user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)")')
        CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
+       
        IF(diagnostics_elliptic) &
             WRITE(*,'("Before user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) ")')
        rhs_BC_local = 0.0_pr
        CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
-
+       
        rhs_local = rhs_local - rhs_BC_local 
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
     END IF
@@ -252,7 +252,7 @@ CONTAINS
           PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
        END DO
     END IF
-
+    
     
     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
 	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
