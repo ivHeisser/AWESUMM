@@ -928,24 +928,27 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == 1  ) THEN  !Top - Full
+!!$                IF( face(2) == 1  ) THEN  !Top - Full
+!!$
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*e0top     !Dirichlet conditions
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(2) == -1  ) THEN  !Bottom - Full
+!!$
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - u(denshift+iloc(1:nloc))*e0bot      !Dirichlet conditions
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN  !Left - No corners
+!!$                   
+                IF( face(1) == -1 ) THEN  !Full Left Face - Inflow
 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                   ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*e0top     !Dirichlet conditions
-                   END IF
 
-                ELSE IF( face(2) == -1  ) THEN  !Bottom - Full
-
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                   ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - u(denshift+iloc(1:nloc))*e0bot      !Dirichlet conditions
-                   END IF
-
-                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN  !Left - No corners
-                   
                    IF(ie == nden) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE IF(ie == nvel(1)) THEN  !X-Momentum
@@ -1000,23 +1003,24 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == 1  ) THEN 
-                 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == neng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   END IF
-
-                ELSE IF( face(2) == -1  ) THEN 
-                 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == neng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   END IF
-
-                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN 
+!!$                IF( face(2) == 1  ) THEN 
+!!$                 
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(2) == -1  ) THEN 
+!!$                 
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN 
+                IF( face(1) == -1 ) THEN  !Full left face - Inflow
 
                    IF(ie == nden) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
@@ -1066,24 +1070,27 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == 1  ) THEN              
-                 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
-                   ELSE IF(ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   END IF
-
-                ELSE IF( face(2) == -1 ) THEN
-
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
-                   ELSE IF(ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   END IF
-
-                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN   
+!!$                IF( face(2) == 1  ) THEN              
+!!$                 
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(2) == -1 ) THEN
+!!$
+!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+!!$                   ELSE IF(ie == neng) THEN
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+!!$                   END IF
+!!$
+!!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN   
            
+                IF( face(1) == -1 ) THEN   !Full Left Face - Inflow   
+
+
                    IF(ie == nden) THEN
                       rhs(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF(ie == nvel(1)) THEN
