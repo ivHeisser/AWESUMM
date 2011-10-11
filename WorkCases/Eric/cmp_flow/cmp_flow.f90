@@ -1,7 +1,8 @@
 
 !****************************************************************************
 !* Module for adding Brinkman Penalization terms onto the full NS equations *
-!*  -Only valid for single species 10/7/2011
+!*  -Only valid for single species 10/7/2011                                *
+!*  -R is scaled to 1.0
 !****************************************************************************
 
 
@@ -60,11 +61,9 @@ CONTAINS
 !!$  REAL (pr), DIMENSION (ng,2) :: dDum 
 !!$
   !set up variable indices 
-!!$PRINT *, 'GAMMA', gamma
-!!$PRINT *, 'gamm', gamm
-!!$PRINT *, 'eta',eta
-!!$PAUSE
 
+
+  
   nrho = 1
   DO i = 1,dim
      nvel(i) = i+nrho
@@ -86,9 +85,12 @@ CONTAINS
 !     u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
 
      press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
-     TT(1:ng)  = press*gamma/rho
      
 
+
+     
+     TT(1:ng)  = press/(rho*1.0_pr)  !Ideal gas, where R scaled to 1
+   
 
      !Fx = uh(1:nwlt,2)
      !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
@@ -210,7 +212,7 @@ CONTAINS
      e_b(1:ng)   = uh_b(1:ng,neng)
      press_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*SUM(vel_b(:,1:dim)**2,DIM=2))
 !  !!$     press_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*(Ux_b**2+Uy_b**2))
-     TT_b(1:ng)  = press_b*gamma/rho_b
+     TT_b(1:ng)  = press_b/(rho_b*1.0_pr)
  
 !-----------
      rho(1:ng) = uh(1:ng,nrho)
@@ -228,7 +230,7 @@ CONTAINS
      e(1:ng)   = uh(1:ng,neng)
      press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
 !!$     press(1:ng)   = (gammaa-1.0_pr)*(e-0.5_pr*rho*(Ux_b**2+Uy_b**2)-rho_b*(Ux_b*Ux+Uy_b*Uy))
-     TT(1:ng)  = gamma*(press/rho_b-press_b*rho/rho_b**2)   
+     TT(1:ng)  = 1/(1.0_pr)*(press/rho_b-press_b*rho/rho_b**2)   
 
 
      DO i = 1,dim
@@ -790,9 +792,10 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, l
 
-    u(:,nden) = 1.0_pr
+    u(:,nden)              = 1.0_pr
     u(:,nvel(1):nvel(dim)) = 0.0_pr
-    u(:,neng) = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+    u(:,nvel(1))           = Ma
+    u(:,neng)              = Ma**2.0_pr/20._pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 
     !for BC's
@@ -6568,7 +6571,9 @@ CONTAINS
     ELSE
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
- 
+    
+
+
     IF (Obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated,gamm(1))  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -7018,7 +7023,8 @@ CONTAINS
         d2u(1,:,2) = d2u(1,:,2) + u(:,nspc(l))/u(:,nden)*cp_in(l) !cp
         d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
     END DO
-    u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
+
+    u(:,nprs) = ( u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
     IF (adapttmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
     IF (adaptvelonly) THEN
        DO i=1,dim
