@@ -983,7 +983,6 @@ PROGRAM wavelet_transform
      END IF
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'eps = ', eps
      
-     
      !
      ! Setup up any model filter masks needed 
      !
@@ -1015,7 +1014,6 @@ PROGRAM wavelet_transform
         END IF
      END IF
      
-     
      !
      ! Calculate any SGS model forcing
      ! 
@@ -1032,7 +1030,6 @@ PROGRAM wavelet_transform
         END IF
 
      END IF
-     
      
      !
      ! Calculate hyperbolic module variables
@@ -1089,9 +1086,7 @@ PROGRAM wavelet_transform
      END IF
      CALL timer_stop(4)
      
-     
      CALL user_post_process
-     
      
      !debug
      IF ( BTEST(debug_level,0) ) THEN
@@ -1106,7 +1101,6 @@ PROGRAM wavelet_transform
      END IF
      !end debug  
 
-     
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
@@ -1114,7 +1108,7 @@ PROGRAM wavelet_transform
      IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
         dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-        !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
+        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.
         !IF( dt >= dtwrite ) THEN
         !   dt = dtwrite !limit dt based on dtwrite
