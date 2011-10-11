@@ -260,7 +260,7 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr) :: Amode
     INTEGER, DIMENSION(1) :: SEED
-    INTEGER :: i, ii, ie, idim, ixyz(dim), i_p_mode(dim)
+    INTEGER :: i, ii, ie, idim, ixyz(dim), i_p_mode(0:dim)
 
     IF(dim /= 2) THEN
        PRINT *, 'This case is only set up for dim=2'
