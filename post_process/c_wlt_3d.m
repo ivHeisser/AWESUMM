@@ -22,7 +22,10 @@
 %
 %
 function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
-		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
+		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm, sp)
+if nargin < 17
+	sp = gcf;
+end
 global RYB
 global Umn
 global Zmn Zmx
