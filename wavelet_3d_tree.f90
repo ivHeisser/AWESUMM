@@ -2541,10 +2541,10 @@ CONTAINS
      INTEGER               :: max_ipcube                                       
 #endif
 
-!#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     !INTEGER, PARAMETER :: DU = 553
     INTEGER            :: FILE_1, FILE_2, io_status, id             
-!#endif
+#endif
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2564,12 +2564,12 @@ CONTAINS
 #endif
 
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
      FILE_1 = 101010
      FILE_2 = 101011
      OPEN (UNIT=FILE_1, FILE='Zero_i1.log',       FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
      OPEN (UNIT=FILE_2, FILE='NodeNotExist.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
 
@@ -2800,7 +2800,7 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
 !!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                                IF ( i1(1) .LE. 0 ) THEN
                                   CALL DB_get_id_by_pointer ( c_pointer, id )
                                !!!WRITE (*,'(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') & 
@@ -2808,7 +2808,7 @@ CONTAINS
                                   WRITE (UNIT=FILE_1, ADVANCE='YES', FMT='(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') &
                                          'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer                               
                                END IF
-!!$#endif
+#endif
                                   
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
@@ -2922,10 +2922,10 @@ CONTAINS
                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
              !!!WRITE (*,'(A, I6, A, 3I6, A, I12, A, I3)') & 
              !!!         'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                 WRITE (UNIT=FILE_2, ADVANCE='YES', FMT='(A, I6, A, 3I6, A, I12, A, I3)') &
                        'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#endif 
+#endif 
                 
 !!$                ierr = 1
 !06.20.2011!AR!  CALL parallel_finalize; STOP 1
@@ -3024,10 +3024,10 @@ CONTAINS
 !                                  WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:)) =', MAXVAL(nodebuffer_recv(:))
 #endif
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     CLOSE (FILE_1)
     CLOSE (FILE_2)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
   END SUBROUTINE weights

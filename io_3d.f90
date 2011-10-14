@@ -93,60 +93,76 @@ CONTAINS
     USE debug_vars         ! timers
     INTEGER, INTENT(IN) :: j_max, &        ! j_mx
          dim_local                         ! dim
-    INTEGER :: io_status, i, tnum
+    CHARACTER (LEN = 12) :: DATE_TIME_ZONE(3)
+    INTEGER      :: DATE_TIME(8)           ! Date and Time   
+    INTEGER      :: io_status, i, tnum
     CHARACTER(8) :: name, timername
     
+
     IF ( par_rank.EQ.0 ) THEN
-       OPEN (UNIT=UNIT_LOG, FILE=file_name_log,  FORM='formatted', STATUS='replace', IOSTAT=io_status)
-       IF( io_status.NE.0 ) CALL error_opening (file_name_log)
-       
-       ! columns  1 : 4+dim
-       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='("% t,  dt,  j_lev,  nwlt")') 
-       DO i=1,dim_local
-          WRITE(name ,FMT='( i3 )' ) i
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nxyz(", A, ")")') TRIM(ADJUSTL(name))
-       END DO
-       ! columns  5+dim : 5+dim+j_mx
-       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  eps")')
-       DO i = 1,j_max
-          WRITE(name ,FMT='( i3 )' ) i
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nwlt(j=", A, ")")') TRIM(ADJUSTL(name))
-       END DO
-       
+       OPEN (UNIT=UNIT_LOG, FILE=file_name_log,  FORM='formatted', STATUS='old', POSITION='APPEND', IOSTAT=io_status)
+       IF( io_status.EQ.0 ) THEN 
+    
+          CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
+          WRITE (UNIT_LOG, FMT='(A, I6, 2A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
+                                                    '% Run on ', par_size, ' CPUs', &
+                                                    '     on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                    '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
+
+          IF ( .NOT. IC_restart ) THEN
+             ! columns  1 : 4+dim
+             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='("% t,  dt,  j_lev,  nwlt")') 
+             DO i=1,dim_local
+                WRITE(name ,FMT='( i3 )' ) i
+                WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nxyz(", A, ")")') TRIM(ADJUSTL(name))
+             END DO
+             ! columns  5+dim : 5+dim+j_mx
+             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  eps")')
+             DO i = 1,j_max
+                WRITE(name ,FMT='( i3 )' ) i
+                WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nwlt(j=", A, ")")') TRIM(ADJUSTL(name))
+             END DO
+           
 #ifdef USE_DEBUG_TIMERS_S
-       ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
-       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  (min, max, mean, stdev)NWLT,  (min, max, mean, stdev)GHO,  (min, max, mean, stdev)SEND,  (min, max, mean, stdev)RECV")')
-       DO tnum=1,NUMBER_OF_TIMERS
-          WRITE(timername ,FMT='( i5 )' ) tnum
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
-       END DO
-       WRITE (UNIT=UNIT_LOG, FMT='(" ")')
-       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
-       DO tnum=1,NUMBER_OF_TIMERS
-          WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
-       END DO
-       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+             ! columns  6+dim+j_mx : 6+dim+j_mx + (4*4+NUMBER_OF_TIMERS)
+             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  (min, max, mean, stdev)NWLT,  (min, max, mean, stdev)GHO,  (min, max, mean, stdev)SEND,  (min, max, mean, stdev)RECV")')
+             DO tnum=1,NUMBER_OF_TIMERS
+                WRITE(timername ,FMT='( i5 )' ) tnum
+                WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
+             END DO
+             WRITE (UNIT=UNIT_LOG, FMT='(" ")')
+             WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+             DO tnum=1,NUMBER_OF_TIMERS
+                WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
+             END DO
+             WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
 #elif USE_DEBUG_TIMERS
-       ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
-       DO i=0, par_size-1
-          WRITE(name ,FMT='( i5 )' ) i
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  GHO,  SEND,  RECV")')
-          DO tnum=1,NUMBER_OF_TIMERS
-             WRITE(timername ,FMT='( i5 )' ) tnum
-             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
-          END DO
-       END DO
-       WRITE (UNIT=UNIT_LOG, FMT='(" ")')
-       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
-       DO tnum=1,NUMBER_OF_TIMERS
-          WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
-       END DO
-       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+             ! columns  6+dim+j_mx : 6+dim+j_mx + par_size*(4+NUMBER_OF_TIMERS)
+             DO i=0, par_size-1
+                WRITE(name ,FMT='( i5 )' ) i
+                WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
+                WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  GHO,  SEND,  RECV")')
+                DO tnum=1,NUMBER_OF_TIMERS
+                   WRITE(timername ,FMT='( i5 )' ) tnum
+                   WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
+                END DO
+             END DO
+             WRITE (UNIT=UNIT_LOG, FMT='(" ")')
+             WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+             DO tnum=1,NUMBER_OF_TIMERS
+                WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
+             END DO
+             WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
 #endif
-       
-       CLOSE (UNIT_LOG)
+           
+          END IF
+          CLOSE (UNIT_LOG)
+       END IF
     END IF
+    
+    CALL parallel_broadcast_int( io_status )    
+    IF( io_status.NE.0 ) CALL error_opening (file_name_log)
+
 
   END SUBROUTINE write_log_header
 

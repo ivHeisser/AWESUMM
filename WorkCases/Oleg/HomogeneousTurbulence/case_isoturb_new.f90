@@ -1160,6 +1160,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
     REAL(pr) :: tmp1, correction_factor, frac_SGS_DISS
+    LOGICAL , SAVE :: start = .TRUE.
     !USER may define additional statistics ouutput here.
 
 
@@ -1249,10 +1250,11 @@ END FUNCTION user_rhs
     ! output at processor 0 only
     IF (par_rank.EQ.0) THEN
        OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-       IF( startup_flag == 0 ) THEN
+       IF( start ) THEN
           WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
                '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon       expl_filt_diss'
        END IF
+       start = .FALSE.
        IF(resolved_diss_av > 0.0_pr) &
             WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,9(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
             REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &

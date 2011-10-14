@@ -487,13 +487,13 @@ PROGRAM wavelet_transform
   CALL timer_start(2)
 
 
-  IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
-  
-     !********* Write header for stats _log file*******************
-     CALL write_log_header( j_mx, dim )
+  !********* Write header for stats _log file*******************
+  CALL write_log_header( j_mx, dim )
 
      
-     CALL open_single_file( 'user_stats', 'replace' )
+  IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
+  
+     !CALL open_single_file( 'user_stats', 'replace' )
      !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
 
