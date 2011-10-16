@@ -2687,14 +2687,14 @@ CONTAINS
 !                        END IF
 !                     END IF
 
-                      IF(BTEST(id,pos_gho)) THEN
+                     !IF(BTEST(id,pos_gho)) THEN
                                                     iGho   = iGho    + 1
                          IF (proc.EQ.par_rank) THEN
                                                     iGho_I = iGho_I  + 1
                          ELSE
                                                     iGho_B = iGho_B  + 1
                          END IF
-                      END IF
+                     !END IF
 
                       i_total = i_total + 1
 
