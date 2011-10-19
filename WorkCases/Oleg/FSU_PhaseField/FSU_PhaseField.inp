@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'phase_field_Jmx7.'
+file_gen   = 'FSU_Jmx7C50a0.01.'
 #***************************************************************************************
 IC_filename 		= 'results/start.res'
 IC_restart 		= F    #  ICrestart
@@ -27,10 +27,10 @@ dimension  	= 2		#  dimensions
 
 time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
-t_end      = 1.00e+01     	# tend
+t_end      = 4.00e+02     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
 dt         = 5.00e-03	        # dt
-dtwrite    = 1.00e-01 		# dtwrite
+dtwrite    = 1.00e-02 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-06 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -39,7 +39,7 @@ dtmin = 1.0000000e-06 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -1.0,  0.0, -2.0	        #  XMIN, YMIN, ZMIN, etc
+coord_min  =  0.0,  0.0, -2.0	        #  XMIN, YMIN, ZMIN, etc
 coord_max  =  1.0,  1.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
@@ -51,7 +51,7 @@ M_vector 	 = 4, 4, 8	#  Mx, My, Mz
 j_mn_init  = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         		#  J_MN
-J_MX 	   = 8        		#  J_MX
+J_MX 	   = 7        		#  J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 #j_zn       = 20
@@ -235,8 +235,8 @@ Jmode = 3               # Jmode: level of random noise
 
 A        =-10.0         # 
 B        = 10.0         # 
-C        = 50.0         # 
-a0       = 1.0E-02      # 
+C        = 50.0        # 
+a0       = 1.0E-02     # 
 
 divergence_correction = T   # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
 set_to_zero_if_diverged = F # if T - set the solution of elliptic problem to zero if diverged, F - do not do anything
