@@ -748,12 +748,12 @@ FUNCTION user_rhs (u_integrated, scalar)
 
 	INTEGER :: i, j, ie, shift
 	INTEGER, PARAMETER :: meth=0
-	REAL (pr), DIMENSION (n_integrated, ng, dim) :: du, d2u
+	REAL (pr), DIMENSION (ne, ng, dim) :: du, d2u
 !
 !	User defined variables
 !
-	REAL (pr), DIMENSION (ng, n_integrated, dim) :: F
-	REAL (pr), DIMENSION (ng, n_integrated) :: S
+	REAL (pr), DIMENSION (ng, ne, dim) :: F
+	REAL (pr), DIMENSION (ng, ne) :: S
 	REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
 
 !	set up for arbitrary dimensionality
@@ -801,6 +801,7 @@ FUNCTION user_rhs (u_integrated, scalar)
 
 	IF (hypermodel /= 0) CALL hyperbolic(u_integrated, ng, user_rhs)
 !	Algebraic BC are set up in user_algebraic_BC and they autmatiCALLy overwrite evolution BC
+
 END FUNCTION user_rhs
 
 !	find Jacobian of Right Hand Side of the problem
@@ -809,16 +810,16 @@ FUNCTION user_Drhs (u, u_prev, meth)
 	INTEGER, INTENT(IN) :: meth
 !	u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
 	REAL (pr), DIMENSION (ng,ne) :: u, u_prev
-	REAL (pr), DIMENSION (n) :: user_Drhs
+	REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 	REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
 	INTEGER :: i, j, ie, shift
-	REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, d2u
+	REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
 !
 !	User defined variables
 !
-	REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-	REAL (pr), DIMENSION (ng,n_integrated) :: S
+	REAL (pr), DIMENSION (ng,ne,dim) :: F
+	REAL (pr), DIMENSION (ng,ne) :: S
 	REAL (pr), DIMENSION (ng) :: p_b, p, Yf, Yf_b, TT, TT_b, Wi
 
 	!set up for arbitrary dimensionality
@@ -881,33 +882,22 @@ END FUNCTION user_Drhs
 FUNCTION user_Drhs_diag (meth)
 	IMPLICIT NONE
 	INTEGER, INTENT (IN) :: meth
-	REAL (pr), DIMENSION (n) :: user_Drhs_diag
+	REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
 
 	INTEGER :: i,j, ie, shift
-	REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, du_diag_tmp
-	REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, d2u
+	REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
 !
 !	User defined variables
 !
-	REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+	REAL (pr), DIMENSION (ng,ne,dim) :: F
 	REAL (pr), DIMENSION (ng,ne) :: u_prev
-	REAL (pr), DIMENSION (ng,n_integrated) :: v_prev ! velocity components + temperature
+	REAL (pr), DIMENSION (ng,ne) :: v_prev ! velocity components + temperature
 	REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
-	REAL (pr), DIMENSION (ng,n_integrated) :: S
+	REAL (pr), DIMENSION (ng,ne) :: S
 
 	REAL (pr), DIMENSION (ng) :: p_b, Yf, Yf_b, TT, TT_b, Wi_e, Wi_f
 
 !	set up for arbitrary dimensionality
-
-	p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
-
-	Yf_b = u_prev(:,n_var_fuel)/u_prev(:,1)
-!	Yf_b = 0.0_pr
-
-	TT_b = gamma*p_b/u_prev(:,1)
-
-	Wi_e = w_e_diag(u, u_prev, ng, n_integrated, 0)
-	Wi_f = w_e_diag(u, u_prev, ng, n_integrated, 1)
 
 !	Create Source Terms
 	S=0.0_pr
@@ -916,48 +906,35 @@ FUNCTION user_Drhs_diag (meth)
 
 !	Create u_prev from u_prev_timestep
 	DO ie = 1, ne
-		shift=(ie-1)*ng
-		u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+           shift=(ie-1)*ng
+           u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
 	END DO
 !
 !	Calculate Diagonal derivative term
 !
-	CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+	CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, 10)
 !
 !	Form right hand side of Euler Equations
 !
 	user_Drhs_diag = 0.0_pr
-	DO j = 1, dim
-               user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-
-		F(:,1,j) = u_prev(:,j+1)/u_prev(:,1)*du_diag(:,j) ! rho*Yf*u_j
-		F(:,n_var_fuel,j) = u_prev(:,j+1)/u_prev(:,1)*du_diag(:,j) ! rho*Yf*u_j
-                F(:,j+1,j) = u_prev(:,j+1)/u_prev(:,1)
-		DO i = 1, dim ! (rho*u_i*u_j)'
-			F(:,i+1,j) = F(:,i+1,j)+u_prev(:,j+1)/u_prev(:,1)
-		END DO
-		F(:,j+1,j) = F(:,j+1,j) + u_prev(:,j+1)/u_prev(:,1) - (gamma-1.0_pr)*u_prev(:,j+1)/u_prev(:,1)
-		F(:,n_var_energy,j) = gamma*u_prev(:,j+1)/u_prev(:,1)
-	END DO
-	
-	user_Drhs_diag = 0.0_pr
-	DO j = 1, dim
-		CALL c_diff_fast(F(:,1:n_integrated,j), du(1:n_integrated,:,:), d2u(1:n_integrated,:,:), &
-				j_lev, ng, meth, 10, n_integrated, 1, n_integrated) ! du(i,:,k)=dF_ij/dx_k
-		DO i = 1, n_integrated
-			shift=(i-1)*ng
-			user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-		END DO
-	END DO
-
-!	Add Source Terms
-	DO i = 1, n_integrated
-		shift=(i-1)*ng
-!		user_Drhs_diag(shift+1:shift+ng) = 1.0_pr ! user_Drhs_diag(shift+1:shift+ng) + S(:,i)
-	END DO
-
+        DO i = 1, dim
+           shift=i*ng
+           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (gamma-2.0_pr)*u_prev(:,i+1)/u_prev(:,1)*du_diag(:,i)
+           DO j=1, dim
+              user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev(:,j+1)/u_prev(:,1)*du_diag(:,j)
+           END DO
+        END DO
+        shift=(dim+1)*ng
+        DO j=1, dim
+           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - gamma*u_prev(:,j+1)/u_prev(:,1)*du_diag(:,j)
+        END DO
+        shift=(n_var_fuel-1)*ng
+        DO j=1, dim
+           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev(:,j+1)/u_prev(:,1)*du_diag(:,j)
+        END DO
 
 	IF (hypermodel /= 0) CALL hyperbolic_diag(user_Drhs_diag, ng)
+
 END FUNCTION user_Drhs_diag
 
 FUNCTION user_chi (nlocal, t_local )

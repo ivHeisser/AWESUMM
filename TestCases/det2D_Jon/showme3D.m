@@ -1,8 +1,8 @@
-function out = showme3D(fileName, varName, stNum, figType)
+function showme3D(fileName, varName, stNum, figType)
 
 local_dir = pwd;
 if isunix
-    pl = '/'
+    pl = '/';
 else
     pl = '\';
 end
