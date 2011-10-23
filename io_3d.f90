@@ -65,7 +65,7 @@ MODULE io_3D
  ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
  !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
  !   and used in            SUBROUTINE read_solution_aux_2(...) 
-  INTEGER, PRIVATE ::     len_uvars__aux_2__global, n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global
+  INTEGER, PRIVATE ::     len_uvars__aux_2__global, n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global, n_integrated_tmp__aux_2__global
 
 !#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
 !#define RES_READ_INTEGER4_ixyz_AR                                                                                 !AR 2/27/2011! added by AR
@@ -2701,6 +2701,7 @@ CONTAINS
     n_var_rst_file__aux_2__global   = n_var_rst_file
     card_n_var_save__aux_2__global  = card_n_var_save
     save_vort__aux_2__global        = save_vort
+    n_integrated_tmp__aux_2__global = n_integrated_tmp
 
     IF (verb.GE.2) THEN
        PRINT *, 'read_solution_aux_2common  len_uvars       : ', len_uvars 
@@ -2832,6 +2833,7 @@ CONTAINS
     n_var_rst_file  = n_var_rst_file__aux_2__global  
     card_n_var_save = card_n_var_save__aux_2__global   
     save_vort       = save_vort__aux_2__global   
+    n_integrated_tmp=n_integrated_tmp__aux_2__global
 
 
 

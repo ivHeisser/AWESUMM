@@ -13,9 +13,9 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=NO
-CGNSLIBDIR = /usr/local/cgnslib_2.5/lib/
-CGNSINC    = /usr/local/cgnslib_2.5/include/
+SUPPORT_CGNS=YES
+CGNSLIBDIR = /home/nejadmal/cgns_2.5/lib/
+CGNSINC    = /home/nejadmal/cgns_2.5/include/
 
 # MPI library (standard compilation)
 # First, load this module:          use .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib
@@ -48,7 +48,7 @@ LINKLIB =   -lstdc++ -limf -lm
 
 
 
-LOCAL_COMPILE_MODE=0
+LOCAL_COMPILE_MODE=22
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
@@ -91,9 +91,13 @@ ifeq ($(LOCAL_COMPILE_MODE),2)
 else
 ifeq ($(LOCAL_COMPILE_MODE),22)
   #optimized + Extra debug 
-  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -w95 -cm -Vaxlib -warn errors -traceback -check bounds   -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
-  F77FLAGS =	-O2 -g -fpp  -w95 -w90 -cm -warn errors -traceback -check bounds                    -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
-  CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback      -fp-stack-check 
+  #FFLAGS   = -O2 -g -fpp -DPTR_INTEGER8 -w95 -cm -Vaxlib -warn errors -traceback -check bounds   -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
+  #F77FLAGS =	-O2 -g -fpp  -w95 -w90 -cm -warn errors -traceback -check bounds                    -fp-stack-check -gen-interfaces -warn interfaces -check arg_temp_created
+  #CCFLAG   =	-O3 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback      -fp-stack-check 
+
+  FFLAGS   =  -O1 -g -fpp -DPTR_INTEGER8 -w95 -cm -Vaxlib -warn errors -traceback -check bounds   -fp-stack-check -ftrapuv -check all
+  F77FLAGS =	-O1 -g -fpp  -w95 -w90 -cm -warn errors -traceback -check bounds                    -fp-stack-check -ftrapuv -check all
+  CCFLAG   =	-O1 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback      -check-uninit   -ftrapuv -Wall
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
