@@ -9,8 +9,8 @@ CONTAINS
 
   IMPLICIT NONE
  
-  INTEGER :: Nit, k, it, s0, status
-  INTEGER :: Kmax, begin_station_num, end_station_num  
+  INTEGER :: Nit, k, it, s0, status, counter
+  INTEGER :: Kmax, begin_station_num, end_station_num, step_station_num  
   INTEGER, DIMENSION(:), ALLOCATABLE :: Kmax_arr
   REAL (pr) :: s1, s2
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: spectra
@@ -29,18 +29,18 @@ CONTAINS
     call input_integer ('Kmax',Kmax,'stop', &
            '  maximum wavenumber for which spectrum is computed')
  
-    call input_integer ('begin_station_num',begin_station_num,'stop', &
-         '  begin_station_num')
-    
-    call input_integer ('end_station_num',end_station_num,'stop', &
-         '  end_station_num')
+    CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
+    CALL input_integer ('end_station_num',   end_station_num,   'stop',  '  end_station_num')
+    CALL input_integer ('step_station_num',  step_station_num,  'stop',  '  step_station_num')
 
-	Nit = end_station_num-begin_station_num+1
+	Nit = (end_station_num-begin_station_num)/step_station_num + 1
 	ALLOCATE(Kmax_arr(Nit))
     
-   DO it = begin_station_num, end_station_num
+   counter = 0
+   DO it = begin_station_num, end_station_num, step_station_num
 	  WRITE(file_num_str,FILE_NUM_FMT) it  
       OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
+      PRINT *, 'Reading station_num :', it
  
       READ(1,*)  
       k=0
@@ -49,19 +49,23 @@ CONTAINS
           read(1,*, IOSTAT = status) s0, s1, s2
           IF (status == 0) k = k+1 
       END DO
-	  Kmax_arr(it-begin_station_num+1) = k
+	  counter = counter + 1
+	  Kmax_arr(counter) = k
       CLOSE(1)
     END DO
     Kmax = MAX(Kmax,MAXVAL(Kmax_arr))
 	ALLOCATE(spectra(Kmax,2))
     spectra(:,:) = 0.0
     
-    DO it = begin_station_num, end_station_num
+   counter = 0
+    DO it = begin_station_num, end_station_num, step_station_num
 	  WRITE(file_num_str,FILE_NUM_FMT) it  
       OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
+      PRINT *, 'Reading station_num :', it
  
       READ(1,'(A256)') file_name 
-      DO k=1, Kmax_arr(it-begin_station_num+1)
+	  counter = counter + 1
+      DO k=1, Kmax_arr(counter)
           read(1,*) s0, s1, s2
           spectra(k,1) = spectra(k,1) + s1
           spectra(k,2) = spectra(k,2) + s2
