@@ -510,7 +510,7 @@
 		A9F4E755144ACE2900F26ADE /* showme3D.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = showme3D.m; sourceTree = "<group>"; };
 		A9F4E756144ACE2900F26ADE /* vorticity3 */ = {isa = PBXFileReference; lastKnownFileType = text; path = vorticity3; sourceTree = "<group>"; };
 		A9F4E757144ACE2900F26ADE /* wrk.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = wrk.dat; sourceTree = "<group>"; };
-		A9F4E759144ACE2900F26ADE /* det2D.f90 */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.fortran.f90; path = det2D.f90; sourceTree = "<group>"; };
+		A9F4E759144ACE2900F26ADE /* det2D.f90 */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.fortran.f90; path = det2D.f90; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
 		A9F4E75A144ACE2900F26ADE /* det2D.o */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.objfile"; path = det2D.o; sourceTree = "<group>"; };
 		A9F4E75B144ACE2900F26ADE /* det2D.PARAMS.f90 */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.fortran.f90; path = det2D.PARAMS.f90; sourceTree = "<group>"; };
 		A9F4E75C144ACE2900F26ADE /* det2D.PARAMS.o */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.objfile"; path = det2D.PARAMS.o; sourceTree = "<group>"; };
@@ -2807,6 +2807,7 @@
 		A9F4E50B144ACD8800F26ADE /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				LastUpgradeCheck = 0420;
 				ORGANIZATIONNAME = CUB;
 			};
 			buildConfigurationList = A9F4E50E144ACD8800F26ADE /* Build configuration list for PBXProject "code" */;

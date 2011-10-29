@@ -76,14 +76,12 @@ CONTAINS
        END IF
        IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
     END IF
-
   END SUBROUTINE hyper_setup
   !
   ! read variables from input file for this user case 
   !
   SUBROUTINE  hyper_read_input()
     IMPLICIT NONE
-
     IF(ALLOCATED(min_wall_type)) DEALLOCATE(min_wall_type)
     ALLOCATE(min_wall_type(1:dim))
     IF(ALLOCATED(max_wall_type)) DEALLOCATE(max_wall_type)

@@ -76,7 +76,7 @@ SUBROUTINE user_setup_pde ( VERB )
 
 	n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-        IF( hypermodel == 0 ) n_var_additional = 0
+    IF( hypermodel == 0 ) n_var_additional = 0
 	n_var_additional = n_var_additional + 4 !5
 	n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -800,6 +800,7 @@ FUNCTION user_rhs (u_integrated, scalar)
 	END DO
 
 	IF (hypermodel /= 0) CALL hyperbolic(u_integrated, ng, user_rhs)
+
 !	Algebraic BC are set up in user_algebraic_BC and they autmatiCALLy overwrite evolution BC
 
 END FUNCTION user_rhs
