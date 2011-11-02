@@ -5065,6 +5065,12 @@ CONTAINS
      
     WRITE (*,'("rearrange_i_in: j_lev=",I3,", j_lev_old=",I3)') j_lev, j_lev_old
 
+     IF(.NOT.ALLOCATED(i_in)) THEN
+
+        PRINT *, 'Allocating i_in within subroutine rearrange_i_in'
+        ALLOCATE(i_in(2,nwlt_old))  !is this the proper allocation size? only allocated on the first call
+        i_in = .FALSE.
+     END IF
    
     ALLOCATE(i_in_tmp(2,0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
     i_in_tmp = .FALSE.

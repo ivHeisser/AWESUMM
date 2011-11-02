@@ -75,3 +75,41 @@ Ref. : Ticket 14508,  https://www.sharcnet.ca/my/problems/ticket/14508
 -------------------------------------------------------------------------------------------------------------------------------
 
 
+On  Janus (@ UC-Boulder)  using Intel-11 :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+use .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib 
+../configure --prefix=full-path-to-your-INSTALL_DIR --with-mpi-compilers=yes  
+make everything 
+make install
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+On  Janus (@ UC-Boulder)  using Intel-2011 :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+use .openmpi-1.4.3_ics-2011.0.013_torque-2.5.7_ib 
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-compilers=yes  
+make everything 
+make install
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+Ref for -zoltan-cppdriver:  https://www.sharcnet.ca/my/problems/ticket/14523#c28
+
+  --enable-zoltan-cppdriver
+                          Enable Zoltan's C++ driver (default is yes)
+
+If you need to call Zoltan library from C++, then enable it, otherwise you don't need the C++ interface and can simply disable it to reduce library size and compilation time. 
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+

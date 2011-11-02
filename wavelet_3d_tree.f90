@@ -1,4 +1,4 @@
-!-------------------------------------------------------!
+ !-------------------------------------------------------!
 ! define whether to use C or Fortran style node pointer !
 #ifdef TREE_NODE_POINTER_STYLE_C
 #undef TREE_NODE_POINTER_STYLE_C
@@ -756,6 +756,11 @@ CONTAINS
     nwlt_old = nwlt
     
     
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (1) ! write to db_tree from i_in
+    END IF
+
+
     
     ! Set ID significant bit
     ! passing through the type-level list of the DB
@@ -1211,8 +1216,6 @@ CONTAINS
     END IF
 #endif
     
-    
-    
     IF (nwlt /= nwlt_old) THEN
        DEALLOCATE (u)  
        ALLOCATE   (u(1:nwlt,1:n_var)) 
@@ -1282,7 +1285,10 @@ CONTAINS
 #endif
 
     
-    
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (-1) ! reads from DB_TREE to i_in
+    END IF
+
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
           CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
@@ -1553,6 +1559,9 @@ CONTAINS
     ! of the database (take inverse mapping, etc, from the database)
     CALL indices_DB (par_rank, par_rank)
 
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (0) ! initialize i_in
+    END IF
     
     ! allocate field variables (not restart)
     ! or write existing U into the database (restart)
@@ -2330,6 +2339,85 @@ CONTAINS
 
   END SUBROUTINE check_active_nodes
 
+  SUBROUTINE readwrite_i_in (readwrite) 
+    USE precision
+    USE wlt_vars
+    USE db_tree
+    USE sizes
+    USE field ! u
+    USE pde ! n_var
+    USE threedobject 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: readwrite ! readwrite: -1 - reads from DB_tree inot i_in, 0 initilizes i_in to .FALSE.,  1 - writes from i_in into DB_tree, 
+    INTEGER, DIMENSION(3) :: ixyz
+    INTEGER :: i, inum, idenom, ie, id, id1 
+    INTEGER :: j, wlt_type, face_type, j_df, k
+    LOGICAL,  DIMENSION(:,:,:,:), ALLOCATABLE :: i_in_tmp ! 1 - in/out, 2 - old/new
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer      ! (Fortran's native pointer)
+#endif
+     
+
+    IF(readwrite == -1) THEN ! read from DB_tree to i_in
+       PRINT *, 'Reading from DB into i_in'
+       IF(nwlt /= nwlt_old) THEN 
+          IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
+          ALLOCATE(i_in(2,nwlt))
+       END IF
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      CALL DB_get_id_by_pointer( c_pointer, id)
+                      i_in(1,i) = BTEST(id,pos_in) 
+                      i_in(2,i) = BTEST(id,pos_in_old) 
+                      IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
+                         !WRITE(*,'("WARNING (read): pos_old /= pos_in_old")')
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+       PRINT *, 'i_in totals:', count(i_in,2)
+       PAUSE
+    ELSE IF(readwrite == 0) THEN ! initializes
+       PRINT *, 'Allocation of i_in within wavelet_3d_tree'
+       PAUSE
+       IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
+       ALLOCATE(i_in(2,nwlt))
+       i_in = .FALSE.
+    ELSE IF(readwrite == 1) THEN ! write from i_in to db_tree
+       PRINT *, 'Writing from i_in to db_tree'
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      CALL DB_get_id_by_pointer( c_pointer, id)
+                      id1=(1-i_in(1,i))*IBCLR(id,pos_in) + i_in(1,i)*IBSET(id,pos_in)
+                      id =(1-i_in(2,i))*IBCLR(id1,pos_in_old) + i_in(2,i)*IBSET(id1,pos_in_old)
+                      CALL DB_set_id_by_pointer (c_pointer,id)
+                      IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
+                         !WRITE(*,'("WARNING (write): pos_old /= pos_in_old")')
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+       PRINT *, 'i_in totals:', count(i_in,2)
+       PAUSE
+    END IF
+ 
+  END SUBROUTINE readwrite_i_in
 
   !
   ! In this routine we update the values in u from the db

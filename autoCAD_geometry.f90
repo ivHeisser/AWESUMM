@@ -611,7 +611,7 @@ MODULE threedobject
                                                                        !    the surface
 
    ! Determine whether to print statements to show the program is running properly
-   LOGICAL, PRIVATE :: analyzing = .FALSE., analyzing2 = .TRUE., myWrtFlag = .TRUE.
+   LOGICAL, PRIVATE :: analyzing = .FALSE., analyzing2 = .TRUE., myWrtFlag = .FALSE.
 
    ! Allocated array sizes for IGS file storage
    INTEGER, PRIVATE :: dataLinesSize, parLinesSize
@@ -2354,7 +2354,7 @@ MODULE threedobject
       CALL readIntoMemory ('geometry'//slash//TRIM(fileLocal))
 
       IF (analyzing2) PRINT *,'allocating memory'
-      CALL memoryAllocation()
+      CALL memoryAllocation()  !error on this when running with modified db trees, allocates NURBS* and revolved*
 
       IF (analyzing2) PRINT *,'getting surfaces'
       CALL getSurfaces()
@@ -5384,7 +5384,7 @@ e128: DO
 
 
 
-   SUBROUTINE CADtest(nlocal,wrt_flag)
+   SUBROUTINE CADtest(nlocal,wrt_flag,CADmask)
 
      USE precision
      USE sizes
@@ -5394,21 +5394,27 @@ e128: DO
      IMPLICIT NONE
 
      INTEGER, INTENT (IN) :: nlocal    !number of nodes
+     LOGICAL, INTENT (IN) :: wrt_flag
+     REAL (pr), DIMENSION(nlocal), INTENT(OUT) :: CADmask
+
      INTEGER :: i,nnew     !counter, number of new points
      REAL (pr), DIMENSION(3,nlocal) :: xg
-     LOGICAL, INTENT (IN) :: wrt_flag
      LOGICAL, DIMENSION(nlocal) :: lg
      
 
 
      IF(.NOT.ALLOCATED(i_in)) THEN
+
+        PRINT *, 'WARNING: Allocating i_in within subroutine CADtest'
+        PAUSE
         ALLOCATE(i_in(2,nwlt_old))  !is this the proper allocation size? only allocated on the first call
         i_in = .FALSE.
      END IF
 
      !Initialize local variables
-     xg = 0.0_pr
-     lg = .FALSE.
+     CADmask  = 0.0_pr
+     xg       = 0.0_pr
+     lg       = .FALSE.
      
      
 
@@ -5423,7 +5429,7 @@ e128: DO
      
 
      
-     IF ( .NOT. ANY(i_in) ) THEN
+     IF ( .NOT. ANY(i_in) ) THEN  !PROBLEM IN TREES - calls after the first, is CAD_test being called on a reinitialized i_in (eg, has i_in been updated from the database)
         CALL initgeom(dim,file_geom) !If CADtest has been performed already
         PRINT *, 'initgeom called'
      END IF
@@ -5446,6 +5452,12 @@ e128: DO
            i_in(2,i)=.TRUE.
         END IF
      END DO
+
+     WHERE(i_in(1,:))
+       CADmask = 1.0_pr
+    ELSEWHERE
+       CADmask = 0.0_pr
+    END WHERE
 !!$  
 !!$!-----------------------------------------------------
 !!$    !Write a file of ALL points and their in/out status - for troubleshooting
