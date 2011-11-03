@@ -82,11 +82,11 @@ CONTAINS
 
 
 ! find Jacobian of Right Hand Side of the problem
-  SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev,gamma, meth)
+SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev,gamma, meth)
 !!$    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-!!$	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+!!$ !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
     REAL (pr), INTENT(IN) :: gamma
@@ -179,7 +179,7 @@ CONTAINS
     END DO
     user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng)- penal*TT(1:ng)/eta 
 
-   END SUBROUTINE Brinkman_Drhs
+END SUBROUTINE Brinkman_Drhs
 
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
@@ -293,7 +293,7 @@ MODULE user_case
 
 CONTAINS
 
-   SUBROUTINE  user_setup_pde ( VERB ) 
+SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, l   !4extra
@@ -315,8 +315,8 @@ CONTAINS
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
 
-    
-       n_var_additional = 1
+     IF( hypermodel == 0 ) n_var_additional = 0
+       n_var_additional = n_var_additional + 1
 
 
     IF (adapttmp) THEN
@@ -333,7 +333,7 @@ CONTAINS
        END DO
     END IF
 
-    IF (adaptspconly) THEN
+    IF (adaptspconly .AND. Nspec > 1) THEN
        IF (ALLOCATED(nson)) DEALLOCATE(nson)
        ALLOCATE (nson(Nspecm))
        DO l=1,Nspecm
@@ -382,14 +382,15 @@ CONTAINS
        nnms = n_var_time_levels + n_var_additional
     END IF
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
-    ALLOCATE(ngdy(Nspecm))
-    IF( adaptGradY   .OR. saveGradY   ) THEN
-       DO l=1,Nspecm
-          n_var_additional = n_var_additional + 1
-          ngdy(l) = n_var_time_levels + n_var_additional
-       END DO
+    IF (Nspec>1) THEN 
+       ALLOCATE(ngdy(Nspecm))
+       IF( adaptGradY   .OR. saveGradY   ) THEN
+          DO l=1,Nspecm
+             n_var_additional = n_var_additional + 1
+             ngdy(l) = n_var_time_levels + n_var_additional
+          END DO
+       END IF
     END IF
-
     IF (obstacle) THEN
        n_var_additional = n_var_additional + 1
        nmsk = n_var_time_levels + n_var_additional
@@ -416,10 +417,13 @@ CONTAINS
     DO i=1,dim              !
        nvel(i) = i+1        ! X, Y mom, 2, 3
     END DO
+    n_var_mom = nvel
     neng = dim+2            ! En, 4
-    DO i=1,Nspecm
-       nspc(i) = dim+2+i    ! species, 5
-    END DO
+    IF (Nspec>1) THEN
+       DO i=1,Nspecm
+          nspc(i) = dim+2+i    ! species, 5
+       END DO
+    END IF
     nprs = dim+2+Nspec      ! pres, 6
 
 !    nden = dim+Nspec+1
@@ -455,10 +459,12 @@ CONTAINS
     WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'YMom  '
     IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'ZMom  '
     WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
-    DO l=1,Nspecm      
-       WRITE (specnum,'(I8)') l          
-       WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-    END DO
+    IF (Nspec>1) THEN 
+       DO l=1,Nspecm      
+          WRITE (specnum,'(I8)') l          
+          WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+       END DO
+    END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
@@ -467,7 +473,7 @@ CONTAINS
        WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'YVelocity  '
        IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'ZVelocity  '
     END IF
-    IF (adaptspconly) THEN
+    IF (adaptspconly .AND. Nspec > 1) THEN
        DO l=1,Nspecm      
           WRITE (specnum,'(I8)') l          
           WRITE (u_variable_names(nson(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -492,7 +498,7 @@ CONTAINS
     END IF
     IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
     IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
-    IF( adaptGradY   .or. saveGradY   ) THEN
+    IF( (adaptGradY   .OR. saveGradY) .AND. Nspec > 1 ) THEN
        DO l=1,Nspecm
           WRITE (specnum,'(I8)') l
           WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -522,8 +528,8 @@ CONTAINS
     IF (adapttmp) n_var_adapt(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
     IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly) n_var_adapt(nspc(1):nspc(Nspecm),:) = .FALSE.
-    IF (adaptspconly) n_var_adapt(nson(1):nson(Nspecm),:) = .TRUE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nspc(1):nspc(Nspecm),:) = .FALSE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nson(1):nson(Nspecm),:) = .TRUE.
 
     IF (adaptbuffRe) n_var_adapt(nbRe,:)  = .TRUE.
     !IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
@@ -534,7 +540,7 @@ CONTAINS
     IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)       = .TRUE.
     IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
-    IF( adaptGradY   ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
+    IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
     IF( obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
 
@@ -547,7 +553,7 @@ CONTAINS
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
 
     IF (adaptbuffRe) n_var_interpolate(nbRe,:)  = .TRUE.
     IF (savebuoys) n_var_interpolate(ndpx,:)    = .TRUE.
@@ -558,7 +564,7 @@ CONTAINS
     IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)        = .TRUE.
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
-    IF( saveGradY   ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
+    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -581,7 +587,7 @@ CONTAINS
     IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
-    IF( saveGradY   ) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
+    IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
@@ -642,13 +648,13 @@ CONTAINS
           IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.
-!	n_var_hyper(n_var) = .TRUE.
+!   n_var_hyper(n_var) = .TRUE.
           n_var_hyper(1:neng) = .TRUE.
           IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
           ALLOCATE(n_var_hyper_active(1:n_integrated))
           n_var_hyper_active = .FALSE.
           n_var_hyper_active(1:neng) = .TRUE.
-	END IF
+    END IF
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -662,7 +668,7 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
-  END SUBROUTINE  user_setup_pde
+END SUBROUTINE  user_setup_pde
 
 
   !
@@ -697,19 +703,19 @@ CONTAINS
     !establish quiescent fluid
 
     WHERE (x(:, 1) <= 0)
-		rho = 1.0_pr
-		p = 1.0_pr
-!		u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
-	ELSE WHERE
-		rho = 0.125_pr
-		p = 0.1_pr
-!		u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
-	END WHERE
+        rho = 1.0_pr
+        p = 1.0_pr
+!       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
+    ELSE WHERE
+        rho = 0.125_pr
+        p = 0.1_pr
+!       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
+    END WHERE
     
     u(:,nden)              = rho
     u(:,nvel(1):nvel(dim)) = 0.0_pr
 !    u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-    u(:, neng) = p/(gamm(Nspec) - 1);
+    u(:, neng) = p/(gamm(1) - 1);
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 !    PRINT *, u(:, nden)
 !    PAUSE
@@ -747,7 +753,6 @@ CONTAINS
 
     END IF
     
-
 
   END SUBROUTINE user_initial_conditions
 
@@ -877,47 +882,10 @@ CONTAINS
           IF(ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) == -1  ) THEN  !X min
+                IF( ANY((/-1, 1/) == face(1))  ) THEN  !X min
                     IF (nvel(1) == ie) THEN
-!!$                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                     END IF
-!                ELSE IF(face(1) == 1) THEN					  ! Xmax face (entire face) 
-!                    IF(nvel(1) == ie) THEN
-!                        Lu(shift + iloc(1:nloc)) = u(shift + iloc(1:nloc))  !Dirichlet conditions
-!                    END IF
-!                IF (BCver == -1) THEN !add 2D gaussian in density
-!
-!                   IF( ABS( face(1) ) == 1 .OR. ABS( face(2) ) == 1 ) THEN !Pressure defined on all faces
-!
-!                      IF(ie == nden) THEN
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!
-!!!$                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - ( u(velshift(1)+iloc(1:nloc))**2.0_pr + u(velshift(2)+iloc(1:nloc))**2.0_pr )/(2.0_pr * u(denshift+iloc(1:nloc)))      !Dirichlet conditions
-!                      END IF
-!                   END IF
-!
-!                ELSE IF (BCver == 2) THEN  !Impart flow in x-direction
-!
-!                   IF( ABS( face(1) ) == 1 .OR. ABS( face(2) ) == 1 ) THEN !Pressure defined on all faces
-!
-!                      IF(ie == nden) THEN
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!
-!!!$                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - ( u(velshift(1)+iloc(1:nloc))**2.0_pr + u(velshift(2)+iloc(1:nloc))**2.0_pr )/(2.0_pr * u(denshift+iloc(1:nloc)))      !Dirichlet conditions
-!                      END IF
-!                   END IF
-!                   IF( face(1) == -1 ) THEN  !Full Left Face - Inflow
-!                      IF(ie == nden) THEN
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                      ELSE IF(ie == nvel(1)) THEN  !X-Momentum
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                      ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN 
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))      !Dirichlet conditions
-!                      ELSE IF(ie == neng) THEN
-!                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))      !Dirichlet conditions
-!                      END IF
-!                   END IF
                 END IF
              END IF
           END IF
@@ -962,7 +930,7 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) == -1  ) THEN 
+                IF( ANY((/-1, 1/) == face(1))  ) THEN  !X min
                     IF (ie == nvel(1)) THEN
                          Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                     END IF
@@ -1055,7 +1023,7 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) == -1) THEN
+                IF( ANY((/-1, 1/) == face(1))  ) THEN  !X min
                     IF (ie == nvel(1)) THEN
                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
                     END IF
@@ -6135,13 +6103,15 @@ CONTAINS
           END DO
           F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*props(:,1)*ReU(:)*p(:)*v(:,j) * d2u(j,:,j) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
                                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          DO l=1,Nspecm
-             F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
-          END DO
-          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*ReU(:)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
-          DO l=1,Nspecm
-             F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
-          END DO
+          IF (Nspec>1) THEN
+             DO l=1,Nspecm
+                F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+             END DO
+             F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*ReU(:)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+             DO l=1,Nspecm
+                F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+             END DO
+          END IF
        END DO
     END IF
     IF (GRAV) THEN    
@@ -6167,9 +6137,12 @@ CONTAINS
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
-          DO l=1,Nspecm
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
-          END DO
+          
+          IF (Nspec>1) THEN
+             DO l=1,Nspecm
+                int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
+             END DO
+          END IF
           IF (Nspec>1) THEN
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspecm)),DIM=2))
           ELSE
@@ -7504,7 +7477,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
-    user_sound_speed(:) = 0.0_pr
+    user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
+    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process

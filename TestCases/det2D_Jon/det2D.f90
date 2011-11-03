@@ -76,7 +76,7 @@ SUBROUTINE user_setup_pde ( VERB )
 
 	n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    IF( hypermodel == 0 ) n_var_additional = 0
+        IF( hypermodel == 0 ) n_var_additional = 0
 	n_var_additional = n_var_additional + 4 !5
 	n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -1270,7 +1270,7 @@ FUNCTION user_sound_speed (u, neq, nwlt)
 	REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
 	REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-	user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+	user_sound_speed(:) = SQRT( gamm*(gamm-1.0_pr)* &
 							(u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1))) ! pressure
 END FUNCTION user_sound_speed
 
