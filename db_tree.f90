@@ -1157,7 +1157,7 @@ CONTAINS
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: j, inum, inum1, inum2,  ii
-    INTEGER  :: id, proc
+    INTEGER  :: id, id_in, proc
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
 
@@ -1245,7 +1245,10 @@ CONTAINS
                       IF( leps_Decision) THEN                                        
                          
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits
                                id=IBSET(idp(pos_sig),pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)
                             ELSE
                                id = idp(pos_sig)
                             END IF
@@ -1256,7 +1259,10 @@ CONTAINS
                       ELSE
                          
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits
                                id=IBSET(0,pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)
                             ELSE
                                id = 0
                             END IF
@@ -1349,7 +1355,10 @@ CONTAINS
                       IF (j > j_mx_adj) leps_Decision = .FALSE.
                       IF( leps_Decision) THEN                     
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits
                                id=IBSET(idp(pos_sig),pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old) 
                             ELSE
                                id = idp(pos_sig)
                             END IF
@@ -1358,7 +1367,10 @@ CONTAINS
                             j_lev = MAX(j,j_lev)
                       ELSE
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id  !Oleg: need to come up with more systematic way of not toching other bits
                                id=IBSET(0,pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old) 
                             ELSE
                                id = 0
                             END IF

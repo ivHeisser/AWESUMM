@@ -757,7 +757,9 @@ CONTAINS
     
     
     IF(read_geometry) THEN
+       PRINT *, 'start grid adapt'
        CALL readwrite_i_in (1) ! write to db_tree from i_in
+       CALL readwrite_i_in (-1) ! write to db_tree from i_in
     END IF
 
 
@@ -768,12 +770,36 @@ CONTAINS
     
     IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
        ! Spatial Adaptive Epsilon
+       IF(read_geometry) THEN
+          PRINT *, 'grid adapt 0'
+          CALL readwrite_i_in (-1) ! write to db_tree from i_in
+       END IF
+       
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
             j_lev_old, do_Adp_Eps_Spatial, nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
+
+       IF(read_geometry) THEN
+          PRINT *, 'grid adapt 1'
+          CALL readwrite_i_in (-1) ! write to db_tree from i_in
+       END IF
+    
     ELSE
+
+       IF(read_geometry) THEN
+          PRINT *, 'grid adapt 2'
+          CALL readwrite_i_in (-1) ! write to db_tree from i_in
+       END IF
+    
+
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
             j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
+
+       IF(read_geometry) THEN
+          PRINT *, 'grid adapt 3'
+          CALL readwrite_i_in (-1) ! write to db_tree from i_in
+       END IF
+    
     END IF
     
     
@@ -793,9 +819,13 @@ CONTAINS
 #endif
     
     
-    
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
+    IF(read_geometry) THEN
+       PRINT *, 'grid adapt 4'
+       CALL readwrite_i_in (-1) ! write to db_tree from i_in
+    END IF
+
     
     
     !CALL DB_PRINT_INFO
@@ -869,8 +899,6 @@ CONTAINS
     !* End grid adaptation criteria
     !***********************************************************
     
-    
-    
 #ifdef MULTIPROC
     !***********************************************************
     !* START Repartitioning the domain
@@ -935,7 +963,6 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-    
     
     
     !------------- Performing a reconstruction check  ----------
@@ -1019,7 +1046,6 @@ CONTAINS
     !CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_gho, j_mx)
 #endif
 
-    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -1045,7 +1071,6 @@ CONTAINS
     CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, &
          1, &                             ! it is not a restart (-1) or first initialization (0)
          COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
-
 
 
 #ifdef ADAPT_GRIDDEBUG
@@ -1197,7 +1222,6 @@ CONTAINS
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
 #endif
     
-
 #ifdef ADAPT_GRIDDEBUG
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1320,9 +1344,6 @@ CONTAINS
        IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
-    
-    
-    
     
     
     ! delete nodes with zero (or old) id from all link-lists (and from db if possible)       
@@ -2366,6 +2387,7 @@ CONTAINS
           IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
           ALLOCATE(i_in(2,nwlt))
        END IF
+       i_in = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -2384,11 +2406,11 @@ CONTAINS
              END DO
           END DO
        END DO
-       PRINT *, 'i_in totals:', count(i_in,2)
-       PAUSE
+       !PRINT *, 'i_in totals:', count(i_in,2)
+       !PAUSE
     ELSE IF(readwrite == 0) THEN ! initializes
-       PRINT *, 'Allocation of i_in within wavelet_3d_tree'
-       PAUSE
+       !PRINT *, 'Allocation of i_in within wavelet_3d_tree'
+       !PAUSE
        IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
        ALLOCATE(i_in(2,nwlt))
        i_in = .FALSE.
@@ -2413,8 +2435,8 @@ CONTAINS
              END DO
           END DO
        END DO
-       PRINT *, 'i_in totals:', count(i_in,2)
-       PAUSE
+       !PRINT *, 'i_in totals:', count(i_in,2)
+       !PAUSE
     END IF
  
   END SUBROUTINE readwrite_i_in

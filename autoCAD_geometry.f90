@@ -1632,6 +1632,8 @@ MODULE threedobject
       END IF
    END FUNCTION Broyden
 
+
+
    !-------------------------------------------------------------------------------------
    ! uses Newton's method to determine whether the ray intersects the NURBS surface
    !------------Variables------------
@@ -1660,7 +1662,7 @@ MODULE threedobject
       INTEGER :: i,maxIter,outside
 
       ! Initialize variables
-      maxIter = 20
+      maxIter = 15
       tol = 1e-12
       tol2 = 1e-3
       eps = 1e-8
@@ -1760,7 +1762,7 @@ MODULE threedobject
       magQxRay = mag(QxRay)
       QxRay = QxRay / magQxRay
       magQxRay = mag(QxRay - ray)
-      IF (dist <= eps .AND. magQxRay < 1.0 .AND. s1 <= s .AND. s <= s2 &
+      IF (dist <= eps .AND. magQxRay < 0.05 .AND. s1 <= s .AND. s <= s2 &
       &.AND. t1 <= t .AND. t <= t2) THEN
          Newton = .TRUE.
          sguess = s
@@ -1772,7 +1774,6 @@ MODULE threedobject
          RETURN
       END IF
    END FUNCTION Newton
-
    !-------------------------------------------------------------------------------------
    ! finds whether the ray from x intersects the circle
    !------------Variables------------
@@ -2254,6 +2255,7 @@ MODULE threedobject
       END IF
    END FUNCTION isectPlane
 
+
    !-------------------------------------------------------------------------------------
    ! checks if ray intersects B-Spline surface
    !------------Variables------------
@@ -2325,7 +2327,8 @@ MODULE threedobject
          sguess = s1 + 0.50 * (s2 - s1)
          tguess = t1 + 0.50 * (t2 - t1)
          IF (isectTest(x,ray,xMin,xMax)) THEN
-            IF (Broyden(j,n0,n1,d0,d1,sguess,tguess,x,ray,Q,U,V,s1,s2,t1,t2)) THEN
+            IF (Newton(j,n0,n1,d0,d1,sguess,tguess,x,ray,Q,U,V,s1,s2,t1,t2)) THEN
+            ! IF (Broyden(j,n0,n1,d0,d1,sguess,tguess,x,ray,Q,U,V,s1,s2,t1,t2)) THEN
                diff = mag(Q - oldQ)
                IF (diff > tol2) THEN
 !$$$$$$                   IF (analyzing) PRINT *,diff
@@ -2336,7 +2339,6 @@ MODULE threedobject
          END IF
       END DO
    END FUNCTION isectNURBS
-
    !-------------------------------------------------------------------------------------
    ! Initializes the geometry and determines each surface's bounding box
    !------------Variables------------
