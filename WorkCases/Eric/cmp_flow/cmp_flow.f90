@@ -1,124 +1,119 @@
-
-!****************************************************************************
-!* Module for adding Brinkman Penalization terms onto the full NS equations *
-!*  -Only valid for single species 10/7/2011                                *
-!*  -R is scaled to 1.0
-!****************************************************************************
-
-
-MODULE Brinkman
-  USE precision
-  USE wlt_vars
-  USE wavelet_filters_mod
-  USE elliptic_mod
-  USE elliptic_vars
-  USE wlt_trns_mod
-  USE wlt_trns_vars
-  USE wlt_trns_util_mod
-  USE io_3d_vars
-  USE util_mod
-  USE util_vars
-  USE share_consts
-  USE pde
-  USE sizes
-  USE share_kry
-  USE vector_util_mod
-  USE field
-  USE input_file_reader
-  USE additional_nodes
-  USE penalization
-
-  REAL (pr) :: eta !penalization parameter
-
-
-CONTAINS
-
-
-  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated,gamma)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-    REAL (pr), INTENT(IN) :: gamma
-
-    INTEGER :: ie, shift,i
-    INTEGER :: nrho, neng
-    INTEGER, DIMENSION (dim) :: nvel
-    REAL (pr), DIMENSION (ng,dim)     :: dp
-!
-! User defined variables
-!
-!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-
-    REAL (pr), DIMENSION (ng,ne) :: uh
-    REAL (pr), DIMENSION (ng) ::  rho, e,press, TT
-    
-    REAL (pr), DIMENSION (ng,dim) ::vel
-    
-    nrho = 1
-    DO i = 1,dim
-       nvel(i) = i+nrho
-    END DO
-    neng = nvel(dim) + 1
-    
-    uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
-    rho(1:ng) = uh(1:ng,nrho)
-    DO i = 1,dim
-       vel(1:ng,i) = uh(1:ng,nvel(i))/rho(1:ng)
-    END DO
-    e(1:ng)   = uh(1:ng,neng)
-    
-    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
-    
-    TT(1:ng)  = press/(rho*1.0_pr)  !Ideal gas, where R scaled to 1
-    
-    DO i = 1,dim
-       user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*vel(1:ng,i)/eta
-    END DO
-    
-    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng)- penal*(TT(1:ng)-1.0_pr)/eta 
-
-  END SUBROUTINE Brinkman_rhs
-
-
-
-! find Jacobian of Right Hand Side of the problem
-  SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev,gamma, meth)
+!!$
+!!$!****************************************************************************
+!!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
+!!$!*  -Only valid for single species 10/7/2011                                *
+!!$!*  -R is scaled to 1.0
+!!$!****************************************************************************
+!!$
+!!$
+!!$MODULE Brinkman
+!!$  USE precision
+!!$  USE wlt_vars
+!!$  USE wavelet_filters_mod
+!!$  USE elliptic_mod
+!!$  USE elliptic_vars
+!!$  USE wlt_trns_mod
+!!$  USE wlt_trns_vars
+!!$  USE wlt_trns_util_mod
+!!$  USE io_3d_vars
+!!$  USE util_mod
+!!$  USE util_vars
+!!$  USE share_consts
+!!$  USE pde
+!!$  USE sizes
+!!$  USE share_kry
+!!$  USE vector_util_mod
+!!$  USE field
+!!$  USE input_file_reader
+!!$  USE additional_nodes
+!!$  USE penalization
+!!$
+!!$  REAL (pr) :: eta !penalization parameter
+!!$
+!!$
+!!$CONTAINS
+!!$
+!!$
+!!$  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated,gamma)
+!!$    IMPLICIT NONE
+!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
+!!$    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+!!$    REAL (pr), INTENT(IN) :: gamma
+!!$
+!!$    INTEGER :: ie, shift,i
+!!$    INTEGER :: nrho, neng
+!!$    INTEGER, DIMENSION (dim) :: nvel
+!!$    REAL (pr), DIMENSION (ng,dim)     :: dp
+!!$!
+!!$! User defined variables
+!!$!
+!!$!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+!!$
+!!$    REAL (pr), DIMENSION (ng,ne) :: uh
+!!$    REAL (pr), DIMENSION (ng) ::  rho, e,press, TT
+!!$    
+!!$    REAL (pr), DIMENSION (ng,dim) ::vel
+!!$    
+!!$    nrho = 1
+!!$    DO i = 1,dim
+!!$       nvel(i) = i+nrho
+!!$    END DO
+!!$    neng = nvel(dim) + 1
+!!$    
+!!$    uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
+!!$    rho(1:ng) = uh(1:ng,nrho)
+!!$    DO i = 1,dim
+!!$       vel(1:ng,i) = uh(1:ng,nvel(i))/rho(1:ng)
+!!$    END DO
+!!$    e(1:ng)   = uh(1:ng,neng)
+!!$    
+!!$    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
+!!$    
+!!$    TT(1:ng)  = press/(rho*1.0_pr)  !Ideal gas, where R scaled to 1
+!!$    
+!!$
+!!$  END SUBROUTINE Brinkman_rhs
+!!$
+!!$
+!!$
+!!$! find Jacobian of Right Hand Side of the problem
+!!$  SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev,gamma, meth)
 !!$    USE penalization
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: meth
-!!$	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
-    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
-    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
-    REAL (pr), INTENT(IN) :: gamma
-
-    INTEGER :: ie, shift,i
-    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
-    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
-    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    !Find batter way to do this!! du_dummy with no storage..
-!
-! User defined variables
-!
-!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-
-    INTEGER :: nrho, neng
-    INTEGER, DIMENSION (dim) :: nvel
-    
-    REAL (pr), DIMENSION (ng,ne) :: uh, uh_b
-    REAL (pr), DIMENSION (ng) ::  rho_b, e_b, press_b,TT_b
-    REAL (pr), DIMENSION (ng) ::  rho, e, press, TT
-    REAL (pr), DIMENSION (ng,dim) ::vel, vel_b
-    REAL (pr), DIMENSION (ng) ::  Fx
-    REAL (pr), DIMENSION (ng,2) :: dFx, dDum
-    REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
-    
-
-    nrho = 1
-    DO i = 1,dim
-       nvel(i) = i+nrho
-    END DO
-    neng = nvel(dim) + 1
-    
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT(IN) :: meth
+	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+!!$    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
+!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
+!!$    REAL (pr), INTENT(IN) :: gamma
+!!$
+!!$    INTEGER :: ie, shift,i
+!!$    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+!!$    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
+!!$    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+!!$    !Find batter way to do this!! du_dummy with no storage..
+!!$!
+!!$! User defined variables
+!!$!
+!!$!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+!!$
+!!$    INTEGER :: nrho, neng
+!!$    INTEGER, DIMENSION (dim) :: nvel
+!!$    
+!!$    REAL (pr), DIMENSION (ng,ne) :: uh, uh_b
+!!$    REAL (pr), DIMENSION (ng) ::  rho_b, e_b, press_b,TT_b
+!!$    REAL (pr), DIMENSION (ng) ::  rho, e, press, TT
+!!$    REAL (pr), DIMENSION (ng,dim) ::vel, vel_b, vel_tmp
+!!$    REAL (pr), DIMENSION (ng) ::  Fx
+!!$    REAL (pr), DIMENSION (ng,2) :: dFx, dDum
+!!$    REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
+!!$    
+!!$
+!!$    nrho = 1
+!!$    DO i = 1,dim
+!!$       nvel(i) = i+nrho
+!!$    END DO
+!!$    neng = nvel(dim) + 1
+!!$    
 !!$  
 !!$  IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
 !!$     ! find 1st and 2nd deriviative of u and
@@ -135,8 +130,8 @@ CONTAINS
 !!$     CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
 !!$     CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
 !!$     
-     ! find 1st and 2nd deriviative of u and
-     ! find only first deriviativ e  u_prev_timestep
+!!$     ! find 1st and 2nd deriviative of u and
+!!$     ! find only first deriviativ e  u_prev_timestep
 !!$     CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
 !!$          1,   &  ! MIN(mn_varD,mn_varD2)
 !!$          2*ne,&  ! MAX(mx_varD,mx_varD2)
@@ -147,83 +142,83 @@ CONTAINS
 !!$     
 !!$     
 !!$  END IF
-  !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
-  
-    uh(1:ng,1:ne)=u(1:ng,1:ne)
-    uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
-
-
-    rho_b(1:ng) = uh_b(1:ng,nrho)
-    DO i = 1,dim
-       vel_b(1:ng,i) = uh_b(1:ng,nvel(i))/rho_b(1:ng)
-    END DO
-    
-    e_b(1:ng)   = uh_b(1:ng,neng)
-    press_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*SUM(vel_b(:,1:dim)**2,DIM=2))
-    TT_b(1:ng)  = press_b/(rho_b*1.0_pr)
-    
-    !-----------
-    rho(1:ng) = uh(1:ng,nrho)
-    DO i = 1,dim
-       vel(1:ng,i) = uh( 1:ng,nvel(i) ) - rho(:)*vel_b(:,i)  / rho_b(1:ng)
-    END DO
-    
-    
-    e(1:ng)   = uh(1:ng,neng)
-    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
-    TT(1:ng)  = 1/(1.0_pr)*(press/rho_b-press_b*rho/rho_b**2)   
-    
-    
-    DO i = 1,dim
-       user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*vel(1:ng,i)/eta
-    END DO
-    user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng)- penal*TT(1:ng)/eta 
-
-   END SUBROUTINE Brinkman_Drhs
-
-  !
-  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
-  !
-  SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, gamma,meth)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth
-    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs_diag
-    REAL (pr), INTENT(IN) ::gamma
-    INTEGER :: ie, shift,i
-    REAL (pr), DIMENSION (ng,dim) :: du, du2
-    REAL (pr), DIMENSION (ne,ng,dim) :: dux,duy,duz, d2u
-    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-!
-! User defined variables
-!
-    INTEGER :: nrho, neng
-    INTEGER, DIMENSION (dim) :: nvel
-    REAL (pr), DIMENSION (ng,ne) :: u_prev
-
-    nrho = 1
-    DO i = 1,dim
-       nvel(i) = i+1
-    END DO
-    neng = nvel(dim) + 1
-   
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
-    END DO
-    
-    !--Form right hand side of Navier--Stokes equations
-    
-    
-    DO i = 1,dim
-       user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,1)
-    END DO
-    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng)- gamma*(gamma-1.0_pr)*penal/eta/u_prev(1:ng,1)
-    
-  END SUBROUTINE Brinkman_Drhs_diag
-
-END MODULE Brinkman
-
-
+!!$  !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+!!$  
+!!$    uh(1:ng,1:ne)=u(1:ng,1:ne)
+!!$    uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
+!!$
+!!$
+!!$    rho_b(1:ng) = uh_b(1:ng,nrho)
+!!$    DO i = 1,dim
+!!$       vel_b(1:ng,i) = uh_b(1:ng,nvel(i))/rho_b(1:ng)
+!!$    END DO
+!!$    
+!!$    e_b(1:ng)   = uh_b(1:ng,neng)
+!!$    press_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*SUM(vel_b(:,1:dim)**2,DIM=2))
+!!$    TT_b(1:ng)  = press_b/(rho_b*1.0_pr)
+!!$    
+!!$    !-----------
+!!$    rho(1:ng) = uh(1:ng,nrho)
+!!$    DO i = 1,dim
+!!$       vel(1:ng,i) = (uh( 1:ng,nvel(i) ) - rho(:)*vel_b(:,i) ) / rho_b(1:ng)
+!!$    END DO  
+!!$    e(1:ng)   = uh(1:ng,neng)
+!!$
+!!$    DO i = 1,dim!(Ux_b*Ux+Uy_b*Uy)
+!!$       vel_tmp(:,i) = vel_b(:,i)*vel(:,i)
+!!$    END DO
+!!$
+!!$    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))-rho_b(1:ng)*SUM(vel_tmp(:,1:dim),DIM=2)
+!!$    TT(1:ng)  = 1/(1.0_pr)*(press/rho_b-press_b*rho/rho_b**2)   
+!!$    
+!!$    
+!!$
+!!$
+!!$   END SUBROUTINE Brinkman_Drhs
+!!$
+!!$  !
+!!$  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
+!!$  !
+!!$  SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, gamma,meth)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: meth
+!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs_diag
+!!$    REAL (pr), INTENT(IN) ::gamma
+!!$    INTEGER :: ie, shift,i
+!!$    REAL (pr), DIMENSION (ng,dim) :: du, du2
+!!$    REAL (pr), DIMENSION (ne,ng,dim) :: dux,duy,duz, d2u
+!!$    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+!!$!
+!!$! User defined variables
+!!$!
+!!$    INTEGER :: nrho, neng
+!!$    INTEGER, DIMENSION (dim) :: nvel
+!!$    REAL (pr), DIMENSION (ng,ne) :: u_prev
+!!$
+!!$    nrho = 1
+!!$    DO i = 1,dim
+!!$       nvel(i) = i+1
+!!$    END DO
+!!$    neng = nvel(dim) + 1
+!!$   
+!!$    DO ie = 1, ne
+!!$       shift=(ie-1)*ng
+!!$       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+!!$    END DO
+!!$    
+!!$    !--Form right hand side of Navier--Stokes equations
+!!$    
+!!$    
+!!$    DO i = 1,dim
+!!$       user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,1)
+!!$    END DO
+!!$    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng)- gamma*(gamma-1.0_pr)*penal/eta/u_prev(1:ng,1)
+!!$    
+!!$  END SUBROUTINE Brinkman_Drhs_diag
+!!$
+!!$END MODULE Brinkman
+!!$
+!!$
 
 
 MODULE user_case
@@ -247,7 +242,6 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE parallel
-  USE Brinkman
   !
   ! case specific variables
   !
@@ -288,7 +282,8 @@ MODULE user_case
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
 
   LOGICAL :: obstacle
-!!$  REAL (pr) :: eta
+  REAL (pr) :: eta, porosity !penalization parameters
+
 
 CONTAINS
 
@@ -332,7 +327,7 @@ CONTAINS
        END DO
     END IF
 
-    IF (adaptspconly) THEN
+    IF (adaptspconly .AND. Nspec > 1) THEN
        IF (ALLOCATED(nson)) DEALLOCATE(nson)
        ALLOCATE (nson(Nspecm))
        DO l=1,Nspecm
@@ -381,14 +376,15 @@ CONTAINS
        nnms = n_var_time_levels + n_var_additional
     END IF
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
-    ALLOCATE(ngdy(Nspecm))
-    IF( adaptGradY   .OR. saveGradY   ) THEN
-       DO l=1,Nspecm
-          n_var_additional = n_var_additional + 1
-          ngdy(l) = n_var_time_levels + n_var_additional
-       END DO
+    IF (Nspec>1) THEN
+       ALLOCATE(ngdy(Nspecm))
+       IF( adaptGradY   .OR. saveGradY   ) THEN
+          DO l=1,Nspecm
+             n_var_additional = n_var_additional + 1
+             ngdy(l) = n_var_time_levels + n_var_additional
+          END DO
+       END IF
     END IF
-
     IF (obstacle) THEN
        n_var_additional = n_var_additional + 1
        nmsk = n_var_time_levels + n_var_additional
@@ -416,9 +412,11 @@ CONTAINS
        nvel(i) = i+1
     END DO
     neng = dim+2
-    DO i=1,Nspecm
-       nspc(i) = dim+2+i
-    END DO
+    IF (Nspec>1) THEN
+       DO i=1,Nspecm
+          nspc(i) = dim+2+i
+       END DO
+    END IF
     nprs = dim+2+Nspec
 
 !    nden = dim+Nspec+1
@@ -454,10 +452,12 @@ CONTAINS
     WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'YMom  '
     IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'ZMom  '
     WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
-    DO l=1,Nspecm      
-       WRITE (specnum,'(I8)') l          
-       WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-    END DO
+    IF (Nspec>1) THEN
+       DO l=1,Nspecm      
+          WRITE (specnum,'(I8)') l          
+          WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+       END DO
+    END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
@@ -466,7 +466,7 @@ CONTAINS
        WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'YVelocity  '
        IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'ZVelocity  '
     END IF
-    IF (adaptspconly) THEN
+    IF (adaptspconly .AND. Nspec > 1) THEN
        DO l=1,Nspecm      
           WRITE (specnum,'(I8)') l          
           WRITE (u_variable_names(nson(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -491,7 +491,7 @@ CONTAINS
     END IF
     IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
     IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
-    IF( adaptGradY   .or. saveGradY   ) THEN
+    IF( (adaptGradY   .OR. saveGradY) .AND. Nspec > 1 ) THEN
        DO l=1,Nspecm
           WRITE (specnum,'(I8)') l
           WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -521,8 +521,8 @@ CONTAINS
     IF (adapttmp) n_var_adapt(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
     IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly) n_var_adapt(nspc(1):nspc(Nspecm),:) = .FALSE.
-    IF (adaptspconly) n_var_adapt(nson(1):nson(Nspecm),:) = .TRUE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nspc(1):nspc(Nspecm),:) = .FALSE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nson(1):nson(Nspecm),:) = .TRUE.
 
     IF (adaptbuffRe) n_var_adapt(nbRe,:)  = .TRUE.
     !IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
@@ -533,7 +533,7 @@ CONTAINS
     IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)       = .TRUE.
     IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
-    IF( adaptGradY   ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
+    IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
     IF( obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
 
@@ -546,7 +546,7 @@ CONTAINS
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
+    IF (adaptspconly .AND. Nspec > 1) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
 
     IF (adaptbuffRe) n_var_interpolate(nbRe,:)  = .TRUE.
     IF (savebuoys) n_var_interpolate(ndpx,:)    = .TRUE.
@@ -557,7 +557,7 @@ CONTAINS
     IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)        = .TRUE.
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
-    IF( saveGradY   ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
+    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -580,7 +580,7 @@ CONTAINS
     IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
-    IF( saveGradY   ) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
+    IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
@@ -687,13 +687,22 @@ CONTAINS
     u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 
-!!$    IF (ICver == 1) THEN !add 2D gaussian in density
+!!$    IF (ICver == 0) THEN !add 2D gaussian in density
 !!$       u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )
 !!$       u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 
 !!$    ELSE IF (ICver == 2) THEN  !Impart flow in x-direction
-       u(:,nvel(1))           = Ma
+
+
+    IF (ICver .EQ. 0) THEN
+       
+       u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
+       u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+
+    ELSE
+       u(:,nvel(ICver))           = Ma
        u(:,neng)              = u(:,nden)*Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+    END IF
 !!$    END IF
 
 !!$    u(:,nden)              = 1.0_pr
@@ -714,13 +723,12 @@ CONTAINS
     bndvals(nden,:)               =  1.0_pr
     bndvals(neng,:)               =  u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
     bndvals(nvel(1):nvel(dim),:)  = 0.0_pr
-    
-    !Steady flow for freund
-!!$    IF (ICver == 2) THEN
-       bndvals(nvel(1),:)    = Ma
-       bndvals(neng,:)              = u(:,nden)*Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 
-!!$    END IF
+    !add inflow boundary
+    IF (BCver .NE. 0) THEN
+       bndvals(nvel(BCver),:)    = Ma
+       bndvals(neng,:)              = u(:,nden)*Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+    END IF
     
 
 
@@ -869,10 +877,13 @@ CONTAINS
 !!$
 !!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN  !Left - No corners
 !!$                   
-                IF( face(1) == -1 ) THEN  !Full Left Face - Inflow
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                END IF   
+                IF(BCver .NE. 0 ) THEN!add inflow
+                   IF( face(BCver) == -1 ) THEN  !Full Left Face - Inflow
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
+                END IF
              END IF
+
           END IF
        END DO
     END DO
@@ -933,9 +944,10 @@ CONTAINS
 !!$
 !!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN 
 
-
-                IF( face(1) == -1 ) THEN  !Full left face - Inflow
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                IF(BCver .NE. 0)THEN
+                   IF( face(BCver) == -1 ) THEN  !Full left face - Inflow
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
                 END IF
              END IF
           END IF
@@ -996,16 +1008,17 @@ CONTAINS
 !!$                ELSE IF( face(1) == -1 .AND. face(2) == 0 ) THEN   
            
 
-
-                IF( face(1) == -1 ) THEN   !Full Left Face - Inflow  , overwrites bc's on inflow 
-                   IF(ie == nden) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr
-                   ELSE IF(ie == nvel(1)) THEN
-                      rhs(shift+iloc(1:nloc)) =  Ma
-                   ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
-                   ELSE IF(ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = Ma**2.0_pr/2.0_pr +  (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+                IF (BCver .NE. 0) THEN
+                   IF( face(BCver) == -1 ) THEN   !Full Left Face - Inflow  , overwrites bc's on inflow 
+                      IF(ie == nden) THEN
+                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+                      ELSE IF(ie == nvel(BCver)) THEN
+                         rhs(shift+iloc(1:nloc)) =  Ma
+                      ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim) .AND. ie /= nvel(BCver)) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      ELSE IF(ie == neng) THEN
+                         rhs(shift+iloc(1:nloc)) = Ma**2.0_pr/2.0_pr +  (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+                      END IF
                    END IF
                 END IF
              END IF
@@ -5632,7 +5645,7 @@ CONTAINS
        DO ie=1,myne_loc
           shift = (ie-1)*mynloc   
 !!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          IF (j ==1) THEN  !add inflow at xmin
+          IF (j ==BCver) THEN  !add inflow at xmin
              myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
           ELSE
              myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
@@ -5659,7 +5672,7 @@ CONTAINS
        DO ie=1,myne_loc
           shift = (ie-1)*mynloc   
 !!$       Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          IF (j == 1) THEN
+          IF (j == BCver) THEN
              Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
           ELSE
              Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
@@ -5686,7 +5699,7 @@ CONTAINS
        DO ie=1,myne_loc
           shift = (ie-1)*mynloc   
 !!$          Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du_diag_local(:,1)
-          IF (j==1) THEN
+          IF (j==BCver) THEN
              Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - ( bigU(:,2*j-1) + bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
           ELSE
              Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - ( - bigU(:,2*j-1) + bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
@@ -5853,6 +5866,10 @@ CONTAINS
        user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
         + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
     END IF
+!!$
+!!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
+!!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
+
 
   END FUNCTION user_chi
 
@@ -5938,6 +5955,7 @@ CONTAINS
   END SUBROUTINE user_bufferzone_BC_Drhs_diag 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
+    USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -5960,10 +5978,13 @@ CONTAINS
     CALL user_bufferRe (ReU, ng)
 
     int_rhs = 0.0_pr
-    DO l = 1,Nspecm
-       v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
-    END DO
-    p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+    IF (Nspec>1) THEN
+       DO l = 1,Nspecm
+          v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
+       END DO
+    END IF
+    p(:) = 1.0_pr
+    IF (Nspec>1)  p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
     props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
     DO l=1,Nspecm
@@ -5972,10 +5993,11 @@ CONTAINS
     END DO
     p(:) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))/(props(:,1)/props(:,2)-1.0_pr)  !pressure
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,nden)  !Temperature
+
     DO i = 1, dim
        v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines,
        du(1,:,1) = p(:)
        IF (Nspec>1) THEN
           CALL dpdx (du(1,:,1),ng,v(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
@@ -5993,7 +6015,7 @@ CONTAINS
     !--Form right hand side of Euler Equations
     !
     F(:,:) = 0.0_pr
-    DO j = 1+doBC, dim
+    DO j = 1+doBC, dim  !iterate across dimensions
        jshift=ne*(j-1)
        F(:,nden+jshift) = F(:,nden+jshift) + u_integrated(:,nvel(j)) ! rho*u_j
        DO i = 1, dim
@@ -6005,9 +6027,9 @@ CONTAINS
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
-       F(:,nvel(1)) = F(:,nvel(1)) - p(:)
-       F(:,neng)    = F(:,neng)    - p(:)*v(:,1)
+    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress )) THEN  !IF doBC>0, these terms are done inside LODI subroutines,  ******problem location?
+          F(:,nvel(1)) = F(:,nvel(1)) - p(:)
+          F(:,neng)    = F(:,neng)    - p(:)*v(:,1)  !does this violate the euler equations?
     END IF
     IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
        CALL c_diff_fast(props(:,1)/props(:,2), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
@@ -6024,11 +6046,13 @@ CONTAINS
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
        props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
        props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
-       DO l=1,Nspecm
-          props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
-          props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
-          props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
-       END DO
+       IF (Nspec>1) THEN
+          DO l=1,Nspecm
+             props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
+             props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
+             props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
+          END DO
+       END IF
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
@@ -6049,13 +6073,15 @@ CONTAINS
           END DO
           F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*props(:,1)*ReU(:)*p(:)*v(:,j) * d2u(j,:,j) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
                                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          DO l=1,Nspecm
-             F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
-          END DO
-          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*ReU(:)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
-          DO l=1,Nspecm
-             F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
-          END DO
+          IF (Nspec>1) THEN
+             DO l=1,Nspecm
+                F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+             END DO
+             F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*ReU(:)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+             DO l=1,Nspecm
+                F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+             END DO
+          END IF
        END DO
     END IF
     IF (GRAV) THEN    
@@ -6077,13 +6103,20 @@ CONTAINS
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1+(1/porosity-1)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
+          ELSE
+             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
+          END IF
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
-          DO l=1,Nspecm
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
-          END DO
+
+          IF (Nspec>1) THEN
+             DO l=1,Nspecm
+                int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
+             END DO
+          END IF
           IF (Nspec>1) THEN
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspecm)),DIM=2))
           ELSE
@@ -6121,9 +6154,21 @@ CONTAINS
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(dim+l,:,1)*d2u(2,:,1) 
        END DO
     END IF
+
+    !Add Brinkman Penalization
+    IF (obstacle == .TRUE.) THEN
+       DO i = 1,dim
+          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta  !we need velocity
+       END DO 
+       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
+    END IF
+
+
+
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,doBC,addingon)
+    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
@@ -6323,7 +6368,11 @@ CONTAINS
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1+(1/porosity-1)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
+          ELSE
+             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
+          END IF
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
@@ -6395,9 +6444,20 @@ CONTAINS
           IF (Nspec>1) int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - v_prev(:,vshift+dim+1)*cp_in(l)*du(dim+l+ne,:,1)*d2u(2,:,1)
        END DO
     END IF
+
+    !Add Brinkman Penalization Terms
+    IF (obstacle == .TRUE.) THEN
+       DO i = 1,dim
+!internal rhs, not user_rhs
+          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta*v_prev(:,vshift+i)
+       END DO
+       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/eta*v_prev(:,vshift+dim+1)!check if temperature in subroutine is formed same as TT in brinkman
+    END IF
+
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
+    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
@@ -6502,7 +6562,11 @@ CONTAINS
     DO j = 1, dim
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1+(1/porosity-1)*penal)*F(:,i,j)*du_diag(:,j)
+          ELSE
+             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+          END IF
        END DO
     END DO
 
@@ -6527,10 +6591,17 @@ CONTAINS
           IF (Nspec>1) int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,nden)/(props_prev(:,1)-props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
        END DO
     END IF
+
+    IF (obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
+       DO i = 1,dim
+          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,nden)
+       END DO
+       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/eta/u_prev(1:ng,nden)
+    END IF
+        
   END SUBROUTINE internal_Drhs_diag
 
   FUNCTION user_rhs (u_integrated,scalar)
-!!$    USE Brinkman
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -6541,10 +6612,6 @@ CONTAINS
     ELSE
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
-    
-
-
-    IF (obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated,gamm(1))  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -6567,9 +6634,6 @@ CONTAINS
     ELSE
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
-
-    IF (obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev,gamm(1),meth)  !add penalization terms
-
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs      (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs  (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -6600,7 +6664,6 @@ CONTAINS
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
-    IF (obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag,gamm(1), meth)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs_diag      (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs_diag  (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -6828,6 +6891,8 @@ CONTAINS
 
 
     call input_real ('eta',eta,'stop',' penalization parameter')
+    call input_real ('porosity',porosity,'stop',' porosity for brinkman')
+    
 
     obstacle = .FALSE. ! default value
     call input_logical ('obstacle',obstacle,'default',' for brinlman penalization method')
@@ -6849,12 +6914,12 @@ CONTAINS
     Nspecm = Nspec - 1
 
     IF (NOT(evolBC)) LODIit=0 
-    IF (evolBC) BCver=-1    
-    IF (evolBC .AND. LODIit==2) BCver=100
-    IF (evolBC) cnvtBC=.FALSE.
-    IF (cnvtBC) BCver=-1
-    IF (buffBC) BCver=-1
-    IF (LODIit == 4) globFlux=0
+!!$    IF (evolBC) BCver=-1    
+!!$    IF (evolBC .AND. LODIit==2) BCver=100
+!!$    IF (evolBC) cnvtBC=.FALSE.
+!!$    IF (cnvtBC) BCver=-1
+!!$    IF (buffBC) BCver=-1
+!!$    IF (LODIit == 4) globFlux=0
 
     IF (adaptAt) At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
 
@@ -6869,7 +6934,9 @@ CONTAINS
     cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
     mu_in(:) = 1.0_pr/Re
-    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
+!    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
+    kk_in(:) = 1.0_pr/Re/Pra/(gammR-1.0_pr)
+
     bD_in(:) = 1.0_pr/Re/Sc
 
     gammBC(:)=gamm(1)
@@ -6974,6 +7041,7 @@ CONTAINS
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE penalization
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -6984,14 +7052,14 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
 
-    IF (adaptbuffRe) THEN
-
-       IF (dobuffRe) THEN
-          u(:,nbRe) = user_chi (nwlt, t_local) 
-       ELSE
-          u(:,nbRe) = 1.0_pr
-       END IF 
-    END IF
+!!$    IF (adaptbuffRe) THEN
+!!$
+!!$       IF (dobuffRe) THEN
+!!$          u(:,nbRe) = user_chi (nwlt, t_local) 
+!!$       ELSE
+!!$          u(:,nbRe) = 1.0_pr
+!!$       END IF 
+!!$    END IF
 
     d2u(1,:,2) = cp_in(Nspec) 
     d2u(1,:,1) = 1.0_pr/MW_in(Nspec) 
@@ -7099,13 +7167,13 @@ CONTAINS
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
-       IF (obstacle) u(:,nmsk) = user_chi(nwlt,0.0_pr)
+       IF (obstacle) u(:,nmsk) = penal
 
        IF (saveUcvt) THEN
           CALL user_bufferfunc(bigU, nwlt, buffcvd, polyconv)
           u(:,ncvtU) = 0.0_pr
           DO j = 1,dim
-             IF (j == 1 ) THEN
+             IF (j == ICver ) THEN
                 u(:,ncvtU) = u(:,ncvtU) + (bigU(:,2*j-1) + bigU(:,2*j))*buffU0
              ELSE
                 u(:,ncvtU) = u(:,ncvtU) + (-bigU(:,2*j-1) + bigU(:,2*j))*buffU0
@@ -7425,7 +7493,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
-    user_sound_speed(:) = 0.0_pr
+
+    user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
+    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
+
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process

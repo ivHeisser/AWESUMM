@@ -242,7 +242,7 @@ evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
 cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
    ##IF TRUE: Convection BC Zone##
    polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-   buffU0  = 2.0   # buffU0: scale for convect BC above c0
+   buffU0  = 1.15   # buffU0: scale for convect BC above c0
    buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
    buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
 buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
