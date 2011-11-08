@@ -6021,7 +6021,7 @@ CONTAINS
        DO i = 1, dim
           F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) + u_integrated(:,nvel(i))*v(:,j) ! rho*u_i*u_j
        END DO
-       F(:,nvel(j)+jshift) = F(:,nvel(j)+j) + p(:) ! rho*u_i^2+p
+       F(:,nvel(j)+jshift) = F(:,nvel(j)+jshift) + p(:) ! rho*u_i^2+p
        F(:,neng+jshift) = F(:,neng+jshift) + ( u_integrated(:,neng) + p(:) )*v(:,j) ! (rho*e+p)*u_j
        DO l=1,Nspecm
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
