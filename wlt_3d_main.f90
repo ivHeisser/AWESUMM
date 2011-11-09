@@ -236,6 +236,13 @@ PROGRAM wavelet_transform
         CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
   END IF
   CALL pre_init_DB
+
+
+  !********* Open _user_stats and _log files ************
+  CALL open_single_file( 'user_stats', 'old' )
+  CALL open_single_file( 'log',        'old' )
+  !********* Write header for stats _log file*******************
+  CALL write_log_header( j_mx, dim )
   
 
   !
@@ -263,8 +270,8 @@ PROGRAM wavelet_transform
      
      
      !********* Open _user_stats and _log files ************
-     CALL open_single_file( 'user_stats', 'old' )
-     CALL open_single_file( 'log', 'old' )
+     !CALL open_single_file( 'user_stats', 'old' )
+     !CALL open_single_file( 'log', 'old' )
      
      
      !
@@ -486,14 +493,10 @@ PROGRAM wavelet_transform
   CALL timer_stop(1)
   CALL timer_start(2)
 
-
+     
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
   
-     !********* Write header for stats _log file*******************
-     CALL write_log_header( j_mx, dim )
-
-     
-     CALL open_single_file( 'user_stats', 'replace' )
+     !CALL open_single_file( 'user_stats', 'replace' )
      !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
 
