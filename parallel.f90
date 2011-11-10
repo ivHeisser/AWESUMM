@@ -142,6 +142,7 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_wgh
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
+!!$#define COMMDEBUG_MPIALLTOALL
 #define ICSETFILETOREAD_DEBUG  
 
 CONTAINS
@@ -219,6 +220,7 @@ CONTAINS
     INTEGER, PARAMETER :: pos_sig  = 0, pos_adj  = 1                ! similar to db_tree !
     
     INTEGER*8          :: i_p(0:dim)                                                            
+    INTEGER*8          :: MPIALLTOALL_counter(1:3)
 
 
 #ifdef COMMDEBUG_comm_mlfc
@@ -233,6 +235,7 @@ CONTAINS
     ! WARNING: could be written more efficiently
     !---------
 
+    MPIALLTOALL_counter(:) = 0
     CALL timer_start(6)
 
     ! Each processor has to inform all the others how many nodes it wants from them
@@ -248,6 +251,7 @@ CONTAINS
          pbr,                                &
          sdispl, MPI_INTEGER,                &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     IF (do_ghosts) THEN
        CALL MPI_ALLTOALLV( procbuffer_to_recv_gho,  &
             pbr,                                &
@@ -256,6 +260,7 @@ CONTAINS
             pbr,                                &
             sdispl, MPI_INTEGER,                &
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
        pbr_gho(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1), DIM=1 )
        pbs_gho(0:par_size-1) = SUM( procbuffer_to_send_gho(1:j_mx,0:par_size-1), DIM=1 )
     END IF
@@ -329,6 +334,7 @@ CONTAINS
          pbs,                                &
          rdispl, MPI_INTEGER8,               &                                                     
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
     
     IF (do_ghosts) THEN
        sdispl(0) = 0
@@ -344,6 +350,7 @@ CONTAINS
             pbs_gho,                                &
             rdispl, MPI_INTEGER8,                   &                                            
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
     END IF
     
 #ifdef COMMDEBUG_comm_mlfc
@@ -381,6 +388,7 @@ CONTAINS
          pbr_gho,                                &
          sdispl, MPI_LOGICAL,                &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + SUM(sdispl(0:par_size-1))
 
 
 #ifdef COMMDEBUG_comm_mlfc
@@ -402,6 +410,9 @@ CONTAINS
     IF(ALLOCATED(nodebuffer_to_recv))     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_recv(:))    =', MAXVAL(nodebuffer_to_recv(:))
     IF(ALLOCATED(nodebuffer_to_send_gho)) WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_send_gho(:))=', MAXVAL(nodebuffer_to_send_gho(:))
     IF(ALLOCATED(nodebuffer_to_recv_gho)) WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_recv_gho(:))=', MAXVAL(nodebuffer_to_recv_gho(:))
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm_mlfc]          MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/LOGICAL : ', MPIALLTOALL_counter(1:3)
 #endif
     
   END SUBROUTINE parallel_comm_mlfc
@@ -428,6 +439,7 @@ CONTAINS
          anvar,                                      & ! number of active variables
          starti, startkk                               ! proc record begins
     REAL(pr) :: val_tmp(1:var_size)                    ! temporal value storage
+    INTEGER*8          :: MPIALLTOALL_counter(1:1)
 #ifdef COMMDEBUG_comm_rkl
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_rkl()'
@@ -435,6 +447,7 @@ CONTAINS
     OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
+    MPIALLTOALL_counter(:) = 0
     
     
     CALL timer_start(6)
@@ -531,6 +544,7 @@ CONTAINS
          sdispl,                       &
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
     
 #ifdef COMMDEBUG_comm_rkl
@@ -542,6 +556,9 @@ CONTAINS
 
     CALL timer_stop(6)
 
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 1I12)') '[parallel_comm_rkl]           MPI_ALLTOALL counter for 64b-REAL                        : ', MPIALLTOALL_counter(1:1)
+#endif
 
   END SUBROUTINE parallel_comm_rkl
   
@@ -787,10 +804,12 @@ CONTAINS
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                   
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
+    INTEGER*8          :: MPIALLTOALL_counter(1:1)
 #ifdef COMMDEBUG_comm_adj
     INTEGER, PARAMETER :: DU = 555
     PRINT *,'parallel_comm_adj()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -826,6 +845,7 @@ CONTAINS
     
     CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &                        
          nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                 
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_adj
     WRITE (DU,*) 'received values:',nodebuffer_recv
@@ -843,6 +863,9 @@ CONTAINS
        WRITE (*,'(A, I10, A, I12, A, I)')  'parallel_comm_adj  par_rank=', par_rank, ' num_recv=', num_recv, '   MAXVAL(nodebuffer(:))       =', MAXVAL(nodebuffer(:))
        WRITE (*,'(A, I10, A, I12, A, I)')  'parallel_comm_adj  par_rank=', par_rank, ' num_recv=', num_recv, '   MAXVAL(nodebuffer_recv(:))  =', MAXVAL(nodebuffer_recv(:))
     END IF !==============================================================================
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 1I12)') '[parallel_comm_adj]           MPI_ALLTOALL counter for 64b-INTEGER                     : ', MPIALLTOALL_counter(1:1)
 #endif
     
 
@@ -864,10 +887,12 @@ CONTAINS
     REAL(pr), POINTER :: valuebuffer_recv(:)
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
+    INTEGER*8          :: MPIALLTOALL_counter(1:2)
 #ifdef COMMDEBUG_comm_wgh
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_wgh()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -922,6 +947,8 @@ CONTAINS
          nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )        
     CALL MPI_ALLTOALLV( valuebuffer, procbuffer, sdispl, MPI_DOUBLE_PRECISION, &
          valuebuffer_recv, buff, rdispl, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(1)
     
 #ifdef COMMDEBUG_comm_wgh
     WRITE (DU,*) 'received values:',nodebuffer_recv, valuebuffer_recv
@@ -937,6 +964,9 @@ CONTAINS
     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:))  =', MAXVAL(nodebuffer_recv(:))
     WRITE (*,'(A, I4, A, F)')    'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(valuebuffer(:))      =', MAXVAL(valuebuffer(:))
     WRITE (*,'(A, I4, A, F)')    'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(valuebuffer_recv(:)) =', MAXVAL(valuebuffer_recv(:))
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 2I12)') '[parallel_comm_wgh]           MPI_ALLTOALL counter for 64b-INTEGER/64b-REAL            : ', MPIALLTOALL_counter(1:2)
 #endif
 
   END SUBROUTINE parallel_comm_wgh
@@ -963,10 +993,12 @@ CONTAINS
     INTEGER*8, ALLOCATABLE :: index_to_send(:)                               
     
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
+    INTEGER*8          :: MPIALLTOALL_counter(1:3)
 #ifdef COMMDEBUG_comm_bnd
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_bnd()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -1007,6 +1039,7 @@ CONTAINS
          2*buff1,                      & ! number of such nodes ...
          2*rdispl, MPI_INTEGER,        & ! displacements ...
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + 2*SUM(sdispl(0:par_size-1))
     
     
     ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
@@ -1032,6 +1065,7 @@ CONTAINS
          buff,                         & !
          sdispl, MPI_INTEGER,          & !
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'So, now I want nodes:', recv_buff(1:hs),'total=',SUM(recv_buff(1:hs))
@@ -1084,6 +1118,7 @@ CONTAINS
 
     CALL MPI_ALLTOALLV( index_to_send, buff3, rdispl, MPI_INTEGER8, &                      
          add_index, buff2, sdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                  
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
 
 
 
@@ -1106,6 +1141,7 @@ CONTAINS
          sdispl*n_var,                    &
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + n_var*SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'my received values:', add_u
@@ -1117,6 +1153,10 @@ CONTAINS
     
 
     CALL timer_stop(6)
+
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm_bnd]           MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/64b-REAL: ', MPIALLTOALL_counter(1:3)
+#endif
 
 
   END SUBROUTINE parallel_comm_bnd
@@ -1155,11 +1195,13 @@ CONTAINS
     INTEGER,   ALLOCATABLE :: ivalue_to_send(:)                    ! integer values to send                 
     INTEGER*8              :: i_p(0:dim)                                                                    
 
+    INTEGER*8              :: MPIALLTOALL_counter(1:3)
     
 #ifdef COMMDEBUG_comm
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -1230,6 +1272,7 @@ CONTAINS
          pbs,                                & ! number of such nodes ...
          rdispl, MPI_INTEGER8,               & ! displacements ...                                              
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
 
 
     
@@ -1288,6 +1331,7 @@ CONTAINS
             sdispl*size_var,                    &
             MPI_DOUBLE_PRECISION,               &
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + size_var*SUM(sdispl(0:par_size-1))
        
        
 #ifdef COMMDEBUG_comm
@@ -1338,6 +1382,7 @@ CONTAINS
             sdispl*size_var,                     &
             MPI_INTEGER,                         & 
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + size_var*SUM(sdispl(0:par_size-1))
        
        
 #ifdef COMMDEBUG_comm
@@ -1385,6 +1430,10 @@ CONTAINS
     
 
     CALL timer_stop(6)
+
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm]               MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/64b-REAL: ', MPIALLTOALL_counter(1:3)
+#endif
 
 
 
@@ -1584,6 +1633,8 @@ CONTAINS
   INTEGER,               ALLOCATABLE, DIMENSION(:) :: Index__sorted_num_per_proc
   
   INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, counter, k, kk                                            
+
+  REAL(pr) :: wnum_stats(1:4)             ! (min,max,mean,stdev)[NWLT]
   !=================================================================================
 
 
@@ -1808,15 +1859,17 @@ CONTAINS
 
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
+       counter = 0
        IF (do_verb.GT.0) WRITE (*,'("#")')
        IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
-       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
+       IF ( do_verb.GE.1 .AND. par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
              !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
-             IF (par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i       
+             IF (do_verb.GE.1 .AND. par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i     
+             counter = counter + 1  
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -1826,15 +1879,35 @@ CONTAINS
           zmax = MAX(zmax,num_per_proc(i))
           wmax = MAX(wmax,wum_per_proc(i))
        END DO
-       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
+       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) ) THEN
+          SELECT CASE(do_verb)
+                 CASE(0)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='(  '' Number of processors which have been assigned zero trees: '' i6 )' ) counter
+                 CASE(1 :)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
+                 CASE DEFAULT
+                    IF (par_rank.EQ.0) THEN
+                       PRINT *, 'Error ::   Unknown verb_level  in  parallel_domain_decompose()'
+                       PRINT *,' Exiting ...'
+                    END IF
+                    CALL parallel_finalize
+                    STOP
+         END SELECT
+         !(min, max, mean, stdev)[NWLT]
+         wnum_stats(:) = 0
+         wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1), mask = wum_per_proc .GT. 0 )         
+         wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+         wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+         wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+         WRITE (UNIT=*, ADVANCE='YES', FMT='( '' Before Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x)   '' min here is the Non-zero min -- MINVAL(NWLT)='' i12,1x )') INT(wnum_stats(1:4)), MINVAL( wum_per_proc(0:par_size-1) )
+       END IF
     END IF
     
 
 
 
 
-
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  [.....Testing.....]  
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  
 !!$#define ZeroTreeProc_DEBUG
   
     CALL parallel_global_sum (LOGICALOR=OK_marker)
@@ -2051,10 +2124,26 @@ CONTAINS
                 PRINT *, 'par_rank=', par_rank, '   wum_per_proc(:) = ', wum_per_proc(:)                             
              END IF
 #endif  
+
+
+             !(min, max, mean, stdev)[NWLT]
+             IF ( par_rank.EQ.0 ) THEN 
+                wnum_stats(:) = 0
+                wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+                wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+                WRITE (UNIT=*, ADVANCE='YES', FMT='( '' After  Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x))') INT(wnum_stats(1:4))
+             END IF
+             
              
        END IF
     END IF
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+
+
+
+
 
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )

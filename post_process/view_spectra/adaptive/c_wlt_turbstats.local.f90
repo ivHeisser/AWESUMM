@@ -23,6 +23,7 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr), SAVE                   :: eps_post, eps_sim
 
+  CHARACTER (LEN=4)            :: station_string
   CHARACTER (LEN=10)           :: epsname  
   CHARACTER (LEN=256)          :: outputfile
   CHARACTER (LEN=FILE_NUM_LEN) :: file_num_str
@@ -36,6 +37,7 @@ PROGRAM wavelet_interpolation
   REAL(pr) :: viscosity
   LOGICAL  :: print__trb_stats
   LOGICAL  :: DO_APPEND
+  LOGICAL  :: station_subdir
   INTEGER  :: verb_read
   
   ! inverse wavelet transform things
@@ -70,6 +72,9 @@ PROGRAM wavelet_interpolation
 
      CALL input_string  ('file_name',         file_gen,          'stop',  '  base file name')
      IF (file_gen(LEN_TRIM(file_gen):LEN_TRIM(file_gen)) .NE. '.') file_gen = TRIM(ADJUSTL(file_gen))//'.'
+
+     station_subdir = .FALSE.
+     CALL input_logical ('station_subdir',    station_subdir,    'default','station_subdir')
 
      CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
      CALL input_integer ('end_station_num',   end_station_num,   'stop',  '  end_station_num')
@@ -124,12 +129,20 @@ PROGRAM wavelet_interpolation
      WRITE(file_num_str,FILE_NUM_FMT) station_num
 
 
-
+     IF ( station_subdir ) THEN    
+        WRITE(station_string,'(I4.4)') station_num
 #ifdef MULTIPROC
-     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+        IC_filename = TRIM( TRIM(res_path)//TRIM(station_string)//'/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
 #else
-     IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+        IC_filename = TRIM( TRIM(res_path)//TRIM(station_string)//'/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
 #endif     
+     ELSE
+#ifdef MULTIPROC
+        IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.p0'//'.res' )
+#else
+        IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+#endif     
+    END IF
 
 
 
@@ -231,11 +244,12 @@ PROGRAM wavelet_interpolation
      i_h_inp = 123456
      i_l_inp = 111111
 
-!#ifdef AdaptiveSpectrum_DEBUG
+#ifndef AdaptiveSpectrum_DEBUG
+     IF (par_rank.EQ.0) &
+#endif     
      WRITE(*,'( A,I6, 5(A,I4), A,3I3, 2(A,3I6), 2(A,2I3) )') &
                          ' par_rank=', par_rank, ' dim=', dim, ' j_mn=', j_mn, ' j_mx=', j_mx, ' j_lev=', j_lev, ' j_tree_root=', j_tree_root, &
                          ' prd(:)=', prd(:), ' mxyz(:)=', mxyz(:), ' nxyz(:)=', nxyz(:), ' n_prdct(:)=', n_prdct(:), ' n_updt(:)=', n_updt(:)
-!#endif     
 
   
      ! In parallel prior to  reading the full solution, pre_init_DB  must be called  in order to have a decomposition 
@@ -404,13 +418,13 @@ PROGRAM wavelet_interpolation
      ! this filter eps_post is added to the file name.
      !
      IF( eps_post == 0.0 ) THEN
-        outputfile = 'results/'//TRIM(file_gen)
+        outputfile = TRIM(res_path)//TRIM(file_gen)
      ELSE
         WRITE (epsname, '(f10.6)') eps_post
         ! WRITE leaves initial blanks if the non-decimal part is not big
         !enough. So we first use INDEX to find where the real number begins
         llc = INDEX(epsname,' ',BACK=.TRUE.)+1; 
-        outputfile = 'results/'//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st.'
+        outputfile = TRIM(res_path)//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st.'
      END IF
      
      ! print spectra and dissipation into a file

@@ -1,41 +1,77 @@
-function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
+function showsolgrid(solgrid,el_spm,el_myplot_comps,el_filebase,el_station_num)
 %plot solution and/or grid
 %written by Scot Reckinger
 %___________________________________________________________________________________________
 %INPUTS
-% solgrid        - 1 for solution only, 2 for grid only, 3 for both side by side, 4 for both vertically stacked
-% el_spm         - 's' for serial... 'p' for parallel
-% el_myplot_comp - variable name of component to be plotted
-% el_filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
-% el_station_num - station number (# of the .res file)
+% solgrid         - 1 for solution only, 2 for grid only, 3 for both side by side, 4 for both vertically stacked
+% el_spm          - 's' for serial... 'p' for parallel
+% el_myplot_comps - variable names of components to be plotted, list all in this form {'var1', 'var2', 'var3'}
+% el_filebase     - file_gen from .inp file... without the '.' at the end... I add it automatically
+% el_station_num  - station number (# of the .res file)
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
-    el_jcs = 0:20;
-    el_j_mx = 20;,
-    el_watchit = 0;
-    el_saveit = 0;
-%
-%___________________________________________________________________________________________
-% PARAMETERS FOR BOTH SOLUTION AND GRID
+    el_jcs = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
+    el_j_mx = 20;    % j_mx_grid - maximum level for plotting grid (basically a bound on the highest color level)
+    el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
+    el_saveit = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
+    savestr = 'stuff';  %savestr: label to add to the filenames for saving
+
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
-                                               %with pauses in between, and plot3d for grid
+    slicenum = 1;   %for 3d cases, slice number to plot... set 0 to sweep through all planes 
+                    %                            with pauses in between, and plot3d for grid
     dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
 
     colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc   = 'EastOutside';  %location of legend, set to 0 to not display legend
+    docont=1; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
+    
+    posfrac = [0.8 0.5];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
+    axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
+    
+    bounds= [-1 1 0 1 -10 10];
+    j_maxes=[0 0]; %j_mx for scalar and vector, e.g. [5 3], zeros are reset to 20 
+
+    scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
+    vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector
+    
+    xjmp = 8;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
+    yjmp = 8;  %step in y for plotting arrows in vector plot, set to 0 to use ypts    
+    xpts = 0;  %number of arrows in x-direction for vector plot, set to 0 to plot every point
+    ypts = 0;  %number of arrows in y-direction for vector plot, set to 0 to plot every point
+    
+    function [u_var_out] = user_scalarmod(u_vars_in)
+        u_var_out = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2;
+    end
+    function [u_out,v_out] = user_vectormod(u_vars_in)
+        u_out = u_vars_in(:,:,2)./u_vars_in(:,:,1);
+        v_out = u_vars_in(:,:,3)./u_vars_in(:,:,1);
+    end
 %___________________________________________________________________________________________
+
     close all
-    figure
+    scrsz = get(0,'ScreenSize');
+    if length(axesshift)~=4
+        axesshift=[0 0 0 0];
+    end
+    if length(posfrac)==2
+        for ii=1:2
+            posfrac(ii)=max(min(posfrac(ii),1),0);
+        end
+    else
+        posfrac=[0.5 0.5];
+    end
+    figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     if solgrid==3
         subplot(1,2,2)
     elseif solgrid==4
         subplot(2,1,2)
     end
     if solgrid>1
-        showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
+        showgrid_gen(el_jcs,el_j_mx,el_watchit,el_spm,el_filebase,el_station_num)
+        outerpos = get(gca,'Position');
+        set(gca,'Position',outerpos+axesshift)
     end
     if solgrid==3
         subplot(1,2,1)
@@ -43,32 +79,26 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         subplot(2,1,1)
     end
     if solgrid~=2
-        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num)
+        showsol_gen(el_spm,el_myplot_comps,el_filebase,el_station_num)
+        outerpos = get(gca,'Position');
+        set(gca,'Position',outerpos+axesshift)
     end
-
-    function showsol_gen(saveit,spm,myplot_comp,filebase,station_num)
-        %plot solution in variable colors
+    if el_saveit==1
+        curstr=strcat('plots/',filebase,'_',savestr,'_',num2str(station_num),'.fig');
+        saveas(gcf,curstr)
+    end
+  
+    function showsol_gen(spm,myplot_comps,filebase,station_num)
+        %plot scalar
         %written by Scot Reckinger
         %___________________________________________________________________________________________
         %INPUTS
-        % saveit      - set 1 to save .fig... set 0 to not save figure
-        % spm         - 's' for serial... 'p' for parallel
-        % myplot_comp - variable name of component to be plotted
-        % filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
-        % station_num - station number (# of the .res file)
+        % spm          - 's' for serial... 'p' for parallel
+        % myplot_comps - variable names of components to be plotted
+        % filebase     - file_gen from .inp file... without the '.' at the end... I add it automatically
+        % station_num  - station number (# of the .res file)
         %___________________________________________________________________________________________
-        % PARAMETERS
-        %casefoldersup = 1; %number of folders to climb up to get to the root of the case
-        %ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
-        %
-        %slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes with pauses in between
-        %dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0
-        %
-        docont=2; %set 1 to use mycontourf, set 0 to use surf
-        %
-        %colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
-        %___________________________________________________________________________________________
-        
+
         file=strcat(filebase,'.');
         
         local_dir = pwd;
@@ -86,18 +116,59 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         path(path,POSTPROCESS_DIR)
         
         eps=0.0;
-        j_range=[0 20];
-        bounds=[0];
         az=0;
         el=90;
+        j_maxes(j_maxes<=0)=20;
         
         for i=1:casefoldersup
             cd('..')
         end
-        [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
-        cd(local_dir)
         
-        fprintf('time = %12.8f\n', time);     % 6/7/07 addition
+        j_range = [0 j_maxes(1)];
+        if scalarnum==0 
+            for i=1:length(myplot_comps)
+                [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,char(myplot_comps(i)),j_range,station_num,spm);
+                if i==1
+                    u_var_all = zeros([size(u_var) length(myplot_comps)]);
+                end
+                if dim==2
+                    u_var_all(:,:,i) = u_var;
+                else
+                    u_var_all(:,:,:,i) = u_var;
+                end
+            end
+            u_var = user_scalarmod(u_var_all);
+        elseif scalarnum>0
+            [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,char(myplot_comps(scalarnum)),j_range,station_num,spm);
+        end   
+        
+        j_range = [0 j_maxes(2)];
+        if min(vectornum)==0 && j_maxes(1)==j_maxes(2) && scalarnum==0
+            u_var_vec=u_var_all;
+            [u_vec,v_vec] = user_vectormod(u_var_vec);
+            x_v=x; y_v=y; z_v=z; nx_v=nx; ny_v=ny; nz_v=nz;
+        elseif min(vectornum)==0
+            for i=1:length(myplot_comps)
+                [u_vec,x_v,y_v,z_v,nx_v,ny_v,nz_v,dim,time] = inter3d(file,eps,bounds,char(myplot_comps(i)),j_range,station_num,spm);
+                if i==1
+                    u_var_vec = zeros([size(u_var_v) length(myplot_comps)]);
+                end
+                if dim==2
+                    u_var_vec(:,:,i) = u_var_v;
+                else
+                    u_var_vec(:,:,:,i) = u_var_v;
+                end
+            end
+            [u_vec,v_vec] = user_vectormod(u_var_vec);
+        elseif min(vectornum)>0
+            [u_vec,x_v,y_v,z_v,nx_v,ny_v,nz_v,dim,time] = inter3d(file,eps,bounds,char(myplot_comps(vectornum(1))),j_range,station_num,spm);
+            [v_vec,x_v,y_v,z_v,nx_v,ny_v,nz_v,dim,time] = inter3d(file,eps,bounds,char(myplot_comps(vectornum(2))),j_range,station_num,spm);
+        end
+        if scalarnum<0
+            x=x_v; y=y_v; z=z_v; nx=nx_v; ny=ny_v; nz=nz_v;
+            u_var=u_vec*0.0;
+        end
+        cd(local_dir)
         
         if( dim==3 )
             cmin=min(min(min(u_var)));
@@ -152,11 +223,69 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 end
             end
             if docont==1
-                mycontourf(x_plot,y_plot,u_var_plot);
+                contourf(x_plot,y_plot,u_var_plot,256,'LineColor','none');
+            elseif docont==2
+                mycontourf(x_plot,y_plot,u_var_plot,20);
             else
                 surface(x_plot,y_plot,u_var_plot);
                 shading interp;
             end
+            if min(vectornum)>=0
+                hold on
+                
+                if dim==2
+                    u_vec_plot(:,:)=u_vec(:,:);
+                    v_vec_plot(:,:)=v_vec(:,:);
+                    x_v_plot=x_v;
+                    y_v_plot=y_v;
+                else
+                    if dimtoslice==1
+                        u_vec_plot(:,:)=u_vec(zslice,:,:);
+                        v_vec_plot(:,:)=v_vec(zslice,:,:);                        
+                        x_v_plot=y_v;
+                        y_v_plot=z_v;
+                    elseif dimtoslice==2
+                        u_vec_plot(:,:)=u_vec(:,zslice,:);
+                        v_vec_plot(:,:)=v_vec(:,zslice,:);
+                        x_v_plot=x_v;
+                        y_v_plot=z_v;
+                    else
+                        u_vec_plot(:,:)=u_vec(:,:,zslice);
+                        v_vec_plot(:,:)=v_vec(:,:,zslice);
+                        x_v_plot=x_v;
+                        y_v_plot=y_v;
+                    end
+                end
+                
+                if xjmp==0
+                    if xpts==0
+                        xstp=1;
+                    else
+                        xstp=max(floor((length(x_v_plot)-1)/xpts),1);
+                    end
+                else
+                    xstp=xjmp;
+                end
+                if yjmp==0
+                    if ypts==0
+                        ystp=1;
+                    else
+                        ystp=max(floor((length(y_v_plot)-1)/ypts),1);
+                    end
+                else
+                    ystp=yjmp;
+                end
+                if docont>0
+                    quiver(x_v_plot(1:xstp:end),y_v_plot(1:ystp:end),u_vec_plot(1:ystp:end,1:xstp:end,zslice),v_vec_plot(1:ystp:end,1:xstp:end,zslice),'k','LineWidth',2);
+                else
+                    [myXX, myYY] =meshgrid(x_v_plot(1:xstp:end),y_v_plot(1:ystp:end));
+                    myZZ=ones(size(myXX))*cmax+1;
+                    quiver3(myXX,myYY,myZZ,u_vec_plot(1:ystp:end,1:xstp:end,zslice),v_vec_plot(1:ystp:end,1:xstp:end,zslice), ... 
+                                 zeros(size(u_vec_plot(1:ystp:end,1:xstp:end,zslice))),'k','LineWidth',2)
+                end
+                hold off
+            end
+            
             view(az,el);
             if cmin==cmax
                 cmin=cmax-1;
@@ -182,24 +311,21 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             set(gca,'Position',mypos);
             if( sweeps ~= 1 )
                 display(['Sweeping through domain - on ',dirstr,'-plane ', num2str(myzslice), ' of ', num2str(nd) ' - Hit ENTER to continue'])
-                pause;
-            end
-        end
-        curstr=strcat('plots/',filebase,'_',myplot_comp,'_',num2str(station_num),'.fig');
-        if saveit==1
-            saveas(gcf,curstr)
+                pause
+            end           
         end
     end
 
-    function showgrid_gen(jcs,j_mx_grid,watchit,saveit,spm,filebase,iter)
+
+    function showgrid_gen(jcs,j_mx_grid,watchit,spm,filebase,iter)
         %plot grid in variable colors
         %written by Scot Reckinger
         %___________________________________________________________________________________________
         %INPUTS
         % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
         % j_mx_grid - maximum level for plotting grid (basically a bound on the highest color level)
-        % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
-        % saveit    - set 1 to save .fig... set 0 to not save figure
+        % watchit   - set 1 to pause at all color levels so that the levels
+        % can be "watched"... set 0 to do all color levels (no pausing)
         % spm       - 's' for serial... 'p' for parallel
         % filebase  - file_gen from .inp file... without the '.' at the end... I add it automatically
         % iter      - station_num (# of the .res file)
@@ -238,7 +364,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         path(path,POSTPROCESS_DIR)
         
         eps=0.0;
-        bounds=0;
+        %bounds=0;
         az=0;
         el=90;
         x0=[0 0 0 2];
@@ -447,10 +573,6 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         end
         set(gca,'FontSize',16)
         hold off
-        set(gca,'Position',mypos);
-        curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
-        if saveit
-            saveas(gcf,curstr)
-        end        
+        set(gca,'Position',mypos);     
     end
 end 

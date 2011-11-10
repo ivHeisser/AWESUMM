@@ -58,12 +58,14 @@ MODULE db_tree
 #endif
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
-  INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
-                                  pos_adj  = 1,  & !   /* 0 0010 */
-                                  pos_gho  = 2,  & !   /* 0 0100 */
-                                  pos_old  = 3,  & !   /* 0 1000 */
-                                  pos_msk  = 4,  & !   /* 1 0000 */
-                                  pos_amr  = 7     !   128
+  INTEGER, PARAMETER, PUBLIC ::   pos_sig    = 0,  & !   /* 00 0000 0001 */    1
+                                  pos_adj    = 1,  & !   /* 00 0000 0010 */    2
+                                  pos_gho    = 2,  & !   /* 00 0000 0100 */    4
+                                  pos_old    = 3,  & !   /* 00 0000 1000 */    8
+                                  pos_msk    = 4,  & !   /* 00 0001 0000 */   16
+                                  pos_amr    = 7,  & !   /* 00 1000 0000 */  128
+                                  pos_in     = 8,  & !   /* 01 0000 0000 */  256
+                                  pos_in_old = 9     !   /* 10 0000 0000 */  512
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -2685,14 +2687,14 @@ CONTAINS
 !                        END IF
 !                     END IF
 
-                      IF(BTEST(id,pos_gho)) THEN
+                     !IF(BTEST(id,pos_gho)) THEN
                                                     iGho   = iGho    + 1
                          IF (proc.EQ.par_rank) THEN
                                                     iGho_I = iGho_I  + 1
                          ELSE
                                                     iGho_B = iGho_B  + 1
                          END IF
-                      END IF
+                     !END IF
 
                       i_total = i_total + 1
 

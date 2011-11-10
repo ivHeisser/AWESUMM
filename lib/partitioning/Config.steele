@@ -25,8 +25,10 @@ AR			= ar r
 CC			= mpicc -c
 CPPC			= mpiCC
 INCLUDE_PATH		= 
-DBG_FLAGS		= -g
-OPT_FLAGS		= -O
+DBG_FLAGS		= 
+OPT_FLAGS		= -O3
+# DBG_FLAGS		= -g
+# OPT_FLAGS		= -O
 CFLAGS = $(DBG_FLAGS)
 
 F90                     = mpif90

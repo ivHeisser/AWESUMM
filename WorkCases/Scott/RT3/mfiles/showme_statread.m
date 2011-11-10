@@ -5,11 +5,11 @@ dim=[2,2,2];
 j_mx=[4,4,4];
 np=[4,4,8];
 numfiles=1;
-is = 21;%[10];
+is = 0;%21;%[10];
 is2 = 0;%[3];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
-dostats=1;
-dolog=0;
+dostats=0;
+dolog=1;
 begoff=0;
 endoff=0;
 dorestart=2;
@@ -21,7 +21,7 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_case00';
+                filebase='rt_pw_sm_3';
             case 2
                 filebase='rt_testin_105';
             case 3
@@ -318,7 +318,7 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_case00';
+                filebase='rt_pw_sm_3';
             case 2
                 filebase='rt_testin_105';
             case 3

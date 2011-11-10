@@ -332,6 +332,8 @@ CONTAINS
     REAL(pr) :: rnd
     LOGICAL :: var_mask(n_var), PRESERVE_DECOMPOSITION
 
+    CHARACTER(LEN=256) :: WRITE_NUM_FMT
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -675,8 +677,11 @@ CONTAINS
        ii = par_size                                                     ! active length of dom_stat
        IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
        kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
-       
-       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
+
+       WRITE(WRITE_NUM_FMT,'(I)') ii
+       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+
+       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
             ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
     END IF
     IF (add_size.GT.0) THEN

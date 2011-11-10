@@ -37,7 +37,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz
+  REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz
   INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec
   INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
   INTEGER :: limitj_pts, minpts, ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
@@ -93,76 +93,53 @@ CONTAINS
 
     n_var_additional = 1
 
-    IF (adapttmp) THEN
-       n_var_additional = n_var_additional + 1
-       nton = n_var_time_levels + n_var_additional
-    END IF
+    IF (adapttmp) n_var_additional = n_var_additional + 1
+    nton = n_var_time_levels + n_var_additional
 
-    IF (adaptvelonly) THEN
-       IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
-       ALLOCATE (nvon(dim))
-       DO i=1,dim
-          n_var_additional = n_var_additional + 1
-          nvon(i) = n_var_time_levels + n_var_additional
-       END DO
-    END IF
+    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
+    ALLOCATE (nvon(dim))
+    DO i=1,dim
+       IF (adaptvelonly) n_var_additional = n_var_additional + 1
+       nvon(i) = n_var_time_levels + n_var_additional
+    END DO
 
-    IF (adaptspconly) THEN
-       IF (ALLOCATED(nson)) DEALLOCATE(nson)
-       ALLOCATE (nson(Nspecm))
-       DO l=1,Nspecm
-          n_var_additional = n_var_additional + 1
-          nson(l) = n_var_time_levels + n_var_additional
-       END DO
-    END IF
+    IF (ALLOCATED(nson)) DEALLOCATE(nson)
+    ALLOCATE (nson(Nspecm))
+    DO l=1,Nspecm
+       IF (adaptspconly) n_var_additional = n_var_additional + 1
+       nson(l) = n_var_time_levels + n_var_additional
+    END DO
 
-    IF (adaptbuffRe) THEN
-       n_var_additional = n_var_additional + 1
-       nmsk = n_var_time_levels + n_var_additional
-    END IF
+    IF (adaptbuffRe) n_var_additional = n_var_additional + 1
+    nmsk = n_var_time_levels + n_var_additional
 
-    IF (savebuoys) THEN
-       n_var_additional = n_var_additional + 2
-       ndpx = n_var_time_levels + n_var_additional - 1
-       nboy = n_var_time_levels + n_var_additional
-    END IF
+    IF (savebuoys) n_var_additional = n_var_additional + 2
+    ndpx = n_var_time_levels + n_var_additional - 1
+    nboy = n_var_time_levels + n_var_additional
 
-    IF (savepardom) THEN
-       n_var_additional = n_var_additional + 1
-       ndom = n_var_time_levels + n_var_additional
-    END IF
+    IF (savepardom) n_var_additional = n_var_additional + 1
+    ndom = n_var_time_levels + n_var_additional
 
     !4extra - need all these definitions
-    IF( adaptMagVort .or. saveMagVort ) THEN
-       n_var_additional = n_var_additional + 1
-       nmvt = n_var_time_levels + n_var_additional
-    END IF
-    IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
-       n_var_additional = n_var_additional + 1
-       ncvt(:) = n_var_time_levels + n_var_additional
-    END IF
-    IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
-       DO i=1,3
-          n_var_additional = n_var_additional + 1
-          ncvt(i) = n_var_time_levels + n_var_additional
-       END DO
-    END IF
-    IF( adaptMagVel  .OR. saveMagVel  ) THEN
-       n_var_additional = n_var_additional + 1
-       nmvl = n_var_time_levels + n_var_additional
-    END IF
-    IF( adaptNormS   .OR. saveNormS   ) THEN
-       n_var_additional = n_var_additional + 1
-       nnms = n_var_time_levels + n_var_additional
-    END IF
+    IF( adaptMagVort .or. saveMagVort ) n_var_additional = n_var_additional + 1
+    nmvt = n_var_time_levels + n_var_additional
+    IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) n_var_additional = n_var_additional + 1
+    ncvt(:) = n_var_time_levels + n_var_additional
+    DO i=1,3
+       IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) n_var_additional = n_var_additional + 1
+       ncvt(i) = n_var_time_levels + n_var_additional
+    END DO
+    IF( adaptMagVel  .OR. saveMagVel  ) n_var_additional = n_var_additional + 1
+    nmvl = n_var_time_levels + n_var_additional
+    IF( adaptNormS   .OR. saveNormS   ) n_var_additional = n_var_additional + 1
+    nnms = n_var_time_levels + n_var_additional
+
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
     ALLOCATE(ngdy(Nspecm))
-    IF( adaptGradY   .OR. saveGradY   ) THEN
-       DO l=1,Nspecm
-          n_var_additional = n_var_additional + 1
-          ngdy(l) = n_var_time_levels + n_var_additional
-       END DO
-    END IF
+    DO l=1,Nspecm
+       IF( adaptGradY   .OR. saveGradY   ) n_var_additional = n_var_additional + 1
+       ngdy(l) = n_var_time_levels + n_var_additional
+    END DO
 
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -209,9 +186,9 @@ CONTAINS
     !
     ! In integrated variables (3D)
     WRITE (u_variable_names(nden), u_variable_names_fmt) 'Density_rho  '
-    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X-Momentum  '
-    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y-Momentum  '
-    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z-Momentum  '
+    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X_Momentum  '
+    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y_Momentum  '
+    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z_Momentum  '
     WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
     DO l=1,Nspecm      
        WRITE (specnum,'(I8)') l          
@@ -221,9 +198,9 @@ CONTAINS
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
-       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X-Velocity  '
-       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y-Velocity  '
-       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z-Velocity  '
+       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X_Velocity  '
+       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y_Velocity  '
+       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z_Velocity  '
     END IF
     IF (adaptspconly) THEN
        DO l=1,Nspecm      
@@ -571,6 +548,7 @@ CONTAINS
         nold=deln*curtau+nold
         nold=ABS(nold)
         IF (nold < 1.0e-08) nold=nold*1.0e+09
+        IF (nold > 1.0e+03) nold=nold*1.0e-03
         IF (myiter.eq.1) initdiff=ABS(deln)
         iterdiff=ABS(deln)/initdiff
         IF (ABS(deln)<1.0e-16) iterdiff=0.0_pr
@@ -5940,7 +5918,7 @@ CONTAINS
        DO i = 1, dim
           F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) + u_integrated(:,nvel(i))*v(:,j) ! rho*u_i*u_j
        END DO
-       F(:,nvel(j)+jshift) = F(:,nvel(j)+j) + p(:) ! rho*u_i^2+p
+       F(:,nvel(j)+jshift) = F(:,nvel(j)+jshift) + p(:) ! rho*u_i^2+p
        F(:,neng+jshift) = F(:,neng+jshift) + ( u_integrated(:,neng) + p(:) )*v(:,j) ! (rho*e+p)*u_j
        DO l=1,Nspecm
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
@@ -6854,8 +6832,10 @@ CONTAINS
     INTEGER :: myiter
     LOGICAL :: checkit 
     REAL (pr) :: halfdomsize
+    REAL (pr), DIMENSION (dim) :: delxyz
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
     call input_real ('Rebnd',Rebnd,'stop',' Rebnd: Reynolds Number on boundaries')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
@@ -6896,6 +6876,7 @@ CONTAINS
     ALLOCATE(pureX(1:Nspec), pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), puregamma(1:Nspec), YR(1:Nspec))
 
     call input_real ('At',At,'stop',' At: Atwood Number')
+    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
     call input_real ('Amp_in',Amp_in,'stop', 'Amp_in: initial amplitude for sine wave')
@@ -7018,7 +6999,7 @@ CONTAINS
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
-    
+ 
     IF (do_Sequential_run) erase_old = .TRUE.
 
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
@@ -7063,6 +7044,15 @@ CONTAINS
     ELSE
        IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
        IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+    END IF
+
+    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
+    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
+    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'Using Re=', Re     
+       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
+       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
     END IF
 
     gr_in(:) = 0.0_pr  !g's by species, then dimension

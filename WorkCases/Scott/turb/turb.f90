@@ -2108,9 +2108,9 @@ CONTAINS
     !
     ! In integrated variables (3D)
     WRITE (u_variable_names(nden), u_variable_names_fmt) 'Density_rho  '
-    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X-Momentum  '
-    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y-Momentum  '
-    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z-Momentum  '
+    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X_Momentum  '
+    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y_Momentum  '
+    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z_Momentum  '
     WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
     DO l=1,Nspec-1      
        WRITE (specnum,'(I8)') l          
@@ -2120,9 +2120,9 @@ CONTAINS
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
-       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X-Velocity  '
-       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y-Velocity  '
-       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z-Velocity  '
+       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X_Velocity  '
+       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y_Velocity  '
+       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z_Velocity  '
     END IF
     IF (adaptspconly) THEN
        DO l=1,Nspec-1      
