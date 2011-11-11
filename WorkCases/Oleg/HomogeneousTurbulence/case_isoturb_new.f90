@@ -1550,7 +1550,7 @@ END FUNCTION user_rhs
 
     
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
+    CALL user_post_process__VT(n_var_SGSD, Cf)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
     
   END SUBROUTINE user_post_process
 

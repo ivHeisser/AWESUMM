@@ -5334,8 +5334,11 @@ CONTAINS
     IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
          DEALLOCATE (u_variable_names)
 
-    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
-    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+    IF (ALLOCATED(par_proc_tree))    DEALLOCATE( par_proc_tree )
+    IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
+    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE( IC_Nwlt_per_Tree ) 
+    IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )
     
   END SUBROUTINE read_solution_free
   

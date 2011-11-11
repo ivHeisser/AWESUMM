@@ -350,6 +350,14 @@ Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_S
                                            # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
 
 
+do_varying_Goal                    = T                                    # Changing   Psgs_diss_goal__AdpEpsSp 
+teddy_interval_numbers             = 6                                    # Number of Intervals                        i.t.o. teddy_interval
+teddy_interval_end                 = 2,    4,    6,   8,    10,  12       # End of Each Interval                       i.t.o. teddy_interval  (unique integer values only)
+Psgs_diss_goal__AdpEpsSp__varying  = 0.2,  0.25, 0.3, 0.2,  0.3, 0.25     # Percent SGS Dissipation we want to model   for each Interval
+eps_min__AdpEpsSp__varying         = 0.2,  0.2,  0.2, 0.2,  0.2, 0.2      # Allowable Minimum Value for Epsilon        for each Interval 
+eps_max__AdpEpsSp__varying         = 0.43, 0.43, 0.5, 0.43, 0.5, 0.43     # Allowable Maximum Value for Epsilon        for each Interval
+
+
 
 IC_Type = 0        #  Initial Condition Type  (0: Constant Everywhere,    1: Spot,    2: Sin,    3: Sin + Spot,    4: Triangle + Spot) 
 
