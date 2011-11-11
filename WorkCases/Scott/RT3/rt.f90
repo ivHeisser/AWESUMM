@@ -542,13 +542,11 @@ CONTAINS
            !************f(n)=0  ends  here for given ntem resulting fofn**************** 
            IF (bigi.eq.1) delfofn=fofn
         END DO
-        deln=-fofn*mydel/(fofn-delfofn)  
+        deln=fofn*mydel/(delfofn-fofn)  
         IF (myiter.ne.1) curtau = curtau*delnold/(delnold-deln)
         delnold=deln
-        nold=deln*curtau+nold
-        nold=ABS(nold)
-        IF (nold < 1.0e-08) nold=nold*1.0e+09
-        IF (nold > 1.0e+03) nold=nold*1.0e-03
+        nold=nold-deln*curtau
+        IF (ABS(nold) < 1.0e-08) nold=nold*1.0e+09
         IF (myiter.eq.1) initdiff=ABS(deln)
         iterdiff=ABS(deln)/initdiff
         IF (ABS(deln)<1.0e-16) iterdiff=0.0_pr
@@ -560,6 +558,7 @@ CONTAINS
         END IF
         myiter=myiter+1
      END DO
+     nold=ABS(nold)
      IF (par_rank.EQ.0) PRINT *,'LEAVING  MY NEWTON METHOD FOR n... ','n=',nold
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finding n^^^^^^^^^^^^^^^^^^^^^^^^^^^
     END IF
