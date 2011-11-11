@@ -757,9 +757,7 @@ CONTAINS
     
     
     IF(read_geometry) THEN
-       PRINT *, 'start grid adapt'
        CALL readwrite_i_in (1) ! write to db_tree from i_in
-       CALL readwrite_i_in (-1) ! write to db_tree from i_in
     END IF
 
 
@@ -770,35 +768,22 @@ CONTAINS
     
     IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
        ! Spatial Adaptive Epsilon
-       IF(read_geometry) THEN
-          PRINT *, 'grid adapt 0'
-          CALL readwrite_i_in (-1) ! write to db_tree from i_in
-       END IF
+
        
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
             j_lev_old, do_Adp_Eps_Spatial, nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
 
-       IF(read_geometry) THEN
-          PRINT *, 'grid adapt 1'
-          CALL readwrite_i_in (-1) ! write to db_tree from i_in
-       END IF
     
     ELSE
 
-       IF(read_geometry) THEN
-          PRINT *, 'grid adapt 2'
-          CALL readwrite_i_in (-1) ! write to db_tree from i_in
-       END IF
+
     
 
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
             j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
 
-       IF(read_geometry) THEN
-          PRINT *, 'grid adapt 3'
-          CALL readwrite_i_in (-1) ! write to db_tree from i_in
-       END IF
+
     
     END IF
     
@@ -820,11 +805,7 @@ CONTAINS
     
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-    
-    IF(read_geometry) THEN
-       PRINT *, 'grid adapt 4'
-       CALL readwrite_i_in (-1) ! write to db_tree from i_in
-    END IF
+
 
     
     
@@ -2382,7 +2363,6 @@ CONTAINS
      
 
     IF(readwrite == -1) THEN ! read from DB_tree to i_in
-       PRINT *, 'Reading from DB into i_in'
        IF(nwlt /= nwlt_old) THEN 
           IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
           ALLOCATE(i_in(2,nwlt))
@@ -2415,7 +2395,6 @@ CONTAINS
        ALLOCATE(i_in(2,nwlt))
        i_in = .FALSE.
     ELSE IF(readwrite == 1) THEN ! write from i_in to db_tree
-       PRINT *, 'Writing from i_in to db_tree'
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1

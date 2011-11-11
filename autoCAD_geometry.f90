@@ -948,6 +948,10 @@ MODULE threedobject
       RETURN
    END FUNCTION isectTest
 
+! ---2011-11-9 Modifications---
+! Fixed problem with logic for tNear and tFar mistakenly using .OR. instead of .AND.
+!    when checking line end points
+
    !-------------------------------------------------------------------------------------
    ! checks if ray intersects revolved line
    !------------Variables------------
@@ -960,8 +964,8 @@ MODULE threedobject
       INTEGER, INTENT(IN) :: j
 
       REAL(pr) :: aL(3,2),l(3,2),rL(3,1),t1,t2,rP1(3,1),rP2(3,1)
-      REAL(pr) :: dist1,dist2,lP1(3,1),lp2(3,1),tol,xNew(3,1),s1,s2
-      REAL(pr) :: aP1(3,1),aP2(3,1),tNear,tFar,lAVec(3,1)
+      REAL(pr) :: dist1,dist2,lP1(3,1),lp2(3,1),tol,xNew(3,1),s1,s2,tol3
+      REAL(pr) :: aP1(3,1),aP2(3,1),tNear,tFar,lAVec(3,1),tol4
       REAL(pr) :: a,b,c,s,x1(3,1),x2(3,1),x3(3,1),alpha1,alpha2,unitAxis(3,1)
       REAL(pr) :: crossNorm(3,1),vec1(3,1),vec2(3,1),tol2,magNorm,lTvec(3,1)
       INTEGER :: dummy
@@ -969,6 +973,8 @@ MODULE threedobject
       isectRevolvedLine = 0
       tol = 1e-12
       tol2 = 0.5
+      tol3 = 1e-6
+      tol4 = 1e-12
       ! axis of revolution
       aL(:,1) = revolvedLineAxes(j*3+1:j*3+3,1)
       aL(:,2) = revolvedLineAxes(j*3+1:j*3+3,2)
@@ -1046,15 +1052,15 @@ MODULE threedobject
       tNear = -b / 2 / a - SQRT(b**2 - 4 * a * c) / 2 / a
       ! quadratic equation farthest portion
       tFar = -b / 2 / a + SQRT(b**2 - 4 * a * c) / 2 / a
-      ! if the ray intersects in the positive direction
-      IF (tNear >= 0) THEN
+      IF (analyzing .AND. abs(x(1,1) - 0.0) < tol3 .AND. abs(x(2,1) + 4.9636365139) < tol3) THEN
+        PRINT *,'tNear,tFar = ',tNear,tFar
+      END IF
+      ! check the portion of the line being intersected
+      s = s1 + tNear * (s2 - s1)
+      ! if the ray intersects in the positive direction and intersects the rotated line
+      IF (tNear >= 0 .AND. s >= 0.0 - tol4 .AND. s <= 1.0 + tol4) THEN
          ! find where it intersects
          xNew = x + tNear * ray
-         ! check if it intersects the rotated line
-         s = s1 + tNear * (s2 - s1)
-         IF (s < 0.0 .OR. s > 1.0) THEN
-            RETURN
-         END IF
          ! check if it intersects within the revolution
          !    by first obtaining the point on the line being rotated
          x1 = lP1 + tNear * (lP2 - lP1)
@@ -1071,19 +1077,22 @@ MODULE threedobject
          crossNorm = crossProduct(vec1,vec2)
          magNorm = mag(crossNorm)
          crossNorm = crossNorm / magNorm
+         IF (analyzing .AND. abs(x(1,1) - 0.0) < tol3 .AND. abs(x(2,1) + 4.9636365139) < tol3) THEN
+            PRINT *,'tNear'
+            PRINT *,'xNew,crossNorm,unitAxis = ',xNew(1,1),crossNorm(1,1),unitAxis(1,1)
+            PRINT *,'                          ',xNew(2,1),crossNorm(2,1),unitAxis(2,1)
+            PRINT *,'                          ',xNew(3,1),crossNorm(3,1),unitAxis(3,1)
+         END IF
          IF (mag(crossNorm - unitAxis) < tol2) THEN
             isectRevolvedLine = isectRevolvedLine + 1
          END IF
       END IF
-      ! if the ray intersects in the positive direction
-      IF (tFar >= 0) THEN
+      ! check the portion of the line being intersected
+      s = s1 + tFar * (s2 - s1)
+      ! if the ray intersects in the positive direction and intersects the rotated line
+      IF (tFar >= 0 .AND. s >= 0.0 - tol4 .AND. s <= 1.0 + tol4) THEN
          ! find where it intersects
          xNew = x + tFar * ray
-         ! check if it intersects the rotated line
-         s = s1 + tFar * (s2 - s1)
-         IF (s < 0.0 .OR. s > 1.0) THEN
-            RETURN
-         END IF
          ! check if it intersects within the revolution
          !    by first obtaining the point on the line being rotated
          x1 = lP1 + tFar * (lP2 - lP1)
@@ -1100,12 +1109,19 @@ MODULE threedobject
          crossNorm = crossProduct(vec1,vec2)
          magNorm = mag(crossNorm)
          crossNorm = crossNorm / magNorm
+         IF (analyzing .AND. abs(x(1,1) - 0.0) < tol3 .AND. abs(x(2,1) + 4.9636365139) < tol3) THEN
+            PRINT *,'tFar'
+            PRINT *,'xNew,crossNorm,unitAxis = ',xNew(1,1),crossNorm(1,1),unitAxis(1,1)
+            PRINT *,'                          ',xNew(2,1),crossNorm(2,1),unitAxis(2,1)
+            PRINT *,'                          ',xNew(3,1),crossNorm(3,1),unitAxis(3,1)
+         END IF
          IF (mag(crossNorm - unitAxis) < tol2) THEN
             isectRevolvedLine = isectRevolvedLine + 1
          END IF
       END IF
 
    END FUNCTION isectRevolvedLine
+
 
    !-------------------------------------------------------------------------------------
    ! checks if ray intersects revolved circle
@@ -1658,11 +1674,11 @@ MODULE threedobject
 
       REAL(pr) :: J(2,2),invJ(2,2),SVec(2,1),dVec(2,1)
       REAL(pr) :: pQps(3,1),pQpt(3,1),tol,eps,dist,s,t
-      REAL(pr) :: QxRay(3,1),magQxRay,h,olds,oldt,tol2
+      REAL(pr) :: QxRay(3,1),magQxRay,h,olds,oldt,tol2,tolNewton
       INTEGER :: i,maxIter,outside
 
       ! Initialize variables
-      maxIter = 15
+      maxIter = 10
       tol = 1e-12
       tol2 = 1e-3
       eps = 1e-8
@@ -1673,6 +1689,7 @@ MODULE threedobject
       Newton = .FALSE.
       s = sguess
       t = tguess
+      tolNewton = 5e-2
       ! NURBS x,y,z point for the guess values
       Q = NURBS(k+1,s,t)
       ! S0 and S1 values
@@ -1718,6 +1735,8 @@ MODULE threedobject
          IF (ABS(t - V(1)) < tol2) THEN
             t = V(1)
          END IF
+!          PRINT *,'s,t = ',s,',',t
+!          PRINT *,'U(1),U(2),V(1),V(2) = ',U(1),',',U(2),',',V(1),',',V(2)
          IF (s < U(1) .OR. s > U(2) .OR. t < V(1) .OR. &
          &t > V(2)) THEN
             outside = outside + 1
@@ -1762,7 +1781,26 @@ MODULE threedobject
       magQxRay = mag(QxRay)
       QxRay = QxRay / magQxRay
       magQxRay = mag(QxRay - ray)
-      IF (dist <= eps .AND. magQxRay < 0.05 .AND. s1 <= s .AND. s <= s2 &
+      ! check s boundaries
+      IF (ABS(s - s2) < tol2) THEN
+         s = s2
+      END IF
+      IF (ABS(s - s1) < tol2) THEN
+         s = s1
+      END IF
+      ! check t boundaries
+      IF (ABS(t - t2) < tol2) THEN
+         t = t2
+      END IF
+      IF (ABS(t - t1) < tol2) THEN
+         t = t1
+      END IF
+!       PRINT *,'Q ray = ',Q(1,1),' ',ray(1,1)
+!       PRINT *,'        ',Q(2,1),' ',ray(2,1)
+!       PRINT *,'        ',Q(3,1),' ',ray(3,1)
+!       PRINT *,'s1,s,s2 = ',s1,',',s,',',s2
+!       PRINT *,'t1,t,t2 = ',t1,',',t,',',t2
+      IF (dist <= eps .AND. magQxRay < tolNewton .AND. s1 <= s .AND. s <= s2 &
       &.AND. t1 <= t .AND. t <= t2) THEN
          Newton = .TRUE.
          sguess = s
@@ -1774,6 +1812,10 @@ MODULE threedobject
          RETURN
       END IF
    END FUNCTION Newton
+
+! ---2011-11-11 Modifications---
+! Added a check to see if planar circular arcs are intersected at their end points
+
    !-------------------------------------------------------------------------------------
    ! finds whether the ray from x intersects the circle
    !------------Variables------------
@@ -1788,9 +1830,11 @@ MODULE threedobject
       INTEGER :: isectCircle
 
       REAL(pr) :: a,b,c,radius,tNear,tFar,tol,vec1(3,1),vec2(3,1),n2(3,1),magn2
+      REAL(pr) :: tol2,vec2Test1,vec2Test2
       ! Initialize variables
       tol = 0.5
       isectCircle = 0
+      tol2 = 1e-12
       ! find where the ray intersects the circle by generating the quadratic equation
       ! DOT_PRODUCT(x + t * ray - x1, x + t * ray - x1) = radius**2
       radius = SQRT(DOT_PRODUCT(x2(:,1) - x1(:,1), x2(:,1) - x1(:,1)))
@@ -1814,12 +1858,15 @@ MODULE threedobject
       IF (ABS(tNear - tFar) < tol .AND. tNear > 0) THEN
          ! get vector from the first point on the circle to the point of intersection on the circle
          vec2 = x + tNear * ray - x2
+         ! check if the intersection occurs at the arc's endpoints
+         vec2Test1 = mag(vec2 + x2 - x3)
+         vec2Test2 = mag(vec2 + x2 - x1)
          ! get the normal of the cross product of vec1 with vec2
          n2 = crossProduct(vec2,vec1)
          magn2 = mag(n2)
          n2 = n2 / magn2
          ! if the normal is in the same direction as the normal to the circle
-         IF (mag(n1 - n2) < tol) THEN
+         IF (mag(n1 - n2) < tol .OR. vec2Test1 < tol2 .OR. vec2Test2 < tol2) THEN
             ! then the point of intersection is on the same side as the two points forming the circular arc
             !    and the intersection is valid
             isectCircle = isectCircle + 1
@@ -1830,12 +1877,15 @@ MODULE threedobject
       IF (tNear > 0) THEN
          ! get vector from the first point on the circle to the point of intersection on the circle
          vec2 = x + tNear * ray - x2
+         ! check if the intersection occurs at the arc's endpoints
+         vec2Test1 = mag(vec2 + x2 - x3)
+         vec2Test2 = mag(vec2 + x2 - x1)
          ! get the normal of the cross product of vec1 with vec2
          n2 = crossProduct(vec2,vec1)
          magn2 = mag(n2)
          n2 = n2 / magn2
          ! if the normal is in the same direction as the normal to the circle
-         IF (mag(n1 - n2) < tol) THEN
+         IF (mag(n1 - n2) < tol .OR. vec2Test1 < tol2 .OR. vec2Test2 < tol2) THEN
             ! then the point of intersection is on the same side as the two points forming the circular arc
             !    and the intersection is valid
             isectCircle = isectCircle + 1
@@ -1845,12 +1895,15 @@ MODULE threedobject
       IF (tFar > 0) THEN
          ! get vector from the first point on the circle to the point of intersection on the circle
          vec2 = x + tFar * ray - x2
+         ! check if the intersection occurs at the arc's endpoints
+         vec2Test1 = mag(vec2 + x2 - x3)
+         vec2Test2 = mag(vec2 + x2 - x1)
          ! get the normal of the cross product of vec1 with vec2
          n2 = crossProduct(vec2,vec1)
          magn2 = mag(n2)
          n2 = n2 / magn2
          ! if the normal is in the same direction as the normal to the circle
-         IF (mag(n1 - n2) < tol) THEN
+         IF (mag(n1 - n2) < tol .OR. vec2Test1 < tol2 .OR. vec2Test2 < tol2) THEN
             ! then the point of intersection is on the same side as the two points forming the circular arc
             !    and the intersection is valid
             isectCircle = isectCircle + 1
@@ -2405,6 +2458,8 @@ MODULE threedobject
       CALL getInOutData(xp,n,lp,wrtFlag)
    END SUBROUTINE surface
 
+
+
    !-------------------------------------------------------------------------------------
    ! Checks whether points are inside or outside each surface
    !------------Variables------------
@@ -2424,14 +2479,19 @@ MODULE threedobject
       REAL(pr), INTENT(INOUT), DIMENSION(3,n) :: x
 
       INTEGER i,j,k,iter,maxIter,numProblems
-      REAL(pr) :: maxDiff(3,1),minDiff(3,1),xMax(3,1),xMin(3,1),ray(3,1),magray
-      REAL(pr) :: ray2(3,1)
+      REAL(pr) :: maxDiff(3,1),minDiff(3,1),xMax(3,1),xMin(3,1),ray(3,1)
+      REAL(pr) :: randNum,perturbation,xStore(3,1)
       ! Initialize variables
       maxIter = 30
       numProblems = 0
+      perturbation = 1e-6
 
-      IF(wrtFlag) OPEN (UNIT = 2195,FILE='geometry' //slash // 'inorout3d.txt',&
-           &FORM='formatted',STATUS='replace')
+      IF(wrtFlag) THEN
+         OPEN (UNIT = 2195,FILE='geometry' //slash // 'inorout3d.txt',&
+              &FORM='formatted',STATUS='replace')
+         OPEN (UNIT = 2196,FILE='geometry' //slash // 'inorout3dtie.txt',&
+              &FORM='formatted',STATUS='replace')
+      END IF
       DO i=1,n
 !       DO i=645041,645041
          minDiff = extrema(:,1:1) - x(:,i:i)
@@ -2486,6 +2546,11 @@ MODULE threedobject
          &MOD(isect(1),2) + MOD(isect(2),2) + MOD(isect(3),2) + &
          &MOD(isect(4),2) + MOD(isect(5),2) + MOD(isect(6),2) < tieMax .AND. &
          &iter < maxIter)
+            IF (wrtFlag .AND. iter == 0) THEN
+               WRITE (UNIT = 2196,FMT = 102) x(1,i),x(2,i),x(3,i),isect(1),&
+                                            &isect(2),isect(3),isect(4),isect(5),&
+                                            &isect(6),i
+            END IF
             iter = iter + 1
             IF (analyzing2 .AND. iter > 1) THEN
                numProblems = numProblems + 1
@@ -2499,24 +2564,29 @@ MODULE threedobject
                PRINT *,'x = ',x(:,i)
             END IF
             isect = 0
+            xStore(1,1:1) = x(1,i:i)
+            xStore(2,1:1) = x(2,i:i)
+            xStore(3,1:1) = x(3,i:i)
+            CALL RANDOM_NUMBER(randNum)
+            xStore(1,1:1) = x(1,i:i) + 2.0 * (randNum - 0.5) * perturbation
+            CALL RANDOM_NUMBER(randNum)
+            xStore(2,1:1) = x(2,i:i) + 2.0 * (randNum - 0.5) * perturbation
+            CALL RANDOM_NUMBER(randNum)
+            xStore(3,1:1) = x(3,i:i) + 2.0 * (randNum - 0.5) * perturbation
+!             PRINT *,xStore(1,1),x(1,i:i),xStore(2,1),x(2,i:i),xStore(3,1),x(3,i:i)
             DO k=1,3
                ray = 0.0
-               CALL RANDOM_NUMBER(ray(1,1))
-               CALL RANDOM_NUMBER(ray(2,1))
-               CALL RANDOM_NUMBER(ray(3,1))
-               magray = mag(ray)
-               ray = ray / magray
+               ray(k,1) = 1.0
                DO j=0,revolvedLinesIndex - 1
                   xMin = revolvedLineExtrema(j*3+1:j*3+3,1:1)
                   xMax = revolvedLineExtrema(j*3+1:j*3+3,2:2)
                   IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
                      isect((k-1)*2+1) = isect((k-1)*2+1) &
-                                      &+ isectRevolvedLine(x(:,i:i),ray,j)
+                                      &+ isectRevolvedLine(xStore(:,1:1),ray,j)
                   END IF
-                  ray2 = -ray
-                  IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
+                  IF (isectTest(x(:,i:i),-ray,xMin,xMax)) THEN
                      isect(k*2) = isect(k*2) &
-                                      &+ isectRevolvedLine(x(:,i:i),ray2,j)
+                                      &+ isectRevolvedLine(xStore(:,1:1),-ray,j)
                   END IF
                END DO
                DO j=0,revolvedCirclesIndex - 1
@@ -2524,12 +2594,11 @@ MODULE threedobject
                   xMax = revolvedCircleExtrema(j*3+1:j*3+3,2:2)
                   IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
                      isect((k-1)*2+1) = isect((k-1)*2+1) &
-                                      &+ isectRevolvedCircle(x(:,i:i),ray,j)
+                                      &+ isectRevolvedCircle(xStore(:,1:1),ray,j)
                   END IF
-                  ray2 = -ray
-                  IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
+                  IF (isectTest(x(:,i:i),-ray,xMin,xMax)) THEN
                      isect(k*2) = isect(k*2) &
-                                      &+ isectRevolvedCircle(x(:,i:i),ray2,j)
+                                      &+ isectRevolvedCircle(xStore(:,1:1),-ray,j)
                   END IF
                END DO
                DO j=0,NURBSIndex - 1
@@ -2537,12 +2606,11 @@ MODULE threedobject
                   xMax = NURBSExtrema(j*3+1:j*3+3,2:2)
                   IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
                      isect((k-1)*2+1) = isect((k-1)*2+1) &
-                                      &+ isectNURBS(x(:,i:i),ray,j)
+                                      &+ isectNURBS(xStore(:,1:1),ray,j)
                   END IF
-                  ray2 = -ray
-                  IF (isectTest(x(:,i:i),ray,xMin,xMax)) THEN
-                     isect((k)*2) = isect((k)*2) &
-                                      &+ isectNURBS(x(:,i:i),ray2,j)
+                  IF (isectTest(x(:,i:i),-ray,xMin,xMax)) THEN
+                     isect(k*2) = isect(k*2) &
+                                      &+ isectNURBS(xStore(:,1:1),-ray,j)
                   END IF
                END DO
             END DO
@@ -2560,10 +2628,15 @@ MODULE threedobject
 
       IF (analyzing2) PRINT *,'number of inconclusive points = ',numProblems
 
-      IF(wrtFlag) CLOSE (UNIT = 2195)
+      IF(wrtFlag)  THEN 
+         CLOSE (UNIT = 2195)
+         CLOSE (UNIT = 2196)
+      END IF
       102 FORMAT (F16.10,1x,F16.10,1x,F16.10,1x,I10,1x,I10,1x,I10,1x,I10,1x,&
                  &I10,1x,I10,1x,I10)
    END SUBROUTINE getInOutData
+
+
 
    !-------------------------------------------------------------------------------------
    ! reads through the .igs file for entity 142 (curve on surface entity)
@@ -5407,8 +5480,8 @@ e128: DO
 
      IF(.NOT.ALLOCATED(i_in)) THEN
 
-        PRINT *, 'WARNING: Allocating i_in within subroutine CADtest'
-        PAUSE
+!!$        PRINT *, 'WARNING: Allocating i_in within subroutine CADtest'
+!!$        PAUSE
         ALLOCATE(i_in(2,nwlt_old))  !is this the proper allocation size? only allocated on the first call
         i_in = .FALSE.
      END IF
@@ -5439,6 +5512,7 @@ e128: DO
 
 
      CALL surface(xg(1:3,1:nnew),dim,nnew,lg(1:nnew),wrt_flag,file_geom)
+
 
      !Put in/out data into global i_in
 !!$     PRINT *, 'nlocal',nlocal

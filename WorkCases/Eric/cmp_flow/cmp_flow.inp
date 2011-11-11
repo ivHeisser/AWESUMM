@@ -22,8 +22,8 @@ file_gen = 'flow.'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -5.0,-5.0,-5.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 10.0, 5.0, 5.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -7.0,-7.0,-5.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 12.0, 7.0, 5.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 30,20,10	#  Mx, etc
+M_vector = 57,42,10	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -106,7 +106,7 @@ IC_filename = 'results/rt_jt.0001.p0.res'
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  = F
-domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
 domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
@@ -214,8 +214,8 @@ buffRewait  = F            # buffRewait: T to wait until acoustic waves reach bo
 waitrat = 1.00000e-01      # waitrat: fraction to wait beyond acoustic speed travel time
 polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use tanh
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
-buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
-buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
+buffOff     = 1.00    # buffOff: x-offset used in tanh for buff BC
+buffFac     = 5.0   # buffFac: multiplication factor in tanh for buff BC
 buffRed  =  0.50,  0.30,  0.30,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
@@ -243,14 +243,14 @@ cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebra
    ##IF TRUE: Convection BC Zone##
    polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
    buffU0  = 1.15   # buffU0: scale for convect BC above c0
-   buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
+   buffcvd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffcvd(1:5): convect zone distances
    buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
 buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
    ##IF TRUE: Buffer BC Zone##
    pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
    polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
    buffSig = 2.500e-01   # buffSig: scale for buff BC
-   buffbfd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
+   buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 #########################################
 
@@ -273,7 +273,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
-    adapttmp = T  # adapttmponly: T to adapt on temperature
+    adapttmp = F  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
     adaptvelonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
@@ -300,7 +300,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
 ############Brinkman Obstacle############
     obstacle = T                # T to use brinkman penalization   
     eta      = 1.000000e-04     # penalization parameter
-    porosity = 1.000000e-03     # Brinkman porosity
+    porosity = 1.000000e-02     # Brinkman porosity
 
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
     file_geom = 'missle_ARL-MR-649.IGS'  # geometry file name in local directory ./geometry

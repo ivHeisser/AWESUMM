@@ -1013,7 +1013,11 @@ CONTAINS
                       IF(ie == nden) THEN
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(BCver)) THEN
-                         rhs(shift+iloc(1:nloc)) =  Ma
+                         IF(t<3.0_pr) THEN
+                            rhs(shift+iloc(1:nloc)) =  Ma + 0.1_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (3.0_pr-t)/3.0_pr 
+                         ELSE
+                            rhs(shift+iloc(1:nloc)) =  Ma 
+                         END IF
                       ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim) .AND. ie /= nvel(BCver)) THEN
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       ELSE IF(ie == neng) THEN
@@ -5732,7 +5736,7 @@ CONTAINS
              bigU(:,2*j-1)=((botbnd-MIN(botbnd,MAX(botbnd-buffd(2),x(:,j))))/buffsize)**buffBeta
              bigU(:,2*j  )=((MAX(topbnd,MIN(topbnd+buffd(2),x(:,j)))-topbnd)/buffsize)**buffBeta
           ELSE
-             bigU(:,2*j-1)=(TANH(((botbnd-MIN(botbnd,MAX(botbnd-buffd(2),x(:,j))))/buffsize - buffOff)*buffFac) + 1.0_pr)/2.0_pr
+             bigU(:,2*j-1)=(TANH(((botbnd - MIN(botbnd,MAX(botbnd-buffd(2),x(:,j))))/buffsize - buffOff)*buffFac) + 1.0_pr)/2.0_pr
              bigU(:,2*j  )=(TANH(((MAX(topbnd,MIN(topbnd+buffd(2),x(:,j)))-topbnd)/buffsize - buffOff)*buffFac) + 1.0_pr)/2.0_pr
           END IF
           maxu=MAXVAL(bigU(:,2*j-1))
@@ -5768,7 +5772,7 @@ CONTAINS
           bigU2(:,2*j-1)=(bigU2(:,2*j-1)-minu)/(maxu-minu)-1.0_pr
           maxu=MAXVAL(bigU2(:,2*j))
           minu=MINVAL(bigU2(:,2*j))
-          CALL parallel_global_sum (REALMAXVAL=maxu)
+           CALL parallel_global_sum (REALMAXVAL=maxu)
           CALL parallel_global_sum (REALMINVAL=minu)
           bigU2(:,2*j)=(bigU2(:,2*j)-minu)/(maxu-minu)-1.0_pr
        ELSEIF (botbnd>xyzlimits(1,j)) THEN
@@ -5853,6 +5857,7 @@ CONTAINS
   END SUBROUTINE user_bufferRe 
 
   FUNCTION user_chi (nlocal, t_local)
+    USE parallel
     USE threedobject
     IMPLICIT NONE
     INTEGER,          INTENT (IN) :: nlocal
