@@ -1,4 +1,5 @@
 
+!$fs brinkman module
 !****************************************************************************
 !* Module for adding Brinkman Penalization terms onto the full NS equations *
 !*  -Only valid for single species 10/7/2011                                *
@@ -222,9 +223,7 @@ END SUBROUTINE Brinkman_Drhs
   END SUBROUTINE Brinkman_Drhs_diag
 
 END MODULE Brinkman
-
-
-
+!$fe end of brinkmad module
 
 MODULE user_case
 
@@ -287,7 +286,7 @@ MODULE user_case
   INTEGER :: LODIit, locnvar
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
-
+  REAL (pr) :: phi
   LOGICAL :: obstacle
 !!$  REAL (pr) :: eta
 
@@ -5903,10 +5902,13 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (nlocal) :: user_chi
 
 
-
-    user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
-        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
-
+!    user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
+!        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )
+    WHERE ((x(:, 1) <= -1.0_pr) .OR. (x(:, 1) >=1.0_pr))
+       user_chi = 1.0_pr
+    ELSEWHERE
+       user_chi = 0.0_pr
+    END WHERE
 
   END FUNCTION user_chi
 
@@ -5992,6 +5994,7 @@ END SUBROUTINE  user_setup_pde
   END SUBROUTINE user_bufferzone_BC_Drhs_diag 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
+    USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -6007,6 +6010,7 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
     REAL (pr), DIMENSION (ng) :: ReU
+
 
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = dervFlux + 1
@@ -6053,7 +6057,7 @@ END SUBROUTINE  user_setup_pde
        DO i = 1, dim
           F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) + u_integrated(:,nvel(i))*v(:,j) ! rho*u_i*u_j
        END DO
-       F(:,nvel(j)+jshift) = F(:,nvel(j)+j) + p(:) ! rho*u_i^2+p
+       F(:,nvel(j)+jshift) = F(:,nvel(j)+jshift) + p(:) ! rho*u_i^2+p
        F(:,neng+jshift) = F(:,neng+jshift) + ( u_integrated(:,neng) + p(:) )*v(:,j) ! (rho*e+p)*u_j
        DO l=1,Nspecm
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
@@ -6071,6 +6075,15 @@ END SUBROUTINE  user_setup_pde
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
+    IF (obstacle) THEN
+       int_rhs(1:ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_rhs(1:ng)      ! cont eq penalization
+       DO i = 1, 1                                                 ! 
+          shift = ng*(nvel(i) - 1)                                   ! momentum penalization
+          int_rhs(shift+1:shift + ng) = int_rhs(shift+1:shift+ng) - penal/eta*u(:, nvel(i))
+       END DO                                                        !
+       shift = ng*(neng - 1)                                   ! momentum penalization
+       int_rhs(shift + 1:shift + ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_rhs(shift + 1:shift + ng)
+    END IF
     IF(NS) THEN 
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        p(:)=1.0_pr
@@ -6283,6 +6296,16 @@ END SUBROUTINE  user_setup_pde
        props(:,3)=((props(:,1)*props_prev(:,2)-props_prev(:,1)*props(:,2))/props_prev(:,2)**2) !gamma/(gamma-1)'
        CALL c_diff_fast(props(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)*p_prev(:) !pu*d(gamma/(gamma-1))/dx
+    END IF
+
+    IF (obstacle) THEN
+       int_Drhs(1:ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_Drhs(1:ng)      ! cont eq penalization
+       DO i = 1, 1                                                 ! 
+          shift = ng*(nvel(i) - 1)                                   ! momentum penalization
+          int_Drhs(shift+1:shift + ng) = int_Drhs(shift+1:shift+ng) - penal/eta*u(:, nvel(i))
+       END DO                                                        !
+       shift = ng*(neng - 1)                                   ! momentum penalization
+       int_Drhs(shift + 1:shift + ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_Drhs(shift + 1:shift + ng)
     END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
@@ -6603,7 +6626,7 @@ END SUBROUTINE  user_setup_pde
     
 
 
-    IF (obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated,gamm(1))  !add penalization terms
+!!$    IF (obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated,gamm(1)) !add penalization term
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -6836,6 +6859,7 @@ END SUBROUTINE  user_setup_pde
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
+    call input_real ('phi',phi,'stop', 'phi - porosity')
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
@@ -7478,7 +7502,7 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
     user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
-    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
+!!$    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
