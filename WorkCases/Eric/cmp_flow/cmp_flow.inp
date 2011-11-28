@@ -15,15 +15,15 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'flow.'
+file_gen = 'FWH_long.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -7.0,-7.0,-5.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 12.0, 7.0, 5.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -2.0,-4.0,-4.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 6.0, 4.0, 4.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 57,42,10	#  Mx, etc
+M_vector = 24,16,16	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -74,12 +74,12 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+02 	#  tend  
+t_end = 6.00000e+00 	#  tend  
 dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.0000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 0.0000000e+00 #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -106,9 +106,9 @@ IC_filename = 'results/rt_jt.0001.p0.res'
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  = F
-domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 0      # domain meth decomposition is based on . . .
+domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -222,8 +222,8 @@ buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance
 
 ########## BOUNDARY CONDITIONS ##########
 doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 1     # #Eric:  1 = all outflow Dirichlet, 2 = inflow added, Dirichlet;    
-ICver = 1      # 0 = quiescent, 1 = Gaussian, 2 = Flow at Mach number in x+ direction (0,1 only compatible with Freund)
+BCver = 0     # #Eric: 0 = all outflow 1,2 = inflow added, Dirichlet;    
+ICver = 0      # 0 = Gaussian, 1,2 = Flow at Mach number in x+ direction (0,1 only compatible with Freund)
 
 
 evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
@@ -249,7 +249,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    ##IF TRUE: Buffer BC Zone##
    pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
    polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-   buffSig = 2.500e-01   # buffSig: scale for buff BC
+   buffSig = 0.500e-01   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 #########################################
@@ -290,7 +290,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
     adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
     saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
-    saveComVort  = T  # saveComVort: if T adds and saves components of vorticity
+    saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
@@ -298,13 +298,21 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
 #####################################
 
 ############Brinkman Obstacle############
-    obstacle = T                # T to use brinkman penalization   
+    obstacle = F                # T to use brinkman penalization   
     eta      = 1.000000e-04     # penalization parameter
     porosity = 1.000000e-02     # Brinkman porosity
 
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
-    file_geom = 'missle_ARL-MR-649.IGS'  # geometry file name in local directory ./geometry
+    file_geom = 'cylinder.IGS'  # geometry file name in local directory ./geometry
 #########################################
 
+##########FWH Controls##################
+    additional_nodes_active = T      # include additional nodes for patches
+    j_additional_nodes      = 7      # j_lev on which to extract data
+    n_additional_patches    = 4      # number of additional node patches
+    x_patches  = 3.0, 1.0, 1.0, 3.0  # x coordinates for patch corners
+    y_patches  = 1.0, 1.0,-1.0,-1.0  # y coordinates for patch corners
 
+    FWHdt = 1.0000000e-03            # timestep for FWH. Ensure that it matches dt with no adapt
+########################################
 ###############################################################################################################################################################

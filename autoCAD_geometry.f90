@@ -2452,9 +2452,9 @@ MODULE threedobject
 
       ! Make sure the geometry is at least 2-Dimensional
       IF (analyzing .AND. dimen<2) PRINT *,'dimen is less than 2'
-      IF (analyzing2) PRINT *,fileName
+  !    IF (analyzing2) PRINT *,fileName
 
-      IF (analyzing2) PRINT *,'determining whether points are inside or outside'
+ !     IF (analyzing2) PRINT *,'determining whether points are inside or outside'
       CALL getInOutData(xp,n,lp,wrtFlag)
    END SUBROUTINE surface
 
@@ -5472,7 +5472,7 @@ e128: DO
      LOGICAL, INTENT (IN) :: wrt_flag
      REAL (pr), DIMENSION(nlocal), INTENT(OUT) :: CADmask
 
-     INTEGER :: i,nnew     !counter, number of new points
+     INTEGER :: i,nnew,n_total     !counter, number of new points
      REAL (pr), DIMENSION(3,nlocal) :: xg
      LOGICAL, DIMENSION(nlocal) :: lg
      
@@ -5490,8 +5490,7 @@ e128: DO
      CADmask  = 0.0_pr
      xg       = 0.0_pr
      lg       = .FALSE.
-     
-     
+         
 
      !Move points to xg and determine number of new points
      nnew = 0
@@ -5501,18 +5500,13 @@ e128: DO
            xg(1:dim,nnew)=x(i,1:dim)
         END IF
      END DO
-     
-
-     
+       
      IF ( .NOT. ANY(i_in) ) THEN  !PROBLEM IN TREES - calls after the first, is CAD_test being called on a reinitialized i_in (eg, has i_in been updated from the database)
         CALL initgeom(dim,file_geom) !If CADtest has been performed already
         PRINT *, 'initgeom called'
      END IF
 
-
-
      CALL surface(xg(1:3,1:nnew),dim,nnew,lg(1:nnew),wrt_flag,file_geom)
-
 
      !Put in/out data into global i_in
 !!$     PRINT *, 'nlocal',nlocal
@@ -5546,14 +5540,7 @@ e128: DO
 !!$    CLOSE(2)
 !!$!--------------------------------------------
 
-
-
-
-
    END SUBROUTINE CADtest
-
-
-
 
 END MODULE threedobject
 

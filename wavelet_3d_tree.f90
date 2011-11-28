@@ -826,7 +826,7 @@ CONTAINS
     
     
     
-!O&A!    CALL add_nodes_DB (j_lev)                                   Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
+    CALL add_nodes_DB (j_lev)                            !       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
     
     
     
@@ -923,7 +923,7 @@ CONTAINS
           !  we may need to re-mark adjacent nodes from the other processors:
           !  It seems to be redundant.
 !O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-!O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
+          CALL add_nodes_DB (j_lev)            !                           Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
 !          IF(BNDzone) CALL bnd_zone_DB (j_lev)
 !          CALL zone_wlt_DB (j_lev,j_zn)
           !

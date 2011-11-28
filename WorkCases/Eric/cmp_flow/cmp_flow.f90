@@ -242,6 +242,8 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE parallel
+!  USE additional_nodes
+  USE wlt_FWH
   !
   ! case specific variables
   !
@@ -259,6 +261,7 @@ MODULE user_case
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
+  REAL (pr) :: FWHdt
   INTEGER :: Nspec, Nspecm, methpd
   INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
@@ -1014,7 +1017,7 @@ CONTAINS
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(BCver)) THEN
                          IF(t<3.0_pr) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma + 0.1_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (3.0_pr-t)/3.0_pr 
+                            rhs(shift+iloc(1:nloc)) =  Ma !+ 0.03_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (3.0_pr-t)/3.0_pr 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
                          END IF
@@ -6762,6 +6765,97 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
+
+    INTEGER :: i
+
+    REAL(pr) :: num_nodes_added
+
+    REAL(pr),DIMENSION(nwlt,4) :: u_FWH
+
+
+!!$    num_nodes_added = 0.0_pr
+!!$    IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
+!!$       DO i = 1, n_additional_nodes
+!!$          CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc )
+!!$          IF (cproc.EQ.par_rank) THEN
+!!$             num_nodes_added = num_nodes_added + 1.0_pr
+!!$          END IF
+!!$       END DO
+!!$       add_nodes(1) = par_rank
+!!$       add_nodes(2) = num_nodes_added
+!!$       CALL parallel_gather (add_nodes,add_nodes_total,2)
+!!$       CALL parallel_global_sum(REAL=num_nodes_added)
+!!$       IF(par_rank .EQ. 0) THEN
+!!$          PRINT *, 'Number of nodes added by rank',add_nodes_total
+!!$          PRINT *, 'Total nodes added', num_nodes_added
+!!$       END IF
+!!$    END IF
+!!$PAUSE
+!!$    WRITE(string,'(I4.4)') par_rank
+
+!add proper statements if local process doesn't have any additional nodes
+!!$    ixyz_dum(:) = 0
+!!$    DO i = 1, n_additional_nodes
+!!$       CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc(i) )
+!!$       IF(cproc(i) .EQ. par_rank) ixyz_dum(:) = ixyz_additional_nodes(1:dim,i) 
+!!$    END DO
+!!$
+!!$
+!!$    WHERE(cproc .EQ. par_rank)
+!!$       ixyz_add_local(1,:) = ixyz_additional_nodes(1,:)
+!!$       ixyz_add_local(2,:) = ixyz_additional_nodes(2,:)
+!!$    ELSEWHERE
+!!$       ixyz_add_local(1,:) = ixyz_dum(1)
+!!$       ixyz_add_local(2,:) = ixyz_dum(2)
+!!$    END WHERE
+!!$
+!!$    CALL get_indices_by_coordinate(n_additional_nodes,ixyz_add_local(1:dim,1:n_additional_nodes),j_lev,i_FWH_local,0)
+!!$
+!!$    WHERE(cproc .NE. par_rank)
+!!$       i_FWH_local = 1  
+!!$    END WHERE
+!!$
+!!$!initailizd FWH stats vectors
+!!$    x_FWH  = 0.0_pr
+!!$    DO i = 1,n_additional_nodes
+!!$       x_FWH(i,:) = x(i_FWH_local(i),:)
+!!$    END DO
+!!$
+!!$!zero out false indices for global sum
+!!$    WHERE(cproc .NE. par_rank)
+!!$       x_FWH(:,1) = 0.0_pr
+!!$       x_FWH(:,2) = 0.0_pr
+!!$       !following are for debugging
+!!$       i_FWH_local = 0  
+!!$       ixyz_add_local(1,:) = 0
+!!$       ixyz_add_local(2,:) = 0
+!!$    END WHERE
+!!$
+!!$    DO i=1,dim
+!!$       CALL parallel_gather(x_FWH(:,i),x_FWH_long(:,i),n_additional_nodes)
+!!$       x_FWH_wide=RESHAPE(x_FWH_long(:,i),(/n_additional_nodes,par_size/))
+!!$       x_FWH(:,i) = SUM(x_FWH_wide,DIM=2)
+!!$    END DO
+
+!write to a file for troubleshooting
+!!$    IF(par_rank .EQ.0)THEN
+!!$       OPEN(UNIT=1234,FILE='patchpoints.dat',STATUS = 'REPLACE', form="FORMATTED")
+!!$       DO i=1,n_additional_nodes
+!!$          WRITE(1234,'(2(E20.12))') x_FWH(i,:)
+!!$       END DO
+!!$       CLOSE(1234)
+!!$       PAUSE
+!!$    END IF
+
+!set up flow variables - only for 1 species
+
+    u_FWH(:,1) = u(:,nden)!density
+    u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cp_in(Nspec)/ (1/MW_in(Nspec))-1.0_pr)  !pressure
+    u_FWH(:,3) = u(:,nvel(1))/u(:,nden) !x-velocity
+    u_FWH(:,4) = u(:,nvel(2))/u(:,nden) !y-velocity
+
+    CALL FWH_stats ( u_FWH,nwlt,4,FWHdt,startup_flag)
+
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -6897,7 +6991,8 @@ CONTAINS
 
     call input_real ('eta',eta,'stop',' penalization parameter')
     call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-    
+    call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
+
 
     obstacle = .FALSE. ! default value
     call input_logical ('obstacle',obstacle,'default',' for brinlman penalization method')
@@ -6932,9 +7027,12 @@ CONTAINS
     IF (GRAV) gr_in(1:Nspec) = 1.0_pr
     gr_in(:) = gr_in(:)/Fr**2
 
-    MW_in(:) = 1.0_pr
-    MW_in(1) = 1.0_pr+At
-    IF (Nspec>1) MW_in(2) = 1.0_pr-At
+!    MW_in(:) = 1.0_pr
+    MW_in(:) = gamm(:)
+!    MW_in(1) = 1.0_pr+At
+    MW_in(1) = MW_in(1)+At
+!    IF (Nspec>1) MW_in(2) = 1.0_pr-At
+    IF (Nspec>1) MW_in(2) = MW_in(2)-At
     YR(:) = MW_in(:) / SUM(MW_in(:))
     cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
@@ -7434,7 +7532,10 @@ CONTAINS
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
-    maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
+
+!    maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)* SQRT(gam(:))     )
+    maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:))
+
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     DO i=1,dim
@@ -7464,6 +7565,8 @@ CONTAINS
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
+
+   
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)

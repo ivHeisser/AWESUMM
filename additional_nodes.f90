@@ -3,6 +3,7 @@ MODULE additional_nodes
   USE precision
   USE debug_vars
   USE wlt_vars
+  USE parallel
   PUBLIC
   INTEGER :: j_additional_nodes, n_additional_nodes
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_additional_nodes
@@ -53,6 +54,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: j_out
     INTEGER :: i, ip, k, l, idim, step, nxyz_out(1:dim)
     INTEGER :: ONE(1:dim)
+    
 
 !!$    PRINT *,'add_additional_nodes: j_out=',j_out
 
@@ -95,17 +97,16 @@ CONTAINS
              ! cooridiantes on level MIN(j_additional_nodes, j_out) 
              ixyz_additional_nodes(1:dim,l) = i_patch(1:dim,i) +   &
                   REAL(k-1,pr) * SIGN(ONE,i_patch(1:dim,ip) - i_patch(1:dim,i) ) &
-                               * MIN(ONE,ABS(i_patch(1:dim,ip) - i_patch(1:dim,i)) ) 
+                  * MIN(ONE,ABS(i_patch(1:dim,ip) - i_patch(1:dim,i)) ) 
           END DO
        END DO
     END IF
-
     ixyz_additional_nodes(1:dim,1:n_additional_nodes) = step * ixyz_additional_nodes(1:dim,1:n_additional_nodes)
 
-!!$    PRINT *, 'patches:',n_additional_patches, n_patch
-!!$    PRINT *, 'additional_nodes:',n_additional_nodes
-!!$    PRINT *, ixyz_additional_nodes(1:dim,1:n_additional_nodes)
-!!$    PAUSE
+!!$       PRINT *, 'patches:',n_additional_patches, n_patch
+!!$       PRINT *, 'additional_nodes:',l
+       !    PRINT *, ixyz_additional_nodes(1:dim,1:n_additional_nodes)
+       !PAUSE
 
   END SUBROUTINE add_additional_nodes
 
