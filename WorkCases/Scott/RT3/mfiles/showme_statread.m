@@ -2,18 +2,20 @@ function showme_statread
 close all
 
 dim=[2,2,2];
-j_mx=[4,4,4];
+j_mx=[4,6,4];
 np=[4,4,8];
 numfiles=1;
-is = 0;%21;%[10];
+is = 22;%[10];
 is2 = 0;%[3];
 linestys = ['b' 'g' 'r' 'k' 'c' 'm'];
-dostats=0;
-dolog=1;
+dostats=1;
+dolog=0;
 begoff=0;
 endoff=0;
 dorestart=2;
 donegcheck=1;
+dovels=1;
+myavgnum=500;
 
 logstats = 5+dim+j_mx+12*np;
 
@@ -21,9 +23,9 @@ if dostats==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_pw_sm_3';
+                filebase='rt_pw_sm_7';%'mapa/rt_APScase0';
             case 2
-                filebase='rt_testin_105';
+                filebase='lobo/rt_APScase0';
             case 3
                 filebase='rt_testin_106';
             otherwise
@@ -248,6 +250,9 @@ if dostats==1
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
                     end
+                    if dovels==1 && i==22
+                        [myveltimet, myvelt] = calcvel(mytime1,myvar,myavgnum);
+                    end
                     plot(mytime1,myvar,linestys(fiter))
                     hold on
                     myvar=M.data(iter+begoff:end-endoff,i+1);
@@ -260,6 +265,9 @@ if dostats==1
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
                     end
+                    if dovels==1 && i==22
+                        [myveltimeb, myvelb] = calcvel(mytime1,myvar,myavgnum);
+                    end
                     plot(mytime1,myvar,linestys(fiter))
                     hold on
                     myvar=M.data(iter+begoff:end-endoff,i+2);
@@ -268,6 +276,9 @@ if dostats==1
                     if donegcheck==1 && i==22
                         mytime1=mytime1(myvar>0);
                         myvar=myvar(myvar>0);
+                    end
+                    if dovels==1 && i==22
+                        [myveltimew, myvelw] = calcvel(mytime1,myvar,myavgnum);
                     end
                     plot(mytime1,myvar,linestys(fiter))
                 elseif i>73
@@ -309,6 +320,14 @@ if dostats==1
                 if (fiter==numfiles)
                     hold off
                 end
+                if dovels==1 && i==22
+                    figure(i+1)
+                    plot(myveltimet,myvelt,myveltimeb,myvelb,myveltimew,myvelw)
+                    hold on
+                    if (fiter==numfiles)
+                        hold off
+                    end
+                end
             end
         end
     end
@@ -318,9 +337,9 @@ if dolog==1
     for fiter=1:numfiles
         switch fiter
             case 1
-                filebase='rt_pw_sm_3';
+                filebase='mapa/rt_APScase0';
             case 2
-                filebase='rt_testin_105';
+                filebase='lobo/rt_APScase0';
             case 3
                 filebase='rt_testin_106';
             otherwise
@@ -478,5 +497,20 @@ if dolog==1
             end
         end
     end
+end
+end
+
+function [veltime, vel] = calcvel(time1,var,avgnum)
+
+smootht=zeros(1,floor(length(time1)/avgnum)-1);
+smoothv=smootht;
+
+for i=1:floor(length(time1)/avgnum)-1
+    itst=avgnum*(i-1)+1;
+    smootht(i)=sum(time1(itst:itst+avgnum-1))/avgnum;
+    smoothv(i)=sum(var(itst:itst+avgnum-1))/avgnum;
+end
+vel=1/2*((smoothv(3:end)-smoothv(2:end-1))./(smootht(3:end)-smootht(2:end-1)) + (smoothv(2:end-1)-smoothv(1:end-2))./(smootht(2:end-1)-smootht(1:end-2)));
+veltime=smootht(2:end-1);
 end
 

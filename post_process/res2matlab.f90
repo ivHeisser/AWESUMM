@@ -71,34 +71,10 @@ PROGRAM res2matlab
   END IF
   
 
-  IF ((dim.NE.2).AND.(dim.NE.3)) THEN
-     PRINT *, 'res2matlab.f90 accepts dimensions 2 and 3 only'
-     PRINT *, 'to be consistent with whole matlab visualization'
-     STOP 1
-  END IF
-
-  !find magnitude of the velocity field
-  IF( INDEX(plot_component,'magu') /= 0 ) THEN 
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Velocity_u_@t'
-     u_variable_names(2) = 'Velocity_v_@t  '
-     IF(dim==3)  u_variable_names(3) = 'Velocity_w_@t  '
-  ELSE  IF( INDEX(plot_component,'magw') /= 0 ) THEN 
-     !find magnitude of the velocity field
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Vorticity_u '
-     u_variable_names(2) = 'Vorticity_v '
-     IF(dim==3)  u_variable_names(3) = 'Vorticity_w '
-  ELSE !do not do magnitude
      mag =  0
      ALLOCATE (u_variable_names(1) )
      u_variable_names(:) = ' '
      u_variable_names(1) = plot_component
-  END IF
   
 
   ! set global parameters to be used directly in read_solution
@@ -224,6 +200,11 @@ PROGRAM res2matlab
      !   u_variable_names are not deallocated)
      CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
  
-     DEALLOCATE( u, xx, i_p, xyz, xyz_stm, index_stm )
+     IF (ALLOCATED(u)) DEALLOCATE( u )
+     IF (ALLOCATED(xx)) DEALLOCATE( xx )
+     IF (ALLOCATED(i_p)) DEALLOCATE( i_p )
+     IF (ALLOCATED(xyz)) DEALLOCATE( xyz )
+     IF (ALLOCATED(xyz_stm)) DEALLOCATE( xyz_stm )
+     IF (ALLOCATED(index_stm)) DEALLOCATE( index_stm )
   END DO !loop through stations
 END PROGRAM res2matlab

@@ -61,6 +61,12 @@ MODULE VT !variable_thresholding
                                                   ! 11- SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal               | Time-Scale based on Rate-of-Strain
 
 
+  LOGICAL                              ::  do_varying_Goal
+  INTEGER                              ::  teddy_interval_numbers
+  INTEGER,   ALLOCATABLE, DIMENSION(:) ::  teddy_interval_end
+  REAL (pr), ALLOCATABLE, DIMENSION(:) ::  Psgs_diss_goal__AdpEpsSp__varying, eps_min__AdpEpsSp__varying, eps_max__AdpEpsSp__varying
+
+
   !
   ! Other Specific Global Variables for
   ! Spatial Adaptive Epsilon
@@ -118,8 +124,10 @@ CONTAINS
     call input_logical ('do_Adp_Eps_Spatial_Evol',     do_Adp_Eps_Spatial_Evol,        'default',  ' do_Adp_Eps_Spatial_Evol')
 
 
-    Forcing_Type__AdpEpsSp = -1     !default
+    Forcing_Type__AdpEpsSp = -1       !default
+    do_varying_Goal        = .FALSE.  !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+    call input_logical ('do_varying_Goal',           do_varying_Goal,           'default',  ' do_varying_Goal')
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
     call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
     call input_real    ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
@@ -127,6 +135,25 @@ CONTAINS
     call input_real    ('max_eps_scale__AdpEpsSp',   max_eps_scale__AdpEpsSp,   'stop',     ' max_eps_scale__AdpEpsSp')
     call input_real    ('Forcing_Factor__AdpEpsSp',  Forcing_Factor__AdpEpsSp,  'stop',     ' Forcing_Factor__AdpEpsSp')
     call input_integer ('Forcing_Type__AdpEpsSp',    Forcing_Type__AdpEpsSp,    'stop',     ' Forcing_Type__AdpEpsSp')
+    ENDIF
+
+
+    IF ( do_varying_Goal ) THEN
+    call input_integer ('teddy_interval_numbers',    teddy_interval_numbers,    'stop',     ' teddy_interval_numbers')
+
+    IF( ALLOCATED(teddy_interval_end) )                DEALLOCATE (teddy_interval_end)
+    IF( ALLOCATED(Psgs_diss_goal__AdpEpsSp__varying) ) DEALLOCATE (Psgs_diss_goal__AdpEpsSp__varying)
+    IF( ALLOCATED(eps_min__AdpEpsSp__varying) )        DEALLOCATE (eps_min__AdpEpsSp__varying)
+    IF( ALLOCATED(eps_max__AdpEpsSp__varying) )        DEALLOCATE (eps_max__AdpEpsSp__varying)
+    ALLOCATE  (teddy_interval_end(1:teddy_interval_numbers),                STAT=Allocate_Status)
+    ALLOCATE  (Psgs_diss_goal__AdpEpsSp__varying(1:teddy_interval_numbers), STAT=Allocate_Status)
+    ALLOCATE  (eps_min__AdpEpsSp__varying(1:teddy_interval_numbers),        STAT=Allocate_Status)
+    ALLOCATE  (eps_max__AdpEpsSp__varying(1:teddy_interval_numbers),        STAT=Allocate_Status)
+    
+    call input_integer_vector ('teddy_interval_end',                 teddy_interval_end(:),                teddy_interval_numbers,    'stop',     ' teddy_interval_end')
+    call input_real_vector    ('Psgs_diss_goal__AdpEpsSp__varying',  Psgs_diss_goal__AdpEpsSp__varying(:), teddy_interval_numbers,    'stop',     ' Psgs_diss_goal__AdpEpsSp__varying')
+    call input_real_vector    ('eps_min__AdpEpsSp__varying',         eps_min__AdpEpsSp__varying(:),        teddy_interval_numbers,    'stop',     ' eps_min__AdpEpsSp__varying')
+    call input_real_vector    ('eps_max__AdpEpsSp__varying',         eps_max__AdpEpsSp__varying(:),        teddy_interval_numbers,    'stop',     ' eps_max__AdpEpsSp__varying')
     ENDIF
 
 
@@ -513,7 +540,7 @@ END IF  !IF (  (IC_restart  ....
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp)
+  SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp, Cf)
     USE parallel
 !?!    USE db_tree 
     USE db_tree 
@@ -521,6 +548,7 @@ END IF  !IF (  (IC_restart  ....
     IMPLICIT NONE
 
     INTEGER,                      INTENT (IN)      ::  n_var__AdpEpsSp
+    REAL (pr),                    INTENT (IN)      ::  Cf
 
     
     ! Spatial Adaptive Epsilon
@@ -530,17 +558,16 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr), DIMENSION (dim, nwlt)               ::  x_interpolation              ! Interpolation Location ::  ( x-u*dt ; y-v*dt ; z-w*dt )
 
     INTEGER,   DIMENSION (2)                       ::  var_array_interpolation
-
   
-    !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d__n_var_AdpEpsSp   ! 1st derivatives  of  u(n_var__AdpEpsSp)
-    !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__n_var_AdpEpsSp  ! 2nd derivatives  of  u(n_var__AdpEpsSp)
-    !REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp         ! sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
+   !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d__n_var_AdpEpsSp   ! 1st derivatives  of  u(n_var__AdpEpsSp)
+   !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__n_var_AdpEpsSp  ! 2nd derivatives  of  u(n_var__AdpEpsSp)
+   !REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp         ! sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
 
-    REAL (pr)              ::  tmp1, tmp2, tmp3, tmp4
-    INTEGER                ::  i, j
-    
-!?!    LOGICAL  :: var_mask(1:n_var)
-    LOGICAL  :: var_mask(1:n_var)
+    REAL (pr)   ::  tmp1, tmp2, tmp3, tmp4, teddy_interval
+    INTEGER     ::  i, j
+  
+!?! LOGICAL     :: var_mask(1:n_var)
+    LOGICAL     :: var_mask(1:n_var)
     
 
 
@@ -684,6 +711,32 @@ END IF  !IF (  (IC_restart  ....
                           1, &                                                     ! var_size
                           var_array_interpolation, &                               ! var(1:var_size)                           ! variables to interpolate for
                           eps_in_SpatialSpace)                                     ! res(1:var_size,1:x_size)                  ! interpolation result
+
+
+
+
+
+       IF (do_varying_Goal) THEN
+           teddy_interval =  1.0_pr / ( 3.0_pr * Cf )  ! OR   10t_eddy= 10.0_pr / ( 3.0_pr * Cf )   OR   5t_eddy= 5.0_pr / ( 3.0_pr * Cf )
+           
+           IF ( floor(t / teddy_interval) > teddy_interval_end(teddy_interval_numbers) ) THEN
+              IF (par_rank.EQ.0) THEN
+                 PRINT *, 'Error ::   Unknown   time   for   varying_Goal   in   user_post_process__VT()'
+                 WRITE(*,'(3(A,F))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
+                 PRINT *,' Exiting ...'
+              END IF
+              CALL parallel_finalize
+              STOP
+           END IF
+
+           i = MAXVAL(MINLOC(teddy_interval_end , mask = teddy_interval_end .GT. floor(t / teddy_interval) ))
+           Psgs_diss_goal__AdpEpsSp = Psgs_diss_goal__AdpEpsSp__varying(i)
+           eps_min__AdpEpsSp        = eps_min__AdpEpsSp__varying(i)
+           eps_max__AdpEpsSp        = eps_max__AdpEpsSp__varying(i)
+           IF (par_rank.EQ.0) WRITE(*,'(" VT:  PSGSD_Goal/eps_min/eps_max/teddy_interval/(#)    = ",4F12.5,A,I2,A)') &
+                              Psgs_diss_goal__AdpEpsSp__varying(i), eps_min__AdpEpsSp__varying(i), eps_max__AdpEpsSp__varying(i), teddy_interval, '   (',i,')'
+           
+       END IF
 
 
 

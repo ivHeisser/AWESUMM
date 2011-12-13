@@ -20,8 +20,6 @@ path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
 
-maxrat=10;
-
 eps=-1.0;
 j_range=[0 20];
 bounds=[-3 3 0 1 0 100];
@@ -49,26 +47,22 @@ plot_component='MyDomain';
 %j_max=3;
     cd('..')
     [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-        = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0,spm);
+        = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
     cd('mfiles')
-
-    size(xstm)
-    size(ystm)
-    size(zstm)
-    
-    max(zstm)
-    min(zstm)
-
+size(xstm)
+size(ystm)
+size(zstm)
+max(zstm)
+min(zstm)
     nps=max(zstm)+1
-    
+
     scatter(xstm,ystm,2,zstm)
     colorbar('SouthOutside')
     colormap(jet(nps))
     set(gca,'clim',[-0.5 nps-0.5])
 
-                minlen=min((xmax-xmin),(ymax-ymin));
-            yasp=min((ymax-ymin)/minlen,maxrat);
-            xasp=min((xmax-xmin)/minlen,maxrat);
+            yasp=ymax-ymin;
+            xasp=xmax-xmin;
             
             set(gca,'PlotBoxAspectRatio',[xasp,yasp,1])
             set(gca,'FontSize',20)

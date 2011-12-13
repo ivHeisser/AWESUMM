@@ -67,7 +67,7 @@ MODULE user_case
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl, preconorig, temphump
   INTEGER :: precontype
-
+ 
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -351,12 +351,12 @@ CONTAINS
        nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
-       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
-       END DO
+       !DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       !   n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+       !   n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       !   n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       !   n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+       !END DO
     END IF    
 
     IF (par_rank.EQ.0) THEN
@@ -546,7 +546,7 @@ CONTAINS
         IF (myiter.ne.1) curtau = curtau*delnold/(delnold-deln)
         delnold=deln
         nold=nold-deln*curtau
-        IF (ABS(nold) < 1.0e-08) nold=nold*1.0e+09
+        IF (ABS(nold) < 1.0e-04) nold=nold*1.0e+05
         IF (myiter.eq.1) initdiff=ABS(deln)
         iterdiff=ABS(deln)/initdiff
         IF (ABS(deln)<1.0e-16) iterdiff=0.0_pr
@@ -7036,7 +7036,7 @@ CONTAINS
     IF (ICver==4) ppert=.TRUE.
     IF (ICver==3) upert=.TRUE.
 
-    IF (adaptAt) THEN
+    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
        IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
        At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
        IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
@@ -7376,6 +7376,7 @@ CONTAINS
     REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
+    CHARACTER(LEN=8):: numstrng, procnum
 
     IF (adaptbuffRe) THEN
        IF (dobuffRe) THEN
@@ -7482,7 +7483,6 @@ CONTAINS
        END IF
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
-
   END SUBROUTINE user_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine

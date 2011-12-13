@@ -7,7 +7,7 @@ end
 
 xoffset=0.0;
 yshift=0;
-maxrat=10;
+maxrat=1;
 myAt=0.1;
 mydelp=0.01;
 numlines=9;
@@ -59,8 +59,8 @@ cd(local_dir)
         
 eps=0.0;
 plot_type = 'surf';
-j_range=[0 6];
-bounds=[-1 1 0 1 -10 10];
+j_range=[0 4];
+bounds=[-maxrat maxrat 0 1 -10 10];
 az=0;
 el=90;
 slev=0.9;
@@ -92,7 +92,8 @@ end
 if iter2<0
     sidebyside=0;
 end
-
+bounds 
+pause
 for sit=1:numsits
     cd('..')
     spm=spm1;
@@ -1439,7 +1440,8 @@ if abs(numlines) > 1 && (liney==0 || liney==2)
     end
 end
 end
-
+bounds
+pause
 if numlines>-1
     fprintf('time = %12.8f\n', time);     % 6/7/07 addition
     
@@ -1551,10 +1553,10 @@ if numlines>-1
         yasp=min((ymax-ymin)/minlen,maxrat);
         xasp=min((xmax-xmin)/minlen,maxrat);
         zasp=min((zmax-zmin)/minlen,maxrat);
-  %      set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
-  %      set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
-  %      set(gca,'FontSize',16)
-  %      colorbar;
+        set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
+        set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
+        set(gca,'FontSize',16)
+        colorbar;
         colorbar('location','southoutside')
   %      colorbar('vert','FontSize',12);
         zlabel('solution')
@@ -1593,9 +1595,9 @@ if numlines>-1
             yasp_1=min((ymax_1-ymin_1)/minlen_1,maxrat);
             xasp_1=min((xmax_1-xmin_1)/minlen_1,maxrat);
             zasp_1=min((zmax_1-zmin_1)/minlen_1,maxrat);
- %           set(gca,'PlotBoxAspectRatio',[yasp_1,xasp_1,zasp_1])
- %           set(gca,'xlim',[ymin_1,ymax_1],'ylim',[xmin_1,xmax_1],'zlim',[zmin_1,zmax_1]);
-    %      set(gca,'FontSize',16)
+            set(gca,'PlotBoxAspectRatio',[yasp_1,xasp_1,zasp_1])
+            set(gca,'xlim',[ymin_1,ymax_1],'ylim',[xmin_1,xmax_1],'zlim',[zmin_1,zmax_1]);
+          set(gca,'FontSize',16)
     %      colorbar;
             colorbar('location','southoutside')
     %      colorbar('vert','FontSize',12);

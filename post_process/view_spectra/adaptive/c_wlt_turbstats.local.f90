@@ -50,6 +50,8 @@ PROGRAM wavelet_interpolation
 
   ! Temporary variables for Parallel Mathematical Operations (e.g. SUM, MIN, MAX)
   REAL(pr) :: tmp1, tmp2, tmp3
+  
+  INTEGER  ::  io_status
 
 
 
@@ -108,7 +110,14 @@ PROGRAM wavelet_interpolation
   
   
   
-  
+
+  IF (par_rank.EQ.0) THEN
+     OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'spectra.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+     IF( io_status == 0 )   READ (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  begin_station_num
+     CLOSE (UNIT_SEQUENTIAL_RUN)
+  END IF
+  CALL parallel_broadcast_int( begin_station_num )
+  end_station_num = begin_station_num
   
   
   
@@ -202,7 +211,7 @@ PROGRAM wavelet_interpolation
      !  dim = 3
 
 #ifdef MULTIPROC
-     domain_meth  = 1
+     domain_meth  = 3
      domain_split = 1
      domain_div   = 0
      domain_debug = .FALSE.
@@ -449,14 +458,17 @@ PROGRAM wavelet_interpolation
 
      !CALL pre_init_DB
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+     IF (par_rank.EQ.0) PRINT *, ' AFTER init_DB' 
      
      CALL set_weights()
+     IF (par_rank.EQ.0) PRINT *, ' AFTER set_weights' 
 
      ! this is conditioned by non-updated init_DB subroutine for db_lines,
      ! as soon as it is updated, inverse transform to be removed for all the databases
      IF (TYPE_DB.EQ.DB_TYPE_LINES) &
           CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
                                 nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+     IF (par_rank.EQ.0 .AND. TYPE_DB.EQ.DB_TYPE_LINES) PRINT *, ' AFTER c_wlt_trns_mask' 
      !-------------------------------------------------------------------------------------------------
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------
@@ -523,6 +535,14 @@ PROGRAM wavelet_interpolation
      CALL read_solution_free (scl)
      
   END DO !loop through stations
+
+
+
+  IF (par_rank.EQ.0) THEN
+     OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = 'spectra.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+     WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  begin_station_num+step_station_num
+     CLOSE (UNIT_SEQUENTIAL_RUN)
+  END IF
 
 
 
