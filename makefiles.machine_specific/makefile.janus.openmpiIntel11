@@ -18,17 +18,15 @@ CGNSLIBDIR = /usr/local/cgnslib_2.5/lib/
 CGNSINC    = /usr/local/cgnslib_2.5/include/
 
 # MPI library (standard compilation)
-# First, load this module:          use .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib
+# First, load this module:          use .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.7_ib
 MPIINC   =  
 MPILIB   =  
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-# ZOLTANLIB= -L./lib/partitioning/Intel11/Zoltan_v3.1/src/Obj_janus_OpenMPI/ -lzoltan
-# ZOLTANINC= -I./lib/partitioning/Intel11/Zoltan_v3.1/src/include/
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/Intel11/lib/ -lzoltan
-ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/Intel11/include/
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/BUILD_DIR/lib/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/BUILD_DIR/include/
 
 
 ############################

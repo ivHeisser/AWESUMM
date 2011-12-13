@@ -61,7 +61,7 @@ CONTAINS
        ALLOCATE(n_var_mom(1:dim))
        n_var_mom = 0
     ELSE
-       n_visc = n_var
+       n_visc = n_integrated + 1
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
@@ -76,7 +76,6 @@ CONTAINS
        END IF
        IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
     END IF
-
   END SUBROUTINE hyper_setup
   !
   ! read variables from input file for this user case 
@@ -222,8 +221,8 @@ CONTAINS
        END DO
        
        ! Time average viscosity
-       q_wght = 0.5_pr
-       q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
+       q_wght = 0.0_pr
+       q_wght = 1.0_pr*MAXVAL(c*dt/MINVAL(hh))
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        print*, 'dt q_wght ', dt, q_wght

@@ -47,6 +47,7 @@ MODULE parallel
        parallel_comm_wgh,                & ! (weights)
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
+       parallel_vector_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
        parallel_broadcast_int,           & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
@@ -789,6 +790,45 @@ CONTAINS
     END IF
     
   END SUBROUTINE parallel_global_sum
+
+
+  !-----------------------------------------------------------
+  ! perform global operation (across all the processors) for a vector
+  ! INTEGER, REAL             - global summation
+  ! LOGICALOR                 - global OR operation
+  ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
+  ! (parameter order reflects the frequency of their occurrence)
+  SUBROUTINE parallel_vector_sum (REAL, INTEGER,LOGICALOR,INTEGERMAXVAL,REALMAXVAL, REALMINVAL, LENGTH)
+    USE precision
+    INTEGER, INTENT(IN) :: LENGTH
+    LOGICAL, DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: LOGICALOR
+    INTEGER, DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
+    REAL(pr), DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
+    LOGICAL, DIMENSION(LENGTH) :: status_recv
+    INTEGER, DIMENSION(LENGTH) :: ierror, istatus_recv
+    REAL(pr), DIMENSION(LENGTH) :: rstatus_recv
+    
+    IF (PRESENT(REAL)) THEN
+       CALL MPI_ALLREDUCE ( REAL, rstatus_recv, LENGTH, MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD, ierror)
+       REAL = rstatus_recv
+    ELSE IF (PRESENT(INTEGER)) THEN
+       CALL MPI_ALLREDUCE ( INTEGER, istatus_recv, LENGTH, MPI_INTEGER, MPI_SUM, MPI_COMM_WORLD, ierror)
+       INTEGER = istatus_recv
+    ELSE IF (PRESENT(LOGICALOR)) THEN
+       CALL MPI_ALLREDUCE ( LOGICALOR, status_recv, LENGTH, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ierror)
+       LOGICALOR = status_recv
+    ELSE IF (PRESENT(REALMAXVAL)) THEN
+       CALL MPI_ALLREDUCE ( REALMAXVAL, rstatus_recv, LENGTH, MPI_DOUBLE_PRECISION, MPI_MAX, MPI_COMM_WORLD, ierror)
+       REALMAXVAL = rstatus_recv
+    ELSE IF (PRESENT(REALMINVAL)) THEN
+       CALL MPI_ALLREDUCE ( REALMINVAL, rstatus_recv, LENGTH, MPI_DOUBLE_PRECISION, MPI_MIN, MPI_COMM_WORLD, ierror)
+       REALMINVAL = rstatus_recv
+    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN 
+       CALL MPI_ALLREDUCE ( INTEGERMAXVAL, istatus_recv, LENGTH, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD, ierror)
+       INTEGERMAXVAL = istatus_recv
+    END IF
+    
+  END SUBROUTINE parallel_vector_sum
   !
   !-----------------------------------------------------------
   ! send given nodes to other processors and receive some unknown number of nodes
@@ -3106,6 +3146,14 @@ CONTAINS
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
     REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
   END SUBROUTINE parallel_global_sum
+  !--------------------------------------------------------
+  SUBROUTINE parallel_vector_sum (LOGICALOR,INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL, REALMINVAL,LENGTH)
+    USE precision
+    INTEGER, INTENT(IN) :: LENGTH
+    LOGICAL, DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: LOGICALOR
+    INTEGER, DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
+    REAL(pr), DIMENSION(LENGTH), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
+  END SUBROUTINE parallel_vector_sum
   !--------------------------------------------------------
   SUBROUTINE parallel_broadcast ( REAL )
     USE precision
