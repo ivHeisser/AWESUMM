@@ -642,7 +642,7 @@ CONTAINS
        END DO
     END IF    
     
-    IF(hypermodel .NE. 0 .AND. t < 5.0_pr ) THEN
+    IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
@@ -1048,7 +1048,7 @@ CONTAINS
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(1)) THEN
                          IF(t<3.0_pr) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma !+ 0.03_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-TANH(t)) 
+                            rhs(shift+iloc(1:nloc)) =  Ma + 0.03_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
                          END IF
@@ -6710,7 +6710,7 @@ CONTAINS
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
+    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic(u_integrated,ng,user_rhs)
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -6734,7 +6734,7 @@ CONTAINS
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
-    IF(hypermodel .NE. 0) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic(u_p,ng,user_Drhs)
 
   END FUNCTION user_Drhs
 
@@ -6767,15 +6767,9 @@ CONTAINS
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
 
-    CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
-
-
-
-
-
-
 
 
 
