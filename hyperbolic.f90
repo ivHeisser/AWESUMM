@@ -29,7 +29,6 @@ MODULE hyperbolic_solver
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
-
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag
   
@@ -56,15 +55,14 @@ CONTAINS
     END IF
 
     IF(ireg == 0) THEN
-       n_var_additional = 1
        IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
        ALLOCATE(n_var_mom(1:dim))
        n_var_mom = 0
     ELSE
        n_visc = n_var
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_interpolate(1:n_visc,0) = .TRUE.  
-       n_var_interpolate(1:n_visc,1) = .TRUE. 
+       n_var_interpolate(n_visc,0) = .TRUE.  
+       n_var_interpolate(n_visc,1) = .TRUE. 
        IF(.NOT.ALLOCATED(n_var_hyper)) THEN
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.

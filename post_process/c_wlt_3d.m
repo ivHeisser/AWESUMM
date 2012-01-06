@@ -26,6 +26,7 @@ function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
 global RYB
 global Umn
 global Zmn Zmx
+global xh yh zh uh % for UQ use
 
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
@@ -270,7 +271,11 @@ if( strcmp(fig_type , 'solution') )
   [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
  
-  
+  xh=x;
+  yh=y;
+  zh=z;
+  uh=u;
+ 
   if plot_component == 'U'
       if ~isempty(Umn)
          u = u + Umn;

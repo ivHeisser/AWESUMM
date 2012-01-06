@@ -1,8 +1,11 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
-function showme3D(fileName,varName,st_num,fig_type)
+function showme3D(fileName,varName,st_num,fig_type,usestat)
 global RYB
 global Umn
+global xh yh zh uh % for UQ use
+global yf xf ye xe
+
 Umn = 0.0;
 varName
 if ~isempty(strmatch(varName,'modWij','exact'))
@@ -49,7 +52,7 @@ cd(local_dir)
 %
 %
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
- 
+figure(1);
 c_wlt_3d( ...
  fileName ... %file,
 , [ 0 20] ...% j_range,
@@ -63,8 +66,46 @@ c_wlt_3d( ...
 , 0.9 ...% slev,
 , varName ...% plot_comp,
 , st_num ...% station_num,
-, 0 ...% fignum,
+, 0 ...% fignum,youthe
 , [0 0 0 1000]...% x0,
 , [[0 1 0]' [1 0 0]'] ) % n0 
 set(gca,'View',[0 90])
 
+if nargin> 4 & usestat==1
+  Jrefine=2;
+  il=find(max(0,yh+1+1e-12),1,'first');
+  ir=find(max(0,yh-1+1e-12),1,'first');
+  Xi=linspace(min(xh),max(xh),(length(xh)-1)*2^Jrefine+1);
+  for iy=il:ir
+      i=iy-il+1;
+      Ui=interp1(xh,uh(iy,:,1),Xi,'spline');
+      Ys(i)=yh(iy);
+      %dUi=diff(Ui);
+      %imx=find(abs(dUi)==max(abs(dUi)),1);
+      %Xs(i)=0.5*(Xi(imx)+Xi(imx+1));
+      %find(abs(Ui)>max(abs(Ui))-1.0e-7)
+      Xs(i)=mean(Xi(find(abs(Ui)==max(abs(Ui)))));
+      %Xs(i)=Xi(find(Ui-max(Ui)==0,1));
+      Xse(i)=atan2(sqrt(1.0-yh(iy)^2),-yh(iy))/pi;
+  end
+  figure(2);
+  plot(Ys,Xs,Ys,Xse);
+  legend('numerical','theoretical',0);
+  ylabel('\beta');
+  xlabel('x_s');
+
+  %PDF distribution
+  Npdf=1.0e+06;
+  alph =0.6*randn(Npdf,1);
+  bet=0*alph;
+  ind=find(alph);
+  bet(ind) = (-1+sqrt(1+4*alph(ind).^2))/2./alph(ind);
+  Xbet=interp1(Ys,Xs,bet,'spline');
+  Xsbet=atan2(sqrt(1.0-bet.^2),bet)/pi;
+  figure(3);
+  [xf,yf]=ksdensity(Xbet);
+  [xe,ye]=ksdensity(Xsbet);
+  plot(yf,xf,ye,xe);
+  legend('numerical','theoretical',0);
+end
+    

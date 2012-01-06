@@ -115,6 +115,10 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
 
+    IF(hypermodel /= 0) THEN
+       n_var_additional = n_var_additional + 1
+       n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    END IF
 
     ! Spatial Adaptive Epsilon
     IF (verb_level.GT.1) THEN
