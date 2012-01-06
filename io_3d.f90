@@ -3133,8 +3133,10 @@ CONTAINS
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
-UTMP(1:nwlt_tmp+1,u_slot) = REAL(curparrank,pr)
-PRINT *, 'my curparrank', curparrank
+          IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
+             UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+          END IF
+
           !
           ! Save the variable name if we are doing do_read_all_vars
           !

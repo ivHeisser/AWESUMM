@@ -1,8 +1,6 @@
-function [xstm,ystm,zstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time] ... 
-    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,mode_int,x0,n0,spm)
+function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ... 
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm)
 
-% mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
-% mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
 global POSTPROCESS_DIR
 if isunix
   res2matlab_processor = 'res2matlab.out';
@@ -15,18 +13,18 @@ if size(bounds,2) ~= 6
   % otherwise, it will be defined by bounds(1:6), also inside res2matlab.f90
 end
 do_par_read = 0;  % default - read single .res file only
-if nargin == 11  % spm present
+if nargin == 10  % spm present
   if strcmpi(spm,'p')
     do_par_read = 1; %     - read parallel .res files
   end
 end
      
-xstm=0; ystm=0; zstm=0; stm_indx=0;
+xstm=0; ystm=0; zstm=0; cstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
 fprintf(fid,'%s\n',file);
-fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
-	eps,bounds,j_min,j_max,station_num,station_num,mode_int,do_par_read);
+fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i\n',...
+	eps,bounds,j_min,j_max,station_num,station_num,do_par_read);
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
@@ -44,10 +42,11 @@ end
 ffl = 'wrk.dat';
 fid = fopen(ffl,'rb','n');
 dummyInteger = fread(fid,1,'int32');
-arr = fread(fid,3,'int32');           % dim,num,nxyz(dim)
+arr = fread(fid,4,'int32');           % dim,np,num,nxyz(dim)
 dim = arr(1);
-nz = arr(2);
-stm_num = arr(3);
+np = arr(2)
+nz = arr(3);
+stm_num = arr(4);
 dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,dim*2+1,'double');           % bounds(1:dim*2), time
 xmin = arr(1);
@@ -77,6 +76,9 @@ dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,3)
 zstm = transpose(arr);
 
+dummyInteger = fread(fid,2,'int32');
+arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,4)
+cstm = transpose(arr);
 
 %if dim == 3
   stm_indx(1:stm_num,1:dim) = 0.0;
@@ -104,9 +106,6 @@ else
   delete('wrk.dat')
 end
 
-% mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
-% mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
-
 istm=0;
 %if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
 if exist('x0') & exist('n0') % find the grid points between planes
@@ -123,6 +122,7 @@ if exist('x0') & exist('n0') % find the grid points between planes
   xstm=xstm(ii);
   ystm=ystm(ii);
   zstm=zstm(ii);
+  cstm=cstm(ii);
   stm_indx=stm_indx(ii);
   istm=length(xstm);
 end

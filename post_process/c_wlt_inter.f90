@@ -151,11 +151,11 @@ PROGRAM wavelet_interpolation
      !
      DO idim = 1,dim
         ibounds(2*idim-1) = 0
-        DO WHILE (xx_out(ibounds(2*idim-1),dim) < bounds(2*idim-1) .AND. ibounds(2*idim-1) < nxyz_out(idim))
+        DO WHILE (xx_out(ibounds(2*idim-1),idim) < bounds(2*idim-1) .AND. ibounds(2*idim-1) < nxyz_out(idim))
            ibounds(2*idim-1) = ibounds(2*idim-1)+1
         END DO
         ibounds(2*idim) = nxyz_out(idim)
-        DO WHILE (xx_out(ibounds(2*idim),dim) > bounds(2*idim) .AND. ibounds(2*idim) > 0)
+        DO WHILE (xx_out(ibounds(2*idim),idim) > bounds(2*idim) .AND. ibounds(2*idim) > 0)
            ibounds(2*idim) = ibounds(2*idim)-1
         END DO
      END DO
