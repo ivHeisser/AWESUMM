@@ -2554,9 +2554,9 @@ MODULE threedobject
             iter = iter + 1
             IF (analyzing2 .AND. iter > 1) THEN
                numProblems = numProblems + 1
-               IF (MOD(numProblems,100) == 0) THEN
-                  PRINT *,'number of inconclusive points = ',numProblems
-               END IF
+               !IF (MOD(numProblems,100) == 0) THEN
+               !   PRINT *,'number of inconclusive points = ',numProblems
+               !END IF
             END IF
             IF (analyzing) THEN
                PRINT *,'problem at ',i,' 1035'
@@ -2626,7 +2626,7 @@ MODULE threedobject
          END IF
       END DO
 
-      IF (analyzing2) PRINT *,'number of inconclusive points = ',numProblems
+      !IF (analyzing2) PRINT *,'number of inconclusive points = ',numProblems
 
       IF(wrtFlag)  THEN 
          CLOSE (UNIT = 2195)

@@ -61,7 +61,7 @@ CONTAINS
        ALLOCATE(n_var_mom(1:dim))
        n_var_mom = 0
     ELSE
-       n_visc = n_integrated + 1
+       n_visc = n_integrated + 2  !saving viscosity as nprs+1
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
@@ -225,7 +225,7 @@ CONTAINS
        q_wght = 1.0_pr*MAXVAL(c*dt/MINVAL(hh))
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       print*, 'dt q_wght ', dt, q_wght
+       IF(par_rank .EQ. 0)print*, 'dt q_wght ', dt, q_wght
        IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
     END IF

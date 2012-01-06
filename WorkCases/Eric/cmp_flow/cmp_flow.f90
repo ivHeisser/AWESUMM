@@ -317,6 +317,9 @@ CONTAINS
     
        n_var_additional = 1
 
+    IF(hypermodel .NE. 0) THEN
+       n_var_additional = n_var_additional + 1
+    END IF
 
     IF (adapttmp) THEN
        n_var_additional = n_var_additional + 1
@@ -424,6 +427,9 @@ CONTAINS
     END IF
     nprs = dim+2+Nspec
 
+
+
+
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
 !       nvel(i) = i
@@ -464,6 +470,8 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
+    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
+
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
@@ -503,8 +511,8 @@ CONTAINS
        END DO
     END IF
 
-    IF (obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask'
-    IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone'
+    IF (obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
+    IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone  '
 
 
 
@@ -547,7 +555,7 @@ CONTAINS
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_var_pressure,:) = .TRUE.  
+    n_var_interpolate(1:nprs,:) = .TRUE.  
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
@@ -573,7 +581,9 @@ CONTAINS
     ! setup which variables we will save the solution
     !
     n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
+    n_var_save(1:nprs) = .TRUE. ! save all for restarting code
+    IF(hypermodel .NE. 0) n_var_save(nprs+1) = .TRUE.
+
     IF (adapttmp) n_var_save(nton) = .TRUE.
     IF (adaptbuffRe) n_var_save(nbRe)  = .TRUE.
     IF (savebuoys) n_var_save(ndpx)    = .TRUE.
@@ -646,16 +656,16 @@ CONTAINS
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
-!       n_var_hyper(nden) = .TRUE.
+       !n_var_hyper(nden) = .TRUE.
 !       n_var_hyper(neng) = .TRUE.
-       n_var_hyper(1:nden+dim+1) = .TRUE.
+       n_var_hyper = .TRUE.
 
        IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
        ALLOCATE(n_var_hyper_active(1:n_integrated))
        n_var_hyper_active = .FALSE.
-!       n_var_hyper_active(nden) = .TRUE.
+      ! n_var_hyper_active(nden) = .TRUE.
 !       n_var_hyper_active(neng) = .TRUE.
-       n_var_hyper_active(1:nden+dim+1) = .TRUE.
+       n_var_hyper_active = .TRUE.
     END IF
 
     IF (par_rank.EQ.0) THEN
@@ -704,73 +714,75 @@ CONTAINS
 
     REAL(pr), DIMENSION(nlocal,1) :: forcing
 
-
-    !establish quiescent fluid
-
-    u(:,nden)              = 1.0_pr
-    DO i=1,dim
-       u(:,nvel(i)) = 0.0_pr!1.e-5_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-1.0_pr)**2 + (x(:,2)-1.0_pr)**2) / 0.04_pr )
-    END DO
-    u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-    IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
-
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
+     !do nothing
+  ELSE IF (IC_restart_mode .EQ. 0) THEN
+     !establish quiescent fluid
+     u(:,nden)              = 1.0_pr
+     DO i=1,dim
+        u(:,nvel(i)) = 0.0_pr!1.e-5_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-1.0_pr)**2 + (x(:,2)-1.0_pr)**2) / 0.04_pr )
+     END DO
+     u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
+     
 !!$    IF (ICver == 0) THEN !add 2D gaussian in density
 !!$       u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )
 !!$       u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-
+     
 !!$    ELSE IF (ICver == 2) THEN  !Impart flow in x-direction
-
-
-    IF (ICver .EQ. 0) THEN
-       
-       u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
-       u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-
-    ELSE
-       
-       u(:,nden)              = 1.0_pr! +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-1.0_pr)**2 + (x(:,2)-1.0_pr)**2) / 0.04_pr )! gaussian centered on x = 1,1
-       u(:,nvel(1))       = Ma*(1.0_pr-penal)
-       forcing(:,1)           = Ma*(1.0_pr-penal)
-       !smoothing 
-       IF(chi_smooth) THEN
-          CALL diffsmooth (u(:,nvel(1)),forcing,nlocal,1,1,01,0,0.75_pr,delta_smooth,4.0_pr,-2,j_lev,1,.FALSE.)
-       END IF
-       u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-    END IF
+     
+     
+     IF (ICver .EQ. 0) THEN
+        
+        u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
+        u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+        
+     ELSE
+        
+        u(:,nden)              = 1.0_pr! +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-1.0_pr)**2 + (x(:,2)-1.0_pr)**2) / 0.04_pr )! gaussian centered on x = 1,1
+        u(:,nvel(1))       = Ma*(1.0_pr-penal)
+        !forcing(:,1)           = Ma*(1.0_pr-penal)
+        !smoothing 
+        !IF(chi_smooth) THEN
+        !   CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,delta_smooth,4.0_pr,-2,j_lev,1,.FALSE.)
+        !END IF
+        u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+     END IF
 !!$    END IF
-
+     
 !!$    u(:,nden)              = 1.0_pr
 !!$    u(:,nvel(1):nvel(dim)) = 0.0_pr
 !!$    u(:,nvel(1))           = Ma
 !!$    u(:,neng)              = Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 !!$    IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
-
-    !for BC's
-    e0top = (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst  !to hold temperature on boundaries, KE = 0
-    e0bot  = e0top
+     
+  END IF
+  !for BC's
+  e0top = (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst  !to hold temperature on boundaries, KE = 0
+  e0bot  = e0top
   
-    IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
-    ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
-    bndvals(:,:) = 0.0_pr
+  IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
+  ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
+  bndvals(:,:) = 0.0_pr
+  
+  !quiescent boundary for Freund
+  bndvals(nden,:)               =  1.0_pr
+  bndvals(neng,:)               =  u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+  bndvals(nvel(1):nvel(dim),:)  = 0.0_pr
+  
+  !add inflow boundary
+  IF (BCver .EQ. 1) THEN
+     bndvals(nvel(1),:)    = Ma
+     bndvals(neng,:)              = u(:,nden)*Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+  END IF
+  
+  
+  
+END SUBROUTINE user_initial_conditions
 
-    !quiescent boundary for Freund
-    bndvals(nden,:)               =  1.0_pr
-    bndvals(neng,:)               =  u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-    bndvals(nvel(1):nvel(dim),:)  = 0.0_pr
-
-    !add inflow boundary
-    IF (BCver .EQ. 1) THEN
-       bndvals(nvel(1),:)    = Ma
-       bndvals(neng,:)              = u(:,nden)*Ma**2.0_pr/2.0_pr + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-    END IF
-    
-
-
-  END SUBROUTINE user_initial_conditions
-
-  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
+SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
     REAL (pr), DIMENSION (nlocal,MAX(Nspecm,1)), INTENT(IN) :: Yloc
     INTEGER, INTENT(IN) :: meth, myjl
@@ -1047,7 +1059,7 @@ CONTAINS
                       IF(ie == nden) THEN
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(1)) THEN
-                         IF(t<3.0_pr) THEN
+                         IF(t<3.0_pr .AND. IC_restart_mode .NE. 3) THEN
                             rhs(shift+iloc(1:nloc)) =  Ma + 0.03_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
@@ -5897,6 +5909,8 @@ CONTAINS
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL(pr), DIMENSION(nlocal,1) :: forcing
+    REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
     IF(read_geometry) THEN
@@ -5906,9 +5920,11 @@ CONTAINS
         + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
     END IF
     
-!    IF(chi_smooth) THEN
-!       CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.1_pr,delta_smooth,4.0_pr,-2,j_lev,1,.FALSE.)
-!    END IF
+    IF(chi_smooth .AND. t<15.0_pr ) THEN
+      ! forcing(:,1)           = 0.0_pr
+       smooth_coeff = -0.02_pr * (tanh(t-10.0_pr)-1.0_pr)/2.0_pr
+       CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,smooth_coeff,4.0_pr,-2,j_lev,1,.FALSE.)
+    END IF
 
 !!$square obstacle
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
@@ -6149,8 +6165,8 @@ CONTAINS
           shift=(i-1)*ng
 !!$          IF (obstacle == .TRUE. .AND. i == nden .AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
 !!$             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.67_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
+          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
 
           ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
@@ -6210,11 +6226,11 @@ CONTAINS
 !!$          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))  !we need velocity
 !!$       END DO 
 !!$       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(v(1:ng,dim+1)-1.0_pr)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta)))) !we need temperature
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
-          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.67_pr*t)**2.0_pr*v(1:ng,i)/eta  !we need velocity
+          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr*v(1:ng,i)/eta  !we need velocity
        END DO
-       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(0.67_pr*t)**2.0_pr*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
+       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
     ELSE IF (obstacle == .TRUE.) THEN
        DO i = 1,dim
           int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta  !we need velocity
@@ -6429,8 +6445,8 @@ CONTAINS
           shift=(i-1)*ng
 !!$          IF (obstacle == .TRUE. .AND. i == nden.AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
 !!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.67_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
+          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
           ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
           ELSE
@@ -6515,11 +6531,11 @@ CONTAINS
 !!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+i)
 !!$       END DO
 !!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+dim+1)!check if temperature in subroutine is formed same as TT in brinkman
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
-          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.67_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
+          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
        END DO
-       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.67_pr*t)**2.0_pr/eta*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
+       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
     ELSE IF (obstacle == .TRUE.) THEN
        DO i = 1,dim
           !internal rhs, not user_rhs
@@ -6638,8 +6654,8 @@ CONTAINS
           shift=(i-1)*ng
 !!$          IF (obstacle == .TRUE. .AND. i == nden .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !add brinkman term to the continuity equation
 !!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.67_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
+          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
 
           ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
@@ -6676,11 +6692,11 @@ CONTAINS
 !!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
 !!$       END DO
 !!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<1.5_pr .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
-          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.67_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
+          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
        END DO
-       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.67_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
+       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
     ELSE IF (obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
        DO i = 1,dim
           int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,nden)
@@ -6710,7 +6726,7 @@ CONTAINS
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic(u_integrated,ng,user_rhs)
+    IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -6734,7 +6750,7 @@ CONTAINS
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
-    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF(hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
 
   END FUNCTION user_Drhs
 
@@ -6767,7 +6783,7 @@ CONTAINS
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
 
-    IF(hypermodel .NE. 0 .AND. t<5.0_pr) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
 
@@ -7674,13 +7690,19 @@ CONTAINS
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
     MAreport = maxMa
-    IF (convcfl.OR. t > 5.0_pr) THEN  !use acoustic cfl for initial states when acoustics dominate
+    IF (convcfl) THEN  !use acoustic cfl for initial states when acoustics dominate
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
 
-   
+    IF (IC_restart_mode .EQ. 3 .OR. t > 5.0_pr) THEN  !Reduce shock-capturing to density after impulsive transients dissipate
+       n_var_hyper = .FALSE.
+       n_var_hyper(nden) = .TRUE.
+       n_var_hyper_active = .FALSE.
+       n_var_hyper_active(nden) = .TRUE.
+    END IF
+
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
@@ -7744,12 +7766,13 @@ CONTAINS
   END SUBROUTINE user_post_process
 
 
-SUBROUTINE diffsmooth (smoothu,forcingu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
+SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
     !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
     !written by Scott Reckinger
     !
     !PARAMETERS:
     !   smoothu      - Both input and output of field that will be smoothed
+    !   forcingu     - Forcing function for brinkman penalization (compactly supported)
     !   nlocal       - field size (number of points in smoothu)
     !   ne_local     - number of variables in smoothu
     !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
@@ -7763,10 +7786,9 @@ SUBROUTINE diffsmooth (smoothu,forcingu,nlocal,ne_local,methdiff,IDdiff,diffdir,
     !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
     !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
     !
-    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
+    !REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
     INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
@@ -7831,21 +7853,21 @@ SUBROUTINE diffsmooth (smoothu,forcingu,nlocal,ne_local,methdiff,IDdiff,diffdir,
                    IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
                       IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
                          IF (diffdir .EQ. 0) THEN
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2) -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
                          ELSE
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir)  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))!  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
                          END IF
                          DO ii=1,dim
-                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii) -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
                          END DO
                       ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
 
                       END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
                    ELSE
                       IF (diffdir .EQ. 0) THEN
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2) -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
                       ELSE
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir) -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
                       END IF
                    END IF
                 END IF
