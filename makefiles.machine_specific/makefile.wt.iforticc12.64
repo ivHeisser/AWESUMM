@@ -13,17 +13,17 @@ HDFLIBDIR	=	/usr/local/hdf.4.1r5-linux/lib
 HDFINC		=	/usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS	=	YES
+SUPPORT_CGNS	=	NO
 CGNSLIBDIR		=	/usr/local/lib
 CGNSINC			=	/usr/local/include
 
 # MPI library (standard compilation)
 MPIINC		=	-I/usr/include/openmpi-x86_64
-MPILIB		=	-pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl
+MPILIB		=	-pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN	=	YES
+SUPPORT_ZOLTAN	=	NO
 ZOLTANLIB		=	-L/usr/local/Zoltan/lib -lzoltan
 ZOLTANINC		=	-I/usr/local/Zoltan/include
 
@@ -36,7 +36,7 @@ LINK    =	$(FC)
 LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
-LOCAL_COMPILE_MODE=11
+LOCAL_COMPILE_MODE=777
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
@@ -103,9 +103,23 @@ ifeq ($(LOCAL_COMPILE_MODE),6)
 else
 ifeq ($(LOCAL_COMPILE_MODE),7)
   #unoptimized + debug
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -traceback -check bounds
-  F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -traceback -check bounds 
+  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -traceback -check bounds -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -traceback -check bounds -Wl,-stack_size,0x80000000
   CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
+
+else
+ifeq ($(LOCAL_COMPILE_MODE),77)
+  #unoptimized + no debug
+  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -Wl,-stack_size,0x80000000
+  CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+
+else
+ifeq ($(LOCAL_COMPILE_MODE),777)
+  #unoptimized + no debug
+  FFLAGS   =  -O1 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O1 -g -fpp -warn nousage  -warn errors -Wl,-stack_size,0x80000000
+  CCFLAG   =	-O1 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),8)
@@ -128,7 +142,8 @@ endif
 endif
 endif
 endif
-
+endif
+endif
 
 
 

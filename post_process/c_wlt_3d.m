@@ -118,7 +118,7 @@ fprintf(1,'  figure : %d         (number to use for output)\n', fignum );
 %  xmin, xmax, ymin, ymax, zmin, zmax, time
 if( strcmp(fig_type , 'coeff') )
   
-  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
+  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
       = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0,spmarker);
   
   
@@ -164,9 +164,8 @@ end %if( strcmp(fig_type , 'coeff') )
 %  xmin, xmax, ymin, ymax, zmin, zmax
 if( strcmp(fig_type , 'grid') )
   
-  [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spmarker);
-  
+  [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
+      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker);
 
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   

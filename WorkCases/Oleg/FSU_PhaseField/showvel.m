@@ -115,8 +115,8 @@ if( zmin == zmax )
     zmin = zmax -1;
     zmax= zmax;
 end
-zmin=-1;
-zmax=1;
+%zmin=-1;
+%zmax=1;
     if (opfigs==1)
         figure
     end
@@ -205,8 +205,8 @@ if( zmin == zmax )
     zmin = zmax -1;
     zmax= zmax;
 end
-zmin=-1;
-zmax=1;
+%zmin=-1;
+%zmax=1;
 %ymax=2*ymax-ymin;
 
     if (opfigs==1)

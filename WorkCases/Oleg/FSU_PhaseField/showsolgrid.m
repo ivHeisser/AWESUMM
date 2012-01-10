@@ -257,8 +257,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             for i=1:casefoldersup
                 cd('..')
             end
-            [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+            [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
+                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
             if slicenum>0 && dim==3
                 if dimtoslice==1
                     stmsrt=sort(xstm);
@@ -386,8 +386,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 for i=1:casefoldersup
                     cd('..')
                 end
-                [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+                [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
+                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
                 cd(local_dir)
                 
                 if zmax == zmin
