@@ -64,7 +64,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         %slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes with pauses in between
         %dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0
         %
-        docont=2; %set 1 to use mycontourf, set 0 to use surf
+        docont=1; %set 1 to use contourf, set 0 to use surf
         %
         %colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
         %___________________________________________________________________________________________
@@ -152,7 +152,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 end
             end
             if docont==1
-                mycontourf(x_plot,y_plot,u_var_plot);
+                contourf(x_plot,y_plot,u_var_plot,100,'Linecolor','none')
             else
                 surface(x_plot,y_plot,u_var_plot);
                 shading interp;
