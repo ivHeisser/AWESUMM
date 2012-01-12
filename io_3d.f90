@@ -3936,6 +3936,8 @@ CONTAINS
             ' x-coordinates for additioanl patches')
        call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
             ' y-coordinates for additioanl patches')
+       call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches,'stop',&
+            ' z-coordinates for additioanl patches')
     ELSE
        j_additional_nodes = 1
     END IF

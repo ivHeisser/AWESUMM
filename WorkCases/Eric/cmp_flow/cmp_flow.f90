@@ -734,7 +734,8 @@ CONTAINS
      
      IF (ICver .EQ. 0) THEN
         
-        u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
+        IF(dim==2)u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
+        IF(dim==3)u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2+ x(:,3)**2) / 0.04_pr )! gaussian centered on x = -2
         u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
         
      ELSE
@@ -1060,7 +1061,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(1)) THEN
                          IF(t<3.0_pr .AND. IC_restart_mode .NE. 3) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma + 0.03_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
+                            rhs(shift+iloc(1:nloc)) =  Ma + 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
                          END IF
@@ -5920,9 +5921,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
         + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
     END IF
     
-    IF(chi_smooth .AND. t<15.0_pr ) THEN
+    IF(chi_smooth .AND. t<9.0_pr ) THEN
       ! forcing(:,1)           = 0.0_pr
-       smooth_coeff = -0.02_pr * (tanh(t-10.0_pr)-1.0_pr)/2.0_pr
+       smooth_coeff = -0.05_pr * (tanh(t-7.0_pr)-1.0_pr)/2.0_pr
        CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,smooth_coeff,4.0_pr,-2,j_lev,1,.FALSE.)
     END IF
 
@@ -6869,7 +6870,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL(pr) :: num_nodes_added
 
-    REAL(pr),DIMENSION(nwlt,4) :: u_FWH
+    REAL(pr),DIMENSION(nwlt,2+dim) :: u_FWH
 
     !surface integration variables
     INTEGER, PARAMETER :: numpts=50
@@ -6884,13 +6885,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
     REAL(pr) :: hhx, hhy
 
-    IF(FWHstats) THEN  !only ready for 2D use
+    IF(FWHstats) THEN  
        u_FWH(:,1) = u(:,nden)!density
        u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cp_in(Nspec)/ (1/MW_in(Nspec))-1.0_pr)  !pressure
-       u_FWH(:,3) = u(:,nvel(1))/u(:,nden) !x-velocity
-       u_FWH(:,4) = u(:,nvel(2))/u(:,nden) !y-velocity
-
-       CALL FWH_stats ( u_FWH,nwlt,4,FWHdt,startup_flag)
+       DO i = 1,dim
+          u_FWH(:,2+dim) = u(:,nvel(i))/u(:,nden) !x-velocity
+       END DO
+       CALL FWH_stats ( u_FWH,nwlt,dim+2,FWHdt,startup_flag)
     END IF
 
 
@@ -7696,12 +7697,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
 
-    IF (IC_restart_mode .EQ. 3 .OR. t > 5.0_pr) THEN  !Reduce shock-capturing to density after impulsive transients dissipate
-       n_var_hyper = .FALSE.
-       n_var_hyper(nden) = .TRUE.
-       n_var_hyper_active = .FALSE.
-       n_var_hyper_active(nden) = .TRUE.
-    END IF
+    !IF (IC_restart_mode .EQ. 3 .OR. t > 5.0_pr) THEN  !Reduce shock-capturing to density after impulsive transients dissipate
+    !   n_var_hyper = .FALSE.
+    !   n_var_hyper(nden) = .TRUE.
+    !   n_var_hyper_active = .FALSE.
+    !   n_var_hyper_active(nden) = .TRUE.
+    !END IF
 
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
