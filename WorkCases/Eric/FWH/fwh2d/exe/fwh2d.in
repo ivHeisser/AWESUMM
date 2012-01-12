@@ -1,0 +1,39 @@
+ FWH2D Input file
+
+
+ Patch Parameters
+ npatches
+ 4 
+
+ Frequency (FFT) Parameters
+ Domain,  Nsamples, Tmax, Min and Max Harmonics
+ 0, 32, 2.0 1, 9999 
+
+ Time BLOCK Parameters
+ NTblocks, Tmax_tot, Overlap, Window
+ 1, 2.0, 0.0, 0 
+
+ Solver Parameters
+ # of observers
+ 10 
+
+ Source Parameters
+ Clockwise (-1->ccw, 0->use source, 1->cw, 2->read fwh2d.orient)
+ 2
+ X REPEATED FOR EACH PATCH
+ 0.0, 0.0, 0.0, 0.0
+ Y REPEATED FOR EACH PATCH
+ 0.0, 0.0, 0.0, 0.0
+
+ Mean Flow Parameters
+ U, V
+ 0.5, 0.5
+
+ Debug Parameters
+ Debug
+ 1
+
+ Special Calculation Parameters
+ Use Patch List
+ .true.
+

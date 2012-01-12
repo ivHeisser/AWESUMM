@@ -1,0 +1,13 @@
+      SUBROUTINE SINTI (N,WSAVE)
+      DIMENSION       WSAVE(1)
+      DATA PI /3.1415926535897932385d0/
+      IF (N .LE. 1) RETURN
+      NS2 = N/2
+      NP1 = N+1
+      DT = PI/REAL(NP1)
+      DO 101 K=1,NS2
+         WSAVE(K) = 2.*SIN(K*DT)
+  101 CONTINUE
+      CALL RFFTI (NP1,WSAVE(NS2+1))
+      RETURN
+      END

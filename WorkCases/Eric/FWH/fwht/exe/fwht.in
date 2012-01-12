@@ -1,0 +1,49 @@
+ FWHT Input file
+
+
+ Patch Parameters
+ npatches
+ 6 
+
+ Time Sample Parameters
+ Nsamples, Tmin, Tmax, Nout
+ 128, -80.0, 80.0, 256
+
+ Time BLOCK Parameters
+ NTblocks, Tmax_tot, Overlap, Window
+ 1, 0.0, 0.0, 0
+
+ Solver Parameters
+ # of observers
+ 8
+
+ Source Parameters
+ Clockwise (-1->ccw, 0->use source, 1->cw, 3->Read fwh.orient)
+ 0
+ X REPEATED FOR EACH PATCH
+ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+ Y REPEATED FOR EACH PATCH
+ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+ Z REPEATED FOR EACH PATCH
+ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+
+ Mean Flow Parameters (Opposite of surface velocity)
+ U, V, W
+ 0.5, 0.5, 0.5
+
+ Input Data Parameters
+ Mirror X, Mirror Y, Mirror Z
+ .false., .false., .false.
+
+ Special Calculation Parameters
+ Use surface list, Output source strengths
+ .false., .false.  
+
+ Debug Parameters
+ Debug
+ 1
+
+ Observer Motion Parameters
+ motion (true->observers move with surface)
+ .true.
+

@@ -1,0 +1,16 @@
+
+divide.o : divide.F90 read_patches_ascii.o mympi.o 
+fwh3d.o : fwh3d.F90 patches.o solver.o read_patches_ascii.o mympi.o 
+gauss.o : gauss.F90 
+green2.o : green2.F90 
+mpi_not.o : mpi_not.c 
+mympi.o : mympi.F90 mpif.h 
+nan.o : nan.f90 
+output_Gpp.o : output_Gpp.F90 solver.o mympi.o mpif.h 
+patches.o : patches.F90 read_patches_ascii.o 
+read_input.o : read_input.F90 patches.o read_patches_ascii.o solver.o \
+ mympi.o mpif.h 
+read_patch_mm.o : read_patch_mm.F90 patches.o read_patches_ascii.o \
+ mympi.o mpif.h 
+read_patches_ascii.o : read_patches_ascii.F90 mympi.o mpif.h 
+solver.o : solver.F90 patches.o read_patches_ascii.o mympi.o mpif.h 

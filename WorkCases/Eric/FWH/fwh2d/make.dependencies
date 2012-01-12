@@ -1,0 +1,9 @@
+
+fwh2d.o : fwh2d.F90 patches.o solver.o 
+green2.o : green2.F90 
+hankel_r4.o : hankel_r4.c 
+output_Gpp.o : output_Gpp.F90 patches.o solver.o 
+patches.o : patches.F90 
+read_input.o : read_input.f90 patches.o solver.o 
+read_patch_mm.o : read_patch_mm.F90 patches.o 
+solver.o : solver.F90 patches.o 

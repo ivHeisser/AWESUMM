@@ -1,0 +1,99 @@
+1) Enter the directory fftpack and type >makelinux< and >makelinux_dp 
+to generate libfftpack.a and libfftpack_dp.a
+
+
+
+2) Enter the directory fwh3d and type >make< to generate
+ fwh3d/exe/fwh3d. Also type >make assemble<
+
+
+
+3) Enter the directory fwh3d/exe and type >fwh3d< to execute the
+code. Examine the input files fwh3d.in, fwh.orient, fwh3d.list. The
+file fwh3d.txt in the main directory explains the format of
+fwh3d.in. The input file fwh3d.in is set up to use the *optional*
+files fwh.orient and fwh3d.list as explained in fwh3d.txt. The case
+has 6 surfaces (the faces of a cube of length 10 on every side) with 8
+observers (as specified in observers3d.in) on a circle of radius 10 in
+the z=0 plane. A single monopole source is at the center of the cube
+in a flow with U/c=V/c=W/c=0.5. The code internally generates the time
+history data on the surfaces and outputs the analytic solution in the
+a_#.dat files. The computed temporal solution is in t_#.dat. The
+a_#.dat and t_#.dat files can be compared visually to determine if the
+code ran correctly. The w_#.dat files are the FFT's of the t_#.dat
+files.
+
+
+
+4) To check the correctness of fwh.orient, fwh3d.in has the debug flag
+set to 1 which dumps out information about the normals for each grid
+in n_#.f (plot3d function files). Use the code fwh3d/assemble to
+concatenate all the n_#.? files. While in fwh3d/exe type >../assemble<
+and answer >6< and >n< to the queries. This should generate n.g and
+n.f. Plot the first three variables in the function file as vectors
+with tecplot or some other plotting package. Make sure that all the
+vectors are pointing in the outward normal direction.
+
+
+
+5) Enter the directory fwht and type >make< to generate
+fwht/exe/fwht. Also type >make retime<
+
+
+
+6) Enter the directory fwht/exe and type >retime< to generate 
+newobs.in. The time domain code needs to know what range of time the
+signal should be evualated at the observer positions. Because a
+retarded (emmission) time formulation is used, the output range is
+limited by the input range (tmin and tmax in fwht.in). retime computes
+the maximum range for each observer. The new ranges are in
+newobs.in. Move newobs.in to observers3d.in.
+
+
+
+7) Enter the directory fwht/exe and type >fwht< to execute the
+code. Examine the input files fwht.in, fwh.orient, fwh3d.list. The
+file fwht.txt in the main directory explains the format of
+fwht.in. The input file fwht.in is set up to use the *optional*
+files fwh.orient and fwh3d.list as explained in fwht.txt. The case
+has 6 surfaces (the faces of a cube of length 10 on every side) with 8
+observers (as specified in observers3d.in) on a circle of radius 10 in
+the z=0 plane. A single monopole source is at the center of the cube
+in a flow with U/c=V/c=W/c=0.5. The code internally generates the time
+history data on the surfaces and outputs the analytic solution in the
+a_#.dat files. The computed temporal solution is in t_#.dat. The
+a_#.dat and t_#.dat files can be compared visually to determine if the
+code ran correctly. The w_#.dat files are the FFT's of the t_#.dat
+files.
+
+
+
+8) Enter the directory fwh2d and type >make< to generate 
+fwh2d/exe/fwh2d. If you prefer the double precision version, type
+>make -f make_double< instead.
+
+
+
+9) Enter the directory fwh2d/exe and type >fwh2d< to execute the
+code. Examine the input file fwh2d.in and fwh2d.in. The file fwh2d.txt
+in the main directory explains the format of fwh2d.in. The input file
+fwh2d.in is set up to use the *optional* file fwh2d.list as explained
+in fwh3d.txt. The case has 4 surfaces (the sides of a square) with 8
+observers (as specified in observers3d.in) on a circle of radius 100
+in the z=0 plane. A single monopole source is at the center of the
+square in a flow with U/c=V/c=0.5. The code internally generates the
+time history data on the surfaces and outputs the analytic solution in
+the a_#.dat files. The computed temporal solution is in t_#.dat. The
+a_#.dat and t_#.dat files can be compared visually to determine if the
+code ran correctly. The w_#.dat files are the FFT's of the t_#.dat
+files.
+
+
+
+10) To check the correctness of fwh.orient, fwh2d.in has the debug
+flag set to 1 which dumps out information about the normals for each
+grid in fort.# files. Use variables 3 and 4 as x,y and variables 5, 6
+as the vector components with tecplot or some other plotting
+package. Make sure that all the vectors are pointing in the outward
+normal direction. Change the sign of the corresponding entry in
+fwh2d.orient if they are pointing in the wrong direction.
