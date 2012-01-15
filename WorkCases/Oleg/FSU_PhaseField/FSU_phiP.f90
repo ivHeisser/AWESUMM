@@ -302,12 +302,20 @@ CONTAINS
           Amode = (2.0_pr*Amode-1.0_pr)!*EXP(-0.2_pr*SQRT(REAL(SUM(ixyz(1:dim)**2),pr)))
           utmp(:,ie)=Amode
           DO idim=1,dim
-             utmp(:,ie)=utmp(:,ie)*cos(pi/(xyzlimits(2,idim)-xyzlimits(1,idim))*ixyz(idim)*(x(:,idim)-xyzlimits(1,idim)))
+             utmp(:,ie)=utmp(:,ie)*cos(2.0_pr*pi/(xyzlimits(2,idim)-xyzlimits(1,idim))*ixyz(idim)*(x(:,idim)-xyzlimits(1,idim)))
           END DO
           u(:,ie)=u(:,ie)+utmp(:,ie)
        END DO
     END DO
     u(:,1:ne_local) =SIGN(1.0_pr,u(:,1:ne_local))
+
+    u(:,1:ne_local)=0.0_pr
+!    u(:,2) =SIGN(1.0_pr,x(:,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))
+
+    u(:,1) =0.5_pr*(1.0_pr-SIGN(1.0_pr,x(:,1)-x(:,2)+0.1_pr))
+    u(:,2) =-0.5_pr*(1.0_pr+SIGN(1.0_pr,x(:,1)-x(:,2)+0.1_pr))
+   
+ 
 
     IF(smooth_IC) THEN
      ! CALL diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
@@ -659,7 +667,7 @@ CONTAINS
     !--Form right hand side of evolution equations
     DO ie = 1, dim
        shift=(ie-1)*ng
-       user_rhs(shift+1:shift+ng) = SUM(d2u(ie,:,:),DIM=2)/Rep - (A + (B+C)*SUM(u_integrated(:,:)**2,DIM=2) - C*u_integrated(:,ie)**2)*u_integrated(:,ie) - D*dphi(:,ie) 
+       user_rhs(shift+1:shift+ng) = SUM(d2u(ie,:,:),DIM=2)/Rep - (A + C*SUM(u_integrated(:,:)**2,DIM=2) + (B-C)*u_integrated(:,ie)**2)*u_integrated(:,ie) - D*dphi(:,ie) 
     END DO
 
     !--Go through all Boundary points that are specified
@@ -723,8 +731,8 @@ CONTAINS
     !--Form right hand side of evolution equations
     DO ie = 1, dim
        shift=(ie-1)*ng
-       user_Drhs(shift+1:shift+ng) = SUM(d2u(ie,:,:),DIM=2)/Rep - (A + (B+C)*SUM(u_prev(:,:)**2,DIM=2) - C*u_prev(:,ie)**2)*u(:,ie) &
-                                                              - (2.0_pr*(B+C)*SUM(u_prev(:,:)*u(:,:),DIM=2) - 2.0_pr*C*u_prev(:,ie)*u(:,ie))*u_prev(:,ie)
+       user_Drhs(shift+1:shift+ng) = SUM(d2u(ie,:,:),DIM=2)/Rep - (A + C*SUM(u_prev(:,:)**2,DIM=2) +(B-C)*u_prev(:,ie)**2)*u(:,ie) &
+                                                              - (2.0_pr*C*SUM(u_prev(:,:)*u(:,:),DIM=2) + 2.0_pr*(B-C)*u_prev(:,ie)*u(:,ie))*u_prev(:,ie)
      END DO
 
     !--Go through all Boundary points that are specified
@@ -783,7 +791,7 @@ CONTAINS
     !--Form right hand side of evolution equations
     DO ie = 1, dim
        shift=(ie-1)*ng
-       user_Drhs_diag(shift+1:shift+ng) = SUM(d2u(:,:),DIM=2)/Rep - (A + (B+C)*(u_prev_timestep(1:ng)**2+u_prev_timestep(ng+1:2*ng)**2) - C*u_prev_timestep(shift+1:shift+ng)**2) &
+       user_Drhs_diag(shift+1:shift+ng) = SUM(d2u(:,:),DIM=2)/Rep - (A + C*(u_prev_timestep(1:ng)**2+u_prev_timestep(ng+1:2*ng)**2) + (B-C)*u_prev_timestep(shift+1:shift+ng)**2) &
                                                                  - 2.0_pr*B*u_prev_timestep(shift+1:shift+ng)**2
     END DO
 

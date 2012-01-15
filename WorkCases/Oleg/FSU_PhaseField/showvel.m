@@ -1,4 +1,4 @@
-function showvel(maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm,filebase,iter)
+function showvel(maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm,filebase,S,U1,U2,iter)
 global x y u v xs ys s
 close all
 file=strcat(filebase,'.')
@@ -54,13 +54,13 @@ station_num=iter;
 %cd('..')
 
 [s,xs,ys,zs,nxs,nys,nzs,dim,time] ...
-    =  inter3d(file,eps,bounds,'P1',[j_min,j_max],station_num,spm);
+    =  inter3d(file,eps,bounds,S,[j_min,j_max],station_num,spm);
 
 [u,x,y,z,nx,ny,nz,dim,time] ...
-    =  inter3d(file,eps,bounds,'P1',[j_min,jtouse],station_num,spm);
+    =  inter3d(file,eps,bounds,U1,[j_min,jtouse],station_num,spm);
 
 [v,x,y,z,nx,ny,nz,dim,time] ...
-    =  inter3d(file,eps,bounds,'P2',[j_min,jtouse],station_num,spm);
+    =  inter3d(file,eps,bounds,U2,[j_min,jtouse],station_num,spm);
 
 if dim == 3
     [w,x,y,z,nx,ny,nz,dim,time] ...

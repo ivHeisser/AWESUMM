@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'FSU_phiP.'
+file_gen   = 'FSU_phiP_45.'
 #***************************************************************************************
 IC_filename 		= 'results/start.res'
 IC_restart 		= F    #  ICrestart
@@ -236,7 +236,7 @@ Jmode = 3               # Jmode: level of random noise
 A        =-1.0         # A: coefficient in definition of eta
 B        = 1.0         # B: coefficient in definition of eta
 C        = 2.0         # C: coefficient in definition of eta
-D        = 1.0E-02     # D: coefficient in definition of eta coupling electric field
+D        = 1.0E-00     # D: coefficient in definition of eta coupling electric field
 Rep      = 1.0E+03     # Rep: polarization Reynolds number
 eps0     = 0.1         # eps0: Diffusion coefficient for electric potential
 

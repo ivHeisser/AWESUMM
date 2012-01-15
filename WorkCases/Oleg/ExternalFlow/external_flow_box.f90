@@ -84,7 +84,7 @@ MODULE CMA_input
 #endif
       CHARACTER (LEN=256) ::  inputline
       INTEGER :: rec_len, Nrec, rec_beg, rec_end, rec_beg_n, rec_beg_p, next_rec, Nparams, k, itmp
-      
+
     
     ! Use the first argument as the input file name if is exists
 
@@ -404,7 +404,7 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-    scaleCoeff(n_var_Mask) = 10.0_pr
+!    scaleCoeff(n_var_Mask) = 1.0e-1_pr     ! Giuliano Nov 2011 (it was 10)
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
     Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
@@ -701,7 +701,8 @@ END SUBROUTINE user_read_command_line_input
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
-                ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
+                END IF
+                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
                    IF(ie == 2) THEN                                   !impermeability
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE
@@ -737,7 +738,8 @@ END SUBROUTINE user_read_command_line_input
                 IF(nloc > 0) THEN 
                    IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
-                   ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
+                   END IF
+                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)     !Neuman conditions
                    END IF
                 END IF
@@ -781,7 +783,8 @@ END SUBROUTINE user_read_command_line_input
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
+                END IF
+                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
                    IF(ie == 2) THEN                                   !impermeability
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            !Dirichlet conditions
                    ELSE
@@ -817,7 +820,8 @@ END SUBROUTINE user_read_command_line_input
                 IF(nloc > 0 ) THEN 
                    IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                   ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
+                   END IF
+                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!Newman conditions
                    END IF
                 END IF
@@ -856,7 +860,8 @@ END SUBROUTINE user_read_command_line_input
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr     !! only when Umn /= 0 
-                ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
+                END IF
+                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
                 END IF
              END IF
@@ -888,7 +893,8 @@ END SUBROUTINE user_read_command_line_input
                 IF(nloc > 0 ) THEN 
                    IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                       rhs(shift+iloc(1:nloc)) = Ksgs_inflow           ! constant level imposed by input
-                   ELSE IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
+                   END IF
+                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
                    END IF
                 END IF
@@ -925,6 +931,7 @@ END SUBROUTINE user_read_command_line_input
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+
     IF(div_grad) THEN
        u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
     ELSE   !! second derivative also
@@ -1010,9 +1017,9 @@ END SUBROUTINE user_read_command_line_input
                    Laplace(shift+iloc(1:nloc)) =  Laplace(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
                 END DO
 !!! uncommented on Nov 12 2010 with Oleg to stabilize (p = const when inflow side far from the obstacle) 
-                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                END IF
+!!!                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
+!!!                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!!                END IF
              END IF
           END IF
        END DO
@@ -1069,9 +1076,9 @@ END SUBROUTINE user_read_command_line_input
                    Laplace_diag(shift+iloc(1:nloc)) =  Laplace_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
                 END DO
 !!! uncommented on Nov 12 2010 with Oleg to stabilize 
-                IF( face(1) == -1  ) THEN                     ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-               END IF
+!!!                IF( face(1) == -1  ) THEN                     ! Xmin face (entire face) 
+!!!                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!!                END IF
              END IF
           END IF
        END DO
@@ -1687,14 +1694,12 @@ END SUBROUTINE user_read_command_line_input
     IF(par_rank.EQ.0) WRITE(*,'(" A= ",E16.10)') A
 
     DO ie = 1, dim
-       tmp1 = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
+       tmp1 = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA)       !by Giuliano Nov 2011
        CALL parallel_global_sum( REAL=tmp1 )
-       force(ie) = tmp1
-       IF(par_rank.EQ.0) print *, ie, tmp1
+       force(ie) = tmp1/(0.5_pr * A * SUM(Umn(1:dim)**2))
+       IF(par_rank.EQ.0) print *, 'force(',ie,')=', tmp1
     END DO
     drag = force(1) ; lift = force(2)
-
-    IF(par_rank.EQ.0) print *, 'to be deleted:', SUM(penal/eta_chi*(u(:,2)+Umn(2))*dA)
 
 !!! modified by Giuliano on 30 sept 2010   
 !    DO ie = 1, dim
@@ -1710,9 +1715,9 @@ END SUBROUTINE user_read_command_line_input
 !    END DO
 !    drag = force(1) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
 !    lift = force(2) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
-    IF(par_rank.EQ.0) WRITE(*,'(" force 1st component = ",E16.10)') force(1) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
-    IF(par_rank.EQ.0) WRITE(*,'(" force 2nd component = ",E16.10)') force(2) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
-    IF(par_rank.EQ.0) WRITE(*,'(" force 3rd component = ",E16.10)') force(3) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
+    IF(par_rank.EQ.0) WRITE(*,'(" force 1st component = ",E16.10)') drag
+    IF(par_rank.EQ.0) WRITE(*,'(" force 2nd component = ",E16.10)') lift
+!    IF(par_rank.EQ.0) WRITE(*,'(" force 3rd component = ",E16.10)') force(3) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
     
   END SUBROUTINE user_cal_force
 
@@ -1745,8 +1750,8 @@ END SUBROUTINE user_read_command_line_input
              IF (saveMagVort) u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
              IF (saveVort) THEN
                 u(:,n_var_vorticity    ) = tmp(:,1)     !by Giuliano 
-                u(:,n_var_vorticity + 1) = tmp(:,2)     !by Giuliano 
-                u(:,n_var_vorticity + 2) = tmp(:,3)     !by Giuliano 
+                u(:,n_var_vorticity + 1) = tmp(:,2)     !by Giuliano
+                u(:,n_var_vorticity + 2) = tmp(:,3)     !by Giuliano
              END IF
           END IF
        END IF
@@ -1838,7 +1843,8 @@ END SUBROUTINE user_read_command_line_input
        !
        ! Calculate scl per component
        !
-       DO ie=1,ne_local
+!       DO ie=1,ne_local
+       DO ie=1,n_var
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
@@ -1889,7 +1895,8 @@ END SUBROUTINE user_read_command_line_input
        !
        ! Print out new scl
        !
-       DO ie=1,ne_local
+!       DO ie=1,ne_local
+       DO ie=1,n_var
           IF(l_n_var_adapt(ie)) THEN
              !this is done if one of the variable is exactly zero inorder not to adapt to the nois
              IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
@@ -1995,7 +2002,7 @@ END SUBROUTINE user_read_command_line_input
         PRINT *, '**********************************************************************'
         PRINT *, '*                       divergence correction                        *'
         PRINT *, '**********************************************************************'
-       END IF 
+       END IF
        meth_central  = HIGH_ORDER + BIASING_NONE
        meth_backward = HIGH_ORDER + BIASING_BACKWARD
        meth_forward  = HIGH_ORDER + BIASING_FORWARD
@@ -2009,6 +2016,7 @@ END SUBROUTINE user_read_command_line_input
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
 !       IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
        CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+
        IF(div_grad) THEN
           u(:,1:dim) = u(:,1:dim) - grad(dp, nwlt, j_lev, meth_backward)
        ELSE   !! second derivative also
