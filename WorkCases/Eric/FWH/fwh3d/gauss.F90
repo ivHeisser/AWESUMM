@@ -1,12 +1,12 @@
 subroutine get_weights(xi, eta, w, n, nx)
   implicit none
-
+  !all real(16) -> real(8)
   integer, intent(IN) :: n, nx
   real(8), dimension(n), intent(OUT) :: xi, eta, w
   
   integer i, j, k
-  real(16), dimension(nx) :: weightx, xx
-  real(16) x1, x2
+  real(8), dimension(nx) :: weightx, xx
+  real(8) x1, x2
 
   ! Integration over a rectangle, so weights and sampling points are the same
   ! in x and y
@@ -33,13 +33,13 @@ end subroutine get_weights
 
 SUBROUTINE gauleg(x1,x2,x,w,n)
   INTEGER, intent(IN):: n
-  real(16), intent(INOUT) :: x1, x2 
-  real(16), dimension(n), intent(OUT) :: x, w
-  real(16) EPS, PI
+  real(8), intent(INOUT) :: x1, x2 
+  real(8), dimension(n), intent(OUT) :: x, w
+  real(8) EPS, PI
   PARAMETER (EPS=3.d-22)
   PARAMETER (PI=3.1415926535897932384626433832795d0)
   INTEGER i,j,m
-  real(16) p1,p2,p3,pp,xl,xm,z,z1
+  real(8) p1,p2,p3,pp,xl,xm,z,z1
 
   m=(n+1)/2
   xm=0.5d0*(x2+x1)

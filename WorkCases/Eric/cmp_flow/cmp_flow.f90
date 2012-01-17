@@ -276,6 +276,7 @@ MODULE user_case
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
   LOGICAL :: FWHstats,aero_stats
+  INTEGER :: surf_pts
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -317,9 +318,9 @@ CONTAINS
     
        n_var_additional = 1
 
-    IF(hypermodel .NE. 0) THEN
-       n_var_additional = n_var_additional + 1
-    END IF
+!    IF(hypermodel .NE. 0) THEN
+!       n_var_additional = n_var_additional + 1
+!    END IF
 
     IF (adapttmp) THEN
        n_var_additional = n_var_additional + 1
@@ -470,7 +471,7 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
+!    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
 
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
@@ -556,6 +557,7 @@ CONTAINS
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:nprs,:) = .TRUE.  
+    IF(obstacle) n_var_interpolate(nmsk,:) = .TRUE.
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
@@ -582,7 +584,7 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:nprs) = .TRUE. ! save all for restarting code
-    IF(hypermodel .NE. 0) n_var_save(nprs+1) = .TRUE.
+!    IF(hypermodel .NE. 0) n_var_save(nprs+1) = .TRUE.
 
     IF (adapttmp) n_var_save(nton) = .TRUE.
     IF (adaptbuffRe) n_var_save(nbRe)  = .TRUE.
@@ -735,7 +737,7 @@ CONTAINS
      IF (ICver .EQ. 0) THEN
         
         IF(dim==2)u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
-        IF(dim==3)u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,2)**2+ x(:,3)**2) / 0.04_pr )! gaussian centered on x = -2
+        IF(dim==3)u(:,nden)              = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
         u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
         
      ELSE
@@ -5921,7 +5923,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
         + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
     END IF
     
-    IF(chi_smooth .AND. t<9.0_pr ) THEN
+    IF(chi_smooth .AND. t<9.0_pr .AND. IC_restart_mode .NE.3) THEN
+    !IF(chi_smooth) THEN
       ! forcing(:,1)           = 0.0_pr
        smooth_coeff = -0.05_pr * (tanh(t-7.0_pr)-1.0_pr)/2.0_pr
        CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,smooth_coeff,4.0_pr,-2,j_lev,1,.FALSE.)
@@ -6166,7 +6169,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           shift=(i-1)*ng
 !!$          IF (obstacle == .TRUE. .AND. i == nden .AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
 !!$             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to continuity, add gradually to deal with impulsive start
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
 
           ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
@@ -6227,7 +6230,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))  !we need velocity
 !!$       END DO 
 !!$       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(v(1:ng,dim+1)-1.0_pr)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta)))) !we need temperature
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
           int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr*v(1:ng,i)/eta  !we need velocity
        END DO
@@ -6532,7 +6535,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+i)
 !!$       END DO
 !!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+dim+1)!check if temperature in subroutine is formed same as TT in brinkman
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
           int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
        END DO
@@ -6693,7 +6696,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
 !!$       END DO
 !!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
-    IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
        DO i = 1,dim
           int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
        END DO
@@ -6873,17 +6876,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL(pr),DIMENSION(nwlt,2+dim) :: u_FWH
 
     !surface integration variables
-    INTEGER, PARAMETER :: numpts=50
     INTEGER, DIMENSION(1) :: int_var
-    INTEGER, DIMENSION(dim,numpts) :: nearest_ixyz
-    INTEGER, DIMENSION(numpts) :: cproc,i_x_interpolate
+    INTEGER, DIMENSION(dim,surf_pts) :: nearest_ixyz
+    INTEGER, DIMENSION(surf_pts) :: cproc,i_x_interpolate
+    
 
-    REAL(pr), DIMENSION(dim,numpts) :: x_interpolate, x_interp_local
-    REAL(pr), DIMENSION(1,numpts) :: u_interpolate,u_interp_local
+    REAL(pr), DIMENSION(dim,surf_pts) :: x_interpolate, x_interp_local
+    REAL(pr), DIMENSION(1,surf_pts) :: u_interpolate,u_interp_local  !interpolated values
     REAL(pr) :: integral
     REAL(pr), DIMENSION(n_var,nwlt,dim) :: du,temp
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL(pr) :: hhx, hhy
+    REAL(pr) :: hhx, hhy, Fx_surf,Fx_chi,Fy_surf,Fy_chi
 
     IF(FWHstats) THEN  
        u_FWH(:,1) = u(:,nden)!density
@@ -6898,18 +6901,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !-------interpolate for aerodynamics------------
     
-    IF(aero_stats) THEN !only for 2D cylinder, testing phase.  Need to adjust right variables and processing for Cp, Cd, Cl, remove print statements
+     !only for 2D cylinder, testing phase.  Need to adjust right variables and processing for Cp, Cd, Cl, remove print statements
        !points to interpolate on
-       IF (startup_flag .EQ. 1) THEN
+       IF (aero_stats .AND. startup_flag .EQ. 1) THEN
           !initialize
           u_interpolate(:,:) = 0.0_pr
           !number of points in integration curve defined as a parameter
-          DO i = 1,numpts  !calculate interpolation points
-             x_interpolate(1,i) = COS(6.283185307/numpts*i)
-             x_interpolate(2,i) = SIN(6.283185307/numpts*i)
+          DO i = 1,surf_pts  !calculate interpolation points
+             x_interpolate(1,i) = 0.5*COS(6.283185307/surf_pts*i)
+             x_interpolate(2,i) = 0.5*SIN(6.283185307/surf_pts*i)
           END DO
           
-          !filter out points not on local processor
+          !filter out points not on local processor  ERIC:possibly use h vector
           CALL get_all_local_h (h_arr)
           hhx = MINVAL(h_arr(1,:))
           hhy = MINVAL(h_arr(2,:))
@@ -6921,7 +6924,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           
           !Determine locally held points
           n=0
-          DO i = 1,numpts  !same process backwards to reconstruct globally sized vectors with local values
+          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
              CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
              IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
                 n=n+1
@@ -6937,22 +6940,22 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          if(cproc(i).eq.par_rank)PRINT *, par_rank, x(i_x_interpolate(i),: )  !check proper dimension order
 !!$       END DO
           
-          !variables to interpolate
-          int_var(:) = ncvtU
+          int_var(:) = u(:,nprs) !interpolate and save pressure
           
           !interpolate function on points
           
           CALL c_diff_fast(u,du,temp,j_lev,nwlt,1,10,n_var,1,n_var)
           PRINT *,  par_rank, 'interpolateing'
           
-          IF (n .NE.0) THEN !interpolation points exist on local processor
-             CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))
+          IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
+             CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
              ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
           END IF
           PRINT *, par_rank, 'interp complete'
-          !Reconstruct u_interpolate for global vector sum
+
+          !Reconstruct in u_interpolate for global vector sum to save using processor 0
           n=0
-          DO i = 1,numpts  !same process backwards to reconstruct globally sized vectors with local values
+          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
              IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
                 n=n+1
                 u_interpolate(1,i)=u_interp_local(1,n)
@@ -6963,22 +6966,25 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           
           ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
           
-          CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=numpts)  !will need to repeat over n_vars
+          CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
           !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
           PRINT *, par_rank, 'sum complete'
           
-          
-          IF (par_rank .EQ. 0) THEN  !integrate
-             integral = 0.0_pr
-             DO i = 1,numpts  
-                integral = integral + 3.14159/REAL(numpts)*(u_interpolate(1,i)+u_interpolate(1,MOD(i,numpts)+1))
-             END DO
+          IF(par_rank .EQ. 0) THEN
+             !save forces
              
-             PRINT *, 'surface integration: Pi = ',integral
           END IF
+!!$          IF (par_rank .EQ. 0) THEN  !analyitical integration - development
+!!$             integral = 0.0_pr
+!!$             DO i = 1,surf_pts  
+!!$                integral = integral + 3.14159/REAL(surf_pts)*(u_interpolate(1,i)+u_interpolate(1,MOD(i,surf_pts)+1))
+!!$             END DO
+!!$             
+!!$             PRINT *, 'surface integration: Pi = ',integral
+!!$          END IF
           integral = 0.0_pr
        END IF
-    END IF
+    
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -7115,6 +7121,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     aero_stats = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
     call input_logical ('aero_stats',aero_stats,'stop', 'calculate and save aerodynamic stats for Cp,Cd,Cl')
+    surf_pts = 20
+    call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
+
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
     obstacle = .FALSE. ! default value
@@ -7742,7 +7751,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
     user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
-    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
+    !PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
 
   END FUNCTION user_sound_speed
 

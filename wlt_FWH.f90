@@ -184,7 +184,7 @@ CONTAINS
                       header(idim             ) = 1
                       header(MOD(idim,dim)+1  ) = n_patch(ipatch,1)
                       header(MOD(idim+1,dim)+1) = n_patch(ipatch,2)               
-                      WRITE(unit,'(2(I4.4) ,2(E20.12))') header, n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
+                      WRITE(unit,'(4(I4.4) ,2(E20.12))') header, n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
                    END IF
                    !Append flow data in file
                    IF(dim ==2) THEN
@@ -195,7 +195,7 @@ CONTAINS
                    ELSE IF(dim ==3)THEN
                       DO k = l+1, l+n_patch(ipatch,1)
                          l = l+1
-                         WRITE(unit,'(4(E20.12))') u_FWH(k,1), u_FWH(k,2), u_FWH(k,3), u_FWH(k,4), u_FWH(k,5)
+                         WRITE(unit,'(5(E20.12))') u_FWH(k,1), u_FWH(k,2), u_FWH(k,3), u_FWH(k,4), u_FWH(k,5)
                       END DO
                    END IF
                 END DO
@@ -228,7 +228,7 @@ CONTAINS
 !!$                   END DO
                    DO idim = 1,dim !reuse index
                       DO k = 1,numpts
-                         write(unit,'(2(E20.12))') x_FWH(k+l,idim)
+                         write(unit,'(E20.12)') x_FWH(k+l,idim)
                          !write(unit,'(I4)') ixyz_additional_nodes(idim,k+l)
                       END DO
                    END DO

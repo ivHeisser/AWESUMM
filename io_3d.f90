@@ -61,6 +61,7 @@ MODULE io_3D
 
 
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
+  INTEGER, PRIVATE :: curparrank             ! current processor we are on
 
  ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
  !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
@@ -1305,6 +1306,7 @@ CONTAINS
 
 
     DO IC_par_rank = 0,IC_par_size-1
+       curparrank = IC_par_rank
        IF (fntr(IC_par_rank+1)) THEN
           IF (do_append) THEN ! <<---------------------------------- multiple files mode
              ! set the processor string for every restart file
@@ -3131,6 +3133,9 @@ CONTAINS
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
+          IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
+             UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+          END IF
 
           !
           ! Save the variable name if we are doing do_read_all_vars
@@ -3936,7 +3941,8 @@ CONTAINS
             ' x-coordinates for additioanl patches')
        call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
             ' y-coordinates for additioanl patches')
-       call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches,'stop',&
+   
+       IF(dim==3)call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches,'stop',&
             ' z-coordinates for additioanl patches')
     ELSE
        j_additional_nodes = 1
@@ -5336,8 +5342,11 @@ CONTAINS
     IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
          DEALLOCATE (u_variable_names)
 
-    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
-    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+    IF (ALLOCATED(par_proc_tree))    DEALLOCATE( par_proc_tree )
+    IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
+    IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE( IC_Nwlt_per_Tree ) 
+    IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )
     
   END SUBROUTINE read_solution_free
   

@@ -508,7 +508,7 @@ contains
 
           if( area < 1.d-10 ) then
              write(*,*) 'AREA RESET ', area, npatch, i, j, metrics(i,j,:)
-             area = 1.d99 
+             area = 1.d19 !Eric: changed from 1.d99
           end if
 
           ! Make it a unit normal

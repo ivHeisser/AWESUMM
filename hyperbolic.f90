@@ -29,7 +29,6 @@ MODULE hyperbolic_solver
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
-
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag
   
@@ -56,15 +55,14 @@ CONTAINS
     END IF
 
     IF(ireg == 0) THEN
-       n_var_additional = 1
        IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
        ALLOCATE(n_var_mom(1:dim))
        n_var_mom = 0
     ELSE
-       n_visc = n_integrated + 2  !saving viscosity as nprs+1
+       n_visc = n_var
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_interpolate(1:n_visc,0) = .TRUE.  
-       n_var_interpolate(1:n_visc,1) = .TRUE. 
+       n_var_interpolate(n_visc,0) = .TRUE.  
+       n_var_interpolate(n_visc,1) = .TRUE. 
        IF(.NOT.ALLOCATED(n_var_hyper)) THEN
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.
@@ -76,6 +74,7 @@ CONTAINS
        END IF
        IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
     END IF
+
   END SUBROUTINE hyper_setup
   !
   ! read variables from input file for this user case 
@@ -221,11 +220,11 @@ CONTAINS
        END DO
        
        ! Time average viscosity
-       q_wght = 0.0_pr
-       q_wght = 1.0_pr*MAXVAL(c*dt/MINVAL(hh))
+       q_wght = 0.5_pr
+       q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       IF(par_rank .EQ. 0)print*, 'dt q_wght ', dt, q_wght
+       !print*, 'dt q_wght ', dt, q_wght
        IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
     END IF

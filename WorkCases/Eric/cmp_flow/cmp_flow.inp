@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'IC_R150_M2.'
+file_gen = 'test.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -89,7 +89,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
@@ -108,7 +108,7 @@ IC_filename = './results/IC_R150_M2.0050.p0.res'
 domain_debug  = F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = -1      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -307,6 +307,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
     chi_smooth = T              # use diffusion smoothing on the mask
     delta_smooth = 1.0000e-01   # approximate post-smoothing diffusion thickness, <0 to use default alternative
     aero_stats = F              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
+    surf_pts   = 20
 #########################################
 
 ##########FWH Controls##################
