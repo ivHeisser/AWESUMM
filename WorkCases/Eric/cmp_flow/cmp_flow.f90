@@ -601,7 +601,7 @@ CONTAINS
     IF( obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
-    n_var_req_restart = n_var_save
+    n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     
 
     !
@@ -1063,7 +1063,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(1)) THEN
                          IF(t<3.0_pr .AND. IC_restart_mode .NE. 3) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma + 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
+                            rhs(shift+iloc(1:nloc)) =  Ma !+ 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
                          END IF
@@ -5679,6 +5679,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   END SUBROUTINE user_evol_liu_BC_Drhs_diag 
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
+    USE penalization
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: myrhs_loc
@@ -5688,27 +5689,50 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
     REAL (pr), DIMENSION (mynloc,myne_loc) :: myu_zer
-          
+    REAL (pr), DIMENSION (mynloc,dim) :: obs_norm
+
 !!$    CALL c_diff_fast(myu_zer, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
 
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
-
-    DO j = 1,dim
-       DO ie=1,myne_loc
-          shift = (ie-1)*mynloc   
-!!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          IF (j ==1 .AND. BCver .NE. 0) THEN  !add inflow at xmin
-             myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
-          ELSE
-             myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
-          END IF
+    IF(obstacle) THEN !add artificial convection inside the obstacle
+       DO i = 1,2  !determine inward pointing normals
+          obs_norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr+1.0e-14_pr) !last term added to avoid NaN in the center
        END DO
-    END DO
+!!$       DO i = 1,ng
+!!$          IF (x(i,1) .EQ. x(i,2) .AND. x(i,2) .EQ. 0 ) THEN
+!!$             obs_norm(i,:) = 0.0_pr
+!!$          END IF
+!!$       END DO
+       !add convective terms
+       myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
+            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
+       myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
+    END IF
+
+    IF(cnvtBC) THEN !add convection to bufferzone
+       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+
+       DO j = 1,dim
+          DO ie=1,myne_loc
+             shift = (ie-1)*mynloc   
+!!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
+             IF (j ==1 .AND. BCver .NE. 0) THEN  !add inflow at xmin
+                myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
+             ELSE
+                myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
+             END IF
+          END DO
+       END DO
+    END IF
+
 
   END SUBROUTINE user_convectzone_BC_rhs 
 
   SUBROUTINE user_convectzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
+    USE penalization
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Dmyrhs_loc
@@ -5717,22 +5741,44 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: ie, i, j, shift
     REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
+    REAL (pr), DIMENSION (mynloc,dim) :: obs_norm
 
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
-
-    DO j = 1,dim
-       DO ie=1,myne_loc
-          shift = (ie-1)*mynloc   
-!!$       Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          IF (j == 1 .AND. BCver .NE. 0) THEN
-             Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
-          ELSE
-             Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
-          END IF
+    IF(obstacle) THEN !add artificial convection inside the obstacle
+       DO i = 1,2  !determine inward pointing normals
+          obs_norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr+1.0e-14_pr) !last term added to avoid NaN in the center
        END DO
-    END DO
+       !DO i = 1,ng
+       !   IF (x(i,1) .EQ. x(i,2) .AND. x(i,2) .EQ. 0 ) THEN
+       !      obs_norm(i,:) = 0.0_pr
+       !   END IF
+       !END DO
+       !add convective terms
+       Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
+            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
+       Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
+    END IF
+
+    IF(cnvtBC) THEN
+       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+       DO j = 1,dim
+          DO ie=1,myne_loc
+             shift = (ie-1)*mynloc   
+!!$       Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
+             IF (j == 1 .AND. BCver .NE. 0) THEN
+                Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
+             ELSE
+                Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
+             END IF
+          END DO
+       END DO
+    END IF
   END SUBROUTINE user_convectzone_BC_Drhs 
+
+
 
   SUBROUTINE user_convectzone_BC_Drhs_diag (Drhs_diag_local, ulc_prev, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
@@ -6035,7 +6081,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
     REAL (pr), DIMENSION (ng) :: ReU
-
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = dervFlux + 1
 
@@ -6093,13 +6138,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
     IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress )) THEN  !IF doBC>0, these terms are done inside LODI subroutines,  ******problem location?
           F(:,nvel(1)) = F(:,nvel(1)) - p(:)
-          F(:,neng)    = F(:,neng)    - p(:)*v(:,1)  !does this violate the euler equations?
+          F(:,neng)    = F(:,neng)    - p(:)*v(:,1)  
     END IF
     IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
        CALL c_diff_fast(props(:,1)/props(:,2), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
        shift = (neng-1)*ng   
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*v(:,1)*p(:) !pu*d(gamma/(gamma-1))/dx
     END IF
+
+
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -6167,12 +6214,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
-!!$             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to continuity, add gradually to deal with impulsive start
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
 
-          ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to continuity, add gradually to deal with impulsive start
+!!$             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
+
+          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
+!          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
           ELSE
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
@@ -6225,23 +6272,31 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
     !Add Brinkman Penalization
-!!$    IF (obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN
+    !circle - inward pointing normal
+!!$    DO i = 1,2
+!!$       obs_norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr)
+!!$    END DO
+!!$    DO i = 1,ng
+!!$       IF (x(i,1) .EQ. x(i,2) .AND. x(i,2) .EQ. 0 ) THEN
+!!$          obs_norm(i,:) = 0.0_pr
+!!$       END IF
+!!$
+!!$    END DO
+
+    
+!!$    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$       DO i = 1,dim
-!!$          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))  !we need velocity
-!!$       END DO 
-!!$       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(v(1:ng,dim+1)-1.0_pr)/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta)))) !we need temperature
-    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-       DO i = 1,dim
-          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr*v(1:ng,i)/eta  !we need velocity
-       END DO
-       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
-    ELSE IF (obstacle == .TRUE.) THEN
+!!$          int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr*v(1:ng,i)/eta  !we need velocity
+!!$       END DO
+!!$       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
+    IF (obstacle == .TRUE.) THEN
+       !CALL c_diff_fast(u_integrated, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth, 10, ne, 1, ne)
+       !int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
        DO i = 1,dim
           int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta  !we need velocity
        END DO 
-       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)- penal*(v(1:ng,dim+1)-1.0_pr)/eta !we need temperature
+       !int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)* SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
     END IF
-
 
 
   END SUBROUTINE internal_rhs
@@ -6349,6 +6404,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_fast(props(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)*p_prev(:) !pu*d(gamma/(gamma-1))/dx
     END IF
+
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -6447,11 +6503,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (obstacle == .TRUE. .AND. i == nden.AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==0) THEN  !add brinkman term to the continuity equation
-!!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-          ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
+          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
+!          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
           ELSE
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
@@ -6529,25 +6584,26 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
     !Add Brinkman Penalization Terms
-!!$    IF (obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity) .AND. IC_restart_mode ==1) THEN
+
+!!$    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$       DO i = 1,dim
-!!$          !internal rhs, not user_rhs
-!!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+i)
+!!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
 !!$       END DO
-!!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))*v_prev(:,vshift+dim+1)!check if temperature in subroutine is formed same as TT in brinkman
-    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-       DO i = 1,dim
-          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
-       END DO
-       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
-    ELSE IF (obstacle == .TRUE.) THEN
+!!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
+    IF (obstacle == .TRUE.) THEN
+
+       !du = 0.0_pr
+       !d2u = 0.0_pr
+       !CALL c_diff_fast(u_p, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth, 10, ne, 1, ne)
+
+       !int_Drhs((nden-1)*ng+1:nden*ng) = int_Drhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
+
        DO i = 1,dim
           !internal rhs, not user_rhs
           int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta*v_prev(:,vshift+i)
        END DO
-       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/eta*v_prev(:,vshift+dim+1)!check if temperature in subroutine is formed same as TT in brinkman
+       !int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
     END IF
-
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
@@ -6656,12 +6712,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     DO j = 1, dim
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !add brinkman term to the continuity equation
-!!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(10.0_pr**(-(5.0_pr*t)))-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
-          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
+!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
 
-          ELSE IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
           ELSE
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
@@ -6696,12 +6750,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
 !!$       END DO
 !!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
-    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-       DO i = 1,dim
-          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
-       END DO
-       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
-    ELSE IF (obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
+!!$    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$       DO i = 1,dim
+!!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
+!!$       END DO
+!!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
+    IF (obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
        DO i = 1,dim
           int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,nden)
        END DO
@@ -6728,7 +6782,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (LODIit==4) CALL user_evol_LODIsimp_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==5) CALL user_evol_liu_BC_rhs       (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
+    IF (cnvtBC .OR. obstacle) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
   END FUNCTION user_rhs
@@ -6751,7 +6805,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (LODIit==4) CALL user_evol_LODIsimp_BC_Drhs  (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==5) CALL user_evol_liu_BC_Drhs       (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
+    IF (cnvtBC .OR. obstacle) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
     IF(hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
