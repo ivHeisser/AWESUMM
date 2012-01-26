@@ -40,7 +40,7 @@ CONTAINS
 
              OPEN(UNIT=100+(2*ipatch-1), FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'REPLACE', form="FORMATTED") !flow variable files
           ELSE !append to current file
-             OPEN(UNIT=100+(2*ipatch-1), FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED") !flow variable files
+             OPEN(UNIT=100+(2*ipatch-1), FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'OLD', POSITION="APPEND", form="FORMATTED") !flow variable files
           END IF
 
           OPEN(UNIT=100+2*ipatch    , FILE = TRIM(res_path)//TRIM(file_gen)//'/grid'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
@@ -178,25 +178,29 @@ CONTAINS
                    INQUIRE(unit, SIZE=filesize)
                    IF (filesize<5 .AND. dim ==2) THEN ! this is the inital write, write a header
                       numpts = n_patch(ipatch,1)               
-                      WRITE(unit,'(2(I4.4) ,2(E20.12))') numpts, n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
+                      WRITE(unit,'(2(I4) ,2(E20.12))') numpts, n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
                    ELSE IF (filesize<5 .AND. dim ==3 ) THEN ! this is the inital write, write a header
+                      numpts = n_patch(ipatch,1)*n_patch(ipatch,2)
                       idim = (ipatch +1)/2
                       header(idim             ) = 1
                       header(MOD(idim,dim)+1  ) = n_patch(ipatch,1)
-                      header(MOD(idim+1,dim)+1) = n_patch(ipatch,2)               
-                      WRITE(unit,'(4(I4.4) ,2(E20.12))') header, n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
+                      header(MOD(idim+1,dim)+1) = n_patch(ipatch,2) 
+                      write(unit,'(I4)') header  !write the number of points as the file header
+                      WRITE(unit,'(1(I4) ,2(E20.12))') n_limited_var, (t_end-t_begin)/dtau, dtau !write the header, which has the timing information       
                    END IF
                    !Append flow data in file
-                   IF(dim ==2) THEN
-                      DO k = l+1, l+n_patch(ipatch,1)
-                         l = l+1
-                         WRITE(unit,'(4(E20.12))') u_FWH(k,1), u_FWH(k,2), u_FWH(k,3), u_FWH(k,4)
+                   IF(dim ==2) THEN !check that all pts are written
+                      numpts = n_patch(ipatch,1)               
+                      DO k = 1, numpts     
+                         WRITE(unit,'(4(E20.12))') u_FWH(k+l,1), u_FWH(k+l,2), u_FWH(k+l,3), u_FWH(k+l,4)
                       END DO
-                   ELSE IF(dim ==3)THEN
-                      DO k = l+1, l+n_patch(ipatch,1)
-                         l = l+1
-                         WRITE(unit,'(5(E20.12))') u_FWH(k,1), u_FWH(k,2), u_FWH(k,3), u_FWH(k,4), u_FWH(k,5)
+                      l = l+numpts
+                   ELSE IF(dim ==3)THEN !not all pts being written
+                      numpts = n_patch(ipatch,1)*n_patch(ipatch,2)
+                      DO k = 1, numpts
+                         WRITE(unit,'(5(E20.12))') u_FWH(k+l,1), u_FWH(k+l,2), u_FWH(k+l,3), u_FWH(k+l,4), u_FWH(k+l,5)
                       END DO
+                      l = l + numpts
                    END IF
                 END DO
                 
