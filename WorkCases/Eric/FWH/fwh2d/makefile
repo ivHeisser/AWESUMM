@@ -5,7 +5,7 @@ PROG = fwh2d
 OBJS =	fwh2d.o patches.o read_input.o read_patch_mm.o \
 solver.o hankel_r4.o green2.o output_Gpp.o nan.o
 
-LIBS = -L. -lfftpack -lc 
+LIBS = -L./../fftpack -lfftpack -lc 
 
 
 OPT = -O3 -ip
@@ -14,9 +14,9 @@ CC = icc
 CFLAGS = $(OPT)
 CXX = icc
 CXXFLAGS = -O3
-FC = ifc
+FC = ifort
 FFLAGS = $(OPT)
-F90 = ifc
+F90 = ifort
 F90FLAGS = $(OPT) -DFLOATS='real(4)' -DCMPLX='complex(4)' -cpp
 LDFLAGS = 
 EXEDIR = ./exe

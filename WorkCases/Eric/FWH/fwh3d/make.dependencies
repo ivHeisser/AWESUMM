@@ -10,6 +10,8 @@ output_Gpp.o : output_Gpp.F90 solver.o mympi.o mpif.h
 patches.o : patches.F90 read_patches_ascii.o 
 read_input.o : read_input.F90 patches.o read_patches_ascii.o solver.o \
  mympi.o mpif.h 
+eric_read_patches.o : read_patch_mm.F90 patches.o read_patches_ascii.o \
+ mympi.o mpif.h 
 read_patch_mm.o : read_patch_mm.F90 patches.o read_patches_ascii.o \
  mympi.o mpif.h 
 read_patches_ascii.o : read_patches_ascii.F90 mympi.o mpif.h 

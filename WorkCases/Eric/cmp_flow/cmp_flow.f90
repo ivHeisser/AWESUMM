@@ -5692,7 +5692,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc,dim) :: obs_norm
 
 !!$    CALL c_diff_fast(myu_zer, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
-    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 11, myne_loc, 1, myne_loc) 
 
     IF(obstacle) THEN !add artificial convection inside the obstacle
        DO i = 1,2  !determine inward pointing normals
@@ -5705,11 +5705,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$       END DO
        !add convective terms
        myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
-            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
-            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
-       myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
-            * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
+            - penal*( &
+            (50.0_pr)*0.5_pr*(TANH(21.0_pr*( (x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2) &
+            + MAX(- 8 * ((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr/0.4_pr - 1.0_pr)**3.0_pr,0.0_pr) &
+            * SUM(d2u(nden,:,:),DIM=2))
+       !myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+       !     - penal*(50.0_pr)*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+       !     * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
     END IF
 
     IF(cnvtBC) THEN !add convection to bufferzone
@@ -5743,7 +5746,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
     REAL (pr), DIMENSION (mynloc,dim) :: obs_norm
 
-    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 11, myne_loc, 1, myne_loc) 
     IF(obstacle) THEN !add artificial convection inside the obstacle
        DO i = 1,2  !determine inward pointing normals
           obs_norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr+1.0e-14_pr) !last term added to avoid NaN in the center
@@ -5755,11 +5758,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !END DO
        !add convective terms
        Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
-            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
-            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
-       Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            - penal/porosity*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
-            * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
+            - penal*( &
+            (50.0_pr)*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+            * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2) &
+            + MAX(- 8 * ((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr/0.4_pr - 1.0_pr)**3.0_pr,0.0_pr) &
+            * SUM(d2u(nden,:,:),DIM=2))            
+       !Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+       !     - penal*(50.0_pr)*0.5_pr*(TANH(21.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) &
+       !     * SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
     END IF
 
     IF(cnvtBC) THEN
@@ -6218,8 +6224,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to continuity, add gradually to deal with impulsive start
 !!$             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
 
-          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-!          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+          !IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
           ELSE
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
@@ -6295,7 +6301,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        DO i = 1,dim
           int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta  !we need velocity
        END DO 
-       !int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)* SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
+       int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng) - penal/eta*(v(:,dim+1)-1.0_pr) !porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)* SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)
     END IF
 
 
@@ -6505,8 +6511,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           shift=(i-1)*ng
 !!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-!          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+!          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
+          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
           ELSE
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
@@ -6602,7 +6608,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !internal rhs, not user_rhs
           int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta*v_prev(:,vshift+i)
        END DO
-       !int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
+       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/eta*(v_prev(:,vshift+dim+1))!/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
     END IF
   END SUBROUTINE internal_Drhs
 
@@ -6918,6 +6924,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     USE parallel
+    USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -6940,7 +6947,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL(pr) :: integral
     REAL(pr), DIMENSION(n_var,nwlt,dim) :: du,temp
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL(pr) :: hhx, hhy, Fx_surf,Fx_chi,Fy_surf,Fy_chi
+    REAL(pr) :: hhx, hhy, area_reconstruction,pi,circ_recon
+    REAL(pr), DIMENSION(2) :: F_surf, F_chi
+
+    CHARACTER (LEN=4) :: string,string2
+    CHARACTER (LEN=60) :: sformat
+
 
     IF(FWHstats) THEN  
        u_FWH(:,1) = u(:,nden)!density
@@ -6960,10 +6972,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        IF (aero_stats .AND. startup_flag .EQ. 1) THEN
           !initialize
           u_interpolate(:,:) = 0.0_pr
+          pi = 2.0_pr*ASIN(1.0_pr)
+
           !number of points in integration curve defined as a parameter
           DO i = 1,surf_pts  !calculate interpolation points
-             x_interpolate(1,i) = 0.5*COS(6.283185307/surf_pts*i)
-             x_interpolate(2,i) = 0.5*SIN(6.283185307/surf_pts*i)
+             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
+             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
           END DO
           
           !filter out points not on local processor  ERIC:possibly use h vector
@@ -6985,7 +6999,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                 x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
              END IF
           END DO
-          print *, par_rank,'loc interp pts:',n
+          !print *, par_rank,'loc interp pts:',n
           
           !Reconstruction check
 !!$       CALL get_indices_by_coordinate(n,nearest_ixyz(1:dim,1:n),j_lev,i_x_interpolate,0)
@@ -6999,13 +7013,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !interpolate function on points
           
           CALL c_diff_fast(u,du,temp,j_lev,nwlt,1,10,n_var,1,n_var)
-          PRINT *,  par_rank, 'interpolateing'
+          !PRINT *,  par_rank, 'interpolateing'
           
           IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
              CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
              ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
           END IF
-          PRINT *, par_rank, 'interp complete'
+          !PRINT *, par_rank, 'interp complete'
 
           !Reconstruct in u_interpolate for global vector sum to save using processor 0
           n=0
@@ -7015,14 +7029,26 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                 u_interpolate(1,i)=u_interp_local(1,n)
              END IF
           END DO
-          PRINT *, par_rank, 'ready for global sum'
+          !PRINT *, par_rank, 'ready for global sum'
           
           
           ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
           
+          !CALCULATE COMPONENT FORCES LOCALLY
+          
+          F_surf(1) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(1,:))
+          F_surf(2) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(2,:))
+          !circ_recon = 
+
+          F_chi(1)  = SUM(penal/eta*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
+          F_chi(2)  = SUM(penal/eta*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
+          area_reconstruction = SUM(penal*da)
+          
+          CALL parallel_global_sum(REAL=area_reconstruction)
+          CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
           CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
           !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
-          PRINT *, par_rank, 'sum complete'
+          !PRINT *, par_rank, 'sum complete'
           
           IF(par_rank .EQ. 0) THEN
              !save forces
@@ -7037,6 +7063,26 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$             PRINT *, 'surface integration: Pi = ',integral
 !!$          END IF
           integral = 0.0_pr
+          
+!write stat files
+          WRITE(string,'(I4)') surf_pts
+
+          WRITE(string2,'(I4)') surf_pts+1
+          sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+          PRINT *, sformat
+          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'_pressure_n'//TRIM(ADJUSTL(string))//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+          OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+          OPEN(UNIT=332, FILE = TRIM(res_path)//TRIM(file_gen)//'_areacheck.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+
+
+
+          WRITE(330,sformat) t, u_interpolate(1,:)
+
+          WRITE(331,'(5(E20.12))') t, F_surf, F_chi
+          WRITE(332,'(2(E20.12))') t, area_reconstruction
+
+
+
        END IF
     
   END SUBROUTINE user_stats

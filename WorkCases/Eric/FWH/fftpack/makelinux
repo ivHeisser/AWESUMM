@@ -22,10 +22,10 @@ CC = icc
 CFLAGS = -O3
 CXX = CC
 CXXFLAGS = -O3
-FC = ifc 
-FFLAGS = -O3 -WB
-F90 = ifc 
-F90FLAGS = -O3 -WB 
+FC = ifort 
+FFLAGS = -O3 -WB 
+F90 = ifort
+F90FLAGS = -O3 -WB
 LDFLAGS = 
 
 all: clean $(PROG)

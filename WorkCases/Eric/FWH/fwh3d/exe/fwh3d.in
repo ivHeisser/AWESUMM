@@ -7,7 +7,7 @@
 
  Frequency (FFT) Parameters
  Domain,  Nsamples, Tmax, Min and Max Harmonics
- 0, 64, 40.0, 1, 9999 
+ 0, 150, 0.3, 1, 9999 
 
  Time BLOCK Parameters
  NTblocks, Tmax_tot, Overlap, Window
@@ -15,7 +15,7 @@
 
  Solver Parameters
  # of observers
- 8 
+ 1 
 
  Source Parameters
  Clockwise (-1->ccw, 0->use source, 1->cw, 3->read fwh.orient)
@@ -29,7 +29,7 @@
 
  Mean Flow Parameters (Opposite of surface velocity)
  U, V, W
- 0.5, 0.5, 0.5
+ 0.0, 0.0, 0.0
 
  Input Data Parameters
  Mirror X, Mirror Y, Mirror Z

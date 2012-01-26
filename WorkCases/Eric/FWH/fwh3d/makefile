@@ -1,20 +1,22 @@
 
 PROG = fwh3d
 
-OBJS =	read_patches_ascii.o patches.o read_input.o eric_read_patches.o \
+OBJS = read_patches_ascii.o patches.o read_input.o eric_read_patches.o \
 solver.o green2.o gauss.o output_Gpp.o nan.o divide.o mympi.o fwh3d.o \
 mpi_not.o
 
-LIBS =	-L. -lfftpack 
+LIBS =	-L./../fftpack3d -lfftpack -lc 
 
 OPT = -g
-OPT = -O3 
+#OPT = -O3 
+OPT = -O0 -g -fbacktrace
 
-CC = icc
+CC = mpicc
 CFLAGS = $(OPT)
-CXX = icc
+CXX = mpicc
 CXXFLAGS = -O3 
 FC = mpif90
+FFLAGS = $(OPT)
 FFLAGS = $(OPT)
 F90 = mpif90
 F90FLAGS = $(OPT) -DFLOATS='real(4)' -DCMPLX='complex(4)' \
