@@ -953,7 +953,7 @@ CONTAINS
     
     
     IF( do_Adp_Eps_Spatial_Evol ) & 
-    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u)
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
   
 END FUNCTION user_rhs
 
