@@ -109,10 +109,10 @@ t_end = 1.00000e+00 	#  tend
 dt = 1.0000000e-04      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 2.5000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.7500000e-00 	#  cflmax
+cflmax = 0.1500000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -331,7 +331,7 @@ obstacle = T  #T to use brinkman penalization
 eta = 1.000000e-02   #penalization parameter
 center = 1.0, -0.4#, -0.4 # blobs center position
 brad = 0.5 # radius of the blob
-phi = 1.000000e-02
+phi = 1.000000e-00
 vn =  1.000000e+02
 xw = 0.28
 wa = 25.0
@@ -343,8 +343,8 @@ wa = 25.0
 # Hyperbolic solver variables
 hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
 savevisc = T            # if T save numerical viscosity 
-eps_low  = 2.00000e-03	# eps_low: lower bound error threshold
-eps_high = 5.00000e-03	# eps_high: upper bound error threshold
+eps_low  = 1.00000e-04	# eps_low: lower bound error threshold
+eps_high = 1.00000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
