@@ -7437,9 +7437,9 @@ END SUBROUTINE  user_setup_pde
        cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
        cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
        IF(obstacle) THEN
-          cfl(:,i)=cfl(:,i)*penal
-          cfl_conv(:,i)=cfl_conv(:,i)*penal
-          cfl_acou(:,i)=cfl_acou(:,i)*penal
+          cfl(:,i)=cfl(:,i)*(1.0_pr-penal)
+          cfl_conv(:,i)=cfl_conv(:,i)*(1.0_pr-penal)
+          cfl_acou(:,i)=cfl_acou(:,i)*(1.0_pr-penal)
        END IF
     END DO
     CFLreport = MAXVAL(cfl(:,:))
