@@ -893,7 +893,7 @@ END SUBROUTINE  user_setup_pde
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
                       IF (obstacle) THEN
-                         WHERE (penal(iloc(1:nloc)) >= 0.5_pr) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))        ! Dirichlet
+                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))*u(shift+iloc(1:nloc))  ! Dirichlet
                       ELSE
                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))        ! Dirichlet
                       END IF
@@ -957,7 +957,7 @@ END SUBROUTINE  user_setup_pde
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
                       IF (obstacle) THEN
-                         WHERE (penal(iloc(1:nloc)) >= 0.5_pr) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       ! Dirichlet
+                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu_diag(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))  ! Dirichlet
                       ELSE
                          Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       ! Dirichlet
                       END IF
@@ -1023,7 +1023,7 @@ END SUBROUTINE  user_setup_pde
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
                       IF (obstacle) THEN
-                         WHERE (penal(iloc(1:nloc)) >= 0.5_pr) rhs(shift+iloc(1:nloc)) = 0.0_pr       ! Dirichlet
+                         rhs(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*rhs(shift+iloc(1:nloc))
                       ELSE
                          rhs(shift+iloc(1:nloc)) = 0.0_pr       ! Dirichlet
                       END IF
