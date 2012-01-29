@@ -539,8 +539,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
-    IF( obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
-
+    IF( obstacle ) n_var_adapt(nmsk,0)                  = .TRUE.
+    IF( obstacle ) n_var_adapt(nmsk,1)                  = .TRUE.
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -562,7 +562,11 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
+    IF( obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
 
+
+    n_var_save = .TRUE.
+    n_var_interpolate = .TRUE.
     !
     ! setup which components we have an exact solution for
     !
@@ -612,7 +616,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
- 
+!!$    scaleCoeff(nmsk) = 0.25_pr/eps
+
     IF (doassym) THEN
        !**************** Predefine maximum assymetry allowed ***********************************
        !CALL set_max_assymetry   ! from wlt_vars module
@@ -645,6 +650,7 @@ SUBROUTINE  user_setup_pde ( VERB )
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.
           n_var_hyper(1:neng) = .TRUE.
+          n_var_hyper(nden) = .FALSE.
           IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
           ALLOCATE(n_var_hyper_active(1:n_integrated))
           n_var_hyper_active = .FALSE.
@@ -5921,6 +5927,7 @@ END SUBROUTINE  user_setup_pde
     WHERE ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) user_chi = 1.0_pr
 !!$    WHERE ((x(:, 1) <= 0.0_pr) .OR. (x(:, 1) >=1.0_pr)) user_chi = 1.0_pr
 !!$    WHERE (x(:, 1) >=1.0_pr) user_chi = 1.0_pr
+    user_chi = MAX(0.0_pr,MIN(1.0_pr,user_chi))
 
   END FUNCTION user_chi
 
@@ -7418,14 +7425,14 @@ END SUBROUTINE  user_setup_pde
        END IF
 
        floor = 1.0e-12_pr
-       scl   =1.0_pr
+       scl   = 1.0_pr
        !
        ! Calculate scl per component
        !
        mean = 0.0_pr
        IF(.TRUE.) THEN
           DO ie=1,ne_local
-             IF(l_n_var_adapt(ie)) THEN
+!!$             IF(l_n_var_adapt(ie)) THEN
                 ie_index = l_n_var_adapt_index(ie)
                 IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                    tmpmax=MAXVAL ( u_loc(1:nlocal,ie_index) )
@@ -7444,12 +7451,12 @@ END SUBROUTINE  user_setup_pde
                    CALL parallel_global_sum(REAL=tmpsum)
                    mean(ie)= tmpsum/ sumdA_global 
                 END IF
-             END IF
+!!$             END IF
           END DO          
        END IF
        mean = 0.0_pr
        DO ie=1,ne_local
-          IF(l_n_var_adapt(ie)) THEN
+!!$          IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
@@ -7476,8 +7483,9 @@ END SUBROUTINE  user_setup_pde
         !        WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
         !             ie, scl(ie), scaleCoeff(ie)
         !     END IF
-          END IF
+!!$         END IF
        END DO
+       
        !
        ! take appropriate vector norm over scl(1:dim)
        IF (adaptvelonly) THEN
@@ -7504,21 +7512,28 @@ END SUBROUTINE  user_setup_pde
        IF (adapttmp .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
        IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspecm))=specscl
        DO ie=1,ne_local
-          IF(l_n_var_adapt(ie)) THEN
+!!$          IF(l_n_var_adapt(ie)) THEN
              !this is done if one of the variable is exactly zero inorder not to adapt to the noise
              IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-             scl = scaleCoeff * scl
+             scl(ie) = scaleCoeff(ie) * scl(ie)
              IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                      ie, scl(ie), scaleCoeff(ie)
                 WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
              END IF
-          END IF
+!!$          END IF
        END DO
        
+       IF(obstacle) scl(nmsk) = 1.0_pr
+
+       PRINT *, 'var_numbers:', nden, nvel, neng, nprs, nmsk
+       PRINT *, 'n_var:', n_var, ne_local,MINVAL(u(:,nmsk)),MAXVAL(u(:,nmsk))
+       PRINT *, 'n_var_adapt:', n_var_adapt
+       PRINT *, 'scl:',scl
+
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
     END IF

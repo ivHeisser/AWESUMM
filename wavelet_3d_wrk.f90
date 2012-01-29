@@ -4498,6 +4498,8 @@ CONTAINS
     
     DO ie = 1, n_var 
        IF(n_var_adapt(ie,flag)) THEN
+
+          PRINT * , 'here: ie=',ie
           IF (wlog) WRITE (6,'("Calling significant_wlt for eqn ", I4,", ", I12," active wlts" )')ie, COUNT(i_c)
           CALL significant_wlt (u_old(1:nwlt,n_var_index(ie)), &
                scl(ie)*leps, nwlt, &
