@@ -120,6 +120,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 

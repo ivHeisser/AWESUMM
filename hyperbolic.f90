@@ -63,6 +63,11 @@ CONTAINS
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(n_visc,0) = .TRUE.  
        n_var_interpolate(n_visc,1) = .TRUE. 
+       IF(savevisc) THEN
+          n_var_save(n_visc) = .TRUE.
+       ELSE
+          n_var_save(n_visc) = .FALSE.
+       END IF
        IF(.NOT.ALLOCATED(n_var_hyper)) THEN
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.

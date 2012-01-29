@@ -4006,6 +4006,12 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
+    IF(hypermodel /= 0) THEN
+       savevisc = .FALSE.
+       call input_logical ('savevisc',savevisc,'default', &
+       ' savevisc! TRUE - save numerical vicosity')
+    END IF
+
     imask_obstacle = .FALSE.
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
