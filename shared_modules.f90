@@ -120,6 +120,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 
@@ -171,7 +172,7 @@ MODULE share_kry
   USE precision
   IMPLICIT NONE
   PUBLIC
-  INTEGER, PARAMETER :: kry_l = 8, kry_m = 2, n_grid = 2, j_it = 2
+  INTEGER, PARAMETER :: kry_l = 4, kry_m = 2, n_grid = 2, j_it = 2
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step

@@ -288,6 +288,8 @@ MODULE user_case
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
   REAL (pr) :: phi
   LOGICAL :: obstacle
+
+  REAL (pr) :: shock
 !!$  REAL (pr) :: eta
 
 CONTAINS
@@ -613,7 +615,7 @@ SUBROUTINE  user_setup_pde ( VERB )
     ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
     ! ( if scaleCoeff < 1.0 then more points will be added to grid 
     !
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    ALLOCATE ( scaleCoeff(1:n_var) ) 
     scaleCoeff = 1.0_pr
  
     IF (doassym) THEN
@@ -701,11 +703,11 @@ END SUBROUTINE  user_setup_pde
 
     !establish quiescent fluid
 
-    WHERE (x(:, 1) <= 0)
+    WHERE (x(:, 1) <= shock)
         rho = 1.0_pr
         p = 1.0_pr
 !       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
-    ELSE WHERE
+    ELSEWHERE
         rho = 0.125_pr
         p = 0.1_pr
 !       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
@@ -6861,6 +6863,8 @@ END SUBROUTINE  user_setup_pde
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
     call input_real ('phi',phi,'stop', 'phi - porosity')
 
+    call input_real ('shock',shock,'stop', 'shock')
+
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
 
@@ -7501,7 +7505,7 @@ END SUBROUTINE  user_setup_pde
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
-    user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
+    user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))/u(:, nden)) ! pressure
 !!$    PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
   END FUNCTION user_sound_speed
 
