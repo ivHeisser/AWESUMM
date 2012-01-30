@@ -150,6 +150,9 @@ MODULE penalization
   PUBLIC
   REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
+  INTEGER :: ndist=0
+  LOGICAL :: interpolate_dist, use_dist
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
 END MODULE penalization
 
 

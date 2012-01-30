@@ -1,13 +1,19 @@
+!#define DISTANCE_FUNCTION
+!when compile put -DDISTANCE_FUNCTION
+
 
 MODULE user_case_vars
   USE precision
   REAL (pr) :: eta !penalization parameter
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: norm
   REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
   INTEGER :: Nspec, Nspecm, methpd
   INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:)
-
+  REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
+  REAL (pr) :: xw, wa
+  REAL (pr) :: deltadel_loc
+  LOGICAL :: smooth_dist
 END MODULE user_case_vars
 
 !$fs brinkman module
@@ -42,27 +48,89 @@ MODULE Brinkman
 
 CONTAINS
 
+  SUBROUTINE user_dist (nlocal, t_local, DISTANCE, NORMAL)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION(nlocal), OPTIONAL, INTENT(INOUT) :: DISTANCE
+    REAL (pr), DIMENSION(nlocal, dim), OPTIONAL, INTENT(INOUT) :: NORMAL
+    REAL (pr), DIMENSION(nlocal,dim) :: xp
+    INTEGER :: idim
+    REAL (pr), DIMENSION(dim) :: Xs
 
-  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, meth)
+    IF(PRESENT(DISTANCE) .OR. .NOT.use_dist) THEN
+       !PRINT *, 'Distance function is calculated'
+       !Find distance function
+       pi = 2.0_pr*ASIN(1.0_pr)
+       xp= 0.0_pr
+       Xs(1) = 1.5_pr
+       Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
+       xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
+       xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
+       WHERE(xp(:,1) <= 0.0_pr) 
+          DISTANCE(:) = ABS(xp(:,2))
+       ELSEWHERE
+          DISTANCE(:) = SQRT(SUM(xp(:,1:dim)**2,DIM=2))
+       END WHERE
+       xp(:,1) = x(:,1)-Xs(1)
+       xp(:,2) = x(:,2)-Xs(2)
+       WHERE(xp(:,1) >= 0.0_pr) 
+          DISTANCE(:) = MIN(DISTANCE(:),ABS(xp(:,2)))
+       ELSEWHERE
+          DISTANCE(:) = MIN(DISTANCE(:),SQRT(SUM(xp(:,1:dim)**2,DIM=2)))
+       END WHERE
+
+       WHERE ( ((x(:, 2) - (x(:, 1) - xw)*TAN(wa*pi/180.0_pr) <= 0.0_pr) .AND. (x(:, 1) <= 1.5_pr)) .OR. &
+            ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) ) 
+          DISTANCE(:) = DISTANCE(:)
+       ELSEWHERE
+          DISTANCE(:) = -DISTANCE(:)
+       END WHERE
+
+       IF(smooth_dist) THEN
+          CALL diffsmooth (DISTANCE(:),nlocal,1,LOW_ORDER,11,0,0.5_pr,-MINVAL(h(j_mx,1:dim)),deltadel_loc,-2,j_lev,3,.FALSE.)
+       END IF
+
+       !Definition of NORMAL in the obstacle
+       IF(PRESENT(NORMAL)) CALL c_diff_fast(DISTANCE, NORMAL(:, :), xp(:, :), j_lev, nlocal, LOW_ORDER, 10, 1, 1, 1)    
+    ELSE
+       !PRINT *, 'Distance function dist is used'
+       IF(PRESENT(NORMAL)) CALL c_diff_fast(dist, NORMAL(:, :), xp(:, :), j_lev, nlocal, LOW_ORDER, 10, 1, 1, 1)    
+    END IF
+
+  END SUBROUTINE user_dist
+
+  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth)
     USE user_case_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     INTEGER, INTENT(IN) :: meth
+    LOGICAL, INTENT(IN) :: homog
 
     INTEGER :: ie, shift,i, idim
     REAL (pr), DIMENSION (ng,dim)     :: dp
-    REAL (pr), DIMENSION (ng,dim)     :: Unorm, Utan
-
+    REAL (pr), DIMENSION (ng,dim)     :: Unorm, Utan, xp, norm
+    
     REAL (pr), DIMENSION (ng,ne) :: uh
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
-    
+    REAL (pr), DIMENSION (ng) :: Spenal
+    REAL (pr), DIMENSION (ne) :: Ugoal
+    REAL (pr) :: Sdelta,Sxw
+
+    IF (use_dist) THEN
+       CALL user_dist (ng, t, NORMAL=norm)
+       Spenal = dist
+    ELSE
+       CALL user_dist (ng, t, DISTANCE=Spenal, NORMAL=norm)
+    END IF
+
     Utan(:, 1) = 0.0_pr
     DO idim = 1, dim
-       Utan (:, 1) = Utan(:,1)+ u_integrated(:, nvel(idim))*norm(idim)
+       Utan (:, 1) = Utan(:,1)+ u_integrated(:, nvel(idim))*norm(:,idim)
     END DO
     DO idim = 1, dim
-       Unorm (:, idim) = Utan(:,1)*norm(idim)
+       Unorm (:, idim) = Utan(:,1)*norm(:,idim)
     END DO
     Utan(:,1:dim)=u_integrated(:, nvel(1:dim))-Unorm(:,1:dim)
 
@@ -78,24 +146,45 @@ CONTAINS
 
     !Continuity Equation
     DO i = 1,dim
-       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) - penal*du(nden, :, i)*norm(i)/eta     ! cont eq penalization
+       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) - penal*du(nden, :, i)*norm(:,i)/eta     ! cont eq penalization
     END DO
 
     !Momentum Equation
     DO ie = 1,dim
        DO i = 1, dim
-          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - penal*du(nvel(ie), :, i)*norm(i)/eta
+          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - penal*du(nvel(ie), :, i)*norm(:,i)/eta
        END DO
           user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - penal*Unorm(:,ie)/eta
     END DO
 
     !Energy Equation
     DO i = 1,dim
-       user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) - penal*du(neng, :, i)*norm(i)/eta     ! cont eq penalization
+       user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) - penal*du(neng, :, i)*norm(:,i)/eta     ! cont eq penalization
+    END DO
+
+    !MASK within penal to add diffusion and sink
+    Sdelta = 8.0_pr*MINVAL(h(j_mx,1:dim))
+
+    WHERE( Spenal(:) >= Sdelta) 
+       Spenal(:) = 1.0_pr
+    ELSEWHERE
+       Spenal(:) = 0.0_pr
+    END WHERE
+    IF(homog) THEN
+       Ugoal=0.0_pr
+    ELSE
+       Ugoal(nden) = rhoR
+       Ugoal(nvel(1:dim)) = rhoR*uR(1:dim)
+       Ugoal(neng) = ER
+    END IF
+    DO ie = 1,dim
+       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + penal*Unorm(:,ie)/eta ! removes Brinkman penalizaion of Unorm
+    END DO
+    DO ie = 1,ne
+       user_rhs((ie-1)*ng+1:ie*ng) = user_rhs((ie-1)*ng+1:ie*ng) - Spenal*(u_integrated(:,ie)-Ugoal(ie))/eta
     END DO
 
   END SUBROUTINE Brinkman_rhs
-
 
 
 ! find Jacobian of Right Hand Side of the problem
@@ -127,7 +216,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     
     
     ! because linear penalization we can simply do that
-    CALL Brinkman_rhs (user_Drhs, u, meth) !add penalization term
+    CALL Brinkman_rhs (user_Drhs, u, .TRUE., meth) !add penalization term
 
 END SUBROUTINE Brinkman_Drhs
 
@@ -180,7 +269,6 @@ END MODULE Brinkman
 !$fe end of brinkmad module
 
 MODULE user_case
-
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -240,14 +328,8 @@ MODULE user_case
   REAL (pr) :: phi, vn
   REAL (pr), DIMENSION (2) :: center
   REAL (pr) :: brad
-  LOGICAL :: obstacle
 
   REAL (pr) :: shock
-
-  REAL (pr) :: rhoL, uL, vL, wL, pL, EL, rhoR, uR, vR, wR, pRR, ER
-
-  REAL (pr) :: xw, wa
-!!$  REAL (pr) :: eta
 
 CONTAINS
 
@@ -375,7 +457,11 @@ SUBROUTINE  user_setup_pde ( VERB )
           END DO
        END IF
     END IF
-    IF (obstacle) THEN
+    IF (imask_obstacle) THEN !save distance function
+       n_var_additional = n_var_additional + 1
+       ndist = n_var_time_levels + n_var_additional
+    END IF
+    IF (imask_obstacle) THEN !save penalty function
        n_var_additional = n_var_additional + 1
        nmsk = n_var_time_levels + n_var_additional
     END IF
@@ -387,7 +473,6 @@ SUBROUTINE  user_setup_pde ( VERB )
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
-
 
 !******************************************************************************************************************
     !
@@ -453,11 +538,10 @@ SUBROUTINE  user_setup_pde ( VERB )
        END DO
     END IF
 
-    IF (obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask'
+    IF (ndist > 0) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
+    IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask'
     IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone'
     
-
-
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -490,8 +574,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
-    IF( obstacle ) n_var_adapt(nmsk,0)                  = .TRUE.
-    IF( obstacle ) n_var_adapt(nmsk,1)                  = .TRUE.
+    IF( imask_obstacle ) n_var_adapt(nmsk,0)                  = .TRUE.
+    IF( imask_obstacle ) n_var_adapt(nmsk,1)                  = .TRUE.
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -512,12 +596,14 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)        = .TRUE.
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
-    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
-    IF( obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
+    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE. 
+    IF( imask_obstacle .AND. interpolate_dist ) n_var_interpolate(ndist,:)    = .TRUE.
+    IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
 
 
     n_var_save = .TRUE.
     n_var_interpolate = .TRUE.
+
     !
     ! setup which components we have an exact solution for
     !
@@ -540,7 +626,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
-    IF( obstacle    ) n_var_save(nmsk)    = .TRUE.
+    IF( ndist > 0 ) n_var_save(ndist)    = .TRUE.
+    IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
     n_var_req_restart = n_var_save
@@ -654,60 +741,34 @@ END SUBROUTINE  user_setup_pde
     REAL (pr) :: alpha, beta, hypdelta
 
 !!$    !establish quiescent fluid
-    rhoL = 1.0_pr
-    uL = 2.01_pr
-    vL = 0.0_pr
-    wL = 0.0_pr
-    pL = 1.0_pr
-
-    uR = 0.0_pr
+    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
+    IF(.NOT.ALLOCATED(uR)) ALLOCATE(uR(dim)); uR = 0.0_pr
+    rhoL  = 1.0_pr
+    uL(1) = 2.0_pr
+    pL    = 1.0_pr
 
     hypdelta = 2*h(j_mx, 1)
 
-    alpha = SQRT(rhoL)*(uL - uR); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
+    alpha = SQRT(rhoL)*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
     pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
     rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
 
-!!$    uL = 0.0_pr
-    EL = rhoL*uL**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
+    EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
 
 !!$    uR = 0.0_pr
-    ER = rhoR*uR**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
+    ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
 
-!!$    WHERE (x(:, 1) < shock)
-!!$       uvel = uL!uR! + 0.0_pr*(uL - uR)*(x(:, 1) - shock)/(xyzlimits(1, 1) - shock)
-!!$       rho = rhoL!rhoR! + !0.9_pr*(rhoL - rhoR)*(x(:, 1) - shock)/(xyzlimits(1, 1) - shock)
-!!$       p = pL!pRR! + 0.9_pr*(pL - pRR)*(x(:, 1) - shock)/(xyzlimits(1, 1) - shock)
-!       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
-!!$    ELSEWHERE (x(:, 1) == shock)
-!!$       uvel = (uL + uR)/2.0_pr
-!!$       rho = (rhoL + rhoR)/2.0_pr
-!!$       p = (pL + pRR)/2.0_pr
-!!$    ELSEWHERE       
-!!$       uvel = uR 
-!!$       rho = rhoR
-!!$       p = pRR
-!       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
-!!$    END WHERE
-
-
-       uvel = uL + 0.5_pr*(uR - uL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta)) 
-       rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-       XMom = rhoL*uL + 0.5_pr*(rhoR*uR - rhoL*uL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-       Eng = EL + 0.5_pr*(ER - EL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-       p = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-!       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
+    uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta)) 
+    rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
+    XMom = rhoL*uL(1) + 0.5_pr*(rhoR*uR(1) - rhoL*uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
+    Eng = EL + 0.5_pr*(ER - EL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
+    p = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
 
 !!$    XMom = rho*uvel
     
     u(:,nden) = rho
     u(:,nvel(1)) = XMom
     u(:,nvel(2)) = 0.0_pr
-!!$    Eng = p(:)/(gamm(1)-1.0_pr) + 0.5_pr*(SUM(u(:,nvel(1:dim))**2,DIM=2))/rho
-
-!    u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-!!$    u(:, neng) = p/(gamm(1) - 1);
-!!$    u(:,neng) = p(:)/(gamm(1)-1.0_pr) + 0.5_pr*(SUM(u(:,nvel(1:dim))**2,DIM=2))/u(:, nden)
     u(:, neng) = Eng
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 !    PRINT *, u(:, nden)
@@ -746,6 +807,9 @@ END SUBROUTINE  user_setup_pde
 
     END IF
     
+    IF (imask_obstacle .AND. (interpolate_dist .OR. ndist > 0)) THEN
+       CALL user_dist (nwlt, t_local, DISTANCE=u(:,ndist) )
+    END IF
 
   END SUBROUTINE user_initial_conditions
 
@@ -878,7 +942,7 @@ END SUBROUTINE  user_setup_pde
              IF(nloc > 0 ) THEN 
                 IF ( face(1) == -1 ) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
-!!$                      IF (obstacle) THEN
+!!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
 !!$                   IF(ie == nvel(1)) THEN
@@ -892,7 +956,7 @@ END SUBROUTINE  user_setup_pde
 !!$                   END IF
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
-                      IF (obstacle) THEN
+                      IF (imask_obstacle) THEN
                          Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))*u(shift+iloc(1:nloc))  ! Dirichlet
                       ELSE
                          Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))        ! Dirichlet
@@ -944,7 +1008,7 @@ END SUBROUTINE  user_setup_pde
              IF(nloc > 0 ) THEN 
                 IF ( face(1) == -1 ) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
-!!$                      IF (obstacle) THEN
+!!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
@@ -956,7 +1020,7 @@ END SUBROUTINE  user_setup_pde
 !!$                   END IF
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
-                      IF (obstacle) THEN
+                      IF (imask_obstacle) THEN
                          Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu_diag(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))  ! Dirichlet
                       ELSE
                          Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       ! Dirichlet
@@ -1003,16 +1067,16 @@ END SUBROUTINE  user_setup_pde
              IF(nloc > 0 ) THEN 
                 IF ( face(1) == -1 ) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
-!!$                      IF (obstacle) THEN
+!!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
                    IF (ie == nden) THEN
                       rhs(shift+iloc(1:nloc)) = rhoL       !Dirichlet conditions
                    ELSE IF (ie == nvel(1)) THEN
-                      rhs(shift+iloc(1:nloc)) = rhoL*uL       !Dirichlet condition
+                      rhs(shift+iloc(1:nloc)) = rhoL*uL(1)       !Dirichlet condition
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr       !Dirichlet conditions
                    ELSE IF (ie == nvel(2)) THEN
-                      rhs(shift+iloc(1:nloc)) = rhoL*vL      !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = rhoL*uL(2)      !Dirichlet conditions
                    ELSE IF (ie == neng) THEN
                       rhs(shift+iloc(1:nloc)) = EL       !Dirichlet conditions
                    END IF
@@ -1022,7 +1086,7 @@ END SUBROUTINE  user_setup_pde
 !!$                   END IF
                 ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
                    IF (nvel(2) == ie) THEN
-                      IF (obstacle) THEN
+                      IF (imask_obstacle) THEN
                          rhs(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*rhs(shift+iloc(1:nloc))
                       ELSE
                          rhs(shift+iloc(1:nloc)) = 0.0_pr       ! Dirichlet
@@ -5853,31 +5917,22 @@ END SUBROUTINE  user_setup_pde
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION(nlocal, dim) :: xrel
     INTEGER :: idim
     REAL (pr) :: pi
 
-    pi = 2.0_pr*ASIN(1.0_pr)
+    IF (.NOT.use_dist) THEN
+       CALL user_dist (nlocal, t_local, DISTANCE=user_chi)
+    ELSE
+       user_chi = dist
+    END IF
 
-    user_chi = 0.0_pr
-!    user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
-!        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )
-!!$    WHERE ((x(:, 1) <= -1.0_pr) .OR. (x(:, 1) >=1.0_pr))
-!!$    DO idim = 1, dim
-!!$       xrel(:, idim) = x(:, idim) - center(idim)
-!!$    END DO
-!!$
-!!$    WHERE (SUM(xrel**2, DIM = 2) <= brad**2)
-!!$       user_chi = 1.0_pr
-!!$    ELSEWHERE
-!!$       user_chi = 0.0_pr
-!!$    END WHERE
+!!$    user_chi = 0.5_pr*(1.0_pr + TANH(100.0_pr*user_chi))
 
-    WHERE ((x(:, 2) - (x(:, 1) - xw)*TAN(wa*pi/180.0_pr) <= 0.0_pr) .AND. (x(:, 1) <= 1.5_pr)) user_chi = 1.0_pr
-    WHERE ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) user_chi = 1.0_pr
-!!$    WHERE ((x(:, 1) <= 0.0_pr) .OR. (x(:, 1) >=1.0_pr)) user_chi = 1.0_pr
-!!$    WHERE (x(:, 1) >=1.0_pr) user_chi = 1.0_pr
-    user_chi = MAX(0.0_pr,MIN(1.0_pr,user_chi))
+    WHERE(user_chi >= 0.0_pr)
+       user_chi = 1.0_pr
+    ELSEWHERE
+       user_chi = 0.0_pr
+    END WHERE
 
   END FUNCTION user_chi
 
@@ -5965,7 +6020,7 @@ END SUBROUTINE  user_setup_pde
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
     USE penalization
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
 !!$    REAL (pr), DIMENSION (ng,ne) :: u_tmp !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
     INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
@@ -6046,7 +6101,7 @@ END SUBROUTINE  user_setup_pde
     !
     !-- Brinkman penalization (Convective Term Only)
     !
-    IF (obstacle) THEN
+    IF (imask_obstacle) THEN
        int_rhs(1:ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_rhs(1:ng)       ! cont eq penalization
        shift = ng*(neng - 1)                                   ! momentum penalization
        int_rhs(shift + 1:shift + ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_rhs(shift + 1:shift + ng) ! energy penalization
@@ -6168,7 +6223,7 @@ END SUBROUTINE  user_setup_pde
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,doBC,addingon)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-    REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
     INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
@@ -6273,7 +6328,7 @@ END SUBROUTINE  user_setup_pde
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)*p_prev(:) !pu*d(gamma/(gamma-1))/dx
     END IF
 
-    IF (obstacle) THEN
+    IF (imask_obstacle) THEN
        int_Drhs(1:ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_Drhs(1:ng)    ! cont eq penalization
        shift = ng*(neng - 1)                                   ! momentum penalization
        int_Drhs(shift + 1:shift + ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_Drhs(shift + 1:shift + ng) ! energy penalization
@@ -6523,7 +6578,7 @@ END SUBROUTINE  user_setup_pde
        int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng)-du(1,:,1)*u_prev(:,nvel(1))/u_prev(:,nden)*(props_prev(:,3)-1.0_pr) !pu*d(gamma/(gamma-1))/dx
     END IF
 
-    IF (obstacle) THEN
+    IF (imask_obstacle) THEN
        int_diag(1:ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_diag(1:ng)    ! cont eq penalization
        shift = ng*(neng - 1)                                   ! momentum penalization
        int_diag(shift + 1:shift + ng) = (1.0_pr + penal*(1.0_pr/phi - 1.0_pr))*int_diag(shift + 1:shift + ng) ! energy penalization
@@ -6591,7 +6646,7 @@ END SUBROUTINE  user_setup_pde
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
@@ -6601,7 +6656,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
-    IF (obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, meth) !add penalization ter
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., meth) !add penalization ter
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -6619,7 +6674,7 @@ END SUBROUTINE  user_setup_pde
   FUNCTION user_Drhs (u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-    REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
@@ -6627,7 +6682,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
 
-    IF (obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, meth)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, meth)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs      (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs  (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -6660,7 +6715,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
-    IF (obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs_diag      (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs_diag  (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -6890,16 +6945,14 @@ END SUBROUTINE  user_setup_pde
     call input_real ('xw',xw,'stop', 'wedge apex')
     call input_real ('wa',wa,'stop', 'wedge angle (degree)')
 
-    !Definition of normal in the obstacle
-    pi = 2.0_pr*ASIN(1.0_pr)
-    ALLOCATE(norm(dim))
-    norm = 0.0_pr
-    norm(1) = SIN(wa*pi/180.0_pr)
-    norm(2) =-COS(wa*pi/180.0_pr)
+    IF(imask_obstacle) THEN
+       smooth_dist = .FALSE. ! default value
+       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
 
-    obstacle = .FALSE. ! default value
-    call input_logical ('obstacle',obstacle,'default',' for brinkman penalization method')
-
+       deltadel_loc = 1.0_pr
+       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
+    END IF
+    
     call input_real ('shock',shock,'stop', 'shock location')
 
  
@@ -7169,7 +7222,11 @@ END SUBROUTINE  user_setup_pde
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
-       IF (obstacle) u(:,nmsk) = user_chi(nwlt,0.0_pr)
+       IF (imask_obstacle .AND. (.NOT.interpolate_dist .AND. ndist > 0)) THEN
+          CALL user_dist (nwlt, t_local, DISTANCE=u(:,ndist) ) 
+       END IF
+       
+       IF (imask_obstacle) u(:,nmsk) = user_chi(nwlt,t_local)
 
        IF (saveUcvt) THEN
           CALL user_bufferfunc(bigU, nwlt, buffcvd, polyconv)
@@ -7382,7 +7439,7 @@ END SUBROUTINE  user_setup_pde
 !!$          END IF
        END DO
        
-       IF(obstacle) scl(nmsk) = 1.0_pr
+       IF(imask_obstacle) scl(nmsk) = 1.0_pr
 
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
@@ -7436,7 +7493,7 @@ END SUBROUTINE  user_setup_pde
        cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
        cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
        cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
-       IF(obstacle) THEN
+       IF(imask_obstacle) THEN
           cfl(:,i)=cfl(:,i)*(1.0_pr-penal)
           cfl_conv(:,i)=cfl_conv(:,i)*(1.0_pr-penal)
           cfl_acou(:,i)=cfl_acou(:,i)*(1.0_pr-penal)
@@ -7521,5 +7578,6 @@ END SUBROUTINE  user_setup_pde
     IMPLICIT NONE
     CALL user_pre_process
   END SUBROUTINE user_post_process
+
 
 END MODULE user_case

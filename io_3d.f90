@@ -4016,9 +4016,18 @@ CONTAINS
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
 
+    interpolate_dist = .FALSE. ! default value
+    IF(imask_obstacle) call input_logical ('interpolate_dist',interpolate_dist,'default', &
+         'if T calcualtes the distance function, otherwise interpolates it without calculating during time integration')
+
+    use_dist = .FALSE. ! default value
+    IF(imask_obstacle) call input_logical ('use_dist',use_dist,'default', &
+         'if T allocstes array and calcualtes, otherwise interpolates it without calculating during time integration')
+    IF(interpolate_dist) use_dist = .TRUE.
+
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
-       ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
+         ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
     
     Dpenal_factor = 2.0_pr
     IF(stationary_obstacle) Dpenal_factor = 1.0_pr
