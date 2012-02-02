@@ -5942,14 +5942,22 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
          + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(nden,:,1:2))*obs_norm(:,1:2),DIM=2)) &
          + vp_core*(-ulc(:,nden)+rho0) &
          )
+!!$    DO i = 1,dim  !momentum
+!!$       myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) = myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) &
+!!$            + penal/eta*( &
+!!$            vp_boundary*(-  SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(nvel(i),:,1:2) &
+!!$            + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(nvel(i),:,1:2))*obs_norm(:,1:2),DIM=2)  - 1.0_pr*(ulc(:,nvel(i))  )) & 
+!!$            + vp_core*(-ulc(:,nvel(i))) &
+!!$            )
+!!$    END DO
+
     DO i = 1,dim  !momentum
        myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) = myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) &
             + penal/eta*( &
-            vp_boundary*(-  SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(nvel(i),:,1:2) &
-            + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(nvel(i),:,1:2))*obs_norm(:,1:2),DIM=2)  - 1.0_pr*(ulc(:,nvel(i))  )) & 
-            + vp_core*(-ulc(:,nvel(i))) &
+            -v(:,i) &
             )
     END DO
+
     !energy
     myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
          + penal/eta*( &
@@ -6042,12 +6050,19 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
          )
     
     !Velocity
+!!$    DO i = 1,dim  
+!!$       Dmyrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) = Dmyrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) &
+!!$            + penal/eta*( &
+!!$            vp_boundary*(- SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(nvel(i),:,1:2) &
+!!$            + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(nvel(i),:,1:2))*obs_norm(:,1:2),DIM=2) - 1.0_pr*(ulc(:,nvel(i)))) & 
+!!$            + vp_core*(-ulc(:,nvel(i))) &
+!!$            )
+!!$    END DO
+
     DO i = 1,dim  
        Dmyrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) = Dmyrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) &
             + penal/eta*( &
-            vp_boundary*(- SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(nvel(i),:,1:2) &
-            + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(nvel(i),:,1:2))*obs_norm(:,1:2),DIM=2) - 1.0_pr*(ulc(:,nvel(i)))) & 
-            + vp_core*(-ulc(:,nvel(i))) &
+            -v_p(:,i) &
             )
     END DO
     !Energy
