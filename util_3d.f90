@@ -56,60 +56,6 @@ CONTAINS
 
   END FUNCTION wlt_comp
 
-
-
-
-
-  ! Map the actual locations of the velocity time steps.
-  ! the index is from 1:n_var
-  !      
-  !
-  ! If we are using integration method 2 then we must remap the first dim velocity
-  ! vector indices in n_var_index to reflect there current position.
-  ! This is done because the actual location of the most recent time step will 
-  ! vary. For instance at a given time step the order of the first elements of
-  ! u could be
-  ! u_tn-1, v_tn-1, w_tn-1, u_t, v_t, w_t, u_t-2, v_tn-2, w_tn-2
-  !
-  ! This mapping is also used to determine the most recent time steps to write
-  ! out the solution for.
-  SUBROUTINE  map_veloc_timesteps
-    USE precision
-    USE pde
-    IMPLICIT NONE
-
-    INTEGER :: i
-    INTEGER :: n, nbase
-
-    IF( time_integration_method == TIME_INT_Meth2  ) THEN ! using meth 2 so we must map the velocities
-       n_var_index= 0 ! if 0 we will not do anything with this index of u
-       DO i=1,n_var
-          IF( i <= dim )  THEN
-             n = n0-1 ; nbase = 0
-          ELSE IF( dim+1 <= i .and. i <= dim*2 ) THEN
-             n = n1-1 ; nbase = dim
-          ELSE IF( 2*dim+1 <= i .and. i <= dim*3 )  THEN
-             n = n2-1 ; nbase = 2*dim
-          ELSE 
-             n = 0 ; nbase = 0
-          ENDIF
-
-          n_var_index(i) = n+(i-nbase)                  
-       END DO
-
-    ELSE ! we do not need to map the velocities for other methods
-
-       DO i=1,n_var        
-          n_var_index(i) = i        
-       END DO
-
-    END IF
-
-
-  END SUBROUTINE map_veloc_timesteps
-
-
-
   SUBROUTINE alloc_variable_mappings
     USE pde
     USE debug_vars
