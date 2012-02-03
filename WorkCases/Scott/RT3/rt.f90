@@ -673,7 +673,7 @@ CONTAINS
         END IF
         CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)        
 
-        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth P
+        IF (smoothP) CALL mydiffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth P
 
         IF (smoothT) THEN
            d2u(1,:,1) = (1.0_pr-SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2))/MW_in(Nspec) 
@@ -681,7 +681,7 @@ CONTAINS
               d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(i))/MW_in(i) !R
            END DO
            d2u(1,:,2) = u(:,nprs)/u(:,nden)/d2u(1,:,1) !T
-           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth T
+           CALL mydiffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,smTPdir,smTP_dfac,smTP_delta,smTP_deltadel,smTP_j,j_lev,1,.TRUE.) !smooth T
            IF (getrho) THEN
               u(:,nden) = u(:,nprs)/d2u(1,:,1)/d2u(1,:,2)  !rho
            ELSE
@@ -1320,7 +1320,7 @@ CONTAINS
                  smoothu(i,:)=0.5_pr
               END IF
            END DO
-           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspecm),nlocal,Nspecm,methdiff,IDdiff,smdir,sm_dfac,sm_delta,sm_deltadel,sm_j,j_lev,1,.TRUE.) !smooth X
+           IF (doicdiff) CALL mydiffsmooth (smoothu(:,1:Nspecm),nlocal,Nspecm,methdiff,IDdiff,smdir,sm_dfac,sm_delta,sm_deltadel,sm_j,j_lev,1,.TRUE.) !smooth X
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
@@ -1393,7 +1393,7 @@ CONTAINS
                     smoothu(i) = 0.5_pr*(u1(i)+u2(i))
                  END IF
               END DO
-              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev,1,.TRUE.) !smooth X
+              IF (pertdoicdiff) CALL mydiffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev,1,.TRUE.) !smooth X
            ELSE 
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
@@ -1407,8 +1407,8 @@ CONTAINS
         END IF
   END SUBROUTINE smoothpert
 
-  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
-    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
+  SUBROUTINE mydiffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
+    !mydiffsmooth uses explicit solver of the diffusion eqn to smooth fields
     !written by Scott Reckinger
     !
     !PARAMETERS:
@@ -1532,7 +1532,7 @@ CONTAINS
           WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
           WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
        END IF
-  END SUBROUTINE diffsmooth
+  END SUBROUTINE mydiffsmooth
 
   SUBROUTINE shiftindices(uwlt, f, jlev, nlocal, ne_local)
     IMPLICIT NONE
