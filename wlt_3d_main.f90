@@ -95,7 +95,7 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.TRUE.
+  LOGICAL   :: dt_changed=.FALSE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -193,12 +193,13 @@ PROGRAM wavelet_transform
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
   END IF
+  IF(interpolate_dist) THEN
+     n_var_interpolate(ndist,:)    = .TRUE.
+     IF (n_var_req_restart(ndist)) n_var_save(ndist) = .TRUE.
+  END IF
   IF(hypermodel /= 0) THEN
      CALL hyper_setup(1)
   END IF
-
-
-
 
   !
   ! Do some sanity checks to see that the code can solve the pde defined by the user
@@ -297,6 +298,33 @@ PROGRAM wavelet_transform
      END IF
 
      IF (imask_obstacle) THEN  
+        !--Set up distance function
+        IF(use_dist) THEN
+           IF(ALLOCATED(dist) ) THEN
+              IF(size(dist) /= nwlt) THEN 
+                 DEALLOCATE(dist)
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( dist(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'dist in main', nwlt )
+           END IF
+           IF (interpolate_dist .AND. n_var_req_restart(ndist)) THEN
+              dist = u(:,ndist)
+           ELSE
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t, DISTANCE=dist)
+              IF (interpolate_dist .OR. ndist > 0) u(:,ndist) = dist
+ #else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
+        END IF
         !--Set up mask
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
@@ -310,10 +338,8 @@ PROGRAM wavelet_transform
         END IF
         penal = user_chi(nwlt,t)
      END IF
-
      
      IF (IC_restart_mode .eq. 3) it = 0
-
      
      CALL user_pre_process
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
@@ -326,7 +352,6 @@ PROGRAM wavelet_transform
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
      CALL user_post_process
-
 
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
@@ -454,6 +479,33 @@ PROGRAM wavelet_transform
      CALL set_weights()
 
      IF (imask_obstacle) THEN  
+        !--Set up distance function
+        IF(use_dist) THEN
+           IF(ALLOCATED(dist) ) THEN
+              IF(size(dist) /= nwlt) THEN 
+                 DEALLOCATE(dist)
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( dist(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'dist in main', nwlt )
+           END IF
+           IF (interpolate_dist) THEN
+              dist = u(:,ndist)
+           ELSE
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t, DISTANCE=dist)
+              IF(ndist > 0) u(:,ndist) = dist
+#else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
+        END IF
         !--Set up mask
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
@@ -565,6 +617,29 @@ PROGRAM wavelet_transform
         END IF
         
         IF (imask_obstacle) THEN  
+           !--Set up distance function
+           IF(use_dist) THEN
+              IF(ALLOCATED(dist) ) THEN
+                 IF(size(dist) /= nwlt) THEN 
+                    DEALLOCATE(dist)
+                    ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                    CALL test_alloc( io_status, 'dist in main', nwlt )
+                 END IF
+              ELSE
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t, DISTANCE=dist)
+              IF (interpolate_dist .OR. ndist>0) u(:,ndist) = dist
+#else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
            !--Set up mask
            IF(ALLOCATED(penal) ) THEN
               IF(size(penal) /= nwlt) THEN 
@@ -578,7 +653,6 @@ PROGRAM wavelet_transform
            END IF
            penal = user_chi(nwlt,t)
         END IF
-
 
         CALL user_pre_process
         !
@@ -749,6 +823,30 @@ PROGRAM wavelet_transform
         CALL set_weights()
 
         IF (imask_obstacle) THEN  
+           !--Set up distance function
+           IF(use_dist) THEN
+              IF(ALLOCATED(dist) ) THEN
+                 IF(size(dist) /= nwlt) THEN 
+                    DEALLOCATE(dist)
+                    ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                    CALL test_alloc( io_status, 'dist in main', nwlt )
+                 END IF
+              ELSE
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+              !Always calculate distance funciton during initial condition, since mesh is changing
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t, DISTANCE=dist)
+              IF (interpolate_dist .OR. ndist>0 ) u(:,ndist) = dist
+#else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
            !--Set up mask
            IF(ALLOCATED(penal) ) THEN
               IF(size(penal) /= nwlt) THEN 
@@ -777,21 +875,6 @@ PROGRAM wavelet_transform
         ! this loop)
         !
 
-        IF (imask_obstacle) THEN  
-           !--Set up mask
-           IF(ALLOCATED(penal) ) THEN
-              IF(size(penal) /= nwlt) THEN 
-                 DEALLOCATE(penal)
-                 ALLOCATE ( penal(1:nwlt), STAT=io_status )
-                 CALL test_alloc( io_status, 'penal in main', nwlt )
-              END IF
-           ELSE
-              ALLOCATE ( penal(1:nwlt), STAT=io_status )
-              CALL test_alloc( io_status, 'penal in main', nwlt )
-           END IF
-           penal = user_chi(nwlt,t)
-        END IF
-
         IF(n_var_exact > 0) THEN
            IF ( par_rank.EQ.0 .AND. BTEST(verb_level,2) ) THEN
               PRINT *,''
@@ -802,9 +885,7 @@ PROGRAM wavelet_transform
                 VERB=BTEST(verb_level,2) )
            !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         END IF
-
         
-
         !************ Write to _log file during initial adaptation *************
         ! time is negative for initial adaptation
         ! then for iter>1 it is the real loop time
@@ -816,7 +897,6 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
-
         
         IF( BTEST(debug_level,0) ) PAUSE
 
@@ -905,11 +985,9 @@ PROGRAM wavelet_transform
   !********* Save stats to _log file after last adapt, before first time integration loop *******************
   CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
        n_transfer_send, n_transfer_recv, nwlt_p_ghost )
-  
-  
+    
   ! reuse all the timers for the main loop
   CALL timer_reset_all
-
   
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
@@ -1049,6 +1127,33 @@ PROGRAM wavelet_transform
      END IF
 
      IF (imask_obstacle) THEN  
+        !--Set up distance function
+        IF(use_dist) THEN
+           IF(ALLOCATED(dist) ) THEN
+              IF(size(dist) /= nwlt) THEN 
+                 DEALLOCATE(dist)
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( dist(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'dist in main', nwlt )
+           END IF
+           IF (interpolate_dist) THEN
+              dist = u(:,ndist)
+           ELSE
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t+dt, DISTANCE=dist)
+              IF(ndist > 0) u(:,ndist) = dist
+#else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
+        END IF
         !--Set up mask
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
@@ -1074,7 +1179,6 @@ PROGRAM wavelet_transform
 !!$! Oleg: next  line commentd because the code uses lv_*
 !!$! need to be uncommented and modified accordingly to be DB independent
 !!$        CALL time_adv_meth2(u,nwlt,it,cfl,t)
-
      ELSE IF( time_integration_method == TIME_INT_Krylov ) THEN
 
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
@@ -1170,11 +1274,8 @@ PROGRAM wavelet_transform
      !
      IF (verb_level.GT.0.AND.t >= twrite.AND.par_rank.EQ.0) &
           WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2, " eps=",es9.2)') iwrite,  &
-          timescl*twrite,  timescl*t, eps
-     
-     
-     
-     
+          timescl*twrite,  timescl*t, eps  
+        
      !
      ! Calculate any statitics
      !
@@ -1292,7 +1393,7 @@ PROGRAM wavelet_transform
      
      ! main loop timer, from the beginning of time integration loop, for each timestep
      CALL timer_stop(2)
-IF (par_rank==0) PRINT *, 'STOPPING timer: ', timer_val(2)
+     
      
      IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es13.6, " dt= ", es13.6, " cfl=", es13.6, " cpu= ", es13.6, " j_lev= ", i2, " nwlt= ", i12/)') &
           t, dt, cfl, timer_val(2), j_lev, nwlt_global
@@ -1326,6 +1427,33 @@ IF (par_rank==0) PRINT *, 'STOPPING timer: ', timer_val(2)
      CALL set_weights()
 
      IF (imask_obstacle) THEN  
+        !--Set up distance function
+        IF(use_dist) THEN
+           IF(ALLOCATED(dist) ) THEN
+              IF(size(dist) /= nwlt) THEN 
+                 DEALLOCATE(dist)
+                 ALLOCATE ( dist(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'dist in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( dist(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'dist in main', nwlt )
+           END IF
+           IF (interpolate_dist) THEN
+              dist = u(:,ndist)
+           ELSE
+#ifdef DISTANCE_FUNCTION
+              CALL user_dist (nwlt, t, DISTANCE=dist)
+              IF(ndist > 0) u(:,ndist) = dist
+#else 
+              IF (par_rank.EQ.0) THEN
+                 WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
+                 WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
+              END IF
+              CALL parallel_finalize; STOP
+#endif
+           END IF
+        END IF
         !--Set up mask
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
@@ -1412,6 +1540,7 @@ IF (par_rank==0) PRINT *, 'STOPPING timer: ', timer_val(2)
   IF (ALLOCATED(force)) DEALLOCATE(force)
   
   IF (ALLOCATED(penal)) DEALLOCATE(penal)                      ! IF (imask_obstacle)
+  IF (ALLOCATED(dist)) DEALLOCATE(dist)                      ! IF (imask_obstacle)
   IF (ALLOCATED(c_sound)) DEALLOCATE(c_sound)                  ! IF( hypermodel /= 0 )
   IF (ASSOCIATED(u_old)) DEALLOCATE(u_old)                     ! IF ( TYPE_DB == DB_TYPE_WRK )
 

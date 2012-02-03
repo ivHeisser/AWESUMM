@@ -997,14 +997,17 @@ CONTAINS
 
 
 
-  SUBROUTINE const_SGS_dissipation (rescale_tau_ij, eps_scale)
+  SUBROUTINE const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
     USE PDE
+    USE util_vars        ! dA         by Giuliano
     USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT(OUT) :: rescale_tau_ij
     REAL (pr), INTENT(OUT) :: eps_scale
+    REAL (pr), DIMENSION (1:nlocal) :: Smod    !by Giuliano
+    INTEGER, INTENT (IN) :: nlocal             !by Giuliano
     
-    REAL (pr) :: eps_old
+    REAL (pr) :: eps_old, tmp1
 
 
     !
@@ -1023,7 +1026,10 @@ CONTAINS
     
     eps_old = eps !save eps old
     IF(total_sgs_diss > 0.0_pr) THEN
-        eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps_old
+       tmp1 = SUM(Smod*dA)
+       CALL parallel_global_sum( REAL= tmp1 )
+       q_eps = tmp1 / sumdA_global            ! global time scale based average |S| 
+       eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps_old
     END IF
     
     IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
@@ -1521,7 +1527,7 @@ CONTAINS
 
 
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)  !modified by Giuliano
        
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij = rescale_tau_ij * tau_ij
@@ -2115,7 +2121,7 @@ CONTAINS
     CALL parallel_global_sum( REAL=total_sgs_diss )
 ! to use rescaling this code needs to be moved below!!! or modified...
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
 
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij = rescale_tau_ij * tau_ij
@@ -2863,7 +2869,7 @@ CONTAINS
 
 
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
 
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij  = rescale_tau_ij * tau_ij

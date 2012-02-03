@@ -124,6 +124,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 
@@ -153,6 +154,9 @@ MODULE penalization
   PUBLIC
   REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
+  INTEGER :: ndist=0
+  LOGICAL :: interpolate_dist, use_dist
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
 END MODULE penalization
 
 
