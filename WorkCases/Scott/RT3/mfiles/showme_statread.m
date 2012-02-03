@@ -9,7 +9,7 @@ endoff=0;
 dorestart=2;
 donegcheck=1;
 dovels=1;
-myavgnum=1;
+myavgnum=1700;
 
 logstats = 5+dim+j_mx+12*np;
 

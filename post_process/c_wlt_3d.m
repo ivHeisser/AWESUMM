@@ -118,8 +118,8 @@ fprintf(1,'  figure : %d         (number to use for output)\n', fignum );
 %  xmin, xmax, ymin, ymax, zmin, zmax, time
 if( strcmp(fig_type , 'coeff') )
   
-  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0,spmarker);
+  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
+      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker);
   
   
   fprintf('time = %12.8f\n', time); % 6/7/07 addition
@@ -164,9 +164,8 @@ end %if( strcmp(fig_type , 'coeff') )
 %  xmin, xmax, ymin, ymax, zmin, zmax
 if( strcmp(fig_type , 'grid') )
   
-  [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spmarker);
-  
+  [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
+      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker);
 
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
@@ -395,7 +394,7 @@ if( strcmp(fig_type , 'solution') )
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
       set(ax1,'fontsize',16); 
-      mycontourf(x,y,u(:,:,zslice),100); %was 32 contour levels
+      contourf(x,y,u(:,:,zslice),100,'Linecolor','none')
       if color_scheme == 1 
 	vor_pal;
 	wmax = max(max(abs(u(:,:,zslice))))

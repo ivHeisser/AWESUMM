@@ -3,7 +3,6 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
 %written by Scot Reckinger
 %___________________________________________________________________________________________
 %INPUTS
-% solgrid         - 1 for solution only, 2 for grid only, 3 for both side by side, 4 for both vertically stacked
 % el_spm          - 's' for serial... 'p' for parallel
 % el_myplot       - name used in varlist function to set the components to be plotted; varlist will list all vars in this form {'var1', 'var2', 'var3'}
 % el_filebase     - file_gen from .inp file... without the '.' at the end... I add it automatically
@@ -14,7 +13,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     el_jcs  = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
     el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
     el_saveit  = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
-    savestr = 'YVG';  %savestr: label to add to the filenames for saving
+    savestr = '';  %savestr: label to add to the filenames for saving
 
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
@@ -25,18 +24,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc      = 'EastOutside';  %location of legend, set to 0 to not display legend
     domlegendloc   = 'EastOutside';  %location of legend for domain, set to 0 to not display legend
-    docont = 1; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
+    docont = 0; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
     
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [-10 10 0 1 -10 10];
-    j_maxes = 0; %j_mx for scalar and vector zeros are reset to 20 
+    bounds = [-1.5 1.5 0 1 -10 10];
+    j_maxes = 5; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = -9; %number of x-lines to plot        
-    numylines  = -9; %number of y-lines to plot        
+    numxlines  = 9; %number of x-lines to plot        
+    numylines  = 9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
     yjmp = 32;  %step in y for plotting arrows in vector plot, set to 0 to use ypts    
@@ -50,17 +49,24 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef
-    dogrid = 1;    %1 to do grid
+    dogrid = 0;    %1 to do grid
     dodom = 0;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
-    dostat = 1;    %1 to call user_statread function to plot stat
+    dostat = 0;    %1 to call user_statread function to plot stat
     
     plotdom = 1;   %1 to use plot for domain... 0 to use scatter, which can be more expensive, but faster
     
     gridvar = 1;   %number in list to use for grid, coef, domain, etc.
     
+    varmaxes = 0;%[0.6 1.5 2.5];
+    varmines = 1;%[0.4 0.5 -2.5];
+    vartitles = {};%{'Mass Fraction', 'Density', 'Vorticity'};
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
-   
+
+    At=0.5;
+
+%_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
+
     el_station_num2=-1;
     if el_twodiff==1
         el_station_num2=el_station_num(2);
@@ -99,8 +105,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     else
         posfrac=[0.5 0.5];
     end
-    figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
-    
+    if el_cleanup==1
+        figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+    end
+        
     [el_myplot_comps] = varlist(el_myplot);
     [xs, ys, u_vars] = user_readallvars(el_myplot_comps, el_filebase, el_station_num, el_spm);
     el_gen_var = char(el_myplot_comps(gridvar));
@@ -160,8 +168,16 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     end
 
     for ii=1:numplots
-        subplot(subx,suby,ii)
+        if el_cleanup==1
+            subplot(subx,suby,ii)
+        end
         showsol_gen(xs, ys, u_var_use(:,:,ii))
+        if varmaxes(1)>varmines(1)
+            caxis([varmines(ii) varmaxes(ii)])
+        end
+        if not(isempty(vartitles))
+            title(vartitles(ii),'FontSize',18);
+        end
         if dovec==ii
             hold on
             showvec_gen(xs,ys,u_vec,v_vec)
@@ -180,6 +196,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     if docoef==1
         subplot(subx,suby,numplots+addvec+docoef)
         showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,el_gen_var)
+        if not(isempty(vartitles))
+            title('Coefficients','FontSize',18);
+        end
         makepretty
     end
             
@@ -190,21 +209,33 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         else
             showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,'DOMAINFORMATLAB')
         end
+        if not(isempty(vartitles))
+            title('Domain Decomposition','FontSize',18);
+        end        
         makepretty
     end
     
     if dodom==2
         subplot(subx,suby,numplots+addvec+docoef+1)
-        showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,'DOMAINFORMATLAB')        
+        showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,'DOMAINFORMATLAB')
+        if not(isempty(vartitles))
+            title('Domain Decomposition','FontSize',18);
+        end            
         makepretty
         subplot(subx,suby,numplots+addvec+docoef+2)
         showdom_gen(el_jcs,el_spm,el_filebase,el_station_num)
+        if not(isempty(vartitles))
+            title('Domain Decomposition','FontSize',18);
+        end            
         makepretty
     end
     
     if dogrid==1
         subplot(subx,suby,numplots+addvec+docoef+dodom+dogrid)
         showgrid_gen(el_jcs,el_watchit,el_spm,el_filebase,el_station_num,el_gen_var)
+        if not(isempty(vartitles))
+            title('Grid','FontSize',18);
+        end            
         makepretty
     end
     
@@ -215,7 +246,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             iii=suby;            
         end
         subplot(subx,suby,iii)
-        [timeout, varsout, breaks] = showme_statread('rt_ICcase6',2,5,4,22,time);
+        [timeout, varsout, breaks] = showme_statread(el_filebase,2,5,4,22,time);
         bi=1; %variable number to plot
         plot(timeout(breaks(bi):breaks(bi+1)-1),varsout(breaks(bi):breaks(bi+1)-1))
         set(gca,'FontSize',16)
@@ -226,13 +257,19 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     if el_saveit==1
         set(gcf,'PaperPositionMode','auto')
-        curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(station_num),'.fig');
-        saveas(gcf,curstr)
-        curstr=[curstr, '.png' ];
-        %saveas(gcf,curstr)
-        %print('-dpng','-zbuffer','-r300',curstr)
-        %print('-dpng','-zbuffer',curstr)
-        print('-dpng',curstr)
+    %    curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num),'.fig');
+    %    saveas(gcf,curstr)
+    %    curstr=[curstr, '.png' ];
+    %    saveas(gcf,curstr)
+    %    print('-dpng','-zbuffer','-r300',curstr)
+    %    print('-dpng','-zbuffer',curstr)
+    %    print('-dpng',curstr)
+        
+    %    curstr=[curstr, '.eps' ];
+    %    print ('-depsc2', '-r120', curstr)
+
+        curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num));
+        savefig(curstr, 'png', '-r120')
     end
       
     if numxlines>0
@@ -283,6 +320,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             list_out={'Y_Momentum'};  
         elseif strcmp(listname,'rhow')
             list_out={'Z_Momentum'};  
+        elseif strcmp(listname,'rhoe')
+            list_out={'E_Total'}; 
+        elseif strcmp(listname,'P')
+            list_out={'Pressure'};     
         elseif strcmp(listname,'rhoY')
             list_out={'Species_Scalar_1'};              
         elseif strcmp(listname,'u')
@@ -293,8 +334,14 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             scalarnum = 0;
         elseif strcmp(listname,'w')
             list_out={'Density_rho', 'Z_Momentum'}; 
+            scalarnum = 0;            
+        elseif strcmp(listname,'e')
+            list_out={'Density_rho', 'E_Total'}; 
             scalarnum = 0;
         elseif strcmp(listname,'Y')
+            list_out={'Density_rho', 'Species_Scalar_1'};               
+            scalarnum = 0;
+        elseif strcmp(listname,'X')
             list_out={'Density_rho', 'Species_Scalar_1'};               
             scalarnum = 0;
         elseif strcmp(listname,'allrhovars')
@@ -303,13 +350,21 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         elseif strcmp(listname,'allvars')
             list_out={'Density_rho', 'X_Momentum','Y_Momentum','E_Total','Species_Scalar_1','Pressure'};               
             scalarnum = 0;            
-        elseif strcmp(listname,'myvort') || strcmp(listname,'myvortn')
+        elseif strcmp(listname,'myvort') || strcmp(listname,'myvortn') || strcmp(listname,'uv')
             list_out={'Density_rho','X_Momentum','Y_Momentum'};
             scalarnum = 0;
         elseif strcmp(listname,'Ymyvortn')
             list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
             scalarnum = 0;
             vectornum = [0 0];
+        elseif strcmp(listname,'XVG') || strcmp(listname,'rhoXVG') 
+            list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
+            scalarnum = 0;
+            dogrid = 1;
+        elseif strcmp(listname,'YVG')
+            list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
+            scalarnum = 0;
+            dogrid = 1;          
         elseif strcmp(listname,'rhovelvec')
             list_out={'Density_rho','X_Momentum','Y_Momentum'};
             scalarnum = 1;            
@@ -329,8 +384,13 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         delx=xx(2)-xx(1);
         dely=yy(2)-yy(1);
         if strcmp(listname,'myvort') || strcmp(listname,'myvortn')
-            uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-            vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            if flipxy==1
+                vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            else
+                uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            end
             
             u_var_out(:,:,1)=uu;
             u_var_out(:,3:end-2,1) = (vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
@@ -339,19 +399,28 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             u_var_out(:,end-1,1) = (vv(:,end)-vv(:,end-2))/2/delx;
             u_var_out(:,end,1) = (vv(:,end)-vv(:,end-1))/delx;
             
-            u_var_out(3:end-2,:,1) = u_var_out(3:end-2,:) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
-            u_var_out(1,:,1) = u_var_out(1,:) - (uu(2,:)-uu(1,:))/dely;
-            u_var_out(2,:,1) = u_var_out(2,:) - (uu(3,:)-uu(1,:))/2/dely;
-            u_var_out(end-1,:,1) = u_var_out(end-1,:) - (uu(end,:)-uu(end-2,:))/2/dely;
-            u_var_out(end,:,1) = u_var_out(end,:) - (uu(end,:)-uu(end-1,:))/dely;
+            u_var_out(:,:,1)=0;
+            u_var_out(3:end-2,:,1) = u_var_out(3:end-2,:,1) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
+            u_var_out(1,:,1) = u_var_out(1,:,1) - (uu(2,:)-uu(1,:))/dely;
+            u_var_out(2,:,1) = u_var_out(2,:,1) - (uu(3,:)-uu(1,:))/2/dely;
+            u_var_out(end-1,:,1) = u_var_out(end-1,:,1) - (uu(end,:)-uu(end-2,:))/2/dely;
+            u_var_out(end,:,1) = u_var_out(end,:,1) - (uu(end,:)-uu(end-1,:))/dely;
             if strcmp(listname,'myvortn')
                 u_var_out=-u_var_out;
             end
-        elseif strcmp(listname,'Ymyvortn')
-            uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-            vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+        elseif strcmp(listname,'Ymyvortn') || strcmp(listname,'YVG') || strcmp(listname,'XVG') || strcmp(listname,'rhoXVG') 
+            if flipxy==1
+                vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            else
+                uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            end
             
             u_var_out(:,:,1)=u_vars_in(:,:,4)./u_vars_in(:,:,1);
+            if strcmp(listname,'XVG') || strcmp(listname,'rhoXVG') 
+                u_var_out(:,:,1) = u_var_out(:,:,1)/(1+At)./(u_var_out(:,:,1)/(1+At)+(1.0-u_var_out(:,:,1))/(1-At));            
+            end
             u_var_out(:,:,2)=uu;
             u_var_out(:,3:end-2,2) = -(vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
             u_var_out(:,1,2) = -(vv(:,2)-vv(:,1))/delx;
@@ -364,16 +433,25 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             u_var_out(2,:,2) = u_var_out(2,:,2) + (uu(3,:)-uu(1,:))/2/dely;
             u_var_out(end-1,:,2) = u_var_out(end-1,:,2) + (uu(end,:)-uu(end-2,:))/2/dely;
             u_var_out(end,:,2) = u_var_out(end,:,2) + (uu(end,:)-uu(end-1,:))/dely;
+            if strcmp(listname,'rhoXVG') 
+                u_var_out(:,:,3) = u_var_out(:,:,2);
+                u_var_out(:,:,2) = u_vars_in(:,:,1);
+            end
+        elseif strcmp(listname,'X')
+            u_var_out(:,:,1) = u_vars_in(:,:,2)/(1+At)./(u_vars_in(:,:,2)/(1+At)+(u_vars_in(:,:,1)-u_vars_in(:,:,2))/(1-At));
         elseif strcmp(listname,'KE2D')
             u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2;
+        elseif strcmp(listname,'uv')
+            u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
+            u_var_out(:,:,2) = u_vars_in(:,:,3)./u_vars_in(:,:,1);
         elseif strcmp(listname,'KE3D')
             u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
         elseif strcmp(listname,'allrhovars')
             u_var_out(:,:,:) = u_vars_in(:,:,:);          
         elseif strcmp(listname,'allvars')
             u_var_out(:,:,1) = u_vars_in(:,:,1);      
-            for iii=2:6
-                u_var_out(:,:,iii) = u_vars_in(:,:,iii)./u_vars_in(:,:,1);
+            for iji=2:6
+                u_var_out(:,:,iji) = u_vars_in(:,:,iji)./u_vars_in(:,:,1);
             end
         else
             u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
@@ -494,7 +572,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             cmax = cmax +1;
         end
         if docont==1
-            contourf(x_v,y_v,u_v,256,'LineColor','none');  %PLOTTING
+            contourf(x_v,y_v,u_v,20,'LineColor','none');  %PLOTTING
         elseif docont==2
             mycontourf(x_v,y_v,u_v,20);  %PLOTTING
         else
@@ -743,7 +821,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         mypos=get(gca,'Position');
         if legendloc~=0
             hleg=legend(forleg','Location',legendloc);
-            set(hleg,'Interpreter','latex');
+            %set(hleg,'Interpreter','latex');
         end
         set(gca,'FontSize',16)
         hold off
@@ -897,7 +975,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         mypos=get(gca,'Position');
         if domlegendloc~=0
             hleg=legend(forleg','Location',domlegendloc);
-            set(hleg,'Interpreter','latex');
+            %set(hleg,'Interpreter','latex');
         end
         set(gca,'FontSize',16)
         hold off
@@ -1249,7 +1327,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         mypos=get(gca,'Position');
         if doleg==1
             hleg = legend(forleg','Location','BestOutside');
-            set(hleg,'Interpreter','latex');
+            %set(hleg,'Interpreter','latex');
         end
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
@@ -1277,7 +1355,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         mypos=get(gca,'Position');
         if doleg==1
             hleg = legend(forleg','Location','BestOutside');
-            set(hleg,'Interpreter','latex');
+            %set(hleg,'Interpreter','latex');
         end
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
@@ -1292,7 +1370,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
            'ticklength',[0.02 0.02], ...
            'xminortick','on', ...
            'yminortick','on', ...
-         ...  'linewidth',2, ...
+           'linewidth',2, ...
            'ygrid','off')
        set(gcf,'PaperPositionMode','auto','Color',[1,1,1])
     end

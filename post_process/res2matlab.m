@@ -117,6 +117,7 @@ if exist('x0') & exist('n0') % find the grid points between planes
   for i = 1:nplanes
     [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
     igrd(ii)=1;
+    
   end
   [ii]=find( igrd == 1); 
   xstm=xstm(ii);

@@ -46,6 +46,7 @@ PROGRAM wavelet_transform
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE kry_mod
+  USE rk_mod
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
@@ -1082,6 +1083,22 @@ PROGRAM wavelet_transform
         
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
         
+     ELSE IF( time_integration_method == TIME_INT_RK2 ) THEN
+        
+        CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK4 ) THEN
+        
+        CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK2TVD ) THEN
+        
+        CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK3TVD ) THEN
+        
+        CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method
         PRINT *,' Exiting ...'
@@ -1275,7 +1292,7 @@ PROGRAM wavelet_transform
      
      ! main loop timer, from the beginning of time integration loop, for each timestep
      CALL timer_stop(2)
-     
+IF (par_rank==0) PRINT *, 'STOPPING timer: ', timer_val(2)
      
      IF (wlog.AND.par_rank.EQ.0) WRITE (6, '("t= ", es13.6, " dt= ", es13.6, " cfl=", es13.6, " cpu= ", es13.6, " j_lev= ", i2, " nwlt= ", i12/)') &
           t, dt, cfl, timer_val(2), j_lev, nwlt_global

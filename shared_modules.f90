@@ -44,9 +44,13 @@ MODULE pde
   INTEGER   :: iwrite ! file number for saved soln file
   INTEGER   :: time_integration_method ! time integgration method to use (defined below)
   ! Supported time integration methods
-  INTEGER   , PARAMETER :: TIME_INT_Meth2          = 0, & ! 
-                           TIME_INT_Krylov         = 1, & !
-                           TIME_INT_Crank_Nicholson = 2    !
+  INTEGER   , PARAMETER :: TIME_INT_Meth2           = 0, & ! 
+                           TIME_INT_Krylov          = 1, & !
+                           TIME_INT_Crank_Nicholson = 2, & !
+                           TIME_INT_RK2             = 3, & !
+                           TIME_INT_RK4             = 4, & !
+                           TIME_INT_RK2TVD          = 5, & !
+                           TIME_INT_RK3TVD          = 6    !
   !--Time integration variables added for nicholas's code time_int_meth2()
   !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
   INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
