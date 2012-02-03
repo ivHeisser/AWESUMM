@@ -50,10 +50,6 @@ PROGRAM wavelet_transform
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
-!!$! Oleg: next two lines commentd because they use lv_*
-!!$! need to be uncommented and modified accordingly to be DB independent
-!!$  USE time_int_meth2_mod
-!!$  USE time_int_meth2_aux_mod
   USE time_int_cn_mod
   USE read_netcdf_mod
   USE field
@@ -205,11 +201,6 @@ PROGRAM wavelet_transform
   ! Do some sanity checks to see that the code can solve the pde defined by the user
   !
   CALL check_setup_pde
-
-  !
-  ! setup intial mapping for location of variables in field array u
-  !
-  CALL map_veloc_timesteps
 
   !
   ! IF scaleCoeff was not allocated and set in user_setup_pde we alocate it and set to 1.0_pr here
@@ -1174,12 +1165,7 @@ PROGRAM wavelet_transform
      !  time advancement 
      !
      CALL timer_reset(4); CALL timer_start(4)
-     IF( time_integration_method == TIME_INT_Meth2  ) THEN
-        
-!!$! Oleg: next  line commentd because the code uses lv_*
-!!$! need to be uncommented and modified accordingly to be DB independent
-!!$        CALL time_adv_meth2(u,nwlt,it,cfl,t)
-     ELSE IF( time_integration_method == TIME_INT_Krylov ) THEN
+     IF( time_integration_method == TIME_INT_Krylov ) THEN
 
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
 
