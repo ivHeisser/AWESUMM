@@ -91,7 +91,7 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.FALSE.
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info

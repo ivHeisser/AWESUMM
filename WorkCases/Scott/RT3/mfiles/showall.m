@@ -18,7 +18,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 1;   %for 3d cases, slice number to plot
+    slicenum = 25;   %for 3d cases, slice number to plot
     dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
 
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
@@ -34,8 +34,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = 9; %number of x-lines to plot        
-    numylines  = 9; %number of y-lines to plot        
+    numxlines  = -9; %number of x-lines to plot        
+    numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
     yjmp = 32;  %step in y for plotting arrows in vector plot, set to 0 to use ypts    
@@ -45,7 +45,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     rotateit = 0; %flip x and y using view
     flipxy = 1; %flip x and y 
     loopx = 1; %loop x coord - after flipxy   
-    loopy = 0; %loop y coord - after flipxy
+    loopy = 1; %loop y coord - after flipxy
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef
@@ -514,8 +514,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                         xs_out=x;
                         ys_out=z;
                     else
-                        xs_out=y;
-                        ys_out=z;
+                        xs_out=x;
+                        ys_out=y;
                     end
                 end
                 if flipxy==1
@@ -534,13 +534,14 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 u_temp=u_var;
             else
                 if dimtoslice==1
-                    u_temp=u_var(slicenum,:,:);
+                    u_temp=reshape(u_var(:,slicenum,:),length(u_var(:,1,1)),[]);
                 elseif dimtoslice==2
-                    u_temp=u_var(:,slicenum,:);
+                    u_temp=reshape(u_var(slicenum,:,:),length(u_var(1,:,1)),[]);
                 else
-                    u_temp=u_var(:,:,slicenum);
+                    u_temp=reshape(u_var(:,:,slicenum),length(u_var(:,1,1)),[]);
                 end
             end
+size(u_temp(:,:))
             if flipxy==1
                 u_temp=u_temp';
             end

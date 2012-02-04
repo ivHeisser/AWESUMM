@@ -21,7 +21,7 @@ file_gen = 'rt_temp.'
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 2		#  dim (2,3), # of dimensions
+dimension = 3		#  dim (2,3), # of dimensions
 coord_min = -1.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 16,8,8	#  Mx, etc
+M_vector = 8,4,4	#  Mx, etc
 #M_vector = 128,64,64	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
