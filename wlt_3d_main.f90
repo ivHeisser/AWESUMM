@@ -202,6 +202,10 @@ PROGRAM wavelet_transform
   !
   CALL check_setup_pde
 
+  DO i=1,n_var        
+     n_var_index(i) = i        
+  END DO
+
   !
   ! IF scaleCoeff was not allocated and set in user_setup_pde we alocate it and set to 1.0_pr here
   !

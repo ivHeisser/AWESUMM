@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 64,32,32	#  Mx, etc
+M_vector = 16,8,8	#  Mx, etc
 #M_vector = 128,64,64	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
@@ -384,7 +384,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 
 ########## STATS ##########
 layerthresh = 0.1   # layerthresh: threshold for layer width calculation
-ptsdiff = 8          # ptsdiff: points in y and z to calc diffusion layer height, negative to use M_vector
+ptsdiff = 4          # ptsdiff: points in y and z to calc diffusion layer height, negative to use M_vector
 stat_filebase = 'stats/noname'
 same_filename = T  #use filegen for stat_filebase
 erase_old     = F  #write over existing stat_filebase

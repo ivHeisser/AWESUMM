@@ -174,6 +174,9 @@ CONTAINS
 #ifdef DEBUG_CN
     PRINT *, 'dt=',dt
 #endif
+    DO k=1,n_var        
+       n_var_index(k) = k        
+    END DO
 
   END SUBROUTINE time_adv_cn
 
