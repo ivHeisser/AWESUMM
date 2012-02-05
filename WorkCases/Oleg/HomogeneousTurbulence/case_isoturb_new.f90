@@ -335,6 +335,7 @@ CONTAINS
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE parallel
+    USE unused
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -1292,6 +1293,7 @@ END FUNCTION user_rhs
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE unused
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
