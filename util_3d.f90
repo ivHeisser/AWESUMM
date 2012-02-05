@@ -60,6 +60,7 @@ CONTAINS
     USE pde
     USE debug_vars
     USE penalization
+    USE unused
     IMPLICIT NONE
 
     n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        

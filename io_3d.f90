@@ -475,6 +475,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE unused
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -734,6 +735,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE unused
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -1411,6 +1413,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
@@ -2203,6 +2206,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
@@ -4555,6 +4559,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, error
     USE io_3D_vars         ! IC_restart
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl

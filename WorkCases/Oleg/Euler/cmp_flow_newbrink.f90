@@ -690,17 +690,6 @@ SUBROUTINE  user_setup_pde ( VERB )
     n_var_req_restart = n_var_save
     
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1
-    n1 = n0+dim
-    n2 = n1+dim
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
