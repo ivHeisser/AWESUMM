@@ -782,17 +782,13 @@ END SUBROUTINE  user_setup_pde
     REAL (pr) :: alpha, beta, hypdelta
 
 !!$    !establish quiescent fluid
-    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
-    IF(.NOT.ALLOCATED(uR)) ALLOCATE(uR(dim)); uR = 0.0_pr
+!!$    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
+!!$    IF(.NOT.ALLOCATED(uR)) ALLOCATE(uR(dim)); uR = 0.0_pr
 !!$    rhoL  = 1.0_pr
 !!$    uL(1) = 2.0_pr
 !!$    pL    = 1.0_pr
 
     hypdelta = 2*h(j_mx, 1)
-
-    DO i=1,100
-       WRITE(*,'("uL=",$)')
-       READ *, uL(1)
 
     alpha = SQRT(rhoL)*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
     pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
@@ -802,12 +798,6 @@ END SUBROUTINE  user_setup_pde
 
 !!$    uR = 0.0_pr
     ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
-
-
-    PRINT *, 'moving shock:', uL(1),uR(1),uL(1)*rhoL/(rhoL-rhoR)
-    PAUSE
-
- END DO
 
     uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta)) 
     rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
