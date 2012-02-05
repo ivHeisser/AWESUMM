@@ -19,7 +19,7 @@
 #file_gen = 'lores/woutBrink.lores.'
 #file_gen = 'hires/wnewBrink.hires.'
 #file_gen = 'hires/wnewBrink_vn10.hires.'
-file_gen = 'wedge1.'
+file_gen = 'wedge1.7'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -329,15 +329,17 @@ saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 obstacle = T  #T to use brinkman penalization   
 delta_conv = 1.0  # relative transition thickness (delta_Jmx) of the convective penalization zone
 delta_diff = 2.0  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
-shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
-shift_diff = 2.0  # relative thickness (delta_Jmx) when diffusion is on
+shift_conv = 1.0  # relative thickness (delta_Jmx) when convections is off
+shift_diff = 1.0  # relative thickness (delta_Jmx) when diffusion is on
 eta = 1.000000e-02   #penalization parameter
-center = 1.0, -0.4#, -0.4 # blobs center position
-brad = 0.5 # radius of the blob
 phi = 1.000000e-00
-vn =  1.000000e+02
+
 xw = 0.28
 wa = 25.0
+rhoL = 1.0	! Inflow denbsity
+pL   = 1.0 	! Inflow pressure
+uL   = 1.7      ! Inflow x-component of velocity 
+
 smooth_dist = F # T smoothes distance function prior finding the normal
 deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
 interpolate_dist = T # if T interpoaltes the distance function during time integration	       

@@ -370,7 +370,6 @@ MODULE user_case
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
   REAL (pr) :: phi, vn
   REAL (pr), DIMENSION (2) :: center
-  REAL (pr) :: brad
 
   REAL (pr) :: shock
 
@@ -700,7 +699,7 @@ SUBROUTINE  user_setup_pde ( VERB )
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
-!!$    scaleCoeff(nmsk) = 0.25_pr/eps
+    scaleCoeff(nmsk) = 0.1_pr/eps
 
     IF (doassym) THEN
        !**************** Predefine maximum assymetry allowed ***********************************
@@ -787,9 +786,9 @@ END SUBROUTINE  user_setup_pde
 !!$    !establish quiescent fluid
     IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
     IF(.NOT.ALLOCATED(uR)) ALLOCATE(uR(dim)); uR = 0.0_pr
-    rhoL  = 1.0_pr
-    uL(1) = 2.0_pr
-    pL    = 1.0_pr
+!!$    rhoL  = 1.0_pr
+!!$    uL(1) = 2.0_pr
+!!$    pL    = 1.0_pr
 
     hypdelta = 2*h(j_mx, 1)
 
@@ -6992,12 +6991,22 @@ END SUBROUTINE  user_setup_pde
 
     call input_real ('phi',phi,'stop', 'phi - porosity')
     call input_real ('eta',eta,'stop',' penalization parameter')
-    call input_real ('vn',vn,'stop', 'convection velocity in Brinkman zone')
-    call input_real ('brad',brad,'stop', 'blob radius')
     call input_real_vector ('center',center(1:dim),dim,'stop', 'center of the blob')    
 
     call input_real ('xw',xw,'stop', 'wedge apex')
     call input_real ('wa',wa,'stop', 'wedge angle (degree)')
+      
+    !Initial Conditions
+    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
+    IF(.NOT.ALLOCATED(uR)) ALLOCATE(uR(dim)); uR = 0.0_pr
+    rhoL  = 1.0_pr
+    uL(1) = 2.0_pr
+    pL    = 1.0_pr
+
+    call input_real ('rhoL',rhoL,'default', 'Inflow density')
+    call input_real ('uL',uL(1),'default', 'Inflow x-component of velocity')
+    call input_real ('pL',pL,'default', 'Inflow pressure')
+
 
     IF(imask_obstacle) THEN
        smooth_dist = .FALSE. ! default value
