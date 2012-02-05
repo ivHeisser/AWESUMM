@@ -13,7 +13,7 @@ MODULE user_case_vars
   REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
   REAL (pr) :: xw, wa
   REAL (pr) :: deltadel_loc
-  REAL (pr) :: delta_penal
+  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
   LOGICAL :: smooth_dist
 END MODULE user_case_vars
 
@@ -133,7 +133,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: duBD, duFD
     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2
     REAL (pr), DIMENSION (ne) :: Ugoal
-    REAL (pr) :: delta_Jmx,delta_smooth
+    REAL (pr) :: delta_Jmx
     INTEGER :: meth_central, meth_backward, meth_forward  
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -153,9 +153,8 @@ CONTAINS
     Spenal2= Spenal
     !MASK within penal to add diffusion and sink
     delta_Jmx = MINVAL(h(j_mx,1:dim))
-    delta_smooth = delta_penal*delta_Jmx
-    Spenal  = 0.5_pr*(1.0_pr - TANH( Spenal/delta_smooth  - 4.0_pr))*penal
-    Spenal2 = 0.5_pr*(1.0_pr + TANH( Spenal2/delta_smooth - 4.0_pr))*penal
+    Spenal  = 0.5_pr*(1.0_pr - TANH( Spenal/(delta_conv*delta_Jmx)  - shift_conv))*penal
+    Spenal2 = 0.5_pr*(1.0_pr + TANH( Spenal2/(delta_diff*delta_Jmx) - shift_diff))*penal
 
     Utan(:, 1) = 0.0_pr
     DO idim = 1, dim
@@ -7008,7 +7007,13 @@ END SUBROUTINE  user_setup_pde
        deltadel_loc = 1.0_pr
        call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
 
-       call input_real ('delta_penal',delta_penal,'stop', 'thickness of the convective penalization zone')
+       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
+
+       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
+
+       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
+
+       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
        
        saveUn = .FALSE.
        call input_logical ('saveUn',saveUn,'default', 'saveUn: saves normal and tangential components of the velocity')
