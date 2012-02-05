@@ -368,9 +368,7 @@ MODULE user_case
   INTEGER :: LODIit, locnvar
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
-  REAL (pr) :: phi, vn
-  REAL (pr), DIMENSION (2) :: center
-
+  REAL (pr) :: phi
   REAL (pr) :: shock
 
 CONTAINS
@@ -6991,7 +6989,6 @@ END SUBROUTINE  user_setup_pde
 
     call input_real ('phi',phi,'stop', 'phi - porosity')
     call input_real ('eta',eta,'stop',' penalization parameter')
-    call input_real_vector ('center',center(1:dim),dim,'stop', 'center of the blob')    
 
     call input_real ('xw',xw,'stop', 'wedge apex')
     call input_real ('wa',wa,'stop', 'wedge angle (degree)')
