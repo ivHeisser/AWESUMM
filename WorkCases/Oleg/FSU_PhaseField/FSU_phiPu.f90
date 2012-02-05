@@ -453,11 +453,11 @@ CONTAINS
                    DO i = 1,dim
                       Lu(shift+iloc(1:nloc)) =   Lu(shift+iloc(1:nloc)) - face(i)*du(ie,iloc(1:nloc),i) !Neuman BC
                    END DO
-                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_dU(1)) .AND. face(1) == -1 ) THEN
+                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_dU(1)) .AND. (face(1) == -1  .AND. ABS(face(2)) == 1) ) THEN !left corners
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_dU(2)) .AND. face(2) == -1 ) THEN
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                END IF
+                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_dU(2)) .AND. (face(2) == -1 .AND. ABS(face(1)) == 1) ) THEN
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions ! bottom corners
+                END IF 
              END IF
           END IF
        END DO
@@ -501,9 +501,9 @@ CONTAINS
                    DO i = 1,dim
                       Lu_diag(shift+iloc(1:nloc)) =   Lu_diag(shift+iloc(1:nloc)) - face(i)*du(iloc(1:nloc),i) !Neuman BC
                    END DO
-                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_du(1)) .AND. face(1) == -1 ) THEN
+                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_dU(1)) .AND. (face(1) == -1  .AND. ABS(face(2)) == 1) ) THEN !left corners
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_du(2)) .AND. face(2) == -1 ) THEN
+                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_dU(2)) .AND. (face(2) == -1 .AND. ABS(face(1)) == 1) ) THEN
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                 END IF
              END IF
@@ -514,8 +514,7 @@ CONTAINS
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
-    !--Sets rhs for boundary conditions
-    IMPLICIT NONE
+    !--Sets rhs for boundary conditions    IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
@@ -543,9 +542,9 @@ CONTAINS
                    DO i = 1,dim
                       rhs(shift+iloc(1:nloc)) = 0.0_pr     !Neuman BC
                    END DO
-                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_du(1)) .AND. face(1) == -1 ) THEN
+                ELSE IF((ie == n_var_U(1) .OR. ie == n_var_dU(1)) .AND. (face(1) == -1  .AND. ABS(face(2)) == 1) ) THEN !left corners
                    rhs(shift+iloc(1:nloc)) = 0.0_pr     !Neuman BC
-                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_du(2)) .AND. face(2) == -1 ) THEN
+                ELSE IF((ie == n_var_U(2) .OR. ie == n_var_dU(2)) .AND. (face(2) == -1 .AND. ABS(face(1)) == 1) ) THEN
                    rhs(shift+iloc(1:nloc)) = 0.0_pr     !Neuman BC
                 END IF
              END IF
@@ -1404,7 +1403,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
           END IF
        END DO
        PRINT *,'diffsmooth: finish',tstp,diffdt,curt,difft
-  END SUBROUTINE diffsmooth
+END SUBROUTINE diffsmooth
 
 END MODULE user_case
 

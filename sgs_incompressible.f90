@@ -217,8 +217,8 @@ CONTAINS
           END IF
           PRINT *, '- - - - - - - - - - - - - - - - - -'
           PRINT *, 'n_integrated      = ',n_integrated 
-          PRINT *, 'n_time_levels     = ',n_time_levels
-          PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+!          PRINT *, 'n_time_levels     = ',n_time_levels !no longer in use, left for backward compatibility        
+!          PRINT *, 'n_var_time_levels = ',n_var_time_levels !no longer in use, left for backward compatibility        
           PRINT *, 'n_var_additional  = ',n_var_additional   
           PRINT *, 'n_var             = ',n_var 
           PRINT *, 'n_var_exact       = ',n_var_exact 

@@ -71,9 +71,9 @@ MODULE pde
   LOGICAL :: first_loop_after_restart   ! true for first main time integration loop after restart
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
-  INTEGER :: n_time_levels  !--number of time levels in time integration
+  INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
   INTEGER :: n_var !-- total number of component variables
-  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels
+  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step

@@ -311,7 +311,7 @@ PROGRAM wavelet_transform
 #ifdef DISTANCE_FUNCTION
               CALL user_dist (nwlt, t, DISTANCE=dist)
               IF (interpolate_dist .OR. ndist > 0) u(:,ndist) = dist
- #else 
+#else 
               IF (par_rank.EQ.0) THEN
                  WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
                  WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
@@ -589,7 +589,7 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
-     INITIAL_COONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
+     INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
 
@@ -895,10 +895,9 @@ PROGRAM wavelet_transform
         
         IF( BTEST(debug_level,0) ) PAUSE
 
-		IF(IC_SINGLE_LOOP) EXIT INITIAL_COONDITIONS_LOOP
+		IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
 
-     END DO INITIAL_COONDITIONS_LOOP
-     
+     END DO INITIAL_CONDITIONS_LOOP
      
 #ifdef OLEG_CONV
      !OLEG: convergence test  
