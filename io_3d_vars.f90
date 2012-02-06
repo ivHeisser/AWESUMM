@@ -44,10 +44,11 @@ MODULE io_3D_vars
   CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'  ! format for making file number (some_case.XXXX.res)
   INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
   
-  !                                                 ! file units and names:
-  INTEGER, PARAMETER :: UNIT_USER_STATS      = 11   ! ..._user_stats
-  INTEGER, PARAMETER :: UNIT_LOG             = 12   ! ..._log
-  INTEGER, PARAMETER :: UNIT_SEQUENTIAL_RUN  = 17   ! sequentialrun.log
+  !                                                        ! file units and names:
+  INTEGER, PARAMETER :: UNIT_USER_STATS             = 11   ! ..._user_stats
+  INTEGER, PARAMETER :: UNIT_LOG                    = 12   ! ..._log
+  INTEGER, PARAMETER :: UNIT_SEQUENTIAL_RUN         = 17   ! sequentialrun.log
+  INTEGER, PARAMETER :: UNIT_const_SGS_dissipation  = 18   ! const_SGS_dissipation.log
   CHARACTER (LEN=FLEN) :: file_name_user_stats
   CHARACTER (LEN=FLEN) :: file_name_log
 

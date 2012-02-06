@@ -243,7 +243,12 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  SGS_read_input()
+    USE parallel
     IMPLICIT NONE
+
+    INTEGER   :: io_status, eps_status
+    REAL (pr) :: tmp_eps     
+     
 
    print_SGS_stats = .FALSE.
    call input_logical ('print_SGS_stats', print_SGS_stats, 'default', &
@@ -373,6 +378,35 @@ CONTAINS
       max_eps_scale = 1.0 !default
       call input_real ('max_eps_scale', max_eps_scale, 'default', &
            ' max chang in (eps/eps_old)**2 -1.0 ')
+
+
+       eps_status = 0
+       IF (par_rank.EQ.0) THEN
+          OPEN  (UNIT=UNIT_const_SGS_dissipation, FILE = TRIM(file_gen)//'const_SGS_dissipation.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 ) THEN
+             READ (UNIT_const_SGS_dissipation, FMT='(F12.6)')  tmp_eps
+             IF ((tmp_eps .LT. eps_min) .AND. (tmp_eps .GT. eps_max)) THEN
+                eps_status = 1
+             ELSE
+                eps_status = 2
+             END IF
+          ELSE
+             eps_status = 3
+          END IF
+          CLOSE (UNIT_const_SGS_dissipation)
+       END IF
+       
+       CALL parallel_broadcast_int( eps_status )    
+       SELECT CASE (eps_status)
+       CASE (1)   
+          IF (par_rank.EQ.0) PRINT *, 'Error, eps in  .const_SGS_dissipation.log    < eps_min  OR  > eps_max    in .inp file'
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       CASE (2)   
+          CALL parallel_broadcast( tmp_eps )   
+          eps = tmp_eps
+       END SELECT
+
 
    END IF
    
@@ -1008,6 +1042,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal             !by Giuliano
     
     REAL (pr) :: eps_old, tmp1
+    INTEGER   :: io_status
 
 
     !
