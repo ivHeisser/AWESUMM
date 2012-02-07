@@ -404,7 +404,7 @@ CONTAINS
           CALL parallel_finalize; STOP
        CASE (2)   
           CALL parallel_broadcast( tmp_eps )   
-          eps = tmp_eps
+          eps      = tmp_eps
        END SELECT
 
 

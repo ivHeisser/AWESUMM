@@ -159,6 +159,11 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  IF( (sgsmodel > 0) .AND. (do_const_diss .OR. do_const_k) ) THEN
+     eps_run  = eps
+     eps_expl = eps
+     eps_init = eps   
+   END IF
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
 
