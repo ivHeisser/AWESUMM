@@ -427,8 +427,9 @@ CONTAINS
        END IF
     END IF
     
-    !Checks sanity of n_var_interpolate and n_var_save
+    !Checks sanity of n_var_save and n_var_req_restart
 
+    n_var_save = (n_var_req_restart .OR. n_var_save)
 !!$    DO i = 1, n_var
 !!$       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
 !!$       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)

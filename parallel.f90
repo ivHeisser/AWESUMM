@@ -48,8 +48,10 @@ MODULE parallel
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all others
+       parallel_broadcast_int,           & ! broadcast 0 proc value to all others
        parallel_broadcast_int_array,     & ! broadcast 0 proc values to all others
        parallel_broadcast_int_1D_array,  & ! broadcast 0 proc values to all others
+       parallel_broadcast_char,          & ! broadcast 0 proc values to all others
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
@@ -140,8 +142,8 @@ MODULE parallel
 !!$#define COMMDEBUG_comm_wgh
 !!$#define COMMDEBUG_comm_bnd
 !!$#define INTEGER8_DEBUG_AR  
+!!$#define COMMDEBUG_MPIALLTOALL
 #define ICSETFILETOREAD_DEBUG  
-!!$#define be_careful
 
 CONTAINS
   !===========================!
@@ -218,6 +220,7 @@ CONTAINS
     INTEGER, PARAMETER :: pos_sig  = 0, pos_adj  = 1                ! similar to db_tree !
     
     INTEGER*8          :: i_p(0:dim)                                                            
+    INTEGER*8          :: MPIALLTOALL_counter(1:3)
 
 
 #ifdef COMMDEBUG_comm_mlfc
@@ -232,6 +235,7 @@ CONTAINS
     ! WARNING: could be written more efficiently
     !---------
 
+    MPIALLTOALL_counter(:) = 0
     CALL timer_start(6)
 
     ! Each processor has to inform all the others how many nodes it wants from them
@@ -247,6 +251,7 @@ CONTAINS
          pbr,                                &
          sdispl, MPI_INTEGER,                &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     IF (do_ghosts) THEN
        CALL MPI_ALLTOALLV( procbuffer_to_recv_gho,  &
             pbr,                                &
@@ -255,6 +260,7 @@ CONTAINS
             pbr,                                &
             sdispl, MPI_INTEGER,                &
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
        pbr_gho(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1), DIM=1 )
        pbs_gho(0:par_size-1) = SUM( procbuffer_to_send_gho(1:j_mx,0:par_size-1), DIM=1 )
     END IF
@@ -328,6 +334,7 @@ CONTAINS
          pbs,                                &
          rdispl, MPI_INTEGER8,               &                                                     
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
     
     IF (do_ghosts) THEN
        sdispl(0) = 0
@@ -343,6 +350,7 @@ CONTAINS
             pbs_gho,                                &
             rdispl, MPI_INTEGER8,                   &                                            
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
     END IF
     
 #ifdef COMMDEBUG_comm_mlfc
@@ -380,6 +388,7 @@ CONTAINS
          pbr_gho,                                &
          sdispl, MPI_LOGICAL,                &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + SUM(sdispl(0:par_size-1))
 
 
 #ifdef COMMDEBUG_comm_mlfc
@@ -401,6 +410,9 @@ CONTAINS
     IF(ALLOCATED(nodebuffer_to_recv))     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_recv(:))    =', MAXVAL(nodebuffer_to_recv(:))
     IF(ALLOCATED(nodebuffer_to_send_gho)) WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_send_gho(:))=', MAXVAL(nodebuffer_to_send_gho(:))
     IF(ALLOCATED(nodebuffer_to_recv_gho)) WRITE (*,'(A, I4, A, I12)')  'parallel_comm_mlfc  par_rank=', par_rank, ' MAXVAL(nodebuffer_to_recv_gho(:))=', MAXVAL(nodebuffer_to_recv_gho(:))
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm_mlfc]          MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/LOGICAL : ', MPIALLTOALL_counter(1:3)
 #endif
     
   END SUBROUTINE parallel_comm_mlfc
@@ -427,6 +439,7 @@ CONTAINS
          anvar,                                      & ! number of active variables
          starti, startkk                               ! proc record begins
     REAL(pr) :: val_tmp(1:var_size)                    ! temporal value storage
+    INTEGER*8          :: MPIALLTOALL_counter(1:1)
 #ifdef COMMDEBUG_comm_rkl
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_rkl()'
@@ -434,6 +447,7 @@ CONTAINS
     OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
+    MPIALLTOALL_counter(:) = 0
     
     
     CALL timer_start(6)
@@ -530,6 +544,7 @@ CONTAINS
          sdispl,                       &
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
     
 #ifdef COMMDEBUG_comm_rkl
@@ -541,6 +556,9 @@ CONTAINS
 
     CALL timer_stop(6)
 
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 1I12)') '[parallel_comm_rkl]           MPI_ALLTOALL counter for 64b-REAL                        : ', MPIALLTOALL_counter(1:1)
+#endif
 
   END SUBROUTINE parallel_comm_rkl
   
@@ -685,6 +703,19 @@ CONTAINS
 
   !-----------------------------------------------------------
   ! perform global broadcast operation
+  ! (value of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+    
+    INTEGER :: ierror
+    
+    CALL MPI_BCAST ( INTEGER_INOUT, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_int
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
   ! (values of processors 0 is spreaded across all the processors)
   SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
     USE precision
@@ -708,6 +739,19 @@ CONTAINS
     CALL MPI_BCAST ( INTEGER_ARRAY_INOUT, LENGTH, MPI_INTEGER, 0, MPI_COMM_WORLD, ierror)
 
   END SUBROUTINE parallel_broadcast_int_1D_array
+
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_char ( CHARACTER_INOUT, LENGTH )
+    USE precision
+    CHARACTER (LEN=LENGTH), INTENT(INOUT) :: CHARACTER_INOUT
+    INTEGER,                INTENT(IN)    :: LENGTH
+    INTEGER                               :: ierror
+    
+    CALL MPI_BCAST ( CHARACTER_INOUT, LENGTH, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_char
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -760,10 +804,12 @@ CONTAINS
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                                                   
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
+    INTEGER*8          :: MPIALLTOALL_counter(1:1)
 #ifdef COMMDEBUG_comm_adj
     INTEGER, PARAMETER :: DU = 555
     PRINT *,'parallel_comm_adj()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -799,6 +845,7 @@ CONTAINS
     
     CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER8, &                        
          nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                 
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_adj
     WRITE (DU,*) 'received values:',nodebuffer_recv
@@ -816,6 +863,9 @@ CONTAINS
        WRITE (*,'(A, I10, A, I12, A, I)')  'parallel_comm_adj  par_rank=', par_rank, ' num_recv=', num_recv, '   MAXVAL(nodebuffer(:))       =', MAXVAL(nodebuffer(:))
        WRITE (*,'(A, I10, A, I12, A, I)')  'parallel_comm_adj  par_rank=', par_rank, ' num_recv=', num_recv, '   MAXVAL(nodebuffer_recv(:))  =', MAXVAL(nodebuffer_recv(:))
     END IF !==============================================================================
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 1I12)') '[parallel_comm_adj]           MPI_ALLTOALL counter for 64b-INTEGER                     : ', MPIALLTOALL_counter(1:1)
 #endif
     
 
@@ -837,10 +887,12 @@ CONTAINS
     REAL(pr), POINTER :: valuebuffer_recv(:)
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
          ierror
+    INTEGER*8          :: MPIALLTOALL_counter(1:2)
 #ifdef COMMDEBUG_comm_wgh
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_wgh()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -895,6 +947,8 @@ CONTAINS
          nodebuffer_recv, buff, rdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )        
     CALL MPI_ALLTOALLV( valuebuffer, procbuffer, sdispl, MPI_DOUBLE_PRECISION, &
          valuebuffer_recv, buff, rdispl, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(1)
     
 #ifdef COMMDEBUG_comm_wgh
     WRITE (DU,*) 'received values:',nodebuffer_recv, valuebuffer_recv
@@ -910,6 +964,9 @@ CONTAINS
     WRITE (*,'(A, I4, A, I12)')  'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:))  =', MAXVAL(nodebuffer_recv(:))
     WRITE (*,'(A, I4, A, F)')    'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(valuebuffer(:))      =', MAXVAL(valuebuffer(:))
     WRITE (*,'(A, I4, A, F)')    'parallel_comm_wgh  par_rank=', par_rank, ' MAXVAL(valuebuffer_recv(:)) =', MAXVAL(valuebuffer_recv(:))
+#endif
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 2I12)') '[parallel_comm_wgh]           MPI_ALLTOALL counter for 64b-INTEGER/64b-REAL            : ', MPIALLTOALL_counter(1:2)
 #endif
 
   END SUBROUTINE parallel_comm_wgh
@@ -936,10 +993,12 @@ CONTAINS
     INTEGER*8, ALLOCATABLE :: index_to_send(:)                               
     
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
+    INTEGER*8          :: MPIALLTOALL_counter(1:3)
 #ifdef COMMDEBUG_comm_bnd
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_bnd()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -980,6 +1039,7 @@ CONTAINS
          2*buff1,                      & ! number of such nodes ...
          2*rdispl, MPI_INTEGER,        & ! displacements ...
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + 2*SUM(sdispl(0:par_size-1))
     
     
     ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
@@ -1005,6 +1065,7 @@ CONTAINS
          buff,                         & !
          sdispl, MPI_INTEGER,          & !
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'So, now I want nodes:', recv_buff(1:hs),'total=',SUM(recv_buff(1:hs))
@@ -1057,6 +1118,7 @@ CONTAINS
 
     CALL MPI_ALLTOALLV( index_to_send, buff3, rdispl, MPI_INTEGER8, &                      
          add_index, buff2, sdispl, MPI_INTEGER8, MPI_COMM_WORLD, ierror )                  
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
 
 
 
@@ -1079,6 +1141,7 @@ CONTAINS
          sdispl*n_var,                    &
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + n_var*SUM(sdispl(0:par_size-1))
     
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'my received values:', add_u
@@ -1090,6 +1153,10 @@ CONTAINS
     
 
     CALL timer_stop(6)
+
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm_bnd]           MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/64b-REAL: ', MPIALLTOALL_counter(1:3)
+#endif
 
 
   END SUBROUTINE parallel_comm_bnd
@@ -1128,11 +1195,13 @@ CONTAINS
     INTEGER,   ALLOCATABLE :: ivalue_to_send(:)                    ! integer values to send                 
     INTEGER*8              :: i_p(0:dim)                                                                    
 
+    INTEGER*8              :: MPIALLTOALL_counter(1:3)
     
 #ifdef COMMDEBUG_comm
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm()'
 #endif
+    MPIALLTOALL_counter(:) = 0
     
 
     CALL timer_start(6)
@@ -1203,6 +1272,7 @@ CONTAINS
          pbs,                                & ! number of such nodes ...
          rdispl, MPI_INTEGER8,               & ! displacements ...                                              
          MPI_COMM_WORLD, ierror )
+    MPIALLTOALL_counter(2) = MPIALLTOALL_counter(2) + SUM(sdispl(0:par_size-1))
 
 
     
@@ -1261,6 +1331,7 @@ CONTAINS
             sdispl*size_var,                    &
             MPI_DOUBLE_PRECISION,               &
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(3) = MPIALLTOALL_counter(3) + size_var*SUM(sdispl(0:par_size-1))
        
        
 #ifdef COMMDEBUG_comm
@@ -1311,6 +1382,7 @@ CONTAINS
             sdispl*size_var,                     &
             MPI_INTEGER,                         & 
             MPI_COMM_WORLD, ierror )
+       MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + size_var*SUM(sdispl(0:par_size-1))
        
        
 #ifdef COMMDEBUG_comm
@@ -1358,6 +1430,10 @@ CONTAINS
     
 
     CALL timer_stop(6)
+
+#ifdef COMMDEBUG_MPIALLTOALL
+    IF (par_rank.EQ.0) WRITE (*,'(A, 3I12)') '[parallel_comm]               MPI_ALLTOALL counter for 32b-INTEGER/64b-INTEGER/64b-REAL: ', MPIALLTOALL_counter(1:3)
+#endif
 
 
 
@@ -1470,128 +1546,7 @@ CONTAINS
 
 
 
-#ifdef be_careful
-!!!  
-!!!  
-!!!  After any new call to parallel_domain_decompose,  OR manully updating the par_proc_tree(:); we MUST update the C-database as well.
-!!!  
-!!!  After first call to  parallel_domain_decompose  from  SUBROUTINE init_DB_tree_aux [db_tree.f90],    
-!!!  we    CALL DB_declare_globals.
-!!!  This C declaration function uses  “new” without check; so, we cannot call this function again 
-!!!  for the second call to parallel_domain_decompose or manual update of par_proc_tree as we may do either of them here in the following IF statements.
-!!!  
-!!!
-!!!  This is now the second call to parallel_domain_decompose/manual-change.
-!!!  
-!!!  The previous second call (which is now the third) is from  SUBROUTINE adapt_grid [wavelet_3d_tree.f90]   WITHOUT  FIRSTCALL=.TRUE.
-!!!  
-!!!  The parallel_domain_decompose  without  FIRSTCALL=.TRUE., will perform migration which will update the C database.
-!!!
-!!!  
-!!!  But this second parallel_domain_decompose/manual-change, is called with FIRSTCALL=.TRUE.  
-!!!  As a result, there is no database update after this call and user may encounter with “NodeNotExist” problem.
-!!!  
-!!!  
-!!!  Clean solution is to have another C function to just update par_proc_tree in database 
-!!!                                                  since nothing else is really changed and index_DB is not yet filled.
-!!!  Otherwise, we have to call parallel_migrate.
-!!!  
-!!!  
-!!!  All in all, for now, once you submit your job, keep monitoring  NodeNotExist.log and Zero_i1.log in your job directory. 
-!!!  As soon as, they become non-empty, kill your job and try another IC file.
-!!!  If none of your IC file works, then comment out  “#define be_careful” on Ln#144.
-!!!  
-!!!  
-!!!  
-!OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-   ! Assign par_proc_tree and Nwlt_per_Tree based on IC_par_proc_tree and IC_Nwlt_per_Tree
-    ! NOTE: j_tree_root DOES NOT need to be the same
-    ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
-    IF (j_tree_root >= IC_j_tree_root) THEN
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 1'
-#endif
-       DO i=1,number_of_trees
-!!$          PRINT *, 'tree #',i
-          ! current processor's tree coordinates
-          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
-          ! the correspondent coordinates in .res file tree
-          IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-          Nwlt_per_Tree(i) = IC_Nwlt_per_Tree(IC_i)/2**(dim*(j_tree_root-IC_j_tree_root)) !splits tree with equivipartitioned sub-trees
-!!$          PRINT *, ' '
-       END DO
-    ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 2'
-#endif
-       Nwlt_per_tree=0
-       DO IC_i=1,IC_number_of_trees
-          ! coordinates in .res file tree
-          t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
-          ! the correspondent current processor's tree coordinates
-          i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
-          Nwlt_per_Tree(i) = Nwlt_per_Tree(i) + IC_Nwlt_per_Tree(IC_i) !Adds multiple trees to one
-       END DO
-    END IF
-    IF(SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)) THEN
-       WRITE(*,'("ERROR: SUM(Nwlt_per_Tree) /= SUM(IC_Nwlt_per_Tree)")')
-       CALl parallel_finalize; STOP
-    END IF
-    ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
-    ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 3'
-#endif
-       par_proc_tree(:) = IC_par_proc_tree(:)
-    ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 4'
-#endif
-       DO i=1,number_of_trees
-!!$          PRINT *, 'tree #',i
-          ! current processor's tree coordinates
-          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
-          ! the correspondent coordinates in .res file tree
-          IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
-!!$          PRINT *, 'IC_tree #',IC_i
-          par_proc_tree(i) = IC_par_proc_tree(IC_i)
-!!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
-       END DO
-    ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
-#ifdef ICSETFILETOREAD_DEBUG  
-       IF (par_rank.EQ.0) PRINT *, 'parallel_set_files_to_read     OPTION 5'
-#endif
-       !--------------- reset tree structure -----------------------------------------
-       ! distribute domains among processors
-       ! (j_tree_root will be used in domain decomposition to find the number of trees,
-       !   optional integer argument meth - method of decomposition,
-       !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-       
-       !   This is the first call of domain partitioning,
-       !   the second one is in adapt_grid after synchronizing all the adjacent.
-       i = 0
-       IF (par_rank.EQ.0) i = verb_level
-       CALL parallel_domain_decompose ( &
-            domain_change,              &
-            VERBLEVEL=i,                &
-            METH=domain_meth,           &
-            FIRSTCALL=.TRUE.,           &
-            USESAVEDPARTITIONING=.TRUE. )
-    END IF
-    ! The above loop replaces this line.
-!!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
-!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
-#endif
-
-
-
-
-
-
-    
+  
     IF (j_tree_root.GT.IC_j_tree_root) THEN
        DO i=1,number_of_trees
           IF (par_rank.EQ.par_proc_tree(i)) THEN
@@ -1678,6 +1633,8 @@ CONTAINS
   INTEGER,               ALLOCATABLE, DIMENSION(:) :: Index__sorted_num_per_proc
   
   INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, counter, k, kk                                            
+
+  REAL(pr) :: wnum_stats(1:4)             ! (min,max,mean,stdev)[NWLT]
   !=================================================================================
 
 
@@ -1801,7 +1758,7 @@ CONTAINS
        
        ! set task value based on the method and repartition tolerances
        CALL parallel_domain_imbalanced (task, (do_verb.GT.0), number_of_trees)
-       
+      
        CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', (do_verb.GT.1))
        
 !!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
@@ -1870,7 +1827,6 @@ CONTAINS
     ! ---------------------------------------------------------------------------
     
     
-    
     ! print decomposition statistics (if do_verb)
     CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
@@ -1903,15 +1859,17 @@ CONTAINS
 
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
+       counter = 0
        IF (do_verb.GT.0) WRITE (*,'("#")')
        IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
+       IF ( do_verb.GE.1 .AND. par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
-!!!!         PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank   ! Commented on !05.08.2011!
-!$!          PRINT *,'this processor has been assigned zero trees - not supported yet:', i          
-             IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
+             !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
+             IF (do_verb.GE.1 .AND. par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i     
+             counter = counter + 1  
              OK_marker = .TRUE.
           END IF
           zave = zave + num_per_proc(i)
@@ -1921,20 +1879,40 @@ CONTAINS
           zmax = MAX(zmax,num_per_proc(i))
           wmax = MAX(wmax,wum_per_proc(i))
        END DO
+       IF ( par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) ) THEN
+          SELECT CASE(do_verb)
+                 CASE(0)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='(  '' Number of processors which have been assigned zero trees: '' i6 )' ) counter
+                 CASE(1 :)
+                    WRITE(UNIT=*, ADVANCE='YES', FMT='( '' '' )' ) 
+                 CASE DEFAULT
+                    IF (par_rank.EQ.0) THEN
+                       PRINT *, 'Error ::   Unknown verb_level  in  parallel_domain_decompose()'
+                       PRINT *,' Exiting ...'
+                    END IF
+                    CALL parallel_finalize
+                    STOP
+         END SELECT
+         !(min, max, mean, stdev)[NWLT]
+         wnum_stats(:) = 0
+         wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1), mask = wum_per_proc .GT. 0 )         
+         wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+         wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+         wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+         WRITE (UNIT=*, ADVANCE='YES', FMT='( '' Before Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x)   '' min here is the Non-zero min -- MINVAL(NWLT)='' i12,1x )') INT(wnum_stats(1:4)), MINVAL( wum_per_proc(0:par_size-1) )
+       END IF
     END IF
     
 
 
 
 
-
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  [.....Testing.....]  
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   begin  
 !!$#define ZeroTreeProc_DEBUG
   
     CALL parallel_global_sum (LOGICALOR=OK_marker)
     IF (OK_marker) THEN
        IF ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) THEN 
-          IF (ANY(prd(1:dim) .EQ. 1)) THEN
 
 
 #ifdef ZeroTreeProc_DEBUG
@@ -2034,12 +2012,14 @@ CONTAINS
              !start_empty_proc = MINVAL(MINLOC(num_per_proc(Index__sorted_num_per_proc(0):Index__sorted_num_per_proc(par_size-1)))) - 1 
              !IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc   ! Just for debugging
              start_empty_proc = par_size - COUNT(num_per_proc .EQ. 0)
+#ifdef ZeroTreeProc_DEBUG
              IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc    ! Just for debugging
+#endif  
              
              ! Finding   map_Proc%maptoProc   for  each Processor
              map_Proc(0:par_size-1)%maptoProc = -1
              IF ( (par_size - start_empty_proc + 1) .GT. start_empty_proc  ) THEN
-                IF (par_rank.EQ.0) PRINT *,' No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet'
+                IF (par_rank.EQ.0) WRITE (*,'(" No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet")')
                 IF (par_rank.EQ.0) PRINT *,' Exiting ...'
                 CALL parallel_finalize; STOP
              END IF
@@ -2144,15 +2124,26 @@ CONTAINS
                 PRINT *, 'par_rank=', par_rank, '   wum_per_proc(:) = ', wum_per_proc(:)                             
              END IF
 #endif  
+
+
+             !(min, max, mean, stdev)[NWLT]
+             IF ( par_rank.EQ.0 ) THEN 
+                wnum_stats(:) = 0
+                wnum_stats(1) =    MINVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(2) =    MAXVAL( wum_per_proc(0:par_size-1) )
+                wnum_stats(3) =       SUM( wum_per_proc(0:par_size-1) ) / REAL(par_size)
+                wnum_stats(4) = SQRT( SUM((wum_per_proc(0:par_size-1)-wnum_stats(3))**2) / REAL(par_size))
+                WRITE (UNIT=*, ADVANCE='YES', FMT='( '' After  Handling Empty Processors : (min, max, mean, stdev)[NWLT] = '' 4(i12,1x))') INT(wnum_stats(1:4))
+             END IF
              
-          ELSE
-             IF (par_rank.EQ.0) PRINT *,' Non-Periodic Probelm with Empty_Processors(zero trees) - Not Supported yet'
-             IF (par_rank.EQ.0) PRINT *,' Exiting ...'
-             CALL parallel_finalize; STOP
-          END IF
+             
        END IF
     END IF
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  (Handling Empty Processor)   end
+
+
+
+
 
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )
@@ -3121,6 +3112,11 @@ CONTAINS
     REAL(pr), INTENT(INOUT) :: REAL
   END SUBROUTINE parallel_broadcast
   !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast_int ( INTEGER_INOUT )
+    USE precision
+    INTEGER, INTENT(INOUT) :: INTEGER_INOUT
+  END SUBROUTINE parallel_broadcast_int
+  !--------------------------------------------------------
   SUBROUTINE parallel_broadcast_int_array ( INTEGER_ARRAY_INOUT, LENGTH )
     USE precision
     INTEGER, INTENT(INOUT) :: INTEGER_ARRAY_INOUT(:,:)
@@ -3134,6 +3130,13 @@ CONTAINS
     INTEGER, INTENT(IN)    :: LENGTH
     INTEGER                :: ierror
   END SUBROUTINE parallel_broadcast_int_1D_array
+  SUBROUTINE parallel_broadcast_char ( CHARACTER_INOUT, LENGTH )
+    USE precision
+    CHARACTER (LEN=LENGTH), INTENT(INOUT) :: CHARACTER_INOUT
+    INTEGER,                INTENT(IN)    :: LENGTH
+    INTEGER                               :: ierror
+  END SUBROUTINE parallel_broadcast_char
+
   !--------------------------------------------------------
   SUBROUTINE parallel_gather( REALARRAYIN, REALARRAYOUT, LENGTH )
     USE precision

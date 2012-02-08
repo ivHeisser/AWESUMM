@@ -143,7 +143,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
   LOGICAL, INTENT(IN) :: traceless
-  REAL (pr), DIMENSION (1:nlocal,2*dim) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u

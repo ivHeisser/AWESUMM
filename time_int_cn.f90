@@ -174,20 +174,9 @@ CONTAINS
 #ifdef DEBUG_CN
     PRINT *, 'dt=',dt
 #endif
-    
-    ! setup intial mapping for location of variables in field array u
-    CALL map_veloc_timesteps
-    
-    !PRINT * ,'End of time_adv_cn, u(1:5,4:5) ', u(1:5,4:5)
-    !PRINT * ,'MINMAX val u(:,4) ', MINVAL(u(:,4)), MAXVAL(u(:,4))
-    !PRINT * ,'MINMAX val u(:,5) ', MINVAL(u(:,5)), MAXVAL(u(:,5))
-
-
-    !!PRINT *,'TEST convection t_local = ', t_local
-    !!PRINT * ,'linf error u(:,4) - analytical soln ', &
-    !!  MAXVAL(ABS( u(:,4) -  (SIN(x(:,1) - u(1,1)*t_local) + SIN(x(:,2) - u(1,2)*t_local) + SIN(x(:,3) - u(1,3)*t_local))))
-    !!PRINT * ,'linf error u(:,5) - analytical soln', &
-    !!  MAXVAL(ABS( u(:,5) -  (SIN(x(:,1) - u(1,1)*t_local) + SIN(x(:,2) - u(1,2)*t_local) + SIN(x(:,3) - u(1,3)*t_local))))
+    DO k=1,n_var        
+       n_var_index(k) = k        
+    END DO
 
   END SUBROUTINE time_adv_cn
 

@@ -1,4 +1,4 @@
-!-------------------------------------------------------!
+ !-------------------------------------------------------!
 ! define whether to use C or Fortran style node pointer !
 #ifdef TREE_NODE_POINTER_STYLE_C
 #undef TREE_NODE_POINTER_STYLE_C
@@ -756,6 +756,11 @@ CONTAINS
     nwlt_old = nwlt
     
     
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (1) ! write i_in
+    END IF
+
+
     
     ! Set ID significant bit
     ! passing through the type-level list of the DB
@@ -1211,8 +1216,6 @@ CONTAINS
     END IF
 #endif
     
-    
-    
     IF (nwlt /= nwlt_old) THEN
        DEALLOCATE (u)  
        ALLOCATE   (u(1:nwlt,1:n_var)) 
@@ -1282,7 +1285,10 @@ CONTAINS
 #endif
 
     
-    
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (-1) ! reads i_in
+    END IF
+
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
           CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
@@ -1553,6 +1559,9 @@ CONTAINS
     ! of the database (take inverse mapping, etc, from the database)
     CALL indices_DB (par_rank, par_rank)
 
+    IF(read_geometry) THEN
+       CALL readwrite_i_in (0) ! initialize i_in
+    END IF
     
     ! allocate field variables (not restart)
     ! or write existing U into the database (restart)
@@ -2330,6 +2339,79 @@ CONTAINS
 
   END SUBROUTINE check_active_nodes
 
+  SUBROUTINE readwrite_i_in (readwrite) 
+    USE precision
+    USE wlt_vars
+    USE db_tree
+    USE sizes
+    USE field ! u
+    USE pde ! n_var
+    USE threedobject 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: readwrite ! readwrite: -1 - reads from DB_tree inot i_in, 0 initilizes i_in to .FALSE.,  1 - writes from i_in into DB_tree, 
+    INTEGER, DIMENSION(3) :: ixyz
+    INTEGER :: i, inum, idenom, ie, id, id1 
+    INTEGER :: j, wlt_type, face_type, j_df, k
+    LOGICAL,  DIMENSION(:,:,:,:), ALLOCATABLE :: i_in_tmp ! 1 - in/out, 2 - old/new
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer      ! (Fortran's native pointer)
+#endif
+     
+
+    IF(readwrite == -1) THEN ! read from DB_tree to i_in
+       IF(nwlt /= nwlt_old) THEN 
+          IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
+          ALLOCATE(i_in(2,nwlt))
+       END IF
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      CALL DB_get_id_by_pointer( c_pointer, id)
+                      i_in(1,i) = BTEST(id,pos_in) 
+                      i_in(2,i) = BTEST(id,pos_in_old) 
+                      IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
+                         WRITE(*,'("WARNING (read): pos_old /= pos_in_old")')
+                         PAUSE
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    ELSE IF(readwrite == 0) THEN ! initializes
+       IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
+       ALLOCATE(i_in(2,nwlt))
+       i_in = .FALSE.
+    ELSE IF(readwrite == 1) THEN ! write from i_in to db_tree
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      CALL DB_get_id_by_pointer( c_pointer, id)
+                      id1=(1-i_in(1,i))*IBCLR(id,pos_in) + i_in(1,i)*IBSET(id,pos_in)
+                      id =(1-i_in(2,i))*IBCLR(id1,pos_in_old) + i_in(2,i)*IBSET(id1,pos_in_old)
+                      CALL DB_set_id_by_pointer (c_pointer,id)
+                      IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
+                         WRITE(*,'("WARNING (write): pos_old /= pos_in_old")')
+                         PAUSE
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END IF
+ 
+  END SUBROUTINE readwrite_i_in
 
   !
   ! In this routine we update the values in u from the db
@@ -2459,10 +2541,10 @@ CONTAINS
      INTEGER               :: max_ipcube                                       
 #endif
 
-!#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     !INTEGER, PARAMETER :: DU = 553
     INTEGER            :: FILE_1, FILE_2, io_status, id             
-!#endif
+#endif
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2482,12 +2564,12 @@ CONTAINS
 #endif
 
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
      FILE_1 = 101010
      FILE_2 = 101011
      OPEN (UNIT=FILE_1, FILE='Zero_i1.log',       FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
      OPEN (UNIT=FILE_2, FILE='NodeNotExist.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
 
@@ -2718,7 +2800,7 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
 !!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                                IF ( i1(1) .LE. 0 ) THEN
                                   CALL DB_get_id_by_pointer ( c_pointer, id )
                                !!!WRITE (*,'(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') & 
@@ -2726,7 +2808,7 @@ CONTAINS
                                   WRITE (UNIT=FILE_1, ADVANCE='YES', FMT='(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') &
                                          'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer                               
                                END IF
-!!$#endif
+#endif
                                   
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
@@ -2840,10 +2922,10 @@ CONTAINS
                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
              !!!WRITE (*,'(A, I6, A, 3I6, A, I12, A, I3)') & 
              !!!         'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                 WRITE (UNIT=FILE_2, ADVANCE='YES', FMT='(A, I6, A, 3I6, A, I12, A, I3)') &
                        'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#endif 
+#endif 
                 
 !!$                ierr = 1
 !06.20.2011!AR!  CALL parallel_finalize; STOP 1
@@ -2942,10 +3024,10 @@ CONTAINS
 !                                  WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:)) =', MAXVAL(nodebuffer_recv(:))
 #endif
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     CLOSE (FILE_1)
     CLOSE (FILE_2)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
   END SUBROUTINE weights

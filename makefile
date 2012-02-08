@@ -239,7 +239,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o
+		time_int_krylov_3d.o time_int_rk.o
 WLT3D_OBJ = wlt_3d_main.o
 
 ifndef LIB_LAPACK

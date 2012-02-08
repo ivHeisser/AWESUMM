@@ -117,9 +117,16 @@ ifeq ($(LOCAL_COMPILE_MODE),77)
 else
 ifeq ($(LOCAL_COMPILE_MODE),777)
   #unoptimized + no debug
-  FFLAGS   =  -O1 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors
+  FFLAGS   =  -O1 -g -fpp -DPTR_INTEGER8 -DDISTANCE_FUNCTION -warn nousage -warn errors
   F77FLAGS =	-O1 -g -fpp -warn nousage  -warn errors
   CCFLAG   =	-O1 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+
+else
+ifeq ($(LOCAL_COMPILE_MODE),7777)
+  #unoptimized + no debug
+  FFLAGS   =  -O2 -g -fpp -DPTR_INTEGER8 -DDISTANCE_FUNCTION -warn nousage -warn errors
+  F77FLAGS =	-O2 -g -fpp -warn nousage  -warn errors
+  CCFLAG   =	-O2 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),8)
@@ -131,6 +138,7 @@ ifeq ($(LOCAL_COMPILE_MODE),8)
 else
   $(error wrong LOCAL_COMPILE_MODE marker)
 
+endif
 endif
 endif
 endif
