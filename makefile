@@ -137,6 +137,8 @@ theDB:
 else
 # working array version
 ifeq ($(DB),db_wrk)
+# Set DB_WRK 32b-Integer related flag for  "SUBROUTINE read_solution_aux_2(...) [io_3d.f90]"
+FFLAGS += -DDBWRK_IO3D
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
 DATA_STRUCT_SPECIFIC_VT = 
@@ -384,9 +386,8 @@ tar:
 		./wavelet_3d_lines.f90 ./default_util.f90 \
 		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
-		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
+		./time_int_krylov_3d.f90 ./time_int_rk.f90 ./wavelet_3d_wrk.f90 \
 		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./hyperbolic.f90 \
-		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \
 		./case_sphere.f90 ./case_vortex_timeint_cn.f90 ./case_isoturb_timeint_cn.f90 \
