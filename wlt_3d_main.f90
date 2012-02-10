@@ -159,6 +159,11 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  IF( (sgsmodel > 0) .AND. (do_const_diss .OR. do_const_k) ) THEN
+     eps_run  = eps
+     eps_expl = eps
+     eps_init = eps   
+   END IF
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
 
@@ -311,7 +316,7 @@ PROGRAM wavelet_transform
 #ifdef DISTANCE_FUNCTION
               CALL user_dist (nwlt, t, DISTANCE=dist)
               IF (interpolate_dist .OR. ndist > 0) u(:,ndist) = dist
- #else 
+#else 
               IF (par_rank.EQ.0) THEN
                  WRITE(*,'("ERROR: to use this functionality the user need to define:")' ) 
                  WRITE(*,'("optional flag DISTANCE_FUNCTION and SUBROUTINE user_dist")' ) 
@@ -350,7 +355,7 @@ PROGRAM wavelet_transform
 
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
-        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
         IF (BTEST(verb_level,3)) THEN
            PRINT *,'In main() '
@@ -589,7 +594,7 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
-     INITIAL_COONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
+     INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
 
@@ -895,10 +900,9 @@ PROGRAM wavelet_transform
         
         IF( BTEST(debug_level,0) ) PAUSE
 
-		IF(IC_SINGLE_LOOP) EXIT INITIAL_COONDITIONS_LOOP
+		IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
 
-     END DO INITIAL_COONDITIONS_LOOP
-     
+     END DO INITIAL_CONDITIONS_LOOP
      
 #ifdef OLEG_CONV
      !OLEG: convergence test  
@@ -1066,7 +1070,7 @@ PROGRAM wavelet_transform
      IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
-        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
         
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) THEN
@@ -1084,7 +1088,7 @@ PROGRAM wavelet_transform
      IF ( ExplicitFilter ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
         
-        CALL mdl_filt_by_type(u(1:nwlt,n0:n0+n_integrated-1),n_integrated,GRIDfilter)
+        CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
         
         IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
@@ -1335,11 +1339,23 @@ PROGRAM wavelet_transform
            OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
-                                                     'This is the last sattion number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
+                                                     'This is the last station number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
                                                      ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
                                                      ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
            CLOSE (UNIT_SEQUENTIAL_RUN)
         END IF
+
+
+        !
+        !do_const_diss (Time-Varying Thresholding)
+        !
+        IF (do_const_diss .AND. par_rank.EQ.0) THEN
+           OPEN  (UNIT=UNIT_const_SGS_dissipation, FILE = TRIM(file_gen)//'const_SGS_dissipation.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+           WRITE (UNIT_const_SGS_dissipation, FMT='(F12.6)')      eps
+           WRITE (UNIT_const_SGS_dissipation, FMT='(A,I12,2A)')   'This is the last  threshold-level (eps) which was calculated at station number (iwrite)=', iwrite-1,'  for file_gen=',TRIM(file_gen)
+           CLOSE (UNIT_const_SGS_dissipation)
+        END IF
+
 
      END IF
 

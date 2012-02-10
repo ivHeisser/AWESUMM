@@ -103,7 +103,8 @@ PROGRAM res2matlab
         eps = MINVAL(u(1:nwlt,1)) + DABS(leps)*(MAXVAL(u(1:nwlt,1))-MINVAL(u(1:nwlt,1)))
         WRITE (*,'("Using eps = ",E15.10)') leps
      END IF
-     
+
+
      ! set matlab's bounds to hold xmin, etc for the output
      IF (DABS(SUM(bounds(1:dim*2))).LT.ZERO) THEN
         DO i=1,dim
@@ -111,8 +112,7 @@ PROGRAM res2matlab
            bounds(i*2)   = xx(nxyz(i),i)               ! otherwise leave bounds as they are
         END DO
      END IF
-     
-     
+
      ! initialize i_p array for 1d into 3d coordinate transform
      ALLOCATE( i_p(0:dim), xyz(1:dim) )
      i_p(0) = 1

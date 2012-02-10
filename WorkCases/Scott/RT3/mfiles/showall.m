@@ -18,19 +18,21 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 25;   %for 3d cases, slice number to plot
-    dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
-
+    slicenum = 32;  %for 3d cases, slice number to plot
+    dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
+    slideshow = 1;  %flip through domain if equal to 1 for 3d case... first var only
+    waitforme = 0;  %set 1 to pause during slideshow, otherwise will flip through automatically
+    
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc      = 'EastOutside';  %location of legend, set to 0 to not display legend
     domlegendloc   = 'EastOutside';  %location of legend for domain, set to 0 to not display legend
-    docont = 0; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
+    docont = 1; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
     
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
     bounds = [-1.5 1.5 0 1 -10 10];
-    j_maxes = 5; %j_mx for scalar and vector zeros are reset to 20 
+    j_maxes = 6; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
@@ -43,9 +45,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     ypts = 0;  %number of arrows in y-direction for vector plot, set to 0 to plot every point
     
     rotateit = 0; %flip x and y using view
-    flipxy = 1; %flip x and y 
-    loopx = 1; %loop x coord - after flipxy   
-    loopy = 1; %loop y coord - after flipxy
+    flipxy = 0; %flip x and y 
+    loopx = 0; %loop x coord - after flipxy   
+    loopy = 0; %loop y coord - after flipxy
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef
@@ -105,13 +107,65 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     else
         posfrac=[0.5 0.5];
     end
+    
+    [el_myplot_comps] = varlist(el_myplot);
+    
+    if slideshow==1
+        figure
+        [xs3D, ys3D, zs3D, u_vars3D] = user_readallvars3D(el_myplot_comps, el_filebase, el_station_num, el_spm);
+        if dim==3
+            [u_var3d_use] = user_scalarmod3D(u_vars3D, el_myplot);
+            colmax=max(u_var3d_use(:));
+            colmin=min(u_var3d_use(:));
+            if dimtoslice==1
+                numslides=length(u_var3d_use(1,:,1));
+                for ii=1:numslides
+                    clf reset
+                    [newx, newy, newu] = rearrangesol(ys3D,zs3D,reshape(u_var3d_use(:,ii,:),length(u_var3d_use(:,1,1)),[])');
+                    showsol_gen(newx,newy,newu,1,colmin,colmax)
+                    display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  x=', num2str(xs3D(ii))])
+                    if waitforme==1
+                        pause
+                    else
+                        pause(0.02)
+                    end
+                end
+            elseif dimtoslice==2
+                numslides=length(u_var3d_use(:,1,1));
+                for ii=1:numslides
+                    clf reset
+                    [newx, newy, newu] = rearrangesol(xs3D,zs3D,reshape(u_var3d_use(ii,:,:),length(u_var3d_use(1,:,1)),[])');
+                    showsol_gen(newx,newy,newu,1,colmin,colmax)
+                    display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  y=', num2str(ys3D(ii))])
+                    if waitforme==1
+                        pause
+                    else
+                        pause(0.02)
+                    end                    
+                end
+            else
+                numslides=length(u_var3d_use(1,1,:));
+                for ii=1:numslides
+                    clf reset
+                    [newx, newy, newu] = rearrangesol(xs3D,ys3D,reshape(u_var3d_use(:,:,ii),length(u_var3d_use(:,1,1)),[]));         
+                    showsol_gen(newx,newy,newu,1,colmin,colmax)                    
+                    display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  z=', num2str(zs3D(ii))])
+                    if waitforme==1
+                        pause
+                    else
+                        pause(0.02)
+                    end
+                end
+            end
+        end
+    end
+    
+    [xs, ys, u_vars] = user_readallvars(el_myplot_comps, el_filebase, el_station_num, el_spm);
+    el_gen_var = char(el_myplot_comps(gridvar));
+    
     if el_cleanup==1
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     end
-        
-    [el_myplot_comps] = varlist(el_myplot);
-    [xs, ys, u_vars] = user_readallvars(el_myplot_comps, el_filebase, el_station_num, el_spm);
-    el_gen_var = char(el_myplot_comps(gridvar));
     
     if scalarnum==0
         [u_var_use] = user_scalarmod(u_vars, xs, ys, el_myplot);
@@ -171,7 +225,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         if el_cleanup==1
             subplot(subx,suby,ii)
         end
-        showsol_gen(xs, ys, u_var_use(:,:,ii))
+        showsol_gen(xs, ys, u_var_use(:,:,ii),0,1,0)
         if varmaxes(1)>varmines(1)
             caxis([varmines(ii) varmaxes(ii)])
         end
@@ -469,6 +523,14 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         end
     end
 
+    function [u_var_out] = user_scalarmod3D(u_vars_in, listname)
+        if strcmp(listname,'X')
+            u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)/(1+At)./(u_vars_in(:,:,:,2)/(1+At)+(u_vars_in(:,:,:,1)-u_vars_in(:,:,:,2))/(1-At));
+        else
+            u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)./u_vars_in(:,:,:,1);
+        end
+    end
+
 
 %___________________________________________________________________________________________    
 %___________________________________________________________________________________________    
@@ -534,14 +596,14 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 u_temp=u_var;
             else
                 if dimtoslice==1
-                    u_temp=reshape(u_var(:,slicenum,:),length(u_var(:,1,1)),[]);
+                    u_temp=reshape(u_var(:,slicenum,:),length(u_var(:,1,1)),[])';
                 elseif dimtoslice==2
-                    u_temp=reshape(u_var(slicenum,:,:),length(u_var(1,:,1)),[]);
+                    u_temp=reshape(u_var(slicenum,:,:),length(u_var(1,:,1)),[])';
                 else
                     u_temp=reshape(u_var(:,:,slicenum),length(u_var(:,1,1)),[]);
                 end
             end
-size(u_temp(:,:))
+
             if flipxy==1
                 u_temp=u_temp';
             end
@@ -559,18 +621,91 @@ size(u_temp(:,:))
         cd(local_dir)
     end
 
-    function showsol_gen(x_v, y_v, u_v)
+    function [xs_out, ys_out, zs_out, u_vars_out] = user_readallvars3D(list_in, filebase, station_num, spm)
+        file=strcat(filebase,'.');
+        nvars=length(list_in);
+        local_dir = pwd;
+        if isunix
+            pl = '/';
+        else
+            pl = '\';
+        end
+        global POSTPROCESS_DIR
+        POSTPROCESS_DIR = pwd;
+        for i=1:ppfoldersup
+            POSTPROCESS_DIR = [POSTPROCESS_DIR pl '..' ];
+        end
+        POSTPROCESS_DIR = [POSTPROCESS_DIR pl 'post_process'];
+        path(path,POSTPROCESS_DIR)
+        
+        eps=0.0;
+        if j_maxes<=0
+            j_maxes=20;
+        end
+        j_range = [0 j_maxes];
+        
+        for i=1:casefoldersup
+            cd('..')
+        end
+        for i=1:nvars
+            [u_var,xs_out,ys_out,zs_out,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,char(list_in(i)),j_range,station_num,spm);
+            if dim~=3
+                xs_out=0;
+                ys_out=0;
+                zs_out=0;
+                u_vars_out=0;
+                cd(local_dir)
+                return
+            end
+            if i==1
+                u_vars_out = zeros([size(u_var) nvars]);
+            end
+            u_vars_out(:,:,:,i) = u_var;
+        end
+        cd(local_dir)
+    end
+
+    function [x_out, y_out, u_out] = rearrangesol(x_in,y_in,u_in)
+        if flipxy==1
+            y_out=x_in;
+            x_out=y_in;
+        else
+            x_out=x_in;
+            y_out=y_in;            
+        end
+        if loopx==1
+            x_out=[x_out; x_out(2:end)+x_out(end)-x_out(1)];
+        end
+        if loopy==1
+            y_out=[y_out; y_out(2:end)+y_out(end)-y_out(1)];
+        end
+        if flipxy==1
+            u_out=u_in';
+        else
+            u_out=u_in;
+        end
+        if loopx==1
+            u_out=[u_out  u_out(:,2:end)];
+        end
+        if loopy==1
+            u_out=[u_out; u_out(2:end,:)];
+        end
+    end
+
+    function showsol_gen(x_v, y_v, u_v, doingslideshow, cmin, cmax)
         az=0;
         el=90;
         if rotateit==1
             az=90;
             el=270;
         end
-        cmin=min(min(u_v));
-        cmax=max(max(u_v));
-        if( cmin == cmax )
-            cmin = cmin -1;
-            cmax = cmax +1;
+        if cmin>=cmax
+            cmin=min(min(u_v));
+            cmax=max(max(u_v));
+            if( cmin == cmax )
+                cmin = cmin -1;
+                cmax = cmax +1;
+            end
         end
         if docont==1
             contourf(x_v,y_v,u_v,20,'LineColor','none');  %PLOTTING
@@ -599,8 +734,10 @@ size(u_temp(:,:))
         set(gca,'clim',[cmin,cmax]);
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
-        outerpos = get(gca,'Position');
-        set(gca,'Position',outerpos+axesshift)
+        if doingslideshow==0
+            outerpos = get(gca,'Position');
+            set(gca,'Position',outerpos+axesshift)
+        end
     end
 
     function showvec_gen(x_v,y_v,u_v,v_v)
@@ -766,7 +903,7 @@ size(u_temp(:,:))
         end
         
         legiter=1;
-        
+       
         for curc=1:clevs
             j_min=myjcs(curc);
             j_max=myjcs(curc+1)-1;
@@ -800,14 +937,14 @@ size(u_temp(:,:))
                     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
                 [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax);
                 
-                minlen=min((el_xmax-el_xmin),(el_ymax-el_ymin));
-                yasp=(el_ymax-el_ymin)/minlen;
-                xasp=(el_xmax-el_xmin)/minlen;
+                minlen=min((xmax_p-xmin_p),(ymax_p-ymin_p));
+                yasp=(ymax_p-ymin_p)/minlen;
+                xasp=(xmax_p-xmin_p)/minlen;
                 zasp=1;
                 
                 plot(xstm_p,ystm_p,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))  %PLOTTING
                 set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
-                set(gca,'xlim',[el_xmin,el_xmax],'ylim',[el_ymin,el_ymax]);
+                set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
                 set(gca,'FontSize',16)
                 
             end
@@ -954,9 +1091,9 @@ size(u_temp(:,:))
                 [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
                     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
                 [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax);              
-                minlen=min((el_xmax-el_xmin),(el_ymax-el_ymin));
-                yasp=(el_ymax-el_ymin)/minlen;
-                xasp=(el_xmax-el_xmin)/minlen;
+                minlen=min((xmax_p-xmin_p),(ymax_p-ymin_p));
+                yasp=(ymax_p-ymin_p)/minlen;
+                xasp=(xmax_p-xmin_p)/minlen;
                 zasp=1;
                 
                 for curn=1:np
@@ -965,7 +1102,7 @@ size(u_temp(:,:))
                     hold on
                 end
                 set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
-                set(gca,'xlim',[el_xmin,el_xmax],'ylim',[el_ymin,el_ymax]);
+                set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
                 set(gca,'FontSize',16)
             end
             hold on
@@ -1086,14 +1223,14 @@ size(u_temp(:,:))
         end
         cd(local_dir)
         
-        minlen=min((el_xmax-el_xmin),(el_ymax-el_ymin));
-        yasp=(el_ymax-el_ymin)/minlen;
-        xasp=(el_xmax-el_xmin)/minlen;
+        minlen=min((xmax_p-xmin_p),(ymax_p-ymin_p));
+        yasp=(ymax_p-ymin_p)/minlen;
+        xasp=(xmax_p-xmin_p)/minlen;
         zasp=1;
         
         scatter(xstm_plot,ystm_plot,sstm_plot,cstm_plot,dotorcircle,'filled')
         set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
-        set(gca,'xlim',[el_xmin,el_xmax],'ylim',[el_ymin,el_ymax]);
+        set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
         set(gca,'FontSize',16)
         view(az,el)
         set(gca,'FontSize',16)

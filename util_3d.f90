@@ -60,16 +60,18 @@ CONTAINS
     USE pde
     USE debug_vars
     USE penalization
+    USE unused
     IMPLICIT NONE
 
+    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
     IF(interpolate_dist .AND. ndist == 0) THEN
        n_var_additional = n_var_additional + 1
-       n_var = n_var_time_levels + n_var_additional !--Total number of variables
+       n_var = n_integrated + n_var_additional !--Total number of variables
        ndist = n_var
     END IF
     IF(hypermodel /= 0) THEN
        n_var_additional = n_var_additional + 1
-       n_var = n_var_time_levels + n_var_additional !--Total number of variables
+       n_var = n_integrated + n_var_additional !--Total number of variables
     END IF
 
     ! Spatial Adaptive Epsilon
@@ -90,8 +92,8 @@ CONTAINS
        END IF
         
        n_var          = n_var + 1                                            
-       n_var_Epsilon  = n_var_time_levels + n_var_additional                                                            
-      !n_var_Epsilon  = n_var_time_levels + 1  !n_var_time_levels + n_var_additional                  !n_var_time_levels + 1
+       n_var_Epsilon  = n_integrated + n_var_additional                                                            
+      !n_var_Epsilon  = n_integrated + 1  !n_integrated + n_var_additional                  !n_integrated + 1
        
     END IF
 
@@ -129,6 +131,10 @@ CONTAINS
         ! Fill in variable-name for ndist variable
        WRITE (u_variable_names(ndist),   u_variable_names_fmt)  'Dist  '
     END IF
+    IF(interpolate_dist .AND. ndist > 0) THEN
+       n_var_interpolate(ndist,:) = .TRUE.
+    END IF
+
 
     ! Spatial Adaptive Epsilon
     IF ( do_Adp_Eps_Spatial )  THEN

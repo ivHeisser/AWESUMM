@@ -2013,9 +2013,6 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec      
-    n_time_levels = 1  !--3 time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1
     IF (adapttmp) n_var_additional = n_var_additional + 1 ! +1  temperature
@@ -2027,32 +2024,32 @@ CONTAINS
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional + 1
-       nmvt = n_var_time_levels + n_var_additional
+       nmvt = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
        n_var_additional = n_var_additional + 1
-       ncvt(:) = n_var_time_levels + n_var_additional
+       ncvt(:) = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
        DO i=1,3
           n_var_additional = n_var_additional + 1
-          ncvt(i) = n_var_time_levels + n_var_additional
+          ncvt(i) = n_integrated + n_var_additional
        END DO
     END IF
     IF( adaptMagVel  .OR. saveMagVel  ) THEN
        n_var_additional = n_var_additional + 1
-       nmvl = n_var_time_levels + n_var_additional
+       nmvl = n_integrated + n_var_additional
     END IF
     IF( adaptNormS   .OR. saveNormS   ) THEN
        n_var_additional = n_var_additional + 1
-       nnms = n_var_time_levels + n_var_additional
+       nnms = n_integrated + n_var_additional
     END IF
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0
 
-    n_var_pressure  = n_var_time_levels + 1 !pressure
+    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -2209,15 +2206,6 @@ CONTAINS
     n_var_req_restart = n_var_save
 
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -2231,8 +2219,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'

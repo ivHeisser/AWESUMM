@@ -87,65 +87,62 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec      
-    n_time_levels = 1  !--3 time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1
 
     IF (adapttmp) n_var_additional = n_var_additional + 1
-    nton = n_var_time_levels + n_var_additional
+    nton = n_integrated + n_var_additional
 
     IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
     ALLOCATE (nvon(dim))
     DO i=1,dim
        IF (adaptvelonly) n_var_additional = n_var_additional + 1
-       nvon(i) = n_var_time_levels + n_var_additional
+       nvon(i) = n_integrated + n_var_additional
     END DO
 
     IF (ALLOCATED(nson)) DEALLOCATE(nson)
     ALLOCATE (nson(Nspecm))
     DO l=1,Nspecm
        IF (adaptspconly) n_var_additional = n_var_additional + 1
-       nson(l) = n_var_time_levels + n_var_additional
+       nson(l) = n_integrated + n_var_additional
     END DO
 
     IF (adaptbuffRe) n_var_additional = n_var_additional + 1
-    nmsk = n_var_time_levels + n_var_additional
+    nmsk = n_integrated + n_var_additional
 
     IF (savebuoys) n_var_additional = n_var_additional + 2
-    ndpx = n_var_time_levels + n_var_additional - 1
-    nboy = n_var_time_levels + n_var_additional
+    ndpx = n_integrated + n_var_additional - 1
+    nboy = n_integrated + n_var_additional
 
     IF (savepardom) n_var_additional = n_var_additional + 1
-    ndom = n_var_time_levels + n_var_additional
+    ndom = n_integrated + n_var_additional
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) n_var_additional = n_var_additional + 1
-    nmvt = n_var_time_levels + n_var_additional
+    nmvt = n_integrated + n_var_additional
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) n_var_additional = n_var_additional + 1
-    ncvt(:) = n_var_time_levels + n_var_additional
+    ncvt(:) = n_integrated + n_var_additional
     DO i=1,3
        IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) n_var_additional = n_var_additional + 1
-       ncvt(i) = n_var_time_levels + n_var_additional
+       ncvt(i) = n_integrated + n_var_additional
     END DO
     IF( adaptMagVel  .OR. saveMagVel  ) n_var_additional = n_var_additional + 1
-    nmvl = n_var_time_levels + n_var_additional
+    nmvl = n_integrated + n_var_additional
     IF( adaptNormS   .OR. saveNormS   ) n_var_additional = n_var_additional + 1
-    nnms = n_var_time_levels + n_var_additional
+    nnms = n_integrated + n_var_additional
 
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
     ALLOCATE(ngdy(Nspecm))
     DO l=1,Nspecm
        IF( adaptGradY   .OR. saveGradY   ) n_var_additional = n_var_additional + 1
-       ngdy(l) = n_var_time_levels + n_var_additional
+       ngdy(l) = n_integrated + n_var_additional
     END DO
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0
 
-    n_var_pressure  = n_var_time_levels + 1 !pressure
+    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -312,15 +309,6 @@ CONTAINS
     n_var_req_restart = n_var_save
 
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -361,8 +349,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -407,7 +393,7 @@ CONTAINS
     REAL (pr) :: pudu(nlocal,4,Nspec)
     REAL (pr) :: mybD, mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
     REAL (pr) :: ntem, iterdiff, initdiff, mydel, curtau, fofn, deln, delnold, delfofn
-    REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth, actdellen
+    REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth, actdellen, cutat
     REAL (pr), DIMENSION (Nspec) :: myF, myG, myA
     REAL (pr), DIMENSION (2,Nspec) :: lamda
     REAL (pr), DIMENSION (dim) :: delxyz
@@ -585,7 +571,19 @@ CONTAINS
            ELSE
               u(:,nden)=Pint/pureR(bigi)/Tconst*EXP(-x(:,1)*pureg(bigi)/pureR(bigi)/Tconst)  !rho
            END IF
-        END IF 
+        END IF
+        IF (cuttop .OR. cutbot) THEN
+           DO i=1,nlocal
+              IF (cuttop .AND. bigi == 1 .AND. (x(i,1) .lt. cuttopat)) THEN
+                 u(i,nprs) = Pint*EXP(-pureg(bigi)/Tconst/pureR(bigi)*cuttopat)
+                 u(i,nden) = u(i,nprs)/Tconst/pureR(bigi)
+              END IF
+              IF (cutbot .AND. bigi == 2 .AND. (x(i,1) .gt. cutbotat)) THEN
+                 u(i,nprs) = Pint*EXP(-pureg(bigi)/Tconst/pureR(bigi)*cutbotat)
+                 u(i,nden) = u(i,nprs)/Tconst/pureR(bigi)
+              END IF
+           END DO
+        END IF
         pudu(:,1,bigi) = u(:,nprs)
         pudu(:,2,bigi) = u(:,nden)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up individual pressure^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -607,27 +605,33 @@ CONTAINS
               lamda(2,j)=lamda(2,j)-lammag*SQRT(tempuse) 
            END DO
       
-           myF(1)=           EXP(-lamda(1,1)*xyzlimits(2,1))-           EXP(-lamda(2,1)*xyzlimits(2,1))
-           myF(2)=           EXP(-lamda(1,2)*xyzlimits(1,1))-           EXP(-lamda(2,2)*xyzlimits(1,1))
-
+           myF(1)= EXP((lamda(2,1)-lamda(1,1))*xyzlimits(2,1)) - 1.0_pr
+           myF(2)= EXP((lamda(1,2)-lamda(2,2))*xyzlimits(1,1)) - 1.0_pr  
            IF (BCver<0) THEN
               myF(:) = 1.0_pr
            END IF
 
            IF (BCver<0) THEN
-              pudu(:,3,bigi) = EXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
-              pudu(:,4,bigi) = lamda(MOD(bigi,2)+1,bigi)*EXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
+              IF (bigi == 1) THEN
+                 cutat=cuttopat
+              ELSE
+                 cutat=cutbotat
+              END IF
+              pudu(:,3,bigi) = EXP(lamda(MOD(bigi,2)+1,bigi)*MIN(x(:,1),cutat)) !u^_1
+              pudu(:,4,bigi) = lamda(MOD(bigi,2)+1,bigi)*EXP(lamda(MOD(bigi,2)+1,bigi)*MIN(x(:,1),cutat)) !u^_1
            ELSE
-              pudu(:,3,bigi) = (EXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
-                                EXP(lamda(2,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))))/myF(bigi)  !u^_1
-              pudu(:,4,bigi) = (lamda(1,bigi)*EXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
-                                lamda(2,bigi)*EXP(lamda(2,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))))/myF(bigi)  !u^_1
+              IF (bigi == 1) THEN
+                 pudu(:,3,1) = (            EXP(lamda(1,1)*MAX(x(:,1),cuttopat))*EXP((lamda(2,1)-lamda(1,1))*xyzlimits(2,1)) -            EXP(lamda(2,1)*MAX(x(:,1),cuttopat)) )/myF(1)
+                 pudu(:,4,1) = ( lamda(1,1)*EXP(lamda(1,1)*MAX(x(:,1),cuttopat))*EXP((lamda(2,1)-lamda(1,1))*xyzlimits(2,1)) - lamda(2,1)*EXP(lamda(2,1)*MAX(x(:,1),cuttopat)) )/myF(1)
+              ELSE
+                 pudu(:,3,2) = (            EXP(lamda(2,2)*MIN(x(:,1),cutbotat))*EXP((lamda(1,2)-lamda(2,2))*xyzlimits(1,1)) -            EXP(lamda(1,2)*MIN(x(:,1),cutbotat)) )/myF(2)
+                 pudu(:,4,2) = ( lamda(2,2)*EXP(lamda(2,2)*MIN(x(:,1),cutbotat))*EXP((lamda(1,2)-lamda(2,2))*xyzlimits(1,1)) - lamda(1,2)*EXP(lamda(1,2)*MIN(x(:,1),cutbotat)) )/myF(2)
+              END IF
            END IF
            pudu(:,3:4,bigi) = pudu(:,3:4,bigi)*Amp*nold
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^u and Du pert^^^^^^^^^^^^^^^^^^^^^^^^^^^
      END DO
-
      !___________________________Setting up X and Y___________________________
         IF (ppert) THEN
            IF (AmpisInt) THEN
@@ -6419,7 +6423,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
-IF (par_rank==0) PRINT *, 'B4 user_rhs', timer_val(2)
     IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_rhs(user_rhs,u_integrated,0,1)
     ELSE
@@ -6432,7 +6435,6 @@ IF (par_rank==0) PRINT *, 'B4 user_rhs', timer_val(2)
     IF (LODIit==4) CALL user_evol_LODIsimp_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-IF (par_rank==0) PRINT *, 'AF user_rhs', timer_val(2)
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -6440,7 +6442,6 @@ IF (par_rank==0) PRINT *, 'AF user_rhs', timer_val(2)
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-IF (par_rank==0) PRINT *, 'B4 user_Drhs', timer_val(2)
     IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
     ELSE
@@ -6453,7 +6454,6 @@ IF (par_rank==0) PRINT *, 'B4 user_Drhs', timer_val(2)
     IF (LODIit==4)  CALL user_evol_LODIsimp_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-IF (par_rank==0) PRINT *, 'AF user_Drhs', timer_val(2)
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
@@ -6462,8 +6462,6 @@ IF (par_rank==0) PRINT *, 'AF user_Drhs', timer_val(2)
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-
-IF (par_rank==0) PRINT *, 'B4 user_Drhs_diag', timer_val(2)
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
@@ -6481,7 +6479,6 @@ IF (par_rank==0) PRINT *, 'B4 user_Drhs_diag', timer_val(2)
     IF (LODIit==4) CALL user_evol_LODIsimp_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-IF (par_rank==0) PRINT *, 'AF user_Drhs_diag', timer_val(2)
   END FUNCTION user_Drhs_diag
 
   SUBROUTINE user_project (u, p, nlocal, meth)
@@ -7393,6 +7390,9 @@ IF (par_rank==0) PRINT *, 'AF user_Drhs_diag', timer_val(2)
     IF (pert_alldir) pertdir = 0
     IF (sm_alldir)   smdir   = 0
     IF (smTP_alldir) smTPdir = 0
+    
+    IF (NOT(cuttop)) cuttopat=1.0e12_pr
+    IF (NOT(cutbot)) cutbotat=-1.0e12_pr
   END SUBROUTINE user_read_input
 
   SUBROUTINE ptsdelta(localj,delta,isiterf,pts,curx)
@@ -7885,7 +7885,10 @@ IF (par_rank==0) PRINT *, 'AF user_Drhs_diag', timer_val(2)
     CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
     CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
     CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
-    IF (time_integration_method == TIME_INT_RK2 ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec)
+    IF (time_integration_method == TIME_INT_RK2 .OR. &
+        time_integration_method == TIME_INT_RK4 .OR. &
+        time_integration_method == TIME_INT_RK2TVD .OR. &
+        time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec)
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))

@@ -44,14 +44,12 @@ MODULE pde
   INTEGER   :: iwrite ! file number for saved soln file
   INTEGER   :: time_integration_method ! time integgration method to use (defined below)
   ! Supported time integration methods
-  INTEGER   , PARAMETER :: TIME_INT_Krylov          = 1, & !
+  INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
                            TIME_INT_Crank_Nicholson = 2, & !
                            TIME_INT_RK2             = 3, & !
                            TIME_INT_RK4             = 4, & !
                            TIME_INT_RK2TVD          = 5, & !
                            TIME_INT_RK3TVD          = 6    !
-  !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
-  INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -71,9 +69,7 @@ MODULE pde
   LOGICAL :: first_loop_after_restart   ! true for first main time integration loop after restart
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
-  INTEGER :: n_time_levels  !--number of time levels in time integration
   INTEGER :: n_var !-- total number of component variables
-  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
@@ -242,6 +238,13 @@ MODULE pde_unused
   CHARACTER (LEN=10)  u_variable_names_fmt 
 
 END MODULE pde_unused
+
+MODULE unused ! module of variables NO LONGER IN USE, but left for backward comaptibility
+  IMPLICIT NONE
+  INTEGER   :: n0 = 1, n1=0 , n2=0               !NO LONGER USED, left as dummy argument for backward case compatibility
+  INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
+  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
+END MODULE unused
 
 
 !**************************************************************
