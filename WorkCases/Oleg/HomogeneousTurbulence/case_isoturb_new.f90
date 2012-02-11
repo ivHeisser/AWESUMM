@@ -310,7 +310,7 @@ MODULE user_case
   INTEGER n_var_modSij    ! location of modulus of Sij
   INTEGER n_var_modVel     ! location of velocity magnitude
 
-  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel, adaptVel
   LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
@@ -427,7 +427,7 @@ CONTAINS
     n_var_adapt(1:dim,0) = .TRUE. !--Initially adapt on integrated variables at first time level
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
-    n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
+    IF( adaptVel )     n_var_adapt(1:dim,1)          = .TRUE. !--After first time step adapt on  velocity
 	 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
@@ -528,6 +528,10 @@ CONTAINS
 
   call input_real ('nu',nu,'stop', &
        ' nu: viscosity')
+
+   adaptVel = .TRUE.
+   call input_logical ('adaptVel',adaptVel,'default', &
+       '  adaptVel, Adapt on the velocity components.   DefaultValue=T')
 
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
