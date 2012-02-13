@@ -25,13 +25,13 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -1.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 4              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 4         	#  J_MN
-J_MX = 6            	#  J_MX
+J_MN = 2         	#  J_MN
+J_MX = 4            	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 4         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
@@ -52,7 +52,7 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid  
+eps_init  =  0.8110000E-03 # 0.7300000E-03  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps = 10             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
@@ -89,7 +89,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-do_Sequential_run   = F         # do_Sequential_run
+do_Sequential_run   = T         # do_Sequential_run
 IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed

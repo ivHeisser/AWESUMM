@@ -4381,6 +4381,12 @@ CONTAINS
          itPDF = itPDF + 1
       END IF
    END IF
+   IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
+      OPEN  (UNIT=44, FILE = TRIM(file_gen)//'mysequentialrun.log', FORM='formatted', STATUS='replace')
+      WRITE (UNIT=44, FMT='(A, E14.7)')  'eps_init = 1.0000000e-4/eps_init = ', eps
+      WRITE (UNIT=44, FMT='(A, E14.7, A)')  'Re  = /Re = ', Re, ' #'
+      CLOSE (UNIT=44)
+   END IF
  END SUBROUTINE user_stats 
 
   !

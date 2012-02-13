@@ -21,7 +21,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     slicenum = 32;  %for 3d cases, slice number to plot
     dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
     slideshow = 1;  %flip through domain if equal to 1 for 3d case... first var only
-    waitforme = 0;  %set 1 to pause during slideshow, otherwise will flip through automatically
+    waitforme = 0;  %set to length of pause during slideshow, otherwise set to zero to flip through automatically
     
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc      = 'EastOutside';  %location of legend, set to 0 to not display legend
@@ -31,13 +31,13 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [-1.5 1.5 0 1 -10 10];
-    j_maxes = 6; %j_mx for scalar and vector zeros are reset to 20 
+    bounds = [-3 3 0 1 -10 10];
+    j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = -9; %number of x-lines to plot        
-    numylines  = -9; %number of y-lines to plot        
+    numxlines  = 9; %number of x-lines to plot        
+    numylines  = 9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
     yjmp = 32;  %step in y for plotting arrows in vector plot, set to 0 to use ypts    
@@ -45,8 +45,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     ypts = 0;  %number of arrows in y-direction for vector plot, set to 0 to plot every point
     
     rotateit = 0; %flip x and y using view
-    flipxy = 0; %flip x and y 
-    loopx = 0; %loop x coord - after flipxy   
+    flipxy = 1; %flip x and y 
+    loopx = 1; %loop x coord - after flipxy   
     loopy = 0; %loop y coord - after flipxy
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
@@ -111,9 +111,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     [el_myplot_comps] = varlist(el_myplot);
     
     if slideshow==1
-        figure
         [xs3D, ys3D, zs3D, u_vars3D] = user_readallvars3D(el_myplot_comps, el_filebase, el_station_num, el_spm);
         if dim==3
+            figure
             [u_var3d_use] = user_scalarmod3D(u_vars3D, el_myplot);
             colmax=max(u_var3d_use(:));
             colmin=min(u_var3d_use(:));
@@ -124,10 +124,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     [newx, newy, newu] = rearrangesol(ys3D,zs3D,reshape(u_var3d_use(:,ii,:),length(u_var3d_use(:,1,1)),[])');
                     showsol_gen(newx,newy,newu,1,colmin,colmax)
                     display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  x=', num2str(xs3D(ii))])
-                    if waitforme==1
+                    if waitforme==0
                         pause
                     else
-                        pause(0.02)
+                        pause(waitforme)
                     end
                 end
             elseif dimtoslice==2
@@ -137,10 +137,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     [newx, newy, newu] = rearrangesol(xs3D,zs3D,reshape(u_var3d_use(ii,:,:),length(u_var3d_use(1,:,1)),[])');
                     showsol_gen(newx,newy,newu,1,colmin,colmax)
                     display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  y=', num2str(ys3D(ii))])
-                    if waitforme==1
+                    if waitforme==0
                         pause
                     else
-                        pause(0.02)
+                        pause(waitforme)
                     end                    
                 end
             else
@@ -150,10 +150,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     [newx, newy, newu] = rearrangesol(xs3D,ys3D,reshape(u_var3d_use(:,:,ii),length(u_var3d_use(:,1,1)),[]));         
                     showsol_gen(newx,newy,newu,1,colmin,colmax)                    
                     display(['Showing slice #', num2str(ii), ' of ', num2str(numslides), ' total slices.  z=', num2str(zs3D(ii))])
-                    if waitforme==1
+                    if waitforme==0
                         pause
                     else
-                        pause(0.02)
+                        pause(waitforme)
                     end
                 end
             end

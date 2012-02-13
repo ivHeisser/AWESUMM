@@ -6916,11 +6916,11 @@ CONTAINS
     IF (par_rank==0) THEN
        WRITE (procnum,'(I8)') par_rank          
        OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
-       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 40(e16.8 , '' ''),i12, '' ''  )' )  &
+       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 42(e16.8 , '' ''),i12, '' ''  )' )  &
                      t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                      scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
                      CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,MAreport,maxsos,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, &
-                     Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk, ptsdifftot
+                     Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk,ptsdifftot
        DO i=1,15
           WRITE(UNIT=55,ADVANCE='NO', FMT='( 3(e16.8 , '' '') )' )  maxvals(i),minvals(i),avevals(i)
        END DO
@@ -6928,7 +6928,13 @@ CONTAINS
           WRITE(UNIT=55,ADVANCE='NO', FMT='( 5(e16.8 , '' '') )' )  ydifflay(i), zdifflay(i), difftop(i), diffbot(i), difflay(i)
        END DO
        WRITE(UNIT=55,ADVANCE='YES', FMT='( 5(e16.8 , '' '') )' )  ydifflay(ptsdifftot), zdifflay(ptsdifftot), difftop(ptsdifftot), diffbot(ptsdifftot), difflay(ptsdifftot)
-       CLOSE(55)
+       CLOSE(UNIT=55)
+    END IF
+
+    IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
+       OPEN  (UNIT=44, FILE = TRIM(file_gen)//'mysequentialrun.log', FORM='formatted', STATUS='replace')
+       WRITE (UNIT=44, FMT='(A, E14.7,A)')  'eps_init = /eps_init  = ', eps, ' #'
+       CLOSE (UNIT=44)
     END IF
   END SUBROUTINE user_stats
 
