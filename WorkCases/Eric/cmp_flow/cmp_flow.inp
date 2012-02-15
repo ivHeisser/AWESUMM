@@ -15,17 +15,17 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'vp_scatter_J7.'
+file_gen = 'IC_R150_J7.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
-results_dir = '/lustre/janus_scratch/erbr9570/scatter/'
+results_dir = '/lustre/janus_scratch/erbr9570/ICresults/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -5.0,-5.0,-7.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 9.0, 5.0, 7.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -7.0,-7.0,-7.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 12.0, 7.0, 7.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
@@ -40,14 +40,14 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 14,10,14	#  Mx, etc
+M_vector = 19,14,14	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -76,14 +76,14 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+01 	#  tend  
-dt = 2.0000000e-03      #  dt
+t_end = 1.00000e+02 	#  tend  
+dt = 5.0000000e-04      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 1.0000000e+05 #0.0    # when t > t_adapt use an adaptive time step if possible
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+t_adapt = 0.0000000e+00 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 5.0000000e-01 	#  cflmax
+cflmax = 1.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -95,10 +95,10 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0600      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0004      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/janus_scratch/erbr9570/results/IC_R150_J7.0527.p0.res'
-IC_single_loop       = T
+IC_filename = '/lustre/janus_scratch/erbr9570/ICresults/IC_R150_J7.0004.p0.res'
+#IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
@@ -122,16 +122,16 @@ domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 1
-domain_imbalance_tol = 0.7,0.8,0.9
+domain_imbalance_tol = 0.5,0.6,0.9
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D e b u g     F l a g s
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
-debug_level               = 0      #  debug
-verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
-debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+debug_level               = 2      #  debug
+verb_level                = 2      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+debug_c_diff_fast         = 1      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
 BiCGSTABflag              = F      #  BiCGSTABflag
@@ -197,7 +197,7 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 5.0000000e+03          #  Re: Reynolds Number
+Re  = 7.5000000e+02          #  Re: Reynolds Number
 Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
@@ -219,16 +219,16 @@ waitrat = 1.00000e-01      # waitrat: fraction to wait beyond acoustic speed tra
 polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use tanh
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 1.00    # buffOff: x-offset used in tanh for buff BC
-buffFac     = 4.0   # buffFac: multiplication factor in tanh for buff BC
+buffFac     = 5.0   # buffFac: multiplication factor in tanh for buff BC
 buffRed  =  0.50,  0.30,  0.30,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
 doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 0     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
-ICver = 0      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
-IC_gauss = T      # IC_gauss: T/F - Impose gaussian in density
+BCver = 1     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
+ICver = 1      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
+IC_gauss = F      # IC_gauss: T/F - Impose gaussian in density
 
 evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
    ##IF TRUE: Evolutionary BCS##
@@ -314,8 +314,14 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
     surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
 
     #PENALIZATION TYPE
-    eta      = 2.000000e-02     # penalization parameter
-    porosity = 1.000000e+00     # Brinkman porosity
+    eta      	= 1.000000e-02     # penalization parameter
+    eta_conv  	= 1.000000e-02     # penalization parameter for no-slip (VP)
+    porosity 	= 1.000000e+00     # Brinkman porosity
+
+    delta_core     	= -150.0	# transition steepness for obstacle core support
+    delta_boundary 	= -150.0	# transition steepness for obstacle boundary support
+    shift_core	   	= 0.47	# transition offset for obstacle core support
+    shift_boundary	= 0.48	# transition offset for obstacle boundary support
 
     vp_conduct   = 0.0		# conduction coefficient for Robin/Dirichlet BC
     vp_temp      = 1.0		# Obstacle temperature for Robin/Dirichlet BC
@@ -326,18 +332,19 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
 #########################################
 
 ##########FWH Controls##################
-    additional_nodes_active = T      # include additional nodes for patches
+    additional_nodes_active = F      # include additional nodes for patches
     j_additional_nodes      = 7      # j_lev on which to extract data
     n_additional_patches    = 4      # number of additional node patches
     x_patches  = 1.0,-1.0, -1.0,1.0  # x coordinates for patch corners
     y_patches  =  1.0, 1.0, -1.0,-1.0  # y coordinates for patch corners
 
-    FWHstats = T
+    FWHstats = F
     FWHdt = 2.0000000e-03            # timestep for FWH. Ensure that it matches dt with no adapt
 ########################################
 
 ###########Hyperbolic Module############
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
+    hyper_clear = 0            # hyper_clear: do not apply hyperbolic smoothing to variable: 1 - den, 2 - mom, 3 - eng; 0 apply to all    
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
