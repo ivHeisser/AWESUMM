@@ -17,7 +17,7 @@
 #
 file_gen = 'IC_R150_J7.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
-results_dir = '/lustre/janus_scratch/erbr9570/ICresults/'
+#results_dir = '/lustre/janus_scratch/erbr9570/ICresults/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -76,11 +76,11 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+02 	#  tend  
-dt = 5.0000000e-04      #  dt
+t_end = 1.00000e-01 	#  tend  
+dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+00 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-01 	#  cflmax
@@ -110,9 +110,9 @@ IC_filename = '/lustre/janus_scratch/erbr9570/ICresults/IC_R150_J7.0004.p0.res'
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  =F
-domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -129,9 +129,9 @@ domain_imbalance_tol = 0.5,0.6,0.9
 #  D e b u g     F l a g s
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
-debug_level               = 2      #  debug
-verb_level                = 2      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
-debug_c_diff_fast         = 1      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+debug_level               = 0      #  debug
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
 BiCGSTABflag              = F      #  BiCGSTABflag
@@ -320,8 +320,8 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
 
     delta_core     	= -150.0	# transition steepness for obstacle core support
     delta_boundary 	= -150.0	# transition steepness for obstacle boundary support
-    shift_core	   	= 0.47	# transition offset for obstacle core support
-    shift_boundary	= 0.48	# transition offset for obstacle boundary support
+    shift_core	   	= 0.46	# transition offset for obstacle core support
+    shift_boundary	= 0.46	# transition offset for obstacle boundary support
 
     vp_conduct   = 0.0		# conduction coefficient for Robin/Dirichlet BC
     vp_temp      = 1.0		# Obstacle temperature for Robin/Dirichlet BC
