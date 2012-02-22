@@ -1,1 +1,0 @@
-sqsub  -t  -r 5m  -q mpi -n 4  -o ${CLU}_OUT_ULIMIT_4_%J  ./ulimit
