@@ -51,4 +51,4 @@ cd $PBS_O_WORKDIR
 # ulimit -s unlimited
 # ulimit -a
 
-mpirun -np 24 ./wlt_3d_parallel_cmp_flow_bias.out IC_R150_J9_biasmask.inp > IC_R150_J9_biasmask.log
+mpirun -np 24 ./wlt_3d_parallel_cmp_flow_biasnorm.out IC_R150_J9.inp > IC_R150_J9.log

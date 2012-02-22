@@ -6185,7 +6185,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     !REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
 
-    REAL (pr) , PARAMETER :: zone_width=5.0_pr, bias_trans=3.0_pr
+    REAL (pr) , PARAMETER :: zone_width=3.0_pr, bias_trans=3.0_pr
 
     
     REAL (pr) :: bias_delta,minh
@@ -6492,11 +6492,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           DO i = 1,dim
              DO j = 1,dim+Nspec  
                 du(j,:,i)  = duC(j,:,i) + &
-                     bias_loc*dist_norm(:,i)**2.0_pr* &
-                     ( (  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
-                d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_loc*dist_norm(:,i)**2.0_pr* &
-                     ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+                     bias_loc*dist_norm(:,i)* &
+                     ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*duB(j,:,:) + &
+                     dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*duF(j,:,:),DIM=2) &
+                     - duC(j,:,i) )
+                d2u(j,:,i)  = d2uC(j,:,i) + &
+                     bias_loc*dist_norm(:,i)* &
+                     ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*d2uB(j,:,:) + &
+                     dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*d2uF(j,:,:),DIM=2) &
+                     - d2uC(j,:,i) )
              END DO
           END DO
 
@@ -6619,16 +6623,32 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
+
        DO i = 1,dim
           DO j = 1,tempintd
              du(j,:,i)  = duC(j,:,i) + &
-                  bias_loc*dist_norm(:,i)**2.0_pr* &
-                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
-             d2u(j,:,i) = d2uC(j,:,i) + & 
-                  bias_loc*dist_norm(:,i)**2.0_pr* &
-                  ( (  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+                  bias_loc*dist_norm(:,i)* &
+                  ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*duB(j,:,:) + &
+                  dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*duF(j,:,:),DIM=2) &
+                  - duC(j,:,i) )
+             d2u(j,:,i)  = d2uC(j,:,i) + &
+                  bias_loc*dist_norm(:,i)* &
+                  ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*d2uB(j,:,:) + &
+                  dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*d2uF(j,:,:),DIM=2) &
+                  - d2uC(j,:,i) )
           END DO
        END DO
+       
+!!$       DO i = 1,dim
+!!$          DO j = 1,tempintd
+!!$             du(j,:,i)  = duC(j,:,i) + &
+!!$                  bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
+!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                  bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                  ( (  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+!!$          END DO
+!!$       END DO
 
 !!$       DO i = 1,dim
 !!$          DO j = 1,tempintd
@@ -6892,13 +6912,28 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           DO i = 1,dim
              DO j = 1,tempintd
                 du(j,:,i)  = duC(j,:,i) + &
-                     bias_loc*dist_norm(:,i)**2.0_pr* &
-                     ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
-                d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_loc*dist_norm(:,i)**2.0_pr* &
-                     ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+                     bias_loc*dist_norm(:,i)* &
+                     ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*duB(j,:,:) + &
+                     dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*duF(j,:,:),DIM=2) &
+                     - duC(j,:,i) )
+                d2u(j,:,i)  = d2uC(j,:,i) + &
+                     bias_loc*dist_norm(:,i)* &
+                     ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*d2uB(j,:,:) + &
+                     dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*d2uF(j,:,:),DIM=2) &
+                     - d2uC(j,:,i) )
              END DO
           END DO
+          
+!!$          DO i = 1,dim
+!!$             DO j = 1,tempintd
+!!$                du(j,:,i)  = duC(j,:,i) + &
+!!$                     bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                     ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
+!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                     bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                     ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+!!$             END DO
+!!$          END DO
 
 !!$          DO i = 1,dim
 !!$             DO j = 1,tempintd
@@ -7022,17 +7057,31 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-
+ 
        DO i = 1,dim
           DO j = 1,tempintd
              du(j,:,i)  = duC(j,:,i) + &
-                  bias_loc*dist_norm(:,i)**2.0_pr* &
-                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
-             d2u(j,:,i) = d2uC(j,:,i) + & 
-                  bias_loc*dist_norm(:,i)**2.0_pr* &
-                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+                  bias_loc*dist_norm(:,i)* &
+                  ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*duB(j,:,:) + &
+                  dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*duF(j,:,:),DIM=2) &
+                  - duC(j,:,i) )
+             d2u(j,:,i)  = d2uC(j,:,i) + &
+                  bias_loc*dist_norm(:,i)* &
+                  ( SUM(  dist_norm(:,:)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,:)) )/2.0_pr*d2uB(j,:,:) + &
+                  dist_norm(:,:)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,:)))/2.0_pr*d2uF(j,:,:),DIM=2) &
+                  - d2uC(j,:,i) )
           END DO
        END DO
+!!$       DO i = 1,dim
+!!$          DO j = 1,tempintd
+!!$             du(j,:,i)  = duC(j,:,i) + &
+!!$                  bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - duC(j,:,i) )
+!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                  bias_loc*dist_norm(:,i)**2.0_pr* &
+!!$                  ((  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - d2uC(j,:,i) )  
+!!$          END DO
+!!$       END DO
 
 
 !!$       DO i = 1,dim

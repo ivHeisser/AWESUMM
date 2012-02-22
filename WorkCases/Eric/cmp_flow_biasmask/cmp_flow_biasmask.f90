@@ -6188,7 +6188,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
 
-    REAL (pr) , PARAMETER :: zone_width=2.0_pr, bias_trans=1.0_pr
+    REAL (pr) , PARAMETER :: zone_width=1.0_pr, bias_trans=1.0_pr
 
     
     REAL (pr) :: bias_delta,minh
@@ -6403,7 +6403,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: dudum, d2udum
-    REAL (pr), DIMENSION (ne*dim,ng,dim) :: duC, d2uC,duF, d2uF,duB, d2uB    !forward and backwards differencing ERIC: apply to derivatives in interior domain
+    REAL (pr), DIMENSION (ne*dim,ng,dim) :: duC, d2uC,duF, d2uF,duB, d2uB,duL, d2uL    !forward and backwards differencing ERIC: apply to derivatives in interior domain
     REAL (pr), DIMENSION (ng,ne*dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr) :: usej
@@ -6499,29 +6499,33 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF(NS) THEN 
        IF(bias_diff) THEN  !use biased differencing around obstacle
           CALL c_diff_fast(v, duC(1:dim+Nspec,:,:), d2uC(1:dim+Nspec,:,:), j_lev, ng, meth_central, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          CALL c_diff_fast(v, duB(1:dim+Nspec,:,:), d2uB(1:dim+Nspec,:,:), j_lev, ng, meth_backward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          CALL c_diff_fast(v, duF(1:dim+Nspec,:,:), d2uF(1:dim+Nspec,:,:), j_lev, ng, meth_forward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+          !CALL c_diff_fast(v, duB(1:dim+Nspec,:,:), d2uB(1:dim+Nspec,:,:), j_lev, ng, meth_backward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+          !CALL c_diff_fast(v, duF(1:dim+Nspec,:,:), d2uF(1:dim+Nspec,:,:), j_lev, ng, meth_forward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+          CALL c_diff_fast(v, duL(1:dim+Nspec,:,:), d2uL(1:dim+Nspec,:,:), j_lev, ng, 0, 10, dim+Nspec, 1,dim+Nspec) ! Low order central differencing
           !CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+
+!!$          DO i = 1,dim !forward/backward differencing
+!!$             DO j = 1,dim+Nspec  
+!!$                du(j,:,i)  = duC(j,:,i) + &
+!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+!!$             END DO
+!!$          END DO
 
           DO i = 1,dim
              DO j = 1,dim+Nspec  
                 du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
+                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
                 d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
+                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
              END DO
           END DO
 
-!!$          DO i = 1,dim
-!!$             DO j = 1,dim+Nspec  
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_loc*dist_norm(:,i)*( dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - dist_norm(:,i)*duC(j,:,i) )
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_loc*dist_norm(:,i)*( dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - dist_norm(:,i)*d2uC(j,:,i) )  
-!!$             END DO
-!!$          END DO
 
 !!$          diff_max = MAXVAL( du(1:dim+Nspec,:,:)  )
 !!$          diff_min = MINVAL( du(1:dim+Nspec,:,:) )
@@ -6530,16 +6534,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          IF(par_rank .EQ. 0 )PRINT *, 'RHS1 DU',diff_max,diff_min
 
 
-!!$          DO i = 1,dim
-!!$             DO j = 1,dim+Nspec  
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_loc*dist_norm(:,i)* &
-!!$                     ( dist_norm(:,i)*(1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duB(j,:,i) + dist_norm(:,i)*(1.0_pr-SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i ) - dist_norm(:,i)*duC(j,:,i) )
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_loc*dist_norm(:,i)* &
-!!$                     ( ((1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)) - d2uC(j,:,i) )  
-!!$             END DO
-!!$          END DO
+
 
           CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
 !!$          diff_max = MAXVAL( dudum(1:dim+Nspec,:,:)  )
@@ -6553,20 +6548,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$
           diff_max = MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
           diff_min = MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
-!!$          !MAX(ABS( ),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
           CALL parallel_global_sum(REALMAXVAL=diff_max)
           CALL parallel_global_sum(REALMINVAL=diff_min)
 
           IF(par_rank .EQ. 0 )PRINT *, 'RHS1',diff_max,diff_min
-          !PRINT *, 'RHSmag',MAXVAL(  dudum(1:dim+Nspec,:,:) ),MINVAL( dudum(1:dim+nspec,:,:) )
 
-!!$          DO i = 1,dim
-!!$             PRINT *, 'RHSmax',i,x(MAXLOC( du(1,:,i) - dudum(1,:,i) ),1),x(MAXLOC( du(1,:,i) - dudum(1,:,i) ),2)
-!!$             PRINT *, 'RHSmin',i,x(MINLOC( du(1,:,i) - dudum(1,:,i) ),1),x(MINLOC( du(1,:,i) - dudum(1,:,i) ),2)
-!!$          END DO
  
 
-       ELSE !use master differencing everywhere
+       ELSE !use central differencing everywhere
           CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        END IF
 
@@ -6630,39 +6619,33 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     tempintd=ne*dim
     IF(bias_diff) THEN !used biased differencing around obstacle
        CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       CALL c_diff_fast(F(:,1:tempintd), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-       DO i = 1,dim
+!!$       DO i = 1,dim !forward/backwards differencing
+!!$          DO j = 1,tempintd
+!!$             du(j,:,i)  = duC(j,:,i) + &
+!!$                  bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
+!!$                  bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                  bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
+!!$                  bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+!!$          END DO
+!!$       END DO
+
+       DO i = 1,dim 
           DO j = 1,tempintd
              du(j,:,i)  = duC(j,:,i) + &
-                  bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-                  bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+                  bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
+                  bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
              d2u(j,:,i) = d2uC(j,:,i) + & 
-                  bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-                  bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+                  bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
+                  bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
           END DO
        END DO
 
-!!$       DO i = 1,dim
-!!$          DO j = 1,tempintd
-!!$             du(j,:,i)  = duC(j,:,i) + &
-!!$                  bias_loc*dist_norm(:,i)*(dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - dist_norm(:,i)*duC(j,:,i) )
-!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                  bias_loc*dist_norm(:,i)*( dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - dist_norm(:,i)*d2uC(j,:,i) )  
-!!$          END DO
-!!$       END DO
-       
-!!$       DO i = 1,dim
-!!$          DO j = 1,tempintd
-!!$             du(j,:,i)  = duC(j,:,i) + &
-!!$                  bias_loc*dist_norm(:,i)* &
-!!$                  ( ((1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i )) - duC(j,:,i) )
-!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                  bias_loc*dist_norm(:,i)* &
-!!$                  ( ((1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)) - d2uC(j,:,i) ) 
-!!$          END DO
-!!$       END DO
+
 
 !!$
 !!$       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
@@ -6786,7 +6769,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: i, j, l, ie, shift, zeroFlux, vshift, jshift, tempintd
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: dudum, d2udum
-    REAL (pr), DIMENSION (ne*dim,ng,dim) :: duC, d2uC,duF, d2uF,duB, d2uB    !forward and backwards differencing
+    REAL (pr), DIMENSION (ne*dim,ng,dim) :: duC, d2uC,duF, d2uF,duB, d2uB,duL, d2uL    !forward and backwards differencing
     REAL (pr), DIMENSION (ng,ne*dim) :: F
     REAL (pr), DIMENSION (ng,(dim+Nspec)*2) :: v_prev ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: p, p_prev
@@ -6901,39 +6884,32 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        tempintd = 2*vshift
        IF(bias_diff) THEN
           CALL c_diff_fast(v_prev(:,:), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          CALL c_diff_fast(v_prev(:,:), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          CALL c_diff_fast(v_prev(:,:), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+          !CALL c_diff_fast(v_prev(:,:), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+          !CALL c_diff_fast(v_prev(:,:), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+          CALL c_diff_fast(v_prev(:,:), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
 
+!!$          DO i = 1,dim
+!!$             DO j = 1,tempintd
+!!$                du(j,:,i)  = duC(j,:,i) + &
+!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+!!$             END DO
+!!$          END DO
           DO i = 1,dim
              DO j = 1,tempintd
                 du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
+                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
                 d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
+                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
              END DO
           END DO
 
-!!$          DO i = 1,dim
-!!$             DO j = 1,tempintd
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_loc*dist_norm(:,i)*(dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*duB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i)    ) - dist_norm(:,i)*duC(j,:,i) )
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_loc*dist_norm(:,i)*(dist_norm(:,i)*(  (1.0_pr+  SIGN(1.0_pr,dist_norm(:,i)) )/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)    ) - dist_norm(:,i)*d2uC(j,:,i) )  
-!!$             END DO
-!!$          END DO
 
-!!$          DO i = 1,dim
-!!$             DO j = 1,tempintd
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_loc*dist_norm(:,i)* &
-!!$                     ( (1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*duF(j,:,i ) - duC(j,:,i) )
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_loc*dist_norm(:,i)* &
-!!$                     ( ((1.0_pr+SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr -  SIGN(1.0_pr,dist_norm(:,i)))/2.0_pr*d2uF(j,:,i)) - d2uC(j,:,i) )  
-!!$             END DO
-!!$          END DO
 
           CALL c_diff_fast(v_prev(:,:), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
           diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
@@ -7035,17 +7011,29 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     
     IF(bias_diff) THEN
        CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       CALL c_diff_fast(F(:,1:tempintd), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+
+!!$       DO i = 1,dim
+!!$          DO j = 1,tempintd
+!!$                du(j,:,i)  = duC(j,:,i) + &
+!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
+!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
+!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+!!$          END DO
+!!$       END DO
 
        DO i = 1,dim
           DO j = 1,tempintd
                 du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
+                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
+                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
                 d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
+                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
+                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
           END DO
        END DO
 

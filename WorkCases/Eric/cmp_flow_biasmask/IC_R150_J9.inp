@@ -15,9 +15,9 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'IC_R150_biasmask.'
+file_gen = 'IC_R150_J9.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
-results_dir = '/lustre/janus_scratch/erbr9570/ICresults_good/'
+results_dir = '/lustre/janus_scratch/erbr9570/biasmask/IC'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -318,7 +318,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
     eta_conv  	= 2.000000e-02     # penalization parameter for no-slip (VP)
     porosity 	= 1.000000e+00     # Brinkman porosity
 
-    delta_pts	= 5   		#number of pts (Jmx) to transition from convection to diffusion
+    delta_pts	= 7   		#number of pts (Jmx) to transition from convection to diffusion
 
     vp_conduct   = 0.0		# conduction coefficient for Robin/Dirichlet BC
     vp_temp      = 1.0		# Obstacle temperature for Robin/Dirichlet BC

@@ -51,4 +51,4 @@ cd $PBS_O_WORKDIR
 # ulimit -s unlimited
 # ulimit -a
 
-mpirun -np 20 ./wlt_3d_parallel_cmp_flow_bias.out scatter_J9_biasmask.inp > scatter_J9_biasmask.log
+mpirun -np 20 ./wlt_3d_parallel_cmp_flow_biasnorm.out scatter_J9.inp > scatter_J9.log
