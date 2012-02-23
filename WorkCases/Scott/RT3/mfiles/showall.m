@@ -18,26 +18,27 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 32;  %for 3d cases, slice number to plot
+    slicenum = 1;  %for 3d cases, slice number to plot
     dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
     slideshow = 1;  %flip through domain if equal to 1 for 3d case... first var only
+    slidenums = 16;  %number of slides during slidshow, 0 to show all
     waitforme = 0;  %set to length of pause during slideshow, otherwise set to zero to flip through automatically
     
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc      = 'EastOutside';  %location of legend, set to 0 to not display legend
     domlegendloc   = 'EastOutside';  %location of legend for domain, set to 0 to not display legend
-    docont = 1; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
+    docont = 0; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
     
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [-3 3 0 1 -10 10];
+    bounds = [-1 1 0 1 -10 10];
     j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
     numxlines  = 9; %number of x-lines to plot        
-    numylines  = 9; %number of y-lines to plot        
+    numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
     yjmp = 32;  %step in y for plotting arrows in vector plot, set to 0 to use ypts    
@@ -119,7 +120,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             colmin=min(u_var3d_use(:));
             if dimtoslice==1
                 numslides=length(u_var3d_use(1,:,1));
-                for ii=1:numslides
+                for myi=1:slidenums
+                    ii=(myi-1)*floor(numslides/slidenums)+1;
                     clf reset
                     [newx, newy, newu] = rearrangesol(ys3D,zs3D,reshape(u_var3d_use(:,ii,:),length(u_var3d_use(:,1,1)),[])');
                     showsol_gen(newx,newy,newu,1,colmin,colmax)
@@ -132,7 +134,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 end
             elseif dimtoslice==2
                 numslides=length(u_var3d_use(:,1,1));
-                for ii=1:numslides
+                for myi=1:slidenums
+                    ii=(myi-1)*floor(numslides/slidenums)+1;
                     clf reset
                     [newx, newy, newu] = rearrangesol(xs3D,zs3D,reshape(u_var3d_use(ii,:,:),length(u_var3d_use(1,:,1)),[])');
                     showsol_gen(newx,newy,newu,1,colmin,colmax)
@@ -145,7 +148,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 end
             else
                 numslides=length(u_var3d_use(1,1,:));
-                for ii=1:numslides
+                for myi=1:slidenums
+                    ii=(myi-1)*floor(numslides/slidenums)+1;                    
                     clf reset
                     [newx, newy, newu] = rearrangesol(xs3D,ys3D,reshape(u_var3d_use(:,:,ii),length(u_var3d_use(:,1,1)),[]));         
                     showsol_gen(newx,newy,newu,1,colmin,colmax)                    
@@ -167,13 +171,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     end
     
-    if scalarnum==0
-        [u_var_use] = user_scalarmod(u_vars, xs, ys, el_myplot);
-        numplots=length(u_var_use(1,1,:));
-    elseif scalarnum>0
-        u_var_use(:,:,1) = u_vars(:,:,scalarnum);
-        numplots=1;
-    end
+    [u_var_use] = user_scalarmod(u_vars, xs, ys, el_myplot);
     
     if el_twodiff==1
         [xs2, ys2, u_vars2] = user_readallvars(el_myplot_comps, el_filebase2, el_station_num2, el_spm);
@@ -337,7 +335,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
         for ii=1:numplots
             subplot(subx,suby,ii)
-            plotxlines(xs,ys,u_var_use(:,:,ii),numxlines,ii==numplots)
+            plotxlines(xs,ys,u_var_use(:,:,ii),numxlines,ii==numplots);
             makepretty
         end
     end
@@ -358,9 +356,6 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         end
     end
     
-    if el_cleanup==1
-        clear all
-    end
 %___________________________________________________________________________________________    
 %___________________________________________________________________________________________    
     
@@ -435,80 +430,86 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     end
 
     function [u_var_out] = user_scalarmod(u_vars_in, xx, yy, listname)
-        delx=xx(2)-xx(1);
-        dely=yy(2)-yy(1);
-        if strcmp(listname,'myvort') || strcmp(listname,'myvortn')
-            if flipxy==1
-                vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-                uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+        if scalarnum==0
+            delx=xx(2)-xx(1);
+            dely=yy(2)-yy(1);
+            if strcmp(listname,'myvort') || strcmp(listname,'myvortn')
+                if flipxy==1
+                    vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                    uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+                else
+                    uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                    vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+                end
+                
+                u_var_out(:,:,1)=uu;
+                u_var_out(:,3:end-2,1) = (vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
+                u_var_out(:,1,1) = (vv(:,2)-vv(:,1))/delx;
+                u_var_out(:,2,1) = (vv(:,3)-vv(:,1))/2/delx;
+                u_var_out(:,end-1,1) = (vv(:,end)-vv(:,end-2))/2/delx;
+                u_var_out(:,end,1) = (vv(:,end)-vv(:,end-1))/delx;
+                
+                u_var_out(:,:,1)=0;
+                u_var_out(3:end-2,:,1) = u_var_out(3:end-2,:,1) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
+                u_var_out(1,:,1) = u_var_out(1,:,1) - (uu(2,:)-uu(1,:))/dely;
+                u_var_out(2,:,1) = u_var_out(2,:,1) - (uu(3,:)-uu(1,:))/2/dely;
+                u_var_out(end-1,:,1) = u_var_out(end-1,:,1) - (uu(end,:)-uu(end-2,:))/2/dely;
+                u_var_out(end,:,1) = u_var_out(end,:,1) - (uu(end,:)-uu(end-1,:))/dely;
+                if strcmp(listname,'myvortn')
+                    u_var_out=-u_var_out;
+                end
+            elseif strcmp(listname,'Ymyvortn') || strcmp(listname,'YVG') || strcmp(listname,'XVG') || strcmp(listname,'rhoXVG')
+                if flipxy==1
+                    vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                    uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+                else
+                    uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                    vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+                end
+                
+                u_var_out(:,:,1)=u_vars_in(:,:,4)./u_vars_in(:,:,1);
+                if strcmp(listname,'XVG') || strcmp(listname,'rhoXVG')
+                    u_var_out(:,:,1) = u_var_out(:,:,1)/(1+At)./(u_var_out(:,:,1)/(1+At)+(1.0-u_var_out(:,:,1))/(1-At));
+                end
+                u_var_out(:,:,2)=uu;
+                u_var_out(:,3:end-2,2) = -(vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
+                u_var_out(:,1,2) = -(vv(:,2)-vv(:,1))/delx;
+                u_var_out(:,2,2) = -(vv(:,3)-vv(:,1))/2/delx;
+                u_var_out(:,end-1,2) = -(vv(:,end)-vv(:,end-2))/2/delx;
+                u_var_out(:,end,2) = -(vv(:,end)-vv(:,end-1))/delx;
+                
+                u_var_out(3:end-2,:,2) = u_var_out(3:end-2,:,2) + (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
+                u_var_out(1,:,2) = u_var_out(1,:,2) + (uu(2,:)-uu(1,:))/dely;
+                u_var_out(2,:,2) = u_var_out(2,:,2) + (uu(3,:)-uu(1,:))/2/dely;
+                u_var_out(end-1,:,2) = u_var_out(end-1,:,2) + (uu(end,:)-uu(end-2,:))/2/dely;
+                u_var_out(end,:,2) = u_var_out(end,:,2) + (uu(end,:)-uu(end-1,:))/dely;
+                if strcmp(listname,'rhoXVG')
+                    u_var_out(:,:,3) = u_var_out(:,:,2);
+                    u_var_out(:,:,2) = u_vars_in(:,:,1);
+                end
+            elseif strcmp(listname,'X')
+                u_var_out(:,:,1) = u_vars_in(:,:,2)/(1+At)./(u_vars_in(:,:,2)/(1+At)+(u_vars_in(:,:,1)-u_vars_in(:,:,2))/(1-At));
+            elseif strcmp(listname,'KE2D')
+                u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2;
+            elseif strcmp(listname,'uv')
+                u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
+                u_var_out(:,:,2) = u_vars_in(:,:,3)./u_vars_in(:,:,1);
+            elseif strcmp(listname,'KE3D')
+                u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
+            elseif strcmp(listname,'allrhovars')
+                u_var_out(:,:,:) = u_vars_in(:,:,:);
+            elseif strcmp(listname,'allvars')
+                u_var_out(:,:,1) = u_vars_in(:,:,1);
+                for iji=2:6
+                    u_var_out(:,:,iji) = u_vars_in(:,:,iji)./u_vars_in(:,:,1);
+                end
             else
-                uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-                vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
+                u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
             end
-            
-            u_var_out(:,:,1)=uu;
-            u_var_out(:,3:end-2,1) = (vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
-            u_var_out(:,1,1) = (vv(:,2)-vv(:,1))/delx;
-            u_var_out(:,2,1) = (vv(:,3)-vv(:,1))/2/delx;
-            u_var_out(:,end-1,1) = (vv(:,end)-vv(:,end-2))/2/delx;
-            u_var_out(:,end,1) = (vv(:,end)-vv(:,end-1))/delx;
-            
-            u_var_out(:,:,1)=0;
-            u_var_out(3:end-2,:,1) = u_var_out(3:end-2,:,1) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
-            u_var_out(1,:,1) = u_var_out(1,:,1) - (uu(2,:)-uu(1,:))/dely;
-            u_var_out(2,:,1) = u_var_out(2,:,1) - (uu(3,:)-uu(1,:))/2/dely;
-            u_var_out(end-1,:,1) = u_var_out(end-1,:,1) - (uu(end,:)-uu(end-2,:))/2/dely;
-            u_var_out(end,:,1) = u_var_out(end,:,1) - (uu(end,:)-uu(end-1,:))/dely;
-            if strcmp(listname,'myvortn')
-                u_var_out=-u_var_out;
-            end
-        elseif strcmp(listname,'Ymyvortn') || strcmp(listname,'YVG') || strcmp(listname,'XVG') || strcmp(listname,'rhoXVG') 
-            if flipxy==1
-                vv=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-                uu=u_vars_in(:,:,3)./u_vars_in(:,:,1);
-            else
-                uu=u_vars_in(:,:,2)./u_vars_in(:,:,1);
-                vv=u_vars_in(:,:,3)./u_vars_in(:,:,1);
-            end
-            
-            u_var_out(:,:,1)=u_vars_in(:,:,4)./u_vars_in(:,:,1);
-            if strcmp(listname,'XVG') || strcmp(listname,'rhoXVG') 
-                u_var_out(:,:,1) = u_var_out(:,:,1)/(1+At)./(u_var_out(:,:,1)/(1+At)+(1.0-u_var_out(:,:,1))/(1-At));            
-            end
-            u_var_out(:,:,2)=uu;
-            u_var_out(:,3:end-2,2) = -(vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
-            u_var_out(:,1,2) = -(vv(:,2)-vv(:,1))/delx;
-            u_var_out(:,2,2) = -(vv(:,3)-vv(:,1))/2/delx;
-            u_var_out(:,end-1,2) = -(vv(:,end)-vv(:,end-2))/2/delx;
-            u_var_out(:,end,2) = -(vv(:,end)-vv(:,end-1))/delx;
-            
-            u_var_out(3:end-2,:,2) = u_var_out(3:end-2,:,2) + (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
-            u_var_out(1,:,2) = u_var_out(1,:,2) + (uu(2,:)-uu(1,:))/dely;
-            u_var_out(2,:,2) = u_var_out(2,:,2) + (uu(3,:)-uu(1,:))/2/dely;
-            u_var_out(end-1,:,2) = u_var_out(end-1,:,2) + (uu(end,:)-uu(end-2,:))/2/dely;
-            u_var_out(end,:,2) = u_var_out(end,:,2) + (uu(end,:)-uu(end-1,:))/dely;
-            if strcmp(listname,'rhoXVG') 
-                u_var_out(:,:,3) = u_var_out(:,:,2);
-                u_var_out(:,:,2) = u_vars_in(:,:,1);
-            end
-        elseif strcmp(listname,'X')
-            u_var_out(:,:,1) = u_vars_in(:,:,2)/(1+At)./(u_vars_in(:,:,2)/(1+At)+(u_vars_in(:,:,1)-u_vars_in(:,:,2))/(1-At));
-        elseif strcmp(listname,'KE2D')
-            u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2;
-        elseif strcmp(listname,'uv')
-            u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
-            u_var_out(:,:,2) = u_vars_in(:,:,3)./u_vars_in(:,:,1);
-        elseif strcmp(listname,'KE3D')
-            u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
-        elseif strcmp(listname,'allrhovars')
-            u_var_out(:,:,:) = u_vars_in(:,:,:);          
-        elseif strcmp(listname,'allvars')
-            u_var_out(:,:,1) = u_vars_in(:,:,1);      
-            for iji=2:6
-                u_var_out(:,:,iji) = u_vars_in(:,:,iji)./u_vars_in(:,:,1);
-            end
+            numplots=length(u_var_out(1,1,:));
         else
-            u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
+            u_var_out(:,:,1) = u_vars_in(:,:,1);
+            numplots=1;
         end
     end
 
@@ -524,11 +525,17 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     end
 
     function [u_var_out] = user_scalarmod3D(u_vars_in, listname)
-        if strcmp(listname,'X')
-            u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)/(1+At)./(u_vars_in(:,:,:,2)/(1+At)+(u_vars_in(:,:,:,1)-u_vars_in(:,:,:,2))/(1-At));
+        if scalarnum==0
+            if strcmp(listname,'X')
+                u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)/(1+At)./(u_vars_in(:,:,:,2)/(1+At)+(u_vars_in(:,:,:,1)-u_vars_in(:,:,:,2))/(1-At));
+            else
+                u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)./u_vars_in(:,:,:,1);
+            end
+            numplots=length(u_var_out(1,1,1,:));
         else
-            u_var_out(:,:,:,1) = u_vars_in(:,:,:,2)./u_vars_in(:,:,:,1);
-        end
+            u_var_out(:,:,:,1) = u_vars_in(:,:,:,1);
+            numplots=1;
+        end   
     end
 
 

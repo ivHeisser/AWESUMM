@@ -1240,7 +1240,6 @@ PROGRAM wavelet_transform
         dt_changed = .FALSE.
         IF( dt < dt_original) dt_changed = .TRUE.
      END IF
-     CALL timer_stop(8)
      
      
      !
@@ -1276,6 +1275,7 @@ PROGRAM wavelet_transform
      !CALL resolved_stats(u, j_mn, 0)
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
+     CALL timer_stop(8)
 
 
      !************ Forward Wavelet Transform ****************

@@ -6,10 +6,10 @@ lis=-is(is<1);
 linestys = 'b';
 begoff=0;
 endoff=0;
-dorestart=2;
+dorestart=1;
 donegcheck=1;
 dovels=1;
-myavgnum=1700;
+myavgnum=100;
 
 logstats = 5+dim+j_mx+12*np;
 
@@ -220,7 +220,7 @@ if not(isempty(sis))
                 varstr=['difflayer at y=',num2str(M.data(1,i)),' and z=', num2str(M.data(1,i+1))];
             end
             if i>21 && i<=73
-                myvar=M.data(iter+begoff:end-endoff,i);
+                myvar=M.data(iter+begoff:end-endoff,i+3);
                 myvar=myvar(mymask);
                 mytime1=mytime(mymask);
                 if donegcheck==1 && i==22
@@ -244,9 +244,8 @@ if not(isempty(sis))
                 breaks = [breaks newind];
                 timeout(curind:newind-1)=mytime1;
                 varsout(curind:newind-1)=myvar;
-                curind=newind;
-                
-                myvar=M.data(iter+begoff:end-endoff,i+1);
+                curind=newind;    
+                myvar=M.data(iter+begoff:end-endoff,i+1+3);
                 myvar=myvar(mymask);
                 mytime1=mytime(mymask);
                 if i==22
@@ -265,8 +264,7 @@ if not(isempty(sis))
                 breaks = [breaks newind];
                 timeout(curind:newind-1)=mytime1;
                 varsout(curind:newind-1)=myvar;
-                curind=newind;
-                
+                curind=newind; 
                 myvar=myvelb(myveltimeb<=maxtime);
                 mytime1=myveltimeb(myveltimeb<=maxtime);
                 newind=curind+length(myvar);
@@ -274,8 +272,7 @@ if not(isempty(sis))
                 timeout(curind:newind-1)=mytime1;
                 varsout(curind:newind-1)=myvar;
                 curind=newind;                
-                
-                myvar=M.data(iter+begoff:end-endoff,i+2);
+                myvar=M.data(iter+begoff:end-endoff,i+2+3);
                 myvar=myvar(mymask);
                 mytime1=mytime(mymask);
                 if donegcheck==1 && i==22
@@ -299,10 +296,9 @@ if not(isempty(sis))
                 breaks = [breaks newind];
                 timeout(curind:newind-1)=mytime1;
                 varsout(curind:newind-1)=myvar;
-                curind=newind;                                
-                
+                curind=newind;                                   
             elseif i>73
-                myvar=M.data(iter+begoff:end-endoff,i+2);
+                myvar=M.data(iter+begoff:end-endoff,i+2+3);
                 mytime1=mytime(mymask);
                 myvar=myvar(mymask);
                 if donegcheck==1
@@ -317,7 +313,7 @@ if not(isempty(sis))
                 varsout(curind:newind-1)=myvar;
                 curind=newind;                
                 
-                myvar=M.data(iter+begoff:end-endoff,i+3);
+                myvar=M.data(iter+begoff:end-endoff,i+3+3);
                 mytime1=mytime(mymask);
                 myvar=-myvar(mymask);
                 if donegcheck==1
@@ -332,7 +328,7 @@ if not(isempty(sis))
                 varsout(curind:newind-1)=myvar;
                 curind=newind;                
                 
-                myvar=M.data(iter+begoff:end-endoff,i+4);
+                myvar=M.data(iter+begoff:end-endoff,i+4+3);
                 mytime1=mytime(mymask);
                 myvar=myvar(mymask);
                 if donegcheck==1
@@ -348,7 +344,7 @@ if not(isempty(sis))
                 curind=newind;                
                 
             else
-                myvar=M.data(iter+begoff:end-endoff,i);
+                myvar=M.data(iter+begoff:end-endoff,i+3);
                 mytime1=mytime(mymask);                
                 myvar=myvar(mytime1<=maxtime);
                 mytime1=mytime1(mytime1<=maxtime);
