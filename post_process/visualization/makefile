@@ -42,7 +42,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		io.cc.o io_3d.o \
-		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
+		code_aux.o code1.o #$(CC_OBJ) db_tree_vars.o
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
