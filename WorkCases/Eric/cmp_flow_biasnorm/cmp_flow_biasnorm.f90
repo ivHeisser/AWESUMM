@@ -293,6 +293,8 @@ MODULE user_case
   REAL (pr) :: eta,eta_conv, porosity
   REAL (pr) :: heatflux, vp_conduct,vp_temp !volume penalization parameters
 
+  REAL (pr) :: buff_thick  !thickness of buffer region
+
   LOGICAL :: bias_diff
   INTEGER :: delta_pts
 CONTAINS
@@ -731,7 +733,7 @@ CONTAINS
      !Set Density
      u(:,nden)              = 1.0_pr
 
-     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-4.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
+     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-1.5_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
      !IF(dim==3 .AND. IC_gauss) u(:,nden) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
      !Set Momentums
      DO i=1,dim
@@ -5700,7 +5702,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
 
     IF(cnvtBC) THEN !add convection to bufferzone
-       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
        DO j = 1,dim
           DO ie=1,myne_loc
@@ -5733,7 +5736,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
 
 
-       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
        DO j = 1,dim
           DO ie=1,myne_loc
              shift = (ie-1)*mynloc   
@@ -5760,7 +5764,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
     CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
 
     DO j = 1,dim
@@ -5775,6 +5780,36 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
     END DO
   END SUBROUTINE user_convectzone_BC_Drhs_diag 
+
+  SUBROUTINE user_bufferfunc_eric (bigU, mynloc, buffd,locpoly)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc
+    REAL (pr), DIMENSION (mynloc,2*dim), INTENT(INOUT) :: bigU
+    REAL (pr), DIMENSION (5), INTENT(IN) :: buffd
+    LOGICAL, INTENT(IN) :: locpoly
+
+    REAL (pr), DIMENSION (mynloc,2*dim) :: bigU2
+    INTEGER :: ie, i, j, shift, stri, stpi
+    REAL (pr) :: slope, offset
+
+    bigU(:,:)=0.0_pr
+    bigU2(:,:)=0.0_pr
+
+!Establish buffer functions for each direction - boundary order for bigU: xmin, xmax, ymin, ymax, zmin, zmax
+
+    !slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(buff_thick) !same algorithm as for volume penalization
+    slope  =  ( ATANH(  (10.0_pr**-3.0_pr - 0.5_pr  )/0.5_pr)- ATANH(0.49_pr/0.5_pr)    ) / -buff_thick
+    offset =  ATANH(0.49_pr/0.5_pr)/slope !offste distance
+
+    DO j = 1,dim
+       bigU(:,2*j-1) = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(1,j) + offset) )) , 0.0_pr )
+       bigU(:,2*j) = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(2,j) - offset) )) , 0.0_pr )
+    END DO
+
+
+  END SUBROUTINE user_bufferfunc_eric 
+
+
 
   SUBROUTINE user_bufferfunc (bigU, mynloc, buffd,locpoly)
     IMPLICIT NONE
@@ -6306,7 +6341,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -6335,7 +6371,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -6361,7 +6398,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -7781,6 +7819,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_real_vector ('buffcvf',buffcvf(1:5),5,'stop', 'buffcvf: convect zone distance fractions')
     call input_real_vector ('buffbfd',buffbfd(1:5),5,'stop', 'buffbfd: buffer zone distances')
     call input_real_vector ('buffbff',buffbff(1:5),5,'stop', 'buffbff: buffer zone distance fractions')
+    call input_real ('buff_thick',buff_thick,'stop',' buff_thick: thickness of freund buffer region')
+
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
