@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, maxsos, mydt_orig
+  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -65,11 +65,11 @@ MODULE user_case
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: doPDF, boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
+  LOGICAL :: docent, boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl, preconorig, temphump
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl, preconorig, temphump, bonusCFL
   INTEGER :: precontype
  
 CONTAINS
@@ -407,13 +407,17 @@ CONTAINS
     INTEGER :: myiter, bigi
     INTEGER :: Nt, tstp, minzloc, j_del
     INTEGER, PARAMETER :: methdiff=1, IDdiff=01, meth=1
-    REAL (pr) :: topbnd, botbnd, buffsize    
+    REAL (pr) :: topbnd, botbnd, buffsize, npert
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
-     fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
-     mynwlt_global=nwlt 
-     CALL parallel_global_sum(INTEGER=mynwlt_global)
+     mynwlt_global = nwlt
+     fullnwlt = PRODUCT(mxyz(1:dim))
+     npert = REAL(mynwlt_global)
+     DO i=1,dim
+        npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr)
+     END DO
+     CALL parallel_global_sum (INTEGER=mynwlt_global)
      avgnwlt = mynwlt_global/par_size 
      maxnwlt = nwlt
      minnwlt = -nwlt
@@ -428,7 +432,7 @@ CONTAINS
         PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
         PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
-        PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+        PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
         PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
         PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
         PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
@@ -1080,9 +1084,6 @@ CONTAINS
        difftop(:) = layertop
        diffbot(:) = layerbot
 
-       mynwlt_global = nlocal
-       CALL parallel_global_sum (INTEGER=mynwlt_global)
-
        maxMa = MAXVAL(SQRT(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)/u(:,nprs)))
        CALL parallel_global_sum(REALMAXVAL=maxMa)
        MAreport = maxMa
@@ -1095,7 +1096,7 @@ CONTAINS
           PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
           PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
           PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
-          PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+          PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
           PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
           PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
           PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
@@ -6567,9 +6568,9 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt,2) :: Xvalstopbot, zdiffs, tbspots, mixspots, diffspots
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(2,nwlt,dim) :: du, d2u    
-    INTEGER :: methc, methf, methb, allnwlt, fullnwlt, diffint, diffintz
+    INTEGER :: methc, methf, methb, diffint, diffintz
     INTEGER, PARAMETER :: meth=1
-    CHARACTER(LEN=8):: numstrng, procnum
+    CHARACTER(LEN=8):: numstrng
     REAL (pr) :: nwltper, nwltcomp, nwltpermx, nwltcompmx
     LOGICAL :: dodiffhere
     REAL (pr), DIMENSION(15) :: minvals, maxvals, avevals
@@ -6644,12 +6645,16 @@ CONTAINS
     END DO
 
     mynwlt_global = nwlt
-    fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1))
-    allnwlt = PRODUCT(mxyz(1:dim)*2**(j_mx-1))
     CALL parallel_global_sum (INTEGER=mynwlt_global)
-    nwltper = REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+    nwltper = REAL(mynwlt_global,pr)
+    DO i = 1,dim
+       nwltper=nwltper/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i))
+    END DO
     nwltcomp = 100.0_pr*(1.0_pr-nwltper)
-    nwltpermx = REAL(mynwlt_global,pr)/REAL(allnwlt,pr)
+    nwltpermx = REAL(mynwlt_global,pr)
+    DO i = 1,dim
+       nwltpermx=nwltpermx/REAL(mxyz(i)*2**(j_mx-1)+1-prd(i))
+    END DO
     nwltcompmx = 100.0_pr*(1.0_pr-nwltpermx)
 
     methc = meth
@@ -6880,7 +6885,7 @@ CONTAINS
     centA(:)=0.0_pr 
     centN(:)=0
     DO i=1,nwlt
-       curxind = NINT( (x(i,1)+xyzlimits(1,1))/cent_dx ) + i
+       curxind = NINT( (x(i,1)-xyzlimits(1,1))/cent_dx ) + 1
        centrho(curxind)  = centrho(curxind)  + u(i,nden)*dA(i) 
        centrhoY(curxind) = centrhoY(curxind) + u(i,nspc(1))*dA(i) 
        centY(curxind)    = centY(curxind)    + u(i,nspc(1))/u(i,nden)*dA(i) 
@@ -6889,96 +6894,106 @@ CONTAINS
        centN(curxind)    = centN(curxind)    + 1
     END DO
     DO i=1,cent_n
+       CALL parallel_global_sum(INTEGER=centN(i))
        IF (centN(i).EQ.0) THEN
           centA(i) = -1.0_pr
           centrho(i) = 1.0_pr
           centrhoY(i) = 1.0_pr
           centY(i) = 1.0_pr
           centX(i) = 1.0_pr
+       ELSE
+          CALL parallel_global_sum(REAL=centA(i))
+          CALL parallel_global_sum(REAL=centrho(i))
+          CALL parallel_global_sum(REAL=centrhoY(i))
+          CALL parallel_global_sum(REAL=centY(i))
+          CALL parallel_global_sum(REAL=centX(i))
        END IF    
     END DO
-    centrho(:)  = centrho(:) /centA(:)
-    centrhoY(:) = centrhoY(:)/centA(:)
-    centY(:)    = centY(:)   /centA(:)
-    centX(:)    = centX(:)   /centA(:)
+    IF (par_rank .EQ. 0) THEN
+       centrho(:)  = centrho(:) /centA(:)
+       centrhoY(:) = centrhoY(:)/centA(:)
+       centY(:)    = centY(:)   /centA(:)
+       centX(:)    = centX(:)   /centA(:)
 
-    curxrho  = xyzlimits(1,1) - 1.0_pr
-    curxrhoY = xyzlimits(1,1) - 1.0_pr
-    curxY    = xyzlimits(1,1) - 1.0_pr
-    curxX    = xyzlimits(1,1) - 1.0_pr
-    curxind = 1
-    DO WHILE (curxind<cent_n)
-      centiter=1
-       DO WHILE (centiter>0)
-          IF (centN(curxind+centiter).EQ.0) THEN
-             centiter = centiter+1
-          ELSE
-             curxcrho=(centrhoval-centrho(curxind))/(centrho(curxind+centiter)-centrho(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
-             curxcrhoY=(centrhoYval-centrhoY(curxind))/(centrhoY(curxind+centiter)-centrhoY(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
-             curxcY=(centYval-centY(curxind))/(centY(curxind+centiter)-centY(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
-             curxcX=(centXval-centX(curxind))/(centX(curxind+centiter)-centX(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
-          END IF    
+       curxrho  = xyzlimits(1,1) - 1.0_pr
+       curxrhoY = xyzlimits(1,1) - 1.0_pr
+       curxY    = xyzlimits(1,1) - 1.0_pr
+       curxX    = xyzlimits(1,1) - 1.0_pr
+       curxind = 1
+       DO WHILE (curxind<cent_n)
+          centiter=1
+          DO WHILE (centiter>0)
+             IF (centN(curxind+centiter).EQ.0) THEN
+                centiter = centiter+1
+                IF (curxind+centiter>cent_n) THEN
+                   centiter=0
+                   curxind=cent_n
+                END IF
+             ELSE
+                IF ((centrhoval - centrho(curxind))*(centrhoval - centrho(curxind+centiter)).LE.0.0_pr) THEN
+                   curxcrho=(centrhoval-centrho(curxind))/(centrho(curxind+centiter)-centrho(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
+                   IF (ABS(curxcrho - centxrhoval)<ABS(curxrho - centxrhoval)) curxrho=curxcrho
+                END IF
+                IF ((centrhoYval - centrhoY(curxind))*(centrhoYval - centrhoY(curxind+centiter)).LE.0.0_pr) THEN
+                   curxcrhoY=(centrhoYval-centrhoY(curxind))/(centrhoY(curxind+centiter)-centrhoY(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
+                   IF (ABS(curxcrhoY - centxrhoYval)<ABS(curxrhoY - centxrhoYval)) curxrhoY=curxcrhoY
+                END IF
+                IF ((centYval - centY(curxind))*(centYval - centY(curxind+centiter)).LE.0.0_pr) THEN
+                   curxcY=(centYval-centY(curxind))/(centY(curxind+centiter)-centY(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
+                   IF (ABS(curxcY - centxYval)<ABS(curxY - centxYval)) curxY=curxcY
+                END IF
+                IF ((centXval - centX(curxind))*(centXval - centX(curxind+centiter)).LE.0.0_pr) THEN
+                   curxcX=(centXval-centX(curxind))/(centX(curxind+centiter)-centX(curxind))*(centxs(curxind+centiter)-centxs(curxind))+centxs(curxind)
+                   IF (ABS(curxcX - centxXval)<ABS(curxX - centxXval)) curxX=curxcX
+                END IF
+                curxind = curxind+centiter
+                centiter = 0
+             END IF    
+          END DO
        END DO
-    END DO
-     
-
-
-
+       IF (curxrho.GE.xyzlimits(1,1)) centxrhoval = curxrho
+       IF (curxrhoY.GE.xyzlimits(1,1)) centxrhoYval = curxrhoY
+       IF (curxY.GE.xyzlimits(1,1)) centxYval = curxY
+       IF (curxX.GE.xyzlimits(1,1)) centxXval = curxX
+    END IF
 
     !ORDER OF STATS WRITE TO FILE
     ! time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl CFL CFLconv CFLacou Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix'
     IF (par_rank==0) THEN
        WRITE(*,'(" ")')
        WRITE(*,'("************************ RayTayInst Statistics on the Fly **************************")')
-       WRITE(*,'("*       time=",E12.5,"             eps=",E12.5,"      nwlt=",I12  ,5x," *")') &
-                     t,eps,mynwlt_global
-       WRITE(*,'("*  n_percent=",E12.5,"     compression=",E12.5," n_per_all=",E12.5,5x," *")') &
-                     nwltper,nwltcomp,nwltpermx
-       WRITE(*,'("*   comp_all=",E12.5,"             cpu=",E12.5,"    denscl=",E12.5,5x," *")') &
-                     nwltcompmx,timer_val(2),scl_global(nden)
+       WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"     denscl=",E12.5,5x," *")') &
+                     MAreport,maxsos,scl_global(nden)
        WRITE(*,'("*     velscl=",E12.5,"          prsscl=",E12.5,"    spcscl=",E12.5,5x," *")') &
                      scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1))
        WRITE(*,'("*     vonscl=",E12.5,"          tmpscl=",E12.5,"    sonscl=",E12.5,5x," *")') &
                      scl_global(nvon(1)),scl_global(nton),scl_global(nson(1))
-       WRITE(*,'("*    CFLnonl=",E12.5,"         CFLconv=",E12.5,"   CFLacou=",E12.5,5x," *")') &
-                     CFLnonl,CFLconv,CFLacou
-       WRITE(*,'("*    CFLvisc=",E12.5,"         CFLthrm=",E12.5,"   CFLspec=",E12.5,5x," *")') &
-                     CFLvisc,CFLthrm,CFLspec
-       WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"        dt=",E12.5,5x," *")') &
-                     MAreport,maxsos,dt
+       WRITE(*,'("*  CFLreport=",E12.5,"         CFLnonl=",E12.5,"   CFLvisc=",E12.5,5x," *")') &
+                     CFLreport,CFLnonl,CFLvisc
+       WRITE(*,'("*    CFLacou=",E12.5,"         CFLvort=",E12.5,"   CFLmods=",E12.5,5x," *")') &
+                     CFLacou,CFLvort,CFLmods
        WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
                      layertop, layerbot, layerwidth
+       WRITE(*,'("*centlinerho=",E12.5,"       centlineY=",E12.5," centlineX=",E12.5,5x," *")') &
+                    centxrhoval,centxYval,centxXval
        WRITE(*,'("*    VolXtop=",E12.5,"         VolXbot=",E12.5,"   VolXmix=",E12.5,5x," *")') &
                      VolXtop,VolXbot,VolXmix
-       WRITE(*,'("*    Re_b_mu=",E12.5,"           Re_b_D=",E12.5,"   Re_b_k=",E12.5,5x," *")') &
-                     Rebm,Rebd,Rebk
-       WRITE(*,'("*    Re_s_mu=",E12.5,"           Re_s_D=",E12.5,"   Re_s_k=",E12.5,5x," *")') &
-                     Resm,Resd,Resk
-       WRITE(*,'("*    Re_c_mu=",E12.5,"           Re_c_D=",E12.5,"   Re_c_k=",E12.5,5x," *")') &
+       WRITE(*,'("*    Re_c_mu=",E12.5,"          Re_c_D=",E12.5,"    Re_c_k=",E12.5,5x," *")') &
                      Recm,Recd,Reck
-       WRITE(*,'("*    Re_v_mu=",E12.5,"           Re_v_D=",E12.5,"   Re_v_k=",E12.5,5x," *")') &
-                     Revm,Revd,Revk
-       WRITE(*,'("*    Re_r_mu=",E12.5,"           Re_r_D=",E12.5,"   Re_r_k=",E12.5,5x," *")') &
-                     Rerm,Rerd,Rerk
-       DO i=1,15
-          WRITE(*,'("*     varmax=",E12.5,"          varmin=",E12.5,"    varave=",E12.5,5x," *")') &
-                        maxvals(i),minvals(i),avevals(i)
-       END DO
-       DO i=1,ptsdifftot
-          WRITE(*,'("*      diffy=",E12.5,"           diffz=",E12.5," difflayer=",E12.5,5x," *")') &
-                        ydifflay(i),zdifflay(i), difflay(i)
-       END DO
+       WRITE(*,'("*      diffy=",E12.5,"           diffz=",E12.5," difflayer=",E12.5,5x," *")') &
+                     ydifflay(1),zdifflay(1), difflay(1)
        WRITE(*,'("************************************************************************************")')
        WRITE(*,'(" ")')
     END IF
 
     IF (par_rank==0) THEN
-       WRITE (procnum,'(I8)') par_rank          
-       OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
-       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 42(e16.8 , '' ''),i12, '' ''  )' )  &
+       OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt",position="append")
+       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 58(e16.8 , '' ''),i12, '' ''  )' )  &
                      t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                      scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
-                     CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,MAreport,maxsos,dt,layertop, layerbot, layerwidth,VolXtop,VolXbot,VolXmix, &
+                     CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,MAreport,maxsos,dt, &
+                     layertop,layerbot,layerwidth,centxrhoval,centxrhoYval,centxYval,centxXval, &
+                     VolXtop,VolXbot,VolXmix,VolYtop,VolYbot,VolYmix,VolDtop,VolDbot,VolDmix,VolVtop,VolVbot,VolVmix, &
                      Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk,ptsdifftot
        DO i=1,15
           WRITE(UNIT=55,ADVANCE='NO', FMT='( 3(e16.8 , '' '') )' )  maxvals(i),minvals(i),avevals(i)
@@ -6990,262 +7005,26 @@ CONTAINS
        CLOSE(UNIT=55)
     END IF
 
-  
-
-
-
-
-
-
-
-   IF (doPDF) THEN
-      IF (ABS(t-t_startup)<1.0e-12_pr) THEN
-         t_PDF = t
-         itPDF = itPDF - 1
-      END IF
-      IF (t.GE.t_PDF) THEN
-         IF (PDFinitit==-10) THEN
-            IF (dt_PDF>0) THEN
-               itPDF = INT(t/dt_PDF) 
-            ELSE
-               itPDF = it    
-            END IF
-         END IF   
-         IF (par_rank==0) THEN
-            WRITE (procnum,'(I8)') par_rank          
-            WRITE (numstrng,'(I8)') itPDF
-         END IF
-         S_ij(:,1) = u(:,nden) !rho
-         S_ij(:,2) = u(:,nspc(1)) !rhoY
-         S_ij(:,3) = u(:,nspc(1))/u(:,nden) !Y
-         DO i=1,nwlt
-            S_ij(i,4) = SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1)) + (u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec)
-         END DO
-         S_ij(:,4) = u(:,nspc(1))/MW_in(1)/S_ij(:,4) !X
-         CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1, 4) 
-         DO i=1,4  !rho, rhoY, Y, X
-            bins(:,:) = 0.0_pr
-            DO k=1,4  !var, d/dx, d/dy. d/dz
-               IF (k==1) THEN
-                  avespot = SUM(dA(:)*S_ij(:,i))   
-                  maxspot=MAXVAL(S_ij(:,i))
-                  minspot=MINVAL(S_ij(:,i))
-               ELSE
-                  avespot = SUM(dA(:)*du(i,:,k-1))   
-                  maxspot=MAXVAL(du(i,:,k-1))
-                  minspot=MINVAL(du(i,:,k-1))
-               END IF
-               CALL parallel_global_sum(REAL=avespot)
-               CALL parallel_global_sum(REALMAXVAL=maxspot)
-               CALL parallel_global_sum(REALMINVAL=minspot)
-               avespot = avespot/sumdA_global !average 
-               delspot = (maxspot-minspot)/REAL(Nbins,pr)
-               DO j=1,Nbins
-                  binvals(j,k) = minspot + delspot*(REAL(j,pr)-0.5_pr)
-               END DO
-               DO j=1,nwlt
-                  IF (k==1) THEN
-                     indx = MIN(Nbins,MAX(0,CEILING((S_ij(j,i)-minspot)/delspot)))
-                  ELSE
-                     indx = MIN(Nbins,MAX(0,CEILING((du(i,j,k-1)-minspot)/delspot)))
-                  END IF
-                  bins(indx,k) = bins(indx,k) + dA(j)
-               END DO
-               DO j=1,Nbins
-                  CALL parallel_global_sum(REAL=bins(j,k))
-               END DO
-               bins(:,k) = bins(:,k)/delspot/sumdA_global
-               IF (myverblev>0 .AND. par_rank==0) THEN
-                  PRINT *, par_rank, 'PDFave', i, k, avespot
-                  PRINT *, par_rank, 'PDFmax', i, k, maxspot
-                  PRINT *, par_rank, 'PDFmin', i, k, minspot
-               END IF
-            END DO
-            IF (par_rank==0) THEN
-               stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
-               IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-               IF (i==1) THEN
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp))
-               ELSE
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
-               END IF
-               WRITE(85,*) binvals
-               WRITE(85,*) bins
-               CLOSE(85)
-            END IF
-         END DO
-         IF (doallPDF) THEN
-            DO i=1,3
-               S_ij(:,i) = u(:,nvel(i))/u(:,nden) !u,v,w
-            END DO
-            S_ij(:,4) = SUM(S_ij(:,1:3)**2,DIM=2)/2.0_pr !KE
-            CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1, 4) 
-            DO i=1,4  !u,v,w,KE
-               bins(:,:) = 0.0_pr
-               DO k=1,4  !var, d/dx, d/dy. d/dz
-                  IF (k==1) THEN
-                     avespot = SUM(dA(:)*S_ij(:,i))   
-                     maxspot=MAXVAL(S_ij(:,i))
-                     minspot=MINVAL(S_ij(:,i))
-                  ELSE
-                     avespot = SUM(dA(:)*du(i,:,k-1))   
-                     maxspot=MAXVAL(du(i,:,k-1))
-                     minspot=MINVAL(du(i,:,k-1))
-                  END IF
-                  CALL parallel_global_sum(REAL=avespot)
-                  CALL parallel_global_sum(REALMAXVAL=maxspot)
-                  CALL parallel_global_sum(REALMINVAL=minspot)
-                  avespot = avespot/sumdA_global !average 
-                  delspot = (maxspot-minspot)/REAL(Nbins,pr)
-                  DO j=1,Nbins
-                     binvals(j,k) = minspot + delspot*(REAL(j,pr)-0.5_pr)
-                  END DO
-                  DO j=1,nwlt
-                     IF (k==1) THEN
-                        indx = MIN(Nbins,MAX(0,CEILING((S_ij(j,i)-minspot)/delspot)))
-                     ELSE
-                        indx = MIN(Nbins,MAX(0,CEILING((du(i,j,k-1)-minspot)/delspot)))
-                     END IF
-                     bins(indx,k) = bins(indx,k) + dA(j)
-                  END DO
-                  DO j=1,Nbins
-                     CALL parallel_global_sum(REAL=bins(j,k))
-                  END DO
-                  bins(:,k) = bins(:,k)/delspot/sumdA_global
-                  IF (myverblev>0 .AND. par_rank==0) THEN
-                     PRINT *, par_rank, 'PDFave', i, k, avespot
-                     PRINT *, par_rank, 'PDFmax', i, k, maxspot
-                     PRINT *, par_rank, 'PDFmin', i, k, minspot
-                  END IF
-               END DO
-               IF (par_rank==0) THEN
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
-                  IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
-                  WRITE(85,*) binvals
-                  WRITE(85,*) bins
-                  CLOSE(85)
-               END IF
-            END DO
-
-            DO i=1,3
-               S_ij(:,i) = u(:,nvel(i)) !rhou,rhov,rhow
-            END DO
-            S_ij(:,4) = SUM(S_ij(:,1:3)**2,DIM=2)/u(:,nden)/2.0_pr !rhoKE
-            CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1, 4) 
-            DO i=1,4  !rhou,rhov,rhow,rhoKE
-               bins(:,:) = 0.0_pr
-               DO k=1,4  !var, d/dx, d/dy. d/dz
-                  IF (k==1) THEN
-                     avespot = SUM(dA(:)*S_ij(:,i))   
-                     maxspot=MAXVAL(S_ij(:,i))
-                     minspot=MINVAL(S_ij(:,i))
-                  ELSE
-                     avespot = SUM(dA(:)*du(i,:,k-1))   
-                     maxspot=MAXVAL(du(i,:,k-1))
-                     minspot=MINVAL(du(i,:,k-1))
-                  END IF
-                  CALL parallel_global_sum(REAL=avespot)
-                  CALL parallel_global_sum(REALMAXVAL=maxspot)
-                  CALL parallel_global_sum(REALMINVAL=minspot)
-                  avespot = avespot/sumdA_global !average 
-                  delspot = (maxspot-minspot)/REAL(Nbins,pr)
-                  DO j=1,Nbins
-                     binvals(j,k) = minspot + delspot*(REAL(j,pr)-0.5_pr)
-                  END DO
-                  DO j=1,nwlt
-                     IF (k==1) THEN
-                        indx = MIN(Nbins,MAX(0,CEILING((S_ij(j,i)-minspot)/delspot)))
-                     ELSE
-                        indx = MIN(Nbins,MAX(0,CEILING((du(i,j,k-1)-minspot)/delspot)))
-                     END IF
-                     bins(indx,k) = bins(indx,k) + dA(j)
-                  END DO
-                  DO j=1,Nbins
-                     CALL parallel_global_sum(REAL=bins(j,k))
-                  END DO
-                  bins(:,k) = bins(:,k)/delspot/sumdA_global
-                  IF (myverblev>0 .AND. par_rank==0) THEN
-                     PRINT *, par_rank, 'PDFave', i, k, avespot
-                     PRINT *, par_rank, 'PDFmax', i, k, maxspot
-                     PRINT *, par_rank, 'PDFmin', i, k, minspot
-                  END IF
-               END DO
-               IF (par_rank==0) THEN
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
-                  IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
-                  WRITE(85,*) binvals
-                  WRITE(85,*) bins
-                  CLOSE(85)
-               END IF
-            END DO
-
-            S_ij(:,1) = u(:,neng)/u(:,nden) !e
-            S_ij(:,2) = u(:,neng) !rhoe
-            S_ij(:,3) = u(:,nprs) !P
-            DO i=1,nwlt
-               S_ij(i,4) = SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1)) + (u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec) !rho*R
-            END DO
-            S_ij(:,4) = u(:,nprs)/S_ij(:,4) !T=P/(rho*R)
-            CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1, 4) 
-            DO i=1,4  !e,rhoe,P,T
-               bins(:,:) = 0.0_pr
-               DO k=1,4  !var, d/dx, d/dy. d/dz
-                  IF (k==1) THEN
-                     avespot = SUM(dA(:)*S_ij(:,i))   
-                     maxspot=MAXVAL(S_ij(:,i))
-                     minspot=MINVAL(S_ij(:,i))
-                  ELSE
-                     avespot = SUM(dA(:)*du(i,:,k-1))   
-                     maxspot=MAXVAL(du(i,:,k-1))
-                     minspot=MINVAL(du(i,:,k-1))
-                  END IF
-                  CALL parallel_global_sum(REAL=avespot)
-                  CALL parallel_global_sum(REALMAXVAL=maxspot)
-                  CALL parallel_global_sum(REALMINVAL=minspot)
-                  avespot = avespot/sumdA_global !average 
-                  delspot = (maxspot-minspot)/REAL(Nbins,pr)
-                  DO j=1,Nbins
-                     binvals(j,k) = minspot + delspot*(REAL(j,pr)-0.5_pr)
-                  END DO
-                  DO j=1,nwlt
-                     IF (k==1) THEN
-                        indx = MIN(Nbins,MAX(0,CEILING((S_ij(j,i)-minspot)/delspot)))
-                     ELSE
-                        indx = MIN(Nbins,MAX(0,CEILING((du(i,j,k-1)-minspot)/delspot)))
-                     END IF
-                     bins(indx,k) = bins(indx,k) + dA(j)
-                  END DO
-                  DO j=1,Nbins
-                     CALL parallel_global_sum(REAL=bins(j,k))
-                  END DO
-                  bins(:,k) = bins(:,k)/delspot/sumdA_global
-                  IF (myverblev>0 .AND. par_rank==0) THEN
-                     PRINT *, par_rank, 'PDFave', i, k, avespot
-                     PRINT *, par_rank, 'PDFmax', i, k, maxspot
-                     PRINT *, par_rank, 'PDFmin', i, k, minspot
-                  END IF
-               END DO
-               IF (par_rank==0) THEN
-                  stat_filebase_temp=TRIM(stat_filebasePDF)//"."//TRIM(ADJUSTL(numstrng))//".PDF.p"//TRIM(ADJUSTL(procnum))//".txt"
-                  IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
-                  OPEN(unit=85,file=TRIM(stat_filebase_temp),position='APPEND')
-                  WRITE(85,*) binvals
-                  WRITE(85,*) bins
-                  CLOSE(85)
-               END IF
-            END DO
-         END IF
-         t_PDF = t_PDF + dt_PDF
-         itPDF = itPDF + 1
-      END IF
-   END IF
-
-    IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
-       OPEN  (UNIT=44, FILE = TRIM(file_gen)//'mysequentialrun.log', FORM='formatted', STATUS='replace')
-       WRITE (UNIT=44, FMT='(A, E14.7,A)')  'eps_init = /eps_init  = ', eps, ' #'
-       CLOSE (UNIT=44)
+    IF (docent) THEN
+       IF (t.GE.twrite) THEN
+          IF (par_rank==0) THEN
+             WRITE (numstrng,'(I8)') iwrite
+          END IF
+          IF (par_rank==0) THEN
+             OPEN(unit=85,file=TRIM(stat_filebase)//"."//TRIM(ADJUSTL(numstrng))//".centspots.txt")
+             WRITE(85,*) '#Horz aves; nx,dx,xmin,xmax,N(nx),A(nx),rho(nx),rhoY(nx),Y(nx),X(nx)#'
+             WRITE(85,*) cent_n
+             WRITE(85,*) cent_dx
+             WRITE(85,*) xyzlimits(:,1)
+             WRITE(85,*) centN
+             WRITE(85,*) centA
+             WRITE(85,*) centrho
+             WRITE(85,*) centrhoY
+             WRITE(85,*) centY
+             WRITE(85,*) centX
+             CLOSE(85)
+          END IF
+       END IF
     END IF
   END SUBROUTINE user_stats
 
@@ -7275,7 +7054,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=64)::stat_filebase_temp
-    CHARACTER(LEN=8):: numstrng, procnum
+    CHARACTER(LEN=8):: numstrng
     INTEGER :: myiter
     LOGICAL :: checkit 
     REAL (pr) :: halfdomsize
@@ -7311,7 +7090,7 @@ CONTAINS
     call input_integer ('pert_j',pert_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('smTP_j',smTP_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('precontype',precontype,'stop', 'precontype: 1=rho, 2=P, 3=P/P0, 4=exp(-xg/RT0)')
-    call input_integer ('cent_j',pert_j,'stop', 'j: level for centerline resolution, <=0 to set equal to  j_mx-cent_j')
+    call input_integer ('cent_j',cent_j,'stop', 'j: level for centerline resolution, <=0 to set equal to  j_mx-cent_j')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
     ALLOCATE(bD_in(1:Nspec))
@@ -7433,7 +7212,8 @@ CONTAINS
     call input_logical ('preconorig',preconorig,'stop', 'preconorig: T=use 0th functions, F=use nth functions')
     call input_logical ('temphump',temphump,'stop', 'temphump: T to add temperature hump')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
-    CALL input_logical ('doPDF',doPDF,'stop', 'doPDF: T to save PDFs')
+    call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
+    CALL input_logical ('docent',docent,'stop', 'docent: T to save cents')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -7449,7 +7229,8 @@ CONTAINS
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
  
-    IF (do_Sequential_run) erase_old = .TRUE.
+    IF (bonusCFL) saveMagVort = .TRUE.
+    IF (bonusCFL) saveNormS   = .TRUE.
 
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
@@ -7562,26 +7343,16 @@ CONTAINS
 
     IF (IC_restart_mode==1) erase_old=.TRUE.
     IF (same_filename) stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
-    WRITE (procnum,'(I8)') par_rank          
     myiter=0
     stat_filebase_temp=stat_filebase
     IF (erase_old) THEN
        IF (par_rank==0) THEN
-          INQUIRE(FILE=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          INQUIRE(FILE=TRIM(stat_filebase)//".stats.txt",EXIST=checkit)
           IF (checkit) THEN
              IF (IC_restart_mode.NE.1) THEN
                 PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
-                OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
-                WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
-                WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou CFLvisc CFLthrm CFLspec Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix '')')
-                WRITE(55,ADVANCE='NO', FMT='( '' Rebm Rebd Rebk Resm Resd Resk Recm Recd Reck Revm Revd Revk Rerm Rerd Rerk diffpts'')')
-                DO i=1,15
-                   WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
-                END DO
-                DO i=1,ptsdifftot-1
-                   WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
-                END DO
-                WRITE(55,ADVANCE='YES', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+                OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt")
+                WRITE(55,ADVANCE='YES',  FMT='( '' % check for order of stats in rt.f90 '')')
                 CLOSE(55)
              END IF
           END IF
@@ -7590,27 +7361,18 @@ CONTAINS
        IF (par_rank==0) THEN
           checkit=.TRUE.
           DO WHILE (checkit)
-             INQUIRE(FILE=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+             INQUIRE(FILE=TRIM(stat_filebase)//".stats.txt",EXIST=checkit)
              IF (checkit) THEN
                 myiter=myiter+1
-                PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt" 
+                PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//".stats.txt" 
                 WRITE (numstrng,'(I8)') myiter
                 stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
-                PRINT *, 'USING:  ',TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt"
+                PRINT *, 'USING:  ',TRIM(stat_filebase)//".stats.txt"
              END IF
           END DO
           PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
-          OPEN(unit=55,file=TRIM(stat_filebase)//".stats.p"//TRIM(ADJUSTL(procnum))//".txt")
-          WRITE(55,ADVANCE='NO',  FMT='( '' % time eps nwlt nper comp npermax compmax cpu denscl velscl prsscl spcscl vonscl tmpscl sonscl '')')
-          WRITE(55,ADVANCE='NO', FMT='( '' CFL CFLconv CFLacou CFLvisc CFLthrm CFLspec Ma maxsos dt layertop layerbot layerwid VolXtop VolXbot VolXmix '')')
-          WRITE(55,ADVANCE='NO', FMT='( '' Rebm Rebd Rebk Resm Resd Resk Recm Recd Reck Revm Revd Revk Rerm Rerd Rerk diffpts'')')
-          DO i=1,15
-             WRITE(55,ADVANCE='NO', FMT='( '' maxval minval aveval '')')
-          END DO
-          DO i=1,ptsdifftot-1
-             WRITE(55,ADVANCE='NO', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
-          END DO
-          WRITE(55,ADVANCE='YES', FMT='( '' ydiff zdiff difftop diffbot difflayer '')')
+          OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt")
+          WRITE(55,ADVANCE='YES',  FMT='( '' % check for order of stats in rt.f90 '')')
           CLOSE(55)
        END IF
        CALL parallel_global_sum(INTEGERMAXVAL=myiter)
@@ -7735,6 +7497,8 @@ CONTAINS
     centxrhoYval = 0.0_pr 
     centxYval    = 0.0_pr 
     centxXval    = 0.0_pr
+
+    IF (IC_restart_mode .EQ. 1) eps_init=eps_run
   END SUBROUTINE user_read_input
 
   SUBROUTINE ptsdelta(localj,delta,isiterf,pts,curx)
@@ -7854,8 +7618,8 @@ CONTAINS
     REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
-    CHARACTER(LEN=8):: numstrng, procnum
-
+    CHARACTER(LEN=8):: numstrng
+    
     IF (adaptbuffRe) THEN
        IF (dobuffRe) THEN
           u(:,nmsk) = user_chi (nwlt, t_local) 
@@ -7911,6 +7675,24 @@ CONTAINS
           du(1,:,i) = u(:,nspc(i))/u(:,nden)
        END DO
        CALL bonusvars_spc(du(1,:,1:Nspecm))  !4extra - call it
+    END IF
+    IF (bonusCFL) THEN   !--Updating cfl
+       CFLvort = MAXVAL(u(:,nmvt))*dt
+       CFLmods = MAXVAL(u(:,nnms))*dt
+       CALL parallel_global_sum(REALMAXVAL=CFLvort)
+       CALL parallel_global_sum(REALMAXVAL=CFLmods)
+       cfl = MAX(cfl,CFLvort,CFLmods)
+       IF (cfl>cflmax) THEN !--Limit time step
+          IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+          dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+          cfl = cflmax
+          dt_changed = .TRUE.
+       ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+          dt = MIN(dt, dt_original, dt * cflmax/cfl)
+          !IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
+          IF (it>0) dt_changed = .FALSE.
+          IF( dt < dt_original) dt_changed = .TRUE.
+       END IF
     END IF
 
        IF (modczn) THEN
@@ -8093,7 +7875,7 @@ CONTAINS
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
-    REAL (pr)                  :: flor
+    REAL (pr)                  :: flor, npert
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -8146,7 +7928,11 @@ CONTAINS
         time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec)
 
     mynwlt_global = nwlt
-    fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
+    fullnwlt = PRODUCT(mxyz(1:dim))
+    npert = REAL(mynwlt_global)
+    DO i=1,dim
+       npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr)
+    END DO
     CALL parallel_global_sum (INTEGER=mynwlt_global)
     avgnwlt = mynwlt_global/par_size 
     maxnwlt = nwlt
@@ -8170,7 +7956,7 @@ CONTAINS
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
-       PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+       PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
