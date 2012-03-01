@@ -73,8 +73,6 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
   REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
-  REAL (pr) ::  area, eps_init, eps_run
-  INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
   INTEGER, DIMENSION(3) :: nxyz_a
@@ -90,8 +88,7 @@ PROGRAM wavelet_transform
 
 
   !--Time integration variables
-  REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.TRUE.
+  REAL (pr) :: dl,dl1, ddt, dtwrite
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info

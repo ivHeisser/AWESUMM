@@ -60,8 +60,13 @@ MODULE wlt_vars
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
   REAL (pr)  :: eps      ! threshold epsilon   
   REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
+  REAL (pr) ::  eps_init
+  REAL (pr) ::  eps_run
+  INTEGER   :: eps_adapt_steps 
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
+  REAL (pr) :: cfl, cflmax, cflmin
+  LOGICAL   :: dt_changed=.TRUE.
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)

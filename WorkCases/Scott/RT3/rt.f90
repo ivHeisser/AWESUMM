@@ -413,11 +413,11 @@ CONTAINS
 
      mynwlt_global = nwlt
      fullnwlt = PRODUCT(mxyz(1:dim))
+     CALL parallel_global_sum (INTEGER=mynwlt_global)
      npert = REAL(mynwlt_global)
      DO i=1,dim
         npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr)
      END DO
-     CALL parallel_global_sum (INTEGER=mynwlt_global)
      avgnwlt = mynwlt_global/par_size 
      maxnwlt = nwlt
      minnwlt = -nwlt
@@ -7018,9 +7018,13 @@ CONTAINS
              WRITE(85,*) xyzlimits(:,1)
              WRITE(85,*) centN
              WRITE(85,*) centA
+             WRITE(85,*) centrhoval
              WRITE(85,*) centrho
+             WRITE(85,*) centrhoYval
              WRITE(85,*) centrhoY
+             WRITE(85,*) centYval
              WRITE(85,*) centY
+             WRITE(85,*) centXval
              WRITE(85,*) centX
              CLOSE(85)
           END IF
@@ -7702,6 +7706,93 @@ CONTAINS
              xyzzone(2,1) = czn_max            
             IF (par_rank.EQ.0 .AND. verb_level>0) THEN
              PRINT *, '*****************************************************'
+             PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+          END IF
+       ELSE  
+          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
+             itczn=t_end*10.0_pr
+             czn_min = xyzzone(1,1)
+             czn_max = xyzzone(2,1)
+             xyzzone(1,1) = -Lczn
+             xyzzone(2,1) =  Lczn
+             cczn = MINVAL(SQRT(gamm/MW_in*Tconst))
+             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+             PRINT *, '*****************************************************'
+             PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
+             PRINT *, 'MINIMUM WAVE SPEED: ', cczn
+             PRINT *, 'MAXIMUM DISTANCE: ', MAXVAL(ABS(xyzlimits(:,1)))
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
+             PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+             IF (t<tczn) THEN
+                modczn = .TRUE.
+             ELSE
+                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
+             END IF
+          END IF  
+       END IF
+
+       IF (buffRe .AND. buffRewait) THEN
+          IF ( (t>xyzlimits(1,1)/c0(2)*(1.0_pr+waitrat)) .AND. (t>xyzlimits(2,1)/c0(1)*(1.0_pr+waitrat)) ) dobuffRe = .TRUE.
+       END IF
+
+       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
+  END SUBROUTINE user_additional_vars
+
+  SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
+    REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
+    INTEGER :: i
+
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+       tmp = 0.0_pr
+       ! Calculate the magnitude vorticity
+       IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
+          CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
+          IF ( adaptMagVort .OR. saveMagVort )  u(:,nmvt) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          IF ( adaptComVort .OR. saveComVort )  THEN
+             DO i=1,3
+                u(:,ncvt(4-i)) = tmp(:,4-i)
+             END DO
+          END IF
+       END IF
+       ! Calculate the magnitude of Sij (sqrt(SijSij) )
+       ! s(:,1) = s_11
+       ! s(:,2) = s_22
+       ! s(:,3) = s_33
+       ! s(:,4) = s_12
+       ! s(:,5) = s_13
+       ! s(:,6) = s_23
+       tmp = 0.0_pr
+       IF( adaptNormS .OR. saveNormS) THEN
+          CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,nnms), .TRUE. )
+       END IF
+       ! Calculate the magnitude of velocity
+       IF( adaptMagVel .OR. saveMagVel) THEN
+          u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
+       END IF
+    END IF
+  END SUBROUTINE bonusvars_vel
+
+  SUBROUTINE bonusvars_spc(spcvec)   !4extra - this whole subroutine
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: spcvec(nwlt,Nspecm) !species
+    REAL (pr), DIMENSION(Nspecm,nwlt,dim) :: du, d2u    
+    INTEGER :: i
+    INTEGER, PARAMETER :: meth=1
+
+    IF( adaptGradY .OR. saveGradY) THEN
        CALL c_diff_fast(spcvec(:,1:Nspecm), du(1:Nspecm,:,:), d2u(1:Nspecm,:,:), j_lev, nwlt,meth, 10, Nspecm, 1, Nspecm)  !dY/dx
        DO i=1,Nspecm
           u(:,ngdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|

@@ -143,7 +143,7 @@ CONTAINS
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
-    REAL (pr), DIMENSION (dim) :: cfl
+    REAL (pr), DIMENSION (dim) :: cfl_all
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
 
@@ -156,8 +156,8 @@ CONTAINS
        CALL get_all_local_h (h_arr)
 
        DO i = 1, nwlt
-          cfl(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-          cfl_out = MAX (cfl_out, MAXVAL(cfl))
+          cfl_all(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+          cfl_out = MAX (cfl_out, MAXVAL(cfl_all))
        END DO
     END IF ! IF( use_default )
 
