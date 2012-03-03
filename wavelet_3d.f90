@@ -154,7 +154,7 @@ CONTAINS
   !-------------------------------------------------------------------------------------------
   SUBROUTINE get_xx_index( x, output_index )
     ! for a given points set correspondent ixyz index of the lower box corner,
-    ! i.e. find index in xx(1:nxyz()) array for a given real x value
+    ! i.e. find index in xx(0:nxyz()) array for a given real x value
     USE wlt_vars  ! xyzlimts, dim
     REAL(pr), INTENT (IN) :: x(1:dim)
     INTEGER, INTENT (OUT) :: output_index(1:dim)

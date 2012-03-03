@@ -676,6 +676,22 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
 
 %==========================================================================================================
+\end{description}\subsection{Parallel interpolation parameters:}\begin{description}
+%==========================================================================================================
+\item[interpolation\_adj]	INTEGER; DEFAULT=$0$;
+				Required for parallel interpolation into an arbitrary point to work correctly.
+				Controls the interpolation zone setup at $J\_MN$ in adjacent\_wlt\_DB
+				called from adapt\_grid for a parallel run.
+				0  - adjacent points at $J\_MN$ are only added to the processor itself and not to the boundary zone;
+				1  - additional adjacent points at $J\_MN$ are added at upper-rightmost side of every adjacent point
+					at $J_MN$ belonging to the current processor;
+				2  - at all sides (+1 and -1) from point belonging to the current processor
+				3  - (+2 +1, -1)
+				4  - (+2, +1, -1, -2), etc.
+				-1  - all the points are added at $J\_MN$ level as adjacent.
+
+
+%==========================================================================================================
 \end{description}\subsection{Hyperbolic module for compressible flow problems parameters:}\begin{description}
 %==========================================================================================================
 \item[eps\_high]	REAL; error upper bound

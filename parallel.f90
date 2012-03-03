@@ -68,6 +68,7 @@ MODULE parallel
   INTEGER :: IC_par_size, &                        ! par_size in .res file (may differ from par_size)
        n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
        n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
+  
 
   PRIVATE :: &
        pretty_print_array                          ! pretty print array
@@ -93,6 +94,13 @@ MODULE parallel
   !                              ! detect (new_grid -> false) termination of adaptation to IC cycle and run extra
   !                              ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
   
+  INTEGER :: interpolation_adj ! parameter to control the interpolation zone setup at j_mn in adjacent_wlt_DB for a parallel run
+  !                            !  0  - (default) adj points at j_mn are only added to the processor itself and not to the boundary zone
+  !                            !  1  - ... are added at upper-rightmost side of every adj point at j_mn belonging to the current processor
+  !                            !  2  - ... at all sides (+1 and -1) from point belonging to the current processor
+  !                            !  3  - ... (+2 +1, -1)
+  !                            !  4  - ... (+2, +1, -1, -2), etc.
+  !                            ! -1  - all the points are added at j_mn level as adjacent
   
   INTEGER, ALLOCATABLE, TARGET :: &         
        procbuffer_to_send(:,:),                  & ! number of such nodes (lev,proc)
@@ -1444,7 +1452,7 @@ CONTAINS
   SUBROUTINE parallel_init
     USE wlt_vars                           ! dim, j_lev, j_mx, nxyz
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
-    INTEGER :: ierror
+    INTEGER :: ierror,i
     
     CALL MPI_INIT(ierror)
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
