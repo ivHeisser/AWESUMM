@@ -8,8 +8,6 @@ MODULE VT !variable_thresholding
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
- !USE elliptic_mod
- !USE elliptic_vars
   USE wlt_trns_mod
   USE wlt_trns_vars
   USE wlt_trns_util_mod
@@ -21,7 +19,6 @@ MODULE VT !variable_thresholding
   USE sizes
   USE share_kry
   USE vector_util_mod
-  USE field
   USE input_file_reader
   USE SGS_incompressible
 
@@ -566,6 +563,7 @@ END IF  !IF (  (IC_restart  ....
     USE parallel
 !?!    USE db_tree 
     USE db_tree 
+    USE field            ! In order to have access to global   u(:,1:dim) & u(:,n_var_Epsilon) & u(:,n_var_EpsilonEvol)
 
     IMPLICIT NONE
 
@@ -1159,6 +1157,7 @@ END IF  !IF (  (IC_restart  ....
 
 
   SUBROUTINE user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
+    USE parallel
     IMPLICIT NONE
     
     REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_integrated  ! 1D flat version of integrated variables without BC 
@@ -1167,6 +1166,8 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr),                        INTENT(IN)    :: Cf
 
     REAL (pr), DIMENSION (ng)  :: Forcing_AdpEpsSpEvol               ! Forcing Term in RHS of Evolution Equation for "Lagrangian Variable Thresholding"
+    REAL (pr), DIMENSION (ng)  :: nu_EpsEvol  
+    REAL (pr)                  :: tmp1, tmp2, tmp3, tmp4, nu_2
     INTEGER                    :: ie, shift, i
     INTEGER,   PARAMETER       :: meth=1
 
@@ -1179,15 +1180,57 @@ END IF  !IF (  (IC_restart  ....
         
         CALL Calculate__Forcing_AdpEpsSpEvol ( Forcing_AdpEpsSpEvol, Cf )
     
+    
+        !
+        ! Artificial Viscosity for  epsilon  Evolution
+        !
+        !  nuI(:) = CI*delta(:)**2*Smod(:)
+        !  Smod(:) = nu_t = SQRT( twoSijSij ) =  sqrt(u(:,nvar__RD) / nu)
+        
+        ! u(:,n_var_RD) is not accessible here  B/C  in this Subroutine,  only u_integrated(:,:) is accessible.
+        ! Therefore, the following CALL will assign Local_Resolved_Dissipation, u(:,n_var_RD), to  nu_EpsEvol(:)
+        CALL Get_Local_RD( nu_EpsEvol, ng )  
+  
+        nu_2 = sqrt(0.5_pr/nu)
+        nu_EpsEvol(:) = C_nu_art_EpsEvol * delta(:)**2 * nu_2 * sqrt(nu_EpsEvol(:))  
+        !nu_EpsEvol(:) = nu + nu_EpsEvol(:)
+        
+!#ifdef DEBUG_VT
+        tmp1 = MINVAL( nu_EpsEvol(:) )
+        tmp2 = MAXVAL( nu_EpsEvol(:) )
+        tmp3 = SUM(    nu_EpsEvol(:) ) !/ nwlt
+        tmp4 = SUM(    nu_EpsEvol(:) * dA(:) )
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        CALL parallel_global_sum( REAL=tmp3 )
+        CALL parallel_global_sum( REAL=tmp4 )
+        tmp3 = tmp3 / nwlt
+        tmp4 = tmp4 / sumdA_global
+        IF (par_rank.EQ.0) WRITE(*, FMT='( a, 5(F12.5,1x) )' ) &
+                                        '% VT:  user_rhs__VT          nu, (Min,Max,Mean,VolumeAverage)( nu_EpsEvol )', nu, tmp1, tmp2, tmp3, tmp4
+        tmp1 = MINVAL( delta(:) )
+        tmp2 = MAXVAL( delta(:) )
+        tmp3 = SUM(    delta(:) ) !/ nwlt
+        tmp4 = SUM(    delta(:) * dA(:) )
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        CALL parallel_global_sum( REAL=tmp3 )
+        CALL parallel_global_sum( REAL=tmp4 )
+        tmp3 = tmp3 / nwlt
+        tmp4 = tmp4 / sumdA_global
+        IF (par_rank.EQ.0) WRITE(*, FMT='( a, 5(F12.5,1x) )' ) &
+                                        '% VT:  user_rhs__VT          nu, (Min,Max,Mean,VolumeAverage)( delta )     ', nu, tmp1, tmp2, tmp3, tmp4
+!#endif
+        
+        
+        
+
         user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) - u_integrated(:,2)*du(ie,:,2) - u_integrated(:,3)*du(ie,:,3) &
                                      - Forcing_AdpEpsSpEvol(:) &
-                                     + 0.0_pr*nu * SUM(d2u(ie,:,:),2)
+                                     + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)
                                     !+ ( nu + C_nu_art_EpsEvol*sqrt(u(:,n_var_RD) / nu) ) * SUM(d2u(ie,:,:),2)
                                      
                                      
-        ! Total nu = nu + nu_EpsEvol 
-        !                 nu_EpsEvol = C_nu_art_EpsEvol * Smod(:)  
-        !                                                 Smod(:) = nu_t = SQRT( twoSijSij ) =  sqrt(u(:,nvar__RD) / nu)
 
         !DO i =shift+1, shift+ng
         !   user_rhs(i) = 0.0_pr
@@ -1215,7 +1258,9 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr), DIMENSION (2*ne,ng,dim),  INTENT(INOUT) :: du         ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim),  INTENT(INOUT) :: d2u        ! 2nd derivatives for u 
 
-    INTEGER :: ie, shift, i
+    REAL (pr), DIMENSION (ng)  :: nu_EpsEvol  
+    REAL (pr)                  :: nu_2
+    INTEGER                    :: ie, shift, i
 
 
     IF( do_Adp_Eps_Spatial_Evol ) THEN  
@@ -1223,11 +1268,17 @@ END IF  !IF (  (IC_restart  ....
         ie    =  n_var_EpsilonEvol
         shift = (n_var_EpsilonEvol-1)*ng
 
+        CALL Get_Local_RD( nu_EpsEvol, ng )  
+
+        nu_2 = sqrt(0.5_pr/nu)
+        nu_EpsEvol(:) = C_nu_art_EpsEvol * delta(:)**2 * nu_2 * sqrt(nu_EpsEvol(:))  
+        !nu_EpsEvol(:) = nu + nu_EpsEvol(:)
+
         user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1)    - u_prev(:,2)*du(ie,:,2)    - u_prev(:,3)*du(ie,:,3)     &
                                       -      u(:,1)*du(ne+ie,:,1) -      u(:,2)*du(ne+ie,:,2) -      u(:,3)*du(ne+ie,:,3) &
-                                     !- Forcing_AdpEpsSpEvol(:) &
-                                      + 0.0_pr*nu * SUM(d2u(ie,:,:),2)
+                                      + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)
                                      !+ ( nu + C_nu_art_EpsEvol*sqrt(u(:,n_var_RD) / nu) ) * SUM(d2u(ie,:,:),2)
+                                     !- Forcing_AdpEpsSpEvol(:) &
 
         !DO i =shift+1, shift+ng
         !   user_Drhs(i) = 0.0_pr
@@ -1254,7 +1305,9 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du_prev_timestep
     REAL (pr), DIMENSION (ng,dim),    INTENT(INOUT) :: du, d2u
 
-    INTEGER :: ie, shift, i
+    REAL (pr), DIMENSION (ng)  :: nu_EpsEvol  
+    REAL (pr)                  :: nu_2
+    INTEGER                    :: ie, shift, i
 
 
     IF( do_Adp_Eps_Spatial_Evol ) THEN  
@@ -1262,10 +1315,16 @@ END IF  !IF (  (IC_restart  ....
         ie    =  n_var_EpsilonEvol
         shift = (n_var_EpsilonEvol-1)*ng
 
+        CALL Get_Local_RD( nu_EpsEvol, ng )  
+
+        nu_2 = sqrt(0.5_pr/nu)
+        nu_EpsEvol(:) = C_nu_art_EpsEvol * delta(:)**2 * nu_2 * sqrt(nu_EpsEvol(:))  
+        !nu_EpsEvol(:) = nu + nu_EpsEvol(:)
+
         user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) - u_prev_timestep(ng+1:2*ng)*du(:,2) - u_prev_timestep(2*ng+1:3*ng)*du(:,3) &
-                                          !- Forcing_AdpEpsSpEvol(:) &
-                                           + 0.0_pr*nu * SUM(d2u,2)            
+                                           + 1.0_pr*nu_EpsEvol(:) * SUM(d2u,2)            
                                           !+ ( nu + C_nu_art_EpsEvol*sqrt(u(:,n_var_RD) / nu) ) * SUM(d2u,2)            
+                                          !- Forcing_AdpEpsSpEvol(:) &
 
         !DO i =shift+1, shift+ng
         !   user_Drhs_diag(i) = 1.0_pr
@@ -1286,6 +1345,8 @@ END IF  !IF (  (IC_restart  ....
 
   SUBROUTINE Calculate__Forcing_AdpEpsSpEvol ( Forcing_AdpEpsSpEvol_out, Cf )
     USE parallel
+    USE field            ! In order to have access to global   u(:,1:dim) & u(:,n_var_Epsilon) & u(:,n_var_EpsilonEvol)
+
     IMPLICIT NONE
     
     REAL (pr), DIMENSION (ng), INTENT(INOUT)   :: Forcing_AdpEpsSpEvol_out        ! Forcing Term in RHS of Evolution Equation for "Lagrangian Variable Thresholding"
@@ -1476,6 +1537,35 @@ END IF  !IF (  (IC_restart  ....
     END IF   ! IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) 
 
   END SUBROUTINE Calculate__Forcing_AdpEpsSpEvol
+
+
+       
+
+
+  !****************************************************************************************
+  !*    Getting   Local_Resolved_Dissipation(:)                                           *
+  !*    From      u(:,n_var_RD)                                                           *
+  !*                                                                                      *
+  !*    This Subroutine is called from                                                    *
+  !*         Subroutines              user_rhs__VT, user_Drhs__VT, user_Drhs_diag__VT     *
+  !*    B/C  in  these subroutines,   u(:,n_var_RD) is NOT  accessible                    *
+  !****************************************************************************************
+  SUBROUTINE  Get_Local_RD ( Local_RD_out, nlocal)
+    USE field            ! In order to have access to global u(:,n_var_RD)
+    USE parallel
+    IMPLICIT NONE
+
+    INTEGER,                       INTENT (IN)  :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT (OUT) :: Local_RD_out
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+         Local_RD_out(:) = u(:,n_var_RD)
+    ENDIF
+    
+   END SUBROUTINE Get_Local_RD
+
 
 
 END MODULE VT

@@ -187,14 +187,19 @@ CONTAINS
  
  
        ! Spatial Adaptive Epsilon
-       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-       
+       IF( do_Adp_Eps_Spatial ) THEN
           n_var_SGSD = n_var - 2
           n_var_RD   = n_var - 1    ! Becasue n_var_Epsilon  is the last n_var
+       ELSE IF( do_Adp_Eps_Spatial_Evol ) THEN
+          n_var_SGSD = n_var - 1
+          n_var_RD   = n_var        ! Becasue n_var_Epsilon  is the last n_var
+       ENDIF
           
+       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+
           n_var_interpolate(n_var_SGSD,:) = .TRUE.
           n_var_interpolate(n_var_RD,:)   = .TRUE.
-          
+
           IF( saveSGSD ) THEN     
              n_var_save(n_var_SGSD) = .TRUE.
              n_var_save(n_var_RD)   = .TRUE.
