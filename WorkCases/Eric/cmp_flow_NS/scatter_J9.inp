@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'scatter_J9_NS2_2r.'
+file_gen = 'scatter_J9_smthhigh.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
 #results_dir = '/lustre/janus_scratch/erbr9570/biasmask/scatter/'
 ###############################################################################################################################################################
@@ -97,7 +97,7 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/scatter_J9_NS2.0022.p0.res'
+IC_filename = 'results/scatter_J9_NS2_2r.0040.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -121,7 +121,7 @@ domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       11 tree number as if the boundaries are excluded
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
-#IC_processors = 2
+IC_processors = 2
 domain_imbalance_tol = 0.7,0.8,0.9
 ###############################################################################################################################################################
 

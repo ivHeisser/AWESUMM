@@ -6004,7 +6004,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !remove constitutive eqn from inside the obstacle
 !!$    DO i = 1,dim  
-!!$       myrhs_loc((nvel(i)-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+!!$       myrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng) = myrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng)*(1.0_pr-penal)
 !!$    END DO
 
 
@@ -6015,10 +6015,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            + eta_conv/eta * MW_in(Nspec)/v(:,dim+2) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )&
 !!$            )
 
+!!$       myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
+!!$            + penal*vp_boundary/eta_conv*( & 
+!!$            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) &
+!!$            )
        myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
             + penal*vp_boundary/eta_conv*( & 
-            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) &
+            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),du(nden,:,:)),DIM=2 ) &
             )
+
        
        DO i = 1,dim  !momentum
           myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) = myrhs_loc((nvel(i)-1)*mynloc+1:nvel(i)*mynloc) &
@@ -6034,12 +6039,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            + eta_conv/eta * MW_in(Nspec)/v(:,dim+2) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )&
 !!$            )
 
+!!$      myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+!!$            + penal/eta_conv*vp_boundary*(1/(MW_in(Nspec)-1.0_pr))*( & 
+!!$            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) ) &
+!!$            - penal/eta*SUM( ulc(:,nvel(1:dim))*v(:,1:dim),DIM=2 ) &
+!!$            -uu(:)/2.0_pr*penal*vp_boundary/eta_conv*( & 
+!!$            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) &
+!!$            )
+
       myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
             + penal/eta_conv*vp_boundary*(1/(MW_in(Nspec)-1.0_pr))*( & 
-            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) ) &
+            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),dv(dim+1,:,:)),DIM=2 ) ) &
             - penal/eta*SUM( ulc(:,nvel(1:dim))*v(:,1:dim),DIM=2 ) &
             -uu(:)/2.0_pr*penal*vp_boundary/eta_conv*( & 
-            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) &
+            -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2)*SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),du(nden,:,:)),DIM=2 ) &
             )
     
 
@@ -6047,7 +6060,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !*********v d^2u/dx^2**********************
     myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
     DO j = 1,dim
-       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*1.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
+       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*3.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
     END DO
     myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+penal*4.0_pr*vp_core*min_h*SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
 
@@ -6178,7 +6191,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 !!$    DO i = 1,dim  !remove constitutive eqn from inside the obstacle
-!!$       Dmyrhs_loc((nvel(i)-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+!!$       Dmyrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng) = Dmyrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng)*(1.0_pr-penal)
 !!$    END DO
 
 
@@ -6193,13 +6206,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 ) &
 !!$            )
 
+!!$    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
+!!$            + penal*vp_boundary/eta_conv*( & 
+!!$            -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2)&
+!!$            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )  &
+!!$            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 ) &
+!!$            )
     Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
             + penal*vp_boundary/eta_conv*( & 
             -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2)&
-            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )  &
-            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 ) &
-            )
-    
+            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),dv(dim+3+prev_shift_v,:,:)),DIM=2 )  &
+            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*SIGN(ulc_prev(:,nvel(1):nvel(dim)),dv(dim+3+prev_shift_v,:,:)),DIM=2 ) &
+            )    
     !Velocity
 
     DO i = 1,dim  
@@ -6226,24 +6244,35 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            ulc_prev(:,nden)/v(:,dim+2+prev_shift_v)*SUM(obs_norm(:,:)*dv(dim+2+prev_shift_v,:,:),DIM=2) -MW_in(Nspec)/v(:,dim+2+prev_shift_v)*SUM(obs_norm(:,:)*dv(dim+1+prev_shift_v,:,:),DIM=2) &
 !!$            + eta_conv/eta * MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 )&
 !!$            )
-    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+
+!!$    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
+!!$            + penal/eta_conv*vp_boundary*(1/(MW_in(Nspec)-1.0_pr))*( & 
+!!$            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) ) &
+!!$            - penal/eta*SUM( ulc_prev(:,nvel(1:dim))*v(:,1:dim),DIM=2 )*SUM( ulc(:,nvel(1:dim))*v(:,1+prev_shift_v:dim+prev_shift_v),DIM=2 ) &
+!!$            -uu(:,2)/2.0_pr * penal*vp_boundary/eta_conv*( & 
+!!$              -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2)&
+!!$            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )  &
+!!$            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 ) )&
+!!$            -uu(:,1)/2.0_pr * penal*vp_boundary/eta_conv*( & 
+!!$            -SUM(obs_norm(:,:)*dv(dim+3+prev_shift_v,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2+prev_shift_v)*SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 )& 
+!!$            )
+   Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
             + penal/eta_conv*vp_boundary*(1/(MW_in(Nspec)-1.0_pr))*( & 
-            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 ) ) &
+            -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) + eta_conv/eta *SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),dv(dim+1+prev_shift_v,:,:)),DIM=2 ) ) &
             - penal/eta*SUM( ulc_prev(:,nvel(1:dim))*v(:,1:dim),DIM=2 )*SUM( ulc(:,nvel(1:dim))*v(:,1+prev_shift_v:dim+prev_shift_v),DIM=2 ) &
             -uu(:,2)/2.0_pr * penal*vp_boundary/eta_conv*( & 
               -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2)&
-            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*ulc(:,nvel(1):nvel(dim)),DIM=2 )  &
-            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 ) )&
+            + eta_conv/eta *MW_in(Nspec)/v(:,dim+2+prev_shift_v) *SUM(obs_norm(:,:)*SIGN(ulc(:,nvel(1):nvel(dim)),dv(dim+3+prev_shift_v,:,:)),DIM=2 )  &
+            - eta_conv/eta *MW_in(Nspec)*v(:,dim+2)/v(:,dim+2+prev_shift_v)**2.0_pr *SUM(obs_norm(:,:)*SIGN(ulc_prev(:,nvel(1):nvel(dim)),dv(dim+3+prev_shift_v,:,:)),DIM=2 ) )&
             -uu(:,1)/2.0_pr * penal*vp_boundary/eta_conv*( & 
-            -SUM(obs_norm(:,:)*dv(dim+3+prev_shift_v,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2+prev_shift_v)*SUM(obs_norm(:,:)*ulc_prev(:,nvel(1):nvel(dim)),DIM=2 )& 
+            -SUM(obs_norm(:,:)*dv(dim+3+prev_shift_v,:,:),DIM=2) + eta_conv/eta*MW_in(Nspec)/v(:,dim+2+prev_shift_v)*SUM(obs_norm(:,:)*SIGN(ulc_prev(:,nvel(1):nvel(dim)),dv(dim+3+prev_shift_v,:,:)),DIM=2 )& 
             )
-
   
     !add core diffusion
 !*********v d^2u/dx^2**********************
     Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(nden,:,:),DIM=2)    
     DO j = 1,dim
-          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*1.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)         
+          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*3.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)         
     END DO
     Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(neng,:,:),DIM=2)    
 

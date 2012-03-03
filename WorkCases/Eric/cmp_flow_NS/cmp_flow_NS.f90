@@ -6076,7 +6076,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !remove constitutive eqn from inside the obstacle
     DO i = 1,dim  
-       myrhs_loc((nvel(i)-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+       myrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng) = myrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng)*(1.0_pr-penal)
     END DO
 
 
@@ -6328,7 +6328,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
     DO i = 1,dim  !remove constitutive eqn from inside the obstacle
-       Dmyrhs_loc((nvel(i)-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+       Dmyrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng) = Dmyrhs_loc((nvel(i)-1)*ng+1:nvel(i)*ng)*(1.0_pr-penal)
     END DO
 
 

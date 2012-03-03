@@ -5953,7 +5953,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
     offset = 3.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
 
-    IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
+    !IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
     vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
     vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist - offset- 0.0_pr*min_h)) , 0.0_pr )*penal
 
@@ -6020,9 +6020,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !energy
     myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-         + penal/eta_conv*( &
-         vp_boundary*(- SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(neng,:,1:2) & 
-         + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(neng,:,1:2))*obs_norm(:,1:2),DIM=2) + heatflux - vp_conduct*(T-vp_temp)) &
+         + penal/eta_conv*  vp_boundary*( &
+         - SUM(((1.0_pr+SIGN(1.0_pr,obs_norm(:,1:2)))/2.0_pr*duB(neng,:,1:2) & 
+         + (1.0_pr-SIGN(1.0_pr,obs_norm(:,1:2)) )/2.0_pr*duF(neng,:,1:2))*obs_norm(:,1:2),DIM=2) + heatflux - vp_conduct*(T-vp_temp) &
          )
     
 !*********v d^2u/dx^2**********************
