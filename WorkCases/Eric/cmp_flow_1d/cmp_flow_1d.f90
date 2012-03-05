@@ -732,8 +732,7 @@ CONTAINS
      !Set Density
      u(:,nden)              = 1.0_pr
 
-     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+1.0_pr)**2  / 0.04_pr ))! gaussian centered on x = -2
-     !IF(dim==3 .AND. IC_gauss) u(:,nden) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = 2
+
      !Set Momentums
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
@@ -742,8 +741,19 @@ CONTAINS
      !Set Energy
      u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 
+
      !Set species
      IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
+
+     !IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+1.0_pr)**2  / 0.04_pr ))! gaussian centered on x = -2
+
+     IF(IC_gauss) THEN  !benchmark 1D normal wave
+        u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))! gaussian centered on x = -0.25
+        u(:,nvel(1)) = 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))  
+        u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+
+     END IF
+
              
      !Modify ICs for steady mean flow
      IF (ICver .NE. 0) THEN  
