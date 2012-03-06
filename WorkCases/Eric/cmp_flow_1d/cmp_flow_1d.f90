@@ -720,6 +720,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
+    REAL (pr), DIMENSION (nlocal) :: p  !pressure
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, l
@@ -750,7 +751,8 @@ CONTAINS
      IF(IC_gauss) THEN  !benchmark 1D normal wave
         u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))! gaussian centered on x = -0.25
         u(:,nvel(1)) = 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))  
-        u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+        p = 1.0_pr/MW_in(Nspec) + 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))
+        u(:,neng)              = u(:,nvel(1))**2.0_pr/2.0_pr/u(:,nden) + p/(MW_in(Nspec)-1.0_pr)
 
      END IF
 
@@ -947,6 +949,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
                 END IF
+!!$                IF( .NOT.(vp) ) THEN!add inflow
+!!$                   IF( abs(face(1)) == 1) THEN  !Full Left Face - Inflow
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   END IF
+!!$                END IF
              END IF
 
           END IF
@@ -1014,6 +1021,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
+!!$                IF( .NOT.(vp) ) THEN!add inflow
+!!$                   IF( abs(face(1)) == 1 ) THEN  !Full left face - Inflow
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$                END IF
              END IF
           END IF
        END DO
@@ -1090,6 +1102,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                       END IF
                    END IF
                 END IF
+
+!!$                IF( .NOT.(vp) ) THEN!add inflow
+!!$                   IF( abs(face(1)) == 1 ) THEN   !Full Left Face - Inflow  , overwrites bc's on inflow 
+!!$                      IF(ie .GE. nvel(1) .AND. ie <= nvel(dim)) THEN
+!!$                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
+!!$                      END IF
+!!$                   END IF
+!!$                END IF
              END IF
           END IF
        END DO
