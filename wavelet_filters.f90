@@ -462,7 +462,7 @@ CONTAINS
        
        
 #ifdef INTERP_DEBUG
-       ! check that there are not zero entries left
+       ! check that no zero entries left
        DO ii=1,i_pjm(dim)
           IF (tree%arr(ii)%iwlt.EQ.0) THEN
              PRINT *, 'tree_add_nonperiodic_j_mn(): zero entry left', &
@@ -1023,8 +1023,7 @@ CONTAINS
                          ixyz = ixyz_jl / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
                          ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                  ! 1D coord on j_mn
                          
-!------------------------
-                         
+                         !------------------------
                          ! search for the direct parent of the node of level j
                          ! through the already created tree starting from j_mn;
                          ! current level - j_search, current index - ii
@@ -1132,7 +1131,9 @@ CONTAINS
              END DO
           END IF
        END DO
+
 #endif
+
        !PRINT *, 'j=',j,'iwlt_extra=', iwlt_extra
        
        ! set beg_index for the next level
@@ -1177,6 +1178,7 @@ CONTAINS
        
        ! adjust integer coordinates to be \in \[0,nxyz\)
        ! so the upper box boundary .LE. nxyz
+       ! (interpolation will use real coordinates anyway)
        DO idim=1,dim
           i_index_jl(idim) = MAX( 0, MIN(i_index_jl(idim),nxyz(idim)-1) ) ! index at j_lev <--> nxyz
        END DO
