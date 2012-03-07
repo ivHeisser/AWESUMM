@@ -852,9 +852,12 @@ CONTAINS
 #endif
     
     
-    ! for a periodic case add nonperiodic nodes at j_mn
+    ! For a periodic case add nonperiodic nodes at j_mn
     ! (the space has been already allocated for regular grid array at j_mn)
-    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( j_mn, i_pjm )
+    ! This should be done after the layer j_mn+1 is written, i.e. all nonzero ptr
+    ! in j_mn table are pointing already to their children. Therefore the next line
+    ! to be moved past the creation of the tree for higher levels.
+    ! {IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( j_mn, i_pjm )}
     
     
 #ifdef INTERP_DEBUG
@@ -1144,6 +1147,15 @@ CONTAINS
        IF (V0) CALL tree_stat( j_mn, j ) ! compute tree statistics for each level
 #endif
     END DO
+
+
+    
+    ! For a periodic case add nonperiodic nodes at j_mn
+    ! (the space has been already allocated for regular grid array at j_mn)
+    ! This should be done after the layer j_mn+1 is written, i.e. all nonzero ptr
+    ! in j_mn table are pointing already to their children. 
+    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( j_mn, i_pjm )
+
     
     
     ! compute tree statistics for the final tree
