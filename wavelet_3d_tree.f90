@@ -766,14 +766,14 @@ CONTAINS
     ! passing through the type-level list of the DB
     ! Set j_lev and the correspondent nxyz, xx, h
     
-    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
+    IF( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
-            j_lev_old, do_Adp_Eps_Spatial, nwlt, &
+            j_lev_old, .TRUE., nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
     ELSE
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
-            j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
+            j_lev_old, .FALSE., nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
     
