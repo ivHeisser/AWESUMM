@@ -6220,7 +6220,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     !REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
 
-    REAL (pr) , PARAMETER :: zone_width=3.0_pr, bias_trans=3.0_pr
+    REAL (pr) , PARAMETER :: zone_width=1.0_pr, bias_trans=1.0_pr
 
     
     REAL (pr) :: bias_delta,minh
@@ -6569,7 +6569,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$             END DO
 !!$          END DO
 
-!!$          CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+          CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
 !!$          diff_max = MAXVAL( dudum(1:dim+Nspec,:,:)  )
 !!$          diff_min = MINVAL( dudum(1:dim+Nspec,:,:) )
           !PRINT *, MAXLOC( dudum(1:dim+Nspec,:,:)  )
@@ -6579,13 +6579,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          CALL parallel_global_sum(REALMINVAL=diff_min)
 !!$          IF(par_rank .EQ. 0 )PRINT *, 'RHS1 DUdum',diff_max,diff_min
 !!$
-!!$          diff_max = MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
-!!$          diff_min = MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
+          diff_max = MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
+          diff_min = MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
           !MAX(ABS( ),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-!!$          CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$          CALL parallel_global_sum(REALMINVAL=diff_min)
+          CALL parallel_global_sum(REALMAXVAL=diff_max)
+          CALL parallel_global_sum(REALMINVAL=diff_min)
 !!$
-!!$          IF(par_rank .EQ. 0 )PRINT *, 'RHS1',diff_max,diff_min
+          IF(par_rank .EQ. 0 )PRINT *, 'RHS1',diff_max,diff_min
           !PRINT *, 'RHSmag',MAXVAL(  dudum(1:dim+Nspec,:,:) ),MINVAL( dudum(1:dim+nspec,:,:) )
 
 !!$          DO i = 1,dim
@@ -6709,10 +6709,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$       END DO
 
 !!$
-!!$       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-!!$       diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-!!$       CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$       IF(par_rank .EQ. 0)PRINT *, 'RHS2',diff_max
+       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
+       CALL parallel_global_sum(REALMAXVAL=diff_max)
+       IF(par_rank .EQ. 0)PRINT *, 'RHS2',diff_max
 
        !PRINT *, 'RHS2',MAXVAL( du(1:tempintd,:,:) - dudum(1:tempintd,:,:) ),MINVAL( du(1:tempintd,:,:) - dudum(1:tempintd,:,:) )
        !PRINT *, 'RHS2mag',MAXVAL(  dudum(1:tempintd,:,:) ),MINVAL(  dudum(1:tempintd,:,:) )
@@ -6993,10 +6993,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$             END DO
 !!$          END DO
 
-!!$          CALL c_diff_fast(v_prev(:,:), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-!!$          diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-!!$          CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$          IF(par_rank .EQ.0)PRINT *, 'DRHS1',diff_max
+          CALL c_diff_fast(v_prev(:,:), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+          diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
+          CALL parallel_global_sum(REALMAXVAL=diff_max)
+          IF(par_rank .EQ.0)PRINT *, 'DRHS1',diff_max
 
           !PRINT *, 'DRHS1', MAXVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:)),MINVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:))
           
@@ -7142,10 +7142,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$       END DO
 
  
-!!$       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-!!$       diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-!!$       CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$       IF(par_rank .EQ. 0)PRINT *, 'DRHS2',diff_max
+       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+       diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
+       CALL parallel_global_sum(REALMAXVAL=diff_max)
+       IF(par_rank .EQ. 0)PRINT *, 'DRHS2',diff_max
 !!$
 !!$          PRINT *, 'DRHS2', MAXVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:)),MINVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:))
     ELSE

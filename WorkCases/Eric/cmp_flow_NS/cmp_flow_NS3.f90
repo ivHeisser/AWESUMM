@@ -296,6 +296,7 @@ MODULE user_case
   REAL (pr) :: buff_thick  !thickness of buffer region
   REAL (pr) :: visc_factor, visc_width  !parameters for viscous zone around penalized obstacle
 
+  LOGICAL :: init_perturb !initial perturbation for inflow conditions
   LOGICAL :: bias_diff
   INTEGER :: delta_pts
 CONTAINS
@@ -734,7 +735,7 @@ CONTAINS
      !Set Density
      u(:,nden)              = 1.0_pr
 
-     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-3.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
+     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-4.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
      !IF(dim==3 .AND. IC_gauss) u(:,nden) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
      !Set Momentums
      DO i=1,dim
@@ -1070,8 +1071,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                       IF(ie == nden) THEN
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       ELSE IF(ie == nvel(1)) THEN
-                         IF(t<3.0_pr .AND. IC_restart_mode .NE. 3) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma !+ 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
+                         IF(t<3.0_pr  .AND. init_perturb) THEN
+                            rhs(shift+iloc(1:nloc)) =  Ma + 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
                          ELSE
                             rhs(shift+iloc(1:nloc)) =  Ma 
                          END IF
@@ -6317,8 +6318,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call parallel_global_sum(REALMINVAL=minh)
 
     bias_delta = (zone_width+1.0_pr)*minh
-    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(4.0_pr*minh)
-    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + visc_width*eta/visc_factor)) , 0.0_pr )
+    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(2.0_pr*minh)
+    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+1.0_pr*minh,2.0_pr*minh))) , 0.0_pr )
     
 !!$    border_zone =  MIN(MAX((dist+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
     DO i = 1,dim
@@ -6397,6 +6398,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL (pr), DIMENSION (nlocal) :: distance
     REAL(pr), DIMENSION(nlocal,1) :: forcing
     REAL(pr) :: smooth_coeff
 
@@ -6404,8 +6406,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF(read_geometry) THEN
        CALL CADtest(nlocal,.FALSE.,user_chi)
     ELSE
-       user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
-        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
+!!$       user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
+!!$        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
+
+       distance=0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
+       
+       WHERE (distance .GE. 0 )
+          user_chi = 1.0_pr
+       END WHERE
+       
     END IF
     
     !IF(chi_smooth .AND. t<9.0_pr .AND. IC_restart_mode .NE.3) THEN
@@ -7645,7 +7654,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !Determine locally held points
           n=0
           DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-             !CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
+             CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
              IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
                 n=n+1
                 x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
@@ -7780,6 +7789,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
     call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
     call input_logical ('IC_gauss',IC_gauss,'stop', 'IC_gauss: T/F - Include gaussian in density')
+    call input_logical ('init_perturb',init_perturb,'stop', 'init_perturb:  initial perturbation on the inflow')
 
 
     call input_integer ('LODIit',LODIit,'stop', 'LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp')
@@ -8508,7 +8518,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'CFLconv= ', CFLconv
        PRINT *, 'CFLacou= ', CFLacou
-       PRINT *, 'BL pts = ', 1.0_pr/(Re**0.5_pr*min_h)
+       PRINT *, 'BL pts = ', 1.0_pr/((Re*Ma)**0.5_pr*min_h)
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original

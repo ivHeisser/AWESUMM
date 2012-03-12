@@ -5957,7 +5957,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
-    offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
+    offset = 4.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
 
     !IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
     vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
@@ -6189,7 +6189,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
-    offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
+    offset = 4.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
 
 
     vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal

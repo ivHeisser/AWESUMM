@@ -294,6 +294,7 @@ MODULE user_case
   REAL (pr) :: heatflux, vp_conduct,vp_temp !volume penalization parameters
 
   REAL (pr) :: buff_thick  !thickness of buffer region
+  REAL (pr) :: visc_factor, visc_width  !parameters for viscous zone around penalized obstacle
   LOGICAL :: bias_diff
   INTEGER :: delta_pts
 CONTAINS
@@ -5973,7 +5974,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !REAL (pr), DIMENSION (mynloc) :: div_u !divergence of u
 
     REAL (pr) :: delta_jmx, min_h, slope, offset
-    REAL (pr) , DIMENSION(mynloc):: bias
+    REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
     REAL (pr) , DIMENSION(mynloc):: dist
 
@@ -5981,7 +5982,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,bias,bias_mask)
+    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
 
 
     !Set up core/boundary support equations 
@@ -5989,6 +5990,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     min_h = MINVAL(h(j_mx,1:dim))
     IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
     IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
+    call parallel_global_sum(REALMINVAL=min_h)
+
 
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
     offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
@@ -6092,11 +6095,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 !*********v d^2u/dx^2**********************
-!!$    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
-!!$    DO j = 1,dim
-!!$       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*3.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
-!!$    END DO
-!!$    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+penal*4.0_pr*vp_core*min_h*SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
+    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
+    DO j = 1,dim
+       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*   SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
+    END DO
+    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+   visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
 
 !***************************************
 
@@ -6147,7 +6150,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !REAL (pr), DIMENSION (mynloc,dim*2,2) :: tau_stress_deriv !stress
 
     REAL (pr) :: delta_jmx,min_h,slope,offset
-    REAL (pr) , DIMENSION(mynloc):: bias
+    REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
     REAL (pr) , DIMENSION(mynloc):: dist
 
@@ -6155,13 +6158,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,bias,bias_mask)
+    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
 
 
     !Set up core/boundary support equations  
     min_h = MINVAL(h(j_mx,1:dim))
     IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
     IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
+    call parallel_global_sum(REALMINVAL=min_h)
 
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
     offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
@@ -6274,11 +6278,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   
     !add core diffusion
 !*********v d^2u/dx^2**********************
-!!$    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(nden,:,:),DIM=2)    
-!!$    DO j = 1,dim
-!!$          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+penal*3.0_pr*min_h*SUM(d2uC(nvel(j),:,:),DIM=2)         
-!!$    END DO
-!!$    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+penal*vp_core*4.0_pr*min_h*SUM(d2uC(neng,:,:),DIM=2)    
+    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nden,:,:),DIM=2)    
+    DO j = 1,dim
+          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nvel(j),:,:),DIM=2)         
+    END DO
+    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+    visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(neng,:,:),DIM=2)    
 
 !***************************************
 
@@ -6320,7 +6324,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     STOP
   END SUBROUTINE volume_penalization_Drhs_diag 
 
-  SUBROUTINE distance(myn_loc,dist,norm,border_zone,bias_mask)
+  SUBROUTINE distance(myn_loc,dist,norm,visc_zone,bias_mask)
     USE penalization
     USE parallel
     IMPLICIT NONE
@@ -6328,12 +6332,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: dist
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
+    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: visc_zone
+
 
     REAL (pr) , PARAMETER :: zone_width=1.0_pr, bias_trans=1.0_pr
 
     
-    REAL (pr) :: bias_delta,minh
-    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: border_zone
+    REAL (pr) :: bias_delta,minh,slope
     REAL (pr) , DIMENSION(myn_loc,dim):: dist_vector
     INTEGER :: i
     !PRINT *, par_rank,myn_loc,'nter distance'
@@ -6352,12 +6357,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 
+
     !establish biasing mask
     minh = MINVAL(h(j_mx,1:dim))
+    call parallel_global_sum(REALMINVAL=minh)
 
     bias_delta = (zone_width+1.0_pr)*minh
-    
-    border_zone =  MIN(MAX((dist+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
+
+    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(2.0_pr*minh)
+    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+1.0_pr*minh,2.0_pr*minh))) , 0.0_pr ) !1 pt support, 1 pt transition
+
+
+
+
+
     DO i = 1,dim
        bias_mask(1,:,i) =  MIN(MAX(dist/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*minh),1.0_pr)* &
             (1.0_pr+SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !backward
@@ -8006,6 +8019,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
     call input_logical ('bias_diff',bias_diff,'stop', 'use biased differencing around penalized obstacle')
+    call input_real ('visc_factor',visc_factor,'stop','visc_factor: multiplier on numerical viscosity for penalization stability')
+    call input_real ('visc_width',visc_width,'stop','visc_width: with of viscous zone for volume penalization stability')
+
 
  
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
