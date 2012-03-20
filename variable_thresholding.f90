@@ -245,11 +245,11 @@ CONTAINS
     ! Allocate Logical map  for  spatial-variable-thresholding
     !
     ! n_var_adapt_eps = .FALSE.       ! intialize     Do NOT initialize.   Because if   do_Adp_Eps_Spatial=F    Then   n_var_adapt_eps   is NOT  Allocated  at all !!!! 
-    IF( do_Adp_Eps_Spatial ) &  
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &  
     n_var_adapt_eps = .TRUE.
 
 #ifdef DEBUG_VT
-    IF( do_Adp_Eps_Spatial ) THEN  
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
     IF (par_rank.EQ.0) &
     PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
     ENDIF
