@@ -192,7 +192,9 @@ to the correspondent compiler flags in your machine specific makefile.
 						Define it in the machine specific variable, FFLAGS, for 64 bit systems
 						(e.g. {\em FFLAGS = \dots -DPTR\_INTEGER8 \dots})
 						
-
+\item[COMM\_ONE2ONE]				Define to substitute MPI\_Alltoall by a series of MPI\_Send/Recv calls.
+						Applied to the communication during known list synchronization only,
+						which is the most frequently used communication.
 \end{description}
 
 

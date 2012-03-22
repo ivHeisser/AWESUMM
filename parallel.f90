@@ -23,6 +23,21 @@
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
 
+
+
+
+
+!-----------------------------------------------------!
+! define to use MPI_ISend/IRecv instead of MPI_Alltoall !
+!#define COMM_ONE2ONE_RKL
+!-----------------------------------------------------!
+
+
+
+
+
+
+
 !
 ! Parallel processing related subroutines
 ! which are to be empty if compiled for a
@@ -185,8 +200,9 @@ CONTAINS
 #define MPI_BARRIER MPI_BARRIER_
 #define MPI_BCAST MPI_BCAST_
 #define MPI_GATHER MPI_GATHER_
-!#define MPI_ISEND MPI_ISEND_
-!#define MPI_IRECV MPI_IRECV_
+#define MPI_ISEND MPI_ISEND_
+#define MPI_IRECV MPI_IRECV_
+#define MPI_WAITALL MPI_WAITALL_
 #define MPI_SEND MPI_SEND_
 #define MPI_RECV MPI_RECV_
 #endif
@@ -203,8 +219,9 @@ CONTAINS
 #define MPI_BARRIER MPI_BARRIER__
 #define MPI_BCAST MPI_BCAST__
 #define MPI_GATHER MPI_GATHER__
-!#define MPI_ISEND MPI_ISEND__
-!#define MPI_IRECV MPI_IRECV__
+#define MPI_ISEND MPI_ISEND__
+#define MPI_IRECV MPI_IRECV__
+#define MPI_WAITALL MPI_WAITALL__
 #define MPI_SEND MPI_SEND__
 #define MPI_RECV MPI_RECV__
 #endif
@@ -455,11 +472,20 @@ CONTAINS
     OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
+#ifdef COMM_ONE2ONE_RKL
+    INTEGER :: sreq(par_size), &
+         rreq(par_size), &                      ! MPI_Request
+         sstat(MPI_STATUS_SIZE,par_size), &
+         rstat(MPI_STATUS_SIZE,par_size), &     ! MPI_Status
+         scount, rcount
+#endif
+
     MPIALLTOALL_counter(:) = 0
     
     
     CALL timer_start(6)
-
+    
+    
     ! numbers of nodes to request from other processors have been set in
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
@@ -543,6 +569,31 @@ CONTAINS
     sdispl = sdispl*anvar
 
     ! Redistribute function values among the processors
+!#undef COMM_ONE2ONE_RKL
+#ifdef COMM_ONE2ONE_RKL
+    scount = 0
+    rcount = 0
+    
+    DO proc=0, par_size-1
+       IF ( pbr(proc).NE.0 ) THEN
+          rcount = rcount + 1
+          CALL MPI_IRECV( valuebuffer_to_recv(sdispl(proc)+1), pbr(proc), MPI_DOUBLE_PRECISION, &
+               proc, proc, MPI_COMM_WORLD, rreq(rcount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+    DO proc=0, par_size-1
+       IF ( pbs(proc).NE.0 ) THEN
+          scount = scount + 1
+          CALL MPI_ISEND( valuebuffer_to_send(rdispl(proc)+1), pbs(proc), MPI_DOUBLE_PRECISION, &
+               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+
+    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
+    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+    
+#else !COMM_ONE2ONE_RKL
+
     CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
          pbs,                          &
          rdispl,                       &
@@ -553,8 +604,11 @@ CONTAINS
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
     MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
+#endif !COMM_ONE2ONE_RKL
+
     
-    
+
+
 #ifdef COMMDEBUG_comm_rkl
     !WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv
     CLOSE(DU)
@@ -3219,3 +3273,8 @@ CONTAINS
   END SUBROUTINE test_error
   
 END MODULE parallel
+
+
+#ifdef COMM_ONE2ONE_RKL
+#undef COMM_ONE2ONE_RKL
+#endif
