@@ -27,10 +27,13 @@
 
 
 
-!-----------------------------------------------------!
-! define to use MPI_ISend/IRecv instead of MPI_Alltoall !
+!-------------------------------------------------------!
+! option to use MPI_ISend/IRecv instead of MPI_Alltoall !
+! (1) DO irecv; DO isend; waitall; waitall
 !#define COMM_ONE2ONE_RKL
-!-----------------------------------------------------!
+! (2) circular isend-irecv; waitall; waitall
+!#define COMM_ONE2ONE_RKL_1
+!-------------------------------------------------------!
 
 
 
@@ -472,12 +475,12 @@ CONTAINS
     OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
-#ifdef COMM_ONE2ONE_RKL
+#if defined (COMM_ONE2ONE_RKL) || defined (COMM_ONE2ONE_RKL_1)
     INTEGER :: sreq(par_size), &
          rreq(par_size), &                      ! MPI_Request
          sstat(MPI_STATUS_SIZE,par_size), &
          rstat(MPI_STATUS_SIZE,par_size), &     ! MPI_Status
-         scount, rcount
+         scount, rcount, shift, proc1
 #endif
 
     MPIALLTOALL_counter(:) = 0
@@ -569,8 +572,30 @@ CONTAINS
     sdispl = sdispl*anvar
 
     ! Redistribute function values among the processors
-!#undef COMM_ONE2ONE_RKL
-#ifdef COMM_ONE2ONE_RKL
+!#undef COMM_ONE2ONE_RKL_1
+#ifdef COMM_ONE2ONE_RKL_1
+    scount = 0
+    rcount = 0
+    
+    DO shift=1,par_size-1
+       proc1 = MOD(par_rank+shift,par_size)
+       IF ( pbr(proc1).NE.0 ) THEN
+          rcount = rcount + 1
+          CALL MPI_IRECV( valuebuffer_to_recv(sdispl(proc1)+1), pbr(proc1), MPI_DOUBLE_PRECISION, &
+               proc1, proc1, MPI_COMM_WORLD, rreq(rcount), ierror ) !dest, tag, etc.
+       END IF
+       proc = MOD(par_size+par_rank-shift, par_size)
+       IF ( pbs(proc).NE.0 ) THEN
+          scount = scount + 1
+          CALL MPI_ISEND( valuebuffer_to_send(rdispl(proc)+1), pbs(proc), MPI_DOUBLE_PRECISION, &
+               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+
+    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
+    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+
+#elif COMM_ONE2ONE_RKL
     scount = 0
     rcount = 0
     
