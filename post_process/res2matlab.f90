@@ -106,12 +106,12 @@ PROGRAM res2matlab
 
 
      ! set matlab's bounds to hold xmin, etc for the output
-     IF (DABS(SUM(bounds(1:dim*2))).LT.ZERO) THEN
+     ! IF (DABS(SUM(bounds(1:dim*2))).LT.ZERO) THEN
         DO i=1,dim
-           bounds(i*2-1) = xx(0,i)                     ! define xmin as min/max of xx
-           bounds(i*2)   = xx(nxyz(i),i)               ! otherwise leave bounds as they are
+           bounds(i*2-1) = MAX(xx(0,i),bounds(i*2-1))                     ! define xmin as min/max of xx
+           bounds(i*2)   = MIN(xx(nxyz(i),i),bounds(i*2))               ! otherwise leave bounds as they are
         END DO
-     END IF
+     ! END IF
 
      ! initialize i_p array for 1d into 3d coordinate transform
      ALLOCATE( i_p(0:dim), xyz(1:dim) )
@@ -177,7 +177,7 @@ PROGRAM res2matlab
      WRITE (1) bounds(1:dim*2), t
 
      DO i=1,4
-        CALL clean_write (num, xyz_stm(1,i), ZERO)
+        !CALL clean_write (num, xyz_stm(1,i), ZERO)
         WRITE (1) xyz_stm(1:num,i)                           ! xyz coordinates
      END DO
 

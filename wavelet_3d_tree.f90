@@ -633,7 +633,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nwlt,  j_in, j_out, wlt_fmly, nxyz_out(1:3)
     REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: c
-    REAL (pr), DIMENSION (0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
+    REAL (pr), DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
     REAL (pr), INTENT (IN) :: leps
 
     PRINT *, 'c_wlt_trns_interp() is not ready for db_tree'

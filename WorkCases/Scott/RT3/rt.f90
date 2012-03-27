@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
+  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbuff, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -328,9 +328,9 @@ CONTAINS
        !**************** Predefine maximum assymetry allowed ***********************************
        !CALL set_max_assymetry   ! from wlt_vars module
     
-       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_high        = 1 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
        nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
        nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
        nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
        nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
@@ -1946,6 +1946,26 @@ CONTAINS
                    ELSE IF(ie == nden) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
+                 ELSE IF (BCver == 14) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 15) THEN
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
@@ -2103,6 +2123,26 @@ CONTAINS
                    ELSE IF(ie == nden) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
+                 ELSE IF (BCver == 14) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 15) THEN
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))/u(denshift+iloc(1:nloc))*du(nden,iloc(1:nloc),1) 
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
@@ -2142,9 +2182,10 @@ CONTAINS
 
     denshift = nlocal*(nden-1)
 
-    IF (BCver == 5) CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
-    IF (BCver == 6) CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
-    IF (BCver == 8) CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 5)  CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 6)  CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 8)  CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 15) CALL c_diff_fast (u(:,nden), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
 
     !if Neuman BC are used, need to call 
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
@@ -2298,6 +2339,26 @@ CONTAINS
                    ELSE IF(ie == nden) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
+                 ELSE IF (BCver == 14) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 15) THEN
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
@@ -2446,6 +2507,26 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == nden) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 14) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 15) THEN
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u(iloc(1:nloc),nden)
                    END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
@@ -2641,6 +2722,26 @@ CONTAINS
                    ELSE IF(ie == nden) THEN
                       rhs(shift+iloc(1:nloc)) = rho0top
                    END IF
+                 ELSE IF (BCver == 14) THEN
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = e0top*u(iloc(1:nloc),nden)
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      rhs(shift+iloc(1:nloc)) = Y0top(ie+1-nspc(1))*u(iloc(1:nloc),nden)
+                   END IF
+                 ELSE IF (BCver == 15) THEN 
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
@@ -2792,6 +2893,26 @@ CONTAINS
                       rhs(shift+iloc(1:nloc)) = rhoYbot(ie+1-nspc(1))
                    ELSE IF(ie == nden) THEN
                       rhs(shift+iloc(1:nloc)) = rho0bot
+                   END IF
+                 ELSE IF (BCver == 14) THEN
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = e0bot*u(iloc(1:nloc),nden)
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      rhs(shift+iloc(1:nloc)) = Y0bot(ie+1-nspc(1))*u(iloc(1:nloc),nden)
+                   END IF
+                 ELSE IF (BCver == 15) THEN 
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
                  ELSE IF (BCver == 0) THEN
                    IF(ie == nvel(1)) THEN
@@ -6962,16 +7083,16 @@ CONTAINS
     IF (par_rank==0) THEN
        WRITE(*,'(" ")')
        WRITE(*,'("************************ RayTayInst Statistics on the Fly **************************")')
-       WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"     denscl=",E12.5,5x," *")') &
+       WRITE(*,'("*         Ma=",E12.5,"          maxsos=",E12.5,"    denscl=",E12.5,5x," *")') &
                      MAreport,maxsos,scl_global(nden)
        WRITE(*,'("*     velscl=",E12.5,"          prsscl=",E12.5,"    spcscl=",E12.5,5x," *")') &
                      scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1))
        WRITE(*,'("*     vonscl=",E12.5,"          tmpscl=",E12.5,"    sonscl=",E12.5,5x," *")') &
                      scl_global(nvon(1)),scl_global(nton),scl_global(nson(1))
-       WRITE(*,'("*  CFLreport=",E12.5,"         CFLnonl=",E12.5,"   CFLvisc=",E12.5,5x," *")') &
-                     CFLreport,CFLnonl,CFLvisc
-       WRITE(*,'("*    CFLacou=",E12.5,"         CFLvort=",E12.5,"   CFLmods=",E12.5,5x," *")') &
-                     CFLacou,CFLvort,CFLmods
+       WRITE(*,'("*  CFLreport=",E12.5,"         CFLnonl=",E12.5,"   CFLdiff=",E12.5,5x," *")') &
+                     CFLreport,CFLnonl,MAX(CFLvisc,CFLthrm,CFLspec)
+       WRITE(*,'("*    CFLbuff=",E12.5,"         CFLvort=",E12.5,"   CFLmods=",E12.5,5x," *")') &
+                     CFLbuff,CFLvort,CFLmods
        WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
                      layertop, layerbot, layerwidth
        WRITE(*,'("*centlinerho=",E12.5,"       centlineY=",E12.5," centlineX=",E12.5,5x," *")') &
@@ -6988,10 +7109,10 @@ CONTAINS
 
     IF (par_rank==0) THEN
        OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt",position="append")
-       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 58(e16.8 , '' ''),i12, '' ''  )' )  &
+       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 59(e16.8 , '' ''),i12, '' ''  )' )  &
                      t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                      scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
-                     CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,MAreport,maxsos,dt, &
+                     CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,CFLbuff,MAreport,maxsos,dt, &
                      layertop,layerbot,layerwidth,centxrhoval,centxrhoYval,centxYval,centxXval, &
                      VolXtop,VolXbot,VolXmix,VolYtop,VolYbot,VolYmix,VolDtop,VolDbot,VolDmix,VolVtop,VolVbot,VolVmix, &
                      Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk,ptsdifftot
@@ -7479,7 +7600,7 @@ CONTAINS
     IF (NOT(cuttop)) cuttopat=1.0e12_pr
     IF (NOT(cutbot)) cutbotat=-1.0e12_pr
 
-    IF (cent_j .LE. 0) cent_j = j_mx - cent_j
+    IF (cent_j .LE. 0) cent_j = j_mx + cent_j
     cent_n = mxyz(1)*2**(cent_j-1) + 1
     cent_dx = (xyzlimits(2,1)-xyzlimits(1,1))/REAL(cent_n-1,pr)
     IF (ALLOCATED(centrho))   DEALLOCATE(centrho)
@@ -7972,6 +8093,7 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
+    REAL (pr), DIMENSION (nwlt) :: ReU
 
     IF (it>0) dt_original = mydt_orig
 
@@ -8013,10 +8135,19 @@ CONTAINS
     CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
     CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
     CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
+
+    CALL user_bufferRe (ReU, nwlt)
+    gam(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*mu_in(Nspec) !mu_Nspec
+    DO l=1,Nspecm
+       gam(:) = gam(:) + ulocal(:,nspc(l))/ulocal(:,nden)*mu_in(l) !mu
+    END DO
+    CFLbuff = MAXVAL(2.0_pr*dt*ReU(:)*gam(:)/u(:,nden)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    CALL parallel_global_sum(REALMAXVAL=CFLbuff)
+
     IF (time_integration_method == TIME_INT_RK2 .OR. &
         time_integration_method == TIME_INT_RK4 .OR. &
         time_integration_method == TIME_INT_RK2TVD .OR. &
-        time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec)
+        time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec,CFLbuff)
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))

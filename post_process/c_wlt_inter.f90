@@ -134,7 +134,7 @@ PROGRAM wavelet_interpolation
      nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
      
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
-     ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )
+     ALLOCATE( u_out(0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3),3) )
      xx_out = 0.0_pr
      
      !
@@ -199,18 +199,17 @@ PROGRAM wavelet_interpolation
      !--------------- Unformatted output of real space data 
      !
      OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
-     DO idim = 1,dim
-        CALL clean_write (nxyz_out(idim)+1, xx_out(0,idim), 1.0e-12_pr)
-     END DO
+     !DO idim = 1,dim
+     !   CALL clean_write (nxyz_out(idim)+1, xx_out(0,idim), 1.0e-12_pr)
+     !END DO
 
-     CALL clean_write ((nxyz_out(1)+1)*(nxyz_out(2)+1)*(nxyz_out(3)+1), u_out(0,0,0,1), 1.0e-12_pr)
+     !CALL clean_write ((nxyz_out(1)+1)*(nxyz_out(2)+1)*(nxyz_out(3)+1), u_out(0,0,0,1), 1.0e-12_pr)
      WRITE (1) dim
      ! then the new nx,ny,nz for this sub-domain
      WRITE (1)  ibounds(2)-ibounds(1)+1,ibounds(4)-ibounds(3)+1,ibounds(6)-ibounds(5)+1
      DO idim = 1,dim
         WRITE (1) xx_out(ibounds(2*idim-1):ibounds(2*idim),idim)
      END DO
-
      WRITE (1) u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1)
      PRINT *,' MIN/MAX VAL u_out : ', &
           MINVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1)), &

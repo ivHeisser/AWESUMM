@@ -15,31 +15,34 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'rt_IC.'
+file_gen = 'rt_CJ3.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -1.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -8.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  8.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 2               	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 4            	#  J_MX
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
-#j_zn = 2                #  j_zone
-#coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
-#coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
+j_zn = 2                #  j_zone
+coord_zone_min = -7.0,-5e+05,-5e+05		# XMINzone, etc
+coord_zone_max =  7.0, 5e+05, 5e+05		# XMAXzone, etc
 
-#M_vector = 8,4,4	#  Mx, etc
-M_vector = 128,64,64	#  Mx, etc
+#M_vector = 256,16,16	#  Mx, etc
+#M_vector = 1024,64,64	#  Mx, etc
+#M_vector = 512,32,32	#  Mx, etc
+M_vector = 64,4,4	#  Mx, etc
+#M_vector = 128,64,64	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -52,9 +55,9 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-4  # EPS used to adapt initial grid  
-eps_run  = 1.0000000e-3  # EPS used in run  
-eps_adapt_steps = 10     # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-3  	#  EPS used in run  
+eps_adapt_steps = 10             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -79,7 +82,7 @@ t_end = 1.00000e+02 	#  tend
 dt = 1.0000000e-06      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -90,13 +93,13 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0500      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/rt_jt.0001.p0.res'
+IC_filename = 'results/rt_CJ3_61.0646.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -197,10 +200,10 @@ Re  = 5.0000000e+03          #  Re: Reynolds Number
 Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 0.200000e-00          #  Ma: Mach Number
-At  = 0.500000e-00          #  At: Atwood Number
-Gr  = -0.1000000e-00          #  Gr: Mesh Grashof Number, set <0 to use inp Re
-Rep = 1.0000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use inp Re
+Ma  = 0.7500000e-00          #  Ma: Mach Number
+At  = 0.5000000e-00          #  At: Atwood Number
+Gr  = -0.100000e-00          #  Gr: Mesh Grashof Number, set <0 to use inp Re
+Rep = 2.5000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use inp Re
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 adaptAt = T                  # adaptAt: T to modify At to get effective At = input At due to peakchange
@@ -215,7 +218,7 @@ preconditionit = F #preconditionit: TRUE - use user_preconditioner
 
 ########## VISCOUS BUFFER LAYER ##########
 buffRe      = T            # buffRe: T to change Reynolds number near boundaries
-Rebnd       = 1.00000e+02  # Rebnd: Reynolds Number on boundaries
+Rebnd       = 100.0000e+00  # Rebnd: Reynolds Number on boundaries
 adaptbuffRe = F            # adaptbuffRe: T to adapt on buffer layer - sets obstacle to T
 maskscl     = 1.0          # maskscl: scale for mask, set < 0 for default
 buffRewait  = F            # buffRewait: T to wait until acoustic waves reach boundaries to do buffRe
@@ -224,13 +227,13 @@ polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use ta
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  0.50,  0.30,  0.30,  0.10,  0.05     # buffRed(1:5): buffRe distances
+buffRed  =  1.00,  0.40,  0.10,  0.40,  0.10     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
 doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 5     # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
+BCver = 15     # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
                #        11=Dirichlet w/o density, 12=Dirichlet=0, 13=Dirichlet w/ density
 evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
@@ -266,13 +269,13 @@ buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
 #########################################
 
 ########## COORDZONE ##########
-Lczn = 5.000000e-02      # Lcoordzn: length of coord_zone on one side
-tfacczn = -1.100000e-00  # tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification
-itfacczn = 1.100000e-00  # itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0
+Lczn = 0.500000e-00      # Lcoordzn: length of coord_zone on one side
+tfacczn  = -1.000000e-00  # tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification
+itfacczn = -1.100000e-00  # itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0
 ###############################
 
 ########## INITIAL CONDITIONS ##########
-ICver = 4         # ICver: version for IC -> 1:flat no pert
+ICver = 3         # ICver: version for IC -> 1:flat no pert
                   #                       -> 2:int no pert
                   #                       -> 3:flat vel pert
                   #                       -> 4:int p pert
@@ -283,13 +286,13 @@ temphump = F      # temphump: T to add temperature hump
    tempamp = 1.000000e-01     # tempamp: amplitude for temperature hump
    tempsig = 1.000000e-01     # tempsig: sigma for temperature hump
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
-Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave
+Amp_in = 5.00000e-03           # Amp_in: initial amplitude for sine wave
 AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
 
 newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, for LST growth rate n
 
    ##Setting Deltas##
-   icerfdelta = 1.0000e-01        # icerfdelta: delta to be used in IC inside DERF
+   icerfdelta = 2.0000e-02        # icerfdelta: delta to be used in IC inside DERF
    ictanhdelta = 0.25000e-02      # ictanhdelta: delta to be used in IC inside TANH
    compdelta = T                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
       ##if true (compute deltas) 
@@ -385,13 +388,13 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 #####################################
 
 ########## STATS ##########
-layerthresh = 0.1   # layerthresh: threshold for layer width calculation
+layerthresh = 0.01   # layerthresh: threshold for layer width calculation
 ptsdiff = 4          # ptsdiff: points in y and z to calc diffusion layer height, negative to use M_vector
 stat_filebase = 'stats/noname'
 same_filename = T  #use filegen for stat_filebase
 erase_old     = F  #write over existing stat_filebase
-cent_j = 0   #j: level for centerline resolution, <=0 to set equal to  j_mx-cent_j
-docent = T   #docent: T to save cents
+cent_j = 0         #j: level for centerline resolution, <=0 to set equal to  j_mx+cent_j
+docent = T         #docent: T to save cents
 ###########################
 
 ###############################################################################################################################################################

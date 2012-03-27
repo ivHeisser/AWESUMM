@@ -19,10 +19,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
     slicenum = 1;  %for 3d cases, slice number to plot
-    dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
+    dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
     slideshow = 1;  %flip through domain if equal to 1 for 3d case... first var only
     slidenums = 16;  %number of slides during slidshow, 0 to show all
-    waitforme = 0;  %set to length of pause during slideshow, otherwise set to zero to flip through automatically
+    waitforme = 0;  %set to length of pause during slideshow, otherwise set to zero to flip through manually
     
     colorbarloc    = 'SouthOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc      = 'EastOutside';  %location of legend, set to 0 to not display legend
@@ -32,12 +32,12 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [-1 1 0 1 -10 10];
-    j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20 
+    bounds = [-8 8 0 1 -10 10];
+    j_maxes = 0; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = 9; %number of x-lines to plot        
+    numxlines  = 17; %number of x-lines to plot        
     numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
@@ -52,10 +52,11 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef
-    dogrid = 0;    %1 to do grid
+    dogrid = 1;    %1 to do grid
     dodom = 0;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
     dostat = 0;    %1 to call user_statread function to plot stat
+    forceno2Dplots = 0;
     
     plotdom = 1;   %1 to use plot for domain... 0 to use scatter, which can be more expensive, but faster
     
@@ -120,7 +121,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             colmin=min(u_var3d_use(:));
             if dimtoslice==1
                 numslides=length(u_var3d_use(1,:,1));
-                for myi=1:slidenums
+                for myi=1:slidenums+1
                     ii=(myi-1)*floor(numslides/slidenums)+1;
                     clf reset
                     [newx, newy, newu] = rearrangesol(ys3D,zs3D,reshape(u_var3d_use(:,ii,:),length(u_var3d_use(:,1,1)),[])');
@@ -134,7 +135,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 end
             elseif dimtoslice==2
                 numslides=length(u_var3d_use(:,1,1));
-                for myi=1:slidenums
+                for myi=1:slidenums+1
                     ii=(myi-1)*floor(numslides/slidenums)+1;
                     clf reset
                     [newx, newy, newu] = rearrangesol(xs3D,zs3D,reshape(u_var3d_use(ii,:,:),length(u_var3d_use(1,:,1)),[])');
@@ -148,7 +149,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 end
             else
                 numslides=length(u_var3d_use(1,1,:));
-                for myi=1:slidenums
+                for myi=1:slidenums+1
                     ii=(myi-1)*floor(numslides/slidenums)+1;                    
                     clf reset
                     [newx, newy, newu] = rearrangesol(xs3D,ys3D,reshape(u_var3d_use(:,:,ii),length(u_var3d_use(:,1,1)),[]));         
@@ -167,7 +168,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     [xs, ys, u_vars] = user_readallvars(el_myplot_comps, el_filebase, el_station_num, el_spm);
     el_gen_var = char(el_myplot_comps(gridvar));
     
-    if el_cleanup==1
+    if el_cleanup==1 && forceno2Dplots==0
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     end
     
@@ -219,6 +220,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         suby=1;
     end
 
+    if forceno2Dplots==0
     for ii=1:numplots
         if el_cleanup==1
             subplot(subx,suby,ii)
@@ -322,6 +324,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
 
         curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num));
         savefig(curstr, 'png', '-r120')
+    end
     end
       
     if numxlines>0
