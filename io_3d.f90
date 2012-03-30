@@ -4130,6 +4130,17 @@ CONTAINS
     ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
     IC_repartition = .TRUE.
     call input_logical ('IC_repartition',IC_repartition,'default')
+
+    ! parameter to control the interpolation zone setup at j_mn in adjacent_wlt_DB for a parallel run
+    !  0  - (default) adj points at j_mn are only added to the processor itself and not to the boundary zone
+    !  1  - ... are added at upper-rightmost side of every adj point at j_mn belonging to the current processor
+    !  2  - ... at all sides (+1 and -1) from point belonging to the current processor
+    !  3  - ... (+2 +1, -1)
+    !  4  - ... (+2, +1, -1, -2), etc.
+    ! -1  - all the points are added at j_mn level as adjacent
+    interpolation_adj = 0
+    call input_integer ('interpolation_adj',interpolation_adj,'default')
+
 #endif
 
     
@@ -4139,6 +4150,7 @@ CONTAINS
     IC_par_size = 0
     call input_integer ('IC_processors',IC_par_size,'default')
 
+    
   END SUBROUTINE read_input
 
   

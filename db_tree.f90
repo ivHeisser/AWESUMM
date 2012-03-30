@@ -983,7 +983,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: ixyz_loc(1:dim),j,pos,loc_list
     DECLARE_NODE_POINTER :: c_pointer
     INTEGER  :: ierr, id
-    
+
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
     
   END SUBROUTINE set_id
@@ -1495,8 +1495,9 @@ CONTAINS
          wlt_type, face_type, i, ii, jadj, ixyz(dim), idim,   &
          id, proc, size_node, num, num_recv, &
          pos_try, &                                         ! set 'adjacent' to pos_try nodes
-         pos_set                                            ! set 'adjacent' as pos_set
-
+         pos_set, &                                         ! set 'adjacent' as pos_set
+         i_p_cube(0:dim), ixyz_cube(1:dim)                  ! to set zone around the current processor's adj.
+    
     INTEGER*8              :: i_p(0:dim) 
 
     do_in_adapt_grid = .TRUE.
@@ -1610,18 +1611,75 @@ CONTAINS
 !!$       STOP
 !!$    ENDIF
     
+
+
+    
     ! include all points j<= j_mn (belonging to current processor)
     ! belonging to all the processors, so we will not touch j<= j_mn in make_list_and_inform() calls ! Nov 2010
+    !
+    !Oleg 04.26.2010: these features is reserected - it minimizes memory for very large j_mn
+    !Oleg 04.26.2010: points are only added to the processor itself and not to the boundary zone
+    !
+    ! Set interpolation_adj input parameter to control the interpolation zone setup at j_mn for a parallel run
+    !  0  -   x    (default) adj points at j_mn are only added to the processor itself and not to the boundary zone
+    !  1  -   xo    ... are added at upper-rightmost side of every adj point at j_mn belonging to the current processor
+    !  2  -  oxo    ... at all sides (+1 and -1 at j_mn) from point belonging to the current processor
+    !  3  -  oxoo   ... (+2 +1, -1)
+    !  4  - ooxoo   ... (+2, +1, -1, -2), etc.
+    ! -1  -oooxoooooooooooooooooooooooooooooooooooooo..... - all the points are added at j_mn level as adjacent
+    
     step = 2**(j_mx - j_mn)
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
-       ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  !Oleg 04.26.2010: these features is reserected - it minimizes memory for very large j_mn
-       IF (cproc.EQ.par_rank) CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) !Oleg 04.26.2010: points are only added to the processor itself and not to the boundary zone
-    END DO
+    
+    
+    !IF (par_rank.NE.0) CALL parallel_finalize; STOP
+
+    
+#ifdef MULTIPROC
+    IF (interpolation_adj.LT.0) THEN
+#endif
+       
+       ! all the points are added at j_mn level as adjacent
+       DO i = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+          CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
+       END DO
+       
+#ifdef MULTIPROC
+    ELSE IF (interpolation_adj.EQ.0) THEN
+       ! add the point itself only
+       DO i = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+          CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  
+          IF (cproc.EQ.par_rank) CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
+       END DO
+
+    ELSE
+       ! adj points are added in a given zone around each adj: (interpolation_adj+1)/2 --- interpolation_adj/2
+       i_p_cube(0) = 1
+       i_p_cube(1:dim) = interpolation_adj
+       DO i =1, dim
+          i_p_cube(i) = i_p_cube(i-1)*i_p_cube(i)
+       END DO
+       
+       DO i = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+          CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)
+          IF (cproc.EQ.par_rank) THEN
+             DO ii = 1,i_p_cube(dim)
+                ixyz_cube(1:dim) = ixyz_DB(1:dim) - (interpolation_adj/2)*step + INT(MOD(ii-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step
+                ixyz_cube(1:dim) = (1-prd(1:dim))*MIN(MAX(ixyz_cube(1:dim),0),nxyz_DB(1:dim)) + &
+                     prd(1:dim)*MOD(ixyz_cube(1:dim)+9*nxyz_DB(1:dim),nxyz_DB(1:dim))
+                CALL set_id (ixyz_cube, j_mx, pos_set, beg_list)
+             END DO
+          END IF
+       END DO
+       
+    END IF
+#endif
     
     
     IF ( BTEST(debug_level,3) ) &

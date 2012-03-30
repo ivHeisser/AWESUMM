@@ -62,8 +62,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     gridvar = 1;   %number in list to use for grid, coef, domain, etc.
     
-    varmaxes = 0;%[0.6 1.5 2.5];
-    varmines = 1;%[0.4 0.5 -2.5];
+    varmaxes = -0.1;%[0.6 1.5 2.5];
+    varmines = 0.1;%[0.4 0.5 -2.5];
     vartitles = {};%{'Mass Fraction', 'Density', 'Vorticity'};
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
 

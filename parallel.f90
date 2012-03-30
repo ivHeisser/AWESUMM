@@ -23,6 +23,24 @@
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
 
+
+
+
+
+!-------------------------------------------------------!
+! option to use MPI_ISend/IRecv instead of MPI_Alltoall !
+! (1) DO irecv; DO isend; waitall; waitall
+!#define COMM_ONE2ONE_RKL
+! (2) circular isend-irecv; waitall; waitall
+!#define COMM_ONE2ONE_RKL_1
+!-------------------------------------------------------!
+
+
+
+
+
+
+
 !
 ! Parallel processing related subroutines
 ! which are to be empty if compiled for a
@@ -68,6 +86,7 @@ MODULE parallel
   INTEGER :: IC_par_size, &                        ! par_size in .res file (may differ from par_size)
        n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
        n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
+  
 
   PRIVATE :: &
        pretty_print_array                          ! pretty print array
@@ -93,6 +112,13 @@ MODULE parallel
   !                              ! detect (new_grid -> false) termination of adaptation to IC cycle and run extra
   !                              ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
   
+  INTEGER :: interpolation_adj ! parameter to control the interpolation zone setup at j_mn in adjacent_wlt_DB for a parallel run
+  !                            !  0  - (default) adj points at j_mn are only added to the processor itself and not to the boundary zone
+  !                            !  1  - ... are added at upper-rightmost side of every adj point at j_mn belonging to the current processor
+  !                            !  2  - ... at all sides (+1 and -1) from point belonging to the current processor
+  !                            !  3  - ... (+2 +1, -1)
+  !                            !  4  - ... (+2, +1, -1, -2), etc.
+  !                            ! -1  - all the points are added at j_mn level as adjacent
   
   INTEGER, ALLOCATABLE, TARGET :: &         
        procbuffer_to_send(:,:),                  & ! number of such nodes (lev,proc)
@@ -177,8 +203,9 @@ CONTAINS
 #define MPI_BARRIER MPI_BARRIER_
 #define MPI_BCAST MPI_BCAST_
 #define MPI_GATHER MPI_GATHER_
-!#define MPI_ISEND MPI_ISEND_
-!#define MPI_IRECV MPI_IRECV_
+#define MPI_ISEND MPI_ISEND_
+#define MPI_IRECV MPI_IRECV_
+#define MPI_WAITALL MPI_WAITALL_
 #define MPI_SEND MPI_SEND_
 #define MPI_RECV MPI_RECV_
 #endif
@@ -195,8 +222,9 @@ CONTAINS
 #define MPI_BARRIER MPI_BARRIER__
 #define MPI_BCAST MPI_BCAST__
 #define MPI_GATHER MPI_GATHER__
-!#define MPI_ISEND MPI_ISEND__
-!#define MPI_IRECV MPI_IRECV__
+#define MPI_ISEND MPI_ISEND__
+#define MPI_IRECV MPI_IRECV__
+#define MPI_WAITALL MPI_WAITALL__
 #define MPI_SEND MPI_SEND__
 #define MPI_RECV MPI_RECV__
 #endif
@@ -447,11 +475,20 @@ CONTAINS
     OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
+#if defined (COMM_ONE2ONE_RKL) || defined (COMM_ONE2ONE_RKL_1)
+    INTEGER :: sreq(par_size), &
+         rreq(par_size), &                      ! MPI_Request
+         sstat(MPI_STATUS_SIZE,par_size), &
+         rstat(MPI_STATUS_SIZE,par_size), &     ! MPI_Status
+         scount, rcount, shift, proc1
+#endif
+
     MPIALLTOALL_counter(:) = 0
     
     
     CALL timer_start(6)
-
+    
+    
     ! numbers of nodes to request from other processors have been set in
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
@@ -535,6 +572,53 @@ CONTAINS
     sdispl = sdispl*anvar
 
     ! Redistribute function values among the processors
+!#undef COMM_ONE2ONE_RKL_1
+#ifdef COMM_ONE2ONE_RKL_1
+    scount = 0
+    rcount = 0
+    
+    DO shift=1,par_size-1
+       proc1 = MOD(par_rank+shift,par_size)
+       IF ( pbr(proc1).NE.0 ) THEN
+          rcount = rcount + 1
+          CALL MPI_IRECV( valuebuffer_to_recv(sdispl(proc1)+1), pbr(proc1), MPI_DOUBLE_PRECISION, &
+               proc1, proc1, MPI_COMM_WORLD, rreq(rcount), ierror ) !dest, tag, etc.
+       END IF
+       proc = MOD(par_size+par_rank-shift, par_size)
+       IF ( pbs(proc).NE.0 ) THEN
+          scount = scount + 1
+          CALL MPI_ISEND( valuebuffer_to_send(rdispl(proc)+1), pbs(proc), MPI_DOUBLE_PRECISION, &
+               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+
+    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
+    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+
+#elif COMM_ONE2ONE_RKL
+    scount = 0
+    rcount = 0
+    
+    DO proc=0, par_size-1
+       IF ( pbr(proc).NE.0 ) THEN
+          rcount = rcount + 1
+          CALL MPI_IRECV( valuebuffer_to_recv(sdispl(proc)+1), pbr(proc), MPI_DOUBLE_PRECISION, &
+               proc, proc, MPI_COMM_WORLD, rreq(rcount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+    DO proc=0, par_size-1
+       IF ( pbs(proc).NE.0 ) THEN
+          scount = scount + 1
+          CALL MPI_ISEND( valuebuffer_to_send(rdispl(proc)+1), pbs(proc), MPI_DOUBLE_PRECISION, &
+               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+
+    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
+    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+    
+#else !COMM_ONE2ONE_RKL
+
     CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
          pbs,                          &
          rdispl,                       &
@@ -545,8 +629,11 @@ CONTAINS
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
     MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
+#endif !COMM_ONE2ONE_RKL
+
     
-    
+
+
 #ifdef COMMDEBUG_comm_rkl
     !WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv
     CLOSE(DU)
@@ -1444,7 +1531,7 @@ CONTAINS
   SUBROUTINE parallel_init
     USE wlt_vars                           ! dim, j_lev, j_mx, nxyz
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
-    INTEGER :: ierror
+    INTEGER :: ierror,i
     
     CALL MPI_INIT(ierror)
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
@@ -3211,3 +3298,8 @@ CONTAINS
   END SUBROUTINE test_error
   
 END MODULE parallel
+
+
+#ifdef COMM_ONE2ONE_RKL
+#undef COMM_ONE2ONE_RKL
+#endif

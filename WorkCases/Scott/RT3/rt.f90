@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbuff, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
+  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -7092,7 +7092,7 @@ CONTAINS
        WRITE(*,'("*  CFLreport=",E12.5,"         CFLnonl=",E12.5,"   CFLdiff=",E12.5,5x," *")') &
                      CFLreport,CFLnonl,MAX(CFLvisc,CFLthrm,CFLspec)
        WRITE(*,'("*    CFLbuff=",E12.5,"         CFLvort=",E12.5,"   CFLmods=",E12.5,5x," *")') &
-                     CFLbuff,CFLvort,CFLmods
+                     MAX(CFLbffv,CFLbfft,CFLbffs),CFLvort,CFLmods
        WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
                      layertop, layerbot, layerwidth
        WRITE(*,'("*centlinerho=",E12.5,"       centlineY=",E12.5," centlineX=",E12.5,5x," *")') &
@@ -7109,10 +7109,10 @@ CONTAINS
 
     IF (par_rank==0) THEN
        OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt",position="append")
-       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 59(e16.8 , '' ''),i12, '' ''  )' )  &
+       WRITE(UNIT=55,ADVANCE='NO', FMT='( 2(e16.8 , '' ''),i12, '' '', 61(e16.8 , '' ''),i12, '' ''  )' )  &
                      t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), &
                      scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), &
-                     CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,CFLbuff,MAreport,maxsos,dt, &
+                     CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,CFLbffv,CFLbfft,CFLbffs,MAreport,maxsos,dt, &
                      layertop,layerbot,layerwidth,centxrhoval,centxrhoYval,centxYval,centxXval, &
                      VolXtop,VolXbot,VolXmix,VolYtop,VolYbot,VolYmix,VolDtop,VolDbot,VolDmix,VolVtop,VolVbot,VolVmix, &
                      Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk,ptsdifftot
@@ -8091,7 +8091,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
-    REAL (pr), DIMENSION(nwlt) :: gam, sos
+    REAL (pr), DIMENSION(nwlt) :: gam, sos, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: ReU
 
@@ -8137,17 +8137,35 @@ CONTAINS
     CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
 
     CALL user_bufferRe (ReU, nwlt)
-    gam(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*mu_in(Nspec) !mu_Nspec
+    props1(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*mu_in(Nspec) !mu_Nspec
     DO l=1,Nspecm
-       gam(:) = gam(:) + ulocal(:,nspc(l))/ulocal(:,nden)*mu_in(l) !mu
+       props1(:) = props1(:) + ulocal(:,nspc(l))/ulocal(:,nden)*mu_in(l) !mu
     END DO
-    CFLbuff = MAXVAL(2.0_pr*dt*ReU(:)*gam(:)/u(:,nden)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    CALL parallel_global_sum(REALMAXVAL=CFLbuff)
+    CFLbffv = MAXVAL(2.0_pr*dt*ReU(:)*props1(:)/u(:,nden)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    CALL parallel_global_sum(REALMAXVAL=CFLbffv)
+
+    props1(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*cp_in(Nspec) !cp_Nspec
+    props2(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))/MW_in(Nspec) !R_Nspec
+    props3(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*kk_in(Nspec) !kk_Nspec
+    DO l=1,Nspecm
+       props1(:) = props1(:) + ulocal(:,nspc(l))/ulocal(:,nden)*cp_in(l) !cp
+       props2(:) = props2(:) + ulocal(:,nspc(l))/ulocal(:,nden)/MW_in(l) !R
+       props3(:) = props3(:) + ulocal(:,nspc(l))/ulocal(:,nden)*kk_in(l) !kk
+    END DO
+    CFLbfft = MAXVAL(2.0_pr*dt*ReU(:)*props3(:)/u(:,nden)/(props1(:)-props2(:))*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    CALL parallel_global_sum(REALMAXVAL=CFLbfft)
+
+    props1(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*bD_in(Nspec) !bD_Nspec
+    DO l=1,Nspecm
+       props1(:) = props1(:) + ulocal(:,nspc(l))/ulocal(:,nden)*bD_in(l) !bD
+    END DO
+    CFLbffs = MAXVAL(2.0_pr*dt*ReU(:)*props1(:)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    CALL parallel_global_sum(REALMAXVAL=CFLbffs)
 
     IF (time_integration_method == TIME_INT_RK2 .OR. &
         time_integration_method == TIME_INT_RK4 .OR. &
         time_integration_method == TIME_INT_RK2TVD .OR. &
-        time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec,CFLbuff)
+        time_integration_method == TIME_INT_RK3TVD ) CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))
