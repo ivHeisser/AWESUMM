@@ -595,7 +595,7 @@ CONTAINS
     CALL MPI_WAITALL( scount, sreq, sstat, ierror)
     CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
 
-#elif COMM_ONE2ONE_RKL
+#elif defined COMM_ONE2ONE_RKL
     scount = 0
     rcount = 0
     
