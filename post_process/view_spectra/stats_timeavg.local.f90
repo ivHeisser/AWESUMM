@@ -9,7 +9,7 @@ CONTAINS
 
   IMPLICIT NONE
  
-  INTEGER :: Nit, k, it, s0, status, counter
+  INTEGER :: Nit, k, station_num, s0, status, counter
   INTEGER :: Kmax, begin_station_num, end_station_num, step_station_num  
   INTEGER, DIMENSION(:), ALLOCATABLE :: Kmax_arr
   REAL (pr) :: s1, s2
@@ -23,11 +23,15 @@ CONTAINS
     
     call start_reader(TRIM(file_name))      ! initialize general file reader
     
-    call input_string ('file_name',file_gen,'stop', &
-         '  base file name')
+    res_path = 'results/'
+    call input_string ('results_dir',        res_path,          'default','results_dir')
+    res_path = TRIM(ADJUSTL(res_path))
+    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+
+    call input_string ('file_name',file_gen,'stop', '  base file name')
+    IF (file_gen(LEN_TRIM(file_gen):LEN_TRIM(file_gen)) .NE. '.') file_gen = TRIM(ADJUSTL(file_gen))//'.'
     
-    call input_integer ('Kmax',Kmax,'stop', &
-           '  maximum wavenumber for which spectrum is computed')
+    call input_integer ('Kmax',              Kmax,              'stop',  '  maximum wavenumber for which spectrum is computed')
  
     CALL input_integer ('begin_station_num', begin_station_num, 'stop',  '  begin_station_num')
     CALL input_integer ('end_station_num',   end_station_num,   'stop',  '  end_station_num')
@@ -37,10 +41,11 @@ CONTAINS
 	ALLOCATE(Kmax_arr(Nit))
     
    counter = 0
-   DO it = begin_station_num, end_station_num, step_station_num
-	  WRITE(file_num_str,FILE_NUM_FMT) it  
-      OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
-      PRINT *, 'Reading station_num :', it
+   DO station_num = begin_station_num, end_station_num, step_station_num
+	  WRITE(file_num_str,FILE_NUM_FMT) station_num  
+      IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.spectra' )
+      OPEN(1,file=IC_filename,STATUS='OLD')
+      PRINT *, 'Reading station_num :', station_num
  
       READ(1,*)  
       k=0
@@ -57,11 +62,12 @@ CONTAINS
 	ALLOCATE(spectra(Kmax,2))
     spectra(:,:) = 0.0
     
-   counter = 0
-    DO it = begin_station_num, end_station_num, step_station_num
-	  WRITE(file_num_str,FILE_NUM_FMT) it  
-      OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
-      PRINT *, 'Reading station_num :', it
+    counter = 0
+    DO station_num = begin_station_num, end_station_num, step_station_num
+	  WRITE(file_num_str,FILE_NUM_FMT) station_num  
+      IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.spectra' )
+      OPEN(1,file=IC_filename,STATUS='OLD')
+      PRINT *, 'Reading station_num :', station_num
  
       READ(1,'(A256)') file_name 
 	  counter = counter + 1
@@ -73,7 +79,7 @@ CONTAINS
       CLOSE(1)
     END DO
    
-    OPEN(1,file='results/'//TRIM(file_gen)//'.avg.spectra',STATUS='UNKNOWN')
+    OPEN(1,file=TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//'avg.spectra' ),STATUS='UNKNOWN')
     WRITE(1,*) TRIM(file_name)
     DO k = 1, Kmax
        WRITE (1,*) k,' ',spectra(k,1)/REAL(Nit,pr),' ',spectra(k,2)/REAL(Nit,pr)
