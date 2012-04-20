@@ -7,7 +7,7 @@
 
 
 #PBS -l walltime=24:00:00
-#PBS -q janus-small 
+#PBS -q crc-serial 
 
 # janus-debug  - Jobs up to 512   cores for up to  1  hour.
 # janus-short  -      up to 1024  cores for up to  2  hours.
@@ -25,7 +25,7 @@
 # #PBS -l mem=6gb,nodes=16:ppn=4
 # #PBS -l mem=3gb,nodes=8:ppn=8
 #
-#PBS -l nodes=2:ppn=12
+#PBS -l nodes=1:ppn=1
 
 
 #
@@ -51,4 +51,4 @@ cd $PBS_O_WORKDIR
 # ulimit -s unlimited
 # ulimit -a
 
-mpirun -np 20 ./wlt_3d_parallel_cmp_flow_biasmask.out scatter_J9.inp > scatter_J9.log
+./wlt_3d_db_tree_cmp_flow_noeuler.out benchmark_12_12.inp

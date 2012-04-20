@@ -6,8 +6,8 @@
 
 
 
-#PBS -l walltime=4:00:00
-#PBS -q janus-short 
+#PBS -l walltime=120:00:00
+#PBS -q crc-serial
 
 # janus-debug  - Jobs up to 512   cores for up to  1  hour.
 # janus-short  -      up to 1024  cores for up to  2  hours.
@@ -25,13 +25,13 @@
 # #PBS -l mem=6gb,nodes=16:ppn=4
 # #PBS -l mem=3gb,nodes=8:ppn=8
 #
-#PBS -l nodes=3:ppn=12
+#PBS -l nodes=1:ppn=1
 
 
 #
 # This sets nodes as non-shared: Set a node access policy to reserve a node, otherwise if you do not use all the cores another job might use what cores are unallocated. 
 #
-#PBS -l naccesspolicy=singleuser
+##PBS -l naccesspolicy=singleuser
 
 
 #
@@ -51,4 +51,5 @@ cd $PBS_O_WORKDIR
 # ulimit -s unlimited
 # ulimit -a
 
-mpirun -np 36 ./wlt_3d_parallel_cmp_flow_biasnorm.out IC_R150_J9_restart.inp > IC_R150_J9_restart.log
+##./wlt_3d_db_tree_CAD.out CAD_1.inp
+mpirun -np 1 ./wlt_3d_parallel_CAD.out CAD_1.inp

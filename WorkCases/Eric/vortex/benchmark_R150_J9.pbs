@@ -6,8 +6,8 @@
 
 
 
-#PBS -l walltime=4:00:00
-#PBS -q janus-short 
+#PBS -l walltime=7:00:00:00
+#PBS -q janus-long
 
 # janus-debug  - Jobs up to 512   cores for up to  1  hour.
 # janus-short  -      up to 1024  cores for up to  2  hours.
@@ -25,7 +25,7 @@
 # #PBS -l mem=6gb,nodes=16:ppn=4
 # #PBS -l mem=3gb,nodes=8:ppn=8
 #
-#PBS -l nodes=3:ppn=12
+#PBS -l nodes=2:ppn=9
 
 
 #
@@ -51,4 +51,4 @@ cd $PBS_O_WORKDIR
 # ulimit -s unlimited
 # ulimit -a
 
-mpirun -np 36 ./wlt_3d_parallel_cmp_flow_biasmask.out IC_R150_J9_restart.inp > IC_R150_J9_restart.log
+mpirun -np 18 ./wlt_3d_parallel_vortex.out benchmark_R150_J9.inp

@@ -4245,11 +4245,13 @@ e110: DO
       terminateAngle = startAngle + circleData(1,2)
       DO i = 1,nLines
          revolvedLineLinesIndex = revolvedLineLinesIndex + 1
-         revolvedLineLines(revolvedLineLinesIndex,1:6) = lineData(i,1:6)
-         ! If revolvedCircleLinesIndex will be out of array bounds of revolvedCircleLines next iteration, resize the array
-         IF (MOD(revolvedLineLinesIndex,10) == 0) THEN
+
+         IF (MOD(revolvedLineLinesIndex,10) == 0) THEN   !ERIC: switched the order
             CALL resizeRevolvedLineLines()
          END IF
+         revolvedLineLines(revolvedLineLinesIndex,1:6) = lineData(i,1:6)
+         ! If revolvedCircleLinesIndex will be out of array bounds of revolvedCircleLines next iteration, resize the array
+
       END DO
       ! Deallocate 2D curve data after finished with it
       CALL deallocate2DCurves()
@@ -5333,6 +5335,18 @@ e128: DO
    ! Allocates memory for storing surface data
    SUBROUTINE memoryAllocation()
       !---------------------Revolved Line Data---------------------
+      IF(ALLOCATED(revolvedLines))         DEALLOCATE(revolvedLines)
+      IF(ALLOCATED(revolvedLineAxes))      DEALLOCATE(revolvedLineAxes)
+      IF(ALLOCATED(revolvedLineRadial))      DEALLOCATE(revolvedLineRadial)
+      IF(ALLOCATED(revolvedLineAngles))      DEALLOCATE(revolvedLineAngles)
+      IF(ALLOCATED(revolvedLineNCircles))      DEALLOCATE(revolvedLineNCircles)
+      IF(ALLOCATED(revolvedLineCircles))      DEALLOCATE(revolvedLineCircles)
+      IF(ALLOCATED(revolvedLineNLines))      DEALLOCATE(revolvedLineNLines)
+      IF(ALLOCATED(revolvedLineLines))      DEALLOCATE(revolvedLineLines)
+      IF(ALLOCATED(revolvedLineNSplines))      DEALLOCATE(revolvedLineNSplines)
+      IF(ALLOCATED(revolvedLineExtrema))      DEALLOCATE(revolvedLineExtrema)
+
+
       ALLOCATE(revolvedLines(30,2))
       ALLOCATE(revolvedLineAxes(30,2))
       ALLOCATE(revolvedLineRadial(30,1))
@@ -5355,6 +5369,17 @@ e128: DO
       revolvedLineExtrema = 0.0
       revolvedLineRadial = 0.0
       !--------------------Revolved Circle Data--------------------
+      IF(ALLOCATED(revolvedCircles))      DEALLOCATE(revolvedCircles)
+      IF(ALLOCATED(revolvedCircleAxes))      DEALLOCATE(revolvedCircleAxes)
+      IF(ALLOCATED(revolvedCircleRadial))      DEALLOCATE(revolvedCircleRadial)
+      IF(ALLOCATED(revolvedCircleAngles))      DEALLOCATE(revolvedCircleAngles)
+      IF(ALLOCATED(revolvedCircleNCircles))      DEALLOCATE(revolvedCircleNCircles)
+      IF(ALLOCATED(revolvedCircleCircles))      DEALLOCATE(revolvedCircleCircles)
+      IF(ALLOCATED(revolvedCircleNLines))      DEALLOCATE(revolvedCircleNLines)
+      IF(ALLOCATED(revolvedCircleLines))      DEALLOCATE(revolvedCircleLines)
+      IF(ALLOCATED(revolvedCircleNSplines))      DEALLOCATE(revolvedCircleNSplines)
+      IF(ALLOCATED(revolvedCircleExtrema))      DEALLOCATE(revolvedCircleExtrema)
+
       ALLOCATE(revolvedCircles(10,14))
       ALLOCATE(revolvedCircleAxes(30,2))
       ALLOCATE(revolvedCircleRadial(30,2))
@@ -5377,6 +5402,25 @@ e128: DO
       revolvedCircleExtrema = 0.0
       revolvedCircleRadial = 0.0
       !-------------------------NURBS Data-------------------------
+      IF(ALLOCATED(NURBSKnot1))      DEALLOCATE(NURBSKnot1)
+      IF(ALLOCATED(NURBSKnot2))      DEALLOCATE(NURBSKnot2)
+      IF(ALLOCATED(NURBSWeights))      DEALLOCATE(NURBSWeights)
+      IF(ALLOCATED(NURBSPoints))      DEALLOCATE(NURBSPoints)
+      IF(ALLOCATED(NURBSIndices))      DEALLOCATE(NURBSIndices)
+      IF(ALLOCATED(NURBSU))      DEALLOCATE(NURBSU)
+      IF(ALLOCATED(NURBSV))      DEALLOCATE(NURBSV)
+      IF(ALLOCATED(NURBSNCircles))      DEALLOCATE(NURBSNCircles)
+      IF(ALLOCATED(NURBSCircles))      DEALLOCATE(NURBSCircles)
+      IF(ALLOCATED(NURBSNLines))      DEALLOCATE(NURBSNLines)
+      IF(ALLOCATED(NURBSLines))      DEALLOCATE(NURBSLines)
+      IF(ALLOCATED(NURBSNSplines))      DEALLOCATE(NURBSNSplines)
+      IF(ALLOCATED(NURBSSplines))      DEALLOCATE(NURBSSplines)
+      IF(ALLOCATED(NURBSSplinesBreaks))      DEALLOCATE(NURBSSplinesBreaks)
+      IF(ALLOCATED(NURBSPatch))      DEALLOCATE(NURBSPatch)
+      IF(ALLOCATED(NURBSPExtrema))      DEALLOCATE(NURBSPExtrema)
+      IF(ALLOCATED(NURBSExtrema))      DEALLOCATE(NURBSExtrema)
+      IF(ALLOCATED(eIndex))      DEALLOCATE(eIndex)
+
       ALLOCATE(NURBSKnot1(10,NURBSLength))
       ALLOCATE(NURBSKnot2(10,NURBSLength))
       ALLOCATE(NURBSWeights(10,NURBSLength))

@@ -50,8 +50,8 @@ MODULE debug_vars
   !  define USE_DEBUG_TIMERS to use the following
   !  timer related subroutines of that module
 #ifdef USE_DEBUG_TIMERS
-  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 8           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
-  INTEGER, PRIVATE, PARAMETER :: MAX_NUMBER_OF_TIMERS = 8      ! actual maximum number of timers (the size of INFO array)
+  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 10           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
+  INTEGER, PRIVATE, PARAMETER :: MAX_NUMBER_OF_TIMERS = 10      ! actual maximum number of timers (the size of INFO array)
   REAL(4), PRIVATE :: timer(2,MAX_NUMBER_OF_TIMERS)            ! array of timers (starttime:stoptime/sum,:)
   LOGICAL, PRIVATE :: timer_is_running(MAX_NUMBER_OF_TIMERS)   ! current timer status
 #endif
@@ -81,7 +81,9 @@ CONTAINS
          '!            5 - parallel_migrate             / reset after IC ==>  parallel_migrate, CUMULATIVE                     ', &
          '!            6 - parallel communicators       / reset after IC ==>  parallel communicators, CUMULATIVE               ', &
          '!            7 - wlt transform in main for each time step                                                            ', &
-         '!            8 - calculate cfl for each time step                                                                    '  &
+         '!            8 - calculate cfl for each time step                                                                    ', &
+         '!            9 - user_chi                                                                                            ', &
+         '!            10 - distance function                                                                                  '  &
          /)
     CHARACTER (LEN=LEN(INFO(1))) :: timer_header
     

@@ -735,18 +735,17 @@ CONTAINS
      !Set Density
      u(:,nden)              = 1.0_pr
 
-     IF(IC_gauss) u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-4.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
-     !IF(dim==3 .AND. IC_gauss) u(:,nden) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
      !Set Momentums
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
-
      !Set Energy
      u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 
      !Set species
      IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
+
+
              
      !Modify ICs for steady mean flow
      IF (ICver .NE. 0) THEN  
@@ -759,6 +758,13 @@ CONTAINS
         u(:,nvel(1))       = u(:,nvel(1))*(1.0_pr-penal)
         u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
      END IF     
+
+
+     IF(IC_gauss) THEN
+        u(:,nden) = 1.0_pr +1.0e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-4.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr )! gaussian centered on x = -2
+        u(:,neng) = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + 1.0_pr/(MW_in(Nspec)*(MW_in(Nspec)-1.0_pr)) + (1.0e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-4.0_pr)**2 + SUM(x(:,2:dim)**2,DIM=2)) / 0.04_pr ))/(MW_in(Nspec)-1.0_pr)
+        !IF(dim==3 .AND. IC_gauss) u(:,nden) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-2.0_pr)**2 + x(:,3)**2 + x(:,2)**2) / 0.04_pr )! gaussian centered on x = -2
+     END IF
      
   END IF
   !for BC's 
@@ -6051,7 +6057,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            )
 
       myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            + penal/eta_conv*vp_boundary*( & 
+            + penal/eta_conv/(MW_in(Nspec)-1.0_pr)*vp_boundary*( & 
             -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) ) &
             - penal/eta*SUM( ulc(:,nvel(1:dim))*v(:,1:dim),DIM=2 ) &
             -uu(:)/2.0_pr*penal*vp_boundary/eta_conv*( & 
@@ -6232,7 +6238,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            + penal/eta_conv*vp_boundary*( & 
+            + penal/eta_conv/(MW_in(Nspec)-1.0_pr)*vp_boundary*( & 
             -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2)) & 
             -uu(:,2)/2.0_pr * penal*vp_boundary/eta_conv*( & 
               -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2))&
@@ -6318,8 +6324,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call parallel_global_sum(REALMINVAL=minh)
 
     bias_delta = (zone_width+1.0_pr)*minh
-    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(2.0_pr*minh)
-    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+1.0_pr*minh,2.0_pr*minh))) , 0.0_pr )
+    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(5.0_pr*minh)
+    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+2.5_pr*minh,3.5_pr*minh))) , 0.0_pr )
     
 !!$    border_zone =  MIN(MAX((dist+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
     DO i = 1,dim
@@ -6418,11 +6424,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
     
     !IF(chi_smooth .AND. t<9.0_pr .AND. IC_restart_mode .NE.3) THEN
-    !IF(chi_smooth) THEN
+    IF(chi_smooth) THEN
       ! forcing(:,1)           = 0.0_pr
       ! smooth_coeff = -0.05_pr * (tanh(t-7.0_pr)-1.0_pr)/2.0_pr
        CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,-1.0_pr,6.0_pr,-2,j_lev,1,.FALSE.)
-   ! END IF
+    END IF
 
 !!$square obstacle
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
@@ -6548,7 +6554,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
-    CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask) !used in differencing bias around obstacle
+    IF(obstacle .AND. vp)CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask) !used in differencing bias around obstacle
 
 
     zeroFlux = 0
@@ -6621,7 +6627,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS) THEN 
-       IF(bias_diff) THEN  !use biased differencing around obstacle
+       IF(bias_diff .AND. vp) THEN  !use biased differencing around obstacle
           CALL c_diff_fast(v, duC(1:dim+Nspec,:,:), d2uC(1:dim+Nspec,:,:), j_lev, ng, meth_central, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
           !CALL c_diff_fast(v, duB(1:dim+Nspec,:,:), d2uB(1:dim+Nspec,:,:), j_lev, ng, meth_backward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
           !CALL c_diff_fast(v, duF(1:dim+Nspec,:,:), d2uF(1:dim+Nspec,:,:), j_lev, ng, meth_forward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
@@ -6741,7 +6747,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
       END DO
     END IF
     tempintd=ne*dim
-    IF(bias_diff) THEN !used biased differencing around obstacle
+    IF(bias_diff .AND. vp) THEN !used biased differencing around obstacle
        CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
@@ -6908,7 +6914,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
-    CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask)
+    IF(obstacle .AND. vp) CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask)
 
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = dervFlux + 1
@@ -7002,7 +7008,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !
     IF(NS) THEN 
        tempintd = 2*vshift
-       IF(bias_diff) THEN
+       IF(bias_diff .AND. vp) THEN
           CALL c_diff_fast(v_prev(:,:), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
           !CALL c_diff_fast(v_prev(:,:), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
           !CALL c_diff_fast(v_prev(:,:), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
@@ -7129,7 +7135,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
    END IF
     tempintd=ne*dim
     
-    IF(bias_diff) THEN
+    IF(bias_diff .AND. vp) THEN
        CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
        !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
@@ -7619,7 +7625,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        u_FWH(:,1) = u(:,nden)!density
        u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cp_in(Nspec)/ (1/MW_in(Nspec))-1.0_pr)  !pressure, is this even real???
        DO i = 1,dim
-          u_FWH(:,2+dim) = u(:,nvel(i))/u(:,nden) !x-velocity
+          u_FWH(:,2+i) = u(:,nvel(i))/u(:,nden) !velocity
        END DO
        CALL FWH_stats ( u_FWH,nwlt,dim+2,FWHdt,startup_flag)
     END IF

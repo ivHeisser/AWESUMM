@@ -15,9 +15,9 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'heat_test_vpr.'
+file_gen = 'vpr_.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
-#results_dir = '/lustre/janus_scratch/erbr9570/biasmask/scatter/'
+results_dir = '/lustre/janus_scratch/erbr9570/heat/vpr/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -31,7 +31,7 @@ j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 8            	#  J_MX
+J_MX = 9            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 

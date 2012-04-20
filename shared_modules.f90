@@ -172,6 +172,7 @@ MODULE share_kry
   IMPLICIT NONE
   PUBLIC
   INTEGER, PARAMETER :: kry_l = 8, kry_m = 2, n_grid = 2, j_it = 2
+!  INTEGER, PARAMETER :: kry_l = 20, kry_m = 5, n_grid = 2, j_it = 5
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step

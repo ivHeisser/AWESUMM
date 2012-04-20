@@ -2,10 +2,10 @@ PROG = fwh2d
 
 # You can use green.o IF U2=0 and the code will run faster
 
-OBJS =	fwh2d.o patches.o read_input.o read_patch_mm.o \
+OBJS =	fwh2d.o patches.o read_input.o read_patch_eric.o \
 solver.o hankel.o green2.o output_Gpp.o 
 
-LIBS =	-L. -lfftpack_dp -lc 
+LIBS =	-L./../fftpack -lfftpack_dp -lc 
 
 
 OPT = -O3
@@ -14,9 +14,9 @@ CC = icc
 CFLAGS = $(OPT)
 CXX = icc
 CXXFLAGS = -O3
-FC = ifc
+FC = ifort
 FFLAGS = $(OPT)
-F90 = ifc
+F90 = ifort
 F90FLAGS = $(OPT) -DFLOATS='real(8)' -DCMPLX='complex(8)' -cpp
 LDFLAGS = 
 EXEDIR = ./exe

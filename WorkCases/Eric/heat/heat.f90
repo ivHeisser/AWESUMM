@@ -515,7 +515,12 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, l
+    INTEGER :: i, l,ie
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
 
     REAL(pr), DIMENSION(nlocal,1) :: forcing
 
@@ -524,12 +529,34 @@ CONTAINS
   ELSE IF (IC_restart_mode .EQ. 0) THEN
      !Set Density
 
-     u(:,nden) = 0.0_pr 
+     u(:,nden) = 0.0_pr
+
+     DO ie = 1, ne_local
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+
+                IF( face(1) == -1  ) THEN             !Dirichlet BC's on the left      
+                   u(iloc(1:nloc),nden) = 1.0_pr 
+                END IF
+
+             END IF
+
+          END IF
+       END DO
+    END DO
 
  
 
      
-  END IF
+ END IF
 
   
   IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
@@ -537,7 +564,7 @@ CONTAINS
   
   !quiescent boundary for Freund
   bndvals(:,:)                  = 0.0_pr 
-  bndvals(nden,:)               =  1.0_pr
+  bndvals(nden,:)               =  0.0_pr
  
 END SUBROUTINE user_initial_conditions
 
@@ -572,10 +599,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(nwlt) :: iloc
     
     !shift markers for BC implementation
- 
-
-
-
 
     !BC for both 2D and 3D cases
 
@@ -994,17 +1017,20 @@ END SUBROUTINE user_initial_conditions
     !for organization, create upwind differencing
     DO i = 1,dim
        DO j = 1,myne_loc
-          du(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-          d2u(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
+!!$          du(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
+!!$          d2u(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
+
+          du(j,:,i) = duC(j,:,i)
+          d2u(j,:,i) = d2uC(j,:,i)
        END DO
     END DO
 
 
 
     !remove constitutive eqn from inside the obstacle
-    !DO i = 1,dim+1  
-    !   myrhs_loc((i-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
-    !END DO
+    DO i = 1,dim  
+       myrhs_loc((i-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+    END DO
 
 
    !density
@@ -1077,16 +1103,19 @@ END SUBROUTINE user_initial_conditions
   
     DO i = 1,dim
        DO j = 1,myne_loc
-          du(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-          d2u(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
+!!$          du(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
+!!$          d2u(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
+
+          du(j,:,i) = duC(j,:,i)
+          d2u(j,:,i) = d2uC(j,:,i)
        END DO
     
     END DO
 
 
-!!$    DO i = 1,dim  !remove constitutive eqn from inside the obstacle
-!!$       Dmyrhs_loc((i-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
-!!$    END DO
+    DO i = 1,dim  !remove constitutive eqn from inside the obstacle
+       Dmyrhs_loc((i-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+    END DO
 
    !density
        Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
@@ -1981,7 +2010,7 @@ END SUBROUTINE user_initial_conditions
 !!$       !n_var_hyper_active(nden) = .TRUE.
 !!$    END IF
 
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0 .AND. MOD(it,1000) .EQ. 0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'CFL    = ', cfl_out

@@ -2,28 +2,28 @@ PROG = fwh2d
 
 # You can use green.o IF U2=0 and the code will run faster
 
-OBJS =	fwh2d.o patches.o read_input.o read_patch_mm.o \
-solver.o hankel_r4.o green2.o output_Gpp.o nan.o
+OBJS =	fwh2d.o patches.o read_input.o read_patch_eric.o \
+solver.o hankel_r4.o green.o output_Gpp.o nan.o
 
 LIBS = -L./../fftpack -lfftpack -lc 
 
 
-OPT = -O3 -ip
+OPT = -O2 -ip
 
 CC = icc
 CFLAGS = $(OPT)
 CXX = icc
-CXXFLAGS = -O3
+CXXFLAGS = -O2
 FC = ifort
-FFLAGS = $(OPT)
+FFLAGS = $(OPT)  
 F90 = ifort
-F90FLAGS = $(OPT) -DFLOATS='real(4)' -DCMPLX='complex(4)' -cpp
+F90FLAGS = $(OPT) -DFLOATS='real(4)' -DCMPLX='complex(4)' -cpp 
 LDFLAGS = 
 EXEDIR = ./exe
 
 # The following OBJS & LIBS & F90FLAGS are for double precision calculations
 
-#OBJS = fwh2d.o patches.o read_input.o read_patch_mm.o \
+#OBJS = fwh2d.o patches.o read_input.o read_patch_eric.o \
 #solver.o hankel.o green.o output_Gpp.o
 
 #LIBS = -Lfftpack -lfftpack_dp -lc 

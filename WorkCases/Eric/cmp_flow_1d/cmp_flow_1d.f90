@@ -6085,7 +6085,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$            )
 
       myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            + penal/eta_conv*vp_boundary*( & 
+            + penal/eta_conv/(MW_in(Nspec)-1.0_pr)*vp_boundary*( & 
             -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2) ) &
             - penal/eta*SUM( ulc(:,nvel(1:dim))*v(:,1:dim),DIM=2 ) &
             -uu(:)/2.0_pr*penal*vp_boundary/eta_conv*( & 
@@ -6268,7 +6268,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) &
-            + penal/eta_conv*vp_boundary*( & 
+            + penal/eta_conv/(MW_in-1.0_pr)*vp_boundary*( & 
             -SUM(obs_norm(:,:)*dv(dim+1,:,:),DIM=2)) & 
             -uu(:,2)/2.0_pr * penal*vp_boundary/eta_conv*( & 
               -SUM(obs_norm(:,:)*dv(dim+3,:,:),DIM=2))&
@@ -6644,7 +6644,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     F(:,:) = 0.0_pr
     DO j = 1+doBC, dim  !iterate across dimensions
        jshift=ne*(j-1)
-       F(:,nden+jshift) = F(:,nden+jshift) + u_integrated(:,nvel(j))                          *(1.0_pr-penal)    ! rho*u_j
+       F(:,nden+jshift) = F(:,nden+jshift) + u_integrated(:,nvel(j))                         ! *(1.0_pr-penal)    ! rho*u_j
        DO i = 1, dim
           F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) + u_integrated(:,nvel(i))*v(:,j)        !  *(1.0_pr-penal)! rho*u_i*u_j
        END DO
@@ -7021,7 +7021,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     F(:,:) = 0.0_pr
     DO j = 1+doBC, dim
        jshift=ne*(j-1)
-       F(:,nden+jshift) = F(:,nden+jshift) + u_p(:,nvel(j))                                                                        *(1.0_pr-penal)! rho*u_j
+       F(:,nden+jshift) = F(:,nden+jshift) + u_p(:,nvel(j))                                                                       ! *(1.0_pr-penal)! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) + u_prev(:,nvel(i))*v_prev(:,vshift+j) + u_p(:,nvel(i))*v_prev(:,j)          !  *(1.0_pr-penal)
        END DO
