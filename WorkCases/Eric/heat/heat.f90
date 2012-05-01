@@ -1028,9 +1028,9 @@ END SUBROUTINE user_initial_conditions
 
 
     !remove constitutive eqn from inside the obstacle
-    DO i = 1,dim  
-       myrhs_loc((i-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
-    END DO
+   ! DO i = 1,dim  
+       !myrhs_loc((i-1)*ng+1:i*ng) = myrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+   ! END DO
 
 
    !density
@@ -1113,9 +1113,9 @@ END SUBROUTINE user_initial_conditions
     END DO
 
 
-    DO i = 1,dim  !remove constitutive eqn from inside the obstacle
-       Dmyrhs_loc((i-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
-    END DO
+    !DO i = 1,dim  !remove constitutive eqn from inside the obstacle
+       !Dmyrhs_loc((i-1)*ng+1:i*ng) = Dmyrhs_loc((i-1)*ng+1:i*ng)*(1.0_pr-penal)
+    !END DO
 
    !density
        Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) &
