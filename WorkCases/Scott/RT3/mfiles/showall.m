@@ -19,8 +19,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
         
     slicenum = 1;  %for 3d cases, slice number to plot
-    dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
-    slideshow = 1;  %flip through domain if equal to 1 for 3d case... first var only
+    dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
+    slideshow = 0;  %flip through domain if equal to 1 for 3d case... first var only
     slidenums = 16;  %number of slides during slidshow, 0 to show all
     waitforme = 0;  %set to length of pause during slideshow, otherwise set to zero to flip through manually
     
@@ -37,7 +37,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = 17; %number of x-lines to plot        
+    numxlines  = 9; %number of x-lines to plot        
     numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
@@ -67,9 +67,13 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     vartitles = {};%{'Mass Fraction', 'Density', 'Vorticity'};
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
 
-    At=0.5;
+    At=0.28;%51020408;
+    delp=0.01;
+    gamma=1.4;
 
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
+
+    At=At/(1-2*delp);
 
     el_station_num2=-1;
     if el_twodiff==1
@@ -396,6 +400,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         elseif strcmp(listname,'X')
             list_out={'Density_rho', 'Species_Scalar_1'};               
             scalarnum = 0;
+        elseif strcmp(listname,'RT')
+            list_out={'Density_rho','Pressure'};               
+            scalarnum = 0; 
+        elseif strcmp(listname,'sos')
+            list_out={'Density_rho','Pressure'};               
+            scalarnum = 0; 
+        elseif strcmp(listname,'Ma') || strcmp(listname,'iMa')
+            list_out={'Density_rho','Pressure', 'X_Momentum', 'Y_Momentum'};               
+            scalarnum = 0; 
+        elseif strcmp(listname,'temp')
+            list_out={'Density_rho', 'Species_Scalar_1','Pressure'};               
+            scalarnum = 0; 
         elseif strcmp(listname,'allrhovars')
             list_out={'Density_rho', 'X_Momentum','Y_Momentum','E_Total','Species_Scalar_1','Pressure'};               
             scalarnum = 0;            
@@ -490,6 +506,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     u_var_out(:,:,3) = u_var_out(:,:,2);
                     u_var_out(:,:,2) = u_vars_in(:,:,1);
                 end
+            elseif strcmp(listname,'RT')
+                u_var_out(:,:,1) = u_vars_in(:,:,2)./u_vars_in(:,:,1);
+            elseif strcmp(listname,'sos')
+                u_var_out(:,:,1) = sqrt(gamma*u_vars_in(:,:,2)./u_vars_in(:,:,1));
+            elseif strcmp(listname,'Ma')
+                u_var_out(:,:,1) = sqrt(gamma*u_vars_in(:,:,2)./u_vars_in(:,:,1));
+                u_var_out(:,:,1) = max(abs(u_vars_in(:,:,3)),abs(u_vars_in(:,:,4)))./u_vars_in(:,:,1)./u_var_out(:,:,1);
+            elseif strcmp(listname,'iMa')
+                u_var_out(:,:,1) = sqrt(u_vars_in(:,:,2)./u_vars_in(:,:,1));
+                u_var_out(:,:,1) = max(abs(u_vars_in(:,:,3)),abs(u_vars_in(:,:,4)))./u_vars_in(:,:,1)./u_var_out(:,:,1);
+            elseif strcmp(listname,'temp')
+                u_var_out(:,:,1) = u_vars_in(:,:,3)./(u_vars_in(:,:,2)*(1/(1+At)-1/(1-At))+u_vars_in(:,:,1)/(1-At));
             elseif strcmp(listname,'X')
                 u_var_out(:,:,1) = u_vars_in(:,:,2)/(1+At)./(u_vars_in(:,:,2)/(1+At)+(u_vars_in(:,:,1)-u_vars_in(:,:,2))/(1-At));
             elseif strcmp(listname,'KE2D')
