@@ -1696,7 +1696,7 @@ CONTAINS
     
     INTEGER, ALLOCATABLE :: par_proc_tree_old(:)     ! previous partitioning
     
-    LOGICAL :: do_firstcall, do_usesavedpartitioning, &
+    LOGICAL :: do_firstcall, do_usesavedpartitioning, foundone,&
          OK_marker                                   ! if decomposition is OK
     
     INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
@@ -1719,7 +1719,7 @@ CONTAINS
   INTEGER,               ALLOCATABLE, DIMENSION(:) :: Tree_to_be_mapped
   INTEGER,               ALLOCATABLE, DIMENSION(:) :: Index__sorted_num_per_proc
   
-  INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, counter, k, kk                                            
+  INTEGER :: Proc_Mid_Span, Tree_Span, Prev_Max, Next_Max, start_empty_proc, start_single_proc, counter, k, kk                                            
 
   REAL(pr) :: wnum_stats(1:4)             ! (min,max,mean,stdev)[NWLT]
   !=================================================================================
@@ -2099,47 +2099,55 @@ CONTAINS
              !start_empty_proc = MINVAL(MINLOC(num_per_proc(Index__sorted_num_per_proc(0):Index__sorted_num_per_proc(par_size-1)))) - 1 
              !IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc   ! Just for debugging
              start_empty_proc = par_size - COUNT(num_per_proc .EQ. 0)
+             start_single_proc = par_size - COUNT(num_per_proc .LT. 2)
 #ifdef ZeroTreeProc_DEBUG
              IF (par_rank.EQ.0) PRINT *, 'par_rank=', par_rank, '   start_empty_proc = ', start_empty_proc    ! Just for debugging
 #endif  
              
              ! Finding   map_Proc%maptoProc   for  each Processor
              map_Proc(0:par_size-1)%maptoProc = -1
-             IF ( (par_size - start_empty_proc + 1) .GT. start_empty_proc  ) THEN
-                IF (par_rank.EQ.0) WRITE (*,'(" No. of Empty_Processors(zero trees)  >  No. of Non-Empty-Processors  -  Not Supported yet")')
-                IF (par_rank.EQ.0) PRINT *,' Exiting ...'
-                CALL parallel_finalize; STOP
-             END IF
-             DO i=start_empty_proc,par_size-1
-                map_Proc(Index__sorted_num_per_proc(i))%maptoProc = Index__sorted_num_per_proc(i - start_empty_proc)
-             END DO
+             IF ( par_size-start_empty_proc .GT. start_single_proc  ) THEN
+                IF (par_rank.EQ.0) WRITE (*,'(A,I6,A,I6,A)') ' No. of Empty Processors (', par_size-start_empty_proc, ')  >  No. of Able Processors (', start_single_proc,')'
+                DO i=start_empty_proc,par_size-1
+                   foundone = .FALSE.
+                   ii=MINVAL(MAXLOC(num_per_proc))-1 !gives proc num of giver
+                   k=1
+                   DO WHILE (NOT(foundone))
+                      IF (par_proc_tree(k) .EQ. ii) THEN
+                         foundone=.TRUE.
+                      ELSE
+                         k=k+1
+                      END IF
+                   END DO
+                   par_proc_tree(k) = Index__sorted_num_per_proc(i)
+                   num_per_proc(ii) = num_per_proc(ii) - 1
+                   num_per_proc(Index__sorted_num_per_proc(i)) = num_per_proc(Index__sorted_num_per_proc(i)) + 1
+                END DO
+             ELSE
+                DO i=start_empty_proc,par_size-1
+                   map_Proc(Index__sorted_num_per_proc(i))%maptoProc = Index__sorted_num_per_proc(i - start_empty_proc)
+                END DO
              
-             DO i=start_empty_proc,par_size-1
-                !t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+                DO i=start_empty_proc,par_size-1
+                   ii = map_Proc(Index__sorted_num_per_proc(i))%maptoProc
                 
-                ii = map_Proc(Index__sorted_num_per_proc(i))%maptoProc
+                   Tree_to_be_mapped(:) = 0
+                   kk=1
+                   DO k=1,number_of_trees
+                      IF (par_proc_tree(k) .EQ. ii) THEN
+                         Tree_to_be_mapped(kk) = k
+                         kk = kk +1
+                      END IF
+                   END DO
                 
-                Tree_to_be_mapped(:) = 0
-                !Tree_to_be_mapped(:) = PACK(par_proc_tree, mask = par_proc_tree .EQ. ii)  !!!! wrong !!!!
-                kk=1
-                DO k=1,number_of_trees
-                   IF (par_proc_tree(k) .EQ. ii) THEN
-                      Tree_to_be_mapped(kk) = k
-                      kk = kk +1
-                   END IF
+                   DO k=1,num_per_proc(ii)
+                      t_coord(1:dim) = INT(MOD( Tree_to_be_mapped(k) -1,i_pt(1:dim))/i_pt(0:dim-1))                
+                      Proc_Mid_Span = ( map_Proc(ii)%nxyz_max(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) ) / 2
+                      Tree_Span = ( t_coord(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) )
+                      IF ( Tree_Span .GT. Proc_Mid_Span ) par_proc_tree(Tree_to_be_mapped(k)) = Index__sorted_num_per_proc(i)
+                   END DO
                 END DO
-                
-                Do k=1,num_per_proc(ii)
-                   t_coord(1:dim) = INT(MOD( Tree_to_be_mapped(k) -1,i_pt(1:dim))/i_pt(0:dim-1))
-                   
-                   !Mid_Span = ( map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) + map_Proc(ii)%nxyz_max(map_Proc(ii)%LargestSpan) ) / 2
-                   !!IF ( ANY(t_coord(1:dim)) >= Mid_Span )  
-                   !IF ( t_coord(map_Proc(ii)%LargestSpan) .GT. Mid_Span ) par_proc_tree(Tree_to_be_mapped(k)) = i 
-                   Proc_Mid_Span = ( map_Proc(ii)%nxyz_max(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) ) / 2
-                   Tree_Span = ( t_coord(map_Proc(ii)%LargestSpan) - map_Proc(ii)%nxyz_min(map_Proc(ii)%LargestSpan) )
-                   IF ( Tree_Span .GT. Proc_Mid_Span ) par_proc_tree(Tree_to_be_mapped(k)) = Index__sorted_num_per_proc(i)
-                END DO
-             END DO
+             END IF
              
              
              
