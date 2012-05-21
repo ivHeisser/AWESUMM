@@ -5755,12 +5755,13 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
           scl(nvel(1):nvel(dim)) = SQRT(SUM(scl(nvel(1):nvel(dim))**2)) !now velocity vector length, rather than individual component
        END IF
-       !scl(nden)= MINVAL(u_loc(1:nlocal,nden))
+       scl(nden) = 1.0_pr !MINVAL(u_loc(1:nlocal,nden))
        !CALL parallel_global_sum(REALMINVAL=scl(nden))
-       !scl(neng)= MINVAL(u_loc(1:nlocal,neng))
+       scl(neng)= Pint/(gammR-1.0_pr) !MINVAL(u_loc(1:nlocal,neng))
        !CALL parallel_global_sum(REALMINVAL=scl(neng))
-       !scl(nprs)= MINVAL(u_loc(1:nlocal,nprs))
+       scl(nprs) = Pint !MINVAL(u_loc(1:nlocal,nprs))
        !CALL parallel_global_sum(REALMINVAL=scl(nprs))
+       scl(nspc(1):nspc(Nspecm))= 1.0_pr !MINVAL(u_loc(1:nlocal,nspc(ie)))
        !DO ie=1,Nspecm
        !   scl(nspc(ie))= MINVAL(u_loc(1:nlocal,nspc(ie)))
        !   CALL parallel_global_sum(REALMINVAL=scl(nspc(ie)))
