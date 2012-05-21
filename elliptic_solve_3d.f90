@@ -1310,6 +1310,7 @@ CONTAINS
     USE elliptic_vars
     USE util_vars         ! dA
     USE parallel
+    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN)        :: jlev, nlocal, ne_local, len, meth
     INTEGER, DIMENSION(ne_local), INTENT(IN):: clip

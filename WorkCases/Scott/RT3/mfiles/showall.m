@@ -409,6 +409,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         elseif strcmp(listname,'Ma') || strcmp(listname,'iMa')
             list_out={'Density_rho','Pressure', 'X_Momentum', 'Y_Momentum'};               
             scalarnum = 0; 
+        elseif strcmp(listname,'NormS')
+            list_out={'NormS'};               
+        elseif strcmp(listname,'MagVort')
+            list_out={'MagVort'};               
         elseif strcmp(listname,'temp')
             list_out={'Density_rho', 'Species_Scalar_1','Pressure'};               
             scalarnum = 0; 

@@ -47,6 +47,7 @@ PROGRAM wavelet_transform
   USE wlt_trns_util_mod
   USE kry_mod
   USE rk_mod
+  USE imex_mod
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
@@ -1171,29 +1172,25 @@ PROGRAM wavelet_transform
      !
      CALL timer_reset(4); CALL timer_start(4)
      IF( time_integration_method == TIME_INT_Krylov ) THEN
-
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
-        
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK2 ) THEN
-        
-        CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK4 ) THEN
-        
-        CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK2TVD ) THEN
-        
-        CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK3TVD ) THEN
-        
-        CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
+     ELSE IF( time_integration_method == TIME_INT_RK ) THEN   
+        IF (RKtype == 3) THEN 
+           CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 2) THEN 
+           CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 4) THEN 
+           CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 1) THEN 
+           CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE
+           PRINT *,' Unsupported RK Type = ', RKtype
+           PRINT *,' Exiting ...'
+           CALL parallel_finalize; STOP
+        END IF
+     ELSE IF( time_integration_method == TIME_INT_IMEX ) THEN   
+        CALL time_adv_imex (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method
         PRINT *,' Exiting ...'

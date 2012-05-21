@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'rt_dz_A2M4.'
+file_gen = 'rt_dz_A2M4_IMEX.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -67,13 +67,20 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 6  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 4 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+RKtype = 3                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 
+                            # 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T1), 11=(332)LTVD(T2)
+                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                            # A = A-stable implicit method (R_inf follows in parentheses); L = L-stable implicit method (R_inf = 0)
+                            # TVD = explicit scheme is TVD
+                            # (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems 
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 18.670000e+00 	#  tend  
 dt = 1.0000000e-06      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
-dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtmin = 1.0000000e-08 	#  dtmin
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
@@ -91,7 +98,7 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0500      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/rt_CJ3_61.0646.p0.res'
+IC_filename = 'results/rt_dz_A2M4_IMEX_33.0760.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -181,8 +188,8 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 
 ########## CASE SETUP ##########
 Nspec = 2                 # Nsp: number of species
-mydt_orig = 1.0000000e-02 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
-GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+mydt_orig = 1.0000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
+ComboIMEXRK = T           # ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
@@ -202,12 +209,6 @@ adaptAt = T                  # adaptAt: T to modify At to get effective At = inp
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
-############# PRECONDITIONING #############
-preconditionit = F #preconditionit: TRUE - use user_preconditioner
-    precontype = 4 #precontype: 1=rho, 2=P, 3=P/P0, 4=exp(-xg/RT0)
-    preconorig = T #preconorig: T=use initial values, F=use previous time step values
-###########################################
-
 ########## VISCOUS BUFFER LAYER ##########
 buffRe      = F            # buffRe: T to change Reynolds number near boundaries
 Rebnd       = 100.0000e+00  # Rebnd: Reynolds Number on boundaries
@@ -224,56 +225,47 @@ buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
-doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 15     # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
-               #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev,
-               #        11=Dirichlet w/o density (Explicit Dirichlet), 12=Dirichlet=0, 13=Dirichlet w/ density, 
-               #        14=variable dens Dirichlet, 15=Explicit Neumann
+BCver = 15      # BCver: BCver>0 for wall, BCver<0 for infinite domain... 0=no algebraic BCs, -1=no algebraic BCs 
+               #        1=Dirichlet, 5=Linearized Neumann, 11=Dirichlet variable density (Explicit Dirichlet), 15=Explicit Neumann (EX ONLY)
+               #        100=(u=0) only, 101=(u,v,w=0) only
+               #        -20=wall pressure and Y set (EX ONLY), -21=wall pressure set (EX ONLY), -22=wall temperature set (EX ONLY)
+               #        -30=Linearized wall pressure and Y set, -32=Linearized wall temperature set
+AlgVals = F    # AlgVals: T to use algebraic values for bndvals
+   ##IF FALSE: use wall or edge-of-zone values (usewall)?  acutally modify initial P and rho (modwallvals)?
+   usewall = T           # usewall: T to use wall values for buff BC, F to use edge of buffer zone
+   modwallvals = F       # modwallvals: T to modify wall values inside buffer
 evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
    ##IF TRUE: Evolutionary BCS##
-   LODIit = 2       # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
-   LODIset = F      # LODIset: T to set characteristics u+/-c only, F to check all characteristics
-   LODIslipeasy = T # LODIslipeasy: T to simple LODIslip, where dp/dx=0 set in eqns')
-   dozeroFlux = T   # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
-   globFlux = 1     # globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only
-   dervFlux = 0     # dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only
-   pertchar = T     # pertchar: t to do characteristics on perturbed p and rho
-   usedP0 = T       # usedP0: T to use dP0 for X2 perthcar, F to use -rhoYg
+   chartype = 3     # chartype: 1 for wall, 2 for no-slip wall, 3 for non-refl, 4 for refl
+   dervFlux = 1     # dervFlux: 1 to set tau12=tau13=q1=s1l=0 on bnds, 2 to set d/dx(tau12=tau13=q1=s1l)=0 on bnds, 0 for nothing
    PLpinf = 1       # PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing
       ##IF TRUE(.ne. 0): Pressure Difference Forcing Term## 
       pBsig = 2.500e-01  # pBsig: sigma used in coefficient for pressure Brinkman term, 0 is no reflection
-
-AlgVals = T    # AlgVals: T to use algebraic values for bndvals
-   ##IF FALSE: want to use wall or edge of zone values?  want to acutally modify initial P and rho?
-   usewall = F           # usewall: T to use wall values for buff BC, F to use edge of buffer zone
-   modwallvals = F       # modwallvals: T to modify wall values inside buffer
-  cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
-     ##IF TRUE: Convection BC Zone##
-     pertcnvt = T     # pertcnvt: T to do convection zone with perturbed p and rho
-     polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-     buffU0  = 2.0   # buffU0: scale for convect BC above c0
-     buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
-     buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
-  buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
-     ##IF TRUE: Buffer BC Zone##
-     lvlbuff = T           # lvlbuff: T to use local values in buff BC, F to use boundary points
-     pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
-     polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-     buffSig = 2.500e-01   # buffSig: scale for buff BC
-     buffbfd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
-     buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
-  diffBC = T     # diffBC: T to use a diffusion zone 
-     adddifftype  = 0   # adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)
-     adddiffvisc  = 0   # adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val
-     adddiffhiord = 0   # adddiffhiord: diff zone order; 0=lo, 1=hi
-     diffstab = 0       # diffstab: diffusion definition type for stability; 
-                        #     0=use local delx and delt, >0=jlv of delx, -1=j_mx, -2=j_mx-1, -3=j_mn+1, -4=j_mn, -5=j_lev(t), -6=j_lev and dt, -10=use input diffvisc
-     diffvisc = 0.0     # diffvisc: diffusion coef., only used if diffstab=-10
-     diffcfl  = -1.0    # |diffcfl|: cfl to impose on diff zone, set <0 to not check in time
-     difffac  = 1.0     # difffac : factor to multiply diffvisc by
-     polydiff = F       # polydiff: T to use polynomials for diff zone BCs,  F to use tanh
-     buffdfd  =  2.00,  0.50,  2.00,  0.30,  0.30     # buffdfd(1:5): diffusion zone distances
-     buffdff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffdff(1:5): diffusion zone distance fractions
+cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+   ##IF TRUE: Convection BC Zone##
+   polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
+   buffU0  = 2.0   # buffU0: scale for convect BC above c0
+   buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
+   buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
+buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+   ##IF TRUE: Buffer BC Zone##
+   pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
+   polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+   buffSig = 2.500e-01   # buffSig: scale for buff BC
+   buffbfd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
+   buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
+diffBC = T     # diffBC: T to use a diffusion zone 
+   adddifftype  = 0   # adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)
+   adddiffvisc  = 0   # adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val
+   adddiffhiord = 0   # adddiffhiord: diff zone order; 0=lo, 1=hi
+   diffstab = 0       # diffstab: diffusion definition type for stability; 
+                      #     0=use local delx and delt, >0=jlv of delx, -1=j_mx, -2=j_mx-1, -3=j_mn+1, -4=j_mn, -5=j_lev(t), -6=j_lev and dt, -10=use input diffvisc
+   diffvisc = 0.0     # diffvisc: diffusion coef., only used if diffstab=-10
+   diffcfl  = -0.1    # |diffcfl|: cfl to impose on diff zone, set <0 to not check in time
+   difffac  = 0.1     # difffac : factor to multiply diffvisc by
+   polydiff = F       # polydiff: T to use polynomials for diff zone BCs,  F to use tanh
+   buffdfd  =  2.00,  0.50,  2.00,  0.30,  0.30     # buffdfd(1:5): diffusion zone distances
+   buffdff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffdff(1:5): diffusion zone distance fractions
 #########################################
 
 ########## COORDZONE ##########
@@ -291,7 +283,7 @@ ICbasetype = 1    # ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from
 TICconst = T      # TICconst: T to ensure T=const in base state, F to satisfy other conditions
 addmixu = T       # addmixu: T to add velocity due to pre-IC mixing
 temphump = T      # temphump: T to add temperature hump
-   tempamp = -1.000000e-01     # tempamp: amplitude for temperature hump
+   tempamp = 1.000000e-01     # tempamp: amplitude for temperature hump
    tempsig = 1.000000e-01     # tempsig: sigma for temperature hump
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
 Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave

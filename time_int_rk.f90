@@ -30,25 +30,30 @@ SUBROUTINE time_adv_rk2 (u, p,  nwlt_in, ddt, t_local)
 
   told = t_local
   nttl = nwlt_in*n_integrated
-  
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
-  CALL test_alloc( alloc_stat, 'u_prev_timestep in rk2_time_step',nttl )
-  u_prev_timestep = u
-
   n = nttl
   ne = n_integrated
   ng = nttl/ne
+  
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep',nttl )
+  IF (ALLOCATED(u_for_BCs)) DEALLOCATE(u_for_BCs)
+  ALLOCATE (u_for_BCs(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_for_BCs',nttl )
+
+  u_prev_timestep = u
 
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt/2.0_pr*currhs !u*
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
 
   currhs = RK_rhs (curu, p) !f*
   u      = u_prev_timestep + ddt*currhs !u_n+1  
+  u_for_BCs = u
   CALL project_BC (u, meth)
   
-  t_local = t_local + dt
+  t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk2
 
@@ -69,36 +74,44 @@ SUBROUTINE time_adv_rk4 (u, p,  nwlt_in, ddt, t_local)
 
   told = t_local
   nttl = nwlt_in*n_integrated
-  
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
-  CALL test_alloc( alloc_stat, 'u_prev_timestep in rk2_time_step',nttl )
-  u_prev_timestep = u
-
   n = nttl
   ne = n_integrated
   ng = nttl/ne
+  
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep',nttl )
+  IF (ALLOCATED(u_for_BCs)) DEALLOCATE(u_for_BCs)
+  ALLOCATE (u_for_BCs(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_for_BCs',nttl )
+
+
+  u_prev_timestep = u
 
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt/2.0_pr*currhs !u*
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
   u      = currhs !f_n  
 
   currhs = RK_rhs (curu, p) !f*
   curu   = u_prev_timestep + ddt/2.0_pr*currhs !u**
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
   u      = u + 2*currhs !f_n + 2f*
  
   currhs = RK_rhs (curu, p) !f**
   curu   = u_prev_timestep + ddt*currhs !u***
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
   u      = u + 2*currhs !f_n + 2f* + 2f**
 
   currhs = RK_rhs (curu, p) !f***
   u      = u_prev_timestep + ddt/6.0_pr*(u + currhs) !u_n + dt/6*(f_n + 2f* + 2f** + f***)
+  u_for_BCs = u
   CALL project_BC (u, meth)
   
-  t_local = t_local + dt
+  t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk4
 
@@ -119,25 +132,31 @@ SUBROUTINE time_adv_rk2tvd (u, p,  nwlt_in, ddt, t_local)
 
   told = t_local
   nttl = nwlt_in*n_integrated
-  
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
-  CALL test_alloc( alloc_stat, 'u_prev_timestep in rk2_time_step',nttl )
-  u_prev_timestep = u
-
   n = nttl
   ne = n_integrated
   ng = nttl/ne
+  
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep',nttl )
+  IF (ALLOCATED(u_for_BCs)) DEALLOCATE(u_for_BCs)
+  ALLOCATE (u_for_BCs(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_for_BCs',nttl )
+
+ 
+  u_prev_timestep = u
 
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt*currhs !u*
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
 
   currhs = RK_rhs (curu, p) !f*
   u      = (u_prev_timestep + curu + ddt*currhs)/2.0_pr  !(u_n + u* + dt.f*)/2
+  u_for_BCs = u
   CALL project_BC (u, meth)
   
-  t_local = t_local + dt
+  t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk2tvd
 
@@ -158,29 +177,36 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
 
   told = t_local
   nttl = nwlt_in*n_integrated
-  
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
-  CALL test_alloc( alloc_stat, 'u_prev_timestep in rk2_time_step',nttl )
-  u_prev_timestep = u
-
   n = nttl
   ne = n_integrated
   ng = nttl/ne
+  
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep',nttl )
+  IF (ALLOCATED(u_for_BCs)) DEALLOCATE(u_for_BCs)
+  ALLOCATE (u_for_BCs(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_for_BCs',nttl )
+
+
+  u_prev_timestep = u
 
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt*currhs !u*
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
 
   currhs = RK_rhs (curu, p) !f*
   curu   = (3.0_pr*u_prev_timestep + curu + ddt*currhs)/4.0_pr !u** = 3/4.u_n + 1/4.u* + dt/4.f*
+  u_for_BCs = curu
   CALL project_BC (curu, meth)
 
   currhs = RK_rhs (curu, p) !f**
   u      = (u_prev_timestep + 2.0_pr*(curu + ddt*currhs))/3.0_pr !1/3.u_n + 2/3.u** + 2/3.dt.f**
+  u_for_BCs = u
   CALL project_BC (u, meth)
   
-  t_local = t_local + dt
+  t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk3tvd
 
