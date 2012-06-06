@@ -1,0 +1,184 @@
+function showme_statread_new(filebase)
+close all
+
+%filebase = 'rt_Rico12';%LST_6';
+%filebase = 'rt_LST_6';
+
+%linestys = 'b';
+%begoff=0;
+%endoff=0;
+%dovels=1;
+%myavgnum=1000;
+
+numdts=0;%200000;
+skiplines=0;
+dorestart=1;
+np = 4;
+j_mx = 6;
+dim = 2;
+
+
+      % ***STATS***
+      %    1   - 8                :           t,eps,mynwlt_global,nwltper,nwltcomp,nwltpermx,nwltcompmx, timer_val(2), 
+      %    9   - 15               :           scl_global(nden),scl_global(nvel(1)),scl_global(nprs),scl_global(nspc(1)),scl_global(nvon(1)),scl_global(nton),scl_global(nson(1)), 
+      %    16  - 32               :           CFLreport,CFLnonl,CFLconv,CFLacou,CFLvisc,CFLthrm,CFLspec,CFLvort,CFLmods,CFLbffv,CFLbfft,CFLbffs,CFLdiff,diffdamp,MAreport,maxsos,dt, 
+      %    33  - 39               :           layertop,layerbot,layerwidth,centxrhoval,centxrhoYval,centxYval,centxXval, 
+      %    40  - 51               :           VolXtop,VolXbot,VolXmix,VolYtop,VolYbot,VolYmix,VolDtop,VolDbot,VolDmix,VolVtop,VolVbot,VolVmix, 
+      %    52  - 73               :           Rebm,Rebd,Rebk,Resm,Resd,Resk,Recm,Recd,Reck,Revm,Revd,Revk,Rerm,Rerd,Rerk,Rehm,Rehd,Rehk,Relm,Reld,Relk,ptsdifftot
+      %    74  - 118              :           maxvals(i),minvals(i),avevals(i)  [x 15]
+      %    119 - 118+5*ptsdifftot :           ydifflay(i), zdifflay(i), difftop(i), diffbot(i), difflay(i)   [x ptsdifftot]
+
+      % ***RESLOG***
+      %  1          - 4                 :              t,  dt,  j_lev,  nwlt,  
+      %  5          - 4+dim+1           :              nxyz(1),  nxyz(2),  eps,  
+      %  6+dim      - 5+dim+j_mx        :              nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5),  nwlt(j=6),  
+      %  6+dim+j_mx - 5+dim+j_mx+12*np  :              NWLT,  GHO,  SEND,  RECV,  TIMER(1),  TIMER(2),  TIMER(3),  TIMER(4),  TIMER(5),  TIMER(6),  TIMER(7),  TIMER(8)   [x np]    
+
+
+
+[mytime, mysvars] = readstatorlog(filebase,[33,34,123,126,127,128,136,137,138],numdts,dorestart,np,j_mx,dim,skiplines);
+figure
+plot(mytime,mysvars(4,:)-mysvars(7,:),mytime,-(mysvars(5,:)-mysvars(8,:)),mytime,mysvars(6,:)-mysvars(9,:))
+[veltime1, vel1, avgvar1] = calcvel(mytime,mysvars(1,:),1e-2);
+%[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
+[veltime3, vel3, avgvar3] = calcvel(mytime,-mysvars(2,:),1e-2);
+
+%saveas(gcf,['plots/Rico/',filebase,'.diff.fig'])
+
+figure
+subplot(2,1,1)
+%plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),mytime,mysvars(3,:)/2,mytime,mysvars(1,:)-mysvars(3,:)/2,veltime1,avgvar1,veltime2,avgvar2)
+plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),veltime1,avgvar1,veltime3,avgvar3)
+%figure
+subplot(2,1,2)
+%plot(veltime1,vel1,veltime2,vel2,veltime1,vel1-vel2)
+plot(veltime1,vel1,veltime3,vel3)
+
+%saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
+end
+
+function [mytime, mysvars] = readstatorlog(filebase,is,numdts,dorestart,np,j_mx,dim,skiplines)
+
+if is(1)>0
+filename = strcat('../stats/',filebase,'.stats.txt');
+else
+filename = strcat('../results/',filebase,'.p0_log');
+end
+
+fid = fopen(filename);
+
+if numdts==0
+chunksize = 1e6; % read chuncks of 1MB at a time
+nLines = 0;
+while ~feof(fid)
+    ch = fread(fid, chunksize, '*uchar');
+    if isempty(ch)
+        break
+    end
+    display(['Checking number of lines, currently = ',num2str(nLines)])
+    nLines = nLines + sum(ch == sprintf('\n'));
+end
+
+%nLines = 0;
+%while (fgets(fid) ~= -1),
+%   nLines = nLines+1;
+%end
+fclose(fid);
+fid = fopen(filename);
+display(['Done, Number of lines =',num2str(nLines)])
+if is(1)>0
+   numdts=nLines-5;
+else
+   numdts=nLines-15;
+end
+end
+
+if is(1)>0
+%C0 = textscan(fid,'%s',8);
+C0 = textscan(fid,'%n',73,'HeaderLines',1);
+mydat=cell2mat(C0(:));
+diffpts = mydat(73);
+datnum = 73+45+5*diffpts;   
+textscan(fid,'%n',datnum-73);
+else
+datnum = 5+dim+j_mx+12*np;
+textscan(fid,'%n',datnum,'HeaderLines',12);
+end
+
+mytime=zeros(1,numdts);
+myvars=zeros(length(is),numdts);
+
+for i=1:numdts/(skiplines+1)
+    C0 = textscan(fid,'%n',datnum,'HeaderLines',skiplines);
+    mydat=cell2mat(C0(:));
+    mytime(i) = mydat(1);
+    for j=1:length(is)
+       myvars(j,i) = mydat(abs(is(j)));
+    end
+    if mod(i,1000)==0; display(['At iter=',num2str(i), ' out of ', num2str(numdts/(skiplines+1))]); end
+end
+fclose(fid);
+
+mymasknums=ones(1,length(mytime));
+if dorestart==1
+    curtime=mytime(1);
+    for ii=2:length(mytime)
+        if mytime(ii)>curtime
+            curtime=mytime(ii);
+        else
+            mymasknums(ii)=0;
+        end
+    end
+elseif dorestart==2
+    curtime=mytime(end);
+    for ii=length(mytime)-1:-1:1
+        if mytime(ii)<curtime
+            curtime=mytime(ii);
+        else
+            mymasknums(ii)=0;
+        end
+    end 
+end
+mymask = logical(mymasknums);
+
+mytime = mytime(mymask);
+mysvars= zeros(length(is),length(mytime));
+for j=1:length(is)
+   mysvars(j,:) = myvars(j,mymask);
+end
+end
+
+function [veltime, vel, avgvar] = calcvel(time1,var,deltgoal,avgnum)
+mint = min(time1);
+maxt = max(time1);
+trange = maxt-mint;
+numt = ceil(trange/deltgoal);
+delt = trange/(numt);
+
+veltime = (mint+delt/2):delt:(maxt-delt/2);
+avgvar = zeros(size(veltime));
+numvar = zeros(size(veltime));
+talvar = zeros(size(veltime));
+for i=1:length(var)
+   curind = min(max(floor((time1(i)-mint)/delt),0),numt-1)+1;
+   if i==1 
+      curdelt = time1(i+1) - time1(i);
+   elseif i==length(var)
+      curdelt = time1(i) - time1(i-1);
+   else
+      curdelt = (time1(i+1) - time1(i-1))/2;
+   end 
+   talvar(curind) = talvar(curind) + 1;
+   numvar(curind) = numvar(curind) + curdelt;
+   avgvar(curind) = avgvar(curind) + var(i)*curdelt;
+end
+%plot(talvar)
+checkmask = (numvar>0);
+veltime = veltime(checkmask);
+avgvar = avgvar(checkmask)./numvar(checkmask);
+vel=avgvar;
+vel(2:end-1) = ( (avgvar(3:end)-avgvar(2:end-1))./(veltime(3:end)-veltime(2:end-1)) + (avgvar(2:end-1)-avgvar(1:end-2))./(veltime(2:end-1)-veltime(1:end-2)) )/2;
+vel(1) = (avgvar(2)-avgvar(1))/(veltime(2)-veltime(1));
+vel(end) = (avgvar(end)-avgvar(end-1))/(veltime(end)-veltime(end-1));
+end
+

@@ -793,6 +793,7 @@ CONTAINS
 #endif
     
     
+    CALL symmetry_wlt_DB (dosymm, par_rank, par_rank)
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     

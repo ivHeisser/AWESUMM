@@ -1,4 +1,4 @@
-function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_num)
+function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_num,xmin,xmax)
 %plot solution and/or grid
 %written by Scot Reckinger
 %___________________________________________________________________________________________
@@ -13,7 +13,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     el_jcs  = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
     el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
     el_saveit  = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
-    savestr = '';  %savestr: label to add to the filenames for saving
+    savestr = 'YVG';  %savestr: label to add to the filenames for saving
 
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
     ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
@@ -32,8 +32,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [-8 8 0 1 -10 10];
-    j_maxes = 0; %j_mx for scalar and vector zeros are reset to 20 
+    bounds = [xmin xmax 0 1 -10 10];
+    j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20 
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
@@ -59,15 +59,16 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     forceno2Dplots = 0;
     
     plotdom = 1;   %1 to use plot for domain... 0 to use scatter, which can be more expensive, but faster
+    doasp = 1 ;    %1 to set true Aspect Ratio
     
     gridvar = 1;   %number in list to use for grid, coef, domain, etc.
     
     varmaxes = -0.1;%[0.6 1.5 2.5];
     varmines = 0.1;%[0.4 0.5 -2.5];
-    vartitles = {};%{'Mass Fraction', 'Density', 'Vorticity'};
+    vartitles = {'Mass Fraction', 'Vorticity','Grid'};
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
 
-    At=0.28;%51020408;
+    At=0.9;%51020408;
     delp=0.01;
     gamma=1.4;
 
@@ -315,6 +316,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     if el_saveit==1
         set(gcf,'PaperPositionMode','auto')
+        curstr=strcat('plots/Rico/',el_filebase,'_',savestr,'_',num2str(el_station_num));
     %    curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num),'.fig');
     %    saveas(gcf,curstr)
     %    curstr=[curstr, '.png' ];
@@ -323,11 +325,12 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     %    print('-dpng','-zbuffer',curstr)
     %    print('-dpng',curstr)
         
-    %    curstr=[curstr, '.eps' ];
-    %    print ('-depsc2', '-r120', curstr)
+        print ('-depsc2', [curstr, '.eps' ])
 
-        curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num));
-        savefig(curstr, 'png', '-r120')
+        saveas(gcf,[curstr,'.fig'])
+        %savefig(curstr, 'eps')
+        %savefig(curstr, 'png', '-r120')
+        
     end
     end
       
@@ -382,6 +385,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             list_out={'Pressure'};     
         elseif strcmp(listname,'rhoY')
             list_out={'Species_Scalar_1'};              
+        elseif strcmp(listname,'T')
+            list_out={'Temperature'};              
         elseif strcmp(listname,'u')
             list_out={'Density_rho', 'X_Momentum'};
             scalarnum = 0;
@@ -391,6 +396,12 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         elseif strcmp(listname,'w')
             list_out={'Density_rho', 'Z_Momentum'}; 
             scalarnum = 0;            
+        elseif strcmp(listname,'uon')
+            list_out={'X_Velocity'};
+        elseif strcmp(listname,'von')
+            list_out={'Y_Velocity'}; 
+        elseif strcmp(listname,'won')
+            list_out={'Z_Velocity'}; 
         elseif strcmp(listname,'e')
             list_out={'Density_rho', 'E_Total'}; 
             scalarnum = 0;
@@ -409,6 +420,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         elseif strcmp(listname,'Ma') || strcmp(listname,'iMa')
             list_out={'Density_rho','Pressure', 'X_Momentum', 'Y_Momentum'};               
             scalarnum = 0; 
+        elseif strcmp(listname,'GradY')
+            list_out={'GradY_1'};               
+        elseif strcmp(listname,'MassFrac')
+            list_out={'Mass_Frac_1'};               
         elseif strcmp(listname,'NormS')
             list_out={'NormS'};               
         elseif strcmp(listname,'MagVort')
@@ -472,7 +487,6 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 u_var_out(:,end-1,1) = (vv(:,end)-vv(:,end-2))/2/delx;
                 u_var_out(:,end,1) = (vv(:,end)-vv(:,end-1))/delx;
                 
-                u_var_out(:,:,1)=0;
                 u_var_out(3:end-2,:,1) = u_var_out(3:end-2,:,1) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
                 u_var_out(1,:,1) = u_var_out(1,:,1) - (uu(2,:)-uu(1,:))/dely;
                 u_var_out(2,:,1) = u_var_out(2,:,1) - (uu(3,:)-uu(1,:))/2/dely;
@@ -495,17 +509,17 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     u_var_out(:,:,1) = u_var_out(:,:,1)/(1+At)./(u_var_out(:,:,1)/(1+At)+(1.0-u_var_out(:,:,1))/(1-At));
                 end
                 u_var_out(:,:,2)=uu;
-                u_var_out(:,3:end-2,2) = -(vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
-                u_var_out(:,1,2) = -(vv(:,2)-vv(:,1))/delx;
-                u_var_out(:,2,2) = -(vv(:,3)-vv(:,1))/2/delx;
-                u_var_out(:,end-1,2) = -(vv(:,end)-vv(:,end-2))/2/delx;
-                u_var_out(:,end,2) = -(vv(:,end)-vv(:,end-1))/delx;
+                u_var_out(:,3:end-2,2) = (vv(:,1:end-4)/6 - 4/3*vv(:,2:end-3) +  4/3*vv(:,4:end-1) - vv(:,5:end)/6)/2/delx;
+                u_var_out(:,1,2) = (vv(:,2)-vv(:,1))/delx;
+                u_var_out(:,2,2) = (vv(:,3)-vv(:,1))/2/delx;
+                u_var_out(:,end-1,2) = (vv(:,end)-vv(:,end-2))/2/delx;
+                u_var_out(:,end,2) = (vv(:,end)-vv(:,end-1))/delx;
                 
-                u_var_out(3:end-2,:,2) = u_var_out(3:end-2,:,2) + (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
-                u_var_out(1,:,2) = u_var_out(1,:,2) + (uu(2,:)-uu(1,:))/dely;
-                u_var_out(2,:,2) = u_var_out(2,:,2) + (uu(3,:)-uu(1,:))/2/dely;
-                u_var_out(end-1,:,2) = u_var_out(end-1,:,2) + (uu(end,:)-uu(end-2,:))/2/dely;
-                u_var_out(end,:,2) = u_var_out(end,:,2) + (uu(end,:)-uu(end-1,:))/dely;
+                u_var_out(3:end-2,:,2) = u_var_out(3:end-2,:,2) - (uu(1:end-4,:)/6 - 4/3*uu(2:end-3,:) +  4/3*uu(4:end-1,:) - uu(5:end,:)/6)/2/dely;
+                u_var_out(1,:,2) = u_var_out(1,:,2) - (uu(2,:)-uu(1,:))/dely;
+                u_var_out(2,:,2) = u_var_out(2,:,2) - (uu(3,:)-uu(1,:))/2/dely;
+                u_var_out(end-1,:,2) = u_var_out(end-1,:,2) - (uu(end,:)-uu(end-2,:))/2/dely;
+                u_var_out(end,:,2) = u_var_out(end,:,2) - (uu(end,:)-uu(end-1,:))/dely;
                 if strcmp(listname,'rhoXVG')
                     u_var_out(:,:,3) = u_var_out(:,:,2);
                     u_var_out(:,:,2) = u_vars_in(:,:,1);
@@ -767,7 +781,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         xasp=(xmax-xmin)/minlen;
         yasp=(ymax-ymin)/minlen;
         zasp=1;%(cmax-cmin)/minlen;
-        set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
+        if doasp==1
+            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
+        end
         view(az,el);
         mypos=get(gca,'Position');
         if colorbarloc~=0
@@ -825,7 +841,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         yasp=(ymax-ymin)/minlen;
         xasp=(xmax-xmin)/minlen;
         zasp=1;%(cmax-cmin)/minlen;
-        set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
+        if doasp==1
+            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
+        end
         view(az,el);
         mypos=get(gca,'Position');
         if colorbarloc~=0
@@ -985,7 +1003,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 zasp=1;
                 
                 plot(xstm_p,ystm_p,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))  %PLOTTING
-                set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                if doasp==1
+                    set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                end
                 set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
                 set(gca,'FontSize',16)
                 
@@ -1143,7 +1163,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                     plot(xstm_p(nmask),ystm_p(nmask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curn,:),'MarkerFaceColor',rgbarray(curn,:))  %PLOTTING
                     hold on
                 end
-                set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                if doasp==1
+                    set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                end
                 set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
                 set(gca,'FontSize',16)
             end
@@ -1271,7 +1293,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         zasp=1;
         
         scatter(xstm_plot,ystm_plot,sstm_plot,cstm_plot,dotorcircle,'filled')
-        set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+        if doasp==1
+            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+        end
         set(gca,'xlim',[xmin_p,xmax_p],'ylim',[ymin_p,ymax_p]);
         set(gca,'FontSize',16)
         view(az,el)

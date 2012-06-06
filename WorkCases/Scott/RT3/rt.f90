@@ -44,7 +44,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: centrho, centrhoY, centY, centX, centxs, centA
   INTEGER  , ALLOCATABLE, DIMENSION (:) :: centN
-  INTEGER :: cent_j, cent_n
+  INTEGER :: cent_j, cent_n, iwriteclean
   REAL (pr) :: cent_dx, centrhoval, centrhoYval, centYval, centXval, centxrhoval, centxrhoYval, centxYval, centxXval
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -55,7 +55,7 @@ MODULE user_case
   LOGICAL :: doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC, diffBC
-  LOGICAL :: polybuffRe, polybuff, polydiff, polyconv, usewall, modwallvals, pBrink
+  LOGICAL :: polybuffRe, polybuff, polydiff, polyconv, polykine, usewall, modwallvals, pBrink
   INTEGER :: dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
@@ -66,11 +66,11 @@ MODULE user_case
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: docent, boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
-  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp
-  INTEGER :: chartype, locnvar, hydrosolver, hydrotype
+  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kineviscbuff, kinevisctran
+  INTEGER :: chartype, locnvar, hydrosolver, hydrotype, kinevisc
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, smoothT, smoothP, getrho, convcfl, temphump, bonusCFL
-  LOGICAL :: AlgVals
+  LOGICAL :: adaptvelonly, adaptspconly, savetmp, adapttmp, addmixu, smoothT, smoothP, getrho, convcfl, temphump, bonusCFL
+  LOGICAL :: AlgVals, useorgfiles
 
 CONTAINS
 
@@ -93,7 +93,7 @@ CONTAINS
 
     n_var_additional = 1
 
-    IF (adapttmp) n_var_additional = n_var_additional + 1
+    IF (adapttmp .OR. savetmp) n_var_additional = n_var_additional + 1
     nton = n_integrated + n_var_additional
 
     IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
@@ -196,7 +196,7 @@ CONTAINS
     END DO
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
 
-    IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
+    IF (adapttmp .OR. savetmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
        WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X_Velocity  '
        WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y_Velocity  '
@@ -272,7 +272,7 @@ CONTAINS
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:n_var_pressure,:) = .TRUE.  
 
-    IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
+    IF (adapttmp .OR. savetmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
     IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
 
@@ -297,11 +297,14 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
-    IF (adapttmp) n_var_save(nton) = .TRUE.
+    IF (adapttmp .OR. savetmp) n_var_save(nton) = .TRUE.
     IF (adaptbuffRe) n_var_save(nmsk)  = .TRUE.
     IF (savebuoys) n_var_save(ndpx)    = .TRUE.
     IF (savebuoys) n_var_save(nboy)    = .TRUE.
     IF (savepardom)  n_var_save(ndom)  = .TRUE.
+    IF (adaptvelonly) n_var_save(nvon(1):nvon(dim))     = .TRUE.
+    IF (adaptspconly) n_var_save(nson(1):nson(Nspecm)) = .TRUE.
+
 
     !4extra - need these
     IF( saveMagVort ) n_var_save(nmvt)     = .TRUE.
@@ -1130,10 +1133,12 @@ CONTAINS
        END IF
 
        maxMa=0.0_pr
-       layertop = -Lxyz(1)
-       layerbot =  Lxyz(1)
-       difftop(:) = layertop
-       diffbot(:) = layerbot
+       IF (iter .NE. -1) THEN
+          layertop = -Lxyz(1)
+          layerbot =  Lxyz(1)
+          difftop(:) = layertop
+          diffbot(:) = layerbot
+       END IF
 
        maxMa = MAXVAL(SQRT(SUM(uin(:,nvel(1):nvel(dim))**2,DIM=2)/uin(:,nden)/uin(:,nprs)))
        CALL parallel_global_sum(REALMAXVAL=maxMa)
@@ -1155,6 +1160,7 @@ CONTAINS
        END IF
        IF (MOD(PLpinf,2)==1) maxMa=Ma
        maxMa = MIN(maxMa,0.9_pr)
+       iwriteclean = MAX(iwrite-1,0)
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE hydroP (hydP,hydrho,hydY,nlocal,speci)
@@ -1834,7 +1840,7 @@ CONTAINS
 
     denshift=nlocal*(nden-1)
     IF (BCver == 5 ) CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
-    IF (BCver == 15) CALL c_diff_fast (u_for_BCs(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 15 .OR. BCver == 19) CALL c_diff_fast (u_for_BCs(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
 
     CALL c_diff_fast (uin, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
     DO ie = 1, ne_local
@@ -1894,6 +1900,16 @@ CONTAINS
                          Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - uin(shift+iloc(1:nloc))/u_for_BCs(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1) 
                       ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
                          Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - uin(shift+iloc(1:nloc))/u_for_BCs(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1) 
+                      END IF
+                   ELSE IF (BCver == 19) THEN
+                      IF(ie == nvel(1)) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc))  !Dirichlet conditions
+                      ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                         Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - uin(shift+iloc(1:nloc))/u_for_BCs(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1) 
+                      ELSE IF(ie == neng) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc)) - uin(denshift+iloc(1:nloc))*e0top  !Dirichlet conditions
+                      ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc)) - uin(denshift+iloc(1:nloc))*Y0top(ie-nspc(1)+1)  !Dirichlet conditions
                       END IF
                    ELSE IF (BCver == -20) THEN 
                       IF(ie == neng) THEN
@@ -2023,6 +2039,16 @@ CONTAINS
                       ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
                          Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - uin(shift+iloc(1:nloc))/u_for_BCs(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1) 
                       END IF
+                   ELSE IF (BCver == 19) THEN
+                      IF(ie == nvel(1)) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc))  !Dirichlet conditions
+                      ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                         Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - uin(shift+iloc(1:nloc))/u_for_BCs(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1) 
+                      ELSE IF(ie == neng) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc)) - uin(denshift+iloc(1:nloc))*e0bot  !Dirichlet conditions
+                      ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                         Lu(shift+iloc(1:nloc)) = uin(shift+iloc(1:nloc)) - uin(denshift+iloc(1:nloc))*Y0bot(ie-nspc(1)+1)  !Dirichlet conditions
+                      END IF
                    ELSE IF (BCver == -20) THEN 
                       IF(ie == neng) THEN
                          d2u(1,:,1) = 0.0_pr
@@ -2129,7 +2155,7 @@ CONTAINS
     denshift = nlocal*(nden-1)
 
     IF (BCver == 5)  CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
-    IF (BCver == 15)  CALL c_diff_fast (u_for_BCs(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    IF (BCver == 15 .OR. BCver == 19)  CALL c_diff_fast (u_for_BCs(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
 
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
 
@@ -2174,6 +2200,16 @@ CONTAINS
                          Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u_for_BCs(denshift+iloc(1:nloc))
                       ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
                          Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u_for_BCs(denshift+iloc(1:nloc))
+                      END IF
+                   ELSE IF (BCver == 19) THEN
+                      IF(ie == nvel(1)) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) - du_prev(1,iloc(1:nloc),1)/u_for_BCs(denshift+iloc(1:nloc))
+                      ELSE IF(ie == neng) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                       END IF
                    ELSE IF (BCver == 1 .OR. BCver == 11) THEN 
                       IF(ie == nvel(1)) THEN
@@ -2241,7 +2277,7 @@ CONTAINS
                       ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       END IF
-                   ELSE IF (BCver == 5 .OR. BCver == 11 .OR. BCver == 15) THEN
+                   ELSE IF (BCver == 5 .OR. BCver == 11 .OR. BCver == 15 .OR. BCver == 19) THEN
                       IF(ie == nvel(1)) THEN
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
@@ -3282,6 +3318,46 @@ CONTAINS
        END DO
   END SUBROUTINE user_flxfunc
 
+  SUBROUTINE user_buffkine (kinefunc, u_dens, mynloc)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc
+    REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: kinefunc
+    REAL (pr), DIMENSION (mynloc), INTENT(IN) :: u_dens
+    REAL (pr), DIMENSION (mynloc,2) :: mod_dens
+    REAL (pr), DIMENSION (mynloc,2) :: bigU
+    REAL (pr), DIMENSION (5) :: buffknd
+
+    IF (kinevisc.EQ.1) THEN
+       kinefunc(:) = u_dens(:)
+    ELSE
+       kinefunc(:) = 1.0_pr
+       IF (layertop.GT.0.0_pr) THEN
+          buffknd(1) = MAX(xyzlimits(2,1)-layertop-kineviscbuff,0.0_pr)
+          buffknd(2) = MIN(kinevisctran,buffknd(1))
+          buffknd(3) = buffknd(1)-buffknd(2)
+          buffknd(4:5) = 0.0_pr
+          CALL user_bufferfunc(bigU, mynloc, buffknd, polykine)  !bigU is 1 in zone, 0 outside of zone; bigU(:,1) is for bot, bigU(:,2) is for top 
+          IF (kinevisc.EQ.2) THEN
+             kinefunc(:) = kinefunc(:) + bigU(:,2)*(u_dens(:)-1.0_pr)
+          ELSE
+             kinefunc(:) = kinefunc(:) + bigU(:,2)*(u_dens(:)/(Pint/pureR(1)/Tconst*EXP(-pureg(1)*(layertop+kineviscbuff+kinevisctran)/pureR(1)/Tconst))-1.0_pr)
+          END IF
+       END IF
+       IF (layerbot.LT.0.0_pr) THEN
+          buffknd(1) = MAX(layerbot-kineviscbuff-xyzlimits(1,1),0.0_pr)
+          buffknd(2) = MIN(kinevisctran,buffknd(1))
+          buffknd(3) = buffknd(1)-buffknd(2)
+          buffknd(4:5) = 0.0_pr
+          CALL user_bufferfunc(bigU, mynloc, buffknd, polykine)  !bigU is 1 in zone, 0 outside of zone; bigU(:,1) is for bot, bigU(:,2) is for top 
+          IF (kinevisc.EQ.2) THEN
+             kinefunc(:) = kinefunc(:) + bigU(:,1)*(u_dens(:)-1.0_pr)
+          ELSE
+             kinefunc(:) = kinefunc(:) + bigU(:,1)*(u_dens(:)/(Pint/pureR(2)/Tconst*EXP(-pureg(2)*(layerbot-kineviscbuff-kinevisctran)/pureR(2)/Tconst))-1.0_pr)
+          END IF
+       END IF
+    END IF
+  END SUBROUTINE user_buffkine 
+
   SUBROUTINE user_bufferRe (ReU, mynloc)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc
@@ -3726,6 +3802,11 @@ CONTAINS
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
+       IF (kinevisc .GT. 0) THEN
+          CALL user_buffkine (p, u_integrated(:,nden), ng)
+          props(:,1) = props(:,1)*p(:)
+          props(:,2) = props(:,2)*p(:)
+       END IF
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
@@ -3926,6 +4007,14 @@ CONTAINS
           props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l)  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
+       IF (kinevisc .GT. 0) THEN
+          CALL user_buffkine (p_prev, u_prev(:,nden), ng)
+          CALL user_buffkine (p,      u_p(:,nden),    ng)
+          props_prev(:,1) = props_prev(:,1)*p_prev(:)
+          props_prev(:,2) = props_prev(:,2)*p_prev(:)
+          props(:,1) = props(:,1)*p_prev(:) + props_prev(:,1)*p(:) 
+          props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
+       END IF
        p(:) = du(vshift+1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(vshift+i,:,i) !du'_i/dx_i
@@ -4093,10 +4182,15 @@ CONTAINS
     DO l=1,Nspec
        props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
        props_prev(:,2) = props_prev(:,2) + v_prev(:,l)/MW_in(l)  !R0
-       props_prev(:,4) = props_prev(:,1) + v_prev(:,l)*mu_in(l)  !mu0
-       props_prev(:,5) = props_prev(:,2) + v_prev(:,l)*kk_in(l)  !kk0
-       props_prev(:,6) = props_prev(:,3) + v_prev(:,l)*bD_in(l)  !bD0
+       props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)  !mu0
+       props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)  !kk0
+       props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
+    IF (kinevisc .GT. 0) THEN
+       CALL user_buffkine (props_prev(:,3), u_prev(:,nden), ng)
+       props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
+       props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
+    END IF
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
     IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  !IF doBC>0, these terms are done inside LODI subroutines
        CALL c_diff_fast(u_prev(:,nvel(1))/u_prev(:,nden), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
@@ -4331,13 +4425,14 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg, Xdelta, zdiffsp, zdiffsm
     REAL (pr) :: VolXtop, VolXbot, VolXmix, VolXtot, VolYtop, VolYbot, VolYmix, VolYtot, VolDtop, VolDbot, VolDmix, VolDtot, VolVtop, VolVbot, VolVmix, VolVtot, totvol
     REAL (pr) :: Velb, Vels, DragCoef, Rebm, Rebd, Rebk, Resm, Resd, Resk, Recm, Recd, Reck, Revm, Revd, Revk, Rerm, Rerd, Rerk, Rehm, Rehd, Rehk, Relm, Reld, Relk 
-    REAL (pr), DIMENSION(nwlt) :: Xvals, TopVals, BotVals, DiffsTop, DiffsBot, VolsTop, VolsBot, VolsNot 
+    REAL (pr), DIMENSION(nwlt) :: kinep, Xvals, TopVals, BotVals, DiffsTop, DiffsBot, VolsTop, VolsBot, VolsNot 
     REAL (pr), DIMENSION(nwlt,2) :: Xvalstopbot, zdiffs, tbspots, mixspots, diffspots
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(2,nwlt,dim) :: du, d2u    
     INTEGER :: methc, methf, methb, diffint, diffintz
     INTEGER, PARAMETER :: meth=1
     CHARACTER(LEN=8):: numstrng
+    CHARACTER(LEN=100):: commandstrng
     REAL (pr) :: nwltper, nwltcomp, nwltpermx, nwltcompmx
     LOGICAL :: dodiffhere
     REAL (pr), DIMENSION(15) :: minvals, maxvals, avevals
@@ -4606,6 +4701,11 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
        du(1,:,2)  = du(1,:,2)  + uin(:,nspc(i))/uin(:,nden)*bD_in(i) !bD
        du(1,:,1)  = du(1,:,1)  + uin(:,nspc(i))/uin(:,nden)*kk_in(i) !kk
     END DO
+    IF (kinevisc .GT. 0) THEN
+       CALL user_buffkine (kinep(:), uin(:,nden), ng)
+       d2u(1,:,1) = d2u(1,:,1)*kinep(:)
+       du (1,:,1) = du (1,:,1)*kinep(:)
+    END IF
 
     DragCoef=2.0_pr*pi
     IF (dim==2) DragCoef=DragCoef*3.0_pr
@@ -4818,6 +4918,13 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           END IF
        END IF
     END IF
+    IF (useorgfiles .AND. par_rank.EQ.0 .AND. iwriteclean.LT.iwrite-1 ) THEN
+       WRITE (numstrng,'(I8)') iwriteclean+1
+       commandstrng = "./orgfiles.sh results/"//file_gen(1:LEN_TRIM(file_gen))//" "//numstrng
+       CALL system(commandstrng)
+       PRINT *,'Organized .res files for iwrite <', iwriteclean+1
+       iwriteclean = iwrite-1
+    END IF
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (uin, n, t_local, force, drag, lift)
@@ -4879,6 +4986,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     call input_integer ('adddifftype',adddifftype,'stop', 'adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)')
     call input_integer ('adddiffvisc',adddiffvisc,'stop', 'adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val')
     call input_integer ('adddiffhiord',adddiffhiord,'stop', 'adddiffhiord: diff zone order; 0=lo, 1=hi')
+    CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
     ALLOCATE(bD_in(1:Nspec))
@@ -4924,7 +5032,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     call input_real_vector ('buffdfd',buffdfd(1:5),5,'stop', 'buffdfd: diffusion zone distances')
     call input_real_vector ('buffdff',buffdff(1:5),5,'stop', 'buffdff: diffusion zone distance fractions')
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
-    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
+    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
     call input_real ('sm_dfac',sm_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
     call input_real ('pert_dfac',pert_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
@@ -4939,8 +5047,12 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     call input_real ('tempamp',tempamp,'stop', 'tempamp: amplitude for temperature hump')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
     call input_real ('diffcfl',diffcfl,'stop', '|diffcfl|: cfl to impose on diff zone, set <0 to not check in time')
+    call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
+    call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_real ('difffac',difffac,'stop', ' difffac : factor to multiply diffvisc by')
     call input_real ('diffvisc',diffvisc,'stop', 'diffvisc: diffusion coef., only used if diffstab=-10')
+    CALL input_real ('kineviscbuff',kineviscbuff,'stop', 'kineviscbuff: size of buffer until kinevisc is used beyond layertop/bot')
+    CALL input_real ('kinevisctran',kinevisctran,'stop', 'kinevisctran: size of transition for kinevisc')
 
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_logical ('AmpisInt',AmpisInt,'stop', 'AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp')
@@ -4966,6 +5078,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     call input_logical ('polybuffRe',polybuffRe,'stop', 'polybuffRe: T to use polynomials for buffRe,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
     call input_logical ('polyconv',polyconv,'stop', 'polyconv: T to use polynomials for conv zone BCs,  F to use tanh')
+    call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
     call input_logical ('usewall',usewall,'stop', 'usewall: T to use wall values for buff BC,  F to use edge of buffer zone')
     call input_logical ('modwallvals',modwallvals,'stop', 'modwallvals: T to modify wall values inside buffer')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
@@ -4980,6 +5093,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     call input_logical ('buffRe',buffRe,'stop', 'buffRe: T to change Reynolds number near boundaries')
     call input_logical ('adaptbuffRe',adaptbuffRe,'stop', 'adaptbuffRe: T to adapt on buffer layer')
     call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
+    call input_logical ('savetmp',savetmp,'stop', 'savetmp: T to save temperature')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
     call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
     call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
@@ -5001,6 +5115,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     CALL input_logical ('docent',docent,'stop', 'docent: T to save cents')
     CALL input_logical ('AlgVals',AlgVals,'stop', 'AlgVals: T to use algebraic values for bndvals')
     CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
+    CALL input_logical ('useorgfiles',useorgfiles,'stop', 'useorgfils: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -5465,7 +5580,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
         d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
     END DO
     u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
-    IF (adapttmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
+    IF (adapttmp .OR. savetmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
     IF (adaptvelonly) THEN
        DO i=1,dim
           u(:,nvon(i)) = u(:,nvel(i))/u(:,nden)
@@ -5711,8 +5826,6 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           !END IF
        END DO
        DO ie=1,ne_local
-          !IF(l_n_var_adapt(ie)) THEN
-          !   ie_index = l_n_var_adapt_index(ie)
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
              scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
@@ -5737,6 +5850,13 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           END IF
           !END IF
        END DO
+       IF (adaptspconly) THEN
+          DO ie=nson(1),nson(Nspecm)
+             scl(ie) = SUM( (MIN(ABS(u_loc(1:nlocal,ie)-pureY(1)),ABS(u_loc(1:nlocal,ie)-pureY(2))))**2*dA )
+             CALL parallel_global_sum(REAL=scl(ie))
+             scl(ie)=SQRT(scl(ie)/sumdA_global)
+          END DO
+       END IF
        !
        ! take appropriate vector norm over scl(1:dim)
        IF (adaptvelonly) THEN
@@ -5770,8 +5890,8 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
        ! Print out new scl
        !
        IF (adaptbuffRe .AND. maskscl>0.0_pr) scl(nmsk)=maskscl
-       IF (adapttmp .AND. tempscl>floor) scl(nton)=tempscl
-       IF (adapttmp .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
+       IF ((adapttmp .OR. savetmp) .AND. tempscl>floor) scl(nton)=tempscl
+       IF ((adapttmp .OR. savetmp) .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=MAX(scl(nton),scl(nvon(1))**2)
        IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspecm))=specscl
        DO ie=1,ne_local
           !IF(l_n_var_adapt(ie)) THEN
@@ -5792,7 +5912,14 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
     END IF
-
+    
+    IF (par_rank.EQ.0) THEN
+       WRITE(*,'("************************ SCALES **************************")')
+       DO ie=1,ne_local
+          WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
+       END DO
+       WRITE(*,'("**********************************************************")')
+    END IF
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
@@ -5859,6 +5986,10 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     DO l=1,Nspecm
        props1(:) = props1(:) + ulocal(:,nspc(l))/ulocal(:,nden)*mu_in(l) !mu
     END DO
+    IF (kinevisc .GT. 0) THEN
+       CALL user_buffkine (gam(:), ulocal(:,nden), ng)
+       props1(:) = props1(:)*gam(:)
+    END IF
     CFLbffv = MAXVAL(2.0_pr*dt*ReU(:)*props1(:)/ulocal(:,nden)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
     CALL parallel_global_sum(REALMAXVAL=CFLbffv)
 
@@ -5870,6 +6001,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
        props2(:) = props2(:) + ulocal(:,nspc(l))/ulocal(:,nden)/MW_in(l) !R
        props3(:) = props3(:) + ulocal(:,nspc(l))/ulocal(:,nden)*kk_in(l) !kk
     END DO
+    IF (kinevisc .GT. 0) props3(:) = props3(:)*gam(:)
     CFLbfft = MAXVAL(2.0_pr*dt*ReU(:)*props3(:)/ulocal(:,nden)/(props1(:)-props2(:))*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
     CALL parallel_global_sum(REALMAXVAL=CFLbfft)
 
@@ -5890,22 +6022,23 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
 
     CFLdiff=MAXVAL(2.0_pr*ReU(:)*dt*SUM(1.0_pr/h_arr(:,:)**2,DIM=1))
     CALL parallel_global_sum(REALMAXVAL=CFLdiff)
+    IF (NOT(diffBC)) CFLdiff = 0.0_pr 
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
-       CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
-       IF (diffcfl>0.0_pr) CFLtemp = MAX(CFLtemp,cflmax/ABS(diffcfl)*CFLdiff)
-       IF (CFLtemp .GT. cflmax) THEN
+       IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
+       IF (diffcfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLdiff)
+       IF (CFLtemp .GT. imexcfl) THEN
           time_integration_method = TIME_INT_IMEX
        ELSE
           time_integration_method = TIME_INT_RK
        END IF
     END IF
 
-    IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
-       CFLreport = MAX(CFLreport,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
+    !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
+       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
        IF (diffcfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(diffcfl)*CFLdiff)
-    END IF
+    !END IF
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))

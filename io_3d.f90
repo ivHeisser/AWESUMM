@@ -3760,6 +3760,10 @@ CONTAINS
     call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
          '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
 
+    dosymm(:) = 0 
+    call input_integer_vector ('dosymm',dosymm(1:3),3,'default', &
+         '  dosymm(1:3) => set to 1 to enforce symmetric grid in each direction')
+
     call input_logical ('BNDzone',BNDzone,'stop', &
          ' BNDzone')
 

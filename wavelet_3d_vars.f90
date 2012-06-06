@@ -66,6 +66,7 @@ MODULE wlt_vars
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
   REAL (pr) :: cfl, cflmax, cflmin
+  INTEGER, DIMENSION(1:3) :: dosymm
   LOGICAL   :: dt_changed=.TRUE.
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
