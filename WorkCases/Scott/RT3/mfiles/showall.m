@@ -12,7 +12,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
 
     el_jcs  = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
     el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
-    el_saveit  = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
+    el_saveit  = 1;  % saveit    - set 1 to save .fig... set 0 to not save figure   
     savestr = 'YVG';  %savestr: label to add to the filenames for saving
 
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
@@ -37,7 +37,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = 9; %number of x-lines to plot        
+    numxlines  = -9; %number of x-lines to plot        
     numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
@@ -52,7 +52,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef
-    dogrid = 1;    %1 to do grid
+    dogrid = 0;    %1 to do grid
     dodom = 0;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
     dostat = 0;    %1 to call user_statread function to plot stat
@@ -316,7 +316,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     if el_saveit==1
         set(gcf,'PaperPositionMode','auto')
-        curstr=strcat('plots/Rico/',el_filebase,'_',savestr,'_',num2str(el_station_num));
+        curstr=strcat('plots/Beau/',el_filebase,'_',savestr,'_',num2str(el_station_num));
     %    curstr=strcat('plots/',el_filebase,'_',savestr,'_',num2str(el_station_num),'.fig');
     %    saveas(gcf,curstr)
     %    curstr=[curstr, '.png' ];
@@ -327,7 +327,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         
         print ('-depsc2', [curstr, '.eps' ])
 
-        saveas(gcf,[curstr,'.fig'])
+      %  saveas(gcf,[curstr,'.fig'])
         %savefig(curstr, 'eps')
         %savefig(curstr, 'png', '-r120')
         
@@ -430,6 +430,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             list_out={'MagVort'};               
         elseif strcmp(listname,'temp')
             list_out={'Density_rho', 'Species_Scalar_1','Pressure'};               
+            scalarnum = 0; 
+        elseif strcmp(listname,'adaptvars')
+            list_out={'Temperature', 'X_Velocity','Y_Velocity','Mass_Frac_1','MagVort','NormS','GradY_1'};               
             scalarnum = 0; 
         elseif strcmp(listname,'allrhovars')
             list_out={'Density_rho', 'X_Momentum','Y_Momentum','E_Total','Species_Scalar_1','Pressure'};               
@@ -545,7 +548,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 u_var_out(:,:,2) = u_vars_in(:,:,3)./u_vars_in(:,:,1);
             elseif strcmp(listname,'KE3D')
                 u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
-            elseif strcmp(listname,'allrhovars')
+            elseif strcmp(listname,'allrhovars') || strcmp(listname,'adaptvars')
                 u_var_out(:,:,:) = u_vars_in(:,:,:);
             elseif strcmp(listname,'allvars')
                 u_var_out(:,:,1) = u_vars_in(:,:,1);

@@ -3545,7 +3545,7 @@ CONTAINS
     IC_adapt_grid = .TRUE.
     IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
-    IC_restart_station = 0
+    IC_restart_station = -1
     IF (IC_restart.OR.IC_from_file) THEN
        ! IC_restart and IC_from_file are multually exclusive
        IF (IC_restart.AND.IC_from_file) CALL error ('IC_restart and IC_from_file are multually exclusive')

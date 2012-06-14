@@ -35,6 +35,7 @@ dim = 2;
       %  6+dim+j_mx - 5+dim+j_mx+12*np  :              NWLT,  GHO,  SEND,  RECV,  TIMER(1),  TIMER(2),  TIMER(3),  TIMER(4),  TIMER(5),  TIMER(6),  TIMER(7),  TIMER(8)   [x np]    
 
 
+curstr=strcat('plots/Beau/',filebase);
 
 [mytime, mysvars] = readstatorlog(filebase,[33,34,123,126,127,128,136,137,138],numdts,dorestart,np,j_mx,dim,skiplines);
 figure
@@ -42,7 +43,7 @@ plot(mytime,mysvars(4,:)-mysvars(7,:),mytime,-(mysvars(5,:)-mysvars(8,:)),mytime
 [veltime1, vel1, avgvar1] = calcvel(mytime,mysvars(1,:),1e-2);
 %[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
 [veltime3, vel3, avgvar3] = calcvel(mytime,-mysvars(2,:),1e-2);
-
+savestat(strcat(curstr,'.diff'))
 %saveas(gcf,['plots/Rico/',filebase,'.diff.fig'])
 
 figure
@@ -53,8 +54,17 @@ plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),veltime1,avgvar1,veltime3,avgvar3
 subplot(2,1,2)
 %plot(veltime1,vel1,veltime2,vel2,veltime1,vel1-vel2)
 plot(veltime1,vel1,veltime3,vel3)
-
+savestat(strcat(curstr,'.hvbs'))
 %saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
+
+end
+
+function savestat(curstr)
+if 1==1
+     set(gcf,'PaperPositionMode','auto')
+     print ('-depsc2', [curstr, '.eps' ])
+     %saveas(gcf,[curstr,'.fig'])
+end
 end
 
 function [mytime, mysvars] = readstatorlog(filebase,is,numdts,dorestart,np,j_mx,dim,skiplines)
@@ -93,16 +103,25 @@ else
 end
 end
 
+diffpts=-10;
+
 if is(1)>0
-%C0 = textscan(fid,'%s',8);
-C0 = textscan(fid,'%n',73,'HeaderLines',1);
-mydat=cell2mat(C0(:));
-diffpts = mydat(73);
-datnum = 73+45+5*diffpts;   
-textscan(fid,'%n',datnum-73);
+    while diffpts<0
+        C0 = textscan(fid,'%n',73,'HeaderLines',1);
+        mydat=cell2mat(C0(:));
+        if length(mydat(:))==73
+            diffpts = mydat(73);
+            datnum = 73+45+5*diffpts;
+            textscan(fid,'%[^\n]',1);
+        else
+            display('Finding diffpts... Not here...')
+            textscan(fid,'%[^\n]',1);
+            numdts=numdts-1;
+        end
+    end
 else
-datnum = 5+dim+j_mx+12*np;
-textscan(fid,'%n',datnum,'HeaderLines',12);
+    datnum = 5+dim+j_mx+12*np;
+    textscan(fid,'%n',datnum,'HeaderLines',12);
 end
 
 mytime=zeros(1,numdts);
@@ -111,13 +130,27 @@ myvars=zeros(length(is),numdts);
 for i=1:numdts/(skiplines+1)
     C0 = textscan(fid,'%n',datnum,'HeaderLines',skiplines);
     mydat=cell2mat(C0(:));
-    mytime(i) = mydat(1);
-    for j=1:length(is)
-       myvars(j,i) = mydat(abs(is(j)));
+    if length(mydat(:))==datnum
+        mytime(i) = mydat(1);
+        for j=1:length(is)
+            myvars(j,i) = mydat(abs(is(j)));
+        end
+        if mod(i,1000)==0; display(['At iter=',num2str(i), ' out of ', num2str(numdts/(skiplines+1))]); end
+    else
+        display(['Incomplete stats at iter=',num2str(i)])
+        textscan(fid,'%[^\n]',1);
+        mytime(i) = -10;
     end
-    if mod(i,1000)==0; display(['At iter=',num2str(i), ' out of ', num2str(numdts/(skiplines+1))]); end
 end
 fclose(fid);
+
+mymask=(mytime>=0);
+mytime=mytime(mymask);
+mysvars= zeros(length(is),length(mytime));
+for j=1:length(is)
+   mysvars(j,:) = myvars(j,mymask);
+end
+myvars = mysvars;
 
 mymasknums=ones(1,length(mytime));
 if dorestart==1
