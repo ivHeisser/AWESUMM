@@ -206,16 +206,16 @@ CONTAINS
 
     !Energy Equation
     DO ie = 1,dim
-       DO i = 1,dim
+!!$       DO i = 1,dim
 !!$       user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &    ! cont eq penalization
 !!$                           0.5_pr*( duBD(neng, :, i)*(norm(:,i)+ABS(norm(:,i))) + duFD(neng, :, i)*(norm(:,i)-ABS(norm(:,i))) )/eta     ! (1 - penal) again. mistake?
-          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
-               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
-       END DO
+!!$          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
+!!$               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
+!!$       END DO
        ! ------- NEED TO CONSISTENTLY UPDATE du to duFD and duBD--------------------
        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &
-            0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
-            penal*Unorm(:, ie)**2/(eta_B*u_integrated(:, nden))
+            0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c! - &
+!            penal*Unorm(:, ie)**2/(eta_B*u_integrated(:, nden))
     END DO
 !!$    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) - penal*Unorm**2/(eta*u_integrated(:, nden))
 
@@ -355,15 +355,15 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
 
     !Energy Equation
     DO ie = 1,dim
-       DO i = 1,dim
+!!$       DO i = 1,dim
 !!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, i)*d2un(nvel(i), :, j)/u_integrated(:, nden)
-          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*&
-               (d2un_prev(nvel(ie), :, i)*(Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*u(:, nden))/u_prev(:, nden)**2 + Unorm_prev(:, i)*d2un(nvel(ie), :, i)/u_prev(:, nden)) + &
-               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
-       END DO
+!!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*&
+!!$               (d2un_prev(nvel(ie), :, i)*(Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*u(:, nden))/u_prev(:, nden)**2 + Unorm_prev(:, i)*d2un(nvel(ie), :, i)/u_prev(:, nden)) + &
+!!$               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
+!!$       END DO
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) -  Spenal* &
-            0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
-            penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(2.0_pr*eta_B*u_prev(:, nden))
+            0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c! - &
+!            penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(2.0_pr*eta_B*u_prev(:, nden))
 !!$            penal*Unorm(:, i)**2/(eta_B*u_integrated(:, nden)) + Unorm(:, i)*du(nvel(i), :, i)*norm(:, i)/eta_c
     END DO
 
