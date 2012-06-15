@@ -328,9 +328,9 @@ saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 
 obstacle = T  #T to use brinkman penalization   
 delta_conv = 1.0E-00  # relative transition thickness (delta_Jmx) of the convective penalization zone
-delta_diff = 1.0E-00  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
+delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
 shift_conv = 100.0  # relative thickness (delta_Jmx) when convections is off
-shift_diff = 100.0  # relative thickness (delta_Jmx) when diffusion is on
+shift_diff = 400.0  # relative thickness (delta_Jmx) when diffusion is on
 eta_c = 1.000000e-03   # convective penalization parameter
 eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00

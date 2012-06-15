@@ -1,9 +1,9 @@
 function show1D_batch
-N = 0;
+N = 1000;
 dN = 4;
 N0 = 0;
 casename = 'results/initial_1D';
-casename = 'results/etac0001/etac0001etaB001_1D';
+casename = 'results/etac0001/etac0001etaB001_1D_OBS';
 param1 = 'Den_rho';
 param2 = 'Pressure';
 param3 = 'visc';
