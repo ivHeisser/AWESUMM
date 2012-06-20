@@ -70,7 +70,7 @@ MODULE user_case
   INTEGER :: chartype, locnvar, hydrosolver, hydrotype, kinevisc
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, savetmp, adapttmp, addmixu, smoothT, smoothP, getrho, convcfl, temphump, bonusCFL
-  LOGICAL :: AlgVals, useorgfiles
+  LOGICAL :: AlgVals, useorgfiles, savemyres
 
 CONTAINS
 
@@ -448,6 +448,7 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
     !if restarts - DO NOTHING
+PRINT *, 'GOT HERE'
     IF (savepardom) uin(:,ndom) = REAL(par_rank,pr)
   ELSE
      IF (compdelta) THEN
@@ -641,7 +642,7 @@ CONTAINS
               CALL c_diff_fast(pudu(:,2,j), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !drho0/dx
               DO i=1,nlocal
                  uin(i,nvel(j)) = uin(i,nvel(j)) + ( -pudu(i,2,j)/nold*( lammag**2/(lammag**2 + nold**2/c0(j)**2)*(pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j) ) + pudu(i,4,j)) &
-                                                    - pudu(i,3,j)*du(1,i,1)/nold ) * PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))
+                                                    - pudu(i,3,j)*du(1,i,1)/nold ) * SUM(COS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
         END IF
@@ -654,7 +655,7 @@ CONTAINS
            DO j=1,Nspec
               DO i=1,nlocal
                  uin(i,nvel(j)) = uin(i,nvel(j)) + nold/(lammag**2 + nold**2/c0(j)**2)*pudu(i,2,j) * (pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j)) * &
-                                    PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))
+                                    SUM(COS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
         END IF
@@ -682,14 +683,14 @@ CONTAINS
            DO bigi=2,dim
              DO j=1,Nspec
                 DO i=1,nlocal
-                   d2u(1,i,j) = lams(bigi-1)/(lammag**2 + nold**2/c0(j)**2) * (pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j)) *PRODUCT(SIN(x(i,2:dim)*lams(1:dim-1)))
+                   d2u(1,i,j) = lams(bigi-1)/(lammag**2 + nold**2/c0(j)**2) * (pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j)) *SIN(x(i,bigi)*lams(bigi-1))
                 END DO
              END DO
              CALL smoothpert (d2u(1,:,1),d2u(1,:,2),uin(:,nvel(bigi)),uin(:,neng),nlocal,methdiff,IDdiff,0)         
            END DO
            DO j=1,Nspec
               DO i=1,nlocal
-                 pudu(i,3,j) = pudu(i,3,j)*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))
+                 pudu(i,3,j) = pudu(i,3,j)*SUM(COS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
            CALL smoothpert (pudu(:,3,1),pudu(:,3,2),uin(:,nvel(1)),uin(:,neng),nlocal,methdiff,IDdiff,0)         
@@ -744,7 +745,7 @@ CONTAINS
            uin(:,neng)=uin(:,neng)+uin(:,nspc(j))/MW_in(j)
         END DO
         DO i=1,nlocal
-           uin(i,nprs)=uin(i,nprs) + tempamp*uin(i,nden)*uin(i,neng)*Tconst*EXP(-(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))**2/2.0_pr/tempsig**2)  !/SQRT(2.0_pr*pi*tempsig**2)  !P=rho*R*T_hump
+           uin(i,nprs)=uin(i,nprs) + tempamp*uin(i,nden)*uin(i,neng)*Tconst*EXP(-(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1))))**2/2.0_pr/tempsig**2)  !/SQRT(2.0_pr*pi*tempsig**2)  !P=rho*R*T_hump
         END DO
      END IF
 
@@ -1160,7 +1161,7 @@ CONTAINS
        END IF
        IF (MOD(PLpinf,2)==1) maxMa=Ma
        maxMa = MIN(maxMa,0.9_pr)
-       iwriteclean = MAX(iwrite-1,0)
+       iwriteclean = MAX(iwrite-1,-1)
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE hydroP (hydP,hydrho,hydY,nlocal,speci)
@@ -1379,7 +1380,7 @@ CONTAINS
     INTEGER :: i
         IF (stepic .OR. doicdiff) THEN
            DO i=1,nlocal
-              zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
+              zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1)))) 
               IF (zdiff .gt. 1.0e-12_pr) THEN
                  smoothu(i,:)=1.0_pr-peakchange
               ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
@@ -1392,12 +1393,12 @@ CONTAINS
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
-                 zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
+                 zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1)))) 
                  smoothu(i,:) = 1.0_pr/2.0_pr +  (1.0_pr/2.0_pr - peakchange) * DERF(zdiff/icerfdelta)
               END DO
            ELSE
               DO i=1,nlocal
-                 zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
+                 zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1)))) 
                  smoothu(i,:) = 1.0_pr/2.0_pr +  (1.0_pr/2.0_pr - peakchange) * DTANH(zdiff/ictanhdelta)
               END DO
            END IF
@@ -1425,7 +1426,7 @@ CONTAINS
            d2u(1,:,1) = smoothu
            d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
            DO i=1,nlocal
-              zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
+              zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1))))
               IF (zdiff .gt. 0.0_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff))
               ELSE
@@ -1438,7 +1439,7 @@ CONTAINS
            d2u(1,:,1) = smoothu
            d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
            DO i=1,nlocal
-              zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
+              zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1))))
               IF (zdiff .gt. 0.0_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff)/pureR(1)/Tconst)
               ELSE
@@ -1452,7 +1453,7 @@ CONTAINS
               smoothu(:) = uX(:)*MW_in(1)/(uX(:)*(MW_in(1)-MW_in(2))+MW_in(2))*(u1(:)-u2(:)) + u2(:)
            ELSE IF (pertstepic .OR. pertdoicdiff) THEN
               DO i=1,nlocal
-                 zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
+                 zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1))))
                  IF (zdiff .gt. 1.0e-12_pr) THEN
                     smoothu(i) = u1(i)
                  ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
@@ -1464,7 +1465,7 @@ CONTAINS
               IF (pertdoicdiff) CALL mydiffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdir,pert_dfac,pert_delta,pert_deltadel,pert_j,j_lev,1,.TRUE.) !smooth X
            ELSE 
               DO i=1,nlocal
-                 zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
+                 zdiff=(x(i,1) - Amp*SUM(COS(x(i,2:dim)*lams(1:dim-1)))) 
                  IF (pertuseerf) THEN
                     smoothu(i) = ( (1.0_pr+ DERF(zdiff/ icerfdelta))*u1(i) + (1.0_pr- DERF(zdiff/ icerfdelta))*u2(i) )*0.5_pr
                  ELSE
@@ -4918,13 +4919,6 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           END IF
        END IF
     END IF
-    IF (useorgfiles .AND. par_rank.EQ.0 .AND. iwriteclean.LT.iwrite-1 ) THEN
-       WRITE (numstrng,'(I8)') iwriteclean+1
-       commandstrng = "./orgfiles.sh results/"//file_gen(1:LEN_TRIM(file_gen))//" "//numstrng
-       CALL system(commandstrng)
-       PRINT *,'Organized .res files for iwrite <', iwriteclean+1
-       iwriteclean = iwrite-1
-    END IF
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (uin, n, t_local, force, drag, lift)
@@ -5116,6 +5110,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     CALL input_logical ('AlgVals',AlgVals,'stop', 'AlgVals: T to use algebraic values for bndvals')
     CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
     CALL input_logical ('useorgfiles',useorgfiles,'stop', 'useorgfils: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder')
+    CALL input_logical ('savemyres',savemyres,'stop', 'savemyres: T to use save myres files in real space')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -5290,7 +5285,8 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
      pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
      lams(1:dim-1)=ks(1:dim-1)*2.0_pr*pi/Lxyz(2:dim)
-     lammag=SQRT(SUM(lams(1:dim-1)**2))
+     !lammag=SQRT(SUM(lams(1:dim-1)**2))
+     lammag=lams(1)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
     IF (buffRed(1)<0.0_pr) THEN
@@ -6101,6 +6097,8 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     USE field
     IMPLICIT NONE
     INTEGER :: i, l, ie, shift
+    CHARACTER(LEN=8):: numstrng
+    CHARACTER(LEN=100):: commandstrng
     IF (boundY) THEN
        DO i=1,nwlt
           u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
@@ -6110,6 +6108,37 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
              u(i,nspc(l)) = MIN(MAX(u(i,nspc(l)),0.0_pr),u(i,nden)-SUM(u(i,nspc(1):nspc(l-1))))
           END DO
        END DO
+    END IF
+    IF (iwriteclean.LT.iwrite-1) THEN
+       IF (useorgfiles .AND. par_rank.EQ.0) THEN
+          WRITE (numstrng,'(I8)') iwriteclean+1
+          commandstrng = "./orgfiles.sh results/"//file_gen(1:LEN_TRIM(file_gen))//" "//numstrng
+          CALL system(commandstrng)
+          PRINT *,'Organized .res files for iwrite <', iwriteclean+1
+       END IF
+       IF (savemyres) THEN
+          OPEN(unit=57,file=TRIM(cur_file_wlt)//".myres")
+          WRITE(57,*) dim
+          WRITE(57,*) par_size
+          WRITE(57,*) nwlt
+          WRITE(57,*) x
+          
+          WRITE(57,*) u(:,nden)
+          WRITE(57,*) u(:,nprs)
+          IF (adaptspconly) THEN
+             WRITE(57,*) u(:,nson(1))
+          ELSE
+             WRITE(57,*) u(:,nspc(1))
+          END IF
+          IF (adaptvelonly) THEN
+             WRITE(57,*) u(:,nvon(1):nvon(dim))
+          ELSE
+             WRITE(57,*) u(:,nvel(1):nvel(dim))
+          END IF
+
+          CLOSE(UNIT=57)
+       END IF
+       iwriteclean = iwrite-1
     END IF
   END SUBROUTINE user_pre_process
 

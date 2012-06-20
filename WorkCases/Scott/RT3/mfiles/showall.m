@@ -11,8 +11,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
 % PARAMETERS FOR BOTH SOLUTION AND GRID
 
     el_jcs  = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
+    el_foundjmx = 1;
+    el_xslice = 0.0;
     el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
-    el_saveit  = 1;  % saveit    - set 1 to save .fig... set 0 to not save figure   
+    el_saveit  = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
     savestr = 'YVG';  %savestr: label to add to the filenames for saving
 
     casefoldersup = 1; %number of folders to climb up to get to the root of the case
@@ -32,8 +34,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
     axesshift = [-0.05 0.0 0.02 0.0];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
     
-    bounds = [xmin xmax 0 1 -10 10];
+    bounds = [xmin xmax 0 1 0 1];
     j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20 
+    coefjs = [4 4];%
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
@@ -51,7 +54,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     loopy = 0; %loop y coord - after flipxy
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
-    docoef = 0;    %1 to do coef
+    docoef = 2;    %1 to do coef, 2 to do coef only
     dogrid = 0;    %1 to do grid
     dodom = 0;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
@@ -65,7 +68,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     varmaxes = -0.1;%[0.6 1.5 2.5];
     varmines = 0.1;%[0.4 0.5 -2.5];
-    vartitles = {'Mass Fraction', 'Vorticity','Grid'};
+    vartitles ={};% {'Mass Fraction', 'Vorticity','Grid'};
 %_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _     
 
     At=0.9;%51020408;
@@ -85,8 +88,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     end
 
     el_j_mx = max(el_jcs);    % j_mx_grid - maximum level for plotting grid (basically a bound on the highest color level)
-    el_foundjmx = 0;
-    el_xslice = 1;
+    el_xslice = 0.0;
     el_xmax = 1;
     el_ymax = 1;
     el_xmin = 0;
@@ -170,14 +172,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         end
     end
     
+    if docoef<2
     [xs, ys, u_vars] = user_readallvars(el_myplot_comps, el_filebase, el_station_num, el_spm);
     el_gen_var = char(el_myplot_comps(gridvar));
+    end
     
     if el_cleanup==1 && forceno2Dplots==0
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     end
     
+    if docoef<2
     [u_var_use] = user_scalarmod(u_vars, xs, ys, el_myplot);
+    end
     
     if el_twodiff==1
         [xs2, ys2, u_vars2] = user_readallvars(el_myplot_comps, el_filebase2, el_station_num2, el_spm);
@@ -217,6 +223,17 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         addvec=0;
     end
     
+    if docoef==2
+        numplots=0;
+        addvec=0;
+        docoef=1;
+        dogrid=0;
+        dodom=0;
+        dostat=0;
+        el_j_mx  = coefjs(2);
+        el_jcs = coefjs(1);
+    end
+    
     if stackhorz==1
         subx=1+dostat;
         suby=numplots+addvec+docoef+dogrid+dodom;
@@ -254,7 +271,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     if docoef==1
         subplot(subx,suby,numplots+addvec+docoef)
-        showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,el_gen_var)
+        showcoef_gen(el_jcs,el_spm,el_filebase,el_station_num,char(el_myplot_comps(1)))
         if not(isempty(vartitles))
             title('Coefficients','FontSize',18);
         end
@@ -1265,27 +1282,34 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax);
         numpts=length(xstm_p);
         curpts=1;
-        xstm_plot=zeros(1,numpts);
-        ystm_plot=zeros(1,numpts);
-        cstm_plot=zeros(1,numpts);
-        sstm_plot=zeros(1,numpts);   
-        for curc=1:clevs
-            j_min=myjcs(curc);
-            j_max=myjcs(curc+1)-1;
-            if j_max == 0
-                j_max = -1;
-            end
-            if j_max>=j_min
-                [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
-                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
-                [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax);
-                curlen=length(xstm_p);
-                xstm_plot(curpts:curpts+curlen-1)=xstm_p;
-                ystm_plot(curpts:curpts+curlen-1)=ystm_p;
-                cstm_plot(curpts:curpts+curlen-1)=cstm_p;
-                sstm_plot(curpts:curpts+curlen-1)=szs(curc)^2;
-
-                curpts=curpts+curlen;
+        if clevs==1
+            xstm_plot = xstm_p;
+            ystm_plot = ystm_p;
+            cstm_plot = cstm_p;
+            sstm_plot = zeros(1,numpts) + szs(1)^2;
+        else
+            xstm_plot=zeros(1,numpts);
+            ystm_plot=zeros(1,numpts);
+            cstm_plot=zeros(1,numpts);
+            sstm_plot=zeros(1,numpts);
+            for curc=1:clevs
+                j_min=myjcs(curc);
+                j_max=myjcs(curc+1)-1;
+                if j_max == 0
+                    j_max = -1;
+                end
+                if j_max>=j_min
+                    [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
+                        = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
+                    [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax);
+                    curlen=length(xstm_p);
+                    xstm_plot(curpts:curpts+curlen-1)=xstm_p;
+                    ystm_plot(curpts:curpts+curlen-1)=ystm_p;
+                    cstm_plot(curpts:curpts+curlen-1)=cstm_p;
+                    sstm_plot(curpts:curpts+curlen-1)=szs(curc)^2;
+                    
+                    curpts=curpts+curlen;
+                end
             end
         end
         cd(local_dir)
@@ -1294,6 +1318,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         yasp=(ymax_p-ymin_p)/minlen;
         xasp=(xmax_p-xmin_p)/minlen;
         zasp=1;
+        
         
         scatter(xstm_plot,ystm_plot,sstm_plot,cstm_plot,dotorcircle,'filled')
         if doasp==1
@@ -1310,7 +1335,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
         outerpos = get(gca,'Position');
-        set(gca,'Position',outerpos+axesshift)        
+        set(gca,'Position',outerpos+axesshift)
     end
 
     function findjmx(spm,filebase,iter,genname)
@@ -1371,7 +1396,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                         el_xmax=max(el_xmax,max(xstm));
                         el_ymax=max(el_ymax,max(ystm));
                         el_xmin=min(el_xmin,min(xstm));
-                        el_ymin=min(el_ymin,min(ystm));                        
+                        el_ymin=min(el_ymin,min(ystm));
                     elseif dimtoslice==2
                         stmsrt=sort(ystm);
                         xdiff=abs(stmsrt(2:end)-stmsrt(1:end-1));
@@ -1383,7 +1408,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                         el_xmax=max(el_xmax,max(xstm));
                         el_ymax=max(el_ymax,max(zstm));
                         el_xmin=min(el_xmin,min(xstm));
-                        el_ymin=min(el_ymin,min(zstm));                          
+                        el_ymin=min(el_ymin,min(zstm));
                     else
                         stmsrt=sort(zstm);
                         xdiff=abs(stmsrt(2:end)-stmsrt(1:end-1));
@@ -1395,7 +1420,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                         el_xmax=max(el_xmax,max(ystm));
                         el_ymax=max(el_ymax,max(zstm));
                         el_xmin=min(el_xmin,min(ystm));
-                        el_ymin=min(el_ymin,min(zstm));                         
+                        el_ymin=min(el_ymin,min(zstm));
                     end
                 else
                     el_xmax=max(el_xmax,max(xstm));
@@ -1413,17 +1438,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             el_ymax=tmpmax;
             tmpmin=el_xmin;
             el_xmin=el_ymin;
-            el_ymin=tmpmin;            
+            el_ymin=tmpmin;
         end
         if loopx==1
             el_xmax=2*el_xmax-el_xmin;
         end
         if loopy==1
             el_ymax=2*el_ymax-el_ymin;
-        end        
+        end
     end
 
     function [xstm_p,ystm_p,cstm_p,xmin_p,xmax_p,ymin_p,ymax_p] = find_plotstems(xstm,ystm,zstm,cstm,dim,xmin,xmax,ymin,ymax,zmin,zmax)
+        el_xslice        
         if dim==3
             if dimtoslice==1
                 mask=abs(xstm-el_xslice)<1.0e-10;
@@ -1433,21 +1459,21 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 xmin_p=ymin;
                 xmax_p=ymax;
                 ymin_p=zmin;
-                ymax_p=zmax;                
+                ymax_p=zmax;
             elseif dimtoslice==2
                 mask=abs(ystm-el_xslice)<1.0e-10;
                 xstm_p=xstm(mask);
                 ystm_p=zstm(mask);
-                cstm_p=cstm(mask);                
+                cstm_p=cstm(mask);
                 xmin_p=xmin;
                 xmax_p=xmax;
                 ymin_p=zmin;
-                ymax_p=zmax;                
+                ymax_p=zmax;
             else
                 mask=abs(zstm-el_xslice)<1.0e-10;
                 xstm_p=xstm(mask);
                 ystm_p=ystm(mask);
-                cstm_p=cstm(mask);                
+                cstm_p=cstm(mask);
                 xmin_p=xmin;
                 xmax_p=xmax;
                 ymin_p=ymin;
@@ -1461,7 +1487,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             xmax_p=xmax;
             ymin_p=ymin;
             ymax_p=ymax;
-        end     
+        end
         if flipxy==1
             stm_tmp = xstm_p;
             xstm_p  = ystm_p;
@@ -1478,7 +1504,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         if loopx==1
             xstm_p = [xstm_p xstm_p+xmax_p-xmin_p];
             ystm_p = [ystm_p ystm_p];
-            cstm_p = [cstm_p cstm_p];            
+            cstm_p = [cstm_p cstm_p];
             xmax_p = 2*xmax_p-xmin_p;
         end
         if loopy==1
@@ -1512,14 +1538,14 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             end
         end
     end
-        
+
 
     function plotxlines(xl,yl,ul,numl,doleg)
         maxsz=4;  %maximum line size... I like 4
         minsz=2;  %minimum line size... I like 2
         maxcol=0.8;  %  maximum scale for colors... 1 is max... I like 0.8
         
-        [szs,rgbarray] = getszcol(numl,minsz,maxsz,maxcol);  
+        [szs,rgbarray] = getszcol(numl,minsz,maxsz,maxcol);
         for jj=1:numl
             xind=min(max(round((length(xl)-1)/(abs(numl)-1)*(jj-1))+1,1),length(xl));
             centerline=xl(xind);
@@ -1539,7 +1565,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
         outerpos = get(gca,'Position');
-        set(gca,'Position',outerpos+axesshift)   
+        set(gca,'Position',outerpos+axesshift)
     end
 
     function plotylines(xl,yl,ul,numl,doleg)
@@ -1547,7 +1573,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         minsz=2;  %minimum line size... I like 2
         maxcol=0.8;  %  maximum scale for colors... 1 is max... I like 0.8
         
-        [szs,rgbarray] = getszcol(numl,minsz,maxsz,maxcol);         
+        [szs,rgbarray] = getszcol(numl,minsz,maxsz,maxcol);
         for jj=1:numl
             yind=min(max(round((length(yl)-1)/(abs(numl)-1)*(jj-1))+1,1),length(yl));
             centerline=yl(yind);
@@ -1567,18 +1593,18 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
         set(gca,'FontSize',16)
         set(gca,'Position',mypos);
         outerpos = get(gca,'Position');
-        set(gca,'Position',outerpos+axesshift)          
+        set(gca,'Position',outerpos+axesshift)
     end
 
     function makepretty
-        set(gca, ... 
-           'box','on', ...
-           'tickdir','in', ...
-           'ticklength',[0.02 0.02], ...
-           'xminortick','on', ...
-           'yminortick','on', ...
-           'linewidth',2, ...
-           'ygrid','off')
-       set(gcf,'PaperPositionMode','auto','Color',[1,1,1])
+        set(gca, ...
+            'box','on', ...
+            'tickdir','in', ...
+            'ticklength',[0.02 0.02], ...
+            'xminortick','on', ...
+            'yminortick','on', ...
+            'linewidth',2, ...
+            'ygrid','off')
+        set(gcf,'PaperPositionMode','auto','Color',[1,1,1])
     end
 end

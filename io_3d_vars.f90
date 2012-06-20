@@ -57,6 +57,7 @@ MODULE io_3D_vars
   PUBLIC
   CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
        file_wlt, &                       ! base of .res filename as defined in io_3d.f90
+       cur_file_wlt, &                   ! current .res filename as defined in io_3d.f90
        res_path, &                       ! results path (default './results')
        file_name, &
        file_geom

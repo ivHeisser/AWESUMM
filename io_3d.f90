@@ -506,6 +506,7 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
     
     
     
@@ -764,6 +765,7 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux_common (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
     
     
     
@@ -936,7 +938,7 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
-    
+    cur_file_wlt = res_file_out 
     
     
     ! generate no output for verb=0,

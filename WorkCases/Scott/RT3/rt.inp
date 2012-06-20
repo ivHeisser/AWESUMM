@@ -15,15 +15,15 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'rt_Bseq.'
+file_gen = 'rt_3D.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -8.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  8.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+dimension = 3		#  dim (2,3), # of dimensions
+coord_min = -2.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  2.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2               	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
@@ -37,7 +37,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5.0,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5.0, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 128,8,8	#  Mx, etc
+M_vector = 8,2,2	#  Mx, etc
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -92,7 +92,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-do_Sequential_run   = T         # do_Sequential_run
+do_Sequential_run   = F         # do_Sequential_run
 IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
@@ -206,8 +206,8 @@ Re  = 5.0000000e+03          #  Re: Reynolds Number
 Pra = 1.0000000e+03          #  Pra: Prandtl Number
 Sc  = 1.0000000e+03          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 1.0 #1.394433377556793e-00          #  Ma: Mach Number
-At  = 0.9 #2800000e-00          #  At: Atwood Number
+Ma  = 0.1 #1.394433377556793e-00          #  Ma: Mach Number
+At  = 0.3 #2800000e-00          #  At: Atwood Number
 Gr  = -0.100000e-00          #  Gr: Mesh Grashof Number, set <0 to use inp Re
 Rep = 5.0000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use inp Re
 
@@ -352,8 +352,8 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
          pert_j = -2               # j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1
    pertuseerf = T        # pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH
 
-   smoothT   = T  # smoothT: T to smooth temperature after pert added
-      getrho = T  # getrho: T to calc rho after smoothT, F to calc pressure
+   smoothT   = F  # smoothT: T to smooth temperature after pert added
+      getrho = F  # getrho: T to calc rho after smoothT, F to calc pressure
    smoothP   = F  # smoothP: T to smooth pressure after pert added
          smTP_alldir = T              # alldir: T to diffuse IC in all directions, F to do just in x
          smTP_dfac = 1.00000e-01      # Dfac: fraction to apply to diffusion dt in IC - stability vs. speed
@@ -396,7 +396,8 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 #####################################
 
 ########## STATS ##########
-useorgfiles = T      #useorgfils: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
+useorgfiles = T      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
+savemyres = T        # savemyres: T to use save myres files in real space
 layerthresh = 0.01   # layerthresh: threshold for layer width calculation
 ptsdiff = 4          # ptsdiff: points in y and z to calc diffusion layer height, negative to use M_vector
 stat_filebase = 'stats/noname'
