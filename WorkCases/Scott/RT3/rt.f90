@@ -6116,7 +6116,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           CALL system(commandstrng)
           PRINT *,'Organized .res files for iwrite <', iwriteclean+1
        END IF
-       IF (savemyres) THEN
+       IF (savemyres .AND. saved_one) THEN
           OPEN(unit=57,file=TRIM(cur_file_wlt)//".myres")
           WRITE(57,*) dim
           WRITE(57,*) par_size

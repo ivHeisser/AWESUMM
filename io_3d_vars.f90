@@ -31,6 +31,7 @@ MODULE io_3D_vars
                                       ! the parameter is used if native file is used for initial conditions, but 
                                       ! but either epsilon is differnet or J_IC .NE. j_lev_init 
   LOGICAL   :: do_Sequential_run      ! If .TRUE., performs sequential run with  IC_restart_station  from  sequentialrun.log 
+  LOGICAL   :: saved_one = .FALSE.
   
   INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
   

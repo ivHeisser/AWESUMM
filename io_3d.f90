@@ -507,6 +507,7 @@ CONTAINS
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
     cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -766,6 +767,7 @@ CONTAINS
        CALL open_file_aux_common (file_wlt, it_local, res_file_out)
     END IF
     cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -939,6 +941,7 @@ CONTAINS
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
     cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     ! generate no output for verb=0,
