@@ -1691,14 +1691,14 @@ CONTAINS
 
   !
   !************ Adding symmetry wavelets ***************************
-  SUBROUTINE symmetry_wlt_DB (dosymm, proc_l, proc_h, in_adapt_grid)
+  SUBROUTINE symmetry_wlt_DB (dosymmloc, proc_l, proc_h, in_adapt_grid)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
-    INTEGER, DIMENSION (1:dim), INTENT(IN) :: dosymm  ! 1 to enforce symmetric grid in each dimension, 0 to not
+    INTEGER, DIMENSION (1:dim), INTENT(IN) :: dosymmloc  ! 1 to enforce symmetric grid in each dimension, 0 to not
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
     LOGICAL, INTENT(IN), OPTIONAL :: in_adapt_grid
     LOGICAL :: do_in_adapt_grid
@@ -1745,9 +1745,9 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO i = 1, 2**dim - 1
                             dimval = INT(MOD(i,i_p(1:dim))/i_p(0:dim-1))
-                            IF (SUM(dimval(1:dim)*(1-dosymm(1:dim))) .EQ. 0) THEN
+                            IF (SUM(dimval(1:dim)*(1-dosymmloc(1:dim))) .EQ. 0) THEN
                                ixyz1_DB(:) = dimval(:)*MOD(nxyz_DB(:)-ixyz_DB(:),nxyz_DB(:)-prd_DB(:)+1) + (1-dimval(:))*ixyz_DB(:)
-                               CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list)
+                               CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list) 
                             END IF
                          END DO
                       END IF

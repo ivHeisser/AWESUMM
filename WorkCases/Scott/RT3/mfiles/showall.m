@@ -11,7 +11,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
 % PARAMETERS FOR BOTH SOLUTION AND GRID
 
     el_jcs  = 0:20;   % jcs       - list of minimum levels for plotting in ascending order... put zero in places where you want to skip a color
-    el_foundjmx = 1;
+    el_foundjmx = 0;
     el_xslice = 0.0;
     el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
     el_saveit  = 0;  % saveit    - set 1 to save .fig... set 0 to not save figure   
@@ -54,9 +54,9 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     loopy = 0; %loop y coord - after flipxy
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
-    docoef = 2;    %1 to do coef, 2 to do coef only
-    dogrid = 0;    %1 to do grid
-    dodom = 0;     %1 to do domain
+    docoef = 0;    %1 to do coef, 2 to do coef only
+    dogrid = 1;    %1 to do grid
+    dodom = 1;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
     dostat = 0;    %1 to call user_statread function to plot stat
     forceno2Dplots = 0;
@@ -468,6 +468,10 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
             list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
             scalarnum = 0;
             dogrid = 1;
+        elseif strcmp(listname,'myYVG')
+            list_out={'Mass_Frac_1','MagVort'};
+            scalarnum = 0;
+            dogrid = 1;  
         elseif strcmp(listname,'YVG')
             list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
             scalarnum = 0;
@@ -565,7 +569,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
                 u_var_out(:,:,2) = u_vars_in(:,:,3)./u_vars_in(:,:,1);
             elseif strcmp(listname,'KE3D')
                 u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
-            elseif strcmp(listname,'allrhovars') || strcmp(listname,'adaptvars')
+            elseif strcmp(listname,'allrhovars') || strcmp(listname,'adaptvars') || strcmp(listname,'myYVG')
                 u_var_out(:,:,:) = u_vars_in(:,:,:);
             elseif strcmp(listname,'allvars')
                 u_var_out(:,:,1) = u_vars_in(:,:,1);

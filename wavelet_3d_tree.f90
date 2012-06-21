@@ -794,6 +794,7 @@ CONTAINS
     
     
     CALL symmetry_wlt_DB (dosymm, par_rank, par_rank)
+    CALL make_list_and_inform (1, list_sig, pos_sig)
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
