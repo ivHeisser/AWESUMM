@@ -19,11 +19,8 @@
 #file_gen = 'lores/woutBrink.lores.'
 #file_gen = 'hires/wnewBrink.hires.'
 #file_gen = 'hires/wnewBrink_vn10.hires.'
-#file_gen = 'nobrink.JMX5.'
-#file_gen = 'eta0001.JMX5.phi001.'
-#file_gen = 'manysph.etac01etaB001.JMX7.'
-#file_gen = 'manysph.etac01etaB001.JMX7.'
-file_gen = 'Q25/Q25.JMX7.'
+file_gen = 'Q25/Q25.'
+#file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -37,17 +34,17 @@ dimension = 2		#  dim (2,3), # of dimensions
 #coord_max = 1, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max = 1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
-coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_min = 0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 1.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max = 25, 16.5, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 
-j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts gaadapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MN = 3         	#  J_MN
+J_MX = 6            	#  J_MX
 
 J_FILT = 20            	#  J_FILT
 
@@ -64,7 +61,7 @@ J_FILT = 20            	#  J_FILT
 #J_MX = 5            	#  J_MX
 
 
-J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
@@ -72,8 +69,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
 #M_vector = 40,2,4	#  Mx, etc
-M_vector = 9,6,1	#  Mx, etc
-#M_vector  = 12,8,2	#  Mx, etc
+M_vector  = 6,4,2	#  Mx, etc
 #M_vector = 20,2,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
@@ -87,8 +83,8 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-3  	#  EPS used in run  
+eps_init = 5.0000000e-4  	#  EPS used to adapt initial grid  
+eps_run  = 5.0000000e-4  	#  EPS used in run  
 eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -110,14 +106,14 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end   = 4.00000e+00 	#  tend  
-dt      = 1.0000000e-04 #  dt
+t_end   = 2.00000e-00 	#  tend  
+dt      = 2.5000000e-04 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 2.5000000e-04	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.1000000e-00 	#  cflmax
+cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -129,11 +125,11 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0101      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0251      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename 	    = 'results/sphere_M2.R1.JMX5.0100.res'
+IC_filename = 'results/etac0001/etac0001etaB001_1D.0250.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
-#IC_from_file        = T         # Do a new run with IC from a restart file
+#IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
@@ -144,7 +140,7 @@ IC_filename 	    = 'results/sphere_M2.R1.JMX5.0100.res'
 domain_debug  = F
 domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -192,8 +188,8 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-05 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-02         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -330,15 +326,17 @@ saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
 saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 #####################################
 
-############Brinkman Obstacle############
 obstacle = T  #T to use brinkman penalization   
-delta_conv = 1.0  # relative transition thickness (delta_Jmx) of the convective penalization zone
-delta_diff = 2.0  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
-shift_conv = 1.0  # relative thickness (delta_Jmx) when convections is off
-shift_diff = 1.0  # relative thickness (delta_Jmx) when diffusion is on
-eta_c = 1.000000e-02   #convective penalization parameter
-eta_B = 1.000000e-03   #Brinkman penalization parameter
+delta_conv = 1.0E-00  # relative transition thickness (delta_Jmx) of the convective penalization zone
+delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
+shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
+shift_diff = 3.0  # relative thickness (delta_Jmx) when diffusion is on
+eta_c = 1.000000e-03   # convective penalization parameter
+eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00
+
+cfl_out_max = 5.0E-01
+cfl_obs_max = 1.0E+03
 
 # Wedge parameters
 xw = 0.28
@@ -360,13 +358,16 @@ rsps = 0.1, 0.1, 0.1, 0.1, 0.1
 # Inflow parameters
 rhoL = 1.0	# Inflow density
 pL   = 1.0 	# Inflow pressure
-uL   = 2.0      # Inflow x-component of velocity 
+# uL   = -0.48523      # Inflow x-component of velocity
+# uR   = -2.48523
+uL   = 1.1837
+uR   = 0.0
 
-smooth_dist = T # T smoothes distance function prior finding the normal
+smooth_dist = F # T smoothes distance function prior finding the normal
 deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
-interpolate_dist = T # if T interpoaltes the distance function during time integration	       
+interpolate_dist = F # if T interpoaltes the distance function during time integration	       
 use_dist = T # if T uses distance function 
-saveUn = T  # if T saves normal and tangential components of the velocity
+saveUn = T  # if T saves normal and tangential components of the veloci
 #########################################
 
 
@@ -381,3 +382,6 @@ min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
 shock = 0.12
+shock_delta = 1.0E-03      # Thickness of the shock in hmin units
+
+BCType = 0    # 1 if moving frame of reference

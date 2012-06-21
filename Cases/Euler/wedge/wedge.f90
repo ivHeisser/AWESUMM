@@ -6,21 +6,20 @@ MODULE user_case_vars
   USE precision
   REAL (pr) :: eta_c, eta_B !penalization parameter
   REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
+  REAL (pr) :: cfl_obs_max, cfl_out_max ! max CFL inside the obstacle and outside
   INTEGER :: Nspec, Nspecm, methpd
   INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
-  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
+  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:)
+  INTEGER :: nUn, nUtan
   REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
   REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
   REAL (pr) :: xw, wa ! Wedge
   REAL (pr) :: xsp, ysp, rsp ! Sphere
-  ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
-  INTEGER :: Nsp
-  ! Spheres
   REAL (pr) :: xwall
   REAL (pr) :: deltadel_loc
   REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
   LOGICAL :: smooth_dist
+  INTEGER :: BCType
 END MODULE user_case_vars
 
 !$fs brinkman module
@@ -63,31 +62,26 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal, dim), OPTIONAL, INTENT(INOUT) :: NORMAL
     REAL (pr), DIMENSION(nlocal) :: DST
     REAL (pr), DIMENSION(nlocal,dim) :: xp
-    INTEGER :: idim, isp
+    INTEGER :: idim
     REAL (pr), DIMENSION(dim) :: Xs
-    REAL (pr), DIMENSION(nlocal) :: DSTS
 
     IF(PRESENT(DISTANCE) .OR. .NOT.use_dist ) THEN
        !PRINT *, 'Distance function is calculated'
        !Find distance function
-       ! WEDGE ONLY:
-       pi = 2.0_pr*ASIN(1.0_pr)
-       xp= 0.0_pr
-       Xs(1) = 1.5_pr
-       Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
-       xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
-       xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
-       DST(:) = xp(:,2)
-       ! Cylinder only
-!!$       DST(:) = rsp - SQRT((x(:, 1) - xsp)**2 + (x(:, 2) - ysp)**2)
+       IF (dim > 1) THEN
+          ! WEDGE ONLY:
+          pi = 2.0_pr*ASIN(1.0_pr)
+          xp= 0.0_pr
+          Xs(1) = 1.5_pr
+          Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
+          xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
+          xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
+          DST(:) = xp(:,2)
+          ! Cylinder only
+!!$          DST(:) = rsp - SQRT((x(:, 1) - xsp)**2 + (x(:, 2) - ysp)**2)
+       END IF
        ! Wall only
 !!$       DST(:) = x(:, 1) - xwall
-       ! Many spheres
-!!$       DST(:) = -1.0D+10
-!!$       DO isp = 1, Nsp
-!!$          DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2 + (x(:, 2) - ysps(isp))**2)
-!!$          DST = MAX(DST, DSTS)
-!!$       END DO
 
 !!$       WHERE(xp(:,1) <= 0.0_pr) 
 !!$          DST(:) = ABS(xp(:,2))
@@ -169,9 +163,9 @@ CONTAINS
     END IF
     Spenal2= Spenal
     !MASK within penal to add diffusion and sink
-    delta_Jmx = MINVAL(h(1,1:dim)/2**(j_mx - 1))
-    Spenal  = 0.5_pr*(1.0_pr - TANH( Spenal/(delta_conv*delta_Jmx)  - shift_conv))*penal
-    Spenal2 = 0.5_pr*(1.0_pr + TANH( Spenal2/(delta_diff*delta_Jmx) - shift_diff))*penal
+    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1))
+    Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal
+    Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
 
     Utan(:, 1) = 0.0_pr
     DO idim = 1, dim
@@ -188,14 +182,13 @@ CONTAINS
     un(:, nvel(1):nvel(dim)) = Unorm(:, 1:dim)
     CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_backward, 10, ne, 1, ne)
     CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_forward, 10, ne, 1, ne)
-!!$    CALL c_diff_fast(u_integrated, du(1:ne, :, :),   d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
+    CALL c_diff_fast(u_integrated, du(1:ne, :, :),   d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
     CALL c_diff_fast(un, du(1:ne, :, :),   d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
 
     !For testoing purposes only, sets NN RHS to zero inside of Brinkman zone
     DO ie = 1,ne
        user_rhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_rhs((ie-1)*ng+1:ie*ng) 
     END DO 
-
 
     !Continuity Equation
     DO i = 1,dim
@@ -207,19 +200,21 @@ CONTAINS
     DO ie = 1,dim 
        DO i = 1, dim
           user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - Spenal* &
-              0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + penal*delta_Jmx*d2un(nvel(ie), :, i)
+              0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + &
+              penal*delta_Jmx*d2un(nvel(ie), :, i)
        END DO
        user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) -  penal*Unorm(:,ie)/eta_B
     END DO
 
     !Energy Equation
     DO ie = 1,dim
-       DO i = 1,dim
+!!$       DO i = 1,dim
 !!$       user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &    ! cont eq penalization
 !!$                           0.5_pr*( duBD(neng, :, i)*(norm(:,i)+ABS(norm(:,i))) + duFD(neng, :, i)*(norm(:,i)-ABS(norm(:,i))) )/eta     ! (1 - penal) again. mistake?
-          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
-               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
-       END DO
+!!$          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
+!!$               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
+!!$       END DO
+       ! ------- NEED TO CONSISTENTLY UPDATE du to duFD and duBD--------------------
        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &
             0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
             penal*Unorm(:, ie)**2/(eta_B*u_integrated(:, nden))
@@ -292,6 +287,11 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     REAL (pr), DIMENSION (ng,2) :: dFx, dDum
     REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
 
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
@@ -305,9 +305,9 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     END IF
     Spenal2= Spenal
     !MASK within penal to add diffusion and sink
-    delta_Jmx = MINVAL(h(1,1:dim)/2**(j_mx - 1))
-    Spenal  = 0.5_pr*(1.0_pr - TANH( Spenal/(delta_conv*delta_Jmx)  - shift_conv))*penal
-    Spenal2 = 0.5_pr*(1.0_pr + TANH( Spenal2/(delta_diff*delta_Jmx) - shift_diff))*penal
+    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1))
+    Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal
+    Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
 
     Utan(:, 1) = 0.0_pr
     Utan_prev(:, 1) = 0.0_pr
@@ -331,7 +331,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     un_prev(:, nvel(1):nvel(dim)) = Unorm_prev(:, 1:dim)
     CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_backward, 10, ne, 1, ne)
     CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_forward, 10, ne, 1, ne)
-!!$    CALL c_diff_fast(u, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)    
+    CALL c_diff_fast(u, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)    
     CALL c_diff_fast(un, du(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
     CALL c_diff_fast(un_prev, du(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
 
@@ -350,39 +350,45 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     DO ie = 1,dim 
        DO i = 1, dim
           user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - Spenal* &
-              0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + penal*delta_Jmx*d2un(nvel(ie), :, i)
+              0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + &
+              penal*delta_Jmx*d2un(nvel(ie), :, i)
        END DO
        user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) -  penal*Unorm(:,ie)/eta_B
     END DO
 
     !Energy Equation
     DO ie = 1,dim
-       DO i = 1,dim
+!!$       DO i = 1,dim
 !!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, i)*d2un(nvel(i), :, j)/u_integrated(:, nden)
-          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*&
-               (d2un_prev(nvel(ie), :, i)*(Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*u(:, nden))/u_prev(:, nden)**2 + Unorm_prev(:, i)*d2un(nvel(ie), :, i)/u_prev(:, nden)) + &
-               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
-       END DO
+!!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + &
+!!$               penal*delta_Jmx*(d2un_prev(nvel(ie),:,i)*(Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,i)*d2un(nvel(ie),:,i)/u_prev(:,nden)) + &
+!!$               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
+!!$       END DO
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) -  Spenal* &
             0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
             penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(2.0_pr*eta_B*u_prev(:, nden))
 !!$            penal*Unorm(:, i)**2/(eta_B*u_integrated(:, nden)) + Unorm(:, i)*du(nvel(i), :, i)*norm(:, i)/eta_c
     END DO
 
-!!$    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) - penal*Unorm**2/(eta*u_integrated(:, nden))
-
-!!$       END DO
-!!$       DO face_type = 0, 3**dim - 1
-!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-!!$          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-!!$          IF(nloc > 0 ) THEN 
-!!$             DO i = 1, dim
-!!$                user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* &
-!!$                                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
-!!$             END DO
-!!$          END IF
-!!$       END DO
-!!$    END DO
+    !Diffusion
+    DO ie = 1, ne
+       shift = ng*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             DO i = 1, dim
+                user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* &
+                                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+             END DO
+          END IF
+       END DO
+    END DO
 
 END SUBROUTINE Brinkman_Drhs
 
@@ -391,6 +397,7 @@ END SUBROUTINE Brinkman_Drhs
   !
   SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, meth)
     USE user_case_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs_diag
@@ -408,6 +415,11 @@ END SUBROUTINE Brinkman_Drhs
        user_Drhs_diag((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs_diag((ie-1)*ng+1:ie*ng) 
     END DO
 
+    PRINT *, 'WARNING: This subroutine is not calculated right'
+    CALL release_memory_DB
+    CALL parallel_finalize
+    STOP
+    !--------
 !!$    !Continuity Equation
 !!$    DO i = 1,dim
 !!$       user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng) - penal*du_diag(:, i)*norm(i)/eta     ! cont eq penalization
@@ -492,7 +504,7 @@ MODULE user_case
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl
   REAL (pr) :: phi
-  REAL (pr) :: shock
+  REAL (pr) :: shock, shock_delta
 
 CONTAINS
 
@@ -573,11 +585,9 @@ SUBROUTINE  user_setup_pde ( VERB )
     END IF
 
     IF (imask_obstacle .AND. saveUn) THEN
-       IF (ALLOCATED(nUn)) DEALLOCATE(nUn)
-       ALLOCATE (nUn(dim))
        n_var_additional = n_var_additional + 2
-       nUn(1) = n_integrated + n_var_additional - 1
-       nUn(2) = n_integrated + n_var_additional
+       nUn = n_integrated + n_var_additional - 1
+       nUtan = n_integrated + n_var_additional
     END IF
 
     IF (savebuoys) THEN
@@ -656,8 +666,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     ! In integrated variables (3D)
     WRITE (u_variable_names(nden), u_variable_names_fmt) 'Den_rho  '
     WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'XMom  '
-    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'YMom  '
-    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'ZMom  '
+    IF (dim > 1) WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'YMom  '
+    IF (dim > 2) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'ZMom  '
     WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
     IF (Nspec>1) THEN 
        DO l=1,Nspecm      
@@ -670,8 +680,8 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
        WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'XVelocity  '
-       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'YVelocity  '
-       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'ZVelocity  '
+       IF (dim > 1) WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'YVelocity  '
+       IF (dim > 2) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'ZVelocity  '
     END IF
     IF (adaptspconly .AND. Nspec > 1) THEN
        DO l=1,Nspecm      
@@ -684,8 +694,8 @@ SUBROUTINE  user_setup_pde ( VERB )
 
 
     IF (imask_obstacle .AND. saveUn) THEN
-       WRITE (u_variable_names(nUn(1)), u_variable_names_fmt) 'Unorm '
-       WRITE (u_variable_names(nUn(2)), u_variable_names_fmt) 'Utan  '
+       WRITE (u_variable_names(nUn), u_variable_names_fmt) 'Unorm '
+       WRITE (u_variable_names(nUtan), u_variable_names_fmt) 'Utan  '
     END IF
     IF (savebuoys) THEN
        WRITE (u_variable_names(ndpx), u_variable_names_fmt) 'dPdx  '
@@ -801,7 +811,7 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( ndist > 0 ) n_var_save(ndist)    = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
-    IF (imask_obstacle .AND. saveUn) n_var_save(nUn(1:dim))    = .TRUE.
+    IF (imask_obstacle .AND. saveUn) n_var_save(nUn:nUtan)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
     n_var_req_restart = n_var_save
@@ -839,10 +849,10 @@ SUBROUTINE  user_setup_pde ( VERB )
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
        DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+          n_assym_prdct(:,i)     = 1 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 1 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
     
@@ -907,30 +917,30 @@ END SUBROUTINE  user_setup_pde
 !!$    rhoL  = 1.0_pr
 !!$    uL(1) = 2.0_pr
 !!$    pL    = 1.0_pr
+    EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1)*(gamm(1) - 1.0_pr))
+    IF (IC_restart_mode == 0) THEN
+       hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_mx - 1) ! sometimes hypdelta is too high. NURLYBEK
 
-    hypdelta = 2*MIN(h(1, 1)/2.0_pr**(j_mx - 1), 1E-2) ! sometimes hypdelta is too high. NURLYBEK
-
-    alpha = SQRT(rhoL)*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
-    pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
-    rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
-
-    EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
+       alpha = SQRT(rhoL*gamm(1))*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
+       pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
+       rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
 
 !!$    uR = 0.0_pr
-    ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
+       ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1)*(gamm(1) - 1.0_pr))
 
-    uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta)) 
-    rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-    XMom = rhoL*uL(1) + 0.5_pr*(rhoR*uR(1) - rhoL*uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-    Eng = EL + 0.5_pr*(ER - EL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
-    p = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))
+       uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
+       rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
+       XMom = rhoL*uL(1) + 0.5_pr*(rhoR*uR(1) - rhoL*uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
+       Eng = EL + 0.5_pr*(ER - EL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
+       p = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
 
 !!$    XMom = rho*uvel
-    
-    u(:,nden) = rho
-    u(:,nvel(1)) = XMom
-    u(:,nvel(2)) = 0.0_pr
-    u(:, neng) = Eng
+
+       u(:,nden) = rho
+       u(:,nvel(1)) = XMom
+       IF (dim > 1) u(:,nvel(2:dim)) = 0.0_pr
+       u(:, neng) = Eng
+    END IF
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 !    PRINT *, u(:, nden)
 !    PAUSE
@@ -987,7 +997,7 @@ END SUBROUTINE  user_setup_pde
 
 
 
-    IF (split) THEN 
+    IF (split .AND. dim > 1) THEN 
        CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
        d2u(:,1) = du(:,1)
        CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
@@ -1020,7 +1030,7 @@ END SUBROUTINE  user_setup_pde
     INTEGER :: i
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
 
-    IF (split) THEN 
+    IF (split .AND. dim > 1) THEN 
        CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
        pd_diag(:) = du_diag(:,1)
        CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
@@ -1100,8 +1110,8 @@ END SUBROUTINE  user_setup_pde
 !          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           IF(ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF ( face(1) == -1 ) THEN  !X min and X max
+             IF(nloc > 0 ) THEN
+                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
@@ -1111,18 +1121,29 @@ END SUBROUTINE  user_setup_pde
 !!$                   END IF
 !!$                      END IF
 !!$                   END IF
-                !------------------------! reflecting bc Nurlybek
+                   !------------------------! reflecting bc Nurlybek
 !!$                ELSE IF (face(1) == 1) THEN 
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                   END IF
-                !------------------------! reflecting bc Nurlybek
-                ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
-                   IF (nvel(2) == ie) THEN
-                      IF (imask_obstacle) THEN
-                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))*u(shift+iloc(1:nloc))  ! Dirichlet
+                   !------------------------! reflecting bc Nurlybek
+                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !Neuman conditions
+                   ElSE
+                      IF (ie == nvel(1)) THEN
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                       ELSE
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))        ! Dirichlet
+!!$                         Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !Neuman conditions
+                      END IF
+                   END IF
+                END IF
+                IF (dim >= 2) THEN
+                   IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
+                      IF (nvel(2) == ie) THEN
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))        ! Dirichlet
+                      ELSE
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
                       END IF
                    END IF
                 END IF
@@ -1155,7 +1176,7 @@ END SUBROUTINE  user_setup_pde
 
 
     !if Neuman BC are used, need to call 
-!!$    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1168,8 +1189,8 @@ END SUBROUTINE  user_setup_pde
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF ( face(1) == -1 ) THEN  !X min and X max
+             IF(nloc > 0 ) THEN
+                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
@@ -1177,18 +1198,29 @@ END SUBROUTINE  user_setup_pde
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
 !!$                      END IF
 !!$                      END IF
-                !------------------------! reflecting bc Nurlybek
+                   !------------------------! reflecting bc Nurlybek
 !!$                ELSE IF (face(1) == 1) THEN
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
 !!$                   END IF
-                !------------------------! reflecting bc Nurlybek
-                ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
-                   IF (nvel(2) == ie) THEN
-                      IF (imask_obstacle) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*Lu_diag(shift+iloc(1:nloc))+(1.0_pr-penal(iloc(1:nloc)))  ! Dirichlet
+                   !------------------------! reflecting bc Nurlybek
+                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) !Neuman conditions
+                   ElSE
+                      IF (ie == nvel(1)) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
                       ELSE
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       ! Dirichlet
+!!$                          Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) !Neuman conditions
+                       END IF
+                   END IF
+                END IF
+                IF (dim >= 2) THEN
+                   IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
+                      IF (nvel(2) == ie) THEN
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr        ! Dirichlet
+                      ELSE
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
                       END IF
                    END IF
                 END IF
@@ -1230,33 +1262,42 @@ END SUBROUTINE  user_setup_pde
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF ( face(1) == -1 ) THEN  !X min and X max
+                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
                    IF (ie == nden) THEN
-                      rhs(shift+iloc(1:nloc)) = rhoL       !Dirichlet conditions
-                   ELSE IF (ie == nvel(1)) THEN
-                      rhs(shift+iloc(1:nloc)) = rhoL*uL(1)       !Dirichlet condition
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr       !Dirichlet conditions
-                   ELSE IF (ie == nvel(2)) THEN
-                      rhs(shift+iloc(1:nloc)) = rhoL*uL(2)      !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR       !Dirichlet conditions
+                   ELSE IF (ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1)) + &
+                           0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR*uR(MINLOC(ABS(nvel(1:dim) - ie), 1))       !Dirichlet conditions
                    ELSE IF (ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = EL       !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*EL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*ER       !Dirichlet conditions
                    END IF
-                !------------------------! reflecting bc Nurlybek
+                   !------------------------! reflecting bc Nurlybek
 !!$                ELSE IF (face(1) == 1) THEN
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr       !Dirichlet conditions
 !!$                   END IF
-                !------------------------! reflecting bc Nurlybek
-                ELSE IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
-                   IF (nvel(2) == ie) THEN
-                      IF (imask_obstacle) THEN
-                         rhs(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*rhs(shift+iloc(1:nloc))
+                   !------------------------! reflecting bc Nurlybek
+                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  rhs(shift+iloc(1:nloc)) = 0.0_pr !Neuman conditions
+                   ElSE
+                      IF (ie == nvel(1)) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr        ! Dirichlet
                       ELSE
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr       ! Dirichlet
+!!$                         rhs(shift+iloc(1:nloc)) = 0.0_pr !Neuman conditions
+                      END IF
+                   END IF
+                END IF
+                IF (dim >= 2) THEN
+                   IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
+                      IF (nvel(2) == ie) THEN
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) rhs(shift+iloc(1:nloc)) = 0.0_pr        ! Dirichlet
+                      ELSE
+                         WHERE (penal(iloc(1:nloc)) /=  1.0_pr) rhs(shift+iloc(1:nloc)) = 0.0_pr   !Neuman conditions
                       END IF
                    END IF
                 END IF
@@ -1311,7 +1352,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,Nspec+1),du(2,mynloc,dim),d2u(2,mynloc,dim))
+    ALLOCATE(pres(mynloc,Nspec+1),du(2,mynloc,MAX(dim, 2)),d2u(2,mynloc,MAX(dim, 2)))
 
     d2u(1,:,1) = 1.0_pr
     IF (Nspec>1) d2u(1,:,1) = d2u(1,:,1)-SUM(ulc(:,nspc(1):nspc(Nspecm)),DIM=2)/ulc(:,nden) !Y_Nspec
@@ -1336,9 +1377,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2), du(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1)  
+       CALL c_diff_fast(pres(:,2), du(2,:,1:dim), d2u(2,:,1:dim), myjl, mynloc, mymeth, 10, 1, 1, 1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:2), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+       CALL c_diff_fast(pres(:,1:2), du(1:2,:,1:dim), d2u(1:2,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2) 
     END IF
 
     i_p_face(0) = 1
@@ -1428,7 +1469,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,Nspec+3), du(4,mynloc,dim),d2u(4,mynloc,dim))
+    ALLOCATE(pres(mynloc,Nspec+3), du(4,mynloc,MAX(dim, 2)),d2u(4,mynloc,MAX(dim, 2)))
 
     d2u(1,:,1) = 1.0_pr
     d2u(1,:,2) = 0.0_pr
@@ -1472,9 +1513,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(2,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,3:4), du(3:4,:,:), d2u(3:4,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2)  
+       CALL c_diff_fast(pres(:,3:4), du(3:4,:,1:dim), d2u(3:4,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2)  
     ELSE
-       CALL c_diff_fast(pres(:,1:4), du(1:4,:,:), d2u(1:4,:,:), myjl, mynloc, mymeth, 10, 4, 1, 4) 
+       CALL c_diff_fast(pres(:,1:4), du(1:4,:,1:dim), d2u(1:4,:,1:dim), myjl, mynloc, mymeth, 10, 4, 1, 4) 
     END IF
 
     i_p_face(0) = 1
@@ -1546,11 +1587,14 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (:),     ALLOCATABLE :: tempdiag_loc
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     REAL (pr), DIMENSION (mynloc):: pres_prev
-    REAL (pr), DIMENSION (mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: du, d2u
     INTEGER :: l
 
     IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
     ALLOCATE(tempdiag_loc(myne_loc*mynloc))
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(mynloc,MAX(dim, 2)),d2u(mynloc,MAX(dim, 2)))
     CALL internal_Drhs_diag(tempdiag_loc,ulc_prev,mymeth,1,0)
     i_p_face(0) = 1
     DO i=1,dim
@@ -1575,7 +1619,7 @@ END SUBROUTINE  user_setup_pde
 
     pres_prev(:) = ulc_prev(:,nvel(1))/ulc_prev(:,nden)  !u0
  
-    CALL c_diff_fast(pres_prev(:), du(:,:), d2u(:,:), myjl, mynloc, mymeth, 10, 1, 1, 1) 
+    CALL c_diff_fast(pres_prev(:), du(:,1:dim), d2u(:,1:dim), myjl, mynloc, mymeth, 10, 1, 1, 1) 
 
     du(:,2) = 1.0_pr
     IF (Nspec>1) du(:,2) = du(:,2)-SUM(ulc_prev(:,nspc(1):nspc(Nspecm)),DIM=2)/ulc_prev(:,nden) !Y_Nspec 0
@@ -1615,6 +1659,8 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_LODIslip_BC_Drhs_diag 
 
   SUBROUTINE user_evol_LODIsimp_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -1631,12 +1677,19 @@ END SUBROUTINE  user_setup_pde
     INTEGER, DIMENSION(nwlt) :: iloc
 
     REAL (pr), DIMENSION (mynloc,Nspec+1) :: pres
-    REAL (pr), DIMENSION (2,mynloc,dim) :: du, d2u
+
+!!$    REAL (pr), DIMENSION (2,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:, :,:), ALLOCATABLE :: du, d2u
+
     REAL (pr), DIMENSION (:),   ALLOCATABLE :: charI, charV
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charX
 
     REAL (pr) :: faceval
     INTEGER :: l, faceint
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(2, mynloc,MAX(dim, 2)),d2u(2, mynloc,MAX(dim, 2)))
 
     d2u(1,:,1) = 1.0_pr
     IF (Nspec>1) d2u(1,:,1) = d2u(1,:,1)-SUM(ulc(:,nspc(1):nspc(Nspecm)),DIM=2)/ulc(:,nden) !Y_Nspec
@@ -1661,9 +1714,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2), du(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1)  
+       CALL c_diff_fast(pres(:,2), du(2,:,1:dim), d2u(2,:,1:dim), myjl, mynloc, mymeth, 10, 1, 1, 1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:2), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+       CALL c_diff_fast(pres(:,1:2), du(1:2,:,1:dim), d2u(1:2,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2) 
     END IF
 
     i_p_face(0) = 1
@@ -1724,6 +1777,9 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_LODIsimp_BC_rhs 
 
   SUBROUTINE user_evol_LODIsimp_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -1740,13 +1796,21 @@ END SUBROUTINE  user_setup_pde
     INTEGER, DIMENSION(nwlt) :: iloc
 
     REAL (pr), DIMENSION (mynloc,Nspec+1) :: pres, pres_prev
-    REAL (pr), DIMENSION (4,mynloc,dim) :: d2u
-    REAL (pr), DIMENSION (2,mynloc,dim) :: du, du_prev
+
+!!$    REAL (pr), DIMENSION (4,mynloc,dim) :: d2u
+!!$    REAL (pr), DIMENSION (2,mynloc,dim) :: du, du_prev
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u, du_prev
+
     REAL (pr), DIMENSION (:),   ALLOCATABLE :: charI, charV, charI_prev, charV_prev
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charX, charX_prev
     
     REAL (pr) :: faceval
     INTEGER :: l, faceint
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u)
+    IF (ALLOCATED(du_prev)) DEALLOCATE(du_prev)  
+    ALLOCATE(du(2,mynloc,MAX(dim, 2)),d2u(4,mynloc,MAX(dim, 2)),du_prev(2,mynloc,MAX(dim,2)))
 
     d2u(1,:,1) = 1.0_pr
     d2u(1,:,2) = 0.0_pr
@@ -1784,9 +1848,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2), du(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1)  
+       CALL c_diff_fast(pres(:,2), du(2,:,1:dim), d2u(2,:,1:dim), myjl, mynloc, mymeth, 10, 1, 1, 1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:2), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+       CALL c_diff_fast(pres(:,1:2), du(1:2,:,1:dim), d2u(1:2,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2) 
     END IF
     IF ((methpd .ne. 0) .OR. splitFBpress) THEN 
        DO l=1,Nspecm
@@ -1798,9 +1862,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du_prev(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2), du_prev(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1)  
+       CALL c_diff_fast(pres_prev(:,2), du_prev(2,:,1:dim), d2u(2,:,1:dim), myjl, mynloc, mymeth, 10, 1, 1, 1)  
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:2), du_prev(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+       CALL c_diff_fast(pres_prev(:,1:2), du_prev(1:2,:,1:dim), d2u(1:2,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2) 
     END IF
 
     i_p_face(0) = 1
@@ -1896,6 +1960,9 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u)
+    IF (ALLOCATED(du_prev)) DEALLOCATE(du_prev)
   END SUBROUTINE user_evol_LODIsimp_BC_Drhs 
 
   SUBROUTINE user_evol_LODIsimp_BC_Drhs_diag (Drhs_diag_local, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -1916,9 +1983,16 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     REAL (pr), DIMENSION (mynloc) :: du_diag_PFB
     REAL (pr), DIMENSION (mynloc,Nspec+1):: pres_prev
-    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+
+!!$    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
+
     REAL (pr) :: faceval
     INTEGER :: l, faceint
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(3,mynloc,MAX(dim, 2)),d2u(3,mynloc,MAX(dim, 2)))
 
     CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
 
@@ -1952,7 +2026,7 @@ END SUBROUTINE  user_setup_pde
           CALL dpdx_diag (du_diag_PFB(:),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:2), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+       CALL c_diff_fast(pres_prev(:,1:2), du(1:2,:,1:dim), d2u(1:2,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2) 
        du_diag_PFB(:) = du_diag_local(:,1)
     END IF
 
@@ -2147,6 +2221,8 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u)
   END SUBROUTINE user_evol_LODIsimp_BC_Drhs_diag 
 
   SUBROUTINE user_evol_LODIavg_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -2196,7 +2272,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     d2u(1,:,1) = 1.0_pr
     IF (Nspec>1) d2u(1,:,1) = d2u(1,:,1)-SUM(ulc(:,nspc(1):nspc(Nspecm)),DIM=2)/ulc(:,nden) !Y_Nspec
@@ -2224,9 +2300,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
 
     i_p_face(0) = 1
@@ -2391,7 +2467,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(du_prev)) DEALLOCATE(du_prev) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,dim),du_prev(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),du_prev(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     d2u(1,:,1) = 1.0_pr
     d2u(1,:,2) = 0.0_pr
@@ -2434,9 +2510,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
     IF ((methpd .ne. 0) .OR. splitFBpress) THEN 
        du_prev(1,:,1) = pres_prev(:,1)
@@ -2445,9 +2521,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du_prev(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2:locnvar), du_prev(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres_prev(:,2:locnvar), du_prev(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:locnvar), du_prev(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
+       CALL c_diff_fast(pres_prev(:,1:locnvar), du_prev(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
     END IF
 
     i_p_face(0) = 1
@@ -2683,10 +2759,17 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     REAL (pr), DIMENSION (mynloc) :: du_diag_PFB
     REAL (pr), DIMENSION (mynloc,Nspec+2):: pres_prev
-    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+ 
+!!$    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
+
     REAL (pr), DIMENSION (6) :: charVavg_prev
     REAL (pr) :: faceval
     INTEGER :: l, faceint, nloc_glob
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(3,mynloc,MAX(dim, 2)),d2u(3,mynloc,MAX(dim, 2)))
 
     IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
     ALLOCATE(tempdiag_loc(myne_loc*mynloc))
@@ -2736,14 +2819,14 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,:), d2u(2:3,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2)  
+       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,1:dim), d2u(2:3,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2)  
        IF (Nspec>1) THEN
           CALL dpdx_diag (du_diag_PFB(:),ng,pres_prev(:,4:Nspec+2),2*methpd+mymeth,myjl,splitFBpress)
        ELSE
           CALL dpdx_diag (du_diag_PFB(:),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,:), d2u(1:3,:,:), myjl, mynloc, mymeth, 10, 3, 1, 3) 
+       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,1:dim), d2u(1:3,:,1:dim), myjl, mynloc, mymeth, 10, 3, 1, 3) 
        du_diag_PFB(:) = du_diag_local(:,1)
     END IF
 
@@ -3102,6 +3185,9 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_LODIavg_BC_Drhs_diag 
 
   SUBROUTINE user_evol_LODI_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -3149,7 +3235,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     d2u(1,:,1) = 1.0_pr
     IF (Nspec>1) d2u(1,:,1) = d2u(1,:,1) - SUM(ulc(:,nspc(1):nspc(Nspecm)),DIM=2)/ulc(:,nden) !Y_Nspec
@@ -3177,9 +3263,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
 
     i_p_face(0) = 1
@@ -3336,7 +3422,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(du_prev)) DEALLOCATE(du_prev) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,dim),du_prev(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),du_prev(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     d2u(1,:,1) = 1.0_pr
     d2u(1,:,2) = 0.0_pr 
@@ -3379,9 +3465,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
     IF ((methpd .ne. 0) .OR. splitFBpress) THEN 
        du_prev(1,:,1) = pres_prev(:,1)
@@ -3390,9 +3476,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du_prev(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2:locnvar), du_prev(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres_prev(:,2:locnvar), du_prev(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:locnvar), du_prev(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
+       CALL c_diff_fast(pres_prev(:,1:locnvar), du_prev(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
     END IF
 
     i_p_face(0) = 1
@@ -3621,9 +3707,16 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     REAL (pr), DIMENSION (mynloc) :: du_diag_PFB
     REAL (pr), DIMENSION (mynloc,Nspec+2):: pres_prev
-    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+
+!!$    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
+
     REAL (pr) :: faceval
     INTEGER :: l, faceint
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(3,mynloc,MAX(dim, 2)),d2u(3,mynloc,MAX(dim, 2)))
 
     IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
     ALLOCATE(tempdiag_loc(myne_loc*mynloc))
@@ -3673,14 +3766,14 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,:), d2u(2:3,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2)  
+       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,1:dim), d2u(2:3,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2)  
        IF (Nspec>1) THEN
           CALL dpdx_diag (du_diag_PFB(:),ng,pres_prev(:,4:Nspec+2),2*methpd+mymeth,myjl,splitFBpress)
        ELSE
           CALL dpdx_diag (du_diag_PFB(:),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,:), d2u(1:3,:,:), myjl, mynloc, mymeth, 10, 3, 1, 3) 
+       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,1:dim), d2u(1:3,:,1:dim), myjl, mynloc, mymeth, 10, 3, 1, 3) 
        du_diag_PFB(:) = du_diag_local(:,1)
     END IF
 
@@ -4031,6 +4124,9 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_LODI_BC_Drhs_diag 
 
   SUBROUTINE user_evol_LODIaddon_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -4078,7 +4174,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     DO nstp=1,mynloc
        curY=1.0_pr
@@ -4106,9 +4202,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
 
     i_p_face(0) = 1
@@ -4239,7 +4335,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     DO nstp=1,mynloc
        curY_prev=1.0_pr
@@ -4299,9 +4395,9 @@ END SUBROUTINE  user_setup_pde
                    ELSE
                       CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
                    END IF
-                   CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+                   CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
                 ELSE
-                   CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+                   CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
                 END IF
 
                 d2u(1,iloc(1:nloc),1) = 1.0_pr
@@ -4332,9 +4428,9 @@ END SUBROUTINE  user_setup_pde
                    ELSE
                       CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
                    END IF
-                   CALL c_diff_fast(pres_prev(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+                   CALL c_diff_fast(pres_prev(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
                 ELSE
-                   CALL c_diff_fast(pres_prev(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
+                   CALL c_diff_fast(pres_prev(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
                 END IF
 
                 IF (pertchar) THEN
@@ -4480,9 +4576,16 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI, charX, charI_prev, charX_prev
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     REAL (pr), DIMENSION (mynloc,Nspec+2):: pres_prev
-    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+
+!!$    REAL (pr), DIMENSION (3,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
+
     REAL (pr) :: cp_prev, R_prev, curY_prev, faceval
     INTEGER :: l, nstp, faceint
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(3,mynloc,MAX(dim, 2)),d2u(3,mynloc,MAX(dim, 2)))
 
     IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
     ALLOCATE(tempdiag_loc(myne_loc*mynloc))
@@ -4532,9 +4635,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,:), d2u(2:3,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2)  
+       CALL c_diff_fast(pres_prev(:,2:3), du(2:3,:,1:dim), d2u(2:3,:,1:dim), myjl, mynloc, mymeth, 10, 2, 1, 2)  
     ELSE
-       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,:), d2u(1:3,:,:), myjl, mynloc, mymeth, 10, 3, 1, 3) 
+       CALL c_diff_fast(pres_prev(:,1:3), du(1:3,:,1:dim), d2u(1:3,:,1:dim), myjl, mynloc, mymeth, 10, 3, 1, 3) 
     END IF
 
     i_p_face(0) = 1
@@ -4765,6 +4868,9 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_LODIaddon_BC_Drhs_diag 
 
   SUBROUTINE user_evol_liu_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -4812,7 +4918,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     DO nstp=1,mynloc
        curY=1.0_pr
@@ -4840,9 +4946,9 @@ END SUBROUTINE  user_setup_pde
        ELSE
           CALL dpdx (du(1,:,1),ng,pres(:,1),2*methpd+mymeth,myjl,.FALSE.)
        END IF
-       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+       CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
     ELSE
-       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+       CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
     END IF
 
     i_p_face(0) = 1
@@ -5020,7 +5126,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
 
     DO nstp=1,mynloc
        curY_prev=1.0_pr
@@ -5081,9 +5187,9 @@ END SUBROUTINE  user_setup_pde
                    ELSE
                       CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
                    END IF
-                   CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+                   CALL c_diff_fast(pres(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
                 ELSE
-                   CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+                   CALL c_diff_fast(pres(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
                 END IF
 
                 DO ii=nvel(2),nvel(dim)
@@ -5132,9 +5238,9 @@ END SUBROUTINE  user_setup_pde
                    ELSE
                       CALL dpdx (du(1,:,1),ng,pres_prev(:,1),2*methpd+mymeth,myjl,.FALSE.)
                    END IF
-                   CALL c_diff_fast(pres_prev(:,2:locnvar), du(2:locnvar,:,:), d2u(2:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
+                   CALL c_diff_fast(pres_prev(:,2:locnvar), du(2:locnvar,:,1:dim), d2u(2:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar-1, 1, locnvar-1)  
                 ELSE
-                   CALL c_diff_fast(pres_prev(:,1:locnvar), du(1:locnvar,:,:), d2u(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
+                   CALL c_diff_fast(pres_prev(:,1:locnvar), du(1:locnvar,:,1:dim), d2u(1:locnvar,:,1:dim), myjl, mynloc, mymeth, 10, locnvar  , 1, locnvar  ) 
                 END IF
 
                 Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) - SUM(ulc(iloc(1:nloc),nvel(2):nvel(dim))*du(1,iloc(1:nloc),2:dim),DIM=2)
@@ -5399,7 +5505,7 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres_prev(mynloc,locnvar),du(locnvar,mynloc,dim),d2u(locnvar,mynloc,dim))
+    ALLOCATE(pres_prev(mynloc,locnvar),du(locnvar,mynloc,MAX(dim,2)),d2u(locnvar,mynloc,MAX(dim,2)))
     CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
 
     DO nstp=1,mynloc
@@ -5421,7 +5527,7 @@ END SUBROUTINE  user_setup_pde
     END DO 
     pres_prev(:,locnvar) = ulc_prev(:,nden) !rho0
  
-    CALL c_diff_fast(pres_prev, du(:,:,:), d2u(:,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+    CALL c_diff_fast(pres_prev, du(:,:,1:dim), d2u(:,:,1:dim), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -5862,6 +5968,8 @@ END SUBROUTINE  user_setup_pde
           END IF
        END IF
     END DO
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
   END SUBROUTINE user_evol_liu_BC_Drhs_diag 
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -6211,16 +6319,27 @@ END SUBROUTINE  user_setup_pde
     CALL user_bufferRe (ReU, ng)
 
     int_rhs = 0.0_pr
+    !------------Is not assigned when Nspec = 1
     DO l = 1,Nspecm
        v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
     END DO
-    p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+    !-----------------------------------------
+    !-----Question
+    ! Probably don't calculate if Nspec = 1
+    IF (Nspec > 1) THEN
+       p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+    ELSE
+       p(:) = 1.0_pr
+    END IF
+    !---------------------------------------
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
     props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
+    !---------Is not assigned for Nspec = 1----
     DO l=1,Nspecm
        props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
        props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
+    !-----------------------------------------
     p(:) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))/(props(:,1)/props(:,2)-1.0_pr)  !pressure
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,nden)  !Temperature
     DO i = 1, dim
@@ -6849,7 +6968,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, meth)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs      (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs  (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -6882,7 +7001,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, LOW_ORDER)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs_diag      (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs_diag  (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -7107,6 +7226,9 @@ END SUBROUTINE  user_setup_pde
     call input_real ('eta_c',eta_c,'stop','convective penalization parameter')
     call input_real ('eta_B',eta_B,'stop','Brinkman penalization parameter')
 
+    call input_real ('cfl_obs_max',cfl_obs_max,'stop','Max CFL inside the obstacle')
+    call input_real ('cfl_out_max',cfl_out_max,'stop','Max CFL outside the obstacle')
+
     call input_real ('xw',xw,'stop', 'wedge apex')
     call input_real ('wa',wa,'stop', 'wedge angle (degree)')
     call input_real ('xsp',xsp,'stop', 'sphere center x')
@@ -7114,15 +7236,6 @@ END SUBROUTINE  user_setup_pde
     call input_real ('rsp',rsp,'stop', 'sphere radius')
 
     call input_real ('xwall',xwall,'stop', 'wall position')
-
-    ! multiple spheres parameters
-    call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-    IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-    IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-    IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-    call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-    call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-    call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
       
     !Initial Conditions
     IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
@@ -7134,6 +7247,9 @@ END SUBROUTINE  user_setup_pde
     call input_real ('rhoL',rhoL,'default', 'Inflow density')
     call input_real ('uL',uL(1),'default', 'Inflow x-component of velocity')
     call input_real ('pL',pL,'default', 'Inflow pressure')
+    call input_real ('uR',uR(1),'default', 'Inflow x-component of velocity')
+
+    call input_integer ('BCType',BCType,'stop', 'boundary condition type. if 1 moving reference frame')
 
 
     IF(imask_obstacle) THEN
@@ -7156,6 +7272,7 @@ END SUBROUTINE  user_setup_pde
     END IF
     
     call input_real ('shock',shock,'stop', 'shock location')
+    call input_real ('shock_delta',shock_delta,'stop', 'shock thicknes in hmin units')
 
  
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
@@ -7305,10 +7422,17 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (nwlt,dim)     :: norm, Utan, Unorm
     REAL (pr) :: cp, R, mygr, cmax, uval
     INTEGER :: l, i, j, myiter
-    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
+
+!!$    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
+
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
+
+    IF (ALLOCATED(du)) DEALLOCATE(du) 
+    IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
+    ALLOCATE(du(1,nwlt,MAX(dim,Nspec,2)),d2u(1,nwlt,MAX(dim,Nspec,2)))
 
     IF (adaptbuffRe) THEN
 
@@ -7445,8 +7569,8 @@ END SUBROUTINE  user_setup_pde
           DO i = 1, dim
              Utan(:,i)=u(:, nvel(i))/u(:,nden)-Unorm(:,i)
           END DO
-          u(:,nUn(1)) = SQRT(SUM(Unorm(:,1:dim)**2,DIM=2))
-          u(:,nUn(2)) = SQRT(SUM(Utan(:,1:dim)**2,DIM=2))
+          u(:,nUn) = SQRT(SUM(Unorm(:,1:dim)**2,DIM=2))
+          u(:,nUtan) = SQRT(SUM(Utan(:,1:dim)**2,DIM=2))
        END IF
 
 
@@ -7679,9 +7803,10 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, cfl_obs
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(nwlt) :: gam, sos
+    REAL (pr) :: CFLobs
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
     IF (it>0) dt_original = mydt_orig
@@ -7716,21 +7841,28 @@ END SUBROUTINE  user_setup_pde
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     DO i=1,dim
+!!$       cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
        cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
        cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
        cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
        IF(imask_obstacle) THEN
+!!$          cfl(:,i)=cfl(:,i)*(1.0_pr-penal)
           cfl(:,i)=cfl(:,i)*(1.0_pr-penal)
           cfl_conv(:,i)=cfl_conv(:,i)*(1.0_pr-penal)
           cfl_acou(:,i)=cfl_acou(:,i)*(1.0_pr-penal)
+          cfl_obs(:, i) = penal*dt/(h_arr(i, :)*eta_c)
+       ELSE
+          cfl_obs(:, i) = 0.0_pr
        END IF
     END DO
     CFLreport = MAXVAL(cfl(:,:))
     CFLconv   = MAXVAL(cfl_conv(:,:))
     CFLacou   = MAXVAL(cfl_acou(:,:))
+    CFLobs    = MAXVAL(cfl_obs(:, :))
     CALL parallel_global_sum(REALMAXVAL=CFLreport)
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
+    CALL parallel_global_sum(REALMAXVAL=CFLobs)
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
@@ -7746,21 +7878,24 @@ END SUBROUTINE  user_setup_pde
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
+       IF (imask_obstacle) cfl_out = MAX(cfl_out/cfl_out_max, CFLobs/cfl_obs_max)
     END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
-       PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
-       PRINT *, 'max Ma = ', maxMa
-       PRINT *, 'CFL    = ', cfl_out
-       PRINT *, 'it     = ', it,             '  t       = ', t
-       PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
-       PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
-       PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
-       PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
-       PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
-       PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-       PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
-       PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
+       PRINT *, 'case:     ', file_gen(1:LEN_TRIM(file_gen)-1)
+       PRINT *, 'max Ma  = ', maxMa
+       PRINT *, 'CFL     = ', cfl_out
+       PRINT *, 'CFL_obs = ', CFLobs
+       PRINT *, 'CFL_out = ', CFLreport
+       PRINT *, 'it      = ', it,             '  t       = ', t
+       PRINT *, 'iwrite  = ', iwrite-1,       '  dt      = ', dt 
+       PRINT *, 'j_mx    = ', j_mx,           '  dt_orig = ', dt_original
+       PRINT *, 'j_lev   = ', j_lev,          '  twrite  = ', twrite
+       PRINT *, 'nwlt_g  = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'n_all   = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+       PRINT *, 'nwlt    = ', nwlt,           '  eps     = ', eps
+       PRINT *, 'nwlt_mx = ', maxnwlt,        '  nwlt_av = ', avgnwlt
+       PRINT *, 'nwlt_mn = ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
     maxMa = MIN(maxMa,1.0_pr)
