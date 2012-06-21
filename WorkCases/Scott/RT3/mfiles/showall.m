@@ -40,7 +40,7 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     scalarnum = 1; %variable number in el_myplot_comps of scalar to be plotted, set to 0 to call user_scalarmod, set <0 to not plot a scalar
     vectornum = -[2,3]; %variable numbers in el_myplot_comps of vectors to be plotted, set to [0, 0] to call user_vectormod, set either number <0 to not plot a vector     
-    numxlines  = -9; %number of x-lines to plot        
+    numxlines  = 9; %number of x-lines to plot        
     numylines  = -9; %number of y-lines to plot        
     
     xjmp = 32;  %step in x for plotting arrows in vector plot, set to 0 to use xpts
@@ -55,8 +55,8 @@ function showall(el_cleanup,el_spm,el_twodiff,el_myplot,el_filebase,el_station_n
     
     stackhorz = 1; %1 to stack plots horizontally, 0 to stack vertically
     docoef = 0;    %1 to do coef, 2 to do coef only
-    dogrid = 1;    %1 to do grid
-    dodom = 1;     %1 to do domain
+    dogrid = 0;    %1 to do grid
+    dodom = 0;     %1 to do domain
     dovec = 0;     %which subplot to put vector on, set =0 to give vector its own subplot
     dostat = 0;    %1 to call user_statread function to plot stat
     forceno2Dplots = 0;

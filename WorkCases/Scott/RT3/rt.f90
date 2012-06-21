@@ -6123,18 +6123,18 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           WRITE(57,*) nwlt
           WRITE(57,*) x
           
-          WRITE(57,*) u(:,nden)
-          WRITE(57,*) u(:,nprs)
+          !WRITE(57,*) u(:,nden)
+          !WRITE(57,*) u(:,nprs)
           IF (adaptspconly) THEN
              WRITE(57,*) u(:,nson(1))
           ELSE
              WRITE(57,*) u(:,nspc(1))
           END IF
-          IF (adaptvelonly) THEN
-             WRITE(57,*) u(:,nvon(1):nvon(dim))
-          ELSE
-             WRITE(57,*) u(:,nvel(1):nvel(dim))
-          END IF
+          !IF (adaptvelonly) THEN
+          !   WRITE(57,*) u(:,nvon(1):nvon(dim))
+          !ELSE
+          !   WRITE(57,*) u(:,nvel(1):nvel(dim))
+          !END IF
 
           CLOSE(UNIT=57)
        END IF

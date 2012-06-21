@@ -1,4 +1,4 @@
-function showme_statread_new(filebase)
+function [outstuff] = showme_statread_new(filebase)
 close all
 
 %filebase = 'rt_Rico12';%LST_6';
@@ -57,6 +57,12 @@ subplot(2,1,2)
 plot(veltime1,vel1,veltime3,vel3)
 savestat(strcat(curstr,'.hvbs'))
 %saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
+outstuff=zeros(length(veltime1),5);
+outstuff(:,1)=veltime1;
+outstuff(:,2)=avgvar1;
+outstuff(:,3)=vel1;
+outstuff(:,4)=avgvar3;
+outstuff(:,5)=vel3;
 else
 %[mytime, mysvars] = readstatorlog(filebase,[33,34,123,151,152,153,166,167,168,176,177,178,191,192,193],numdts,dorestart,np,j_mx,dim,skiplines);
 [mytime, mysvars] = readstatorlog(filebase,[33,34,123,146,147,148,156,157,158,186,187,188,196,197,198],numdts,dorestart,np,j_mx,dim,skiplines);
@@ -107,7 +113,7 @@ function savestat(curstr)
 if 1==1
      set(gcf,'PaperPositionMode','auto')
      print ('-depsc2', [curstr, '.eps' ])
-     %saveas(gcf,[curstr,'.fig'])
+     saveas(gcf,[curstr,'.fig'])
 end
 end
 
@@ -156,7 +162,7 @@ if is(1)>0
         if length(mydat(:))==73
             diffpts = mydat(73);
             datnum = 73+45+5*diffpts;
-            textscan(fid,'%[^\n]',1);
+            textscan(fid,'%[^\n]',1,'bufsize',10000);
         else
             display('Finding diffpts... Not here...')
             textscan(fid,'%[^\n]',1);
