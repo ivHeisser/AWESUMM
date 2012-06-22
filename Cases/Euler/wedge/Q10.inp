@@ -19,7 +19,7 @@
 #file_gen = 'lores/woutBrink.lores.'
 #file_gen = 'hires/wnewBrink.hires.'
 #file_gen = 'hires/wnewBrink_vn10.hires.'
-file_gen = 'Q10/Q10_test.'
+file_gen = 'Q10/Q10_JMX8.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -44,7 +44,7 @@ j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 3          	#  starts gaadapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3         	#  J_MN
-J_MX = 6            	#  J_MX
+J_MX = 8            	#  J_MX
 
 J_FILT = 20            	#  J_FILT
 
@@ -63,10 +63,10 @@ J_FILT = 20            	#  J_FILT
 
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
-BNDzone = F	  	#  BNDzone
-#j_zn = 2                #  j_zone
-#coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
-#coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
+BNDzone = T	  	#  BNDzone
+j_zn = 4                #  j_zone
+coord_zone_min = -5.0e+05,-5e+05,-5e+05		# XMINzone, etc
+coord_zone_max =  5.0e-02, 5e+05, 5e+05		# XMAXzone, etc
 
 #M_vector = 40,2,4	#  Mx, etc
 M_vector  = 6,4,2	#  Mx, etc
@@ -107,7 +107,7 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end   = 2.00000e-00 	#  tend  
-dt      = 2.5000000e-04 #  dt
+dt      = 8.0000000e-05 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 2.5000000e-04	#  dtwrite 1.0000000e-02 
@@ -140,7 +140,7 @@ IC_filename = 'results/Q10/Q10_test.0747.p0.res'
 domain_debug  = F
 domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 0      # domain meth decomposition is based on . . .
+domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
