@@ -861,7 +861,7 @@ SUBROUTINE  user_setup_pde ( VERB )
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.
           n_var_hyper(1:neng) = .TRUE.
-          n_var_hyper(nden) = .FALSE.
+!!$          n_var_hyper(nden) = .FALSE.
           IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
           ALLOCATE(n_var_hyper_active(1:n_integrated))
           n_var_hyper_active = .FALSE.
