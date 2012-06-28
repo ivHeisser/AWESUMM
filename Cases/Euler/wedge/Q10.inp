@@ -107,10 +107,10 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end   = 2.00000e-00 	#  tend  
-dt      = 1.0000000e-04 #  dt
+dt      = 5.0000000e-05 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.5000000e-04	#  dtwrite 1.0000000e-02 
+dtwrite = 2.0000000e-04	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
@@ -338,7 +338,7 @@ eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00
 
 cfl_out_max = 5.0E-01
-cfl_obs_max = 5.0E+02
+cfl_obs_max = 1.0E+02
 
 # Wedge parameters
 xw = 0.28
