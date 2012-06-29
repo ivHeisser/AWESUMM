@@ -919,7 +919,6 @@ END SUBROUTINE  user_setup_pde
 !!$    pL    = 1.0_pr
     EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1)*(gamm(1) - 1.0_pr))
     IF (IC_restart_mode == 0) THEN
-       hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_mx - 1) ! sometimes hypdelta is too high. NURLYBEK
 
        alpha = SQRT(rhoL*gamm(1))*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
        pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
@@ -927,6 +926,7 @@ END SUBROUTINE  user_setup_pde
 
 !!$    uR = 0.0_pr
        ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1)*(gamm(1) - 1.0_pr))
+       hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_mx - 1) ! sometimes hypdelta is too high. NURLYBEK
 
        uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
        rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
@@ -1268,12 +1268,15 @@ END SUBROUTINE  user_setup_pde
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
                    IF (ie == nden) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR       !Dirichlet conditions
+!!$                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR       !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = rhoL       !Dirichlet conditions
                    ELSE IF (ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1)) + &
-                           0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR*uR(MINLOC(ABS(nvel(1:dim) - ie), 1))       !Dirichlet conditions
+!!$                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1)) + &
+!!$                           0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR*uR(MINLOC(ABS(nvel(1:dim) - ie), 1))       !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1))
                    ELSE IF (ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*EL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*ER       !Dirichlet conditions
+!!$                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*EL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*ER       !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = EL    !Dirichlet conditions
                    END IF
                    !------------------------! reflecting bc Nurlybek
 !!$                ELSE IF (face(1) == 1) THEN
@@ -6942,7 +6945,12 @@ END SUBROUTINE  user_setup_pde
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., meth) !add penalization ter
+!!$    PRINT*, '---------------------------'
+!!$    PRINT *, MINVAL(user_rhs), MAXVAL(user_rhs)
+!!$    PAUSE
+
+
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER) !add penalization ter
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -7451,7 +7459,7 @@ END SUBROUTINE  user_setup_pde
         d2u(1,:,2) = d2u(1,:,2) + u(:,nspc(l))/u(:,nden)*cp_in(l) !cp
         d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
     END DO
-
+    
     u(:,nprs) = ( u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
     IF (adapttmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
     IF (adaptvelonly) THEN
