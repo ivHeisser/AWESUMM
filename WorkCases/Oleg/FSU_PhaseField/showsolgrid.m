@@ -95,6 +95,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             cd('..')
         end
         [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
+        %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
+        %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
+        %[X,Y]=meshgrid(x,y);
         cd(local_dir)
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -155,6 +158,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 contourf(x_plot,y_plot,u_var_plot,100,'Linecolor','none')
             else
                 surface(x_plot,y_plot,u_var_plot);
+                %surface(X+ux,Y+uy,u_var_plot);
                 shading interp;
             end
             view(az,el);

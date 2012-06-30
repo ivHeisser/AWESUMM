@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'FSU_phiPu.'
+file_gen   = 'FSU_phiPuPRD.'
 #***************************************************************************************
 IC_filename 		= 'results/start.res'
 IC_restart 		= F    #  ICrestart
@@ -30,7 +30,7 @@ t_begin	   = 0.00e+00    	# tbeg
 t_end      = 2.00e+01     	# tend
 t_adapt    = 0       	# when t > t_adapt use an adaptive time step if possible
 dt         = 1.00e-03	        # dt
-dtwrite    = 1.00e-02 		# dtwrite
+dtwrite    = 5.00e-02 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-10 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -55,7 +55,7 @@ J_MX 	   = 6        		#  J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 #j_zn       = 20
-periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic 	 = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 tol1 			 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
@@ -231,7 +231,7 @@ divgrad = F             #  if T, uses div(grad) instead of direct Laplacian for 
 delta_chi = 1.0E-01     #  thickness of initial conditions
 delta_smooth = 1.0E-05  #  initial thickness of smoothed IC
 smooth_IC = T           # if T, smooth initial conditions for density
-Jmode = 3               # Jmode: level of random noise
+Jmode = 2               # Jmode: level of random noise
 
 Rep      = 1.0E+02    # Rep: polarization Reynolds number
 eps0     = 0.01         # eps0: Diffusion coefficient for electric potential
@@ -240,13 +240,14 @@ B        = 1.0         # B: coefficient in definition of eta
 C        = 2.0         # C: coefficient in definition of eta
 D        = 1.0E-02     # D: coefficient in definition of eta coupling electric field
 Emn      = 0.0E-02,  0.0E-02, 0.0E-02  # Mean electric field superimposed on perturbation approximated by phi
+STRAINmn = 5.0E-01, -5.0E-01, 0.0E-02  # Mean strain: eps11, eps22, eps12
 C11      = 1.0         # : sigma coefficient
 C12      = 0.3         # : sigma coefficient
 C66      = 0.3         # : sigma coefficient
 B1       = 2.0         # : sigma coefficient
 B2       = -1.5        # : sigma coefficient
 B3       = 1.7         # : sigma coefficient
-alpha    = 1.0E-02     # alpha: alpha=t_polarization/t_elastic
+alpha    = 1.0E-01     # alpha: alpha=t_polarization/t_elastic
 
 saveStrain =     T     # if T save the strain tensor
 saveStrainRate = T     # if T save the strain rate tensor

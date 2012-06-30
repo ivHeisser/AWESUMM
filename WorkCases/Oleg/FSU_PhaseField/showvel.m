@@ -68,7 +68,6 @@ if dim == 3
 end
 
 
-
 if usej==0
     xstp=max(floor((length(x)-1)/xpts),1);
     ystp=max(floor((length(y)-1)/ypts),1);

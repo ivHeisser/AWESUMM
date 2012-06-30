@@ -227,6 +227,7 @@ CONTAINS
        ! Time average viscosity
        q_wght = 0.5_pr
        q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
+       IF(MINVAL(u(1:n,n_visc)) <= 0) q_wght = 1.0_pr
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        print*, 'dt q_wght ', dt, q_wght

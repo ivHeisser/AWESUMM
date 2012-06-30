@@ -793,9 +793,7 @@ CONTAINS
 #endif
     
     
-    
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-    
     
     
     !CALL DB_PRINT_INFO
@@ -812,13 +810,8 @@ CONTAINS
     END IF
 !!$    PAUSE 'in adapt_grid after adjacent_wlt_DB'
 #endif
-    
-    
-    
-!O&A!    CALL add_nodes_DB (j_lev)                                   Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-    
-    
-    
+
+    CALL add_nodes_DB (j_lev)   !Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
     
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -828,49 +821,8 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
-#endif
-
-    
-    
-    IF(BNDzone) THEN
-       CALL bnd_zone_DB (j_lev)
+#endif       
        
-       
-       
-#ifdef ADAPT_GRIDDEBUG
-       IF( BTEST(debug_level,2) ) THEN
-          WRITE (DU,'(" ")')
-          WRITE (DU,'("==================== after bnd_zones ==================")')
-          CALL count_DB (MAXLIST=list_gho, FILE=DU)
-          WRITE (DU,'("=======================================================")')
-          WRITE (DU,'(" ")')
-       END IF
-#endif
-    END IF
-    
-    
-    
-    ! Special Grid adaptation criteria within zone
-    CALL zone_wlt_DB (j_lev,j_zn)
-    
-    
-    
-    !CALL DB_PRINT_INFO
-#ifdef ADAPT_GRIDDEBUG
-    IF( BTEST(debug_level,2) ) THEN
-       WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt before rc =========")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
-       WRITE (DU,'("=======================================================")')
-       WRITE (DU,'(" ")')
-    END IF
-#endif
-    !***********************************************************
-    !* End grid adaptation criteria
-    !***********************************************************
-    
-    
-    
 #ifdef MULTIPROC
     !***********************************************************
     !* START Repartitioning the domain
@@ -915,8 +867,6 @@ CONTAINS
           !  It seems to be redundant.
 !O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
 !O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-!          IF(BNDzone) CALL bnd_zone_DB (j_lev)
-!          CALL zone_wlt_DB (j_lev,j_zn)
           !
        END IF
        CALL timer_stop(5)
@@ -930,13 +880,48 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt, right before rc =========")')
+       WRITE (DU,'("==================== after repartitioning of the domain =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'(" ")')
     END IF
 #endif
     
+!Oleg: 06.30.2012 - moved it was in wrong location before make_list and infrom, which could result in partition depending mesh
+    IF(BNDzone) THEN
+       CALL bnd_zone_DB (j_lev)
+    !CALL DB_PRINT_INFO
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after bnd_zone =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       WRITE (DU,'("=======================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+    END IF
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************
+
+    !***********************************************************
+    !* Special Grid adaptation criteria within zone
+    !***********************************************************
+    CALL zone_wlt_DB (j_lev,j_zn)
     
+    !CALL DB_PRINT_INFO
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt before rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       WRITE (DU,'("=======================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************    
     
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -949,14 +934,12 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
+       WRITE (DU,'("==================== right after rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
 #endif
- 
-    
     
 #ifdef MULTIPROC
     ! all current processor nodes (from list_sig) marked as from other processors
@@ -981,7 +964,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after make_list_and_inform === =========")')
+       WRITE (DU,'("==================== after make_list_and_inform & rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')

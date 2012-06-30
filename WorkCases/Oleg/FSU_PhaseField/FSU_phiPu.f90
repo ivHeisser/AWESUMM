@@ -36,8 +36,8 @@ MODULE user_case
   INTEGER :: IC_type, Nleaves, Jmode
 
   REAL(pr) :: A, B, C, D, C11, C12, C66, B1, B2, B3, Rep, alpha, delta_chi, delta_smooth
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: Emn
-  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: Uold
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: Emn, STRAINmn 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: Pold
   LOGICAL :: saveStrain, saveStrainRate, saveStress
   LOGICAL :: divergence_correction, divgrad
   INTEGER :: testmeth, len_strain
@@ -259,6 +259,11 @@ CONTAINS
   call input_real_vector ('Emn',Emn, dim,'stop', &
        'Emn: Mean electric field superimposed on perturbation')
 
+  IF(ALLOCATED(STRAINmn)) DEALLOCATE(STRAINmn)
+  ALLOCATE(STRAINmn(dim*(dim+1)/2))
+  call input_real_vector ('STRAINmn',STRAINmn, dim*(dim+1)/2,'stop', &
+       'STRAINmn: eps11, eps22, eps12 - mean strain')
+
   call input_real ('C11',C11,'stop','C11: sigma coefficient')
 
   call input_real ('C12',C12,'stop','C12: sigma coefficient')
@@ -338,7 +343,7 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), DIMENSION(ne_local) :: scl_u
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr) :: Amode
+    REAL (pr) :: Amode, phase
     INTEGER, DIMENSION(1) :: SEED
     INTEGER :: i, ii, ie, idim, ixyz(dim), i_p_mode(0:dim)
 
@@ -364,9 +369,14 @@ CONTAINS
           ixyz(1:dim) = INT(MOD(ii-1,i_p_mode(1:dim))/i_p_mode(0:dim-1))+1 
           CALL RANDOM_NUMBER(Amode)
           Amode = (2.0_pr*Amode-1.0_pr)!*EXP(-0.2_pr*SQRT(REAL(SUM(ixyz(1:dim)**2),pr)))
+          phase = 0.0_pr
+          IF(MINVAL(prd) == 1) THEN
+             CALL RANDOM_NUMBER(phase)
+             phase = 2.0_pr*pi*phase
+          END IF
           utmp(:,n_var_P(ie))=Amode
           DO idim=1,dim
-             utmp(:,n_var_P(ie))=utmp(:,n_var_P(ie))*cos(pi/(xyzlimits(2,idim)-xyzlimits(1,idim))*ixyz(idim)*(x(:,idim)-xyzlimits(1,idim)))
+             utmp(:,n_var_P(ie))=utmp(:,n_var_P(ie))*cos(REAL(1+MINVAL(prd),pr)*pi/(xyzlimits(2,idim)-xyzlimits(1,idim))*ixyz(idim)*(x(:,idim)-xyzlimits(1,idim))+phase)
           END DO
           u(:,n_var_P(ie))=u(:,ie)+utmp(:,n_var_P(ie))
        END DO
@@ -524,13 +534,13 @@ CONTAINS
                   IF (ie == n_var_U(2) .OR. ie == n_var_dU(2) )  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                 ELSE IF(face(1) ==  1  .AND. face(2) == -1 ) THEN !bottom right corner
                   IF (ie == n_var_U(2) .OR. ie == n_var_dU(2) )  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                  IF(ie == n_var_dU(1)) Lu(shift+iloc(1:nloc)) = C66
+                  IF(ie == n_var_dU(1)) Lu_diag(shift+iloc(1:nloc)) = C66
                 ELSE IF(face(1) == -1  .AND. face(2) ==  1 ) THEN !top left corner
                   IF(ie == n_var_U(1) .OR. ie == n_var_dU(1) )  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                  IF(ie == n_var_dU(2)) Lu(shift+iloc(1:nloc)) = C66
+                  IF(ie == n_var_dU(2)) Lu_diag(shift+iloc(1:nloc)) = C66
                 ELSE IF(face(1) ==  1  .AND. face(2) ==  1 ) THEN !top right corner
-                   IF(ie == n_var_dU(1)) Lu(shift+iloc(1:nloc)) = C11+C12
-                   IF(ie == n_var_dU(2)) Lu(shift+iloc(1:nloc)) = C11+C12
+                   IF(ie == n_var_dU(1)) Lu_diag(shift+iloc(1:nloc)) = C11+C12
+                   IF(ie == n_var_dU(2)) Lu_diag(shift+iloc(1:nloc)) = C11+C12
                 END IF 
              END IF
           END IF
@@ -569,23 +579,23 @@ CONTAINS
                       rhs(shift+iloc(1:nloc)) = 0.0_pr     !Neuman BC
                    END DO
                 ELSE IF(ABS(face(1))== 1  .AND. face(2)  == 0 ) THEN !vertical edges 
-                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.5_pr*(B1*Pold(iloc(1:nloc),1)**2+B2*Pold(iloc(1:nloc),2)**2)
+                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = B3*Pold(iloc(1:nloc),1)*Pold(iloc(1:nloc),2)
                 ELSE IF(face(1) == 0  .AND. ABS(face(2)) == 1 ) THEN !horizontal edges
-                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = B3*Pold(iloc(1:nloc),1)*Pold(iloc(1:nloc),2)
+                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.5_pr*(B2*Pold(iloc(1:nloc),1)**2+B1*Pold(iloc(1:nloc),2)**2)
                 ELSE IF(face(1) == -1  .AND. face(2) == -1 ) THEN !bottom left corner
                   IF (ie == n_var_U(1) .OR. ie == n_var_dU(1) )  rhs(shift+iloc(1:nloc)) = 0.0_pr
                   IF (ie == n_var_U(2) .OR. ie == n_var_dU(2) )  rhs(shift+iloc(1:nloc)) = 0.0_pr
                 ELSE IF(face(1) ==  1  .AND. face(2) == -1 ) THEN !bottom right corner
                   IF (ie == n_var_U(2) .OR. ie == n_var_dU(2) )  rhs(shift+iloc(1:nloc)) = 0.0_pr
-                  IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.0_pr
+                  IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = B3*Pold(iloc(1:nloc),1)*Pold(iloc(1:nloc),2)
                 ELSE IF(face(1) == -1  .AND. face(2) ==  1 ) THEN !top left corner
                   IF(ie == n_var_U(1) .OR. ie == n_var_dU(1) )  rhs(shift+iloc(1:nloc)) = 0.0_pr
-                  IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr
+                  IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = B3*Pold(iloc(1:nloc),1)*Pold(iloc(1:nloc),2)
                 ELSE IF(face(1) ==  1  .AND. face(2) ==  1 ) THEN !top right corner
-                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   IF(ie == n_var_dU(1)) rhs(shift+iloc(1:nloc)) = 0.5_pr*(B1*Pold(iloc(1:nloc),1)**2+B2*Pold(iloc(1:nloc),2)**2)
+                   IF(ie == n_var_dU(2)) rhs(shift+iloc(1:nloc)) = 0.5_pr*(B2*Pold(iloc(1:nloc),1)**2+B1*Pold(iloc(1:nloc),2)**2)
                 END IF 
              END IF
           END IF
@@ -613,10 +623,10 @@ CONTAINS
     !--Solve for phi and update polarization vector
     dphi(:,1) = phi(:) 
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
-    clip = 0
+    clip = MINVAL(prd(1:dim))
 
     scl_phi = MAX(scl_global(n_var_phi),MAXVAL(scl_global(n_var_P(1:dim)))) !scale of phi increment based on dynamic pressure
-    PRINT *, 'scl_phi=',scl_phi
+    PRINT *, 'user_project: scl_phi=',scl_phi
     CALL Linsolve (phi, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_phi) !update phi with scaling 
     !CALL Linsolve (phi, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)              !update phi without scaling
 
@@ -816,9 +826,9 @@ CONTAINS
                                   - D*dphi(:,ie) + Emn(ie) 
     END DO
     shift=(n_var_P(1)-1)*ng
-    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + B1*strain(:,1)*u(:,n_var_P(1)) + B2*strain(:,2)*u(:,n_var_P(1)) + B3*strain(:,3)*u(:,n_var_P(2))
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + B1*(STRAINmn(1)+strain(:,1))*u(:,n_var_P(1)) + B2*(STRAINmn(2)+strain(:,2))*u(:,n_var_P(1)) + B3*(STRAINmn(3)+strain(:,3))*u(:,n_var_P(2))
     shift=(n_var_P(2)-1)*ng
-    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + B1*strain(:,2)*u(:,n_var_P(2)) + B2*strain(:,1)*u(:,n_var_P(2)) + B3*strain(:,3)*u(:,n_var_P(1))
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + B1*(STRAINmn(2)+strain(:,2))*u(:,n_var_P(2)) + B2*(STRAINmn(1)+strain(:,1))*u(:,n_var_P(2)) + B3*(STRAINmn(3)+strain(:,3))*u(:,n_var_P(1))
 
     DO ie = 1, dim
        shift=(n_var_U(ie)-1)*ng
@@ -912,9 +922,9 @@ CONTAINS
     END DO
 
     shift=(n_var_P(1)-1)*ng
-    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + B1*strain(:,1)*u(:,n_var_P(1)) + B2*strain(:,2)*u(:,n_var_P(1)) + B3*strain(:,3)*u(:,n_var_P(2))
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + B1*(STRAINmn(1)+strain(:,1))*u(:,n_var_P(1)) + B2*(STRAINmn(2)+strain(:,2))*u(:,n_var_P(1)) + B3*(STRAINmn(3)+strain(:,3))*u(:,n_var_P(2))
     shift=(n_var_P(2)-1)*ng
-    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + B1*strain(:,2)*u(:,n_var_P(2)) + B2*strain(:,1)*u(:,n_var_P(2)) + B3*strain(:,3)*u(:,n_var_P(1))
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + B1*(STRAINmn(2)+strain(:,2))*u(:,n_var_P(2)) + B2*(STRAINmn(1)+strain(:,1))*u(:,n_var_P(2)) + B3*(STRAINmn(3)+strain(:,3))*u(:,n_var_P(1))
 
     DO ie = 1, dim
        shift=(n_var_U(ie)-1)*ng
@@ -982,9 +992,9 @@ CONTAINS
     END DO
 
     shift=(n_var_P(1)-1)*ng
-    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + B1*strain(:,1) + B2*strain(:,2)
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + B1*(STRAINmn(1)+strain(:,1)) + B2*(STRAINmn(2)+strain(:,2))
     shift=(n_var_P(2)-1)*ng
-    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + B1*strain(:,2) + B2*strain(:,1)
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + B1*(STRAINmn(2)+strain(:,2)) + B2*(STRAINmn(1)+strain(:,1))
 
     DO ie = 1, dim
        shift=(n_var_U(ie)-1)*ng
@@ -1310,10 +1320,10 @@ CONTAINS
        !--Solve for phi and update polarization vector
        phi(:) = u(:,n_var_phi) 
        f = Laplace_rhs (u(:,1:dim), nwlt, dim, meth)
-       clip = 0
+       clip = MINVAL(prd(1:dim))
        
        scl_phi = MAX(scl_global(n_var_phi),MAXVAL(scl_global(n_var_P(1:dim)))) !scale of phi increment based on dynamic pressure
-       PRINT *, 'scl_phi=',scl_phi
+       PRINT *, 'user_pre_process: scl_phi=',scl_phi
        CALL Linsolve (phi, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_phi) !update phi with scaling 
        !CALL Linsolve (phi, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag)              !update phi without scaling
 
@@ -1323,7 +1333,12 @@ CONTAINS
        !u(:,1:dim) = u(:,1:dim) - 0.5_pr*D*dt*grad(dphi, nlocal, j_lev, meth_central) !update pollarization vector
 
     END IF
-    
+    IF(ALLOCATED(Pold)) DEALLOCATE(Pold)
+    ALLOCATE(Pold(nwlt,dim))
+    DO i=1,dim
+       Pold(:,i) = u(:,n_var_P(i))
+    END DO
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process

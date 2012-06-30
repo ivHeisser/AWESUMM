@@ -235,6 +235,7 @@ MODULE user_case
   REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
   REAL(pr), DIMENSION(:), ALLOCATABLE :: grad_P                   ! by Giuliano 
   REAL(pr) :: expl_filt_diss                                      ! by Giuliano
+  LOGICAL :: doassym
 CONTAINS
 
   !
@@ -256,6 +257,7 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF (par_rank.EQ.0) THEN
       PRINT * ,''
@@ -270,10 +272,6 @@ CONTAINS
  
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
-    n_time_levels = 1  !--# time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
     n_var_additional = 2 !--1 pressure at one time level, 1 mask function
 
     n_var_exact = 0 !--No exact solution 
@@ -298,7 +296,7 @@ CONTAINS
        n_var_vorticity    = n_integrated + n_var_additional -2 ! vorticity components
     END IF
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     !
     !--Allocate logical arrays 
@@ -384,16 +382,6 @@ CONTAINS
     IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2)  = .TRUE.     !by Giuliano
     
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -412,8 +400,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -423,6 +409,33 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+
+    IF (doassym) THEN
+       !**************** Predefine maximum assymetry allowed ***********************************
+       !CALL set_max_assymetry   ! from wlt_vars module
+    
+       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
+       !**********************************************************************************
+    
+       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 1 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 1 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF    
 
   END SUBROUTINE  user_setup_pde
 
@@ -551,6 +564,11 @@ END SUBROUTINE user_read_command_line_input
   two_step_pressure = .FALSE.
   call input_logical (' two_step_pressure',two_step_pressure,'default', &
        ' if T - implements 2 step solution, with prediction for pressure using Derichlet BC')
+
+  doassym = .FALSE.
+  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
+
+
 
   IF (sgsmodel /= 0) THEN
 
@@ -989,14 +1007,20 @@ END SUBROUTINE user_read_command_line_input
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
 
     IF(two_step_pressure) THEN
+       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 0
+       clip = 0
        CALL Linsolve (dp0, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
        pressure_BC_type = 1
+       clip = 1
        f = 0.0_pr
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        dp = dp + dp0
     ELSE
+       PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 1
+       clip = 1
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
        
@@ -1852,7 +1876,7 @@ END SUBROUTINE user_read_command_line_input
        ! Calculate the magnitude vorticity
 !       IF( adaptMagVort .OR. saveMagVort ) THEN 
        IF( adaptMagVort .OR. saveMagVort .OR. saveVort ) THEN        !by Giuliano
-          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3-MOD(dim,3)), nwlt)
+          CALL cal_vort (u(:,1:dim), tmp(:,1:3-MOD(dim,3)), nwlt)
           IF (dim==2) THEN
              u(:,n_var_modvort) = tmp(:,1)
           ELSE
@@ -2112,7 +2136,8 @@ END SUBROUTINE user_read_command_line_input
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     !zero flux correction to ensure no mass accumulation inside of the domain
-    IF(zero_flux_correction) THEN
+    !OLEG: 06.29.2012 - wrong implementation, mass is global. If mass is not conserved, the mass should be corrected at teh inflow.
+    IF(zero_flux_correction) THEN 
        !--Boundary points
        i_p_face(0) = 1
        DO i=1,dim
@@ -2167,14 +2192,20 @@ END SUBROUTINE user_read_command_line_input
        
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
        IF(two_step_pressure) THEN
+          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
           pressure_BC_type = 0
-          CALL Linsolve (dp0, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+          clip = 0
+          CALL Linsolve (dp0, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling  
+          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
+          clip = 1
           f = 0.0_pr
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           dp = dp + dp0
        ELSE
+          PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
+          clip = 1
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
           
