@@ -430,10 +430,10 @@ CONTAINS
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
        DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 1 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 1 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
+          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
 
