@@ -28,7 +28,7 @@ file_gen = 'wedge_M2.0Q15.'
 dimension = 2		#  dim (2,3), # of dimensions
 
 #coord_min = -1.5, 0.0,-1.0	#  XMIN, YMIN, ZMIN, etc
-#coord_max = 1.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+#coord_max = 1.5, 3.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = -1, 0.0,-1.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max = 1, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
@@ -68,7 +68,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
 #M_vector = 40,2,4	#  Mx, etc
-M_vector  = 15,10,2	#  Mx, etc
+M_vector  = 15,30,2	#  Mx, etc
 #M_vector = 20,2,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
@@ -105,7 +105,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end   = 2.00000e+00 	#  tend  
+t_end   = 5.00000e+00 	#  tend  
 dt      = 2.0000000e-04 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -335,10 +335,10 @@ eta = 1.000000e-02   #penalization parameter
 phi = 1.000000e-00
 
 xw = 0.28
-wa = 15.0
+wa = 5.0
 rhoL = 1.0	# Inflow denbsity
 pL   = 1.0 	# Inflow pressure
-uL   = 2.0      # Inflow x-component of velocity 
+uL   = 1.7      # Inflow x-component of velocity 
 
 smooth_dist = F # T smoothes distance function prior finding the normal
 deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
