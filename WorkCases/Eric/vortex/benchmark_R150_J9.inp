@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'benchmark_R150_J9.'
+file_gen = 'benchmark_R150_J9_constdt.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
 results_dir = '/lustre/janus_scratch/erbr9570/visc/vortex_R150'
 ###############################################################################################################################################################
@@ -76,12 +76,12 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 5.0000e+00   	#  tbeg  
-t_end = 2.05000e+02 	#  tend  
-dt = 1.0000000e-03      #  dt
+t_end = 2.55000e+02 	#  tend  
+dt = 6.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 2.0000000e-01	#  dtwrite 1.0000000e-02 
-t_adapt = 0.0000000e+00 #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 2.0000000e+00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -97,7 +97,7 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/janus_scratch/erbr9570/visc/IC/IC_R150_J8_fast.5282.p0.res'
+IC_filename = '/lustre/janus_scratch/erbr9570/visc/vortex_R150/benchmark_R150_J9.0500.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -316,7 +316,7 @@ buff_thick = 1.0
     surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
 
     #PENALIZATION TYPE
-    eta      	= 2.000000e-02     # penalization parameter
+    eta      	= 1.000000e-02     # penalization parameter
     eta_conv  	= 1.000000e-01     # penalization parameter for no-slip (VP)
     porosity 	= 1.000000e+00     # Brinkman porosity
 
@@ -343,7 +343,7 @@ buff_thick = 1.0
     y_patches  =  4.0, 4.0, -4.0,-4.0  # y coordinates for patch corners
 
     FWHstats = T
-    FWHdt = 2.0000000e-01            # timestep for FWH. Ensure that it matches dt with no adapt
+    FWHdt = 6.0000000e-03            # timestep for FWH. Ensure that it matches dt with no adapt
 ########################################
 
 ###########Hyperbolic Module############
