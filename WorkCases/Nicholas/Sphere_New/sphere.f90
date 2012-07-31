@@ -215,10 +215,6 @@ CONTAINS
  
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
-    n_time_levels = 1  !--# time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
     n_var_additional = 2 !--1 pressure at one time level, 1 mask function
 
     n_var_exact = 0 !--No exact solution 
@@ -239,7 +235,7 @@ CONTAINS
        n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     !
     !--Allocate logical arrays 
@@ -316,16 +312,6 @@ CONTAINS
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
     
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -343,8 +329,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -1360,7 +1344,7 @@ CONTAINS
     IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptation
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .OR. saveMagVort ) THEN 
-          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3-MOD(dim,3)), nwlt)
+          CALL cal_vort (u(:,1:dim), tmp(:,1:3-MOD(dim,3)), nwlt)
           IF (dim==2) THEN
              u(:,n_var_modvort) = tmp(:,1)
           ELSE
