@@ -13,7 +13,7 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=YES
+SUPPORT_CGNS=NO
 CGNSLIBDIR = /home/alirezan/cgns_2.5/lib/
 CGNSINC    = /home/alirezan/cgns_2.5/include/
 
@@ -24,11 +24,12 @@ MPIFLAGS =     -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L/orc_lfs/scratch/alirezan/Zoltan_v3.5/orca/lib/ -lzoltan
-ZOLTANINC= -I/orc_lfs/scratch/alirezan/Zoltan_v3.5/orca/include/
+ZOLTANLIB= -L/work/kevlahan/wlt_3d/trunk/lib/partitioning/Zoltan_v3.1/src/Obj_generic -lzoltan
+ZOLTANINC= -I/work/kevlahan/wlt_3d/trunk/lib/partitioning/Zoltan_v3.1/src/include/
+#ZOLTANLIB= -L/orc_lfs/scratch/alirezan/Zoltan_v3.5/orca/lib/ -lzoltan
+#ZOLTANINC= -I/orc_lfs/scratch/alirezan/Zoltan_v3.5/orca/include/
 #ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_sharcnet_hound/ -lzoltan
 #ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
-
 
 
 ############################
