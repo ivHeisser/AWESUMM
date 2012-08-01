@@ -445,7 +445,7 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 void AMR::write_amr_xmgr (const char* c) {
   
   if (g->DIM_NUM != 1) {
-    printf ("XMGR ASCI format is not supported for dimensionality %d\n",g->DIM_NUM);
+    printf ("XMGR here ASCI format is not supported for dimensionality %d\n",g->DIM_NUM);
     return;
   }
   
@@ -481,10 +481,10 @@ void AMR::write_amr_xmgr (const char* c) {
     if (COORD_INTEGER)
       fprintf (f,  "%d\t", itr->node->ii[0]);             // integer coordinate
     else
-      fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 )); // real coordinate
+      fprintf (f,  "%12.12e\t",get_coord ( itr->node->ii,0 )); // real coordinate
     int i;
     for ( i=0; i<val_num; ++i)                        // write real function
-      fprintf (f,  "%e\t",itr->node->val[i]);
+      fprintf (f,  "%12.12e\t",itr->node->val[i]);
     for ( i=0; i<val_num_i; ++i)                      // write integer function
       fprintf (f,  "%d\t",itr->node->ival[i]);
     fprintf (f,  "\n");

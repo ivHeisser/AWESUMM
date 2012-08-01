@@ -12,7 +12,8 @@ status = feof(fid);
 
     plot(C{1},C{var},plotstr,'LineWidth',2)
     
-xlim([-1 0])
+
+    %xlim([-1 0])
 
 
 fclose(fid);

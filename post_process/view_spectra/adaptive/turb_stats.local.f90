@@ -153,8 +153,9 @@ CONTAINS
     !     -----------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
-    ALLOCATE ( du(n_var,nwlt,dim), d2u(n_var,nwlt,dim) )
-    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, n_var, 1, n_var)
+    ALLOCATE ( du(dim,nwlt,dim), d2u(dim,nwlt,dim) )
+    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, dim, 1, dim)
+    IF (par_rank.EQ.0) PRINT *, ' AFTER c_diff_fast' 
 !!$    DO i=1,n_var
 !!$       WRITE (*,'("   MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
 !!$       WRITE (*,'("   MAXVAL(ABS(du(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(du(i,1:nwlt,1:dim)))
@@ -212,9 +213,12 @@ CONTAINS
     !------------------------------------------------------------------------------------
     !     calucalte 1D spectrum of velocity   (To calculate   Integral Length Scale)
     !------------------------------------------------------------------------------------
+    IF (par_rank.EQ.0) PRINT *, ' BEFORE c_wlt_trns_mask' 
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
                           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+    IF (par_rank.EQ.0) PRINT *, ' AFTER c_wlt_trns_mask' 
     CALL compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
+    IF (par_rank.EQ.0) PRINT *, ' AFTER compute_1d_spectrum' 
     !------------------------------------------------------------------------------------
     
     

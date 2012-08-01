@@ -13,7 +13,7 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=YES
+SUPPORT_CGNS=NO
 CGNSLIBDIR = /usr/local/cgnslib_2.5/lib/
 CGNSINC    = /usr/local/cgnslib_2.5/include/
 
@@ -23,7 +23,7 @@ MPILIB   =  -pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -ll
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=YES
+SUPPORT_ZOLTAN=NO
 ZOLTANLIB= -L/home/alireza/wlt_3d_old/6April2011/lib/partitioning/Zoltan_v3.1/src/Obj_blast/ -lzoltan
 ZOLTANINC= -I/home/alireza/wlt_3d_old/6April2011/lib/partitioning/Zoltan_v3.1/src/include/
 
@@ -43,7 +43,7 @@ LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
 
-LOCAL_COMPILE_MODE=11
+LOCAL_COMPILE_MODE=7
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized

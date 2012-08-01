@@ -10,6 +10,7 @@ PROGRAM res2matlab
   USE wlt_vars             ! dim, j_lev
   USE io_3D_vars           ! DO_READ_ALL_VARS_FALSE
   USE io_3D                ! read_solution_dim, read_solution, clean_write
+  USE parallel
   IMPLICIT NONE
   
 ! INTEGER,   ALLOCATABLE :: i_p(:), xyz(:)                  ! auxiliary arrays for coordinate transform           !AR 2/23/2011! commented by AR
@@ -26,7 +27,6 @@ PROGRAM res2matlab
        begin_station_num, end_station_num, &                ! station # in saved solution file name
        station_num, &                                       !  ie. test_iso_0001.res is station_num = 1
        mag, &                                               ! 0 we do one component, >1 we find the magnitude
-       output_mode, &                                       ! affects output: 0-'coeff' mode, 1-'grid' mode
        do_par_read                                          ! 0-read single .res files, 1-multiple parallel files
 
   INTEGER*8 :: ii                                           ! auxiliary variable  for  indx_DB(,,,)%p()%ixyz      !AR 2/23/2011! added by AR
@@ -45,7 +45,7 @@ PROGRAM res2matlab
   ! READ ARGUMENTS
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
-  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num, output_mode, do_par_read
+  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num, do_par_read
   READ (1,*) plot_component
   CLOSE(1)
   
@@ -53,7 +53,6 @@ PROGRAM res2matlab
 !!$  PRINT *, 'leps, bounds =', leps, bounds
 !!$  PRINT *, 'j_min_in, j_max_in', j_min_in, j_max_in
 !!$  PRINT *, 'begin_station_num, end_station_num', begin_station_num, end_station_num, do_par_read
-!!$  PRINT *, 'output_mode', output_mode
   
   
   !-- First open the first data file and find out if it is 3D or 2D  
@@ -71,34 +70,10 @@ PROGRAM res2matlab
   END IF
   
 
-  IF ((dim.NE.2).AND.(dim.NE.3)) THEN
-     PRINT *, 'res2matlab.f90 accepts dimensions 2 and 3 only'
-     PRINT *, 'to be consistent with whole matlab visualization'
-     STOP 1
-  END IF
-
-  !find magnitude of the velocity field
-  IF( INDEX(plot_component,'magu') /= 0 ) THEN 
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Velocity_u_@t'
-     u_variable_names(2) = 'Velocity_v_@t  '
-     IF(dim==3)  u_variable_names(3) = 'Velocity_w_@t  '
-  ELSE  IF( INDEX(plot_component,'magw') /= 0 ) THEN 
-     !find magnitude of the velocity field
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Vorticity_u '
-     u_variable_names(2) = 'Vorticity_v '
-     IF(dim==3)  u_variable_names(3) = 'Vorticity_w '
-  ELSE !do not do magnitude
      mag =  0
      ALLOCATE (u_variable_names(1) )
      u_variable_names(:) = ' '
      u_variable_names(1) = plot_component
-  END IF
   
 
   ! set global parameters to be used directly in read_solution
@@ -167,8 +142,8 @@ PROGRAM res2matlab
      END DO
 
      ! write xstm,ystm,zstm,cstm,stm_indx
-     ALLOCATE( xyz_stm(1:num,1:3), index_stm(1:num,1:3) )
-     xyz_stm(1:num,1:3) = 0.0_pr
+     ALLOCATE( xyz_stm(1:num,1:4), index_stm(1:num,1:3) )
+     xyz_stm(1:num,1:4) = 0.0_pr
      num = 0
      DO j = j_min_in, j_max_in
         DO wlt_type = MIN(j-1,1),2**dim-1
@@ -185,11 +160,8 @@ PROGRAM res2matlab
                           xyz_stm(num,i) = xx(xyz(i),i)                          ! xstm, ystm, zstm
                        END DO
                        index_stm(num,1:dim) = xyz(1:dim)                         ! index_stm
-                       IF (output_mode.EQ.0) THEN                                ! 'coeff' mode, save cstm
-                          xyz_stm(num,3) = u(iwlt,1)                             !  instead of zstm
-                       END IF
+                       xyz_stm(num,4) = u(iwlt,1)                             !  instead of zstm
                     END IF
-                    
                  END DO
               END DO
            END DO
@@ -201,10 +173,10 @@ PROGRAM res2matlab
      !--------------- Unformatted output to be read from matlab
      !
      OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
-     WRITE (1) dim, nxyz(dim), num
+     WRITE (1) dim, IC_par_size, nxyz(dim), num
      WRITE (1) bounds(1:dim*2), t
 
-     DO i=1,3
+     DO i=1,4
         CALL clean_write (num, xyz_stm(1,i), ZERO)
         WRITE (1) xyz_stm(1:num,i)                           ! xyz coordinates
      END DO
@@ -215,7 +187,6 @@ PROGRAM res2matlab
         END DO
      !END IF
 
-
      CLOSE(1)
 
      ! clear the memory after READ SOLUTION
@@ -224,6 +195,11 @@ PROGRAM res2matlab
      !   u_variable_names are not deallocated)
      CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
  
-     DEALLOCATE( u, xx, i_p, xyz, xyz_stm, index_stm )
+     IF (ALLOCATED(u)) DEALLOCATE( u )
+     IF (ALLOCATED(xx)) DEALLOCATE( xx )
+     IF (ALLOCATED(i_p)) DEALLOCATE( i_p )
+     IF (ALLOCATED(xyz)) DEALLOCATE( xyz )
+     IF (ALLOCATED(xyz_stm)) DEALLOCATE( xyz_stm )
+     IF (ALLOCATED(index_stm)) DEALLOCATE( index_stm )
   END DO !loop through stations
 END PROGRAM res2matlab

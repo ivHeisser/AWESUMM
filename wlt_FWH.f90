@@ -108,7 +108,7 @@ CONTAINS
              !Arrange indices for points on process
              ixyz_dum(:) = 0
              DO i = 1, n_additional_nodes
-                CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc(i) )
+                !CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc(i) )
                 IF(cproc(i) .EQ. par_rank) ixyz_dum(:) = ixyz_additional_nodes(1:dim,i) 
              END DO
              DO i=1,dim

@@ -38,11 +38,11 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 		autoCAD_geometry.o parallel.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
-		domain_geometric.o domain_zoltan_empty.o  \
+		domain_geometric.o domain_zoltan_empty.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		io.cc.o io_3d.o \
-		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
+		code_aux.o code1.o #$(CC_OBJ) db_tree_vars.o
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 

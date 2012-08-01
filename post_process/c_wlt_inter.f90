@@ -88,27 +88,10 @@ PROGRAM wavelet_interpolation
 
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
-  IF( INDEX(plot_component,'magu') /= 0 ) THEN 
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Velocity_u_@t'
-     u_variable_names(2) = 'Velocity_v_@t  '
-     IF(dim==3)  u_variable_names(3) = 'Velocity_w_@t  '
-  ELSE  IF( INDEX(plot_component,'magw') /= 0 ) THEN 
-     !find magnitude of the velocity field
-     mag=1
-     ALLOCATE (u_variable_names(1:dim) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = 'Vorticity_u '
-     u_variable_names(2) = 'Vorticity_v '
-     IF(dim==3)  u_variable_names(3) = 'Vorticity_w '
-  ELSE !do not do magnitude
      mag =  0
      ALLOCATE (u_variable_names(1) )
      u_variable_names(:) = ' '
      u_variable_names(1) = plot_component
-  END IF
 
   PRINT *,' u_variable_names ', u_variable_names;
   n_var = SIZE(u_variable_names)
@@ -168,11 +151,11 @@ PROGRAM wavelet_interpolation
      !
      DO idim = 1,dim
         ibounds(2*idim-1) = 0
-        DO WHILE (xx_out(ibounds(2*idim-1),dim) < bounds(2*idim-1) .AND. ibounds(2*idim-1) < nxyz_out(idim))
+        DO WHILE (xx_out(ibounds(2*idim-1),idim) < bounds(2*idim-1) .AND. ibounds(2*idim-1) < nxyz_out(idim))
            ibounds(2*idim-1) = ibounds(2*idim-1)+1
         END DO
         ibounds(2*idim) = nxyz_out(idim)
-        DO WHILE (xx_out(ibounds(2*idim),dim) > bounds(2*idim) .AND. ibounds(2*idim) > 0)
+        DO WHILE (xx_out(ibounds(2*idim),idim) > bounds(2*idim) .AND. ibounds(2*idim) > 0)
            ibounds(2*idim) = ibounds(2*idim)-1
         END DO
      END DO
@@ -242,7 +225,10 @@ PROGRAM wavelet_interpolation
      !   u_variable_names are not deallocated)
      CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
 
-     DEALLOCATE (u, xx, u_out, xx_out)
+     IF (ALLOCATED(u)) DEALLOCATE (u)
+     IF (ALLOCATED(xx)) DEALLOCATE (xx)
+     IF (ALLOCATED(u_out)) DEALLOCATE (u_out)
+     IF (ALLOCATED(xx_out)) DEALLOCATE (xx_out)
      CALL  c_wlt_trns_interp_free() !
      PRINT *, 'done'
 

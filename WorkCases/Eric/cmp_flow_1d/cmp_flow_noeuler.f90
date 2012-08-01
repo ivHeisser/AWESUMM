@@ -5988,6 +5988,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
 
+    IF (visc_width < 0.0_pr) THEN
+       visc_zone = penal  !limit viscosity to inside of obstacle
+    !    PRINT *, 'visc zone inside obstacle'
+    END IF
+
 
     !Set up core/boundary support equations 
 
@@ -6090,14 +6095,19 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
             -SUM(obs_norm(:,:)*du(nden,:,:),DIM=2) &
             )
     
+        !PRINT *, 'delta x:', 1.0_pr/min_h
+        !PRINT *, 'viscosity: physical, req, used', 1.0_pr/Re,visc_factor*min_h**2.0_pr/eta,visc_factor*min_h**2.0_pr/eta-1.0_pr/Re
+    !PRINT *, 'density max visc', MAXVAL(visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2) ) !add on core diffusive term 
+    !PRINT *, 'x-momentum max visc', MAXVAL(visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nvel(1),:,:),DIM=2) ) !add on core diffusive term 
+    !PRINT *, 'energy max visc', MAXVAL(visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(neng,:,:),DIM=2) ) !add on core diffusive term 
 
 
 !*********v d^2u/dx^2**********************
-    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
+    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
     DO j = 1,dim
-       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*   SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
+       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*   SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
     END DO
-    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+   visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
+    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+   visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
 
 !***************************************
 
@@ -6162,6 +6172,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
 
+    IF (visc_width < 0.0_pr) THEN
+       visc_zone = penal  !limit viscosity to inside of obstacle
+    END IF
 
     !Set up core/boundary support equations  
     min_h = MINVAL(h(j_mx,1:dim))
@@ -6283,11 +6296,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   
     !add core diffusion
 !*********v d^2u/dx^2**********************
-    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nden,:,:),DIM=2)    
+    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nden,:,:),DIM=2)    
     DO j = 1,dim
-          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nvel(j),:,:),DIM=2)         
+          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(nvel(j),:,:),DIM=2)         
     END DO
-    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+    visc_zone*MAX(visc_factor*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(neng,:,:),DIM=2)    
+    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+    visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(neng,:,:),DIM=2)    
 
 !***************************************
 
@@ -6375,7 +6388,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 
-
+    !ERIC: What is bias mask?  comment this line
     DO i = 1,dim
        bias_mask(1,:,i) =  MIN(MAX(dist/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*minh),1.0_pr)* &
             (1.0_pr+SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !backward
