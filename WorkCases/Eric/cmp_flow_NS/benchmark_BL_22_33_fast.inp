@@ -95,9 +95,9 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 5019      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 8714      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/janus_scratch/erbr9570/visc/cyl/benchmark_BL_22_33_fast.5018.p0.res'
+IC_filename = '/lustre/janus_scratch/erbr9570/visc/cyl/benchmark_BL_22_33_fast.8713.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
