@@ -274,7 +274,7 @@ CONTAINS
 
     !--After first time step
     n_var_adapt(1:dim,1)      = .TRUE. !--Adapt on velocity
-    n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
+    n_var_adapt(n_var_mask,1) = .FALSE. !--Adapt on mask
 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
@@ -318,14 +318,14 @@ CONTAINS
 
 
     !
-	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
-	!
+    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
-    Umn    = 0.0_pr !--Set up here if mean quantities are not zero and used in scales or equation
-    Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
+    Umn    = 0.0_pr
+    Umn(1) = 1.0_pr !--Uniform mean velocity
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -454,8 +454,8 @@ CONTAINS
   ! Set the exact solution for comparison to the simulated solution
   !
   ! u          - array to fill in the exact solution
-  ! nlocal       - number of active wavelets   
-  ! ne_local        - total number of equations
+  ! nlocal     - number of active wavelets   
+  ! ne_local   - total number of equations
   ! t          - time of current time step 
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
@@ -1225,10 +1225,10 @@ CONTAINS
     !--Defines mask for sphere (3d) or cylinder (2d)
 
     !--Sphere
-!!$    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
+    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
     !--Cylinder
-    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-(x(:,1)**2+x(:,2)**2)))
+!!$    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-(x(:,1)**2+x(:,2)**2)))
 
   END FUNCTION user_chi
 
@@ -1270,7 +1270,7 @@ CONTAINS
           inter = jt1 ; jt1 = jt0 ; jt0 = inter
           CALL CPU_TIME (cpu_t(jt0))
 
-          WRITE (6,'(" Drag = ", es9.2, "Lift = ", es9.2)') drag, lift
+          WRITE (6,'(" Drag = ", es9.2, "  Lift = ", es9.2)') drag, lift
           OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
           IF( startup_flag == 0 ) THEN
              WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
@@ -1321,7 +1321,6 @@ CONTAINS
 
     drag = force(1) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
     lift = force(2) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))
-    
   END SUBROUTINE user_cal_force
 
   !
@@ -1492,7 +1491,7 @@ CONTAINS
        !
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
-             !this is done if one of the variable is exactly zero inorder not to adapt to the nois
+             !this is done if one of the variables is exactly zero inorder not to adapt to the noise
              IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
              tmp = scl(ie)
              ! temporally filter scl
