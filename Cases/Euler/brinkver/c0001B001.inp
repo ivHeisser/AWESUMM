@@ -19,7 +19,7 @@
 #file_gen = 'lores/woutBrink.lores.'
 #file_gen = 'hires/wnewBrink.hires.'
 #file_gen = 'hires/wnewBrink_vn10.hires.'
-file_gen = 'etac0001/etac0001etaB001_1D_OBS_1.'
+file_gen = 'c-3B-4.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -107,7 +107,7 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end   = 1.00000e+00 	#  tend  
-dt      = 1.0000000e-04 #  dt
+dt      = 1.0000000e-03 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
@@ -329,8 +329,8 @@ saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 obstacle = T  #T to use brinkman penalization   
 delta_conv = 1.0E-00  # relative transition thickness (delta_Jmx) of the convective penalization zone
 delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
-shift_conv = 100.0  # relative thickness (delta_Jmx) when convections is off
-shift_diff = 400.0  # relative thickness (delta_Jmx) when diffusion is on
+shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
+shift_diff = 3.0  # relative thickness (delta_Jmx) when diffusion is on
 eta_c = 1.000000e-03   # convective penalization parameter
 eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00

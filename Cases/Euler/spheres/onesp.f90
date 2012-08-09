@@ -10,8 +10,8 @@ MODULE user_case_vars
   INTEGER :: Nspec, Nspecm, methpd
   INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:)
-  INTEGER :: nUn, nUtan
-  REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
+  INTEGER :: nUn, nUtan, ncurv
+  REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER, SSPEED
   REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
   REAL (pr) :: xw, wa ! Wedge
   REAL (pr) :: xsp, ysp, zsp, rsp ! Sphere
@@ -21,6 +21,10 @@ MODULE user_case_vars
   LOGICAL :: smooth_dist
   INTEGER :: BCType
   LOGICAL :: doCURV
+  REAL (pr) :: doNORM
+  REAL (pr) :: gamma
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: U_MN_BC, U_MN_IC
+  LOGICAL :: doSHOCK
 END MODULE user_case_vars
 
 !$fs brinkman module
@@ -158,6 +162,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: p                   ! pressure, for curvature adjustment if applicable
     REAL (pr), DIMENSION (dim, ng, dim) :: dn, d2n   ! derivative of normal
 
+    REAL (pr), DIMENSION(ng, dim) :: vel_tan, vel_norm, vel_void
+    REAL (pr), DIMENSION (ng)     :: A, C, F
+    REAL (pr), DIMENSION(ng, dim) :: B
+
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
@@ -210,17 +218,19 @@ CONTAINS
               0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + &
               penal*delta_Jmx*d2un(nvel(ie), :, i)
        END DO
-       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) -  penal*Unorm(:,ie)/eta_B
+       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - penal*Unorm(:,ie)/eta_B
     END DO
 
     !Energy Equation
     DO ie = 1,dim
-!!$       DO i = 1,dim
-!!$       user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &    ! cont eq penalization
-!!$                           0.5_pr*( duBD(neng, :, i)*(norm(:,i)+ABS(norm(:,i))) + duFD(neng, :, i)*(norm(:,i)-ABS(norm(:,i))) )/eta     ! (1 - penal) again. mistake?
-!!$          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
-!!$               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
-!!$       END DO
+       DO i = 1,dim
+          user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
+               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
+       END DO
+    END DO
+    user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) 
+    
+    DO ie = 1,dim
        ! ------- NEED TO CONSISTENTLY UPDATE du to duFD and duBD--------------------
        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) -  Spenal* &
             0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
@@ -257,27 +267,41 @@ CONTAINS
        END DO
     END DO
 
+!----------------Add curvature related adjustment for penalization terms
     IF (doCURV) THEN
-       p(:) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))*(gamm(1)-1.0_pr)  !pressure
-       curv(:) = 0.0_pr
-       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
+       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
        DO i = 1, dim
-          curv(:) = curv(:) + dn(i, :, i)
+          vel_tan(:, i) = Utan(:, i)/u_integrated(:, nden)                           ! Actual tangential velocity components
+          vel_norm(:, i) = Unorm(:, i)/u_integrated(:, nden)                         ! Actual normal velocity components
+          vel_void(:, i) = u_integrated(:, nvel(i))/u_integrated(:, nden)            ! Actual velocity components
        END DO
+
+       p = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))*(gamma-1.0_pr) !pressure
+
+       A = SUM(Utan**2, DIM=2)/p                                                        ! A parameter, see pdf file for details
+       DO i = 1, dim
+          B(:, i) = A*vel_tan(:, i)                                                     ! B parameter, see pdf file for details
+       END DO
+       C = SUM(Utan*vel_tan, DIM=2)/(gamma - 1.0_pr)                                    ! C parameter, see pdf file for details
+       F = A*(SUM(vel_tan**2 + ( 1.0_pr - 2.0_pr*doNORM)*vel_norm**2, DIM=2))/2.0_pr    ! F parameter, see pdf file for details
+       !-----------------------------------------------------------------------------------------------------
+       curv(:) = 0.0_pr
+       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim)
+       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+       DO i = 1, dim
+          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
+       END DO
+       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
        ! Add curvature to continuity
-       DO i = 1,dim
-          user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) -curv*Utan(:, i)/(p(:)*eta_c)
-       END DO
+       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) + curv*A
        ! Add curvature to momentum equation
        DO ie = 1,dim 
-          DO i = 1, dim
-             user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) - Spenal* &
-                  0.5_pr*( duBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + duFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  + &
-                  penal*delta_Jmx*d2un(nvel(ie), :, i)
-          END DO
-          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) -  penal*Unorm(:,ie)/eta_B
+          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
        END DO
+       ! Add curvature to energy equation
+       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
     END IF
+!-----------------------------------------------------------------------
 
   END SUBROUTINE Brinkman_rhs
 
@@ -315,6 +339,18 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     REAL (pr), DIMENSION (ng) ::  Fx
     REAL (pr), DIMENSION (ng,2) :: dFx, dDum
     REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
+
+
+    REAL (pr), DIMENSION(ng) :: curv                 ! curvature
+    REAL (pr), DIMENSION (dim, ng, dim) :: dn, d2n   ! derivative of normal
+
+    REAL (pr), DIMENSION (ng) :: p, p_prev                   ! pressure, for curvature adjustment if applicable
+    REAL (pr), DIMENSION(ng, dim) :: vel_tan, vel_norm, vel_void
+    REAL (pr), DIMENSION(ng, dim) :: vel_tan_prev, vel_norm_prev, vel_void_prev
+    REAL (pr), DIMENSION (ng)     :: A, C, F
+    REAL (pr), DIMENSION (ng)     :: A_prev, C_prev, F_prev
+    REAL (pr), DIMENSION(ng, dim) :: B, B_prev
+
 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -387,16 +423,17 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
 
     !Energy Equation
     DO ie = 1,dim
-!!$       DO i = 1,dim
-!!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, i)*d2un(nvel(i), :, j)/u_integrated(:, nden)
-!!$          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + &
-!!$               penal*delta_Jmx*(d2un_prev(nvel(ie),:,i)*(Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,i)*d2un(nvel(ie),:,i)/u_prev(:,nden)) + &
-!!$               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
-!!$       END DO
+       DO i = 1,dim
+          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + &
+               penal*delta_Jmx*(d2un_prev(nvel(ie),:,i)*(Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,i)*d2un(nvel(ie),:,i)/u_prev(:,nden)) + &
+               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c ! 0 -> 1
+       END DO
+    END DO
+    user_Drhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_Drhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_Drhs((neng-1)*ng+1:neng*ng) 
+    DO ie = 1,dim
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) -  Spenal* &
             0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
-            penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(2.0_pr*eta_B*u_prev(:, nden))
-!!$            penal*Unorm(:, i)**2/(eta_B*u_integrated(:, nden)) + Unorm(:, i)*du(nvel(i), :, i)*norm(:, i)/eta_c
+            penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(eta_B*u_prev(:, nden)**2)
     END DO
 
     !Diffusion
@@ -418,6 +455,56 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
           END IF
        END DO
     END DO
+
+!----------------Add curvature related adjustment for penalization terms
+    IF (doCURV) THEN
+       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
+       ! prev values
+       DO i = 1, dim
+          vel_tan_prev(:, i) = Utan_prev(:, i)/u_prev(:, nden)     ! Actual tangential velocity components
+          vel_norm_prev(:, i) = Unorm_prev(:, i)/u_prev(:, nden)   ! Actual normal velocity components
+          vel_void_prev(:, i) = u_prev(:, nvel(i))/u_prev(:, nden) ! Actual velocity components
+       END DO
+
+       p_prev = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden))*(gamma-1.0_pr) !pressure
+
+       A_prev = SUM(Utan_prev**2, DIM=2)/p_prev                                       ! A parameter, see pdf file for details
+       DO i = 1, dim
+          B_prev(:, i) = A_prev*vel_tan_prev(:, i)                                    ! B parameter, see pdf file for details
+       END DO
+       C_prev = SUM(Utan_prev*vel_tan, DIM=2)/(gamma - 1.0_pr)                        ! C parameter, see pdf file for details
+       F_prev = A_prev*(SUM(vel_tan_prev**2 - doNORM*vel_norm_prev**2, DIM=2))/2.0_pr ! F parameter, see pdf file for details
+       ! perturbations
+       DO i = 1, dim
+          vel_tan(:, i) = (Utan(:, i)*u_prev(:, nden) - Utan_prev(:, i)*u(:, nden))/u_prev(:, nden)**2
+          vel_norm(:, i) = (Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*u(:, nden))/u_prev(:, nden)**2
+          vel_void(:, i) = (u(:, nvel(i))*u_prev(:, nden) - u_prev(:, nvel(i))*u(:, nden))/u_prev(:, nden)**2
+       END DO
+       p = (u(:, neng) - 0.5_pr*(SUM(u(:, nvel(1):nvel(dim))*vel_void_prev + u_prev(:, nvel(1):nvel(dim))*vel_void, DIM=2)))*(gamma - 1.0_pr)
+       A = (2.0_pr*SUM(u_prev(:, nvel(1):nvel(dim))*u(:, nvel(1):nvel(dim)), DIM=2)*p_prev - SUM(u_prev(:, nvel(1):nvel(dim))*u_prev(:, nvel(1):nvel(dim)), DIM=2)*p)/p_prev**2
+       DO i = 1, dim
+          B(:, i) = A*vel_tan_prev(:, i) + A_prev*vel_tan(:, i)
+       END DO
+       C = SUM(u(:, nvel(1):nvel(dim))*vel_tan_prev + u_prev(:, nvel(1):nvel(dim))*vel_tan, DIM=2)/(gamma - 1.0_pr)
+       F = A*SUM(vel_tan_prev**2 +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
+       !-----------------------------------------------------------------------------------------------------
+       curv(:) = 0.0_pr
+       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
+       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+       DO i = 1, dim
+          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
+       END DO
+       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
+       ! Add curvature to continuity
+       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) + curv*A
+       ! Add curvature to momentum equation
+       DO ie = 1,dim 
+          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
+       END DO
+       ! Add curvature to energy equation
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
+    END IF
+!-----------------------------------------------------------------------
 
 END SUBROUTINE Brinkman_Drhs
 
@@ -544,7 +631,7 @@ SUBROUTINE  user_setup_pde ( VERB )
     INTEGER :: i, l   !4extra
     CHARACTER(LEN=8) :: specnum  !4extra
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
- 
+
     locnvar = dim+Nspec+1
  
     IF (par_rank.EQ.0) THEN
@@ -671,6 +758,13 @@ SUBROUTINE  user_setup_pde ( VERB )
        n_var_additional = n_var_additional + 1
        nmsk = n_integrated + n_var_additional
     END IF
+
+    IF (doCURV) THEN !save curvature
+       n_var_additional = n_var_additional + 1
+       ncurv = n_integrated + n_var_additional
+    END IF
+
+
     IF ( saveUcvt) THEN 
        n_var_additional = n_var_additional + 1
        ncvtU = n_integrated + n_var_additional
@@ -751,7 +845,10 @@ SUBROUTINE  user_setup_pde ( VERB )
     END IF
 
     IF (ndist > 0) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
-    IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask'
+    IF (imask_obstacle) THEN
+       WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask'
+       IF (doCURV) WRITE (u_variable_names(ncurv), u_variable_names_fmt) 'Curv'
+    END IF
     IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone'
     
     !
@@ -841,9 +938,10 @@ SUBROUTINE  user_setup_pde ( VERB )
     IF( ndist > 0 ) n_var_save(ndist)    = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF (imask_obstacle .AND. saveUn) n_var_save(nUn:nUtan)    = .TRUE.
+    IF (doCURV) n_var_save(ncurv) = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
-    n_var_req_restart = n_var_save
+    n_var_req_restart = n_integrated
     
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -862,13 +960,13 @@ SUBROUTINE  user_setup_pde ( VERB )
        !**************** Predefine maximum assymetry allowed ***********************************
        !CALL set_max_assymetry   ! from wlt_vars module
     
-       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
-       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
-       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
-       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
-       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
-       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd_assym_high        = 2 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 3 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 3 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 1 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 2 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 1 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
        nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
        !**********************************************************************************
     
@@ -878,10 +976,10 @@ SUBROUTINE  user_setup_pde ( VERB )
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
        DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 1 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 1 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
+          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
     
@@ -939,6 +1037,7 @@ END SUBROUTINE  user_setup_pde
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, l
     REAL (pr) :: alpha, beta, hypdelta
+    INTEGER, SAVE :: icnt = 0
 
 !!$    !establish quiescent fluid
 !!$    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
@@ -946,30 +1045,41 @@ END SUBROUTINE  user_setup_pde
 !!$    rhoL  = 1.0_pr
 !!$    uL(1) = 2.0_pr
 !!$    pL    = 1.0_pr
-    EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1)*(gamm(1) - 1.0_pr))
+
+
+    EL = rhoL*uL(1)**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
+
+    hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_mx - 1) ! sometimes hypdelta is too high. NURLYBEK
+
+    alpha = SQRT(rhoL)*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
+    pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
+    rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
+    ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
+    SSPEED = (uL(1) - uR(1))*(3.0_pr - gamma + (1.0_pr + gamma)*beta)/4.0_pr + uR(1)
+
+!!$    PRINT *, rhoL*uL, rhoR*uR
+!!$    PAUSE
+
     IF (IC_restart_mode == 0) THEN
-       hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_mx - 1) ! sometimes hypdelta is too high. NURLYBEK
-
-       alpha = SQRT(rhoL*gamm(1))*(uL(1) - uR(1)); beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
-       pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
-       rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
-
-!!$    uR = 0.0_pr
-       ER = rhoR*uR(1)**2/2.0_pr + pRR/(gamm(1)*(gamm(1) - 1.0_pr))
-
        uvel = uL(1) + 0.5_pr*(uR(1) - uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
        rho = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
-       XMom = rhoL*uL(1) + 0.5_pr*(rhoR*uR(1) - rhoL*uL(1))*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
-       Eng = EL + 0.5_pr*(ER - EL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
        p = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x(:, 1) - shock)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x(:, 1) - shock))
-
-!!$    XMom = rho*uvel
+       XMom = rho*uvel
+       Eng = p/(gamma-1.0_pr) + 0.5_pr*rho*uvel**2
 
        u(:,nden) = rho
        u(:,nvel(1)) = XMom
        IF (dim > 1) u(:,nvel(2:dim)) = 0.0_pr
        u(:, neng) = Eng
+    ELSE IF(icnt == 0) THEN
+       icnt = icnt + 1
+       u(:,neng) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))*(gamma-1.0_pr) !pressure
+       DO i = 1, dim
+          u(:, nvel(i)) = u(:, nvel(i)) - u(:,nden)*U_mn_IC(i)
+       END DO
+       u(:,neng) = u(:,neng)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)
     END IF
+
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 !    PRINT *, u(:, nden)
 !    PAUSE
@@ -1140,32 +1250,18 @@ END SUBROUTINE  user_setup_pde
           IF(ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN
-                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
-!!$                   IF (nvel(1) == ie) THEN
-!!$                      IF (imask_obstacle) THEN
-!!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-!!$                      ELSE 
-!!$                   IF(ie == nvel(1)) THEN
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-!!$                   END IF
-!!$                      END IF
-!!$                   END IF
+                IF (ABS( face(1)) == 1) THEN  !X min and X max
+                   IF ((uL(1) > 0.0_pr .AND. face(1) == -1) .OR. ( uR(1) < 0.0_pr .AND. face(1) == 1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   END IF
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !Neuman conditions
+                   END IF
                    !------------------------! reflecting bc Nurlybek
-!!$                ELSE IF (face(1) == 1) THEN 
-!!$                   IF (nvel(1) == ie) THEN
+!!$                   IF (face(1) == 1 .AND. nvel(1) == ie) THEN
 !!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                   END IF
                    !------------------------! reflecting bc Nurlybek
-                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
-                   IF (imask_obstacle)  THEN
-                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !Neuman conditions
-                   ElSE
-                      IF (ie == nvel(1)) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                      ELSE
-!!$                         Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !Neuman conditions
-                      END IF
-                   END IF
                 END IF
                 IF (dim >= 2) THEN
                    IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
@@ -1219,30 +1315,18 @@ END SUBROUTINE  user_setup_pde
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN
-                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
-!!$                   IF (nvel(1) == ie) THEN
-!!$                      IF (imask_obstacle) THEN
-!!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-!!$                      ELSE 
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
-!!$                      END IF
-!!$                      END IF
+                IF ( ABS(face(1)) == 1) THEN  !X min and X max
+                   IF ((uL(1) > 0.0_pr .AND. face(1) == -1) .OR. (uR(1) < 0.0_pr .AND. face(1) == 1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
+                   END IF
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) !Neuman conditions
+                   END IF
                    !------------------------! reflecting bc Nurlybek
-!!$                ELSE IF (face(1) == 1) THEN
-!!$                   IF (nvel(1) == ie) THEN
+!!$                   IF (face(1) == 1 .AND. nvel(1) == ie) THEN
 !!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
 !!$                   END IF
                    !------------------------! reflecting bc Nurlybek
-                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
-                   IF (imask_obstacle)  THEN
-                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) !Neuman conditions
-                   ElSE
-                      IF (ie == nvel(1)) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
-                      ELSE
-!!$                          Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) !Neuman conditions
-                       END IF
-                   END IF
                 END IF
                 IF (dim >= 2) THEN
                    IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
@@ -1291,35 +1375,29 @@ END SUBROUTINE  user_setup_pde
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF ( face(1) == -1 .OR. (face(1) == 1 .AND. BCType == 1)) THEN  !X min and X max
+                IF ( ABS(face(1)) == 1) THEN  !X min and X max
 !!$                   IF (nvel(1) == ie) THEN
 !!$                      IF (imask_obstacle) THEN
 !!$                         WHERE (penal(iloc(1:nloc)) ==  0.0_pr)   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
 !!$                      ELSE 
-                   IF (ie == nden) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR       !Dirichlet conditions
-                   ELSE IF (ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1)) + &
-                           0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*rhoR*uR(MINLOC(ABS(nvel(1:dim) - ie), 1))       !Dirichlet conditions
-                   ELSE IF (ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*EL + 0.5_pr*REAL(BCType, pr)*REAL(1 + face(1), pr)*ER       !Dirichlet conditions
+                   IF ((uL(1) > 0.0_pr .AND. face(1) == -1) .OR. ( uR(1) < 0.0_pr .AND. face(1) == 1)) THEN
+                      IF (ie == nden) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL + 0.5_pr*REAL(1 + face(1), pr)*rhoR       !Dirichlet conditions
+                      ELSE IF (ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*rhoL*uL(MINLOC(ABS(nvel(1:dim) - ie), 1)) + &
+                              0.5_pr*REAL(1 + face(1), pr)*rhoR*uR(MINLOC(ABS(nvel(1:dim) - ie), 1))       !Dirichlet conditions
+                      ELSE IF (ie == neng) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.5_pr*REAL(1 - face(1), pr)*EL + 0.5_pr*REAL(1 + face(1), pr)*ER       !Dirichlet conditions
+                      END IF
+                   END IF
+                   IF (imask_obstacle)  THEN
+                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  rhs(shift+iloc(1:nloc)) = 0.0_pr !Neuman conditions
                    END IF
                    !------------------------! reflecting bc Nurlybek
-!!$                ELSE IF (face(1) == 1) THEN
-!!$                   IF (nvel(1) == ie) THEN
+!!$                   IF (face(1) == 1 .AND. nvel(1) == ie) THEN
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr       !Dirichlet conditions
 !!$                   END IF
                    !------------------------! reflecting bc Nurlybek
-                ELSE IF (face(1) == 1 .AND. BCType /= 1) THEN
-                   IF (imask_obstacle)  THEN
-                      WHERE (penal(iloc(1:nloc)) ==  1.0_pr)  rhs(shift+iloc(1:nloc)) = 0.0_pr !Neuman conditions
-                   ElSE
-                      IF (ie == nvel(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr        ! Dirichlet
-                      ELSE
-!!$                         rhs(shift+iloc(1:nloc)) = 0.0_pr !Neuman conditions
-                      END IF
-                   END IF
                 END IF
                 IF (dim >= 2) THEN
                    IF( ABS(face(2)) == 1 ) THEN  !Y min and Y max
@@ -7255,6 +7333,8 @@ END SUBROUTINE  user_setup_pde
     call input_real ('eta_c',eta_c,'stop','convective penalization parameter')
     call input_real ('eta_B',eta_B,'stop','Brinkman penalization parameter')
 
+    call input_real ('gamma',gamma,'stop', 'another gamma, to temporarily solve issue')
+
     call input_real ('cfl_obs_max',cfl_obs_max,'stop','Max CFL inside the obstacle')
     call input_real ('cfl_out_max',cfl_out_max,'stop','Max CFL outside the obstacle')
 
@@ -7265,6 +7345,7 @@ END SUBROUTINE  user_setup_pde
     call input_real ('ysp',zsp,'stop', 'sphere center z')
     call input_real ('rsp',rsp,'stop', 'sphere radius')
     call input_logical ('doCURV',doCURV,'stop', 'If true use curvature adjustment')
+    call input_real ('doNORM',doNORM,'stop', 'If true add terms with normal velocity')
 
     call input_real ('xwall',xwall,'stop', 'wall position')
       
@@ -7280,7 +7361,16 @@ END SUBROUTINE  user_setup_pde
     call input_real ('pL',pL,'default', 'Inflow pressure')
     call input_real ('uR',uR(1),'default', 'Inflow x-component of velocity')
 
+    IF(.NOT.ALLOCATED(U_MN_BC)) ALLOCATE(U_MN_BC(dim))
+    IF(.NOT.ALLOCATED(u_MN_IC)) ALLOCATE(U_MN_IC(dim))
+    call input_real_vector ('U_MN_BC',U_MN_BC(1:dim),dim,'default', 'Velocity shift components for BC')
+    call input_real_vector ('U_MN_IC',U_MN_IC(1:dim),dim,'default', 'Velocity shift components for IC')
+    uL = uL - U_MN_BC
+    uR = uR - U_MN_BC
+
     call input_integer ('BCType',BCType,'stop', 'boundary condition type. if 1 moving reference frame')
+    doSHOCK = .FALSE.
+    call input_logical ('doSHOCK',doSHOCK,'default', 'shock work out')
 
 
     IF(imask_obstacle) THEN
@@ -7454,7 +7544,7 @@ END SUBROUTINE  user_setup_pde
     REAL (pr) :: cp, R, mygr, cmax, uval
     INTEGER :: l, i, j, myiter
 
-!!$    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: dn, d2n    
     REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
 
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
@@ -7464,6 +7554,19 @@ END SUBROUTINE  user_setup_pde
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
     ALLOCATE(du(1,nwlt,MAX(dim,Nspec,2)),d2u(1,nwlt,MAX(dim,Nspec,2)))
+
+
+    IF (doSHOCK) THEN
+       WHERE (x(:, 1) - shock - SSPEED*t_local > 20.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
+          u(:, nvel(1)) = rhoR*uR(1)
+          u(:, nden) = rhoR
+          u(:, neng) = ER
+       ELSEWHERE (x(:, 1) - shock - SSPEED*t_local < -20.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
+          u(:, nvel(1)) = rhoL*uL(1)
+          u(:, nden) = rhoL
+          u(:, neng) = EL
+       END WHERE
+    END IF
 
     IF (adaptbuffRe) THEN
 
@@ -7602,8 +7705,26 @@ END SUBROUTINE  user_setup_pde
           END DO
           u(:,nUn) = SQRT(SUM(Unorm(:,1:dim)**2,DIM=2))
           u(:,nUtan) = SQRT(SUM(Utan(:,1:dim)**2,DIM=2))
-       END IF
 
+          IF (doCURV) THEN
+             u(:,ncurv) = 0.0_pr
+!!$             PRINT *, par_rank, SHAPE(norm)
+!!$             PAUSE
+             CALL c_diff_fast(norm, dn(1:dim,:,1:dim), d2n(1:dim,:,1:dim), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim)
+!!$             CALL c_diff_fast(eps_in_SpatialSpace, &
+!!$                  !?!       CALL c_diff_fast(u(:,n_var_Epsilon), &
+!!$                  d__eps_in_SpatialSpace_old(1,:,:), &
+!!$                  d2__eps_in_SpatialSpace_old(1,:,:), &
+!!$                  j_lev, nwlt, 1, 11, &                      !meth=1
+!!$                  1 , 1, 1)
+             
+             ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+             DO i = 1, dim
+                u(:,ncurv) = u(:,ncurv) + dn(i, :, i) ! Calculate the curvature
+             END DO
+             u(:, ncurv) = u(:, ncurv)*u(:, nmsk)
+          END IF
+       END IF
 
        IF (saveUcvt) THEN
           CALL user_bufferfunc(bigU, nwlt, buffcvd, polyconv)
@@ -7860,8 +7981,10 @@ END SUBROUTINE  user_setup_pde
     gam(:) = gam(:)/(gam(:)-sos(:))
     sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
     maxsos = MAXVAL(sos(:))
-    PRINT *, 'minval maxval sos'
-    PRINT *, MINVAL(sos), MAXVAL(sos), MINVAL(gam), MAXVAL(gam)
+    IF (par_rank == 0) THEN
+       PRINT *, 'minval maxval sos'
+       PRINT *, MINVAL(sos), MAXVAL(sos), MINVAL(gam), MAXVAL(gam)
+    END IF
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
     IF (imask_obstacle) THEN

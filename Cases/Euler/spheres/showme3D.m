@@ -1,6 +1,6 @@
 function [u, x, y, z] = showme3D(fileName, varName, stNum, figType, splmaxi, splmaxj, spl)
 if nargin < 5
-	splmaxi = 1; splmaxj = 1; spl = 1;
+	splmaxi = 1; splmaxj = 1; spl = 'p';
 end
 local_dir = pwd;
 if isunix
@@ -11,7 +11,7 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'trunk/post_process'];
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
@@ -42,23 +42,26 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 % if strcmp('')
-[u, x, y, z] = c_wlt_3d( ...
+c_wlt_3d( ...
  fileName ... %file,
-, [ 0 5] ...% j_range,
+, [ 0 6] ...% j_range,
 , 0.0 ...% eps,
 , []...% bounds,
 , figType ...% fig_type,
 , 'surf' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
-, 0 ...% el,
+, 90 ...% el,
 , 0.9 ...% slev,
 , varName ...% plot_comp,
 , stNum ...% station_num,
 , gcf ...% fignum,
 , [0 0 0 1000]...% x0,
 , [[0 1 1]' [0 1 -1]'] ...
-, splmaxi, splmaxj, spl); % n0
+, spl); % n0
+% (file,j_range,eps,bounds,fig_type,plot_type, ...
+% 		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
+% , splmaxi, splmaxj, spl); % n0
 % set(gca, 'View', [10, 5])
 % zlim([0, 2])
-set(gca, 'View', [0, 90])%, 'DataAspectRatio', [1, 1, 1])
+% set(gca, 'View', [0, 90])%, 'DataAspectRatio', [1, 1, 1])

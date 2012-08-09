@@ -1,12 +1,11 @@
 function show1D_batch
 N = 1000;
-dN = 4;
-N0 = 0;
-casename = 'results/initial_1D';
-casename = 'results/etac0001/etac0001etaB001_1D_OBS_1';
+dN = 2;
+N0 = 0000;
+casename = 'results/wall';
 param1 = 'Den_rho';
-param2 = 'Pressure';
-param3 = 'visc';
+param2 = 'visc';
+param3 = 'E_Total';
 param4 = 'XMom';
 figure
 for i = N0:dN:N

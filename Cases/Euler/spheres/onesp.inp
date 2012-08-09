@@ -15,11 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-#file_gen = 'lores/wnewBrink.lores.
-#file_gen = 'lores/woutBrink.lores.'
-#file_gen = 'hires/wnewBrink.hires.'
-#file_gen = 'hires/wnewBrink_vn10.hires.'
-file_gen = 'onesp/onesp_JMX7.'
+file_gen = 'onesp_JMX8.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -34,8 +30,8 @@ dimension = 2		#  dim (2,3), # of dimensions
 #coord_max = 1, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max = 1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
-coord_min = 0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 1.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -0.5, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  1.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 #coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max = 25, 16.5, 1.0	#  XMAX, YMAX, ZMAX, etc
 
@@ -44,7 +40,7 @@ j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 2          	#  starts gaadapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MX = 8           	#  J_MX
 
 J_FILT = 20            	#  J_FILT
 
@@ -65,16 +61,16 @@ J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 j_zn = 2                #  j_zone
-coord_zone_min = 5.0e-06,-5e+05,-5e+05		# XMINzone, etc
+coord_zone_min = -5.0e+06,-5e+05,-5e+05		# XMINzone, etc
 coord_zone_max = 5.0e+06, 5e+05, 5e+05		# XMAXzone, etc
 
 #M_vector = 40,2,4	#  Mx, etc
-M_vector  = 12,8,2	#  Mx, etc
+M_vector  = 12,6,2	#  Mx, etc
 #M_vector = 20,2,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
-periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -83,8 +79,8 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 5.0000000e-4  	#  EPS used to adapt initial grid  
-eps_run  = 5.0000000e-4  	#  EPS used in run  
+eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-4  	#  EPS used in run  
 eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -97,7 +93,7 @@ Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
-ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -121,17 +117,19 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0251      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 4225      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/etac0001/etac0001etaB001_1D.0250.res'
+# IC_filename = 'results/onesp_ic_JMX6.p0.res'
+IC_filename = 'results/onesp_JMX8.4225.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
-#IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #Data_file_format    = F         # T = formatted, F = unformatted
+IC_SINGLE_LOOP       = T         # T: grid adaptation only once during IC
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -253,7 +251,7 @@ buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
-doassym = T    # doassym: T to modify assym parameters in user_code
+doassym = F    # doassym: T to modify assym parameters in user_code
 BCver = 0     # #Eric:  1 = all outflow Dirichlet, 2 = inflow added, Dirichlet;    
 ICver = 1      # 0 = quiescent, 1 = Gaussian, 2 = Flow at Mach number in x+ direction (0,1 only compatible with Freund)
 
@@ -331,9 +329,11 @@ delta_conv = 1.0E-00  # relative transition thickness (delta_Jmx) of the convect
 delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
 shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
 shift_diff = 3.0  # relative thickness (delta_Jmx) when diffusion is on
-eta_c = 1.000000e-03   # convective penalization parameter
+eta_c = 1.000000e-02   # convective penalization parameter
 eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00
+
+gamma = 1.4
 
 cfl_out_max = 5.0E-01
 cfl_obs_max = 1.0E+02
@@ -342,10 +342,10 @@ cfl_obs_max = 1.0E+02
 xw = 0.28
 wa = 25.0
 # Sphere parameters
-xsp = 1.0
-ysp = 1.0
+xsp = 0.75
+ysp = 0.5
 zsp = 1.0
-rsp = 0.75
+rsp = 0.25
 # Wall paramete
 xwall = 1.0
 # Many spheres
@@ -362,8 +362,17 @@ rhoL = 1.0	# Inflow density
 pL   = 1.0 	# Inflow pressure
 # uL   = -0.48523      # Inflow x-component of velocity
 # uR   = -2.48523
-uL   = 0.7672
+uL   = 1.2
 uR   = 0.0
+# Shifts
+# U_MN_BC = 1.8650631754544627, 0.0, 0.0
+# U_MN_IC = 1.8650631754544627, 0.0, 0.0
+U_MN_BC = 0.0, 0.0, 0.0
+U_MN_IC = 0.0, 0.0, 0.0
+# U_MN_BC = 0.0, 0.0, 0.0
+# U_MN_IC = -1.8650631754544627, 0.0, 0.0
+# U_MN_IC = 2.0, 0.0, 0.0
+# U_MN_BC = 2.0, 0.0, 0.0
 
 smooth_dist = F # T smoothes distance function prior finding the normal
 deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
@@ -377,13 +386,15 @@ saveUn = T  # if T saves normal and tangential components of the veloci
 # Hyperbolic solver variables
 hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
 savevisc = T            # if T save numerical viscosity 
-eps_low  = 1.00000e-04	# eps_low: lower bound error threshold
-eps_high = 1.00000e-02	# eps_high: upper bound error threshold
+eps_low  = 1.00000e-05	# eps_low: lower bound error threshold
+eps_high = 2.00000e-04	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
-shock = 0.12
-shock_delta = 1.0E-03      # Thickness of the shock in hmin units
+shock = -0.25
+shock_delta = 5.0E-01      # Thickness of the shock in hmin units
 
 BCType = 0    # 1 if moving frame of reference
+doNORM = 1.0
+doSHOCK = F
