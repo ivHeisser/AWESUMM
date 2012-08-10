@@ -300,15 +300,12 @@ CONTAINS
     n_var_req_restart(1:dim)	        = .TRUE. !restart with velocities and pressure to begin with!
     n_var_req_restart(n_var_pressure)	= .TRUE. !
 
-    ! no pressure for restart from initial file
-    !n_var_req_restart(n_var_pressure ) = .TRUE.
-
     !
     ! setup which variables we will save the solution
     !
     n_var_save(1:n_var_mask) = .TRUE. ! save all for restarting code
 
-    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
+    IF( saveMagVort ) n_var_save(n_var_modvort) = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
     
     !
