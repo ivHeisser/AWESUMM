@@ -20,7 +20,7 @@ MODULE hyperbolic_solver
   IMPLICIT NONE
   PRIVATE
 
-  REAL (pr) :: nu, hyper_mode, eps_high, eps_low
+  REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
   INTEGER :: n_visc
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
@@ -157,11 +157,12 @@ CONTAINS
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
-    REAL (pr) :: q_wght, tmp1
+    REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c
     REAL (pr), DIMENSION (dim,n) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
+    LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
     CALL get_all_local_h (h_arr)
@@ -203,7 +204,7 @@ CONTAINS
        vMask_loc = ABS(uTemp)
        
        DO i=1,n
-          vMask_loc(i) = MIN(vMask_loc(i),1.0_pr)
+          vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
        visc = c
@@ -220,18 +221,23 @@ CONTAINS
        visc = vMask_loc*tmp1
        
        ! Smooth the viscosity function
+       visc = MAX(0.0_pr*visc,visc)
        DO i=1,2
           CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
        END DO
        
        ! Time average viscosity
-       q_wght = 0.5_pr
-       q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
-       IF(MINVAL(u(1:n,n_visc)) <= 0) q_wght = 1.0_pr
+       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
+       !      we need to play with this parameter to make it as large as possible, yet have quality results.
+       visc_tail_thickness = 2.0_pr
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       print*, 'dt q_wght ', dt, q_wght
-       IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
+       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+       IF(tmpl) THEN
+          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+       END IF
 
     END IF
 
@@ -244,11 +250,12 @@ CONTAINS
     CALL shift_by(vMask, phiTemp, nwlt, -1)
     v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
 
-    ! Non-conservative formulation
-    DO i=1,dim
-       v_for(1:nwlt,i) = visc(1:nwlt)
-       v_back(1:nwlt,i) = visc(1:nwlt)
-    END DO
+!08.15.2012, Oleg: I commented this, because it is non-conservative
+!!$    ! Non-conservative formulation
+!!$    DO i=1,dim
+!!$       v_for(1:nwlt,i) = visc(1:nwlt)
+!!$       v_back(1:nwlt,i) = visc(1:nwlt)
+!!$    END DO
 
 
   END SUBROUTINE set_diffusion
