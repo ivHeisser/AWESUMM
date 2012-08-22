@@ -170,7 +170,9 @@ CONTAINS
     END IF
 
     ! compute Fourier transform
+    IF (par_rank.EQ.0) PRINT *, ' BEFORE ft_compute' 
     CALL ft_compute( res, kav, np, ie_arr, dim )                     !! This is the Fourier Transform of  u  not  \psi^{j}_{k}  ;so, we need parallel_global_sum in ft_compute. 
+    IF (par_rank.EQ.0) PRINT *, ' AFTER ft_compute' 
                                                                                           
     ! --------------------------------------------------------------
     ! set k=N/2 values to zero according to the non-adaptive version

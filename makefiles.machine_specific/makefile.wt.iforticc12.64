@@ -18,8 +18,8 @@ CGNSLIBDIR		=	/usr/local/lib
 CGNSINC			=	/usr/local/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/usr/include/openmpi-x86_64
-MPILIB		=	-reentrancy threaded -L/usr/lib64/openmpi/lib -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -lutil -lnsl -ldl -Wl,--export-dynamic -lm 
+MPIINC		=	-I/usr/local/openmpi-1.4.5/include/
+MPILIB		=	-reentrancy threaded -L/usr/local/openmpi-1.4.5/lib -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -lutil -lnsl -ldl -Wl,--export-dynamic -lm 
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -40,9 +40,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O2
-	F77FLAGS	=	-fpp -warn nousage -O2
-	CCFLAG		=	-O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O1
+	F77FLAGS	=	-fpp -warn nousage -O1
+	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
@@ -103,12 +103,18 @@ ifeq ($(LOCAL_COMPILE_MODE),6)
 else
 ifeq ($(LOCAL_COMPILE_MODE),7)
   #unoptimized + debug
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -traceback -check bounds
-  F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -traceback -check bounds 
-  CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
+  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -warn nousage -warn errors -traceback -check bounds
+  F77FLAGS =	-O0 -g3 -fpp -warn nousage  -warn errors -traceback -check bounds 
+  CCFLAG   =	-O0 -g3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),77)
+  #unoptimized + debug
+  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -traceback -check bounds
+  F77FLAGS =	-O0 -g3 -fpp -traceback -check bounds 
+  CCFLAG   =	-O0 -g3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
+else
+ifeq ($(LOCAL_COMPILE_MODE),777)
   #unoptimized + no debug
   FFLAGS   =  -O0  -fpp -DPTR_INTEGER8 -warn nousage -warn errors
   F77FLAGS =	-O0  -fpp -warn nousage  -warn errors
@@ -136,7 +142,7 @@ endif
 endif
 endif
 endif
-
+endif
 
 
 

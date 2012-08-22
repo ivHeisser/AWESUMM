@@ -20,7 +20,7 @@ MODULE elliptic_mod
 !!$ DEBUG
 !!$#define DEBUG_GMRES
 !!$#define DEBUG_JACOBY
-#define NO_wlog_diagnostics_elliptic     
+!!$#define NO_wlog_diagnostics_elliptic     
 
 CONTAINS
 
@@ -48,7 +48,7 @@ CONTAINS
     INTEGER, DIMENSION(ne_local)                           :: noclip
     INTEGER, PARAMETER  :: j_up = 0, j_down = 1
     INTEGER             :: j, jmin, jmax, k, m, ie, repeart_corrections, ii
-    INTEGER             :: kmax
+    INTEGER             :: kmax, trnsf_type
     INTEGER,   DIMENSION (j_lev)           :: iclip
     REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
     REAL (pr), DIMENSION (ne_local)              :: error, scl_u, scl_f, scl_local, tolh
@@ -263,9 +263,20 @@ CONTAINS
 !!$               'res=',res(1:nlocal,1:ne_local,j-1), 'ne_local/nlocal=', ne_local, nlocal
 !!$          PRINT *,'SIZE(res)=',SIZE(res)
           
-          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
-!!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
-          
+          IF(interpolate_internal) THEN
+             trnsf_type = INTERNAL !INTERNAL = 1
+          ELSE
+             trnsf_type = NORMAL !NORMAL = 0
+          END IF
+          IF(MINVAL(clip) == MAXVAL(clip)) THEN ! transfer all variables at once
+             CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, MIN(trnsf_type,1-MINVAL(clip)))!original 
+          ELSE
+             DO ie=1,ne_local
+                CALL wlt_interpolate(res(1:nlocal,ie,j-1), 1,  1, 1, j, j-1, nlocal, LOW_ORDER, MIN(trnsf_type,1-clip(ie))) !original 
+             END DO
+          END IF
+
+
           IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res(:,:,j-1))=', &
                MINVAL(res(1:nlocal,1:ne_local,j-1)), MAXVAL(res(1:nlocal,1:ne_local,j-1))
           
@@ -654,7 +665,7 @@ CONTAINS
 
     INTEGER, DIMENSION(ne_local)                           :: noclip
     INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
-    INTEGER             :: j, jmin, jmax, k, m, ie, repeart_corrections, ii
+    INTEGER             :: j, jmin, jmax, k, m, ie, repeart_corrections, ii, trnsf_type
     INTEGER,   DIMENSION (j_lev)           :: iclip
     REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
     REAL (pr), DIMENSION (ne_local)              :: error, scl_u, scl_f, scl_local, tolh
@@ -874,9 +885,19 @@ CONTAINS
 !!$               'res=',res(1:nlocal,1:ne_local,j-1), 'ne_local/nlocal=', ne_local, nlocal
 !!$          PRINT *,'SIZE(res)=',SIZE(res)
           
-          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
-!!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
-          
+          IF(interpolate_internal) THEN
+             trnsf_type = INTERNAL !INTERNAL = 1
+          ELSE
+             trnsf_type = NORMAL !NORMAL = 0
+          END IF
+          IF(MINVAL(clip) == MAXVAL(clip)) THEN ! transfer all variables at once
+             CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, MIN(trnsf_type,1-MINVAL(clip)))!original 
+          ELSE
+             DO ie=1,ne_local
+                CALL wlt_interpolate(res(1:nlocal,ie,j-1), 1,  1, 1, j, j-1, nlocal, LOW_ORDER, MIN(trnsf_type,1-clip(ie))) !original 
+             END DO
+          END IF
+
           IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res(:,:,j-1))=', &
                MINVAL(res(1:nlocal,1:ne_local,j-1)), MAXVAL(res(1:nlocal,1:ne_local,j-1))
           

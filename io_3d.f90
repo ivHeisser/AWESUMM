@@ -475,6 +475,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE unused
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -585,7 +586,7 @@ CONTAINS
     CALL RES_WRITE( it_2, iwrite, 1_4 )
     CALL RES_WRITE( it_2, n_var, 1_4 )
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
-    CALL RES_WRITE( it_2, n_time_levels, 1_4 )
+    CALL RES_WRITE( it_2, n_time_levels, 1_4 ) !No longer in use, left for backward compatibility 
 
     IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, TRIM(version_string)
@@ -612,7 +613,6 @@ CONTAINS
        PRINT *,'iwrite',iwrite
        PRINT *,'n_var',n_var
        PRINT *,'n_integrated',n_integrated
-       PRINT *,'n_time_levels',n_time_levels
        PRINT *, ' number_of_trees = ',  SIZE(par_proc_tree)
        PRINT *, ' par_proc_tree   : ',  par_proc_tree
        PRINT *, ' Nwlt_per_Tree   : ',  Nwlt_per_Tree
@@ -735,6 +735,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE unused
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -841,7 +842,7 @@ CONTAINS
     CALL RES_WRITE( it_2, iwrite, 1_4 )
     CALL RES_WRITE( it_2, n_var, 1_4 )
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
-    CALL RES_WRITE( it_2, n_time_levels, 1_4 )
+    CALL RES_WRITE( it_2, n_time_levels, 1_4 ) !No longer in use, left for backward compatibility 
 
     IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, TRIM(version_string)
@@ -868,7 +869,6 @@ CONTAINS
        PRINT *,'iwrite',iwrite
        PRINT *,'n_var',n_var
        PRINT *,'n_integrated',n_integrated
-       PRINT *,'n_time_levels',n_time_levels
        PRINT *, ' number_of_trees = ',  SIZE(par_proc_tree)
        PRINT *, ' par_proc_tree   : ',  par_proc_tree
        PRINT *, ' Nwlt_per_Tree   : ',  Nwlt_per_Tree
@@ -1413,6 +1413,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
@@ -1711,7 +1712,7 @@ CONTAINS
     
     CALL RES_READ( it_2, n_var_rst_file, 1_4 )
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
-    CALL RES_READ( it_2, n_time_levels, 1_4 )
+    CALL RES_READ( it_2, n_time_levels, 1_4 ) !No longer in use, left for backward compatibility 
 
     
     ! partial read - read all but u and indx_DB
@@ -1752,7 +1753,6 @@ CONTAINS
           PRINT *,'iwrite (in .res file) = ', iwrite_read, ', iwrite = ', iwrite
           PRINT *,'n_var_rst_file',n_var_rst_file
           PRINT *,'n_integrated_tmp',n_integrated_tmp
-          PRINT *,'n_time_levels',n_time_levels
        END IF
     END IF
 
@@ -2027,9 +2027,6 @@ CONTAINS
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
     IF(IC_restart ) THEN
-       ! To restart we need all the velocities from the last
-       ! n_time_levels
-
        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
 
@@ -2067,7 +2064,7 @@ CONTAINS
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
-       !IF( len_uvars > n_time_levels*n_integrated +1 ) THEN
+       !IF( len_uvars > n_integrated +1 ) THEN
        !   PRINT *,'ERROR to many variables names in u_variable_names.'
        !   DO ie=1,len_uvars
        !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)
@@ -2209,6 +2206,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
@@ -2535,7 +2533,7 @@ CONTAINS
        
        CALL RES_READ( it_2, n_var_rst_file,   1_4 )
        CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
-       CALL RES_READ( it_2, n_time_levels,    1_4 )
+       CALL RES_READ( it_2, n_time_levels,    1_4 ) !No longer in use, left for backward compatibility 
     END IF
     CALL parallel_broadcast_int_1D_array( grid, num_4 )    
     CALL parallel_broadcast_int( j_mn_read )    
@@ -2545,7 +2543,7 @@ CONTAINS
     CALL parallel_broadcast_int( iwrite_read )    
     CALL parallel_broadcast_int( n_var_rst_file )    
     CALL parallel_broadcast_int( n_integrated_tmp )    
-    CALL parallel_broadcast_int( n_time_levels )    
+    CALL parallel_broadcast_int( n_time_levels ) !No longer in use, left for backward compatibility 
 
     SELECT CASE (IC_restart_mode)
     CASE (0)                          ! new run
@@ -2597,7 +2595,6 @@ CONTAINS
           PRINT *,'iwrite (in .res file) = ', iwrite_read, ', iwrite = ', iwrite
           PRINT *,'n_var_rst_file',n_var_rst_file
           PRINT *,'n_integrated_tmp',n_integrated_tmp
-          PRINT *,'n_time_levels',n_time_levels
        END IF
     END IF
 
@@ -3034,9 +3031,6 @@ CONTAINS
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
     IF(IC_restart ) THEN
-       ! To restart we need all the velocities from the last
-       ! n_time_levels
-
        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
 
@@ -3074,7 +3068,7 @@ CONTAINS
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
-       !IF( len_uvars > n_time_levels*n_integrated +1 ) THEN
+       !IF( len_uvars > n_integrated +1 ) THEN
        !   PRINT *,'ERROR to many variables names in u_variable_names.'
        !   DO ie=1,len_uvars
        !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)
@@ -3941,9 +3935,6 @@ CONTAINS
             ' x-coordinates for additioanl patches')
        call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
             ' y-coordinates for additioanl patches')
-   
-       IF(dim==3)call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches,'stop',&
-            ' z-coordinates for additioanl patches')
     ELSE
        j_additional_nodes = 1
     END IF
@@ -4009,13 +4000,28 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
+    IF(hypermodel /= 0) THEN
+       savevisc = .FALSE.
+       call input_logical ('savevisc',savevisc,'default', &
+       ' savevisc! TRUE - save numerical vicosity')
+    END IF
+
     imask_obstacle = .FALSE.
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
 
+    interpolate_dist = .FALSE. ! default value
+    IF(imask_obstacle) call input_logical ('interpolate_dist',interpolate_dist,'default', &
+         'if T calcualtes the distance function, otherwise interpolates it without calculating during time integration')
+
+    use_dist = .FALSE. ! default value
+    IF(imask_obstacle) call input_logical ('use_dist',use_dist,'default', &
+         'if T allocstes array and calcualtes, otherwise interpolates it without calculating during time integration')
+    IF(interpolate_dist) use_dist = .TRUE.
+
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
-       ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
+         ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
     
     Dpenal_factor = 2.0_pr
     IF(stationary_obstacle) Dpenal_factor = 1.0_pr
@@ -4124,6 +4130,17 @@ CONTAINS
     ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
     IC_repartition = .TRUE.
     call input_logical ('IC_repartition',IC_repartition,'default')
+
+    ! parameter to control the interpolation zone setup at j_mn in adjacent_wlt_DB for a parallel run
+    !  0  - (default) adj points at j_mn are only added to the processor itself and not to the boundary zone
+    !  1  - ... are added at upper-rightmost side of every adj point at j_mn belonging to the current processor
+    !  2  - ... at all sides (+1 and -1) from point belonging to the current processor
+    !  3  - ... (+2 +1, -1)
+    !  4  - ... (+2, +1, -1, -2), etc.
+    ! -1  - all the points are added at j_mn level as adjacent
+    interpolation_adj = 0
+    call input_integer ('interpolation_adj',interpolation_adj,'default')
+
 #endif
 
     
@@ -4133,6 +4150,7 @@ CONTAINS
     IC_par_size = 0
     call input_integer ('IC_processors',IC_par_size,'default')
 
+    
   END SUBROUTINE read_input
 
   
@@ -4553,6 +4571,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, error
     USE io_3D_vars         ! IC_restart
     USE parallel           ! par_size
+    USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
@@ -4635,7 +4654,7 @@ CONTAINS
             grid(1:dim),&
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
-       
+           !WARNING: n_time_levels no longer in use, left for backward compatibility        
        ! --- WARNING ---
        ! n_updt transformation is required if we want
        ! to read data with nonzero one in parallel code
@@ -4650,7 +4669,6 @@ CONTAINS
        PRINT *,'iwrite',iwrite
        PRINT *,'n_var_rst_file',n_var_rst_file
        PRINT *,'n_integrated_tmp',n_integrated_tmp
-       PRINT *,'n_time_levels',n_time_levels
        IF(do_read_all_vars) THEN
           len_uvars = n_var_rst_file
           n_var = n_var_rst_file
@@ -4833,9 +4851,6 @@ CONTAINS
        WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
        IF(do_restart ) THEN
-          ! To restart we need all the velocities from the last
-          ! n_time_levels
-
           ie_found(:) = .FALSE.
           DO ie = 1, card_n_var_save 
              READ (10) tmp_name_str, u_slot ! 04/03/2006: Oleg's change - need this to put variable to the original ie location
@@ -4868,7 +4883,7 @@ CONTAINS
        ELSE !not restart
           ! This check is not necessary. It does not take into account additional variables
           ! that were saved
-          !IF( len_uvars > n_time_levels*n_integrated +1 ) THEN
+          !IF( len_uvars > n_integrated +1 ) THEN
           !   PRINT *,'ERROR to many variables names in u_variable_names.'
           !   DO ie=1,len_uvars
           !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)

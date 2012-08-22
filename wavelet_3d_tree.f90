@@ -757,7 +757,7 @@ CONTAINS
     
     
     IF(read_geometry) THEN
-       CALL readwrite_i_in (1) ! write to db_tree from i_in
+       CALL readwrite_i_in (1) ! write i_in
     END IF
 
 
@@ -766,25 +766,14 @@ CONTAINS
     ! passing through the type-level list of the DB
     ! Set j_lev and the correspondent nxyz, xx, h
     
-    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
+    IF( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
-
-       
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
-            j_lev_old, do_Adp_Eps_Spatial, nwlt, &
+            j_lev_old, .TRUE., nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
-
-    
     ELSE
-
-
-    
-
        CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
-            j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
-
-
-    
+            j_lev_old, .FALSE., nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
     
@@ -805,8 +794,6 @@ CONTAINS
     
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-
-
     
     
     !CALL DB_PRINT_INFO
@@ -823,13 +810,8 @@ CONTAINS
     END IF
 !!$    PAUSE 'in adapt_grid after adjacent_wlt_DB'
 #endif
-    
-    
-    
-    CALL add_nodes_DB (j_lev)                            !       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-    
-    
-    
+
+    CALL add_nodes_DB (j_lev)   !Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
     
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -839,47 +821,8 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
-#endif
-
-    
-    
-    IF(BNDzone) THEN
-       CALL bnd_zone_DB (j_lev)
+#endif       
        
-       
-       
-#ifdef ADAPT_GRIDDEBUG
-       IF( BTEST(debug_level,2) ) THEN
-          WRITE (DU,'(" ")')
-          WRITE (DU,'("==================== after bnd_zones ==================")')
-          CALL count_DB (MAXLIST=list_gho, FILE=DU)
-          WRITE (DU,'("=======================================================")')
-          WRITE (DU,'(" ")')
-       END IF
-#endif
-    END IF
-    
-    
-    
-    ! Special Grid adaptation criteria within zone
-    CALL zone_wlt_DB (j_lev,j_zn)
-    
-    
-    
-    !CALL DB_PRINT_INFO
-#ifdef ADAPT_GRIDDEBUG
-    IF( BTEST(debug_level,2) ) THEN
-       WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt before rc =========")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
-       WRITE (DU,'("=======================================================")')
-       WRITE (DU,'(" ")')
-    END IF
-#endif
-    !***********************************************************
-    !* End grid adaptation criteria
-    !***********************************************************
-    
 #ifdef MULTIPROC
     !***********************************************************
     !* START Repartitioning the domain
@@ -923,9 +866,7 @@ CONTAINS
           !  we may need to re-mark adjacent nodes from the other processors:
           !  It seems to be redundant.
 !O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-          CALL add_nodes_DB (j_lev)            !                           Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-!          IF(BNDzone) CALL bnd_zone_DB (j_lev)
-!          CALL zone_wlt_DB (j_lev,j_zn)
+!O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
           !
        END IF
        CALL timer_stop(5)
@@ -939,12 +880,48 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt, right before rc =========")')
+       WRITE (DU,'("==================== after repartitioning of the domain =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'(" ")')
     END IF
 #endif
     
+!Oleg: 06.30.2012 - moved it was in wrong location before make_list and infrom, which could result in partition depending mesh
+    IF(BNDzone) THEN
+       CALL bnd_zone_DB (j_lev)
+    !CALL DB_PRINT_INFO
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after bnd_zone =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       WRITE (DU,'("=======================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+    END IF
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************
+
+    !***********************************************************
+    !* Special Grid adaptation criteria within zone
+    !***********************************************************
+    CALL zone_wlt_DB (j_lev,j_zn)
+    
+    !CALL DB_PRINT_INFO
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt before rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       WRITE (DU,'("=======================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************    
     
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -957,14 +934,12 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
+       WRITE (DU,'("==================== right after rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
 #endif
- 
-    
     
 #ifdef MULTIPROC
     ! all current processor nodes (from list_sig) marked as from other processors
@@ -989,7 +964,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after make_list_and_inform === =========")')
+       WRITE (DU,'("==================== after make_list_and_inform & rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
@@ -1027,6 +1002,7 @@ CONTAINS
     !CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_gho, j_mx)
 #endif
 
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -1052,6 +1028,7 @@ CONTAINS
     CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, &
          1, &                             ! it is not a restart (-1) or first initialization (0)
          COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
+
 
 
 #ifdef ADAPT_GRIDDEBUG
@@ -1203,6 +1180,7 @@ CONTAINS
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
 #endif
     
+
 #ifdef ADAPT_GRIDDEBUG
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1291,7 +1269,7 @@ CONTAINS
 
     
     IF(read_geometry) THEN
-       CALL readwrite_i_in (-1) ! reads from DB_TREE to i_in
+       CALL readwrite_i_in (-1) ! reads i_in
     END IF
 
     DO i = 1,n_var !modify later with flag write_DB ....
@@ -1325,6 +1303,9 @@ CONTAINS
        IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
+    
+    
+    
     
     
     ! delete nodes with zero (or old) id from all link-lists (and from db if possible)       
@@ -2368,6 +2349,7 @@ CONTAINS
           ALLOCATE(i_in(2,nwlt))
        END IF
        i_in = 0
+
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -2379,18 +2361,15 @@ CONTAINS
                       i_in(1,i) = BTEST(id,pos_in) 
                       i_in(2,i) = BTEST(id,pos_in_old) 
                       IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
-                         !WRITE(*,'("WARNING (read): pos_old /= pos_in_old")')
+                         WRITE(*,'("WARNING (read): pos_old /= pos_in_old")')
+                         PAUSE
                       END IF
                    END DO
                 END DO
              END DO
           END DO
        END DO
-       !PRINT *, 'i_in totals:', count(i_in,2)
-       !PAUSE
     ELSE IF(readwrite == 0) THEN ! initializes
-       !PRINT *, 'Allocation of i_in within wavelet_3d_tree'
-       !PAUSE
        IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
        ALLOCATE(i_in(2,nwlt))
        i_in = .FALSE.
@@ -2407,15 +2386,14 @@ CONTAINS
                       id =(1-i_in(2,i))*IBCLR(id1,pos_in_old) + i_in(2,i)*IBSET(id1,pos_in_old)
                       CALL DB_set_id_by_pointer (c_pointer,id)
                       IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
-                         !WRITE(*,'("WARNING (write): pos_old /= pos_in_old")')
+                         WRITE(*,'("WARNING (write): pos_old /= pos_in_old")')
+                         PAUSE
                       END IF
                    END DO
                 END DO
              END DO
           END DO
        END DO
-       !PRINT *, 'i_in totals:', count(i_in,2)
-       !PAUSE
     END IF
  
   END SUBROUTINE readwrite_i_in
@@ -2548,10 +2526,10 @@ CONTAINS
      INTEGER               :: max_ipcube                                       
 #endif
 
-!#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     !INTEGER, PARAMETER :: DU = 553
     INTEGER            :: FILE_1, FILE_2, io_status, id             
-!#endif
+#endif
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2571,12 +2549,12 @@ CONTAINS
 #endif
 
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
      FILE_1 = 101010
      FILE_2 = 101011
      OPEN (UNIT=FILE_1, FILE='Zero_i1.log',       FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
      OPEN (UNIT=FILE_2, FILE='NodeNotExist.log',  FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
 
@@ -2807,7 +2785,7 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
 !!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                                IF ( i1(1) .LE. 0 ) THEN
                                   CALL DB_get_id_by_pointer ( c_pointer, id )
                                !!!WRITE (*,'(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') & 
@@ -2815,7 +2793,7 @@ CONTAINS
                                   WRITE (UNIT=FILE_1, ADVANCE='YES', FMT='(A, I6, A, I6, A, 3I6, A, I3, A, I6, A, I3, A, I3, A, I12)') &
                                          'weights  par_rank=', par_rank, ' i1(1)=', i1(1), ' ixyz1(1:dim)=', ixyz1(1:dim), ' j_lev=', j_lev, ' nproc=', nproc, ' nvarI_nwlt=', nvarI_nwlt, ' id=', id, ' c_pointer=', c_pointer                               
                                END IF
-!!$#endif
+#endif
                                   
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
@@ -2929,10 +2907,10 @@ CONTAINS
                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
              !!!WRITE (*,'(A, I6, A, 3I6, A, I12, A, I3)') & 
              !!!         'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
                 WRITE (UNIT=FILE_2, ADVANCE='YES', FMT='(A, I6, A, 3I6, A, I12, A, I3)') &
                        'weights proc=', par_rank, ' : node', ixyz, 'does not exist     c_pointer=', c_pointer, ' get_proc_by_coordinates ierr= ', ierr
-!!$#endif 
+#endif 
                 
 !!$                ierr = 1
 !06.20.2011!AR!  CALL parallel_finalize; STOP 1
@@ -3031,10 +3009,10 @@ CONTAINS
 !                                  WRITE (*,'(A, I4, A, I12)')  'weights  par_rank=', par_rank, ' MAXVAL(nodebuffer_recv(:)) =', MAXVAL(nodebuffer_recv(:))
 #endif
 
-!!$#ifdef WEIGHTSDEBUG
+#ifdef WEIGHTSDEBUG
     CLOSE (FILE_1)
     CLOSE (FILE_2)
-!!$#endif                                                                                                                
+#endif                                                                                                                
 
 
   END SUBROUTINE weights

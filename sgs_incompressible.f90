@@ -187,14 +187,19 @@ CONTAINS
  
  
        ! Spatial Adaptive Epsilon
-       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-       
+       IF( do_Adp_Eps_Spatial ) THEN
           n_var_SGSD = n_var - 2
           n_var_RD   = n_var - 1    ! Becasue n_var_Epsilon  is the last n_var
+       ELSE IF( do_Adp_Eps_Spatial_Evol ) THEN
+          n_var_SGSD = n_var - 1
+          n_var_RD   = n_var        ! Becasue n_var_Epsilon  is the last n_var
+       ENDIF
           
+       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+
           n_var_interpolate(n_var_SGSD,:) = .TRUE.
           n_var_interpolate(n_var_RD,:)   = .TRUE.
-          
+
           IF( saveSGSD ) THEN     
              n_var_save(n_var_SGSD) = .TRUE.
              n_var_save(n_var_RD)   = .TRUE.
@@ -217,8 +222,8 @@ CONTAINS
           END IF
           PRINT *, '- - - - - - - - - - - - - - - - - -'
           PRINT *, 'n_integrated      = ',n_integrated 
-          PRINT *, 'n_time_levels     = ',n_time_levels
-          PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+!          PRINT *, 'n_time_levels     = ',n_time_levels !no longer in use, left for backward compatibility        
+!          PRINT *, 'n_var_time_levels = ',n_var_time_levels !no longer in use, left for backward compatibility        
           PRINT *, 'n_var_additional  = ',n_var_additional   
           PRINT *, 'n_var             = ',n_var 
           PRINT *, 'n_var_exact       = ',n_var_exact 
@@ -243,7 +248,12 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  SGS_read_input()
+    USE parallel
     IMPLICIT NONE
+
+    INTEGER   :: io_status, eps_status
+    REAL (pr) :: tmp_eps     
+     
 
    print_SGS_stats = .FALSE.
    call input_logical ('print_SGS_stats', print_SGS_stats, 'default', &
@@ -373,6 +383,35 @@ CONTAINS
       max_eps_scale = 1.0 !default
       call input_real ('max_eps_scale', max_eps_scale, 'default', &
            ' max chang in (eps/eps_old)**2 -1.0 ')
+
+
+       eps_status = 0
+       IF (par_rank.EQ.0) THEN
+          OPEN  (UNIT=UNIT_const_SGS_dissipation, FILE = TRIM(file_gen)//'const_SGS_dissipation.log', FORM='formatted', STATUS='old', IOSTAT=io_status)
+          IF( io_status == 0 ) THEN
+             READ (UNIT_const_SGS_dissipation, FMT='(F12.6)')  tmp_eps
+             IF ((tmp_eps .LT. eps_min) .AND. (tmp_eps .GT. eps_max)) THEN
+                eps_status = 1
+             ELSE
+                eps_status = 2
+             END IF
+          ELSE
+             eps_status = 3
+          END IF
+          CLOSE (UNIT_const_SGS_dissipation)
+       END IF
+       
+       CALL parallel_broadcast_int( eps_status )    
+       SELECT CASE (eps_status)
+       CASE (1)   
+          IF (par_rank.EQ.0) PRINT *, 'Error, eps in  .const_SGS_dissipation.log    < eps_min  OR  > eps_max    in .inp file'
+          IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+          CALL parallel_finalize; STOP
+       CASE (2)   
+          CALL parallel_broadcast( tmp_eps )   
+          eps      = tmp_eps
+       END SELECT
+
 
    END IF
    
@@ -997,14 +1036,18 @@ CONTAINS
 
 
 
-  SUBROUTINE const_SGS_dissipation (rescale_tau_ij, eps_scale)
+  SUBROUTINE const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
     USE PDE
+    USE util_vars        ! dA         by Giuliano
     USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT(OUT) :: rescale_tau_ij
     REAL (pr), INTENT(OUT) :: eps_scale
+    REAL (pr), DIMENSION (1:nlocal) :: Smod    !by Giuliano
+    INTEGER, INTENT (IN) :: nlocal             !by Giuliano
     
-    REAL (pr) :: eps_old
+    REAL (pr) :: eps_old, tmp1
+    INTEGER   :: io_status
 
 
     !
@@ -1023,7 +1066,10 @@ CONTAINS
     
     eps_old = eps !save eps old
     IF(total_sgs_diss > 0.0_pr) THEN
-        eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps_old
+       tmp1 = SUM(Smod*dA)
+       CALL parallel_global_sum( REAL= tmp1 )
+       q_eps = tmp1 / sumdA_global            ! global time scale based average |S| 
+       eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps_old
     END IF
     
     IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
@@ -1521,7 +1567,7 @@ CONTAINS
 
 
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)  !modified by Giuliano
        
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij = rescale_tau_ij * tau_ij
@@ -2115,7 +2161,7 @@ CONTAINS
     CALL parallel_global_sum( REAL=total_sgs_diss )
 ! to use rescaling this code needs to be moved below!!! or modified...
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
 
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij = rescale_tau_ij * tau_ij
@@ -2863,7 +2909,7 @@ CONTAINS
 
 
     IF( do_const_diss .AND. model_rescale) THEN
-       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
+       CALL const_SGS_dissipation (rescale_tau_ij, eps_scale, Smod, nlocal)    !Giuliano
 
        nu_t(:) = rescale_tau_ij * nu_t(:)
        tau_ij  = rescale_tau_ij * tau_ij

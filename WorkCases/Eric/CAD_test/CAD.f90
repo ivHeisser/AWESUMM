@@ -279,7 +279,7 @@ MODULE user_case
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
   LOGICAL :: FWHstats,aero_stats
-  INTEGER :: surf_pts
+  INTEGER :: n_surfpts
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -319,10 +319,6 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec      
-    n_time_levels = 1  !--3 time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
 
     
        n_var_additional = 1
@@ -333,7 +329,7 @@ CONTAINS
 
     IF (adapttmp) THEN
        n_var_additional = n_var_additional + 1
-       nton = n_var_time_levels + n_var_additional
+       nton = n_integrated + n_var_additional
     END IF
 
     IF (adaptvelonly) THEN
@@ -341,7 +337,7 @@ CONTAINS
        ALLOCATE (nvon(dim))
        DO i=1,dim
           n_var_additional = n_var_additional + 1
-          nvon(i) = n_var_time_levels + n_var_additional
+          nvon(i) = n_integrated + n_var_additional
        END DO
     END IF
 
@@ -350,48 +346,48 @@ CONTAINS
        ALLOCATE (nson(Nspecm))
        DO l=1,Nspecm
           n_var_additional = n_var_additional + 1
-          nson(l) = n_var_time_levels + n_var_additional
+          nson(l) = n_integrated + n_var_additional
        END DO
     END IF
 
     IF (adaptbuffRe) THEN
        n_var_additional = n_var_additional + 1
-       nbRe = n_var_time_levels + n_var_additional
+       nbRe = n_integrated + n_var_additional
     END IF
 
     IF (savebuoys) THEN
        n_var_additional = n_var_additional + 2
-       ndpx = n_var_time_levels + n_var_additional - 1
-       nboy = n_var_time_levels + n_var_additional
+       ndpx = n_integrated + n_var_additional - 1
+       nboy = n_integrated + n_var_additional
     END IF
 
     IF (savepardom) THEN
        n_var_additional = n_var_additional + 1
-       ndom = n_var_time_levels + n_var_additional
+       ndom = n_integrated + n_var_additional
     END IF
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional + 1
-       nmvt = n_var_time_levels + n_var_additional
+       nmvt = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
        n_var_additional = n_var_additional + 1
-       ncvt(:) = n_var_time_levels + n_var_additional
+       ncvt(:) = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
        DO i=1,3
           n_var_additional = n_var_additional + 1
-          ncvt(i) = n_var_time_levels + n_var_additional
+          ncvt(i) = n_integrated + n_var_additional
        END DO
     END IF
     IF( adaptMagVel  .OR. saveMagVel  ) THEN
        n_var_additional = n_var_additional + 1
-       nmvl = n_var_time_levels + n_var_additional
+       nmvl = n_integrated + n_var_additional
     END IF
     IF( adaptNormS   .OR. saveNormS   ) THEN
        n_var_additional = n_var_additional + 1
-       nnms = n_var_time_levels + n_var_additional
+       nnms = n_integrated + n_var_additional
     END IF
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
     IF (Nspec>1) THEN
@@ -399,25 +395,25 @@ CONTAINS
        IF( adaptGradY   .OR. saveGradY   ) THEN
           DO l=1,Nspecm
              n_var_additional = n_var_additional + 1
-             ngdy(l) = n_var_time_levels + n_var_additional
+             ngdy(l) = n_integrated + n_var_additional
           END DO
        END IF
     END IF
     IF (obstacle) THEN
        n_var_additional = n_var_additional + 1
-       nmsk = n_var_time_levels + n_var_additional
+       nmsk = n_integrated + n_var_additional
     END IF
     IF ( saveUcvt) THEN 
        n_var_additional = n_var_additional + 1
-       ncvtU = n_var_time_levels + n_var_additional
+       ncvtU = n_integrated + n_var_additional
     END IF
 
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0
 
-    n_var_pressure  = n_var_time_levels + 1 !pressure
+    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -615,16 +611,7 @@ CONTAINS
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     
 
-    !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1
-    n1 = n0+dim
-    n2 = n1+dim
+
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -685,8 +672,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -796,6 +781,8 @@ CONTAINS
 !!$     PRINT *, 'bndvals - eng',bndvals(neng,:)
 !!$     PRINT *, 'bndvals - mom',bndvals(nvel(:),:)
 !!$  END IF
+
+
 END SUBROUTINE user_initial_conditions
 
 SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
@@ -5951,13 +5938,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: delta_jmx, min_h, slope, offset
     REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
-    REAL (pr) , DIMENSION(mynloc):: dist
+    REAL (pr) , DIMENSION(mynloc):: dist_local
 
     meth_central  = mymeth + BIASING_NONE
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
+    CALL distance(mynloc,dist_local,obs_norm,visc_zone,bias_mask)
 
 
     !Set up core/boundary support equations 
@@ -5970,8 +5957,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
 
     !IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
-    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
-    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
+    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist_local - offset)) , 1.0_pr )*penal
+    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist_local - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
 
     
     !calculate pressure, velocity, temperature
@@ -6124,13 +6111,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: delta_jmx,min_h,slope,offset
     REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
-    REAL (pr) , DIMENSION(mynloc):: dist
+    REAL (pr) , DIMENSION(mynloc):: dist_local
 
     meth_central  = mymeth + BIASING_NONE
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
+    CALL distance(mynloc,dist_local,obs_norm,visc_zone,bias_mask)
 
 
     !Set up core/boundary support equations  
@@ -6142,8 +6129,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
 
 
-    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
-    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
+    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist_local - offset)) , 1.0_pr )*penal
+    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist_local - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
 
 
 
@@ -6294,12 +6281,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     STOP
   END SUBROUTINE volume_penalization_Drhs_diag 
 
-  SUBROUTINE distance(myn_loc,dist,norm,visc_zone,bias_mask)
+  SUBROUTINE distance(myn_loc,dist_local,norm,visc_zone,bias_mask)
     USE penalization
     USE parallel
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myn_loc
-    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: dist
+    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: dist_local
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
     REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: visc_zone
@@ -6313,25 +6300,25 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !PRINT *, par_rank,myn_loc,'nter distance'
 
     !distance function and norm for a circle with radius r = 0.5 centered about (0,0,0)
-    dist = 0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
+    dist_local = 0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
 
     DO i = 1,2  
        norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr+1.0e-14_pr) !inward pointing normal - last term added to avoid NaN in the center
     END DO
 
     !establish biasing mask
-    minh = MINVAL(h(j_mx,1:dim))
+    minh = MINVAL(h(j_lev,1:dim))
     call parallel_global_sum(REALMINVAL=minh)
 
     bias_delta = (zone_width+1.0_pr)*minh
     slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(5.0_pr*minh)
-    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+2.5_pr*minh,3.5_pr*minh))) , 0.0_pr )
+    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist_local + MAX(visc_width*eta/visc_factor+2.5_pr*minh,3.5_pr*minh))) , 0.0_pr )
     
-!!$    border_zone =  MIN(MAX((dist+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
+!!$    border_zone =  MIN(MAX((dist_local+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
     DO i = 1,dim
-       bias_mask(1,:,i) =  MIN(MAX(dist/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*minh),1.0_pr)* &
+       bias_mask(1,:,i) =  MIN(MAX(dist_local/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*minh),1.0_pr)* &
             (1.0_pr+SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !backward
-       bias_mask(2,:,i) =  MIN((MIN(dist/(norm(:,i) + 1.0e-14_pr) - bias_delta,0.0_pr)*-1.0_pr)/(bias_trans*minh),1.0_pr)* & 
+       bias_mask(2,:,i) =  MIN((MIN(dist_local/(norm(:,i) + 1.0e-14_pr) - bias_delta,0.0_pr)*-1.0_pr)/(bias_trans*minh),1.0_pr)* & 
             (1.0_pr-SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !forward
     END DO
     
@@ -6347,7 +6334,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$    OPEN(UNIT=1330, FILE = TRIM(res_path)//'biasmask.stat', STATUs='REPLACE', form="FORMATTED")
 !!$    WRITE(1330,'(I)') myn_loc
 !!$    WRITE(1330,'(2(E20.12))') x(:,1),x(:,2)
-!!$    WRITE(1330,'(E20.12)') dist
+!!$    WRITE(1330,'(E20.12)') dist_local
 !!$    WRITE(1330,'(E20.12)') border_zone
 !!$    WRITE(1330,'(4(E20.12))') bias_mask(1,:,1),bias_mask(2,:,1),bias_mask(1,:,2),bias_mask(2,:,2)
 !!$    CLOSE(1330)
@@ -7611,28 +7598,48 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
 
-    INTEGER :: i,n
+    INTEGER :: i,j,k
 
-    REAL(pr) :: num_nodes_added
-
+    !*****FWH calling******
     REAL(pr),DIMENSION(nwlt,2+dim) :: u_FWH
 
-    !surface integration variables
-    INTEGER, DIMENSION(1) :: int_var
-    INTEGER, DIMENSION(dim,surf_pts) :: nearest_ixyz
-    INTEGER, DIMENSION(surf_pts) :: cproc,i_x_interpolate
-    
+    !*****surface integration/interpolation*****  
+    !interpolation controls
+    INTEGER :: npts_interpolate
+    INTEGER, PARAMETER :: n_var_interpolate=1  !number of variables to interpolate
+    INTEGER, DIMENSION(10) :: interp_vars  !which variables to interpolate  !ERIC: connect this to the variable number from PARAMS file
+    REAL(pr), DIMENSION(dim,1) :: x_temp  !variables for processors not containing any points to interpolate
 
-    REAL(pr), DIMENSION(dim,surf_pts) :: x_interpolate, x_interp_local
-    REAL(pr), DIMENSION(1,surf_pts) :: u_interpolate,u_interp_local  !interpolated values
-    REAL(pr) :: integral
-    REAL(pr), DIMENSION(n_var,nwlt,dim) :: du,temp
+    !locating local processor interpolation points
+    INTEGER, DIMENSION(dim,n_surfpts) :: nearest_ixyz
+    INTEGER, DIMENSION(n_surfpts) :: cproc,i_x_interpolate
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL(pr) :: hhx, hhy, area_reconstruction,pi,circ_recon
-    REAL(pr), DIMENSION(2) :: F_surf, F_chi
+    REAL(pr) :: hhx, hhy  !ERIC: fix for multidimension
 
-    CHARACTER (LEN=4) :: string,string2
-    CHARACTER (LEN=60) :: sformat
+
+    !REAL(pr), DIMENSION(nwlt,n_var_interpolate) :: int_fcn                     !function to interpolate, comment out if variables are in u
+    !REAL(pr), DIMENSION(n_var_interpolate,nwlt,dim) :: d_int_fcn,d2_int_fcn    !function to interpolate - derivatives
+
+    !REAL (pr), DIMENSION (dim+2,nwlt,dim) :: du,d2u  !conserved variables + pressure
+    !Aerodynamics Calculations
+    REAL (pr), DIMENSION (nwlt,1:dim) :: v    !velocity / deviatoric stress+pressure
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: dv,d2v  !velocity derivatives
+    REAL (pr), DIMENSION (nwlt,dim,dim) :: shear    !  stress tensor
+    REAL (pr), DIMENSION (dim) :: aero_force  !lift/drag components
+
+    !Surface normals and distance function vars
+    REAL (pr), DIMENSION (nwlt,dim) :: obs_norm !obstacle interior normals
+    REAL (pr) , DIMENSION(nwlt):: visc_zone
+    REAL (pr) , DIMENSION(2,nwlt,dim):: bias_mask
+    REAL (pr) , DIMENSION(nwlt):: dist_local    
+
+    REAL(pr), DIMENSION(dim,n_surfpts) :: x_surface, x_surface_loc !points to interpolate to ( _local denotes local processor)
+    REAL(pr), DIMENSION(dim,n_surfpts) :: v_surface,v_surface_loc  !interpolated values: all u
+    !REAL(pr) :: pi_integrate   !Test Case diagnostic
+    !REAL (pr) :: area_reconstruction,pi,circ_recon !Test Case diagnostic
+
+    !CHARACTER (LEN=4) :: string,string2 !For writing files
+    !CHARACTER (LEN=60) :: sformat
 
 
     IF(FWHstats) THEN  
@@ -7654,17 +7661,19 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     
      !only for 2D cylinder, testing phase.  Need to adjust right variables and processing for Cp, Cd, Cl, remove print statements
        !points to interpolate on
-       IF (aero_stats .AND. startup_flag .EQ. 1) THEN
-          !initialize
-          u_interpolate(:,:) = 0.0_pr
-          pi = 2.0_pr*ASIN(1.0_pr)
+       IF (aero_stats) THEN  
+          !*******INITIALIZE**************
+          v_surface(:,:) = 0.0_pr  !array to hold interpolated values
+          pi = 2.0_pr*ASIN(1.0_pr)     
 
-          !number of points in integration curve defined as a parameter
-          DO i = 1,surf_pts  !calculate interpolation points
-             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
-             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
+          !Define surface points for obstacle
+          DO i = 1,n_surfpts  
+             x_surface(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(n_surfpts,pr)*i)  !circle R=0.5
+             x_surface(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(n_surfpts,pr)*i)
           END DO
           
+
+          !*****PREPARE POINTS FOR INTERPOLATION**********
           !filter out points not on local processor  ERIC:possibly use h vector
           CALL get_all_local_h (h_arr)
           hhx = MINVAL(h_arr(1,:))
@@ -7672,101 +7681,198 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           CALL parallel_global_sum(REALMINVAL=hhx)
           CALL parallel_global_sum(REALMINVAL=hhy)
           
-          nearest_ixyz(1,:) = CEILING((x_interpolate(1,:)-xyzlimits(1,1))/hhx)
-          nearest_ixyz(2,:) = CEILING((x_interpolate(2,:)-xyzlimits(1,2))/hhy)
-          
-          !Determine locally held points
-          n=0
-          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
+          !ERIC: Check that these are the nearest ixyz coordinates
+          nearest_ixyz(1,:) = NINT((x_surface(1,:)-xyzlimits(1,1))/hhx)
+          nearest_ixyz(2,:) = NINT((x_surface(2,:)-xyzlimits(1,2))/hhy)
+
+
+          !PARALLEL: find local points
+#ifdef MULTIPROC
+          !Determine locally held points 
+          npts_interpolate=0
+          DO i = 1,n_surfpts  !use same process in reverse to reconstruct globally sized vectors with local values
              CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
              IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-                n=n+1
-                x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
+                npts_interpolate = npts_interpolate + 1
+                x_surface_loc(1:dim,npts_interpolate)=x_surface(1:dim,i)
              END IF
           END DO
-          !print *, par_rank,'loc interp pts:',n
-          
+#else
+          npts_interpolate = n_surfpts
+          x_surface_loc(:,:)=x_surface(:,:)
+#endif          
+
+          !PRINT *, par_rank,'loc interp pts:',npts_interpolate
+
           !Reconstruction check
-!!$       CALL get_indices_by_coordinate(n,nearest_ixyz(1:dim,1:n),j_lev,i_x_interpolate,0)
-!!$       print *, i_x_interpolate
-!!$       DO i = 1,n
-!!$          if(cproc(i).eq.par_rank)PRINT *, par_rank, x(i_x_interpolate(i),: )  !check proper dimension order
+!!$       CALL get_indices_by_coordinate(n,nearest_ixyz(1:dim,1:npts_interpolate),j_lev,i_x_surface,0)
+!!$       print *, i_x_surface
+!!$       DO i = 1,npts_interpolate
+!!$          if(cproc(i).eq.par_rank)PRINT *, par_rank, x(i_x_surface(i),: )  !check proper dimension order
 !!$       END DO
-          
-          int_var(:) = nprs !interpolate and save pressure
-          
-          !interpolate function on points
-          
-          CALL c_diff_fast(u,du,temp,j_lev,nwlt,1,10,n_var,1,n_var)
-          !PRINT *,  par_rank, 'interpolateing'
-          
-          IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
-             CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
-             ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-          END IF
-          !PRINT *, par_rank, 'interp complete'
 
-          !Reconstruct in u_interpolate for global vector sum to save using processor 0
-          n=0
-          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-                n=n+1
-                u_interpolate(1,i)=u_interp_local(1,n)
+
+          !**********INTERPOLATE**************
+
+
+          !Variable to Interpolate - if not part of u
+          !int_fcn(:,1) = u(:,nprs) !pressure
+          !int_fcn(:,1) = x(:,1)**2.0_pr
+          !interp_vars(1) = 1
+
+          !Calculate Surface Forces, force components interpolated onto solid/fluid interface
+
+          !calculate velocity
+
+
+          DO i=1,dim
+             v(:,i) = u(:,nvel(i))/u(:,nden)
+          END DO
+          
+
+          CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt, 1, 10, dim, 1, dim) !ERIC: not all variables needed; reduce to dim+2 after verification of output indices
+          shear(:,:,:) = 0.0_pr
+          !assemble deviatoric stress tensor
+          DO i=1,dim
+             DO j=1,dim
+                shear(:,i,j) = dv(i,:,j) + dv(j,:,i)
+             END DO
+          END DO
+          DO i=1,dim
+             shear(:,i,i) = shear(:,i,i)-2.0_pr/3.0_pr*dv(i,:,i)
+          END DO
+
+          
+          
+          !determine viscous stress component, pressure included after interpolation,
+          CALL distance(nwlt,dist_local,obs_norm,visc_zone,bias_mask)
+          v(:,:) = 0.0_pr  !re-use variable
+          DO i=1,dim
+             DO j=1,dim
+                v(:,i) = v(:,i) + shear(:,i,j)*(-obs_norm(:,j))  !negative normal to make it outward pointing
+             END DO
+          END DO
+
+          DO i=1,dim  !add pressure terms
+             v(:,i) = v(:,i) - u(:,nprs)*(-obs_norm(:,i))
+          END DO
+
+          CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt, 1, 10, dim, 1, dim) !ERIC: not all variables needed; reduce to dim+2 after verification of output indices
+
+          !select variables to interpolate
+          DO i=1,dim
+             interp_vars(i) = i    !viscous force components + pressure
+          END DO
+
+          !CALL c_diff_fast(int_fcn,d_int_fcn,d2_int_fcn,j_lev,nwlt,1,10,n_var_interpolate,1,n_var_interpolate)
+          !CALL c_diff_fast(u(:,1:dim+2), du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, nwlt, 1, 10, dim+2, 1, dim+2) !ERIC: not all variables needed; reduce to dim+2 after verification of output indices
+          
+
+
+             !PRINT *,  par_rank, 'interpolateing'
+
+          IF (npts_interpolate .NE.0) THEN !interpolation points that exist on local processor - adjust for proper variables
+             !CALL interpolate(int_fcn,d_int_fcn,nwlt,n_var_interpolate,npts_interpolate,x_surface_loc(1:dim,1:npts_interpolate),3,1,interp_vars(1),v_surface_loc(1:n_var_interpolate,1:npts_interpolate))
+             !CALL interpolate(u(:,1:dim+2),du(1:dim+2,:,:),nwlt,dim+2,npts_interpolate,x_surface_loc(1:dim,1:npts_interpolate),3,dim+2,interp_vars(1:dim+2),v_surface_loc(1:dim+2,1:npts_interpolate))
+             CALL interpolate(v(:,1:dim),dv(1:dim,:,:),nwlt,dim,npts_interpolate,x_surface_loc(1:dim,1:npts_interpolate),3,dim,interp_vars(1:dim),v_surface_loc(1:dim,1:npts_interpolate))
+
+
+            ! FORMAT: SUBROUTINE interpolate ( u, du, nwlt, n_var,x_size, x, interpolation_order, var_size, var, res, VERB,SYNC_U)
+
+             ! PRINT *, par_rank,'PROC',v_surface  !DIAGNOSTIC
+
+          ELSE IF (npts_interpolate .EQ. 0) THEN  !need to pass a local point to interpolate because of parallel operations
+             x_temp(:,1)=x(1,:)             !Seed x_tmp with a point that's on local processor
+             !CALL interpolate(int_fcn,d_int_fcn,nwlt,n_var_interpolate,1,x_temp(1:dim,1:n),3,1,interp_vars(1),v_surface_loc(1:n_var_interpolate,1:n))   
+             !CALL interpolate(u(:,1:dim+2),du(1:dim+2,:,:),nwlt,dim+2,1,x_surface_loc(1:dim,1:1),3,dim+2,interp_vars(1:dim+2),v_surface_loc(1:dim+2,1:1))
+             CALL interpolate(v(:,1:dim),dv(1:dim,:,:),nwlt,dim,1,x_temp(1:dim,1:1),3,dim,interp_vars(1:dim),v_surface_loc(1:dim,1:1)) !ERIC: make interpolation order a compile-time parameter
+          END IF
+
+         
+             !PRINT *, par_rank, 'interp complete'
+
+          !*****RECONSTRUCT ON PROCESSOR 0**********
+
+          !Reconstruct in v_surface for global vector sum to save using processor 0
+#ifdef MULTIPROC
+          npts_interpolate = 0
+          DO i = 1,n_surfpts  !same process backwards to reconstruct properly sorted globally sized vectors with local values
+             IF (cproc(i).EQ.par_rank) THEN !point is on local processor, move it to global array (v_surface  = 0)
+                npts_interpolate = npts_interpolate+1
+                v_surface(:,i)=v_surface_loc(:,npts_interpolate)
              END IF
           END DO
+
           !PRINT *, par_rank, 'ready for global sum'
+          DO i = 1,dim  !sum vector for each variable
+             CALL parallel_vector_sum(REAL=v_surface(i,:),LENGTH=n_surfpts) 
+          END DO
+#else
+          v_surface(:,:)=v_surface_loc(:,:)
+#endif          
           
+          ! PRINT *, par_rank,'PROC',v_surface  !DIAGNOSTIC
           
-          ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-          
-          !CALCULATE COMPONENT FORCES LOCALLY
-          
-          F_surf(1) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(1,:))
-          F_surf(2) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(2,:))
-          !circ_recon = 
+          !*****CALCULATE NET FORCES********
+          aero_force(:) = 0.0_pr
+          IF (par_rank .EQ. 0) THEN  ! integration of forces function - 2D circle, R=0.5
+             DO i = 1,n_surfpts  
+                aero_force(:) = aero_force(:) + pi/REAL(n_surfpts,pr)*(v_surface(:,i)+v_surface(:,MOD(i,n_surfpts)+1))
 
-          F_chi(1)  = SUM(penal/eta*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
-          F_chi(2)  = SUM(penal/eta*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
-          area_reconstruction = SUM(penal*da)
-          
-          CALL parallel_global_sum(REAL=area_reconstruction)
-          CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
-          CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
-          !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
-          !PRINT *, par_rank, 'sum complete'
-          
-          IF(par_rank .EQ. 0) THEN
-             !save forces
-             
+             END DO
+             PRINT *, 'Aerodynamic Force = ', aero_force
           END IF
-!!$          IF (par_rank .EQ. 0) THEN  !analyitical integration - development
-!!$             integral = 0.0_pr
-!!$             DO i = 1,surf_pts  
-!!$                integral = integral + 3.14159/REAL(surf_pts)*(u_interpolate(1,i)+u_interpolate(1,MOD(i,surf_pts)+1))
-!!$             END DO
+
+          !--Forces--
+          !CALCULATE COMPONENT FORCES LOCALLY - ERIC: Correct calculation
+!!$          
+!!$          F_surf(1) = 2.0_pr*pi/REAL(n_surfpts,pr)*SUM(v_surface(1,:)*x_surface(1,:))
+!!$          F_surf(2) = 2.0_pr*pi/REAL(n_surfpts,pr)*SUM(v_surface(1,:)*x_surface(2,:))
+!!$          !circ_recon = 
+!!$
+!!$          F_chi(1)  = SUM(penal/eta*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
+!!$          F_chi(2)  = SUM(penal/eta*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
+!!$          area_reconstruction = SUM(penal*da)  !diagnostic
+!!$          
+!!$          CALL parallel_global_sum(REAL=area_reconstruction)  ! diagnostic
+!!$          CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
+!!$          CALL parallel_vector_sum(REAL=v_surface(1,:),LENGTH=n_surfpts)  !will need to repeat over n_vars
+!!$          !    IF (par_rank .EQ. 0) PRINT *, 'global',v_surface  !DIAGNOSTIC
+!!$          !PRINT *, par_rank, 'sum complete'
+!!$          
+!!$          IF(par_rank .EQ. 0) THEN
+!!$             !save forces
 !!$             
-!!$             PRINT *, 'surface integration: Pi = ',integral
 !!$          END IF
-          integral = 0.0_pr
           
-!write stat files
-          WRITE(string,'(I4)') surf_pts
+          !---------TEST CASE FOR INTERPOLATION---------
 
-          WRITE(string2,'(I4)') surf_pts+1
-          sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
-          PRINT *, sformat
-          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'_pressure_n'//TRIM(ADJUSTL(string))//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
-          OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-          OPEN(UNIT=332, FILE = TRIM(res_path)//TRIM(file_gen)//'_areacheck.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-
-
-
-          WRITE(330,sformat) t, u_interpolate(1,:)
-
-          WRITE(331,'(5(E20.12))') t, F_surf, F_chi
-          WRITE(332,'(2(E20.12))') t, area_reconstruction
-
-
+!!$          IF (par_rank .EQ. 0) THEN  ! integration of test function - development
+!!$             pi_integrate = 0.0_pr
+!!$             DO i = 1,n_surfpts  
+!!$                pi_integrate = pi_integrate + pi/REAL(n_surfpts,pr)*(v_surface(1,i)+v_surface(1,MOD(i,n_surfpts)+1))
+!!$                !PRINT *, 'pi_integrate', pi_integrate
+!!$             END DO
+!!$             PRINT *, 'Pi = ',pi
+!!$             PRINT *, 'surface integration: Pi = ',pi_integrate*4.0_pr  !integral equals 0.25*pi for int_fcn = x^2 and r=0.5
+!!$          END IF
+!!$          pi_integrate = 0.0_pr
+          
+          
+          !**************WRITE***********
+!!$          WRITE(string,'(I4)') n_surfpts
+!!$
+!!$          WRITE(string2,'(I4)') n_surfpts+1
+!!$          sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+!!$          PRINT *, sformat
+!!$          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'_pressure_n'//TRIM(ADJUSTL(string))//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+!!$          OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+!!$          OPEN(UNIT=332, FILE = TRIM(res_path)//TRIM(file_gen)//'_areacheck.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+!!$
+!!$          WRITE(330,sformat) t, v_surface(1,:)
+!!$
+!!$          WRITE(331,'(5(E20.12))') t, F_surf, F_chi
+!!$          WRITE(332,'(2(E20.12))') t, area_reconstruction
 
        END IF
     
@@ -7913,8 +8019,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     aero_stats = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
     call input_logical ('aero_stats',aero_stats,'stop', 'calculate and save aerodynamic stats for Cp,Cd,Cl')
-    surf_pts = 20
-    call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
+    
+    call input_integer ('n_surfpts',n_surfpts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
 
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
@@ -8604,121 +8710,121 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   END SUBROUTINE user_post_process
 
 
-SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
-    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
-    !written by Scott Reckinger
-    !
-    !PARAMETERS:
-    !   smoothu      - Both input and output of field that will be smoothed
-    !   nlocal       - field size (number of points in smoothu)
-    !   ne_local     - number of variables in smoothu
-    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
-    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
-    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
-    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
-    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
-    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
-    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
-    !   j_st_in      - level to set dx, dy, and dz for stability
-    !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
-    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
-    !
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
-    !REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
-    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
-    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
-    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
-    REAL (pr) :: diffdt, difft, curt, mydelta
-    REAL (pr), DIMENSION (ne_local) :: umax,umin
-    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
-    INTEGER, PARAMETER :: meth=1
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
-
-    !PRINT *, 'penalized wlts (diffsmooth)', SUM(penal)
-    !PRINT *, 'eta (diffsmooth)', eta
-
-
-       IF (boundit) THEN
-          DO i=1,ne_local
-             umax(i)=MAXVAL(smoothu(:,i))
-             umin(i)=MINVAL(smoothu(:,i))
-             CALL parallel_global_sum (REALMAXVAL=umax(i))
-             CALL parallel_global_sum (REALMINVAL=umin(i))
-          END DO
-       END IF
-       j_sm=j_sm_in
-       j_st=j_st_in
-       IF (j_sm==-1) j_sm=j_lev
-       IF (j_sm==-2) j_sm=j_mx
-       IF (j_sm==-3) j_sm=j_mx-1
-       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
-       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
-       IF (diffdir .EQ. 0) THEN
-          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
-       ELSE
-          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
-       END IF
-       mydelta=delta_loc
-       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
-       difft=mydelta**2/4.0_pr/pi
-       Nt=CEILING(difft/diffdt)
-       tstp=0
-       curt=0.0_pr
-       DO WHILE(curt.lt.difft)
-          curt=curt+diffdt
-          tstp=tstp+1
-          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
-
-          DO i=1,ne_local
-             i_p_face(0) = 1
-             DO ii=1,dim
-                i_p_face(ii) = i_p_face(ii-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN
-                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
-                         IF (diffdir .EQ. 0) THEN
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         ELSE
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))!  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END IF
-                         DO ii=1,dim
-                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END DO
-                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
-
-                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
-                   ELSE
-                      IF (diffdir .EQ. 0) THEN
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      ELSE
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      END IF
-                   END IF
-                END IF
-             END DO
-          END DO
-          IF (boundit) THEN
-             DO i=1,ne_local
-                DO ii=1,nlocal
-                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
-                END DO
-             END DO
-          END IF
-       END DO
-  END SUBROUTINE diffsmooth
+!!$SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
+!!$    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
+!!$    !written by Scott Reckinger
+!!$    !
+!!$    !PARAMETERS:
+!!$    !   smoothu      - Both input and output of field that will be smoothed
+!!$    !   nlocal       - field size (number of points in smoothu)
+!!$    !   ne_local     - number of variables in smoothu
+!!$    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
+!!$    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
+!!$    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
+!!$    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
+!!$    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
+!!$    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
+!!$    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
+!!$    !   j_st_in      - level to set dx, dy, and dz for stability
+!!$    !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
+!!$    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
+!!$    !
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
+!!$    !REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
+!!$    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
+!!$    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
+!!$    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
+!!$    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
+!!$    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
+!!$    REAL (pr) :: diffdt, difft, curt, mydelta
+!!$    REAL (pr), DIMENSION (ne_local) :: umax,umin
+!!$    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
+!!$    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
+!!$    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
+!!$    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
+!!$    INTEGER, PARAMETER :: meth=1
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nlocal) :: iloc
+!!$
+!!$    !PRINT *, 'penalized wlts (diffsmooth)', SUM(penal)
+!!$    !PRINT *, 'eta (diffsmooth)', eta
+!!$
+!!$
+!!$       IF (boundit) THEN
+!!$          DO i=1,ne_local
+!!$             umax(i)=MAXVAL(smoothu(:,i))
+!!$             umin(i)=MINVAL(smoothu(:,i))
+!!$             CALL parallel_global_sum (REALMAXVAL=umax(i))
+!!$             CALL parallel_global_sum (REALMINVAL=umin(i))
+!!$          END DO
+!!$       END IF
+!!$       j_sm=j_sm_in
+!!$       j_st=j_st_in
+!!$       IF (j_sm==-1) j_sm=j_lev
+!!$       IF (j_sm==-2) j_sm=j_mx
+!!$       IF (j_sm==-3) j_sm=j_mx-1
+!!$       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
+!!$       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
+!!$       IF (diffdir .EQ. 0) THEN
+!!$          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
+!!$       ELSE
+!!$          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
+!!$       END IF
+!!$       mydelta=delta_loc
+!!$       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
+!!$       difft=mydelta**2/4.0_pr/pi
+!!$       Nt=CEILING(difft/diffdt)
+!!$       tstp=0
+!!$       curt=0.0_pr
+!!$       DO WHILE(curt.lt.difft)
+!!$          curt=curt+diffdt
+!!$          tstp=tstp+1
+!!$          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
+!!$
+!!$          DO i=1,ne_local
+!!$             i_p_face(0) = 1
+!!$             DO ii=1,dim
+!!$                i_p_face(ii) = i_p_face(ii-1)*3
+!!$             END DO
+!!$             DO face_type = 0, 3**dim - 1
+!!$                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!!$                IF(nloc > 0 ) THEN
+!!$                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
+!!$                         IF (diffdir .EQ. 0) THEN
+!!$                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+!!$                         ELSE
+!!$                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))!  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+!!$                         END IF
+!!$                         DO ii=1,dim
+!!$                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+!!$                         END DO
+!!$                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
+!!$
+!!$                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
+!!$                   ELSE
+!!$                      IF (diffdir .EQ. 0) THEN
+!!$                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+!!$                      ELSE
+!!$                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
+!!$                      END IF
+!!$                   END IF
+!!$                END IF
+!!$             END DO
+!!$          END DO
+!!$          IF (boundit) THEN
+!!$             DO i=1,ne_local
+!!$                DO ii=1,nlocal
+!!$                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
+!!$                END DO
+!!$             END DO
+!!$          END IF
+!!$       END DO
+!!$  END SUBROUTINE diffsmooth
 
 
 

@@ -310,7 +310,7 @@ MODULE user_case
   INTEGER n_var_modSij    ! location of modulus of Sij
   INTEGER n_var_modVel     ! location of velocity magnitude
 
-  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel, adaptVel
   LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
@@ -335,6 +335,7 @@ CONTAINS
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE parallel
+    USE unused
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -426,7 +427,7 @@ CONTAINS
     n_var_adapt(1:dim,0) = .TRUE. !--Initially adapt on integrated variables at first time level
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
-    n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
+    IF( adaptVel )     n_var_adapt(1:dim,1)          = .TRUE. !--After first time step adapt on  velocity
 	 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
@@ -527,6 +528,10 @@ CONTAINS
 
   call input_real ('nu',nu,'stop', &
        ' nu: viscosity')
+
+   adaptVel = .TRUE.
+   call input_logical ('adaptVel',adaptVel,'default', &
+       '  adaptVel, Adapt on the velocity components.   DefaultValue=T')
 
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
@@ -953,7 +958,7 @@ CONTAINS
     
     
     IF( do_Adp_Eps_Spatial_Evol ) & 
-    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u)
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
   
 END FUNCTION user_rhs
 
@@ -1160,6 +1165,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
     REAL(pr) :: tmp1, correction_factor, frac_SGS_DISS
+    LOGICAL , SAVE :: start = .TRUE.
     !USER may define additional statistics ouutput here.
 
 
@@ -1249,10 +1255,11 @@ END FUNCTION user_rhs
     ! output at processor 0 only
     IF (par_rank.EQ.0) THEN
        OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-       IF( startup_flag == 0 ) THEN
+       IF( start ) THEN
           WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
                '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon       expl_filt_diss'
        END IF
+       start = .FALSE.
        IF(resolved_diss_av > 0.0_pr) &
             WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,9(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
             REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &
@@ -1290,6 +1297,7 @@ END FUNCTION user_rhs
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE unused
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -1548,7 +1556,7 @@ END FUNCTION user_rhs
 
     
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
+    CALL user_post_process__VT(n_var_SGSD, Cf)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
     
   END SUBROUTINE user_post_process
 

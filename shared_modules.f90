@@ -44,12 +44,12 @@ MODULE pde
   INTEGER   :: iwrite ! file number for saved soln file
   INTEGER   :: time_integration_method ! time integgration method to use (defined below)
   ! Supported time integration methods
-  INTEGER   , PARAMETER :: TIME_INT_Meth2          = 0, & ! 
-                           TIME_INT_Krylov         = 1, & !
-                           TIME_INT_Crank_Nicholson = 2    !
-  !--Time integration variables added for nicholas's code time_int_meth2()
-  !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
-  INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
+  INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
+                           TIME_INT_Crank_Nicholson = 2, & !
+                           TIME_INT_RK2             = 3, & !
+                           TIME_INT_RK4             = 4, & !
+                           TIME_INT_RK2TVD          = 5, & !
+                           TIME_INT_RK3TVD          = 6    !
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -69,9 +69,7 @@ MODULE pde
   LOGICAL :: first_loop_after_restart   ! true for first main time integration loop after restart
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
-  INTEGER :: n_time_levels  !--number of time levels in time integration
   INTEGER :: n_var !-- total number of component variables
-  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
@@ -120,6 +118,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 
@@ -149,6 +148,9 @@ MODULE penalization
   PUBLIC
   REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
+  INTEGER :: ndist=0
+  LOGICAL :: interpolate_dist, use_dist
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
 END MODULE penalization
 
 
@@ -172,7 +174,6 @@ MODULE share_kry
   IMPLICIT NONE
   PUBLIC
   INTEGER, PARAMETER :: kry_l = 8, kry_m = 2, n_grid = 2, j_it = 2
-!  INTEGER, PARAMETER :: kry_l = 20, kry_m = 5, n_grid = 2, j_it = 5
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
@@ -191,7 +192,6 @@ MODULE pde_unused
   REAL (pr) :: x0, y0,z0, x1, y1, z1
   REAL (pr) ::  omega,phi,A,S,t00
 
-  !--Time integration variables added for nicholas's code time_int_meth2()
   INTEGER, PARAMETER :: inl = 0, ivis = 1 !--Nonlinear and viscous term forms
   INTEGER   :: p0 = 1, p1 = 2             !--Time level counters for obstacle integration 
   REAL (pr) :: rho, Uinf
@@ -238,6 +238,13 @@ MODULE pde_unused
   CHARACTER (LEN=10)  u_variable_names_fmt 
 
 END MODULE pde_unused
+
+MODULE unused ! module of variables NO LONGER IN USE, but left for backward comaptibility
+  IMPLICIT NONE
+  INTEGER   :: n0 = 1, n1=0 , n2=0               !NO LONGER USED, left as dummy argument for backward case compatibility
+  INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
+  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
+END MODULE unused
 
 
 !**************************************************************

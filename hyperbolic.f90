@@ -61,10 +61,13 @@ CONTAINS
     ELSE
        n_visc = n_var
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_save(n_visc)     = .TRUE.
-
-       n_var_interpolate(n_visc,0) = .TRUE.  
-       n_var_interpolate(n_visc,1) = .TRUE. 
+       n_var_interpolate(n_visc,:) = .TRUE.  
+       n_var_adapt(n_visc,:)       = .FALSE. 
+       IF(savevisc) THEN
+          n_var_save(n_visc) = .TRUE.
+       ELSE
+          n_var_save(n_visc) = .FALSE.
+       END IF
        IF(.NOT.ALLOCATED(n_var_hyper)) THEN
           ALLOCATE(n_var_hyper(1:n_var))
           n_var_hyper = .FALSE.
@@ -222,11 +225,12 @@ CONTAINS
        END DO
        
        ! Time average viscosity
-       q_wght = 0.0_pr
-       q_wght = 0.0025_pr*MAXVAL(c*dt/MINVAL(hh))
+       q_wght = 0.5_pr
+       q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
+       IF(MINVAL(u(1:n,n_visc)) <= 0) q_wght = 1.0_pr
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       !print*, 'dt q_wght ', dt, q_wght
+       print*, 'dt q_wght ', dt, q_wght
        IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
     END IF

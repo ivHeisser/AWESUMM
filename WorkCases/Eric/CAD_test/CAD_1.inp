@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'CAD_1.'
+file_gen = 'CAD_1_dbtest.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
 #results_dir = '/lustre/janus_scratch/erbr9570/CAD/CAD_1'
 ###############################################################################################################################################################
@@ -24,23 +24,25 @@ file_gen = 'CAD_1.'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -3.0,-3.0,-7.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 4.0, 3.0, 7.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -1.5,-1.5,-7.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 3.5, 1.5, 7.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 9            	#  J_MX
+J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
+
+interpolation_adj = 4   # control interpolation zone setup at j_mn: 0 - 4, -1=all points added
 
 BNDzone = F	  	#  BNDzone
 j_zn = 2                #  j_zone
 #coord_zone_min = -1.5,-1.0,-5e+05		# XMINzone, etc
 #coord_zone_max =  2.5, 1.0, 5e+05		# XMAXzone, etc
 
-M_vector = 56,48,14	#  Mx, etc
+M_vector = 5,4,14	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -76,14 +78,14 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 3.00000e+00 	#  tend  
-dt = 1.0000000e-04      #  dt
+t_end = 2.00000e+00 	#  tend  
+dt = 1.0000000e-02      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
-t_adapt = 0.0000000e+00 #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 6.000000e-01 	#  cflmax
+cflmax = 9.000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -110,9 +112,9 @@ IC_filename = 'results/scatter_J9_NS2_2r.0040.p0.res'
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  =F
-domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -257,7 +259,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    buffSig = 7.000e-02   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
-buff_thick = 1.0  	# thickness of freund buffer layer
+buff_thick = 0.5  	# thickness of freund buffer layer
 #########################################
 
 ########## COORDZONE ##########
@@ -309,10 +311,10 @@ buff_thick = 1.0  	# thickness of freund buffer layer
     vp       = F		# use Volume penalization
  
     read_geometry = T 		# TRUE - the geometry for the obstacle is read from IGS geometry file
-    file_geom = 'CAD_test.IGS'  # geometry file name in local directory ./geometry
+    file_geom = 'cylinder.IGS'  # geometry file name in local directory ./geometry
     chi_smooth = F              # use diffusion smoothing on the mask - ERIC:deprecated?
-    aero_stats = F              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
-    surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
+    aero_stats = T              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
+    n_surfpts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
 
     #PENALIZATION TYPE
     eta      	= 1.000000e-01     	# penalization parameter
@@ -333,13 +335,13 @@ buff_thick = 1.0  	# thickness of freund buffer layer
 #########################################
 
 ##########FWH Controls##################
-    additional_nodes_active = T      # include additional nodes for patches
+    additional_nodes_active = F      # include additional nodes for patches
     j_additional_nodes      = 9      # j_lev on which to extract data
     n_additional_patches    = 4      # number of additional node patches
     x_patches  = 3.00,-1.0, -1.0,3.00  # x coordinates for patch corners
     y_patches  =  1.0, 1.0, -1.0,-1.0  # y coordinates for patch corners
 
-    FWHstats = T
+    FWHstats = F
     FWHdt = 1.0000000e-02            # timestep for FWH save
 ########################################
 

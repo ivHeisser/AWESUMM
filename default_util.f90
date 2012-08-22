@@ -101,7 +101,7 @@ CONTAINS
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              
              ! multiply scale coefficient read in from input file
-             scl = scaleCoeff * scl
+             scl(ie) = scaleCoeff(ie) * scl(ie)
              
              IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
@@ -427,6 +427,14 @@ CONTAINS
        END IF
     END IF
     
+    !Checks sanity of n_var_save and n_var_req_restart
+
+    n_var_save = (n_var_req_restart .OR. n_var_save)
+!!$    DO i = 1, n_var
+!!$       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
+!!$       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
+!!$    END DO
+
   END SUBROUTINE check_setup_pde
   
   !
