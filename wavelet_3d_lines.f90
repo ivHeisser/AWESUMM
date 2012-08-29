@@ -22,7 +22,6 @@ MODULE wlt_trns_mod
   USE util_vars
   IMPLICIT NONE
   PRIVATE
-!!  INTEGER :: j_mn_DB, j_mx_DB
   INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
 !!  INTEGER, DIMENSION (:,:), ALLOCATABLE:: indx, indx_old
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
@@ -42,11 +41,59 @@ MODULE wlt_trns_mod
 !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
-			release_memory_db, mdl_filt_EPSplus
+            init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, &
+			release_memory_db, mdl_filt_EPSplus, &
+	get_indices_by_coordinate, &
+       c_wlt_trns_interp, &
+       c_wlt_trns_interp_free, & 
+       c_wlt_trns_interp_setup, &
+       pre_init_DB                       ! empty
 
 
 CONTAINS
+
+SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
+  USE precision
+  USE wlt_vars   ! dim
+  IMPLICIT NONE
+  INTEGER , INTENT(IN) :: nvec, ireg, j_vec
+  INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
+  INTEGER, DIMENSION(nvec), INTENT(INOUT) :: i_vec     !i_vec is the vector of indices in
+
+  PRINT *, 'get_indices_by_coordinate is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE get_indices_by_coordinate
+
+SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, leps) 
+  USE precision
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nwlt,  j_in, j_out, wlt_fmly, nxyz_out(1:3)
+  REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: c
+  REAL (pr), DIMENSION (0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
+  REAL (pr), INTENT (IN) :: leps
+
+  PRINT *, 'c_wlt_trns_interp is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp
+
+SUBROUTINE c_wlt_trns_interp_free
+  USE precision
+  IMPLICIT NONE
+
+  PRINT *, 'c_wlt_trns_interp_free is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp_free
+
+SUBROUTINE c_wlt_trns_interp_setup (j_out, nxyz_out, max_nxyz_out, xx_out )
+  USE precision
+  USE wlt_vars   ! dim
+  IMPLICIT NONE
+  INTEGER , INTENT(IN) :: j_out, nxyz_out(1:3), max_nxyz_out
+  REAL (pr) , INTENT(IN) ::  xx_out(0:max_nxyz_out,1:dim)
+
+  PRINT *, 'c_wlt_trns_interp_setup is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp_setup
 
 !
 ! Initialize a new field data base
@@ -104,11 +151,14 @@ CONTAINS
     INTEGER :: nxyz_out(3)
     INTEGER :: nD, meth
     REAL (pr)  :: xx_db(0:max_nxyz ,1:dim)! xx_db i used to calculate quantities based on the j_mx resolution.
+    REAL (pr) :: h_db(1:j_mx_db,1:dim)
     REAL (pr)  :: dxyz(1:dim)
 
     nxyz_out(1:2) = mxyz(1:2)*2**(j_mx_db-1)
     nxyz_out(3) = mxyz(3)*2**(jd*(j_mx_db-1))
  
+    IF (ALLOCATED(wgh_updt_db)) DEALLOCATE (wgh_updt_db)
+    IF (ALLOCATED(wgh_prdct_db)) DEALLOCATE (wgh_prdct_db)
     ALLOCATE(wgh_updt_db(-2*n_updt:2*n_updt,   0:max_nxyz,j_mx_db-1,0:1,1:3))
     ALLOCATE(wgh_prdct_db(-2*n_prdct:2*n_prdct,0:max_nxyz,j_mx_db-1,0:1,1:3) )
 
@@ -116,30 +166,11 @@ CONTAINS
     
 
     
+    IF (ALLOCATED(ix_lh_diff_db)) DEALLOCATE (ix_lh_diff_db)
     ALLOCATE( ix_lh_diff_db(0:max_nxyz, 2, j_mx_db, dim, 0:n_df  ) )
 
 
-
-    ! calculate xx_db for each dim
-    !  xx_db(i,1), xx_db(i,2), xx_db(i,3) is the real space coordinates of point i 
-	! at the maximum non-adaptive grid resolution (based on j_mx).
-	!  xx() calculated in indices_db is the same for the current resolution based on j_lev
-    DO idim = 1,dim
-       IF(grid(idim) == 0) THEN !regular grid
-          !dxyz_db(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz(idim),pr)
-          DO i=0,nxyz_out(idim)
-             xx_db(i,idim)=xyzlimits(1,idim)+&
-                  (xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz_out(idim),pr)*REAL(i,pr)
-          END DO
-       ELSE !chebechev grid
-          dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
-          DO i=0,nxyz(idim)
-             xx_db(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
-                  &*REAL(i,pr)/REAL(nxyz(idim),pr)) )
-          END DO
-       END IF
-    END DO
-
+    CALL set_xx (xx_db,h_db,nxyz,MAXVAL(nxyz(1:dim)),j_mx_db)
 
     !
     !----  Setting the points for wavelet transform at different levels
@@ -307,17 +338,17 @@ CONTAINS
              ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ix/2**(j_mx_db-j)) + prd(idim)*(-nD)
 			 ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),(nxyz_out(idim)-ix)/2**(j_mx_db-j)) + prd(idim)*(nD)
              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                ix_l = ix_l+downwind(meth)
-                ix_h = ix_h-upwind(meth)
-             ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+                ix_l = ix_l+forward_bias(meth)
+                ix_h = ix_h-backward_bias(meth)
+             ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
                 ix_l = MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+             ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
                 ix_l = MAX(-ix_h+1,-ix/2**(j_mx_db-j))
              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                 ix_l = MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+             ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
                 ix_h = MIN(-ix_l-1,(nxyz_out(idim)-ix)/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+             ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
                 ix_h = MIN(ix_h,-ix_l+nd_assym(meth),(nxyz_out(idim)-ix)/2**(j_mx_db-j))!WRONG?
              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                 ix_h = MIN(ix_h,nd_assym_bnd(meth),(nxyz_out(idim)-ix)/2**(j_mx_db-j)) !WRONG?  !comment if do not want reduce the order of derivative 
@@ -2913,6 +2944,7 @@ END SUBROUTINE  db_reconstr_check
 !***********************************************************
 SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_adj,&
      adj_type, scl,new_grid )
+  USE debug_vars
   IMPLICIT NONE
   INTEGER , INTENT (IN)     :: flag , j_mn, j_mx
   LOGICAL , INTENT (INOUT) :: new_grid
@@ -2934,7 +2966,11 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
     IAM_OMP = 0       ! default no OMP
 	N_Threads_OMP = 1 ! default no OMP
 !!!!!!!!!
-
+        
+        
+        CALL timer_start(3)
+        
+        
   IF( flag_timing ) THEN
      CALL CPU_TIME (t2)
   END IF
@@ -3152,9 +3188,11 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
      CALL CPU_TIME (t1)
      WRITE (6,'("CPU TIME (end adapt grid) = ", es12.5)') t1 - t2
   END IF
-
-
-
+  
+  
+  CALL timer_stop(3)
+  
+  
 END SUBROUTINE adapt_grid
 
 !
@@ -3171,7 +3209,7 @@ END SUBROUTINE adapt_grid
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 ! meth  - order of the method, high low,
 !
 !  dimensions of u are u(1:nlocal,1:ie) 
@@ -3248,7 +3286,7 @@ END SUBROUTINE c_diff_fast
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 ! meth  - order of the method, high low,
 !
 !  dimensions of u are u(1:nlocal,1:ie) 
@@ -3414,7 +3452,7 @@ END SUBROUTINE c_diff_fast_db
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 !
 SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   IMPLICIT NONE
@@ -4448,25 +4486,34 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
  !
  IF( start_up ) THEN
     start_up = .FALSE.
-	ALLOCATE(face_type_map(0:3**dim-1) ) 
+    IF (ALLOCATED (face_type_map)) DEALLOCATE (face_type_map)
+    ALLOCATE(face_type_map(0:3**dim-1) ) 
  END IF
  
    
  IF (ireg == -1 ) THEN !Restart version
-
-	CALL init_lines_db(nwlt, j_mn , j_mx, restart=.TRUE.  ) 
-
+    
+    CALL init_lines_db(nwlt, j_mn , j_mx, restart=.TRUE.  ) 
+    
     nwltj=2*nwlt
-	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+    
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
+    ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
 
+    IF (ALLOCATED(x)) DEALLOCATE (x)
     ALLOCATE(x(1:nwlt,1:dim))
+    IF (ALLOCATED(h)) DEALLOCATE (h)
     ALLOCATE(h(1:j_lev,1:dim))
+    IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+    IF (ALLOCATED(wgh_d2f)) DEALLOCATE (wgh_d2f)
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
     !now done in create_indices_from_indx_DB()   ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-
-!OLD	ALLOCATE(nlv(1:4,1:nwlt) )
-	ALLOCATE(lv(0:j_mx))
+    
+    !OLD	ALLOCATE(nlv(1:4,1:nwlt) )
+    IF (ALLOCATED(lv)) DEALLOCATE (lv)
+    ALLOCATE(lv(0:j_mx))
+    IF (ALLOCATED(lvj)) DEALLOCATE (lvj)
     ALLOCATE(lvj(0:j_mx)) 
 
 
@@ -4489,14 +4536,23 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
     nwltj=2*nwlt 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
-	maxval_nxyz = MAXVAL(nxyz)
-	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
-!OLD    ALLOCATE(nlv(1:4,1:nwlt) )
-	ALLOCATE(lv(0:j_mx))
+    maxval_nxyz = MAXVAL(nxyz)
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
+    ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+    !OLD    ALLOCATE(nlv(1:4,1:nwlt) )
+    IF (ALLOCATED(lv)) DEALLOCATE (lv)
+    ALLOCATE(lv(0:j_mx))
+    IF (ALLOCATED(lvj)) DEALLOCATE (lvj)
     ALLOCATE(lvj(0:j_mx)) 
+    IF (ALLOCATED(lv_intrnl)) DEALLOCATE (lv_intrnl)
+    IF (ALLOCATED(lv_bnd)) DEALLOCATE (lv_bnd)
     ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+    IF (ALLOCATED(xx)) DEALLOCATE (xx)
+    IF (ALLOCATED(h)) DEALLOCATE (h)
     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim) )
+    IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+    IF (ALLOCATED(wgh_d2f)) DEALLOCATE (wgh_d2f)
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
     wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
 
@@ -4598,24 +4654,24 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
                 ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ih) + prd(idim)*(-nD)
                 ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),mxyz(idim)*2**(j-1)-ih) + prd(idim)*(nD)
                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                   ix_l = ix_l+downwind(meth)
-                   ix_h = ix_h-upwind(meth)
-                ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+                   ix_l = ix_l+forward_bias(meth)
+                   ix_h = ix_h-backward_bias(meth)
+                ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
                    ix_l = MAX(ix_l,-ix_h-nd_assym(meth),-ih)
-                ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+                ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
                    ix_l = MAX(-ix_h+1,-ih)
                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                    ix_l = MAX(ix_l,-nd_assym_bnd(meth),-ih)
-                ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+                ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
                    ix_h = MIN(-ix_l-1,mxyz(idim)*2**(j-1)-ih)
-                ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+                ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
                    ix_h = MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                    ix_h = MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih)             !comment if do not want reduce the order of derivative 
                 END IF
                 DO ixpm = ix_l, ix_h
                    wgh_df(ixpm,ix,j,meth,idim) = &
-                        diff_wgh(ixpm, ix, ix_l, ix_h, 2**(j_lev-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim), h(j,idim))
+                        diff_wgh(ixpm, ix, ix_l, ix_h, 2**(j_lev-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim), h(j,idim), 1)
                 END DO
              END DO
           END DO
@@ -4636,7 +4692,7 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
                 IF(ix_l+ix_h > 0 .AND. ix_l == 0 ) ix_h = MIN(ix_h,nd2_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih)
                 DO ixpm = ix_l, ix_h
                    wgh_d2f(ixpm,ix,j,meth,idim) = &
-                        diff2_wgh(ixpm, ix, ix_l, ix_h, 2**(j_lev-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim), h(j,idim))
+                        diff_wgh(ixpm, ix, ix_l, ix_h, 2**(j_lev-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim), h(j,idim), 2)
                 END DO
              END DO
           END DO
@@ -4664,9 +4720,9 @@ END SUBROUTINE indices_db
 ! Initialize new Field data base
 !
 SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
+          & j_lev_old, j_lev_a, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
+  INTEGER, INTENT (IN) :: j_mn, j_mx, max_nxyz, nxyz_a(1:3) 
   INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
@@ -4705,11 +4761,11 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
-	maxval_nxyz = MAXVAL(nxyz)
-
-
-
-	ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:dim,j_mx,0:1) )
+    maxval_nxyz = MAXVAL(nxyz)
+    
+    
+    IF (ALLOCATED(ix_lh_db)) DEALLOCATE (ix_lh_db)
+    ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:dim,j_mx,0:1) )
 
     !
     ! This routine creates internal indices from the indx_DB stucture that was
@@ -4741,9 +4797,12 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 		!
 		!Allocate field variables
 		!
+                IF (ALLOCATED(u)) DEALLOCATE (u)
+                IF (ALLOCATED(f)) DEALLOCATE (f)
 		ALLOCATE (  u(1:nwlt,1:n_var),f(1:nwlt,1:n_integrated))
 		f = 0.0_pr ; u = 0.0_pr
 		IF(n_var_exact > 0) THEN
+                        IF (ALLOCATED(u_ex)) DEALLOCATE (u_ex)
 			ALLOCATE ( u_ex(1:nwlt,1:n_var_exact) )
 			u_ex = 0.0_pr
 		END IF
@@ -5267,27 +5326,6 @@ SUBROUTINE release_memory_DB
 
 END SUBROUTINE release_memory_DB
 
-SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support,lowpassFilterType, tensorialFilt )
-  IMPLICIT NONE
-  INTEGER, INTENT(IN) :: j_in, nlocal
-  INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
-  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
-  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-  INTEGER :: i
-  REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
-  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-
-  PRINT *,'ERROR local_lowpass_filt(), not defined for lined db version of code..yet'
-  Print *,'Exiting..'
-  STOP
-
-  !DO i = mn_var, mx_var
-!	CALL local_lowpass_filt_wrk(i, u, fu , j_in, nlocal, ie)
-  !END DO
-
-END SUBROUTINE local_lowpass_filt
 
 SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local) 
   USE precision
@@ -5309,4 +5347,116 @@ SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local)
 
 END SUBROUTINE mdl_filt_EPSplus
 !
+!
+! This routine creates internal indices from the indx_DB stucture.
+! It is called from indices(_db) for both wrk and lines DB versions
+! on restart or IC from restart file format.
+!
+SUBROUTINE create_indices_from_indx_DB()
+  IMPLICIT NONE
+  INTEGER i,j
+  !------------ arrays used for indx_DB --------------------
+  INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
+  INTEGER :: face_dim, face_val
+  INTEGER, DIMENSION(dim) :: wlt, face, ivec
+  INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+  !---------------------------------------------------------
+  
+     !Creating lv_intrnl, lv_bnd, & indx from indx_DB
+     i_p(0) = 1
+     i_p_face(0) = 1
+     DO i=1,dim
+        i_p(i) = i_p(i-1)*(1+nxyz(i))
+        i_p_face(i) = i_p_face(i-1)*3
+     END DO
+     IF(ALLOCATED(lv_intrnl)) DEALLOCATE(lv_intrnl)
+     ALLOCATE(lv_intrnl(0:j_lev))
+     face = 0 
+     face_type = SUM((face+1)*i_p_face(0:dim-1))
+     lv_intrnl(0) = 0
+     DO j = 1, j_lev
+        lv_intrnl(j) = lv_intrnl(j-1)
+        DO wlt_type = MIN(j-1,1),2**dim-1
+           DO j_df = j, j_lev
+              lv_intrnl(j) = lv_intrnl(j) + indx_DB(j_df,wlt_type,face_type,j)%length  
+           END DO
+        END DO
+     END DO
+     nwlt = lv_intrnl(j_lev)
+     IF(ALLOCATED(lv_bnd)) DEALLOCATE(lv_bnd) !changed
+     ALLOCATE(lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+     IF(ALLOCATED(face_assigned)) DEALLOCATE(face_assigned)
+     ALLOCATE(face_assigned(0:3**dim-1,1:j_mx))
+     face_assigned = .FALSE.
+     face_assigned((3**dim-1)/2,:) = .TRUE. !internal points
+     IF( MINVAL(prd(1:dim)) == 0 ) THEN !non-periodic at least in one direction
+        DO i=1,2*dim
+           IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
+              !left  boundary (xmin)
+              face_dim = 1
+              face_val =-1
+           ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
+              !right boundary (xmax)
+              face_dim = 1
+              face_val = 1
+           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
+              !bottom boundary (ymin)
+              face_dim = 2
+              face_val =-1
+           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
+              !top boundary (ymax)
+              face_dim = 2
+              face_val = 1
+           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
+              !bottom boundary (zmin)
+              face_dim = 3
+              face_val =-1
+           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
+              !top boundary (zmax)
+              face_dim = 3
+              face_val = 1
+           END IF
+           DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
+              lv_bnd(0,i,j) = nwlt+1 
+              lv_bnd(1,i,j) = nwlt   
+              DO face_type = 0, 3**dim - 1
+                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                 IF( face(face_dim) == face_val .AND. .NOT.face_assigned(face_type,j) ) THEN
+                    face_assigned(face_type,j) = .TRUE.
+                    DO wlt_type = MIN(j-1,1),2**dim-1
+                       DO j_df = j, j_lev
+                          nwlt = nwlt + indx_DB(j_df,wlt_type,face_type,j)%length
+                          lv_bnd(1,i,j) = lv_bnd(1,i,j) + indx_DB(j_df,wlt_type,face_type,j)%length
+                       END DO
+                    END DO
+                 END IF
+              END DO
+           END DO
+        END DO
+     END IF
+     DEALLOCATE(face_assigned)
+     ! update the lv_bnd(2:3, , ) 
+     ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
+     ! in the flat u array. Used in diff_aux()
+     DO j=1,j_lev
+        i = 1
+        lv_bnd(2,i,j) = lv_intrnl(j) + 1
+        lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
+        DO i=2,2*dim
+           lv_bnd(2,i,j) = lv_bnd(3,i-1,j) + 1
+           lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
+        END DO
+     END DO
+ 
+
+END SUBROUTINE create_indices_from_indx_DB
+
+  !--------------------------------------------------------------------------------
+  ! empty subroutines
+  SUBROUTINE pre_init_DB
+  END SUBROUTINE pre_init_DB
+
+
+
 END MODULE wlt_trns_mod

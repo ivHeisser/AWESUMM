@@ -1,9 +1,10 @@
 function  manual_spectra(fname,fig,thelegend,last,do_k5_3,minspec_x, maxspec_x ,minspec, maxspec,maxw,plotDir, plotfilename,lspec,station)
     global lw
+    global spectra_type
     f = load(fname  );
     
     figure(fig)
-    loglog( f(:,1), f(:,2), lspec ,'LineWidth',lw);hold on
+    loglog( f(:,1), f(:,spectra_type), lspec ,'LineWidth',lw);hold on
 
     set(gca,'FontSize',24); %24 good for including in 2 col tex output
     set(gca,'FontName','Times')
@@ -20,8 +21,12 @@ function  manual_spectra(fname,fig,thelegend,last,do_k5_3,minspec_x, maxspec_x ,
          %axis([ minspec_x maxspec_x minspec maxspec ])
 
          title( plotfilename );
-         xlabel('wavenumber')
-         ylabel('energy density');
+         xlabel('wavenumber');
+         if spectra_type == 2
+            ylabel('Energy Spectrum');
+         elseif spectra_type == 3
+            ylabel('Enstrophy (Dissipation) Spectrum');
+         end
          set(gcf,'Position',[0 0   600 500])
          %set(gcf,'PaperPositionMode','auto') %print to match screen size
          %%eval(['print -depsc2 -loose '  plotDir '/' plotfilename  '.spectra.st' num2str(station,'%1.1d') '.eps']);

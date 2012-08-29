@@ -1,5 +1,4 @@
 MODULE read_netcdf_mod
-  USE debug_vars
 
   IMPLICIT NONE
 CONTAINS
@@ -13,22 +12,21 @@ CONTAINS
 !     ------------ 
 ! 
 SUBROUTINE read_netcdf_field_real8(field, dim1, dim2, dim3, filename,fieldname,the_viscosity) 
-
+  !USE netcdf
   IMPLICIT NONE 
 
   INCLUDE 'netcdf.inc' 
   INTEGER dim1, dim2, dim3 
-  REAL*8 field(dim1,dim2,dim3) 
+  REAL(8) field(dim1,dim2,dim3) 
 
   CHARACTER (*) filename, fieldname 
-  REAL*8 the_viscosity
+  REAL(8) the_viscosity
 
-!tmp
-real*4 viss
+  real(4) viss
 
   !     usual stuff 
 
-  INTEGER i, j, k 
+  INTEGER j, k 
   INTEGER cdfid, id, rcode 
   INTEGER start(3), SIZE(3) 
 
@@ -60,9 +58,8 @@ real*4 viss
 ! this is temporary because Giuliano's netcdf files were written
 ! using real*4 for the attributes DG.
 print*,'real *8 the_viscosity',the_viscosity
-!!!  CALL NCAGT(cdfid, NCGLOBAL, 'viscosity', real(viss,8),  rcode)
-  viss = REAL(the_viscosity,4)
-  print *,'real*4 viscosity',viss
+  CALL NCAGT(cdfid, NCGLOBAL, 'viscosity', viss, rcode)
+print *,'real*4 viscosity',viss
 
   ! 
   !     
@@ -93,7 +90,7 @@ SUBROUTINE write_netcdf_error_to_stderr( status , routinename )
   CHARACTER (*) routinename 
 
   INTEGER  error_status
-  CHARACTER*80 error_message 
+  CHARACTER (len=80) error_message 
 
 !not in windows version??!   INTERFACE
 !not in windows version??!      FUNCTION hestringf(status , error_message)

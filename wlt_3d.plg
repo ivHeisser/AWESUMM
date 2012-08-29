@@ -3,174 +3,165 @@
 <pre>
 <h1>Build Log</h1>
 <h3>
---------------------Configuration: wlt_3d - Win32 Release--------------------
+--------------------Configuration: wlt_3d - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP14.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP100.tmp" with contents
 [
-/browser:"Release/" /check:bounds /check:power /check:overflow /compile_only /debug:full /fpconstant /fpp /include:"Release/" /nologo /traceback /module:"Release/" /object:"Release/" /pdbfile:"Release/DF60.PDB" 
-"C:\dan\research\wavelet_code\work\trunk\shared_modules.f90"
-"C:\dan\research\wavelet_code\work\trunk\debug_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\fft\fft.interface.temperton.f90"
-"C:\dan\research\wavelet_code\work\trunk\fft\fft.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\fft\fft_util.f90"
-"C:\dan\research\wavelet_code\work\trunk\wlt_3d_main_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\zgetri.f"
-"C:\dan\research\wavelet_code\work\trunk\zgetrf.f"
-"C:\dan\research\wavelet_code\work\trunk\additional_nodes.f90"
-"C:\dan\research\wavelet_code\work\trunk\io_3d_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_filters_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90"
-"C:\dan\research\wavelet_code\work\trunk\endienness_small.f90"
-"C:\dan\research\wavelet_code\work\trunk\elliptic_solve_3d_vars.f90"
-"C:\dan\research\wavelet_code\work\trunk\fft\spectra.f90"
-"C:\dan\research\wavelet_code\work\trunk\wavelet_filters.f90"
-"C:\dan\research\wavelet_code\work\trunk\vector_util.f90"
-"C:\dan\research\wavelet_code\work\trunk\util_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\input_files_reader.f90"
-"C:\dan\research\wavelet_code\work\trunk\sgs_incompressible.f90"
-"C:\dan\research\wavelet_code\work\trunk\elliptic_solve_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90"
-"C:\dan\research\wavelet_code\work\trunk\io_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90"
-"C:\dan\research\wavelet_code\work\trunk\default_util.f90"
-"C:\dan\research\wavelet_code\work\trunk\read_netcdf.f90"
-"C:\dan\research\wavelet_code\work\trunk\time_int_cn.f90"
-"C:\dan\research\wavelet_code\work\trunk\fft\ch_resolution_fs.f90"
-"C:\dan\research\wavelet_code\work\trunk\read_data_wray.f90"
-"C:\dan\research\wavelet_code\work\trunk\read_init.f90"
-"C:\dan\research\wavelet_code\work\trunk\time_int_krylov_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\wlt_3d_main.f90"
-"C:\dan\research\wavelet_code\work\trunk\reverse_endian.f"
-"C:\dan\research\wavelet_code\work\trunk\r1mach.f"
-"C:\dan\research\wavelet_code\work\trunk\needblas.f"
-"C:\dan\research\wavelet_code\work\trunk\gaussq.f"
-"C:\dan\research\wavelet_code\work\trunk\fft\fftpacktvms.f"
-"C:\dan\research\wavelet_code\work\trunk\dtrsm.f"
-"C:\dan\research\wavelet_code\work\trunk\dqage.f"
-"C:\dan\research\wavelet_code\work\trunk\dqag.f"
-"C:\dan\research\wavelet_code\work\trunk\dgels.f"
-"C:\dan\research\wavelet_code\work\trunk\dgeev.f"
-"C:\dan\research\wavelet_code\work\trunk\dgamma.f"
-"C:\dan\research\wavelet_code\work\trunk\derfc.f"
-"C:\dan\research\wavelet_code\work\trunk\derf.f"
-"C:\dan\research\wavelet_code\work\trunk\d1mach.f"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI" /define:"_OLEG_CONV" /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP15.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP101.tmp" with contents
 [
-netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Release/wlt_3d.pdb" /debug /machine:I386 /out:"Release/wlt_3d.exe" 
-.\Release\additional_nodes.obj
-.\Release\case_isoturb_new.obj
-.\Release\case_isoturb_new.PARAMS.obj
-.\Release\ch_resolution_fs.obj
-.\Release\d1mach.obj
-.\Release\debug_vars.obj
-.\Release\default_util.obj
-.\Release\derf.obj
-.\Release\derfc.obj
-.\Release\dgamma.obj
-.\Release\dgeev.obj
-.\Release\dgels.obj
-.\Release\dqag.obj
-.\Release\dqage.obj
-.\Release\dtrsm.obj
-.\Release\elliptic_solve_3d.obj
-.\Release\elliptic_solve_3d_vars.obj
-.\Release\endienness_small.obj
-.\Release\fft.obj
-.\Release\fft.interface.temperton.obj
-.\Release\fft_util.obj
-.\Release\fftpacktvms.obj
-.\Release\gaussq.obj
-.\Release\input_files_reader.obj
-.\Release\io_3d.obj
-.\Release\io_3d_vars.obj
-.\Release\needblas.obj
-.\Release\r1mach.obj
-.\Release\read_data_wray.obj
-.\Release\read_init.obj
-.\Release\read_netcdf.obj
-.\Release\reverse_endian.obj
-.\Release\sgs_incompressible.obj
-.\Release\shared_modules.obj
-.\Release\spectra.obj
-.\Release\time_int_cn.obj
-.\Release\time_int_krylov_3d.obj
-.\Release\util_3d.obj
-.\Release\vector_util.obj
-.\Release\wavelet_3d.obj
-.\Release\wavelet_3d_vars.obj
-.\Release\wavelet_3d_wrk.obj
-.\Release\wavelet_3d_wrk_vars.obj
-.\Release\wavelet_filters.obj
-.\Release\wavelet_filters_vars.obj
-.\Release\wlt_3d_main.obj
-.\Release\zgetrf.obj
-.\Release\zgetri.obj
-.\Release\wlt_3d_main_vars.obj
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI" /define:"_OLEG_CONV" /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"\\.HOST\SHARED FOLDERS\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ExternalFlow\external_flow_box.f90"
 ]
-Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP15.tmp"
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP102.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI" /define:"_OLEG_CONV" /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\default_util.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_cn.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP103.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI _OLEG_CONV _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP104.tmp" with contents
+[
+kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:no /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
+".\Debug\additional_nodes.obj"
+".\Debug\ch_resolution_fs.obj"
+".\Debug\d1mach.obj"
+".\Debug\debug_vars.obj"
+".\Debug\default_util.obj"
+".\Debug\derf.obj"
+".\Debug\derfc.obj"
+".\Debug\dgamma.obj"
+".\Debug\dgeev.obj"
+".\Debug\dgels.obj"
+".\Debug\dqag.obj"
+".\Debug\dqage.obj"
+".\Debug\dtrsm.obj"
+".\Debug\elliptic_solve_3d.obj"
+".\Debug\elliptic_solve_3d_vars.obj"
+".\Debug\fft.obj"
+".\Debug\fft.interface.temperton.obj"
+".\Debug\fft_util.obj"
+".\Debug\fftpacktvms.obj"
+".\Debug\gaussq.obj"
+".\Debug\geometric_domain_decomposition.obj"
+".\Debug\hyperbolic.obj"
+".\Debug\input_files_reader.obj"
+".\Debug\io.obj"
+".\Debug\io_3d.obj"
+".\Debug\io_3d_vars.obj"
+".\Debug\math.obj"
+".\Debug\needblas.obj"
+".\Debug\parallel.obj"
+".\Debug\r1mach.obj"
+".\Debug\read_data_wray.obj"
+".\Debug\read_init.obj"
+".\Debug\read_netcdf.obj"
+".\Debug\sgs_incompressible.obj"
+".\Debug\shared_modules.obj"
+".\Debug\spectra.obj"
+".\Debug\time_int_cn.obj"
+".\Debug\time_int_krylov_3d.obj"
+".\Debug\util_3d.obj"
+".\Debug\vector_util.obj"
+".\Debug\wavelet_3d.obj"
+".\Debug\wavelet_3d_vars.obj"
+".\Debug\wavelet_3d_wrk.obj"
+".\Debug\wavelet_3d_wrk_vars.obj"
+".\Debug\wavelet_filters.obj"
+".\Debug\wavelet_filters_vars.obj"
+".\Debug\wlt_3d_main.obj"
+".\Debug\wlt_3d_main_vars.obj"
+".\Debug\zgetrf.obj"
+".\Debug\zgetri.obj"
+".\netcdf.lib"
+".\Debug\external_flow_box.PARAMS.obj"
+".\Debug\external_flow_box.obj"
+]
+Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP104.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-shared_modules.i90
-df: info: Some interprocedural optimizations may be disabled when compiling into separate object files
-debug_vars.i90
-fft.interface.temperton.i90
-fft.i90
-wavelet_3d_vars.i90
-fft_util.i90
-wlt_3d_main_vars.i90
-zgetri.i
-zgetrf.i
-additional_nodes.i90
-io_3d_vars.i90
-wavelet_3d_wrk_vars.i90
-wavelet_3d.i90
-wavelet_filters_vars.i90
-wavelet_3d_wrk.i90
-endienness_small.i90
-elliptic_solve_3d_vars.i90
-spectra.i90
-wavelet_filters.i90
-vector_util.i90
-util_3d.i90
-input_files_reader.i90
-sgs_incompressible.i90
 elliptic_solve_3d.i90
-case_isoturb_new.i90
-io_3d.i90
-case_isoturb_new.PARAMS.i90
+Compiling Fortran...
+external_flow_box.i90
+Compiling Fortran...
 default_util.i90
-read_netcdf.i90
 time_int_cn.i90
-ch_resolution_fs.i90
-read_data_wray.i90
-read_init.i90
 time_int_krylov_3d.i90
+Compiling Fortran...
 wlt_3d_main.i90
-reverse_endian.i
-r1mach.i
-needblas.i
-gaussq.i
-fftpacktvms.i
-dtrsm.i
-dqage.i
-dqag.i
-dgels.i
-dgeev.i
-dgamma.i
-derfc.i
-derf.i
-d1mach.i
 Linking...
+LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP106.tmp" with contents
+[
+/nologo /o"Debug/wlt_3d.bsc" 
+".\Debug\additional_nodes.sbr"
+".\Debug\ch_resolution_fs.sbr"
+".\Debug\d1mach.sbr"
+".\Debug\debug_vars.sbr"
+".\Debug\default_util.sbr"
+".\Debug\derf.sbr"
+".\Debug\derfc.sbr"
+".\Debug\dgamma.sbr"
+".\Debug\dgeev.sbr"
+".\Debug\dgels.sbr"
+".\Debug\dqag.sbr"
+".\Debug\dqage.sbr"
+".\Debug\dtrsm.sbr"
+".\Debug\elliptic_solve_3d.sbr"
+".\Debug\elliptic_solve_3d_vars.sbr"
+".\Debug\fft.sbr"
+".\Debug\fft.interface.temperton.sbr"
+".\Debug\fft_util.sbr"
+".\Debug\fftpacktvms.sbr"
+".\Debug\gaussq.sbr"
+".\Debug\geometric_domain_decomposition.sbr"
+".\Debug\hyperbolic.sbr"
+".\Debug\input_files_reader.sbr"
+".\Debug\io.sbr"
+".\Debug\io_3d.sbr"
+".\Debug\io_3d_vars.sbr"
+".\Debug\math.sbr"
+".\Debug\needblas.sbr"
+".\Debug\parallel.sbr"
+".\Debug\r1mach.sbr"
+".\Debug\read_data_wray.sbr"
+".\Debug\read_init.sbr"
+".\Debug\read_netcdf.sbr"
+".\Debug\sgs_incompressible.sbr"
+".\Debug\shared_modules.sbr"
+".\Debug\spectra.sbr"
+".\Debug\time_int_cn.sbr"
+".\Debug\time_int_krylov_3d.sbr"
+".\Debug\util_3d.sbr"
+".\Debug\vector_util.sbr"
+".\Debug\wavelet_3d.sbr"
+".\Debug\wavelet_3d_vars.sbr"
+".\Debug\wavelet_3d_wrk.sbr"
+".\Debug\wavelet_3d_wrk_vars.sbr"
+".\Debug\wavelet_filters.sbr"
+".\Debug\wavelet_filters_vars.sbr"
+".\Debug\wlt_3d_main.sbr"
+".\Debug\wlt_3d_main_vars.sbr"
+".\Debug\zgetrf.sbr"
+".\Debug\zgetri.sbr"
+".\Debug\external_flow_box.PARAMS.sbr"
+".\Debug\external_flow_box.sbr"]
+Creating command line "bscmake.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP106.tmp"
+Creating browse info file...
+<h3>Output Window</h3>
 
 
 
 <h3>Results</h3>
-wlt_3d.exe - 0 error(s), 0 warning(s)
+wlt_3d.exe - 0 error(s), 1 warning(s)
 </pre>
 </body>
 </html>

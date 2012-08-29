@@ -14,15 +14,10 @@ include $(TOP)makefile.globals
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 # Define list of all object files to be made
-# fft_util.o
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
-OBJ  	=     	shared_modules.o   wavelet_3d.o wavelet_3d_wrk.o input_files_reader.o io_3d.o \
-		  vector_util.o  write_amira_psi_format.o \
-		 write_amira_am_format.o  ${EOBJ}
+OBJ  	=     	shared_modules.o   wavelet_3d.o wavelet_3d_wrk.o input_files_reader.o \
+		parallel.o io_3d.o \
+		vector_util.o  write_amira_psi_format.o \
+		write_amira_am_format.o 
 
 
 

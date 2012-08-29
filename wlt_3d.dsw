@@ -15,6 +15,54 @@ Package=<4>
 
 ###############################################################################
 
+Project: "analyze_geometry"=.\POST_PROCESS\analyze_geometry\analyze_geometry.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "analyze_geometry_2d"=.\POST_PROCESS\ANALYZE_GEOMETRY\analyze_geometry_2d\analyze_geometry_2d.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "c_wlt_inter"=.\POST_PROCESS\c_wlt_inter\c_wlt_inter.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "compare_solutions"=.\compare_solutions\compare_solutions.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "convert_output_format"=.\POST_PROCESS\CONVERT_OUTPUT_FORMAT\convert_output_format\convert_output_format.dsp - Package Owner=<4>
 
 Package=<5>
@@ -39,7 +87,55 @@ Package=<4>
 
 ###############################################################################
 
+Project: "res2matlab"=.\post_process\res2matlab\res2matlab.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "res2vis"=.\res2vis\res2vis.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "stats_isoturb"=.\post_process\view_spectra\stats_isoturb.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "stats_isoturb adaptive"=".\stats_isoturb adaptive\stats_isoturb adaptive.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "stats_time_average"=.\stats_time_average\stats_time_average.dsp - Package Owner=<4>
 
 Package=<5>
 {{{

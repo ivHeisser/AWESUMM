@@ -1,11 +1,11 @@
 MODULE wlt_trns_vars
   USE wlt_vars
   USE lines_database
-
   INTEGER ,PARAMETER :: TYPE_DB = DB_TYPE_LINES ! so main knows which db module is being used.
 
   !=========================== Public variables related to lines db tranforms =========================================
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
+  INTEGER, PUBLIC :: j_mn_DB, j_mx_DB
 !OLD  INTEGER, DIMENSION (:,:), ALLOCATABLE :: nlv,nlvj
 
 !  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! indx routine from indx (1-nwlt) to coordinate (1:dim)
@@ -25,7 +25,7 @@ MODULE wlt_trns_vars
      INTEGER :: real_length                      ! real size of the allocated array p(:)
      INTEGER :: shift                            ! used for finding coordinates of bounary points in V cycle, when j < j_lev_DB
   END TYPE indx_type_DB
-  TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:) :: indx_DB
+  TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:), TARGET :: indx_DB
                                                           !indx_DB(j_df,wlt_type,face_type,j) j_df level of derivative
   TYPE ( indx_list_DB ) , ALLOCATABLE, DIMENSION(:) , TARGET   :: indx_list_DB_array ! main buffer for sub arrays pointed to by
                                                                                      ! p() in index_type_DB

@@ -18,6 +18,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE debug_vars
   !
   ! case specific variables
   !
@@ -44,14 +45,17 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
-    PRINT *, '*****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = 1
     n_time_levels = 1  !--3 time levels
@@ -61,7 +65,7 @@ CONTAINS
     n_var_additional = 1 !-- heat flux pressure
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
-    n_var_exact = 1 !--One exact solution for u,v,w
+    n_var_exact = 2 !--One exact solution for u,v,w
 
     n_var_pressure  = n_var_time_levels + 1 !pressure
 
@@ -143,16 +147,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
   !
@@ -187,9 +193,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -466,11 +473,11 @@ CONTAINS
   END SUBROUTINE user_stats
 
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
@@ -569,6 +576,11 @@ CONTAINS
     !
     use_default = .TRUE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
   END SUBROUTINE user_scales
 
 SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
@@ -644,5 +656,25 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 END MODULE user_case

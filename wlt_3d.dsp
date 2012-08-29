@@ -43,19 +43,19 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:power /check:overflow /compile_only /debug:full /fpconstant /fpp /include:"Release/" /nologo /traceback
-# SUBTRACT F90 /check:underflow
+# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Release/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# SUBTRACT F90 /check:noflawed_pentium /check:overflow /check:underflow /fpconstant
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
-# ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
+# ADD CPP /nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /c
 # ADD BASE RSC /l 0x409 /d "NDEBUG"
-# ADD RSC /l 0x409 /d "NDEBUG"
+# ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /machine:I386
-# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /debug /machine:I386
-# SUBTRACT LINK32 /incremental:yes
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /machine:I386
+# SUBTRACT LINK32 /debug
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
@@ -71,10 +71,10 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /compile_only /dbglibs /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
-# SUBTRACT F90 /warn:nouninitialized /warn:unused
+# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI" /define:"_OLEG_CONV" /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage
+# SUBTRACT F90 /assume:underscore /check:arg_temp_created /check:underflow /fpscomp:filesfromcmd /fpscomp:ldio_spacing /warn:declarations /warn:nouninitialized /warn:unused /winapp
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
 # ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
@@ -82,8 +82,8 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /debug /machine:I386
-# SUBTRACT LINK32 /pdb:none
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:no /debug /machine:I386
+# SUBTRACT LINK32 /pdb:none /map
 
 !ENDIF 
 
@@ -98,49 +98,17 @@ LINK32=link.exe
 
 SOURCE=.\additional_nodes.f90
 DEP_F90_ADDIT=\
-	".\Release\debug_vars.mod"\
-	".\Release\precision.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\wlt_vars.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90
-DEP_F90_CASE_=\
-	".\Release\elliptic_mod.mod"\
-	".\Release\elliptic_vars.mod"\
-	".\Release\fft_module.mod"\
-	".\Release\field.mod"\
-	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\misc_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\SGS_incompressible.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\sizes.mod"\
-	".\Release\spectra_module.mod"\
-	".\Release\util_mod.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\vector_util_mod.mod"\
-	".\Release\wavelet_filters_mod.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_trns_vars.mod"\
-	".\Release\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
 SOURCE=.\fft\ch_resolution_fs.f90
 DEP_F90_CH_RE=\
-	".\Release\debug_vars.mod"\
-	".\Release\precision.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\precision.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -160,7 +128,7 @@ SOURCE=.\d1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -173,19 +141,22 @@ SOURCE=.\debug_vars.f90
 
 SOURCE=.\default_util.f90
 DEP_F90_DEFAU=\
-	".\Release\debug_vars.mod"\
-	".\Release\field.mod"\
-	".\Release\io_3D.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
-	".\Release\user_case_db.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\io_3D.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\user_case.mod"\
+	".\Debug\user_case_db.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -205,7 +176,7 @@ SOURCE=.\derf.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -218,7 +189,7 @@ SOURCE=.\derfc.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -231,7 +202,8 @@ SOURCE=.\dgamma.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations /warn:nouncalled
 
 !ENDIF 
 
@@ -244,7 +216,7 @@ SOURCE=.\dgeev.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -257,7 +229,7 @@ SOURCE=.\dgels.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -270,7 +242,7 @@ SOURCE=.\dqag.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -283,7 +255,7 @@ SOURCE=.\dqage.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -296,7 +268,7 @@ SOURCE=.\dtrsm.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -305,22 +277,26 @@ SOURCE=.\dtrsm.f
 
 SOURCE=.\elliptic_solve_3d.f90
 DEP_F90_ELLIP=\
-	".\Release\debug_vars.mod"\
-	".\Release\elliptic_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\sizes.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\LOCAL_MATH.MOD"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -329,36 +305,55 @@ DEP_F90_ELLIP=\
 
 SOURCE=.\elliptic_solve_3d_vars.f90
 DEP_F90_ELLIPT=\
-	".\Release\precision.mod"\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
-SOURCE=.\endienness_small.f90
+SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow_box.f90
+DEP_F90_EXTER=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
 
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
+SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow_box.PARAMS.f90
 # End Source File
 # Begin Source File
 
 SOURCE=.\fft\fft.f90
 DEP_F90_FFT_F=\
-	".\Release\debug_vars.mod"\
-	".\Release\fft_interface_module.mod"\
-	".\Release\precision.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\fft_interface_module.mod"\
+	".\Debug\precision.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -367,8 +362,8 @@ DEP_F90_FFT_F=\
 
 SOURCE=.\fft\fft.interface.temperton.f90
 DEP_F90_FFT_I=\
-	".\Release\debug_vars.mod"\
-	".\Release\precision.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\precision.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -384,10 +379,10 @@ DEP_F90_FFT_I=\
 
 SOURCE=.\fft\fft_util.f90
 DEP_F90_FFT_U=\
-	".\Release\debug_vars.mod"\
-	".\Release\fft_module.mod"\
-	".\Release\precision.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -405,9 +400,12 @@ SOURCE=.\fft\fftpacktvms.f
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
+# ADD F90 /f77rtl /real_size:64
+
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /f77rtl /optimize:0 /real_size:64 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /check:bounds /warn:declarations
 
 !ENDIF 
 
@@ -420,59 +418,86 @@ SOURCE=.\gaussq.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=.\geometric_domain_decomposition.f90
+# End Source File
+# Begin Source File
+
+SOURCE=.\hyperbolic.f90
+DEP_F90_HYPER=\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
 # End Source File
 # Begin Source File
 
 SOURCE=.\input_files_reader.f90
 DEP_F90_INPUT=\
-	".\Release\debug_vars.mod"\
-	".\Release\precision.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\precision.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
 # End Source File
 # Begin Source File
 
+SOURCE=".\C++\io.cxx"
+# End Source File
+# Begin Source File
+
 SOURCE=.\io_3d.f90
 DEP_F90_IO_3D=\
-	".\Release\additional_nodes.mod"\
-	".\Release\debug_vars.mod"\
-	".\Release\elliptic_vars.mod"\
-	".\Release\endianness_mod.mod"\
-	".\Release\field.mod"\
-	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\misc_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\penalization.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
-	".\Release\wavelet_filters_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_trns_vars.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /stand:none
 
 !ENDIF 
 
@@ -483,16 +508,40 @@ SOURCE=.\io_3d_vars.f90
 # End Source File
 # Begin Source File
 
+SOURCE=.\math.f90
+DEP_F90_MATH_=\
+	".\Debug\precision.mod"\
+	
+# End Source File
+# Begin Source File
+
 SOURCE=.\needblas.f
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=.\parallel.f90
+DEP_F90_PARAL=\
+	".\Debug\debug_vars.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\user_case_db.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_PARAL=\
+	".\Debug\db_tree_vars.mod"\
+	".\Debug\domain_geometric.mod"\
+	".\Debug\domain_zoltan.mod"\
+	".\Debug\mpif.h"\
+	
 # End Source File
 # Begin Source File
 
@@ -502,7 +551,8 @@ SOURCE=.\r1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -511,9 +561,9 @@ SOURCE=.\r1mach.f
 
 SOURCE=.\read_data_wray.f90
 DEP_F90_READ_=\
-	".\Release\debug_vars.mod"\
-	".\Release\fft_module.mod"\
-	".\Release\precision.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\precision.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -529,20 +579,20 @@ DEP_F90_READ_=\
 
 SOURCE=.\read_init.f90
 DEP_F90_READ_I=\
-	".\Release\ch_resolution.mod"\
-	".\Release\debug_vars.mod"\
-	".\Release\endianness_mod.mod"\
-	".\Release\fft_module.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\read_data_wry.mod"\
-	".\Release\read_netcdf_mod.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\sizes.mod"\
-	".\Release\spectra_module.mod"\
-	".\Release\util_mod.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
+	".\Debug\ch_resolution.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\read_data_wry.mod"\
+	".\Debug\read_netcdf_mod.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -559,30 +609,15 @@ DEP_F90_READ_I=\
 SOURCE=.\read_netcdf.f90
 DEP_F90_READ_N=\
 	".\netcdf.inc"\
-	".\Release\debug_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
-# End Source File
-# Begin Source File
-
-SOURCE=.\reverse_endian.f
-DEP_F90_REVER=\
-	".\Release\precision.mod"\
-	
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+# ADD F90 /iface:default
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /iface:nomixed_str_len_arg /iface:default
 
 !ENDIF 
 
@@ -591,17 +626,22 @@ DEP_F90_REVER=\
 
 SOURCE=.\sgs_incompressible.f90
 DEP_F90_SGS_I=\
-	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\spectra_module.mod"\
-	".\Release\util_mod.mod"\
-	".\Release\vector_util_mod.mod"\
-	".\Release\wavelet_filters_mod.mod"\
-	".\Release\wavelet_filters_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\spectra_module.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
 	
 # End Source File
 # Begin Source File
@@ -621,8 +661,9 @@ SOURCE=.\shared_modules.f90
 
 SOURCE=.\fft\spectra.f90
 DEP_F90_SPECT=\
-	".\Release\debug_vars.mod"\
-	".\Release\fft_module.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -638,21 +679,21 @@ DEP_F90_SPECT=\
 
 SOURCE=.\time_int_cn.f90
 DEP_F90_TIME_=\
-	".\Release\debug_vars.mod"\
-	".\Release\elliptic_mod.mod"\
-	".\Release\misc_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\penalization.mod"\
-	".\Release\precision.mod"\
-	".\Release\SGS_incompressible.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
-	".\Release\util_mod.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\vector_util_mod.mod"\
-	".\Release\wlt_trns_mod.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\user_case.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -668,14 +709,15 @@ DEP_F90_TIME_=\
 
 SOURCE=.\time_int_krylov_3d.f90
 DEP_F90_TIME_I=\
-	".\Release\debug_vars.mod"\
-	".\Release\elliptic_mod.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -691,22 +733,22 @@ DEP_F90_TIME_I=\
 
 SOURCE=.\util_3d.f90
 DEP_F90_UTIL_=\
-	".\Release\debug_vars.mod"\
-	".\Release\misc_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\sizes.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wavelet_filters_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -715,11 +757,14 @@ DEP_F90_UTIL_=\
 
 SOURCE=.\vector_util.f90
 DEP_F90_VECTO=\
-	".\Release\debug_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -735,19 +780,17 @@ DEP_F90_VECTO=\
 
 SOURCE=.\wavelet_3d.f90
 DEP_F90_WAVEL=\
-	".\Release\debug_vars.mod"\
-	".\Release\precision.mod"\
-	".\Release\sizes.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wlt_trns_vars.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -756,34 +799,34 @@ DEP_F90_WAVEL=\
 
 SOURCE=.\wavelet_3d_vars.f90
 DEP_F90_WAVELE=\
-	".\Release\precision.mod"\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\wavelet_3d_wrk.f90
 DEP_F90_WAVELET=\
-	".\Release\additional_nodes.mod"\
-	".\Release\debug_vars.mod"\
-	".\Release\field.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\main_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\sizes.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wavelet_filters_vars.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_trns_vars.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\main_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -792,68 +835,87 @@ DEP_F90_WAVELET=\
 
 SOURCE=.\wavelet_3d_wrk_vars.f90
 DEP_F90_WAVELET_=\
-	".\Release\wlt_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\wavelet_filters.f90
 DEP_F90_WAVELET_F=\
-	".\Release\debug_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\sizes.mod"\
-	".\Release\wavelet_filters_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=.\wavelet_filters_vars.f90
-DEP_F90_WAVELET_FI=\
-	".\Release\precision.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=.\wlt_3d_main.f90
-DEP_F90_WLT_3=\
-	".\Release\debug_vars.mod"\
-	".\Release\default_mod.mod"\
-	".\Release\elliptic_mod.mod"\
-	".\Release\elliptic_vars.mod"\
-	".\Release\field.mod"\
-	".\Release\io_3D.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\kry_mod.mod"\
-	".\Release\main_vars.mod"\
-	".\Release\misc_vars.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\read_init_mod.mod"\
-	".\Release\read_netcdf_mod.mod"\
-	".\Release\SGS_incompressible.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\share_kry.mod"\
-	".\Release\sizes.mod"\
-	".\Release\time_int_cn_mod.mod"\
-	".\Release\user_case.mod"\
-	".\Release\util_mod.mod"\
-	".\Release\util_vars.mod"\
-	".\Release\wavelet_filters_mod.mod"\
-	".\Release\wavelet_filters_vars.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	".\Release\wlt_trns_util_mod.mod"\
-	".\Release\wlt_vars.mod"\
+NODEP_F90_WAVELET_F=\
+	".\Debug\db_tree.mod"\
+	".\Debug\db_tree_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /stand:none
+# SUBTRACT F90 /warn:unused
+
+!ENDIF 
+
+# End Source File
+# Begin Source File
+
+SOURCE=.\wavelet_filters_vars.f90
+DEP_F90_WAVELET_FI=\
+	".\Debug\precision.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\wlt_3d_main.f90
+DEP_F90_WLT_3=\
+	".\Debug\debug_vars.mod"\
+	".\Debug\default_mod.mod"\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\hyperbolic_solver.mod"\
+	".\Debug\io_3D.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\kry_mod.mod"\
+	".\Debug\main_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\read_init_mod.mod"\
+	".\Debug\read_netcdf_mod.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\time_int_cn_mod.mod"\
+	".\Debug\user_case.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+# ADD F90 /define:"_USE_USER_CLI _OLEG_CONV _MSC_VER" /optimize:0
+# SUBTRACT F90 /define:"_USE_USER_CLI" /define:"_OLEG_CONV" /define:"_MSC_VER"
 
 !ENDIF 
 
@@ -862,7 +924,7 @@ DEP_F90_WLT_3=\
 
 SOURCE=.\wlt_3d_main_vars.f90
 DEP_F90_WLT_3D=\
-	".\Release\precision.mod"\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
@@ -873,7 +935,7 @@ SOURCE=.\zgetrf.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -886,7 +948,7 @@ SOURCE=.\zgetri.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -895,10 +957,18 @@ SOURCE=.\zgetri.f
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl;fi;fd"
+# Begin Source File
+
+SOURCE=".\C++\io.h"
+# End Source File
 # End Group
 # Begin Group "Resource Files"
 
 # PROP Default_Filter "ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe"
 # End Group
+# Begin Source File
+
+SOURCE=.\netcdf.lib
+# End Source File
 # End Target
 # End Project

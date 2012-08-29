@@ -15,13 +15,14 @@ CONTAINS
   ! n_integrated     ! first n_integrated eqns will be acted on for time integration
   ! n_var_additional ! 
   ! n_var
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     USE precision
     USE share_vars
     USE share_consts
     USE pde
     USE util_mod
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
     PRINT * ,''
 
@@ -142,13 +143,14 @@ CONTAINS
     END IF
   END SUBROUTINE  user_exact_soln
   
-  SUBROUTINE user_initial_conditions (u, nwlt, ieq, t_local)
+  SUBROUTINE user_initial_conditions (u, nwlt, ieq, t_local, iter)
     USE precision
     USE pde
     USE share_consts
     USE share_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt, ieq
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nwlt,ieq), INTENT (INOUT) :: u
     REAL (pr), INTENT (IN) :: t_local
     u(:,1) = 0.e-12_pr
@@ -372,11 +374,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, dum
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0 ) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+    
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0 ) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- Internal points       !--- div(grad)
@@ -427,11 +432,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- div(grad):
@@ -771,14 +779,14 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN) :: u
   END SUBROUTINE user_stats
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     USE precision
     USE pde
     USE share_vars
     USE share_consts
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
@@ -899,6 +907,12 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     ! Ignore the output of this routine and use default scales routine
     use_default = .TRUE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
   END SUBROUTINE user_scales
 
   SUBROUTINE user_set_dt (use_default, u, n, cfl)

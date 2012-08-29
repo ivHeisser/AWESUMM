@@ -1,0 +1,102 @@
+# Rules for the production of input files (OUT_INPUT)
+# from a correspondent input file (BASE_INPUT_FILE)
+# (new input file will be placed into the directory TEST_DIR)
+# by commenting some lines (-) and inserting others (+) :
+# - parameter_to_remove
+# + parameter_to_add = value1, ... etc
+#
+#  three required arguments:
+#  BASE_INPUT_FILE,  TEST_DIR,  OUT_INPUT
+
+# --------------------------------------------------------------------
+# these rules are used for "traditional" restart/restart as IC testing
+# through util/RUN_2.sh (make test2) script
+# --------------------------------------------------------------------
+
+# run to j_mx=6, as prescribed by base.inp
+BASE_INPUT	EllipticTest1/test_in/base.inp
+TEST_DIR	EllipticTest1/results
+OUT_INPUT	case_elliptic_poisson_db_wrk.inp
++ file_gen = 'case_elliptic_poisson_db_wrk.'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_lines.inp
++ file_gen = 'case_elliptic_poisson_db_lines.'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree.inp
++ file_gen = 'case_elliptic_poisson_db_tree.'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree1.inp
++ file_gen = 'case_elliptic_poisson_db_tree1.'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_treef.inp
++ file_gen = 'case_elliptic_poisson_db_treef.'
+
+
+
+# run to j_mx=4
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_wrk_restart.inp
++ file_gen = 'case_elliptic_poisson_db_wrk_restart.'
++ J_MX = 4
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_lines_restart.inp
++ file_gen = 'case_elliptic_poisson_db_lines_restart.'
++ J_MX = 4
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree_restart.'
++ J_MX = 4
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree1_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree1_restart.'
++ J_MX = 4
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_treef_restart.inp
++ file_gen = 'case_elliptic_poisson_db_treef_restart.'
++ J_MX = 4
+
+
+
+# restart from j=4 and run till j=6
+BASE_INPUT	EllipticTest1/test_in/base.inp
+TEST_DIR	EllipticTest1/results
+OUT_INPUT	case_elliptic_poisson_db_wrk_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_wrk_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_wrk_restart.0000.res'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_lines_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_lines_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_lines_restart.0000.res'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_tree_restart.0000.res'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree1_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree1_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_tree1_restart.0000.res'
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_treef_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_treef_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_treef_restart.0000.res'
+
+
+

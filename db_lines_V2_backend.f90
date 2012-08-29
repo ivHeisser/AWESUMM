@@ -1,4 +1,4 @@
-!  Lines database (fortran version 3)
+!  Lines database (fortran version 3) 
 !  by Alexei Vezolainen
 !  April 2005
 !  modified by Daniel Goldstein 
@@ -85,6 +85,8 @@ CONTAINS
     INTEGER :: init_lines_db_backend          ! returns # of points added
     !INTEGER :: use_init_flag                  ! internal or bnd init flags
 
+    IF (ALLOCATED(FINEST_MESH)) DEALLOCATE (FINEST_MESH)
+    IF (ALLOCATED(PERIODIC)) DEALLOCATE (PERIODIC)
     ALLOCATE (FINEST_MESH(dim), PERIODIC(dim), STAT=ierr)          ! initialize globals
     IF (ierr.NE.0) THEN
        WRITE (*,'(A)') 'ERROR: allocating FINEST_MESH(:) and PERIODIC(:)'
@@ -105,6 +107,7 @@ CONTAINS
        WRITE( *, '("               PERIODIC= ", 3(i6,1x) )' ) PERIODIC
     END IF
 
+    IF (ALLOCATED(faces)) DEALLOCATE (faces)
     ALLOCATE (faces(dim))                                          ! allocate the database itself
     DO i=1,dim                                                     !  and initialize each face
        CALL initialize_the_face_for_dim (i)              !
@@ -118,6 +121,7 @@ CONTAINS
 	   return
     END IF
 
+    IF (ALLOCATED (products)) DEALLOCATE (products)
     ALLOCATE (products(0:dim))                                      ! single dimension conversion
     factor = 2**(jmin-1)                                            !  for the coordinates on grid J_MIN
     products(0) = 1                                                 ! array: (1, Nx, Nx*Ny, Nx*Ny*Nz)

@@ -3,44 +3,67 @@
 #
 
 TOP = ../../../
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
+include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
-# include machine specific settings based on HOSTNAME environment variable
-include $(TOP)makefiles.machine_specific/makefile.$(HOSTNAME)
+# Set DB related flags
+FFLAGS += $(DBEXTRAFLAG)
+CCFLAG += $(DBEXTRAFLAG)
 
+# Set MPI related flags
+EXECTYPE = $(DB)
+ifeq ($(MULTIPROC),1)
+FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
+LINKLIB += $(MPILIB)
+EXECTYPE = parallel
+endif
 
-# Define rule to make f90 files
-%.o : ../../../%.f90
+# Define rule to make .o and .cc.o files
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : $(TOP)C++/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+%.local.o : %.local.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+
 
 # Define list of all object files to be made
 # fft_util.o
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
+OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
+		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+		autoCAD_geometry.o additional_nodes.o \
+		wavelet_3d.o coord_mapping.o \
+		domain_geometric.o domain_zoltan_empty.o parallel.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
+		io.cc.o io_3d.o \
+		tll_tree.cc.o \
+                fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
+
+
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
 else
-   EOBJ    =  endienness_big.o 
+   LINKFLAGS:=${CCFLAG}
 endif
-OBJ  	=     	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
-		${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
-                $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_filters_vars.o \
-                elliptic_solve_3d_vars.o additional_nodes.o wavelet_3d.o \
-                $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o vector_util.o \
-                util_3d.o user_case_stubs.o input_files_reader.o io_3d.o \
-                fft1.o wlt_xxx.o \
-                parameters.o ft_aux.o turb_stats.o bins.o
-
-c_wlt_turbstats.out : $(OBJ)  c_wlt_turbstats.f90 
-	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 \
-	-o c_wlt_turbstats.out
-
-#c_wlt_turbstats.levfilt.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.levfilt.f90 
-#	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90\
-#	-o c_wlt_turbstats.levfilt.out
 
 
-$(OBJ): makefile
+EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_adaptive_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
+all: $(OBJ)  c_wlt_turbstats.local.o
+	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o $(EXEC)
+
+
+
+user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 fft1.o: $(TOP)fft/adaptive/fft1.f
-	$(FC77) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)
+	$(FC77) $(F77FLAGS) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)
 
 bins.o: $(TOP)TestCases/util/bins.f90
 	$(FC) $(FFLAGS) -c $(TOP)TestCases/util/bins.f90
@@ -48,20 +71,13 @@ bins.o: $(TOP)TestCases/util/bins.f90
 wlt_xxx.o: $(TOP)fft/adaptive/wlt_xxx.f90
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/wlt_xxx.f90
 
-ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.o
+ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.local.o
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/ft_aux.f90
 
-user_case_stubs.o: $(TOP)user_case_stubs.f90
-	$(FC) $(FFLAGS) $(TOP)user_case_stubs.f90 -c -o
 
-turb_stats.o: turb_stats.f90 parameters.o
-	$(FC) $(FFLAGS) turb_stats.f90 -c -o turb_stats.o
-
-parameters.o: parameters.f90
-	$(FC) $(FFLAGS) parameters.f90 -c -o parameters.o
 
 clean:
-	@\rm -rf *.mod *.o
+	@\rm -rf $(CLEANFLS)
 distclean: clean
-	rm -rf c_wlt_turbstats.out
+	@\rm -rf  *~ test_in/*~
 

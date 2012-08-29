@@ -19,6 +19,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE debug_vars
   !
   ! case specific variables
   !
@@ -49,14 +50,17 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
-    PRINT *, '*****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
+       PRINT *, '*****************************************************'
+    END IF
 
     
     IF(passive_scalar) THEN
@@ -166,16 +170,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
   !
@@ -209,9 +215,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -273,10 +280,12 @@ CONTAINS
     !
     Umn = 0.0_pr
 
-    DO i=0,5
-      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
-    END DO
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+    IF (verb_level.GT.0) THEN
+       DO i=0,5
+          PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+       END DO
+       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+    END IF
 
 
 
@@ -470,7 +479,9 @@ CONTAINS
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
 
     scl_p = dt*MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
+
+    IF (verb_level.GT.0) &
+         PRINT *, 'scl_p=',scl_p
 
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p)  !
 
@@ -479,8 +490,10 @@ CONTAINS
     p = p + dp(:,1)/dt
 
     
-    PRINT *,'After projection: div=',MAXVAL(ABS(Laplace_rhs (u(:,1:dim), nlocal, dim, meth)))
-	PRINT *,' '
+    IF (verb_level.GT.0) THEN
+       PRINT *,'After projection: div=',MAXVAL(ABS(Laplace_rhs (u(:,1:dim), nlocal, dim, meth)))
+       PRINT *,' '
+    END IF
 
   END SUBROUTINE user_project
 
@@ -708,14 +721,14 @@ CONTAINS
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev_timestep_loc, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -815,11 +828,11 @@ CONTAINS
   END SUBROUTINE user_stats
 
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
@@ -919,6 +932,7 @@ CONTAINS
     USE precision
     USE pde
     USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -929,7 +943,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -937,6 +951,11 @@ CONTAINS
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -956,15 +975,27 @@ CONTAINS
           ie_index = l_n_var_adapt_index(ie)
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+             CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+             
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2) )
+             itmp = nlocal
+             CALL parallel_global_sum( REAL=scl(ie) )
+             CALL parallel_global_sum( INTEGER=itmp )
+             scl(ie) = SQRT ( scl(ie)/itmp )
+
           ELSE IF ( Scale_Meth == 3) THEN ! Use L2 scale using dA
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+             CALL parallel_global_sum( REAL=scl(ie) )
+             scl(ie) = SQRT ( scl(ie)/sumdA_global )
+
           ELSE
-             PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-             PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-             PRINT *, 'Exiting ...'
-             stop
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
+                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                PRINT *, 'Exiting ...'
+             END IF
+             CALL parallel_finalize; STOP
           END IF
        END IF
     END DO
@@ -994,10 +1025,12 @@ CONTAINS
           ! temporally filter scl
           IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
           scl = scaleCoeff * scl
-          WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-               ie, scl(ie), scaleCoeff(ie)
-          WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
+             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                  ie, scl(ie), scaleCoeff(ie)
+             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+          END IF
        END IF
     END DO
 
@@ -1013,6 +1046,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1034,7 +1068,8 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
-
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
+  
 END SUBROUTINE user_cal_cfl
 
 !******************************************************************************************
@@ -1080,5 +1115,25 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 END MODULE user_case

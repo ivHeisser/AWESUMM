@@ -37,6 +37,7 @@ MODULE user_case
   USE input_file_reader
   USE additional_nodes
   USE wlt_FWH
+  USE debug_vars
   !
   ! case specific variables
   !
@@ -65,14 +66,21 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    LOGICAL :: do_verb
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE VORTEX ARRAY '
-    PRINT *, '*****************************************************'
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE VORTEX ARRAY '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = dim + 2 
     n_time_levels = 1  !--3 time levels
@@ -187,16 +195,18 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -232,9 +242,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -267,8 +278,8 @@ CONTAINS
 
    u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1))
 
-
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+   IF (verb_level.GT.0) &
+        WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
 
   END SUBROUTINE user_initial_conditions
@@ -364,9 +375,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -616,14 +627,14 @@ CONTAINS
 
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -857,11 +868,11 @@ CONTAINS
 
   END SUBROUTINE user_stats
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
@@ -946,6 +957,7 @@ CONTAINS
   ! 
   SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -954,12 +966,18 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    INTEGER :: ie, ie_index
-  REAL (pr) :: floor
+    INTEGER :: ie, ie_index, itmp
+    REAL (pr) :: floor
     !
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE. 
+
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
 
 	  floor = 1.e-6_pr
 	  scl   = 1.0_pr
@@ -968,15 +986,24 @@ CONTAINS
 			ie_index = l_n_var_adapt_index(ie)
 			IF( Scale_Meth == 1 ) THEN ! Use Linf scale
 			   scl(ie)= MAXVAL ( ABS( u(1:nlocal,ie_index) ) )
+                           CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                           
 			ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-			   scl(ie)= SQRT ( SUM( (u(1:nlocal,ie_index)**2) )/nlocal  )
+			   scl(ie) = SUM( (u(1:nlocal,ie_index)**2) )
+                           itmp = nlocal
+                           CALL parallel_global_sum( REAL=scl(ie) )
+                           CALL parallel_global_sum( INTEGER=itmp )
+                           scl(ie) = SQRT ( scl(ie)/itmp )
+                           
 			ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
 !			   scl(ie)= SQRT ( SUM( (u(1:nlocal,ie_index)**2)*dA )/ sumdA  )
 			ELSE
-			   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-			   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-			   PRINT *, 'Exiting ...'
-			   stop
+                           IF (par_rank.EQ.0) THEN
+                              PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                              PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                              PRINT *, 'Exiting ...'
+                           END IF
+			   CALL parallel_finalize; STOP
 			END IF
 			IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
 		 END IF
@@ -989,6 +1016,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1011,6 +1039,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(2) = (ABS(u(i,3)/u(i,1))+1.0_pr) * dt/h_arr(2,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 
@@ -1063,6 +1092,27 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
   REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
 END SUBROUTINE  user_sgs_force
+
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 
 END MODULE user_case

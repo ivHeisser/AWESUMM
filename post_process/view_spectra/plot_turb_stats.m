@@ -2,13 +2,17 @@ function  plot_turb_stats(Ntotal, DIR, file,iter_range_in,eps,eps_simulation, vi
       plotnum,legendstr,do_movie,plotDir,max_x_axis,plot_prepost)
 global POSTPROCESS_DIR
 global lw
-global lspec
+global lspec 
+global compression_flag
+global file_num
+Ntotal = [256^3, 256^3, 256^3, 256^3, 256^3]
 % 
+compression_flag = logical(1);
 usegrid = 1 %put grid on all plots
 % for scaling tke plots
 %if( Ntotal == 128^3 )
-    maxtke = 495.21 % nc.0 DNS file
-    maxdiss = 0.51915E+04 % nc.0 DNS file
+    maxtke = 500  % nc.0 DNS file
+    maxdiss = 0.2455519E+04   % nc.0 DNS file
 
     %elseif( Ntotal == 256^3 )
  %    maxtke =  494.404 % nc.0 DNS file
@@ -44,51 +48,54 @@ if( length(iter_range_in) == 1 )
 % Plot line widthfiguire
 
 % BW only for paper
-if( 0)
-if(plotnum==1) ;lclr = 'k--' ;end
-if(plotnum==2) ;lclr = 'k--' ;end
-if(plotnum==3) ;lclr = 'k-.'  ;end
-if(plotnum==4) ;lclr = lspec(4,:);end
-if(plotnum==5) ;lclr = lspec(5,:);end
-if(plotnum==6) ;lclr = lspec(6,:);end
-if(plotnum==7) ;lclr = lspec(7,:);end
-if(plotnum==8) ;lclr = lspec(8,:);end
+if logical(0)
+    if(plotnum==1) ;lclr = 'k--' ;end
+    if(plotnum==2) ;lclr = 'k--' ;end
+    if(plotnum==3) ;lclr = 'k-.'  ;end
+    if(plotnum==4) ;lclr = lspec(4,:);end
+    if(plotnum==5) ;lclr = lspec(5,:);end
+    if(plotnum==6) ;lclr = lspec(6,:);end
+    if(plotnum==7) ;lclr = lspec(7,:);end
+    if(plotnum==8) ;lclr = lspec(8,:);end
 end
 
 % BW and color for thesis for presentation
-if( 0)
-if(plotnum==1) ;lclr = lspec(1,:);lclr_rts = [lspec(1,1:1), ':']; end
-if(plotnum==2) ;lclr = lspec(2,:);lclr_rts = [lspec(2,1:1), ':'];end
-if(plotnum==3) ;lclr = lspec(3,:);lclr_rts = [lspec(3,1:1), ':'];end
-if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
-if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
-if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
-if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
-if(plotnum==8) ;lclr = lspec(8,:);lclr_rts = [lspec(8,1:1), ':'];end
+if logical(0)
+    if(plotnum==1) ;lclr = lspec(1,:);lclr_rts = [lspec(1,1:1), ':']; end
+    if(plotnum==2) ;lclr = lspec(2,:);lclr_rts = [lspec(2,1:1), ':'];end
+    if(plotnum==3) ;lclr = lspec(3,:);lclr_rts = [lspec(3,1:1), ':'];end
+    if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
+    if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
+    if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
+    if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
+    if(plotnum==8) ;lclr = lspec(8,:);lclr_rts = [lspec(8,1:1), ':'];end
+    if(plotnum==9) ;lclr = lspec(9,:);lclr_rts = [lspec(9,1:1), ':'];end
 end
 %lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'r: ' ]; %color
+lspec
+plotnum
 lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 
 % color for presentation
-if(0)
-if(plotnum==1) ;lclr = 'k--';end
-if(plotnum==2) ;lclr = 'r--';end
-if(plotnum==3) ;lclr = 'b--';end
-if(plotnum==4) ;lclr = 'g--';end
-if(plotnum==5) ;lclr = 'k-.';end
-if(plotnum==6) ;lclr = 'r-.';end
-if(plotnum==7) ;lclr = 'b-.';end
-if(plotnum==8) ;lclr = 'g-.';end
-if(plotnum==9) ;lclr = 'k';end
-if(plotnum==10) ;lclr = 'r';end
-if(plotnum==11) ;lclr = 'b';end
-if(plotnum==12) ;lclr = 'g';end
+if logical(0)
+    if(plotnum==1) ;lclr = 'k--';end
+    if(plotnum==2) ;lclr = 'r--';end
+    if(plotnum==3) ;lclr = 'b-.';end
+    if(plotnum==4) ;lclr = 'g- ';end
+    if(plotnum==5) ;lclr = 'm: ';end
+    if(plotnum==6) ;lclr = 'k--';end
+    if(plotnum==7) ;lclr = 'b-.';end
+    if(plotnum==8) ;lclr = 'g-.';end
+    if(plotnum==9) ;lclr = 'k';end
+    if(plotnum==10) ;lclr = 'r';end
+    if(plotnum==11) ;lclr = 'b';end
+    if(plotnum==12) ;lclr = 'g';end
 end
 
 %clear plots if this is the first data series (plotnum==1) 
 if(plotnum == 1)
-  for i=1:10
+  for i=1:11
      setup_fig(fig+i,'')
      clf;hold off
    end
@@ -117,7 +124,7 @@ fprintf('Base file name: %s \n', spectrafile )
  %   end
  %end
  
- %
+ %c
  % Biuld spectra is not there Olny if .turbstats file exists. This is an
  %  indicator that the postprocessing has been done..
  %
@@ -141,10 +148,8 @@ fprintf('Base file name: %s \n', spectrafile )
 end
 
 if( exist( [ spectrafile 'turbstats'] ) )
+    spectrafile
     fstat = load( [ spectrafile 'turbstats'] );
-    
-
-    
     %%%%%%%%%%%%%%%%%
     %tke
     setup_fig(fig,'TKE')
@@ -156,7 +161,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %plot([ 0.16 0.16], [0 .60],'k','LineWidth',lw); % station 2
     %text( 0.06, .85, 'Station 1','FontSize',24,'FontName','Times');
     %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
-    axis([0  max_x_axis 0 1]);
+    axis([0  max_x_axis 0 1.5]);
     if(usegrid) grid on; end;
     %title('Total Kinetic Energy')
     ylabel('Resolved Kinetic Energy');
@@ -189,18 +194,33 @@ if( exist( [ spectrafile 'turbstats'] ) )
     end
     %eval(['print -dpsc2 ' file '.tkediss.eps']);
 
-    setup_fig(fig+3,'Compression')
+    if compression_flag
+        setup_fig(fig+3,'Compression')
+    else
+        setup_fig(fig+3,'# of grid points')
+    end
     %if(plotnum == 1) ;clf;end
     %%%%%%%%%%%%%%%%%
     % compression
     %if(plotnum>1) ;hold on;end
-    plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal),[lclr ],'LineWidth',lw)
+    if compression_flag
+        plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal(file_num)),[lclr ],'LineWidth',lw)
+        axis([0 max_x_axis 99.4 100]);
+    else
+        plot(fstat(:,1),fstat(:,7),[lclr ],'LineWidth',lw)
+        axis auto
+        set(gca,'xlim',[0 max_x_axis]);
+    end
     hold on;
-    axis([0 max_x_axis 99.5 100]);
     %axis([0 max_x_axis 0 100]);
     if(usegrid) grid on; end;
     %title('Compression ')
-    ylabel('% compression (discarded points)');
+    if compression_flag
+        ylabel('% compression (discarded points)');
+        set(gca,'Ylim',[99.4 100])
+    else
+        ylabel('# of grid points points');
+    end
     xlabel('time ');
      if(plotnum>1)
         add2legend(legendstr);
@@ -208,30 +228,26 @@ if( exist( [ spectrafile 'turbstats'] ) )
         legend(legendstr);
      end
      set(gcf,'Position',[0 0   600 500])
-     set(gca,'Ylim',[99.5 100])
+    if compression_flag
+        set(gca,'Ylim',[99.4 100])
+    end
         %%%%%%%%%%%%%%%%%
     % scl
-    setup_fig(fig+4,'Thresh. Scale')
+    setup_fig(fig+4,'Taylor Microscale Reynolds number')
     %if(plotnum == 1) ;clf;hold off;end    
     if(plotnum>1) ;hold on;end
-    plot(fstat(:,1),fstat(:,4),[lclr ]); hold on
-    plot(fstat(:,1),fstat(:,5),[lclr ])
-    plot(fstat(:,1),fstat(:,6),[lclr ])
-    axis([0 max_x_axis 0 100]);
+    plot(fstat(:,1),fstat(:,30),[lclr ]); 
+    axis auto
+    set(gca,'xlim',[0 max_x_axis]);
     if(usegrid) grid on; end;
-    title('Scale for threshold')
-    ylabel('Scale');
+    title('Taylor Microscale Reynolds number')
+    ylabel('Re_\lambda');
     xlabel('time ');
-     if(plotnum>1)
+    if(plotnum>1)
         add2legend(legendstr);
-        add2legend(legendstr);
-         add2legend(legendstr);
-   else
+    else
         legend(legendstr);
-         add2legend(legendstr);
-         add2legend(legendstr);
-  end
-  
+    end
     %%%%%%%%%%%%%%%%%
     % Skewness of velocity
     setup_fig(fig+5,'Skewness du_i/dx_j')
@@ -259,19 +275,40 @@ if( exist( [ spectrafile '_log'] ) )
     fstat = load( [ spectrafile '_log'] );
     %%%%%%%%%%%%%%%%%
     % compression
-    setup_fig(fig+3,'Compression')
+    if compression_flag
+        setup_fig(fig+3,'Compression');
+    else
+        setup_fig(fig+3,'# of grid points');
+    end
+
+    
     %if(plotnum == 1) ;clf;end
     if(plotnum>1) ;hold on;end
     %HACK becuase giuliano changed column 5 of log file
-    if fstat(1,5) < 1.0 % already compression
-        plot(fstat(:,1),100.0* fstat(:,5),[lclr_rts ],'LineWidth',lw)
-    else % col 5 is nwlt
-        plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal),[lclr_rts ],'LineWidth',lw)
+    if compression_flag
+        if fstat(1,5) < 1.0 % already compression
+            plot(fstat(:,1),100.0* fstat(:,5),[lclr_rts ],'LineWidth',lw)
+        else % col 5 is nwlt
+            plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal(file_num)),[lclr_rts ],'LineWidth',lw)
+        end
+        axis([0 max_x_axis 99.4 100]);
+    else
+        if fstat(1,5) < 1.0 % already compression
+            plot(fstat(:,1),fstat(:,5)*Ntotal(file_num),[lclr_rts ],'LineWidth',lw)
+        else % col 5 is nwlt
+            plot(fstat(:,1),fstat(:,5),[lclr_rts ],'LineWidth',lw)
+        end
+        axis auto
+        set(gca,'xlim',[0 max_x_axis]);
     end
-    axis([0 max_x_axis 99.5 100]);
     if(usegrid) grid on; end;
-    title('% wavelet compression')
-    ylabel('% compression');
+    if compression_flag
+        title('% wavelet compression');
+        ylabel('% compression');
+    else
+        title('# of grid points');
+        ylabel('# of grid points');
+    end
     xlabel('time ');
      if(plotnum>1)
         add2legend([legendstr ' from user stats']);
@@ -439,7 +476,7 @@ end
 		
 		
 		    if(plotnum>1) ;hold on;end
-            plot(fturb(:,1),( 100.0 * fturb(:,5)./(fturb(:,4) + fturb(:,5))), [lclr ],'LineWidth',lw)
+            plot(fturb(:,1),( 100.0 * abs(fturb(:,5))./(fturb(:,4) + abs(fturb(:,5)))), [lclr ],'LineWidth',lw)
 		    set(gca,'XLim',[0 max_x_axis ])
             axis([0 max_x_axis 0 50]);     
             if(usegrid) grid on; end;
@@ -511,6 +548,7 @@ end
 
 
 function setup_fig(num,title)
+global compression_flag
 figure(num)
 set(gca,'FontSize',24); %24 good for including in 2 col tex output
 set(gca,'FontName','Times')

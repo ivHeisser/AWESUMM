@@ -42,9 +42,10 @@ RSC=rc.exe
 # PROP Intermediate_Dir "Release"
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
-# ADD F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /include:"Release/" /nologo /warn:argument_checking /warn:nofileopt
+# SUBTRACT F90 /check:noflawed_pentium
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
-# ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
+# ADD CPP /nologo /MLd /W3 /Gi /GX /Od /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
 # ADD BASE RSC /l 0x409 /d "NDEBUG"
 # ADD RSC /l 0x409 /d "NDEBUG"
 BSC32=bscmake.exe
@@ -53,6 +54,7 @@ BSC32=bscmake.exe
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /machine:I386
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /machine:I386
+# SUBTRACT LINK32 /debug
 
 !ELSEIF  "$(CFG)" == "convert_output_format - Win32 Debug"
 
@@ -68,9 +70,9 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /debug:partial /fpp /include:"Debug/" /nologo /optimize:3 /real_size:64 /traceback /warn:argument_checking /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /debug:partial /fpp /include:"Debug/" /nologo /optimize:3 /real_size:32 /traceback /warn:argument_checking /warn:nofileopt
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /W3 /Gm /GX /ZI /Od /I "\Program Files\vtk42\include\vtk" /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /I "\Program Files\vtk42\include\vtk" /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
 # ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
@@ -93,7 +95,7 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=..\..\..\additional_nodes.f90
-DEP_F90_ADDIT=\
+NODEP_F90_ADDIT=\
 	".\Debug\precision.mod"\
 	".\Debug\wlt_vars.mod"\
 	
@@ -101,7 +103,7 @@ DEP_F90_ADDIT=\
 # Begin Source File
 
 SOURCE=..\convert_output_format.f90
-DEP_F90_CONVE=\
+NODEP_F90_CONVE=\
 	".\Debug\fft_module.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
@@ -118,7 +120,7 @@ DEP_F90_CONVE=\
 # Begin Source File
 
 SOURCE=..\..\..\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIP=\
+NODEP_F90_ELLIP=\
 	".\Debug\precision.mod"\
 	
 # End Source File
@@ -129,7 +131,7 @@ SOURCE=..\..\..\endienness_small.f90
 # Begin Source File
 
 SOURCE=..\..\..\fft\fft.f90
-DEP_F90_FFT_F=\
+NODEP_F90_FFT_F=\
 	".\Debug\fft_interface_module.mod"\
 	".\Debug\precision.mod"\
 	
@@ -146,7 +148,7 @@ DEP_F90_FFT_F=\
 # Begin Source File
 
 SOURCE=..\..\..\fft\fft.interface.temperton.f90
-DEP_F90_FFT_I=\
+NODEP_F90_FFT_I=\
 	".\Debug\precision.mod"\
 	
 
@@ -176,14 +178,14 @@ SOURCE=..\..\..\fft\fftpacktvms.f
 # Begin Source File
 
 SOURCE=..\..\..\input_files_reader.f90
-DEP_F90_INPUT=\
+NODEP_F90_INPUT=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\..\io_3d.f90
-DEP_F90_IO_3D=\
+NODEP_F90_IO_3D=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\endianness_mod.mod"\
@@ -220,7 +222,7 @@ SOURCE=..\..\..\user_case_stubs.f90
 # Begin Source File
 
 SOURCE=..\..\..\vector_util.f90
-DEP_F90_VECTO=\
+NODEP_F90_VECTO=\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\wlt_trns_mod.mod"\
@@ -243,7 +245,7 @@ SOURCE="..\vtkXMLWriter-Golds.cxx"
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_3d.f90
-DEP_F90_WAVEL=\
+NODEP_F90_WAVEL=\
 	".\Debug\precision.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\util_vars.mod"\
@@ -254,14 +256,14 @@ DEP_F90_WAVEL=\
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_3d_vars.f90
-DEP_F90_WAVELE=\
+NODEP_F90_WAVELE=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_3d_wrk.f90
-DEP_F90_WAVELET=\
+NODEP_F90_WAVELET=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D_vars.mod"\
@@ -278,21 +280,21 @@ DEP_F90_WAVELET=\
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_3d_wrk_vars.f90
-DEP_F90_WAVELET_=\
+NODEP_F90_WAVELET_=\
 	".\Debug\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_filters_vars.f90
-DEP_F90_WAVELET_F=\
+NODEP_F90_WAVELET_F=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\write_raw_data.f90
-DEP_F90_WRITE=\
+NODEP_F90_WRITE=\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
@@ -302,7 +304,7 @@ DEP_F90_WRITE=\
 # Begin Source File
 
 SOURCE=..\write_vtk_format.f90
-DEP_F90_WRITE_=\
+NODEP_F90_WRITE_=\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\

@@ -77,7 +77,7 @@ PROGRAM convert_output_format
   INTEGER        :: eps_adapt_steps
   REAL(pr)       ::  scl_fltwt !weight for temporal filter on scl
 
-  REAL(pr)       ::     tend,cflmax,cflmin,dtwrite
+  REAL(pr)       ::     cflmax,cflmin,dtwrite
   INTEGER        ::    j_filt,j_lev_old,j_lev_a, nxyz_a(1:3)
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
 
@@ -125,7 +125,7 @@ PROGRAM convert_output_format
   file_name = file_gen(1:INDEX(file_gen,' ')-1)//'.inp'
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
      scl_fltwt, &
-     tend,cflmax,cflmin,dtwrite,  &
+     cflmax,cflmin,dtwrite,  &
      j_mn, j_mx,j_mn_init, &
      j_filt,ij_adj, adj_type  )
 
@@ -144,7 +144,7 @@ PROGRAM convert_output_format
   !-- First open the first data file and find out if it is 3D or 2D
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+    'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
   PRINT *,'after  read_solution_dim , dim = ', dim
   !
   ! -- setup u_variable_names array to tell read_solution which variables to read
@@ -173,7 +173,7 @@ PROGRAM convert_output_format
 	 !
      WRITE(file_num_str,FILE_NUM_FMT) station_num
      CALL read_solution( scl, DO_RESTART_FALSE, &
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+      'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
 	  DO_READ_ALL_VARS_TRUE )
 
      ALLOCATE(n_var_index(1:n_var))

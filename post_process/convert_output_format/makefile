@@ -9,7 +9,7 @@
 # This low-level makefile assumes that make.globals  
 # is two directories above the current directory.  
 TOP = ../../
-include $(TOP)makefile.globals
+include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 # Define rule to make .f90 and .f files
@@ -25,21 +25,25 @@ endif
 
 # Define list of all object files to be made
 #
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
-#old OBJ  	=     	shared_modules.o  wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
-#old		write_vtk_format.o write_raw_data.o write_amira_psi_format.o input_files_reader.o \
-#old		${EOBJ} io_3d.o
-
 OBJ  	=     	shared_modules.o fft.interface.temperton.o fft.o  fftpacktvms.o \
 				wavelet_3d_vars.o additional_nodes.o io_3d_vars.o \
                 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 vector_util.o user_case_stubs.o input_files_reader.o ${EOBJ} \
                 elliptic_solve_3d_vars.o wavelet_filters_vars.o io_3d.o \
                 write_vtk_format.o write_raw_data.o  vtkXMLWriter-Golds.o
+
+OBJ	=	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+		fft.interface.temperton.o fft.o  fftpacktvms.o \
+		additional_nodes.o \
+		wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		vector_util.o user_case_stubs.o input_files_reader.o \
+		parallel.o \
+		io_3d.o \
+		write_vtk_format.o write_raw_data.o  vtkXMLWriter-Golds.o
+
+
 
 convert_output_format.out : $(OBJ) convert_output_format.f90
 		dos2unix convert_output_format.f90
@@ -73,5 +77,7 @@ fft.o: ../../fft/fft.f90
 $(OBJ): makefile
 
 clean:
-	@\rm $(CLEANFLS)
+	@\rm -rf $(CLEANFLS)
+distclean:
+	@\rm -rf convert_output_format.out *~ $(CLEANFLS)
 

@@ -11,7 +11,11 @@ MODULE additional_nodes
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: x_additional_vec  
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_patch
   INTEGER, DIMENSION(:,:), ALLOCATABLE:: i_patch
-
+  
+  PUBLIC :: initialize_additional_nodes, &
+       add_additional_nodes,             &
+       free_additional_nodes
+  
 CONTAINS
 
   !
@@ -20,12 +24,14 @@ CONTAINS
   ! additional_points(n_nodes, ixyz_nodes)
   SUBROUTINE initialize_additional_nodes
     IMPLICIT NONE
-    INTEGER :: i, ip, idim
-    additional_nodes_initialized = .FALSE.
+    INTEGER :: i, ip
 
+    additional_nodes_initialized = .FALSE.
     !----------------- points hardwired here, in future release will be input parameters
     ! 2D case only
     IF( additional_nodes_active ) THEN
+       IF (ALLOCATED(n_patch)) DEALLOCATE (n_patch)
+       IF (ALLOCATED(i_patch)) DEALLOCATE (i_patch)
        ALLOCATE(n_patch(n_additional_patches),i_patch(1:dim,n_additional_patches))
 !!$       x_additional_vec(:,1) = (/-1.,2.,2.,1.,1.,-1./) 
 !!$       x_additional_vec(:,2) = (/-2.,-2.,0.,0.,1.,1./) 
@@ -37,6 +43,7 @@ CONTAINS
              STOP
           END IF
        END DO
+       additional_nodes_initialized = .TRUE.
     END IF
 
   END SUBROUTINE initialize_additional_nodes
@@ -44,20 +51,26 @@ CONTAINS
   SUBROUTINE add_additional_nodes ( j_out )
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_out
-    INTEGER :: i, ip, k, l, Ntotal , idim, step, nxyz_out(1:dim)
-	INTEGER :: ONE(1:dim)
+    INTEGER :: i, ip, k, l, idim, step, nxyz_out(1:dim)
+    INTEGER :: ONE(1:dim)
 
+!!$    PRINT *,'add_additional_nodes: j_out=',j_out
 
     step = MAX(1,2**(j_out-j_additional_nodes))
-    IF( (.NOT. additional_nodes_initialized) ) THEN
+
+    IF( (.NOT. additional_nodes_initialized) .AND. j_out > j_additional_nodes  ) THEN
+       additional_nodes_initialized = .TRUE. 
+    END IF
+ 
+    IF( additional_nodes_initialized ) THEN
        !you create points on the nearest j_out level
        !calculate new n_additional_nodes
-       !IF(j_out >= j_additional_nodes) additional_nodes_initialized = .TRUE.
        ONE = 1
        nxyz_out(1:dim) = mxyz(1:dim) * 2**(j_out -1)
        DO i = 1, n_additional_patches
           DO idim = 1, dim
              i_patch(idim,i) = (MINLOC( ABS(xx(0:nxyz_out(idim):step,idim) - x_additional_vec(i,idim)), DIM = 1  ) - 1 )
+!!$             PRINT *,  i_patch(idim,i), size(xx(:,1)), size(xx(:,2)), nxyz_out
           END DO
        END DO
        DO i = 1, n_additional_patches
@@ -73,6 +86,7 @@ CONTAINS
        IF(ALLOCATED(ixyz_additional_nodes)) DEALLOCATE(ixyz_additional_nodes)
        ALLOCATE(ixyz_additional_nodes(1:dim,n_additional_nodes))
 
+       
        l = 0
        DO i = 1, n_additional_patches
           ip = MOD(i,n_additional_patches)+1
@@ -88,7 +102,25 @@ CONTAINS
 
     ixyz_additional_nodes(1:dim,1:n_additional_nodes) = step * ixyz_additional_nodes(1:dim,1:n_additional_nodes)
 
+!!$    PRINT *, 'patches:',n_additional_patches, n_patch
+!!$    PRINT *, 'additional_nodes:',n_additional_nodes
+!!$    PRINT *, ixyz_additional_nodes(1:dim,1:n_additional_nodes)
+!!$    PAUSE
 
   END SUBROUTINE add_additional_nodes
+
+
+
+  ! release memory used in the module
+  SUBROUTINE free_additional_nodes
+    IMPLICIT NONE
+    
+    IF (ALLOCATED(n_patch)) DEALLOCATE(n_patch)                                ! initialize_additional_nodes
+    IF (ALLOCATED(i_patch)) DEALLOCATE(i_patch)                                ! initialize_additional_nodes
+    IF (ALLOCATED(ixyz_additional_nodes)) DEALLOCATE(ixyz_additional_nodes)    ! add_additional_nodes
+    IF (ALLOCATED(x_additional_vec)) DEALLOCATE(x_additional_vec)              ! read_input
+    
+  END SUBROUTINE free_additional_nodes
+
 
 END MODULE additional_nodes

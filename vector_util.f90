@@ -44,8 +44,7 @@ FUNCTION grad (f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (nlocal), INTENT (IN) :: f
   REAL (pr), DIMENSION (nlocal,dim)          :: grad
 
-  INTEGER :: idim
-  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+  REAL (pr), DIMENSION (nlocal, dim) :: d2f
 !df unused variable !!
 
 
@@ -57,11 +56,9 @@ SUBROUTINE cal_vort (u, w, nlocal)
   USE precision
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal  
-  REAL (pr), DIMENSION (nlocal,dim) :: u, du1, du2, d2u
+  REAL (pr), DIMENSION (nlocal,dim) :: u
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
   INTEGER, PARAMETER :: meth=1
-
-
 
   w = curl ( u , nlocal, j_lev, meth)
 END SUBROUTINE cal_vort
@@ -69,46 +66,38 @@ END SUBROUTINE cal_vort
 FUNCTION curl ( f, nlocal, jlev, meth)
   USE precision
   USE pde
+  USE share_consts
+  USE util_vars
   IMPLICIT NONE
 
   INTEGER,                           INTENT (IN) :: nlocal, jlev, meth
   REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
-                                                       ! if dim=2 then w(1), dim==3 then w(1:3)
-  INTEGER :: idim
-  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+                                                       ! if dim=2 then w(1), dim==3 then w(1:3)  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-
-
-
-  IF(dim==2) THEN
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: curl is not defined in one dimension'
+	  STOP
+  ELSE IF(dim==2) THEN
      !
      ! find first derivative
-	 ! (second deriviative not done so pass df twice as a place filler for d2f)
-	 !
+     ! (second deriviative not done so pass df twice as a place filler for d2f)
+     !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
-	 !CALL c_diff_fast (f(:,2), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = df(2,:,1)
-     !CALL c_diff_fast (f(:,1), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = curl(:,1) - df(1,:,2)
+      curl(:,1) = df(2,:,1) - df(1,:,2)
   ELSE IF(dim==3) THEN
 
      !
      ! find first derivative
-	 ! (second deriviative not done so pass df twice as a place filler for d2f)
-	 !
+     ! (second deriviative not done so pass df twice as a place filler for d2f)
+     !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
-     !CALL c_diff_fast (f(:,1), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,2) =    df(1,:,3)
-     curl(:,3) =  - df(1,:,2)
-     !CALL c_diff_fast (f(:,2), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) =  - df(2,:,3)   
-     curl(:,3) = curl(:,3) + df(2,:,1)
-     !CALL c_diff_fast (f(:,3), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = curl(:,1) + df(3,:,2)
-     curl(:,2) = curl(:,2) - df(3,:,1)
+     curl(:,1) =  df(3,:,2) - df(2,:,3)   
+     curl(:,2) =  df(1,:,3) - df(3,:,1)
+     curl(:,3) =  df(2,:,1) - df(1,:,2)
   END IF
 END FUNCTION curl
 
@@ -147,74 +136,126 @@ END FUNCTION cross_prod
 ! s(:,6) = s_23
 !
 ! smon(:) == ||S||
-SUBROUTINE Sij( u, nlocal, s, smod ) 
+SUBROUTINE Sij( u, nlocal, s, smod, traceless) 
   USE precision
+  USE parallel
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nlocal,6) , INTENT (OUT):: s
+  LOGICAL, INTENT(IN) :: traceless
+  REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
-  REAL (pr), DIMENSION (1:nlocal,dim) ::du, d2u
-  REAL (pr), DIMENSION (1:nlocal) :: trace
+  REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
-  INTEGER :: i
-
-
-  ! du/dxi
-  CALL c_diff_fast (u(:,1), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
+  INTEGER :: i,j,k, idim, nS
+  REAL(pr) :: tmp1, tmp2
   
-  s(:,1) = du(:,1) ! s_11
-  s(:,4) = du(:,2) ! s_12
-  IF(dim==3) s(:,5) = du(:,3) ! s_13
-
-  ! dv/dxi
-  CALL c_diff_fast (u(:,2), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
-  
-  s(:,2) = du(:,2) ! s_22
-  s(:,4) = 0.5_pr * ( s(:,4) + du(:,1) ) ! 0.5* (s_12 + s_21)
-  IF(dim==3) s(:,6) = du(:,3) ! s_23
- 
-  ! dw/dxi
-  IF(dim==3) THEN
-     CALL c_diff_fast (u(:,3), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
-  
-     s(:,3) = du(:,3) ! s_33
-     s(:,5) = 0.5_pr * ( s(:,5) + du(:,1) ) ! 0.5* (s_13 + s_31)
-     s(:,6) = 0.5_pr * ( s(:,6) + du(:,2) ) ! 0.5* (s_23 + s_32)
+  IF( BTEST(debug_level,1) ) THEN
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Sij()" 
+     END IF
   END IF
+  
+  nS = dim*(dim+1)/2
+  ! dui/dxj
+  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)  
 
-
+  k = 0
+  DO i = 1, dim
+     s(:,i) = du(i,:,i) ! s_ii
+     DO j = i+1, dim
+        k= k + 1
+        s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
+     END DO
+  END DO
+  
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case
   !
-  DO i=1,nlocal
-     trace(i) = (s(i,1) + s(i,2) + s(i,3)) /3.0_pr
-     s(i,1:3) = s(i,1:3) - trace(i)
-  END DO
+  IF(traceless) THEN
+     Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
+     DO idim = 1, dim	
+        s(:,idim) = s(:,idim) - Smod ! makes it traceless
+     END DO
+  END IF
 
-  DO i=1,nlocal
-     Smod(i) =  SQRT( &
-          2.0_pr *( s(i,1)*s(i,1) + s(i,2)*s(i,2) + s(i,3)*s(i,3) ) + &
-          4.0_pr *( s(i,4)*s(i,4) + s(i,5)*s(i,5) + s(i,6)*s(i,6) ) )
-  END DO
- 
+  Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
+                4.0_pr*SUM( s(:,dim+1:nS)**2, DIM=2) )
+  
   !debug
-  IF( debug_level >= 1 ) THEN
-    WRITE(*,'(A)') "  "
-    WRITE(*,'(A)') "Debug In Sij()" 
-    DO i=1,6
-      WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
-    END DO
-    WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))
-    WRITE(*,'(A)') "END Debug In Sij()"
-    WRITE(*,'(A)') "  "
-  ENDIF
-
+  IF( BTEST(debug_level,1) ) THEN
+     DO i=1,nS
+        tmp1 = MINVAL(s(:,i)); tmp2 = MAXVAL(s(:,i))
+        CALL parallel_global_sum (REALMINVAL=tmp1)
+        CALL parallel_global_sum (REALMAXVAL=tmp2)
+        IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", tmp1, tmp2
+     END DO
+     tmp1 = MINVAL(Smod(:)); tmp2 = MAXVAL(Smod(:))
+     CALL parallel_global_sum (REALMINVAL=tmp1)
+     CALL parallel_global_sum (REALMAXVAL=tmp2)
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", tmp1, tmp2
+        WRITE(*,'(A)') "END Debug In Sij()"
+        WRITE(*,'(A)') "  "
+     END IF
+  END IF
+  
 END SUBROUTINE Sij
 
 
+!
+! Calculate 3 unique components of Wij
+!
+! return result in s
+! w(:,1) = W23=-0.5*curl(u)_1
+! w(:,2) = W31=-0.5*curl(u)_2
+! w(:,3) = W12=-0.5*curl(u)_3
+!
+! Wmod(:) == ||W||
+SUBROUTINE Wij( u, nlocal, W, Wmod) 
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
+  REAL (pr), DIMENSION (1:nlocal,dim) , INTENT (OUT):: W
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: Wmod
+
+  INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
+  INTEGER :: i
+  REAL(pr) :: tmp1, tmp2
+  
+
+  w = curl ( u , nlocal, j_lev, meth)
+
+  w= -0.5_pr*w
+
+
+  Wmod =  2.0_pr * SQRT( SUM( w(:,1:dim)**2, DIM=2) ) 
+ 
+  !debug
+  IF( BTEST(debug_level,1) ) THEN
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Wij()" 
+     END IF
+     DO i=1,dim
+        tmp1 = MINVAL(W(:,i)); tmp2 = MAXVAL(W(:,i))
+        CALL parallel_global_sum (REALMINVAL=tmp1)
+        CALL parallel_global_sum (REALMAXVAL=tmp2)
+        IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wij) = ", tmp1, tmp2
+     END DO
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wmod) = ", MINVAL(Wmod(:)),MAXVAL(Wmod(:))
+        WRITE(*,'(A)') "END Debug In Wij()"
+        WRITE(*,'(A)') "  "
+     END IF
+  END IF
+  
+END SUBROUTINE Wij
 
 END MODULE vector_util_mod

@@ -1,5 +1,4 @@
 MODULE kry_mod
-  USE debug_vars
   USE precision
   USE share_kry
   USE sizes
@@ -15,6 +14,8 @@ CONTAINS
 !--Begin Krylov time step subroutines
 !--************************************************************************
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
+  USE debug_vars
+  USE parallel
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -35,26 +36,36 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   INTEGER, PARAMETER :: meth = 1
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
+  REAL(pr) :: tmp1, tmp2
+  INTEGER :: alloc_stat
 
+  told = t_local
   nttl = nwlt_in*n_integrated
-
+  
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl))
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep in kry_time_step',nttl )
   u_prev_timestep = u
 
   n = nttl
   ne = n_integrated
   ng = nttl/ne
-  mod_Ub = SQRT (DOT_PRODUCT (u_prev_timestep, u_prev_timestep))
 
+  mod_Ub = DOT_PRODUCT (u_prev_timestep, u_prev_timestep)
+  CALL parallel_global_sum( REAL=mod_Ub )
+  mod_Ub = SQRT (mod_Ub)
+  
+  
   !--Generate orthonormal basis for Krylov subspace v and approximate operator h
   rhs_U = Kry_rhs (u_prev_timestep,p)
- !rhs of the equation
-  mod_rhs_U = SQRT (DOT_PRODUCT (rhs_U, rhs_U)) 
-
- !routine arnoldi calls Drhs()
+  !rhs of the equation
+  mod_rhs_U = DOT_PRODUCT (rhs_U, rhs_U)
+  CALL parallel_global_sum( REAL=mod_rhs_U )
+  mod_rhs_U = SQRT (mod_rhs_U)
+  
+  !routine arnoldi calls Drhs()
   CALL arnoldi (kry_l, rhs_U, mod_rhs_U, v, hess)  
-
+  
   m = 1	
   ireturn = .TRUE.			
   DO WHILE (ireturn)
@@ -76,17 +87,21 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 
      !--Form krylov subspace for each polynomial
 
-     DO j = 1, j_it	
-        mod_cj = SQRT (DOT_PRODUCT (c_j(:,j), c_j(:,j)))
+     DO j = 1, j_it
+        mod_cj = DOT_PRODUCT (c_j(:,j), c_j(:,j))
+        CALL parallel_global_sum( REAL=mod_cj )
+        mod_cj = SQRT (mod_cj)
         CALL arnoldi (kry_m, c_j(:,j), mod_cj, v_m(:,:,j), h_m(:,:,j))
      END DO
-
+     
      !--Calcul de la somme non lineaire pour chaque point de la grille
      DO j_p = 1, n_grid
         zsum     = u_tau(:, j_p)
         zsum_err = u_err(:, j_p)
         DO j = 1, j_it
-           mod_cj = SQRT (DOT_PRODUCT (c_j(:,j), c_j(:,j)))
+           mod_cj = DOT_PRODUCT (c_j(:,j), c_j(:,j))
+           CALL parallel_global_sum( REAL=mod_cj )
+           mod_cj = SQRT (mod_cj)
            u_aux1 = MATMUL (v_m(:,:,j), MATMUL (integ (h_m(:,:,j), j+1, tau_p(j_p), 1), u_vec(kry_m, mod_cj)))
            u_aux2 = MATMUL (v_m(:,:,j), MATMUL (integ (h_m(:,:,j), j+1, tau_p(j_p), 2), u_vec(kry_m, mod_cj))) &
                   + c_j(:,j) * tau_p(j_p)**(j+1)
@@ -102,36 +117,40 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 
      !--Estimate l2 or linf error
      IF (l2) THEN
-        err = tau_p(n_grid) * SQRT(SUM((zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )**2)/REAL(n,pr)) !--L2 error
+        tmp1 = SUM((zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )**2)
+        tmp2 = REAL(n,pr)
+        CALL parallel_global_sum( REAL=tmp1 )
+        CALL parallel_global_sum( REAL=tmp2 )
+        err = tau_p(n_grid) * SQRT(tmp1/tmp2) !--L2 error
      ELSE
-        err = tau_p(n_grid) * MAXVAL(ABS(zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )) !--Linf error
+        tmp1 = MAXVAL(ABS(zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) ))
+        CALL parallel_global_sum( REALMAXVAL=tmp1 )
+        err = tau_p(n_grid) * tmp1 !--Linf error
      END IF
 
-! There is a problem here, don't know where tol is being set
-! But is always set to 1E-7 for some reason. - Jonathan
-     print*, 'tolerance in krylov ', tol
-     tol = 0.001_pr
-     print*, 'tolerance in krylov ', tol
-! -----------------------------------------------------------
-
-     IF (err<tol .OR. t_local-t_begin < t_adapt) THEN
+     IF (err<tol3 .OR. t_local-t_begin < t_adapt) THEN
         u = u_prev_timestep + u_tau(:,n_grid)
         t_local = t_local + tau_p(n_grid)
-        IF (err<tol/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
+        IF (err<tol3/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
            ddt = MIN(dtmax,tau_p(n_grid) * 1.5_pr)
         ELSE
            ddt = tau_p(n_grid)
         END IF
         ireturn = .FALSE.
-     ELSE IF(err>=tol .AND. t_local-t_begin >= t_adapt) THEN
+     ELSE IF(err>=tol3 .AND. t_local-t_begin >= t_adapt) THEN
         ddt = ddt * 0.75_pr !--Decrease error by 1/2 assuming third-order error
         ireturn = .TRUE.
         m = m+1
      END IF
-	 PRINT *, '***********************************************'
-	 PRINT *, '*            t_local =',t_local
-	 PRINT *, '***********************************************'
+     IF (par_rank.EQ.0) THEN
+        PRINT *, '***********************************************'
+        PRINT *, '*            t_local =',t_local
+        PRINT *, '***********************************************'
+     END IF
   END DO
+
+  !--Projection step
+  CALL user_project (u, p, nwlt_in, meth)
 
   !setting right boundary conditions
   CALL project_BC (u, meth, .FALSE.)
@@ -183,6 +202,7 @@ FUNCTION exp_mat (hess, ddt, flag)
 END FUNCTION exp_mat
 
 SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
+  USE parallel
   IMPLICIT NONE
   INTEGER :: i, j
   INTEGER, INTENT (IN) :: kry
@@ -202,11 +222,14 @@ SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
      Av_j = RESHAPE( Kry_Drhs(v(:,j), u_prev_timestep, 1), (/n/) ) 
      w = Av_j
      DO i = 1, j
-        hess (i,j) = DOT_PRODUCT (v(:,i), Av_j) 
+        hess (i,j) = DOT_PRODUCT (v(:,i), Av_j)
+        CALL parallel_global_sum( REAL=hess(i,j) )
         w = w - v(:,i) * hess(i,j) 
      END DO
      IF (j < kry) THEN
-        hess (j+1,j) = SQRT (DOT_PRODUCT (w, w))
+        hess (j+1,j) = DOT_PRODUCT (w, w)
+        CALL parallel_global_sum( REAL=hess(j+1,j) )
+        hess (j+1,j) = SQRT (hess(j+1,j))
         v(:,j+1) = w / hess(j+1,j)
      END IF
   END DO

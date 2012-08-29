@@ -7,7 +7,18 @@ MODULE user_case_db
   ! criteria or need to be interpolated to new grid at each time step
   ! or that are needed for vector derivatives.
   !
-  INTEGER , PARAMETER :: n_var_db =  7  !3d
+  INTEGER , PARAMETER :: n_var_db =  7  ! 7-3D
+  INTEGER , PARAMETER :: n_ivar_db =  2
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
+
+  !
+  ! NOTE: db_tree and db_tree1 will not use the above parameters, although
+  !       db_lines and db_tree_f will use them for database initialization
+  !       and the program might be terminated for inappropriate parameters.
+  !
+  !       n_var_db - maximum number of REAL(pr) variables in the database
+  !       n_ivar_db - maximum number of INTEGER variables in the database
+  !       max_dim - maximum dimension in the database
+  !
 
 END MODULE user_case_db
