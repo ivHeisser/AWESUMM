@@ -6,219 +6,135 @@
 !!$!****************************************************************************
 !!$
 !!$
-!!$MODULE Brinkman
-!!$  USE precision
-!!$  USE wlt_vars
-!!$  USE wavelet_filters_mod
-!!$  USE elliptic_mod
-!!$  USE elliptic_vars
-!!$  USE wlt_trns_mod
-!!$  USE wlt_trns_vars
-!!$  USE wlt_trns_util_mod 
-!!$  USE io_3d_vars
-!!$  USE util_mod
-!!$  USE util_vars
-!!$  USE share_consts
-!!$  USE pde
-!!$  USE sizes
-!!$  USE share_kry
-!!$  USE vector_util_mod
-!!$  USE field
-!!$  USE input_file_reader
-!!$  USE additional_nodes
-!!$  USE penalization
+
+MODULE user_case_vars
+  USE precision
+ ! REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
+ ! INTEGER :: Nspec, Nspecm, methpd
+ ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+ ! INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
+ ! REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
+ ! REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
+  REAL (pr) :: xw, wa ! Wedge
+  REAL (pr) :: xsp, ysp, rsp ! Sphere
+  ! Spheres
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
+  INTEGER :: Nsp
+  ! Spheres
+  REAL (pr) :: xwall
+  REAL (pr) :: deltadel_loc
+  !REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
+  LOGICAL :: smooth_dist
+END MODULE user_case_vars
+
+
+MODULE Brinkman
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE additional_nodes
+  USE penalization
+  USE user_case_vars
+
+CONTAINS
+
+  SUBROUTINE user_dist (nlocal, t_local, DISTANCE, NORMAL)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION(nlocal), OPTIONAL, INTENT(INOUT) :: DISTANCE
+    REAL (pr), DIMENSION(nlocal, dim), OPTIONAL, INTENT(INOUT) :: NORMAL
+    REAL (pr), DIMENSION(nlocal) :: DST
+    REAL (pr), DIMENSION(nlocal,dim) :: xp
+    INTEGER :: idim, isp
+    REAL (pr), DIMENSION(dim) :: Xs
+    REAL (pr), DIMENSION(nlocal) :: DSTS
+
+    IF(PRESENT(DISTANCE) .OR. .NOT.use_dist ) THEN
+       !PRINT *, 'Distance function is calculated'
+       !Find distance function
+       ! WEDGE ONLY:
+       pi = 2.0_pr*ASIN(1.0_pr)
+       xp= 0.0_pr
+       Xs(1) = 1.5_pr
+       Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
+       xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
+       xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
+       DST(:) = xp(:,2)
+       ! Cylinder only
+       DST(:) = rsp - SQRT((x(:, 1) - xsp)**2 + (x(:, 2) - ysp)**2)
+       ! Wall only
+       DST(:) = x(:, 1) - xwall
+       ! Many spheres
+       DST(:) = -1.0D+10
+       DO isp = 1, Nsp
+          DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2 + (x(:, 2) - ysps(isp))**2)
+          DST = MAX(DST, DSTS)
+       END DO
+
+!!$       WHERE(xp(:,1) <= 0.0_pr) 
+!!$          DST(:) = ABS(xp(:,2))
+!!$       ELSEWHERE
+!!$          DST(:) = SQRT(SUM(xp(:,1:dim)**2,DIM=2))
+!!$       END WHERE
+!!$       xp(:,1) = x(:,1)-Xs(1)
+!!$       xp(:,2) = x(:,2)-Xs(2)
+!!$       WHERE(xp(:,1) >= 0.0_pr) 
+!!$          DST(:) = MIN(DST(:),ABS(xp(:,2)))
+!!$       ELSEWHERE
+!!$          DST(:) = MIN(DST(:),SQRT(SUM(xp(:,1:dim)**2,DIM=2)))
+!!$       END WHERE
 !!$
-!!$  REAL (pr) :: eta !penalization parameter
-!!$
-!!$
-!!$CONTAINS
-!!$
-!!$
-!!$  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated,gamma)
-!!$    IMPLICIT NONE
-!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
-!!$    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-!!$    REAL (pr), INTENT(IN) :: gamma
-!!$
-!!$    INTEGER :: ie, shift,i
-!!$    INTEGER :: nrho, neng
-!!$    INTEGER, DIMENSION (dim) :: nvel
-!!$    REAL (pr), DIMENSION (ng,dim)     :: dp
-!!$!
-!!$! User defined variables
-!!$!
-!!$!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-!!$
-!!$    REAL (pr), DIMENSION (ng,ne) :: uh
-!!$    REAL (pr), DIMENSION (ng) ::  rho, e,press, TT
-!!$    
-!!$    REAL (pr), DIMENSION (ng,dim) ::vel
-!!$    
-!!$    nrho = 1
-!!$    DO i = 1,dim
-!!$       nvel(i) = i+nrho
-!!$    END DO
-!!$    neng = nvel(dim) + 1
-!!$    
-!!$    uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
-!!$    rho(1:ng) = uh(1:ng,nrho)
-!!$    DO i = 1,dim
-!!$       vel(1:ng,i) = uh(1:ng,nvel(i))/rho(1:ng)
-!!$    END DO
-!!$    e(1:ng)   = uh(1:ng,neng)
-!!$    
-!!$    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))
-!!$    
-!!$    TT(1:ng)  = press/(rho*1.0_pr)  !Ideal gas, where R scaled to 1
-!!$    
-!!$
-!!$  END SUBROUTINE Brinkman_rhs
-!!$
-!!$
-!!$
-!!$! find Jacobian of Right Hand Side of the problem
-!!$  SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev,gamma, meth)
-!!$    USE penalization
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT(IN) :: meth
-	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
-!!$    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
-!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
-!!$    REAL (pr), INTENT(IN) :: gamma
-!!$
-!!$    INTEGER :: ie, shift,i
-!!$    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
-!!$    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
-!!$    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-!!$    !Find batter way to do this!! du_dummy with no storage..
-!!$!
-!!$! User defined variables
-!!$!
-!!$!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-!!$
-!!$    INTEGER :: nrho, neng
-!!$    INTEGER, DIMENSION (dim) :: nvel
-!!$    
-!!$    REAL (pr), DIMENSION (ng,ne) :: uh, uh_b
-!!$    REAL (pr), DIMENSION (ng) ::  rho_b, e_b, press_b,TT_b
-!!$    REAL (pr), DIMENSION (ng) ::  rho, e, press, TT
-!!$    REAL (pr), DIMENSION (ng,dim) ::vel, vel_b, vel_tmp
-!!$    REAL (pr), DIMENSION (ng) ::  Fx
-!!$    REAL (pr), DIMENSION (ng,2) :: dFx, dDum
-!!$    REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
-!!$    
-!!$
-!!$    nrho = 1
-!!$    DO i = 1,dim
-!!$       nvel(i) = i+nrho
-!!$    END DO
-!!$    neng = nvel(dim) + 1
-!!$    
-!!$  
-!!$  IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
-!!$     ! find 1st and 2nd deriviative of u and
-!!$     CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-!!$     !du(1:ne,:,:) = dub(1:ne,:,:) 
-!!$     ! find only first deriviative  u_prev_timestep
-!!$     CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-!!$     
-!!$  ELSE !db_lines
-!!$     ! Load u and u_prev_timestep in to db
-!!$     ! update the db from u
-!!$     ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
-!!$     ! db_offset = 1 
-!!$     CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
-!!$     CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
-!!$     
-!!$     ! find 1st and 2nd deriviative of u and
-!!$     ! find only first deriviativ e  u_prev_timestep
-!!$     CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
-!!$          1,   &  ! MIN(mn_varD,mn_varD2)
-!!$          2*ne,&  ! MAX(mx_varD,mx_varD2)
-!!$          1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-!!$          2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-!!$          1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-!!$          dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-!!$     
-!!$     
-!!$  END IF
-!!$  !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
-!!$  
-!!$    uh(1:ng,1:ne)=u(1:ng,1:ne)
-!!$    uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
-!!$
-!!$
-!!$    rho_b(1:ng) = uh_b(1:ng,nrho)
-!!$    DO i = 1,dim
-!!$       vel_b(1:ng,i) = uh_b(1:ng,nvel(i))/rho_b(1:ng)
-!!$    END DO
-!!$    
-!!$    e_b(1:ng)   = uh_b(1:ng,neng)
-!!$    press_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*SUM(vel_b(:,1:dim)**2,DIM=2))
-!!$    TT_b(1:ng)  = press_b/(rho_b*1.0_pr)
-!!$    
-!!$    !-----------
-!!$    rho(1:ng) = uh(1:ng,nrho)
-!!$    DO i = 1,dim
-!!$       vel(1:ng,i) = (uh( 1:ng,nvel(i) ) - rho(:)*vel_b(:,i) ) / rho_b(1:ng)
-!!$    END DO  
-!!$    e(1:ng)   = uh(1:ng,neng)
-!!$
-!!$    DO i = 1,dim!(Ux_b*Ux+Uy_b*Uy)
-!!$       vel_tmp(:,i) = vel_b(:,i)*vel(:,i)
-!!$    END DO
-!!$
-!!$    press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*SUM(vel(:,1:dim)**2,DIM=2))-rho_b(1:ng)*SUM(vel_tmp(:,1:dim),DIM=2)
-!!$    TT(1:ng)  = 1/(1.0_pr)*(press/rho_b-press_b*rho/rho_b**2)   
-!!$    
-!!$    
-!!$
-!!$
-!!$   END SUBROUTINE Brinkman_Drhs
-!!$
-!!$  !
-!!$  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
-!!$  !
-!!$  SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, gamma,meth)
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT (IN) :: meth
-!!$    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs_diag
-!!$    REAL (pr), INTENT(IN) ::gamma
-!!$    INTEGER :: ie, shift,i
-!!$    REAL (pr), DIMENSION (ng,dim) :: du, du2
-!!$    REAL (pr), DIMENSION (ne,ng,dim) :: dux,duy,duz, d2u
-!!$    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-!!$!
-!!$! User defined variables
-!!$!
-!!$    INTEGER :: nrho, neng
-!!$    INTEGER, DIMENSION (dim) :: nvel
-!!$    REAL (pr), DIMENSION (ng,ne) :: u_prev
-!!$
-!!$    nrho = 1
-!!$    DO i = 1,dim
-!!$       nvel(i) = i+1
-!!$    END DO
-!!$    neng = nvel(dim) + 1
-!!$   
-!!$    DO ie = 1, ne
-!!$       shift=(ie-1)*ng
-!!$       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
-!!$    END DO
-!!$    
-!!$    !--Form right hand side of Navier--Stokes equations
-!!$    
-!!$    
-!!$    DO i = 1,dim
-!!$       user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,1)
-!!$    END DO
-!!$    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng)- gamma*(gamma-1.0_pr)*penal/eta/u_prev(1:ng,1)
-!!$    
-!!$  END SUBROUTINE Brinkman_Drhs_diag
-!!$
-!!$END MODULE Brinkman
-!!$
-!!$
+!!$       WHERE ( ((x(:, 2) - (x(:, 1) - xw)*TAN(wa*pi/180.0_pr) <= 0.0_pr) .AND. (x(:, 1) <= 1.5_pr)) .OR. &
+!!$            ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) ) 
+!!$          DST(:) = DST(:)
+!!$       ELSEWHERE
+!!$          DST(:) = -DST(:)
+!!$       END WHERE
+
+       IF(smooth_dist) THEN
+         CALL diffsmooth (DST,nlocal,1,HIGH_ORDER,11,0,0.5_pr,-MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1),deltadel_loc,-2,j_lev,3,.FALSE.)
+       END IF
+
+       IF (use_dist) dist = DST
+    ELSE
+       DST = dist
+    END IF
+
+    IF(PRESENT(DISTANCE)) DISTANCE = DST
+
+    !Definition of NORMAL in the obstacle
+
+    IF(PRESENT(NORMAL)) THEN
+       CALL c_diff_fast(DST, NORMAL(:, :), xp(:, :), j_lev, nlocal, HIGH_ORDER, 10, 1, 1, 1)
+    
+       xp(:,1) = SQRT(SUM(NORMAL(:,1:dim)**2,DIM=2))
+       DO idim = 1, dim
+          NORMAL(:,idim) = NORMAL(:,idim)/(xp(:,1) + 1.0D-10)
+       END DO
+    END IF
+
+  END SUBROUTINE user_dist
+
+END MODULE Brinkman
+
+
 
 
 MODULE user_case
@@ -244,6 +160,9 @@ MODULE user_case
   USE parallel
   USE wlt_FWH
   USE hyperbolic_solver
+  USE Brinkman
+  USE user_case_vars
+
   !
   ! case specific variables
   !
@@ -268,7 +187,7 @@ MODULE user_case
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: IC_gauss
-  LOGICAL :: brinkman, vp  !penalization type flags
+  LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER :: nspc_lil, nspc_big
   LOGICAL :: GRAV, adaptAt
@@ -289,16 +208,13 @@ MODULE user_case
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl,vpcfl
 
-  LOGICAL :: obstacle, chi_smooth
   REAL (pr) :: eta,eta_conv, porosity
-  REAL (pr) :: heatflux, vp_conduct,vp_temp !volume penalization parameters
 
   REAL (pr) :: buff_thick  !thickness of buffer region
-  REAL (pr) :: visc_factor, visc_width  !parameters for viscous zone around penalized obstacle
+  REAL (pr) :: visc_factor_d,visc_factor_n, visc_width  !parameters for viscous zone around penalized obstacle
 
   LOGICAL :: init_perturb !initial perturbation for inflow conditions
-  LOGICAL :: bias_diff
-  INTEGER :: delta_pts
+  INTEGER :: delta_pts, IB_pts
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -319,9 +235,7 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec      
-    n_time_levels = 1  !--3 time levels
 
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
 
     
@@ -333,7 +247,7 @@ CONTAINS
 
     IF (adapttmp) THEN
        n_var_additional = n_var_additional + 1
-       nton = n_var_time_levels + n_var_additional
+       nton = n_integrated + n_var_additional
     END IF
 
     IF (adaptvelonly) THEN
@@ -341,7 +255,7 @@ CONTAINS
        ALLOCATE (nvon(dim))
        DO i=1,dim
           n_var_additional = n_var_additional + 1
-          nvon(i) = n_var_time_levels + n_var_additional
+          nvon(i) = n_integrated + n_var_additional
        END DO
     END IF
 
@@ -350,48 +264,48 @@ CONTAINS
        ALLOCATE (nson(Nspecm))
        DO l=1,Nspecm
           n_var_additional = n_var_additional + 1
-          nson(l) = n_var_time_levels + n_var_additional
+          nson(l) = n_integrated + n_var_additional
        END DO
     END IF
 
     IF (adaptbuffRe) THEN
        n_var_additional = n_var_additional + 1
-       nbRe = n_var_time_levels + n_var_additional
+       nbRe = n_integrated + n_var_additional
     END IF
 
     IF (savebuoys) THEN
        n_var_additional = n_var_additional + 2
-       ndpx = n_var_time_levels + n_var_additional - 1
-       nboy = n_var_time_levels + n_var_additional
+       ndpx = n_integrated + n_var_additional - 1
+       nboy = n_integrated + n_var_additional
     END IF
 
     IF (savepardom) THEN
        n_var_additional = n_var_additional + 1
-       ndom = n_var_time_levels + n_var_additional
+       ndom = n_integrated + n_var_additional
     END IF
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional + 1
-       nmvt = n_var_time_levels + n_var_additional
+       nmvt = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
        n_var_additional = n_var_additional + 1
-       ncvt(:) = n_var_time_levels + n_var_additional
+       ncvt(:) = n_integrated + n_var_additional
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
        DO i=1,3
           n_var_additional = n_var_additional + 1
-          ncvt(i) = n_var_time_levels + n_var_additional
+          ncvt(i) = n_integrated + n_var_additional
        END DO
     END IF
     IF( adaptMagVel  .OR. saveMagVel  ) THEN
        n_var_additional = n_var_additional + 1
-       nmvl = n_var_time_levels + n_var_additional
+       nmvl = n_integrated + n_var_additional
     END IF
     IF( adaptNormS   .OR. saveNormS   ) THEN
        n_var_additional = n_var_additional + 1
-       nnms = n_var_time_levels + n_var_additional
+       nnms = n_integrated + n_var_additional
     END IF
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
     IF (Nspec>1) THEN
@@ -399,25 +313,25 @@ CONTAINS
        IF( adaptGradY   .OR. saveGradY   ) THEN
           DO l=1,Nspecm
              n_var_additional = n_var_additional + 1
-             ngdy(l) = n_var_time_levels + n_var_additional
+             ngdy(l) = n_integrated + n_var_additional
           END DO
        END IF
     END IF
-    IF (obstacle) THEN
+    IF (imask_obstacle) THEN
        n_var_additional = n_var_additional + 1
-       nmsk = n_var_time_levels + n_var_additional
+       nmsk = n_integrated + n_var_additional
     END IF
     IF ( saveUcvt) THEN 
        n_var_additional = n_var_additional + 1
-       ncvtU = n_var_time_levels + n_var_additional
+       ncvtU = n_integrated + n_var_additional
     END IF
 
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0
 
-    n_var_pressure  = n_var_time_levels + 1 !pressure
+    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -521,7 +435,7 @@ CONTAINS
        END DO
     END IF
 
-    IF (obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
+    IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
     IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone  '
 
 
@@ -558,7 +472,7 @@ CONTAINS
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
-    IF( obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
+    IF( imask_obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
 
 
     !--integrated variables at first time level
@@ -566,7 +480,7 @@ CONTAINS
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:nprs,:) = .TRUE.  
-    IF(obstacle) n_var_interpolate(nmsk,:) = .TRUE.
+    IF(imask_obstacle) n_var_interpolate(nmsk,:) = .TRUE.
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
@@ -582,7 +496,7 @@ CONTAINS
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
-    IF( obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
+    IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
     IF( saveUcvt    ) n_var_interpolate(ncvtU,:)    = .TRUE.
 
     !
@@ -609,22 +523,12 @@ CONTAINS
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
-    IF( obstacle    ) n_var_save(nmsk)    = .TRUE.
+    IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     
 
-    !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1
-    n1 = n0+dim
-    n2 = n1+dim
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -685,8 +589,7 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -751,11 +654,9 @@ CONTAINS
      IF (ICver .NE. 0) THEN  
         u(:,nvel(1))       = Ma*(1.0_pr-penal)
         !forcing(:,1)           = Ma*(1.0_pr-penal)
-        !smoothing 
-        !IF(chi_smooth) THEN
-           CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.1_pr,4.0_pr,-2,j_lev,1,.FALSE.)
-        !END IF
-        u(:,nvel(1))       = u(:,nvel(1))*(1.0_pr-penal)
+        CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+
+        !u(:,nvel(1))       = u(:,nvel(1))*(1.0_pr-penal)
         u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
      END IF     
 
@@ -5949,30 +5850,29 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !REAL (pr), DIMENSION (mynloc) :: div_u !divergence of u
 
     REAL (pr) :: delta_jmx, min_h, slope, offset
-    REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
-    REAL (pr) , DIMENSION(mynloc):: dist
+    REAL (pr) , DIMENSION(mynloc):: dist_loc
 
     meth_central  = mymeth + BIASING_NONE
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
+    !CALL distance_local(mynloc,dist_loc,obs_norm,visc_zone,bias_mask)  distance function used defined in user case
+    CALL user_dist (mynloc, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
 
-	IF(visc_width<0.0_pr) visc_zone = penal
 
     !Set up core/boundary support equations 
 
-    min_h = MINVAL(h(j_mx,1:dim))
-    IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
-    IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
+    min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
+    !IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
+    !IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
-    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
-    offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
+    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(delta_pts*min_h)
+    offset = REAL(IB_pts,pr)*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
 
     !IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
-    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
-    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
+    vp_boundary = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(dist_loc - offset)) , 0.0_pr )*penal
+    vp_core = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(dist_loc - offset- 0.0_pr*min_h)) , 0.0_pr )*penal
 
     
     !calculate pressure, velocity, temperature
@@ -6068,11 +5968,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 !*********v d^2u/dx^2**********************
-    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
+   ! myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ penal*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
+    myrhs_loc((nden-1)*mynloc+1:nden*mynloc) = myrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ penal*visc_factor_n*min_h*  SUM(d2uC(nden,:,:),DIM=2)  !add on core diffusive term 
     DO j = 1,dim
-       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
+       !myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  penal*MAX(visc_factor_d*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
+       myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = myrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+  penal*vp_core*MAX(visc_factor_d*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)  !add on diffusive 
     END DO
-    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*   SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
+    !myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+ penal*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*   SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
+    myrhs_loc((neng-1)*mynloc+1:neng*mynloc) = myrhs_loc((neng-1)*mynloc+1:neng*mynloc)+ penal*visc_factor_n*min_h*   SUM(d2uC(neng,:,:),DIM=2)  !add on core diffusive term 
 
 !***************************************
 
@@ -6123,29 +6026,28 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !REAL (pr), DIMENSION (mynloc,dim*2,2) :: tau_stress_deriv !stress
 
     REAL (pr) :: delta_jmx,min_h,slope,offset
-    REAL (pr) , DIMENSION(mynloc):: visc_zone
     REAL (pr) , DIMENSION(2,mynloc,dim):: bias_mask
-    REAL (pr) , DIMENSION(mynloc):: dist
+    REAL (pr) , DIMENSION(mynloc):: dist_loc
 
     meth_central  = mymeth + BIASING_NONE
     meth_backward = mymeth + BIASING_BACKWARD
     meth_forward  = mymeth + BIASING_FORWARD
 
-    CALL distance(mynloc,dist,obs_norm,visc_zone,bias_mask)
+    !CALL distance_local(mynloc,dist_loc,obs_norm,visc_zone,bias_mask)
+    CALL user_dist (mynloc, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
 
-	IF(visc_width<0.0_pr) visc_zone = penal
 
     !Set up core/boundary support equations  
-    min_h = MINVAL(h(j_mx,1:dim))
-    IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
-    IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
+    min_h =    MINVAL(h(1,1:dim)/2**(j_mx - 1))
+    !IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
+    !IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
-    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(delta_pts*min_h)
-    offset = 8.0_pr*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr )
+    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(delta_pts*min_h)
+    offset = REAL(IB_pts,pr)*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
 
 
-    vp_boundary = MIN(0.5_pr + 10.0_pr**-5.0_pr - 0.5_pr*TANH(slope*(dist - offset)) , 1.0_pr )*penal
-    vp_core = MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist - offset- 1.0_pr*min_h)) , 0.0_pr )*penal
+    vp_boundary = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(dist_loc - offset)) , 0.0_pr )*penal
+    vp_core = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(dist_loc - offset- 0.0_pr*min_h)) , 0.0_pr )*penal
 
 
 
@@ -6250,11 +6152,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   
     !add core diffusion
 !*********v d^2u/dx^2**********************
-    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nden,:,:),DIM=2)    
+    Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc) = Dmyrhs_loc((nden-1)*mynloc+1:nden*mynloc)+ penal*visc_factor_n*min_h* SUM(d2uC(nden,:,:),DIM=2)    
     DO j = 1,dim
-          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)         
+          !Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ penal*MAX(visc_factor_d*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)         
+          Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc) = Dmyrhs_loc((nvel(j)-1)*mynloc+1:nvel(j)*mynloc)+ penal*vp_core*MAX(visc_factor_d*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)* SUM(d2uC(nvel(j),:,:),DIM=2)         
     END DO
-    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+  visc_zone*MAX(visc_factor*100.0_pr*min_h**2.0_pr/eta-1.0_pr/Re,0.0_pr)*SUM(d2uC(neng,:,:),DIM=2)    
+    Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc) = Dmyrhs_loc((neng-1)*mynloc+1:neng*mynloc)+  penal*visc_factor_n*min_h*SUM(d2uC(neng,:,:),DIM=2)    
 
 !***************************************
 
@@ -6296,12 +6199,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     STOP
   END SUBROUTINE volume_penalization_Drhs_diag 
 
-  SUBROUTINE distance(myn_loc,dist,norm,visc_zone,bias_mask)
+  SUBROUTINE distance_local(myn_loc,dist_loc,norm,visc_zone,bias_mask)
     USE penalization
     USE parallel
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myn_loc
-    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: dist
+    REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: dist_loc
     REAL (pr) , DIMENSION(myn_loc,dim), INTENT(INOUT):: norm
     REAL (pr) , DIMENSION(2,myn_loc,dim), INTENT(INOUT):: bias_mask
     REAL (pr) , DIMENSION(myn_loc), INTENT(INOUT):: visc_zone
@@ -6309,31 +6212,31 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , PARAMETER :: zone_width=1.0_pr, bias_trans=1.0_pr
 
     
-    REAL (pr) :: bias_delta,minh,slope
+    REAL (pr) :: bias_delta,min_h,slope
     REAL (pr) , DIMENSION(myn_loc,dim):: dist_vector
     INTEGER :: i
     !PRINT *, par_rank,myn_loc,'nter distance'
 
     !distance function and norm for a circle with radius r = 0.5 centered about (0,0,0)
-    dist = 0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
+    dist_loc = 0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
 
     DO i = 1,2  
        norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr+1.0e-14_pr) !inward pointing normal - last term added to avoid NaN in the center
     END DO
 
     !establish biasing mask
-    minh = MINVAL(h(j_mx,1:dim))
-    call parallel_global_sum(REALMINVAL=minh)
+    min_h =MINVAL(h(1,1:dim)/2**(j_mx - 1))
+    call parallel_global_sum(REALMINVAL=min_h)
 
-    bias_delta = (zone_width+1.0_pr)*minh
-    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(5.0_pr*minh)
-    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist + MAX(visc_width*eta/visc_factor+2.5_pr*minh,3.5_pr*minh))) , 0.0_pr )
+    bias_delta = (zone_width+1.0_pr)*min_h
+    slope = (ATANH( (0.5_pr-10.0_pr**-5.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-5.0_pr)/0.5_pr))/(5.0_pr*min_h)
+    visc_zone =  MAX(0.5_pr - 10.0_pr**-5.0_pr + 0.5_pr*TANH(slope*(dist_loc + MAX(visc_width*eta/visc_factor_d+2.5_pr*min_h,3.5_pr*min_h))) , 0.0_pr )
     
-!!$    border_zone =  MIN(MAX((dist+bias_delta),0.0_pr)/(bias_trans*minh),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
+!!$    border_zone =  MIN(MAX((dist_loc+bias_delta),0.0_pr)/(bias_trans*min_h),1.0_pr)*(1.0_pr-penal)  !the exterior zone within bias_delta of the obstacle-gradual transition
     DO i = 1,dim
-       bias_mask(1,:,i) =  MIN(MAX(dist/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*minh),1.0_pr)* &
+       bias_mask(1,:,i) =  MIN(MAX(dist_loc/(norm(:,i) + 1.0e-14_pr) + bias_delta,0.0_pr)/(bias_trans*min_h),1.0_pr)* &
             (1.0_pr+SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !backward
-       bias_mask(2,:,i) =  MIN((MIN(dist/(norm(:,i) + 1.0e-14_pr) - bias_delta,0.0_pr)*-1.0_pr)/(bias_trans*minh),1.0_pr)* & 
+       bias_mask(2,:,i) =  MIN((MIN(dist_loc/(norm(:,i) + 1.0e-14_pr) - bias_delta,0.0_pr)*-1.0_pr)/(bias_trans*min_h),1.0_pr)* & 
             (1.0_pr-SIGN(1.0_pr,norm(:,i)))/2.0_pr*(1.0_pr-penal) !forward
     END DO
     
@@ -6356,7 +6259,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !PRINT *, 'border_zone', MAXVAL(border_zone), MINVAL(border_zone)
     !PRINT *, par_rank, 'exit distance'
-  END SUBROUTINE distance
+  END SUBROUTINE distance_local
 
 
   SUBROUTINE user_flxfunc (flxfunc, mynloc, myjl)
@@ -6406,7 +6309,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION (nlocal) :: distance
+    REAL (pr), DIMENSION (nlocal) :: dist_loc
     REAL(pr), DIMENSION(nlocal,1) :: forcing
     REAL(pr) :: smooth_coeff
 
@@ -6417,21 +6320,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$       user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
 !!$        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
 
-       distance=0.5_pr - (SUM( x(:,:)**2.0_pr, DIM=2 ))**0.5_pr
-       
-       WHERE (distance .GE. 0 )
+       CALL user_dist (nlocal, t, DISTANCE=dist_loc)   !distance function from main code
+       !PRINT *, MAXVAL(dist_loc),MINVAL(dist_loc)
+       WHERE (dist_loc .GE. 0 )
           user_chi = 1.0_pr
        END WHERE
        
     END IF
     
-    !IF(chi_smooth .AND. t<9.0_pr .AND. IC_restart_mode .NE.3) THEN
-    IF(chi_smooth) THEN
-      ! forcing(:,1)           = 0.0_pr
-      ! smooth_coeff = -0.05_pr * (tanh(t-7.0_pr)-1.0_pr)/2.0_pr
-       CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,-1.0_pr,6.0_pr,-2,j_lev,1,.FALSE.)
-    END IF
-
 !!$square obstacle
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
 !!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
@@ -6543,7 +6439,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng,3) :: props
     REAL (pr), DIMENSION (ng) :: ReU
 
-    REAL (pr) , DIMENSION(ng) :: dist_func
+    REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: dist_norm
     REAL (pr) , DIMENSION(ng) :: visc_loc
     REAL (pr) , DIMENSION(2,ng,dim) :: bias_mask
@@ -6556,7 +6452,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
-    IF(obstacle .AND. vp)CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask) !used in differencing bias around obstacle
 
 
     zeroFlux = 0
@@ -6629,67 +6524,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS) THEN 
-       IF(bias_diff .AND. vp) THEN  !use biased differencing around obstacle
-          CALL c_diff_fast(v, duC(1:dim+Nspec,:,:), d2uC(1:dim+Nspec,:,:), j_lev, ng, meth_central, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          !CALL c_diff_fast(v, duB(1:dim+Nspec,:,:), d2uB(1:dim+Nspec,:,:), j_lev, ng, meth_backward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          !CALL c_diff_fast(v, duF(1:dim+Nspec,:,:), d2uF(1:dim+Nspec,:,:), j_lev, ng, meth_forward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          CALL c_diff_fast(v, duL(1:dim+Nspec,:,:), d2uL(1:dim+Nspec,:,:), j_lev, ng, 0, 10, dim+Nspec, 1,dim+Nspec) ! Low order central differencing
-          !CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-
-!!$          DO i = 1,dim !forward/backward differencing
-!!$             DO j = 1,dim+Nspec  
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
-!!$             END DO
-!!$          END DO
-
-          DO i = 1,dim
-             DO j = 1,dim+Nspec  
-                du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
-                d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
-             END DO
-          END DO
-
-
-!!$          diff_max = MAXVAL( du(1:dim+Nspec,:,:)  )
-!!$          diff_min = MINVAL( du(1:dim+Nspec,:,:) )
-!!$          CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$          CALL parallel_global_sum(REALMINVAL=diff_min)
-!!$          IF(par_rank .EQ. 0 )PRINT *, 'RHS1 DU',diff_max,diff_min
 
 
 
-
-          CALL c_diff_fast(v, dudum(1:dim+Nspec,:,:), d2udum(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-!!$          diff_max = MAXVAL( dudum(1:dim+Nspec,:,:)  )
-!!$          diff_min = MINVAL( dudum(1:dim+Nspec,:,:) )
-          !PRINT *, MAXLOC( dudum(1:dim+Nspec,:,:)  )
-          !PRINT *, MAXLOC( du(1:dim+Nspec,:,:)  )
-
-!!$          CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$          CALL parallel_global_sum(REALMINVAL=diff_min)
-!!$          IF(par_rank .EQ. 0 )PRINT *, 'RHS1 DUdum',diff_max,diff_min
-!!$
-          diff_max = MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
-          diff_min = MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )
-          CALL parallel_global_sum(REALMAXVAL=diff_max)
-          CALL parallel_global_sum(REALMINVAL=diff_min)
-
-          IF(par_rank .EQ. 0 )PRINT *, 'RHS1',diff_max,diff_min
-
- 
-
-       ELSE !use central differencing everywhere
-          CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-       END IF
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
 
 
        p(:)=1.0_pr
@@ -6749,51 +6587,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
       END DO
     END IF
     tempintd=ne*dim
-    IF(bias_diff .AND. vp) THEN !used biased differencing around obstacle
-       CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-!!$       DO i = 1,dim !forward/backwards differencing
-!!$          DO j = 1,tempintd
-!!$             du(j,:,i)  = duC(j,:,i) + &
-!!$                  bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-!!$                  bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
-!!$             d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                  bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-!!$                  bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
-!!$          END DO
-!!$       END DO
+    CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-       DO i = 1,dim 
-          DO j = 1,tempintd
-             du(j,:,i)  = duC(j,:,i) + &
-                  bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
-                  bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
-             d2u(j,:,i) = d2uC(j,:,i) + & 
-                  bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
-                  bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
-          END DO
-       END DO
-
-
-
-!!$
-!!$       CALL c_diff_fast(F(:,1:tempintd), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-!!$       diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-!!$       CALL parallel_global_sum(REALMAXVAL=diff_max)
-!!$       IF(par_rank .EQ. 0)PRINT *, 'RHS2',diff_max
-
-       !PRINT *, 'RHS2',MAXVAL( du(1:tempintd,:,:) - dudum(1:tempintd,:,:) ),MINVAL( du(1:tempintd,:,:) - dudum(1:tempintd,:,:) )
-       !PRINT *, 'RHS2mag',MAXVAL(  dudum(1:tempintd,:,:) ),MINVAL(  dudum(1:tempintd,:,:) )
-!!$       DO i = 1,dim
-!!$          PRINT *, 'RHS2max',i,x(MAXLOC( du(1,:,i) - dudum(1,:,i) ),1),x(MAXLOC( du(1,:,i) - dudum(1,:,i) ),2)
-!!$          PRINT *, 'RHS2min', i,x(MINLOC( du(1,:,i) - dudum(1,:,i) ),1),x(MINLOC( du(1,:,i) - dudum(1,:,i) ),2)
-!!$       END DO
-    ELSE
-       CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-    END IF
 
     DO j = 1, dim
        jshift=ne*(j-1)
@@ -6802,7 +6598,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
           !IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-          IF (obstacle == .TRUE. .AND. i == nden .AND. brinkman) THEN  !add brinkman term to the continuity equation ERIC: Convection equation here?
+          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. brinkman_penal) THEN  !add brinkman term to the continuity equation ERIC: Convection equation here?
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
           ELSE
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
@@ -6867,13 +6663,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$    END DO
 
     
-    IF (obstacle == .TRUE.) THEN
+    IF (imask_obstacle) THEN
        !CALL c_diff_fast(u_integrated, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth, 10, ne, 1, ne)
        !int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
 
 
        !penalize energy for brinkman
-       IF(brinkman) THEN 
+       IF(brinkman_penal) THEN 
           DO i = 1,dim  !penalize momentum for both brinkman/vp
              int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta  !we need velocity
           END DO
@@ -6904,7 +6700,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
     REAL (pr), DIMENSION (ng) :: ReU
 
-    REAL (pr) , DIMENSION(ng) :: dist_func
+    REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: dist_norm
     REAL (pr) , DIMENSION(ng) :: visc_loc
     INTEGER :: meth_central,meth_backward,meth_forward
@@ -6916,7 +6712,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
-    IF(obstacle .AND. vp) CALL distance(ng,dist_func,dist_norm,visc_loc,bias_mask)
 
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = dervFlux + 1
@@ -7010,45 +6805,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !
     IF(NS) THEN 
        tempintd = 2*vshift
-       IF(bias_diff .AND. vp) THEN
-          CALL c_diff_fast(v_prev(:,:), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          !CALL c_diff_fast(v_prev(:,:), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          !CALL c_diff_fast(v_prev(:,:), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          CALL c_diff_fast(v_prev(:,:), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
 
-!!$          DO i = 1,dim
-!!$             DO j = 1,tempintd
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
-!!$             END DO
-!!$          END DO
-          DO i = 1,dim
-             DO j = 1,tempintd
-                du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
-                d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
-             END DO
-          END DO
-
-
-
-          CALL c_diff_fast(v_prev(:,:), dudum(1:tempintd,:,:), d2udum(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          diff_max = MAX(ABS( MAXVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+Nspec,:,:) )),ABS(MINVAL( du(1:dim+Nspec,:,:) - dudum(1:dim+nspec,:,:) )   ))
-          CALL parallel_global_sum(REALMAXVAL=diff_max)
-          IF(par_rank .EQ.0)PRINT *, 'DRHS1',diff_max
-
-          !PRINT *, 'DRHS1', MAXVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:)),MINVAL(du(1:tempintd,:,:)-dudum(1:tempintd,:,:))
-          
-       ELSE
-          CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-       END IF
+       CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
 
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
@@ -7136,48 +6894,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
       END DO
    END IF
     tempintd=ne*dim
+
+    CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
     
-    IF(bias_diff .AND. vp) THEN
-       CALL c_diff_fast(F(:,1:tempintd), duC(1:tempintd,:,:), d2uC(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       !CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       !CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duL(1:tempintd,:,:), d2uL(1:tempintd,:,:), j_lev, ng, 0, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-!!$       DO i = 1,dim
-!!$          DO j = 1,tempintd
-!!$                du(j,:,i)  = duC(j,:,i) + &
-!!$                     bias_mask(1,:,i)*(duB(j,:,i)-duC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(duF(j,:,i)-duC(j,:,i))
-!!$                d2u(j,:,i) = d2uC(j,:,i) + & 
-!!$                     bias_mask(1,:,i)*(d2uB(j,:,i)-d2uC(j,:,i)) + &
-!!$                     bias_mask(2,:,i)*(d2uF(j,:,i)-d2uC(j,:,i))
-!!$          END DO
-!!$       END DO
-
-       DO i = 1,dim
-          DO j = 1,tempintd
-                du(j,:,i)  = duC(j,:,i) + &
-                     bias_mask(1,:,i)*(duL(j,:,i)-duC(j,:,i)) + &
-                     bias_mask(2,:,i)*(duL(j,:,i)-duC(j,:,i))
-                d2u(j,:,i) = d2uC(j,:,i) + & 
-                     bias_mask(1,:,i)*(d2uL(j,:,i)-d2uC(j,:,i)) + &
-                     bias_mask(2,:,i)*(d2uL(j,:,i)-d2uC(j,:,i))
-          END DO
-       END DO
-
-
-
-    ELSE
-       CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-    END IF
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
 !          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-          IF (obstacle == .TRUE. .AND. i == nden .AND. brinkman) THEN  !add brinkman term to the continuity equation
+          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. brinkman_penal) THEN  !add brinkman term to the continuity equation
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
           ELSE
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
@@ -7261,7 +6989,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta*v_prev(:,i)
 !!$       END DO
 !!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr/eta*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
-    IF (obstacle == .TRUE.) THEN
+    IF (imask_obstacle == .TRUE.) THEN
 
        !du = 0.0_pr
        !d2u = 0.0_pr
@@ -7270,7 +6998,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !int_Drhs((nden-1)*ng+1:nden*ng) = int_Drhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
 
 
-       IF(brinkman) THEN
+       IF(brinkman_penal) THEN
           DO i = 1,dim
              !internal rhs, not user_rhs
              int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta*v_prev(:,vshift+i)
@@ -7386,10 +7114,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     DO j = 1, dim
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
 
-          IF (obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
+          IF (imask_obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
           ELSE
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
@@ -7419,17 +7147,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
     END IF
     
-!!$    IF (obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !not sure if these are correct, use krylov
+!!$    IF (imask_obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !not sure if these are correct, use krylov
 !!$       DO i = 1,dim
 !!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
 !!$       END DO
 !!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta))))/u_prev(1:ng,nden)
-!!$    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
+!!$    IF (imask_obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
 !!$       DO i = 1,dim
 !!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
 !!$       END DO
 !!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta/u_prev(1:ng,nden)
-    IF (obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
+    IF (imask_obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
        DO i = 1,dim
           int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta/u_prev(1:ng,nden)
        END DO
@@ -7458,7 +7186,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF (obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, 0)
+    IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, 0)
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
   END FUNCTION user_rhs
 
@@ -7482,7 +7210,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, 0)
+    IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, 0)
     IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
 
   END FUNCTION user_Drhs
@@ -7515,7 +7243,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (LODIit==6) CALL user_evol_LODIaddon_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-    IF (obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, 0)
+    IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, 0)
     IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
@@ -7902,35 +7630,57 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
-    obstacle = .FALSE. ! default value
-    call input_logical ('obstacle',obstacle,'default',' for brinlman penalization method')
-    !Type of obstacle
-    call input_logical ('brinkman',brinkman,'stop','Brinkman penalization to be used')
-    call input_logical ('vp',vp,'stop','volume penalization to be used')
+  
 
-    !brinkman parameters
-    call input_real ('eta',eta,'stop',' penalization parameter') !also for volume penalization
-    call input_real ('eta_conv',eta_conv,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
+    IF (imask_obstacle) THEN
+       !Type of obstacle
+       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
+       call input_logical ('vp',vp,'stop','volume penalization to be used')
+       
+       !obstacle inputs for distance function
+       call input_real ('xw',xw,'stop', 'wedge apex')
+       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
+       call input_real ('xsp',xsp,'stop', 'sphere center x')
+       call input_real ('ysp',ysp,'stop', 'sphere center y')
+       call input_real ('rsp',rsp,'stop', 'sphere radius')
+       
+       call input_real ('xwall',xwall,'stop', 'wall position')
+       
+       ! multiple spheres parameters
+       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
+       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
+       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
+       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
+       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
+       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
+       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
 
-    call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-    call input_logical ('chi_smooth',chi_smooth,'stop','chi_smooth: smoothing of the Brinkman mask')
+       smooth_dist = .FALSE. ! default value
+       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
     
-    !volume penalization parameters
-    call input_real ('vp_conduct',vp_conduct,'stop','conduction strength for Robin BCs on obstacle - volume penalization')
-    call input_real ('vp_temp',vp_temp,'stop','target temperature for Robin/Diriclet conditions - volume penalization')
-    call input_real ('heatflux',heatflux,'stop','heat flux for obstacle Neuman conditions - volume penalization')
-
-    call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
+       deltadel_loc = 1.0_pr
+       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
 
 
+       !brinkman parameters
+       call input_real ('eta',eta,'stop',' penalization parameter') !also for volume penalization
+       call input_real ('eta_conv',eta_conv,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
+       
+       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
+    
 
-    call input_logical ('vpcfl',vpcfl,'stop', 'vpcfl: T to use volume penalization cfl, F to use acoustic cfl')
+
+       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
+       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
 
 
-    call input_real ('visc_factor',visc_factor,'stop','visc_factor: multiplier on numerical viscosity for penalization stability')
-    call input_real ('visc_width',visc_width,'stop','visc_width: with of viscous zone for volume penalization stability')
-    call input_logical ('bias_diff',bias_diff,'stop', 'use biased differencing around penalized obstacle')
-
+       call input_logical ('vpcfl',vpcfl,'stop', 'vpcfl: T to use volume penalization cfl, F to use acoustic cfl')
+       
+       
+       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
+       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
+       call input_real ('visc_width',visc_width,'stop','visc_width: with of viscous zone for volume penalization stability')
+    END IF
  
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
@@ -8208,7 +7958,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
-       IF (obstacle) u(:,nmsk) = penal
+       IF (imask_obstacle) u(:,nmsk) = penal
 
        IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
 !!$          CALL user_bufferfunc(bigU, nwlt, buffcvd, polyconv)
@@ -8492,7 +8242,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CALL parallel_global_sum(REALMAXVAL=CFLvp)
-    min_h = MINVAL(h)
+    min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
     CALL parallel_global_sum(REALMINVAL=min_h)
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
@@ -8588,121 +8338,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   END SUBROUTINE user_post_process
 
 
-SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
-    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
-    !written by Scott Reckinger
-    !
-    !PARAMETERS:
-    !   smoothu      - Both input and output of field that will be smoothed
-    !   nlocal       - field size (number of points in smoothu)
-    !   ne_local     - number of variables in smoothu
-    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
-    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
-    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
-    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
-    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
-    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
-    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
-    !   j_st_in      - level to set dx, dy, and dz for stability
-    !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
-    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
-    !
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
-    !REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
-    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
-    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
-    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
-    REAL (pr) :: diffdt, difft, curt, mydelta
-    REAL (pr), DIMENSION (ne_local) :: umax,umin
-    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
-    INTEGER, PARAMETER :: meth=1
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
-
-    !PRINT *, 'penalized wlts (diffsmooth)', SUM(penal)
-    !PRINT *, 'eta (diffsmooth)', eta
-
-
-       IF (boundit) THEN
-          DO i=1,ne_local
-             umax(i)=MAXVAL(smoothu(:,i))
-             umin(i)=MINVAL(smoothu(:,i))
-             CALL parallel_global_sum (REALMAXVAL=umax(i))
-             CALL parallel_global_sum (REALMINVAL=umin(i))
-          END DO
-       END IF
-       j_sm=j_sm_in
-       j_st=j_st_in
-       IF (j_sm==-1) j_sm=j_lev
-       IF (j_sm==-2) j_sm=j_mx
-       IF (j_sm==-3) j_sm=j_mx-1
-       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
-       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
-       IF (diffdir .EQ. 0) THEN
-          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
-       ELSE
-          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
-       END IF
-       mydelta=delta_loc
-       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
-       difft=mydelta**2/4.0_pr/pi
-       Nt=CEILING(difft/diffdt)
-       tstp=0
-       curt=0.0_pr
-       DO WHILE(curt.lt.difft)
-          curt=curt+diffdt
-          tstp=tstp+1
-          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
-
-          DO i=1,ne_local
-             i_p_face(0) = 1
-             DO ii=1,dim
-                i_p_face(ii) = i_p_face(ii-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN
-                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
-                         IF (diffdir .EQ. 0) THEN
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         ELSE
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))!  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END IF
-                         DO ii=1,dim
-                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END DO
-                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
-
-                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
-                   ELSE
-                      IF (diffdir .EQ. 0) THEN
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      ELSE
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      END IF
-                   END IF
-                END IF
-             END DO
-          END DO
-          IF (boundit) THEN
-             DO i=1,ne_local
-                DO ii=1,nlocal
-                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
-                END DO
-             END DO
-          END IF
-       END DO
-  END SUBROUTINE diffsmooth
 
 
 

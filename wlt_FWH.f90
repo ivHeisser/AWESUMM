@@ -107,10 +107,15 @@ CONTAINS
              !------------------------------------
              !Arrange indices for points on process
              ixyz_dum(:) = 0
+
+
+#ifdef MULTIPROC
+             !identify locally held points for parallel runs
              DO i = 1, n_additional_nodes
-                !CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc(i) )
-                IF(cproc(i) .EQ. par_rank) ixyz_dum(:) = ixyz_additional_nodes(1:dim,i) 
+                CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_lev, cproc(i) )
+                IF(cproc(i) .EQ. par_rank) ixyz_dum(:) = ixyz_additional_nodes(1:dim,i) !placeholder of points that are on local processor for retreiving indices
              END DO
+
              DO i=1,dim
                 WHERE(cproc .EQ. par_rank)
                    ixyz_add_local(i,:) = ixyz_additional_nodes(i,:)
@@ -118,7 +123,12 @@ CONTAINS
                    ixyz_add_local(i,:) = ixyz_dum(i)
                 END WHERE
              END DO
-             
+#else
+             !serial run
+             cproc = 0
+             ixyz_add_local(:,:) = ixyz_additional_nodes(:,:)
+#endif          
+
              
              CALL get_indices_by_coordinate(n_additional_nodes,ixyz_add_local(1:dim,1:n_additional_nodes),j_lev,i_FWH_local,0)
              
@@ -136,6 +146,7 @@ CONTAINS
                 x_FWH(i,:) = x(i_FWH_local(i),:)
                 u_FWH(i,:) = u_limited(i_FWH_local(i),:)      
              END DO
+             !PRINT *, 'x_FWH sample, local', x_FWH(1:3,:)
              
              !zero out nonlocal values for global sum
              DO i=1,dim
@@ -147,7 +158,7 @@ CONTAINS
                 END WHERE
              END DO
              
-             DO i=1,n_limited_var  !zero-out values for points not on process
+             DO i=1,n_limited_var  !zero-out values for points not on processor
                 WHERE(cproc .NE. par_rank)
                    u_FWH(:,i) = 0.0_pr
                 END WHERE
@@ -163,7 +174,8 @@ CONTAINS
              DO i = 1,n_limited_var
                 CALL parallel_vector_sum(REAL=u_FWH(:,i),LENGTH=n_additional_nodes)
              END DO
-             
+                         !PRINT *, 'x_FWH sample_global', x_FWH(1:3,:)
+ 
 !!$             DO i=1,dim
 !!$                CALL parallel_gather(x_FWH(:,i),x_FWH_long(:,i),n_additional_nodes)
 !!$                x_FWH_wide=RESHAPE(x_FWH_long(:,i),(/n_additional_nodes,par_size/))
@@ -242,7 +254,7 @@ CONTAINS
                             WRITE(unit,'(4(E24.16))') u_FWH_write(k,1), u_FWH_write(k,2), u_FWH_write(k,3), u_FWH_write(k,4)
                          END DO
                       ELSE IF(dim ==3)THEN
-                         DO k = l+1, l+n_patch(ipatch,1)
+                         DO k = l+1, l+n_patch(ipatch,1)*n_patch(ipatch,2)
                             l = l+1
                             WRITE(unit,'(5(E24.16))') u_FWH_write(k,1), u_FWH_write(k,2), u_FWH_write(k,3), u_FWH_write(k,4), u_FWH_write(k,5)
                          END DO
@@ -253,8 +265,9 @@ CONTAINS
                    
                    ! for fixed contour at every timestep
                    ! only need to store once
+
+                   PRINT *, 'FWH additional nodes:',SHAPE(ixyz_additional_nodes)
                    
-                   l = 0
                    !ipatch - patch
                    DO ipatch = 1,n_additional_patches !Write file for each patch
                       write(string,'(I4.4)') ipatch
@@ -262,19 +275,23 @@ CONTAINS
                       IF(dim .EQ. 2) THEN
                          numpts = n_patch(ipatch,1) !number of points, used in the header
                          header = numpts
+                         write(unit,'(1(I4))') header(1)  !write the number of points as the file header
+
                       ELSE IF(dim .EQ. 3) THEN
                          idim = (ipatch +1)/2
                          header(idim             ) = 1
                          header(MOD(idim,dim)+1  ) = n_patch(ipatch,1)
                          header(MOD(idim+1,dim)+1) = n_patch(ipatch,2)
                          numpts = n_patch(ipatch,1)*n_patch(ipatch,2)
+                         write(unit,'(3(I4))') header(1:3)  !write the number of points as the file header
+
                       END IF
-                      write(unit,'(I4)') header(1)  !write the number of points as the file header
                       
 !!$                   DO k = l+1, l+n_patch(ipatch,1) !write points in each patch                      
 !!$                      write(unit,'(2(E24.16))') x_FWH(k,1), x_FWH(k,2)
 !!$                      l = l+1
 !!$                   END DO
+                      l = 0
                       DO idim = 1,dim !reuse index
                          DO k = 1,numpts
                             write(unit,'(E24.16)') x_FWH(k+l,idim)

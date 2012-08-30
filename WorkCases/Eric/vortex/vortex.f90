@@ -289,9 +289,8 @@ MODULE user_case
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, LODIslipeasy, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, doassym, convcfl,vpcfl
 
-  LOGICAL :: obstacle, chi_smooth
+  LOGICAL :: obstacle
   REAL (pr) :: eta,eta_conv, porosity
-  REAL (pr) :: heatflux, vp_conduct,vp_temp !volume penalization parameters
 
   REAL (pr) :: buff_thick  !thickness of buffer region
   REAL (pr) :: visc_factor, visc_width  !parameters for viscous zone around penalized obstacle
@@ -750,11 +749,6 @@ CONTAINS
      !Modify ICs for steady mean flow
      IF (ICver .NE. 0) THEN  
         u(:,nvel(1))       = Ma*(1.0_pr-penal)
-        !forcing(:,1)           = Ma*(1.0_pr-penal)
-        !smoothing 
-        !IF(chi_smooth) THEN
-           CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.1_pr,4.0_pr,-2,j_lev,1,.FALSE.)
-        !END IF
         u(:,nvel(1))       = u(:,nvel(1))*(1.0_pr-penal)
         u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
      END IF     
@@ -6423,12 +6417,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        
     END IF
     
-    !IF(chi_smooth .AND. t<9.0_pr .AND. IC_restart_mode .NE.3) THEN
-    IF(chi_smooth) THEN
-      ! forcing(:,1)           = 0.0_pr
-      ! smooth_coeff = -0.05_pr * (tanh(t-7.0_pr)-1.0_pr)/2.0_pr
-       CALL diffsmooth (user_chi,nlocal,1,0,01,0,0.9_pr,-1.0_pr,6.0_pr,-2,j_lev,1,.FALSE.)
-    END IF
 
 !!$square obstacle
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
@@ -7911,12 +7899,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_real ('eta_conv',eta_conv,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
 
     call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-    call input_logical ('chi_smooth',chi_smooth,'stop','chi_smooth: smoothing of the Brinkman mask')
     
     !volume penalization parameters
-    call input_real ('vp_conduct',vp_conduct,'stop','conduction strength for Robin BCs on obstacle - volume penalization')
-    call input_real ('vp_temp',vp_temp,'stop','target temperature for Robin/Diriclet conditions - volume penalization')
-    call input_real ('heatflux',heatflux,'stop','heat flux for obstacle Neuman conditions - volume penalization')
 
     call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
 
@@ -8584,124 +8568,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IMPLICIT NONE
     CALL user_pre_process
   END SUBROUTINE user_post_process
-
-
-SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
-    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
-    !written by Scott Reckinger
-    !
-    !PARAMETERS:
-    !   smoothu      - Both input and output of field that will be smoothed
-    !   nlocal       - field size (number of points in smoothu)
-    !   ne_local     - number of variables in smoothu
-    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
-    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
-    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
-    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
-    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
-    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
-    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
-    !   j_st_in      - level to set dx, dy, and dz for stability
-    !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
-    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
-    !
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
-    !REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: forcingu
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
-    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
-    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
-    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
-    REAL (pr) :: diffdt, difft, curt, mydelta
-    REAL (pr), DIMENSION (ne_local) :: umax,umin
-    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
-    INTEGER, PARAMETER :: meth=1
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
-
-    !PRINT *, 'penalized wlts (diffsmooth)', SUM(penal)
-    !PRINT *, 'eta (diffsmooth)', eta
-
-
-       IF (boundit) THEN
-          DO i=1,ne_local
-             umax(i)=MAXVAL(smoothu(:,i))
-             umin(i)=MINVAL(smoothu(:,i))
-             CALL parallel_global_sum (REALMAXVAL=umax(i))
-             CALL parallel_global_sum (REALMINVAL=umin(i))
-          END DO
-       END IF
-       j_sm=j_sm_in
-       j_st=j_st_in
-       IF (j_sm==-1) j_sm=j_lev
-       IF (j_sm==-2) j_sm=j_mx
-       IF (j_sm==-3) j_sm=j_mx-1
-       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
-       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
-       IF (diffdir .EQ. 0) THEN
-          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
-       ELSE
-          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
-       END IF
-       mydelta=delta_loc
-       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
-       difft=mydelta**2/4.0_pr/pi
-       Nt=CEILING(difft/diffdt)
-       tstp=0
-       curt=0.0_pr
-       DO WHILE(curt.lt.difft)
-          curt=curt+diffdt
-          tstp=tstp+1
-          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
-
-          DO i=1,ne_local
-             i_p_face(0) = 1
-             DO ii=1,dim
-                i_p_face(ii) = i_p_face(ii-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN
-                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
-                         IF (diffdir .EQ. 0) THEN
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         ELSE
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))!  -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END IF
-                         DO ii=1,dim
-                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*(d2u(i,iloc(1:nloc),ii))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                         END DO
-                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
-
-                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
-                   ELSE
-                      IF (diffdir .EQ. 0) THEN
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(SUM(d2u(i,iloc(1:nloc),:),DIM=2))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      ELSE
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*(d2u(i,iloc(1:nloc),diffdir))! -penal/porosity*(smoothu(iloc(1:nloc),i)-forcingu(iloc(1:nloc),i)))
-                      END IF
-                   END IF
-                END IF
-             END DO
-          END DO
-          IF (boundit) THEN
-             DO i=1,ne_local
-                DO ii=1,nlocal
-                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
-                END DO
-             END DO
-          END IF
-       END DO
-  END SUBROUTINE diffsmooth
-
 
 
 END MODULE user_case

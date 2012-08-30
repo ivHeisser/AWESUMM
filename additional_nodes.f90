@@ -51,25 +51,29 @@ CONTAINS
        END IF
 
        !check for proper inputs on 3D
-!!$       IF(dim == 3) THEN
-!!$          IF(n_additional_patches .NE. 6)THEN
-!!$             PRINT *, 'ERROR: 3D requires a cube of 6 patches'
-!!$             STOP
-!!$          END IF
-!!$          DO i = 1, 4
-!!$             ip = MOD(i,4) +1
-!!$             IF(x_additional_vec(ip,1) /= x_additional_vec(i,1) ) THEN
-!!$                PRINT *, 'ERROR: First two patches must be parallel to x-axis'
-!!$                STOP          
-!!$             ELSE IF(COUNT(x_additional_vec(ip,2:dim) == x_additional_vec(i,2:dim)) /= 1 ) THEN
-!!$                PRINT *, 'ERROR: patch is not aligned with principal axes'
-!!$                STOP
-!!$             ELSE IF(x_additional_vec(1:4,2:dim) /= x_additional_vec(5:8,2:dim)) THEN
-!!$                PRINT *, 'ERROR: patch is not aligned with principal axes - bad alignment of x-axis patches'
-!!$                STOP
-!!$             END IF
-!!$          END DO
-!!$       END IF
+       IF(dim == 3) THEN
+          IF(n_additional_patches .NE. 6)THEN
+             PRINT *, 'ERROR: 3D requires a cube of 6 patches'
+             STOP
+          END IF
+          DO i = 1, 4
+             ip = MOD(i,4) +1
+             IF( COUNT(x_additional_vec(ip,1:2) == x_additional_vec(i,1:2)) /= 1 ) THEN
+                PRINT *, 'ERROR: patch is not aligned with principal axes '
+                STOP
+             ELSE IF( (x_additional_vec(i,3) /= -1.0_pr*x_additional_vec(i+4,3)) .OR. (x_additional_vec(i,3) /= x_additional_vec(ip,3))  ) THEN
+                PRINT *, 'ERROR: patch inputs are incorrect for 3D: must proceed ccw about z-faces'
+                STOP
+             ELSE IF(x_additional_vec(i,2) /= x_additional_vec(i+4,2) ) THEN
+                PRINT *, 'ERROR: patch inputs are incorrect for 3D: must originate at same point for each z-face'
+                STOP
+             ELSE IF(x_additional_vec(i,1) /= x_additional_vec(i+4,1) ) THEN
+                PRINT *, 'ERROR: patch inputs are incorrect for 3D: must originate at same point for each z-face'
+                STOP
+             END IF
+
+          END DO
+       END IF
  
        additional_nodes_initialized = .TRUE.
        PRINT *, 'Additional Nodes INITIALIZED'
@@ -196,6 +200,7 @@ CONTAINS
           END DO
        END IF
        ixyz_additional_nodes(1:dim,1:n_additional_nodes) = step * ixyz_additional_nodes(1:dim,1:n_additional_nodes)
+       !PRINT *, "additional nodes sample", ixyz_additional_nodes(1:dim,1:3)
        
     
        !*******************************************************************************

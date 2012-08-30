@@ -3928,13 +3928,25 @@ CONTAINS
        call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
        call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
        
-       ALLOCATE(x_additional_vec(n_additional_patches,1:dim), STAT=alloc_stat)
-       CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', n_additional_patches*dim )
-
-       call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
-            ' x-coordinates for additioanl patches')
-       call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
-            ' y-coordinates for additioanl patches')
+       IF (dim==2) THEN
+          ALLOCATE(x_additional_vec(n_additional_patches,1:dim), STAT=alloc_stat)
+          CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', n_additional_patches*dim )
+          
+          call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
+               ' x-coordinates for additioanl patches')
+          call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
+               ' y-coordinates for additioanl patches')
+       ELSE IF (dim ==3) THEN
+          ALLOCATE(x_additional_vec(n_additional_patches+2,1:dim), STAT=alloc_stat)
+          CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', (n_additional_patches+2)*dim )
+          
+          call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches+2,'stop',&
+               ' x-coordinates for additioanl patches')
+          call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches+2,'stop',&
+               ' y-coordinates for additioanl patches')
+          call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches+2,'stop',&
+               ' z-coordinates for additioanl patches')
+       END IF
     ELSE
        j_additional_nodes = 1
     END IF
