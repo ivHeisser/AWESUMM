@@ -136,7 +136,6 @@ CONTAINS
              END DO
           END DO
        END IF
-       ixyz_additional_nodes(1:dim,1:n_additional_nodes) = step * ixyz_additional_nodes(1:dim,1:n_additional_nodes)
        
 !!$       PRINT *, 'patches:',n_additional_patches, n_patch
 !!$       PRINT *, 'additional_nodes:',l
