@@ -40,6 +40,8 @@ MODULE SGS_incompressible
   LOGICAL   :: print_SGS_stats                   ! if true SGS stats will be printed
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI, one_T
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs
+     REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK ! as nu_t for turbulent diffusion in Ksgs equation (by Giuliano Oct 2011)
+
 
 
 
@@ -58,6 +60,7 @@ MODULE SGS_incompressible
 
 !---------------------------------   Ksgs based models  -----------------------------------------
   REAL (pr) :: total_Ksgs, Ksgs_init
+  LOGICAL   :: uniform_C_nu                                ! if true C_nu uniform in LDKM modeling
 
 !------------------------------------------------------------------------------------------------
 
@@ -332,6 +335,8 @@ CONTAINS
    !************* variables specific to DSM, LKM, LDKMB, & LDKMG  models ****************
 
    IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+      call input_logical ('uniform_C_nu',uniform_C_nu,'stop', &
+           '  uniform_C_nu, uniform C_nu given the global dissipation')
       call input_logical ('adaptK',adaptK,'stop', &
            '  adaptK, Adapt on sgs kinetic energy k')
       
@@ -851,6 +856,9 @@ CONTAINS
                                        ALLOCATE(   one_T(1:nlocal) )
        END IF
        IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+          IF( ALLOCATED(nutK) )        DEALLOCATE( nutK )                          !by Giuliano Oct 2011
+                                       ALLOCATE(   nutK(1:nlocal) )
+
           IF( ALLOCATED(nuK) )         DEALLOCATE( nuK )
                                        ALLOCATE(   nuK(1:nlocal) )
                                  
@@ -2428,6 +2436,15 @@ CONTAINS
                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
                                     - eps_sgs(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) &
                                     + sgs_mdl_force(:,ie)
+
+    ELSE IF ( mdl_form == 3 ) THEN  ! as mdl_form=2 + turbulent diffusion with fixed nu_t (by Giuliano Oct 2011)
+       ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
+       user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) &
+                                    - u_integrated(:,2)*du(ie,:,2) &
+                                    - u_integrated(:,3)*du(ie,:,3) &
+                                    + ( nu + nuK(:) + nutK(:) )*SUM(d2u(ie,:,:),2) &
+                                    - eps_sgs(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) &
+                                    + sgs_mdl_force(:,ie)
     END IF
   END SUBROUTINE Ksgs_rhs
 
@@ -2472,6 +2489,13 @@ CONTAINS
        user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1) - u_prev(:,2)*du(ie,:,2) - u_prev(:,3)*du(ie,:,3) &
                                      - u(:,1)*du(ne+ie,:,1)   - u(:,2)*du(ne+ie,:,2)   - u(:,3)*du(ne+ie,:,3) &
                                      + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
+                                     - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(0.5_pr) * u(:,n_var_k)
+
+    ELSE IF ( mdl_form == 3 ) THEN  ! as mdl_form=2 + turbulent diffusion with fixed nu_t (by Giuliano Oct 2011)
+       ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
+       user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1) - u_prev(:,2)*du(ie,:,2) - u_prev(:,3)*du(ie,:,3) &
+                                     - u(:,1)*du(ne+ie,:,1)   - u(:,2)*du(ne+ie,:,2)   - u(:,3)*du(ne+ie,:,3) &
+                                     + ( nu + nuK(:) + nutK(:) )*SUM(d2u(ie,:,:),2) &
                                      - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(0.5_pr) * u(:,n_var_k)
     END IF
 
@@ -2520,6 +2544,14 @@ CONTAINS
                                           - u_prev_timestep(2*ng+1:3*ng)*du(:,3) &
                                           + ( nu + nuK(:) )*SUM(d2u,2) &
                                           - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(0.5_pr)
+
+    ELSE IF ( mdl_form == 3 ) THEN  ! as mdl_form=2 + turbulent diffusion with fixed nu_t (by Giuliano Oct 2011)
+       ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
+       user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) &
+                                          - u_prev_timestep(ng+1:2*ng)*du(:,2) &
+                                          - u_prev_timestep(2*ng+1:3*ng)*du(:,3) &
+                                          + ( nu + nuK(:) + nutK(:) )*SUM(d2u,2) &
+                                          - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(0.5_pr)
     END IF
 
   END SUBROUTINE Ksgs_Drhs_diag
@@ -2545,6 +2577,8 @@ CONTAINS
     
     REAL(pr) :: tmp1, tmp2, tmp3
 
+    IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
+          PRINT *, ' nutK in Ksgs_dissipation: =  ', MINVAL(SMmod(:)), MAXVAL(SMmod(:)), MINVAL(nutK(:)), MAXVAL(nutK(:))
 
     IF (Ceps_model == 1) THEN                                                  ! Bardina-like scaling
 
@@ -2553,11 +2587,16 @@ CONTAINS
        
        SM(:,1) = Smod(:)**2 + Wmod(:)**2                                       ! ||Sbar||^2 + ||Wbar||^2 = 2 Sbarij Sbarij + 2Wbarij Wbarij
        CALL mdl_filt_by_type(SM(:,1),1,TESTfilter)
-       SM(:,1) = MAX( 0.0_pr, 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )
+!       IF( mdl_form == 3 ) THEN
+!          SM(:,1) = MAX( 0.0_pr, 0.5_pr*(nu+SMmod(:))*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )    ! eps_rts    (by Giuliano Nov 2011)
+!       ELSE
+          SM(:,1) = MAX( 0.0_pr, 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )    ! eps_rts
+!       END IF
        SM(:,2) = MAX( 0.0_pr, 0.5_pr*trace(:))**1.5_pr                         ! Ktest^(3/2)
        
        ! clipping eps_sgs = C_eps/delta
-       WHERE( C_eps_sgs*SM(:,2) < SM(:,1)*Mcoeff*delta(:) )
+!       WHERE( C_eps_sgs*SM(:,2) < SM(:,1)*Mcoeff*delta(:) )
+       WHERE( C_eps_sgs*SM(:,2) < SM(:,1)*Mcoeff*delta(:) .OR. SM(:,2)==0.0_pr )   ! by Giuliano (Oct 2011)
            eps_sgs = C_eps_sgs/delta(:)                                        ! maximum allowable coefficient
        ELSEWHERE
            eps_sgs = Mcoeff*SM(:,1)/SM(:,2)
@@ -2589,14 +2628,16 @@ CONTAINS
        SM(:,3) = SM(:,2)**(1.5_pr)/delta(:)                                    ! Ksgs^(3/2)/Delta
        CALL mdl_filt_by_type(SM(:,1:3),3,TESTfilter)
        
-       SM(:,1) = 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2)                   ! eps_rts
+       SM(:,1) = MAX( 0.0_pr, 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )    ! eps_rts
+!       IF( mdl_form == 3 ) SM(:,1) = MAX( 0.0_pr, 0.5_pr*(nu+SMmod(:))*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )    ! eps_rts    (by Giuliano Nov 2011)
        SM(:,2) = MAX( 0.0_pr, (SM(:,2)+0.5_pr*trace(:)) )**1.5_pr / (Mcoeff*Delta) - SM(:,3)
 
        ! clipping eps_sgs = C_eps
-       WHERE( C_eps_sgs*ABS(SM(:,2)) < ABS(SM(:,1)) )
+!       WHERE( C_eps_sgs*ABS(SM(:,2)) < ABS(SM(:,1)) )
+       WHERE( C_eps_sgs*ABS(SM(:,2)) < ABS(SM(:,1)) .OR. SM(:,2)==0.0_pr )     ! by Giuliano (Oct 2011)
           eps_sgs = C_eps_sgs                                                  ! maximum allowable coefficient
        ELSEWHERE
-          eps_sgs = SM(:,1)/SM(:,2)
+          eps_sgs = MAX(SM(:,1)/SM(:,2),0.0_pr)                                ! by Giuliano (Nov 2011)
        END WHERE
     
        IF (verb_level.GT.0) THEN
@@ -2774,6 +2815,7 @@ CONTAINS
     !
     nuK(:) = C_nu_art_k*delta(:)**2*Smod(:)
 
+
     trace = SUM(L(:,1:dim),DIM=2) ! Lii
 
 
@@ -2840,7 +2882,8 @@ CONTAINS
     CALL parallel_global_sum( REAL=ttKsgs )
     IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *, '  average Ksgs and Ksgs/Kres = ', ttKsgs, ttKsgs/ttke
 
-    CALL Ksgs_dissipation(u_in,tau_ij,S,S2,L,nu_t,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
+!    CALL Ksgs_dissipation(u_in,tau_ij,S,S2,L,nu_t,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
+    CALL Ksgs_dissipation(u_in,tau_ij,S,S2,L,nutK,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag)  !by Giuliano Nov 2011
 
     !==================================================================================!
     !                   select differnet Ksgs-based models                             !
@@ -2951,6 +2994,14 @@ CONTAINS
        sgs_mdl_force(:,n_var_k) =  0.0_pr 
     ELSE IF ( mdl_form == 2 ) THEN             ! hybrid formulation (implicitly only eps_sgs) + artificial diffusion
        sgs_mdl_force(:,n_var_k) =  smod(:)
+    ELSE IF ( mdl_form == 3 ) THEN             ! as mdl_form=2 + turbulent diffusion     (by Giuliano Oct 2011)
+       sgs_mdl_force(:,n_var_k) =  smod(:)
+       nutK(:) = nu_t(:)
+       tmp1 = MINVAL( nutK(:) )
+       tmp2 = MAXVAL( nutK(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,' MINMAX nutK                     = ', tmp1, tmp2
     END IF
 
     
@@ -3076,8 +3127,9 @@ CONTAINS
        CALL parallel_finalize; STOP
     END IF
 
-    nu_t(:) = 0.06_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))    !HT case
-!   nu_t(:) = 0.07_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))    !EF case
+!    nu_t(:) = 0.060_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !HT case
+!    nu_t(:) = 0.070_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !EF case
+    nu_t(:) = 0.085_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !EF case (Sohankar Re=22000)
     
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL(  nu_t(:) )
@@ -3207,7 +3259,25 @@ CONTAINS
     CALL parallel_global_sum( INTEGER=itmp1 )
     backscatter_frac = float(itmp1) / nwlt_global
 
+
+    !uniform C_nu given the total dissipation (by Giuliano on Oct 2011)
+    IF( uniform_C_nu ) THEN
+      tmp1 = SUM(delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))*Smod(:)*Smod(:)*nu_t(:)*dA)      !/sumdA_global (total_sgs_diss)
+      tmp2 = SUM(delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))*Smod(:)*Smod(:)*dA)              !/sumdA_global
+      CALL parallel_global_sum( REAL=tmp1 )
+      CALL parallel_global_sum( REAL=tmp2 )
+      IF( tmp2 /= 0.0_pr ) nu_t(:) = tmp1/tmp2
+      IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
+         PRINT *, ' LDKMB: <C_nu*delta*k^0.5*|S|^2> <delta*k^0.5*|S|^2> C_nu = ', tmp1, tmp2, tmp1/tmp2
+    END IF
+
+
     nu_t(:) = nu_t(:)*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
+
+
+    IF( clip_nu_nut ) THEN                  !by Giuliano Oct 2011
+       nu_t(:) =  MAX( nu_t(:), -nu )
+    END IF
 
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( nu_t(:) )
@@ -3368,10 +3438,26 @@ CONTAINS
        PRINT *, ' LDKMG:  no. backscatter points=', itmp1, ' of ', nwlt_global, ' backscatter_frac = ', backscatter_frac
 
 
+    !uniform C_nu given the total dissipation (by Giuliano on Oct 2011)
+    IF( uniform_C_nu ) THEN
+      tmp1 = SUM(delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))*Smod(:)*Smod(:)*nu_t(:)*dA)      !/sumdA_global (total_sgs_diss)
+      tmp2 = SUM(delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))*Smod(:)*Smod(:)*dA)              !/sumdA_global
+      CALL parallel_global_sum( REAL=tmp1 )
+      CALL parallel_global_sum( REAL=tmp2 )
+      IF( tmp2 /= 0.0_pr ) nu_t(:) = tmp1/tmp2
+      IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
+         PRINT *, ' LDKMG: <C_nu*delta*k^0.5*|S|^2> <delta*k^0.5*|S|^2> C_nu = ', tmp1, tmp2, tmp1/tmp2
+    END IF
+
 
     nu_t(:) = nu_t(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     IF ( deltaMij ) nu_t(:) = delta(:) * nu_t(:)
     !nu_t is nu_t now
+
+
+    IF( clip_nu_nut ) THEN                  !by Giuliano Oct 2011
+       nu_t(:) =  MAX( nu_t(:), -nu )
+    END IF
 
      DO i = 1, 6
        tau_ij(:,i) = 2.0_pr * nu_t(:) * S(:,i) !SGS stress
