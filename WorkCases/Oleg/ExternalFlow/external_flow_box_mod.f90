@@ -208,6 +208,8 @@ MODULE user_case
   USE fft_module
   USE SGS_incompressible
   USE parallel                         !added on 20 jul 2011
+  USE VT                      ! Spatial Adaptive Epsilon
+
   !
   ! case specific variables
   !
@@ -270,6 +272,12 @@ CONTAINS
 
     n_integrated = dim ! uvw - # of equations to solve without SGS model
  
+    ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_EpsilonEvol  = n_integrated  +  1
+        n_integrated       = n_integrated  +  1
+    END IF
+
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
     n_var_additional = 2 !--1 pressure at one time level, 1 mask function
@@ -295,6 +303,13 @@ CONTAINS
        n_var_additional = n_var_additional +3
        n_var_vorticity    = n_integrated + n_var_additional -2 ! vorticity components
     END IF
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
+    END IF
+
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -436,6 +451,9 @@ CONTAINS
           n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_setup_pde__VT
 
   END SUBROUTINE  user_setup_pde
 
@@ -587,6 +605,8 @@ END SUBROUTINE user_read_command_line_input
 
   END IF
 
+   CALL user_read_input__VT
+
   END SUBROUTINE  user_read_input
 
   !
@@ -682,6 +702,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
 
     END IF
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
   END SUBROUTINE user_initial_conditions
 
@@ -779,6 +802,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END IF
 
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth) 
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -861,6 +887,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END IF
 
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC_diag (Lu_diag, du, nlocal, ne_local, jlev, meth) 
+
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -933,6 +962,9 @@ END SUBROUTINE user_read_command_line_input
           END DO
        END IF
     END IF
+
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
   
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1390,6 +1422,9 @@ END SUBROUTINE user_read_command_line_input
 
 !!$    !--Set operator on boundaries
 !!$    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
+    
   END FUNCTION user_rhs
 
 
@@ -1541,6 +1576,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END DO
 
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)
+    
   END FUNCTION user_Drhs
 
 
@@ -1676,6 +1714,9 @@ END SUBROUTINE user_read_command_line_input
           END IF
        END IF
     END DO
+
+    IF( do_Adp_Eps_Spatial_Evol ) &
+    CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
   END FUNCTION user_Drhs_diag
 
@@ -2252,6 +2293,9 @@ END SUBROUTINE user_read_command_line_input
     END IF
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    
   END SUBROUTINE user_post_process
 
 
