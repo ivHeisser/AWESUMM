@@ -7,7 +7,7 @@ MODULE user_case_db
   ! or that are needed for vector derivatives.
   !
 !  INTEGER , PARAMETER :: n_var_db =  6  !6 for no mdl or sgsmodel=2,3 ( needs to be 10 for sgsmodel=4 case)  3d
-  INTEGER , PARAMETER :: n_var_db =  10  !6 for no mdl or sgsmodel=2,3 ( needs to be 10 for sgsmodel=4 case)  3d   !by Giuliano (vorticity vector)
+  INTEGER , PARAMETER :: n_var_db =  14  !6 for no mdl or sgsmodel=2,3 ( needs to be 10 for sgsmodel=4 case)  3d   !by Giuliano (vorticity vector)
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
   INTEGER , PARAMETER :: n_ivar_db =  2
 
