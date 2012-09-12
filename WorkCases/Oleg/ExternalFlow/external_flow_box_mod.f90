@@ -1039,18 +1039,18 @@ END SUBROUTINE user_read_command_line_input
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
 
     IF(two_step_pressure) THEN
-       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 0
        clip = 0
        CALL Linsolve (dp0, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
        pressure_BC_type = 1
        clip = 1
        f = 0.0_pr
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        dp = dp + dp0
     ELSE
-       PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 1
        clip = 1
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
@@ -2233,18 +2233,18 @@ END SUBROUTINE user_read_command_line_input
        
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
        IF(two_step_pressure) THEN
-          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
           pressure_BC_type = 0
           clip = 0
           CALL Linsolve (dp0, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling  
-          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
           clip = 1
           f = 0.0_pr
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           dp = dp + dp0
        ELSE
-          PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
           clip = 1
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
