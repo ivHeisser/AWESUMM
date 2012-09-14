@@ -44,6 +44,10 @@ SUBROUTINE time_adv_rk2 (u, p,  nwlt_in, ddt, t_local)
   curu   = u_prev_timestep + ddt/2.0_pr*currhs !u*
   currhs = RK_rhs (curu, p) !f*
   u      = u_prev_timestep + ddt*currhs !u_n+1  
+!!$
+!!$! Modify to be first order accurte in time FT
+!!$  currhs = RK_rhs (u_prev_timestep,p)  !f_n
+!!$  u      = u_prev_timestep + ddt*currhs !u_n+1  
   
   t_local = t_local + dt
 

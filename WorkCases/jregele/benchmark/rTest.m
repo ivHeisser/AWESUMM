@@ -1,0 +1,57 @@
+% Test r
+
+% Create function
+x=-1:0.1:1;
+delta=0.1;
+u=0.5*(1-tanh(-x./delta))+1
+
+% Create r function
+nx=length(x);
+rL=zeros(size(x));
+rR=rL;
+for i=2:nx-1
+    eps = 1E-2;
+    if abs(u(i+1) - u(i)) < eps
+        rL(i)=sign(u(i+1)-u(i))*(u(i)-u(i-1))/eps; 
+    else
+        rL(i)=(u(i)-u(i-1))/(u(i+1)-u(i));
+    end
+    if abs(u(i) - u(i-1)) < eps
+        rR(i)=sign(u(i)-u(i-1))*(u(i+1)-u(i))/eps; 
+    else
+        rR(i)=(u(i+1)-u(i))/(u(i)-u(i-1));
+    end
+      
+end
+
+% Calculate phi_L and phi_R
+phiL_MB=max(min(rL,1),0);
+phiR_MB=max(min(rR,1),0);
+phiR_VL=max(2*rL./(1+rL),0);
+phiL_VL=max(2*rR./(1+rR),0);
+phiL_UB=max(min(2.*rL,2),0);
+phiR_UB=max(min(2.*rR,2),0);
+
+% Calculate phiLR
+phiLR_MB=min(phiL_MB,phiR_MB);
+phiLR_VL=min(phiL_VL,phiR_VL);
+phiLR_UB=min(phiL_UB,phiR_UB);
+
+figure(1)
+subplot(3,1,1)
+title('function')
+plot(x,u,'+k')
+
+subplot(3,1,2)
+title('r')
+plot(x,rL,'+k',x,rR,'xb')
+legend('r_L','r_R','Location','NorthEast')
+
+subplot(3,1,3)
+title('\phi')
+plot(x,phiL_MB,'+k',x,phiR_MB,'xk',x,phiLR_MB,'-k',...
+    x,phiL_VL,'+b',x,phiR_VL,'xb',x,phiLR_VL,'-b',...
+    x,phiL_UB,'+r',x,phiR_UB,'xr',x,phiLR_UB,'-r')
+legend('Minbee Left','Minbee Right','Minbee LR',...
+    'van Leer Left', 'van Leer Right','van Leer LR',...
+    'Ultrabee Left','Ultrabee Right','Ultrabee LR')
