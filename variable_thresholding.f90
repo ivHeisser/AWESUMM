@@ -1045,7 +1045,8 @@ END IF  !IF (  (IC_restart  ....
              !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * nu_2 * sqrt(u(:,n_var_RD))
               Do j=1, nwlt
              !DO i =1, dim
-                 IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  (u(j,n_var_RD) .NE. 0.0_pr)  )   THEN
+                !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
+                 IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr)  )   THEN
                     u(j,n_var_Epsilon)       =   eps_in_SpatialSpace(j)  -  eps_in_SpatialSpace(j) * dt* ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * nu_2 * sqrt(u(j,n_var_RD))
                  ELSE
                     u(j,n_var_Epsilon)       =   eps_in_SpatialSpace(j) 
@@ -1772,7 +1773,10 @@ END IF  !IF (  (IC_restart  ....
              !Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * nu_2 * sqrt(u(:,n_var_RD))
               Do j=1, nwlt
              !DO i =1, dim
-                 IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  (u(j,n_var_RD) .NE. 0.0_pr)  )   THEN
+                !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
+                 IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr)  )   THEN
+                !IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  (u(j,n_var_RD) .NE. 0.0_pr)  )   THEN
+                   !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
                     Forcing_AdpEpsSpEvol_out(j)   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * nu_2 * sqrt(u(j,n_var_RD))
                  ELSE
                     Forcing_AdpEpsSpEvol_out(j)   =   0.0_pr
