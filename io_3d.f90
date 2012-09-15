@@ -3695,15 +3695,17 @@ CONTAINS
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
     
     IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
-       WRITE(*,'(" ***************************************************************************")')
-       WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
-       IF(3*j_mn <= j_mx) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(" ***************************************************************************")')
+          WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+          IF(3*j_mn <= j_mx) THEN
 !!$          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
 !!$               j_mn, INT(j_mx/3)
 !!$          WRITE(*,'(" ***************************************************************************")')
 !!$          CALL parallel_finalize; STOP
-       ELSE
-          WRITE(*,'(" ***************************************************************************")')
+          ELSE
+             WRITE(*,'(" ***************************************************************************")')
+          END IF
        END IF
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF

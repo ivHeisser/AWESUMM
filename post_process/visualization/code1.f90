@@ -43,7 +43,7 @@ PROGRAM res2vis
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
-       CGNS_OUTPUT, &
+       CGNS_OUTPUT, ENSGHT_OUTPUT, &
        SAVE_TREE, &                                     ! whether to keep initialization tree or not
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
@@ -75,7 +75,7 @@ PROGRAM res2vis
           SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT)
+          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT)
   END IF
 
 
@@ -281,6 +281,9 @@ PROGRAM res2vis
      
      IF (CGNS_OUTPUT) &
           CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
+
+     IF (ENSGHT_OUTPUT) &
+          CALL DB_amr_ensght_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )  
      
      
      ! clean the memory

@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <string>
 #include "amr.h"
+#include <sys/stat.h>      //ERIC: for mkdir in ensight format
+#include <string.h>      //ERIC: for mkdir in ensight format
 
 #ifdef USE_TLL_TREE
 #include "tll_tree.h"    // for AMR::interpolate ()
@@ -604,6 +606,266 @@ void AMR::write_amr (const char* c, const char* file_type) {
 }
 
 
+//--------ERIC: ENSIGHT IN PROGRESS------------
+//CALLS FUNCTIONS
+//
+//
+//fgetpos   !intinsic
+//fsetpos   !intrinsic
+//set_points         !Number all the nodes and write the correspondent points into VTK file or write function values into vtk file (subsequent)
+//set_cells          !Count all the cells and write them into vtk file (format ==0)
+//set_point_data     !write point data into VTK file
+//final_box_list.clear    !memory clear
+//box_list.clear          !memory clear
+//next_box_list.clear     !memory clear
+//-----------------------------------------------------------------------------------
+// Write data in ENSIGHT GOLD ASCI or binary file ( 2 or 3D)
+// Set internal AMR state ready for another writing
+void AMR::write_amr_ensght (const char* c, const char* file_type) {
+
+  switch (g->DIM_NUM) {
+  case 1:
+    //write_amr_1d_vtk ( c, file_type );
+    //return;
+  case 2:
+  case 3:
+    break;
+  default:
+    // nothing to do
+    printf ("ENSIGHT GOLD format is not supported for dimensionality %d\n",g->DIM_NUM);
+    return;
+  }
+
+  //Write order:
+  //geometry
+  //variables
+  //unpopulated case file
+  
+  //****Create directory for files*****
+  std::string filename = c;
+  std::string station_number = filename.substr(filename.length()-4,4);
+
+  int i_position;
+  for (i_position = filename.length()-1; i_position >= 0; --i_position) {
+    if ( filename[i_position]=='/' )
+      break; 
+  }
+   
+  std::string filename_root = filename.substr(i_position + 1,filename.length()-i_position-6);
+  std::string results_directory = filename.substr(0,i_position + 1);
+  printf("%s\n",filename_root.c_str());
+  printf("%s\n",results_directory.c_str());
+  mkdir((results_directory + filename_root).c_str(),S_IRWXU);    //ERIC: check permissions
+
+
+
+  //*****Geometry****
+  const int ONE = 1;
+  //filename = c;
+  filename = results_directory + filename_root + "/" + filename_root + "." + station_number + ".geo";        // geometry extension
+  printf("%s\n",filename.c_str());
+
+  const bool
+    is_binary = ( file_type[0] == 'b' );
+  
+  FILE *f;
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
+  printf ("Geometry: Opening ");
+  if ( is_binary ) printf ("binary ");
+  else             printf ("ASCII ");
+  printf ("file %s ... ",filename.c_str());
+  fflush (stdout);
+  
+  //fprintf (f, "# vtk DataFile Version 3.0\n");            // write VTK header ASCII
+  //fprintf (f,  "# %s\n",string_header.c_str());           // ...
+  if ( is_binary )
+    fprintf (f,  "%80s","C BINARY\n");                             // ...
+  //else
+  //    fprintf (f, "ASCII\n");                               // ...
+      
+  fprintf (f, "%80s","Ensight Gold: DATASET UNSTRUCTURED GRID\n");               // ...
+  fprintf (f, "%80s","GEOMETRY FILE: Testing 3 Sept 2012\n");                           // ...
+  
+  fprintf (f, "%80s","node id off\n");                             // ...  ERIC: id's used?
+  fprintf (f, "%80s","element id off\n");                          // ...
+  
+  fprintf (f, "%80s","part\n");                                    // ...  single part (fluid) geometry 
+  if ( is_binary )
+    fwrite  (&ONE, sizeof(int), 1, f);
+  else
+    fprintf (f, "%10d\n", ONE);                                 // ...  single part (fluid) geometry
+
+  fprintf (f, "%80s","Full domain\n");                             // ...  description line
+  fprintf (f, "%80s","coordinates\n");                             // ...  single part (fluid) geometry 
+
+  fpos_t points_pos, end_pos, cells_pos;        //ERIC: use these to mark where data is written while writing all headers and titles in the beginning
+  fgetpos (f,&points_pos);
+  if ( is_binary )                                          // Write size as placeholder
+    fwrite  (&size, sizeof(int), 1, f);
+  else
+    fprintf (f, "%10d\n", size);     
+                           
+  for ( int idim = 0; idim < 3; ++idim ) {              //write each dimension
+    size = 0;
+    set_points_ensght (f, is_binary, -1, idim);                              // write ensight points, set size
+  }
+
+#ifdef EBUG_AMR
+  printf ("%d ",size);
+#endif
+  printf ("points ... ");
+  fflush (stdout);
+  fgetpos (f,&end_pos);
+  fsetpos (f,&points_pos);
+
+  if ( is_binary )                                          // Write total size
+    fwrite  (&size, sizeof(int), 1, f);
+  else
+    fprintf (f, "%10d", size);      
+
+  fsetpos (f,&end_pos);                                   // continue
+  
+  int MULT;
+  if (g->DIM_NUM == 2)
+    if (IS_TETRAHEDRA){
+      MULT = 4;             // VTK_TRIANGLE
+      fprintf (f,  "%80s","tri3\n");
+    }
+    else {
+      MULT = 5;             // VTK_PIXEL
+      fprintf (f,  "%80s","quad4\n");
+    }
+  else
+    if (IS_TETRAHEDRA) {
+      MULT = 5;             // VTK_TETRA
+      fprintf (f,  "%80s","tetra4\n");
+    }
+    else {
+      MULT = 9;             // VTK_VOXEL
+      fprintf (f,  "%80s","hexa8\n");
+      }
+  fgetpos (f,&cells_pos);
+  if ( is_binary )                                          // Write number of elements placeholder
+    fwrite  (&size, sizeof(int), 1, f);
+  else
+    fprintf (f, "%10d\n", size);      
+
+  set_cells (f, is_binary, 4);                               // write Ensight cells, count them
+
+
+#ifdef EBUG_AMR
+  printf ("%d ",cells);
+#endif
+  printf ("cells ... ");
+  fflush (stdout);
+  fgetpos (f,&end_pos);
+  fsetpos (f,&cells_pos);
+
+
+  if ( is_binary )                                          // Write total size
+    fwrite  (&cells, sizeof(int), 1, f);
+  else
+    fprintf (f, "%10d", cells);      
+
+  fsetpos (f,&end_pos);                                   // continue
+
+  fclose (f);
+
+  //*****************
+
+
+
+  //****Variables****
+
+  //  const bool
+  //    is_binary = ( file_type[0] == 'b' );
+  //  FILE *f;
+  int i;
+  for ( i=0; i<val_num; i++){                //write each variable in a different file
+      filename = results_directory + filename_root + "/" + data_names[i] + "." + station_number + ".scl";                     // variable to write ERIC: is there a better one in order to manage file lists? 
+      
+      if ((f = fopen (filename.c_str(),"w")) == 0) {
+	fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+	exit(1);
+      }
+      printf ("\n...VARIABLE %s Opening ",data_names[i].c_str());
+      if ( is_binary ) printf ("binary ");
+      else             printf ("ASCII ");
+      printf ("file %s ... ",filename.c_str());
+      fflush (stdout);
+      
+      fprintf (f, "%80s","# Ensight Gold DataFile for self named variable\n");            // write variable file header
+      fprintf (f,  "%80s","part\n");                                                               // ...
+      if ( is_binary )
+	fwrite  (&ONE, sizeof(int), 1, f);
+      else
+	fprintf (f, "%10d\n",ONE);                               // ...
+      
+      fprintf (f, "%80s","coordinates\n");                             // ...  single part (fluid) geometry 
+
+      printf ("data ...");
+      fflush (stdout);
+      set_points_ensght (f, is_binary, i, 0);                //write variable data
+      
+      fclose (f);
+    }
+  //*****************
+
+  //*******Case******
+  filename = results_directory + filename_root + "/" + filename_root + ".case";        // Casefile, overwrites everytime a station is written
+  
+  
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
+  printf ("\nCASEFILE: Opening ");
+
+  printf ("file %s ... ",filename.c_str());
+  fflush (stdout);
+  
+
+  fprintf (f, "FORMAT\n");            
+  fprintf (f, "type: ensight gold\n\n");            
+
+  fprintf (f, "GEOMETRY\n");            
+  fprintf (f, "model:\t%d\t%s.****.geo\n\n",1,filename_root.c_str());            
+
+  fprintf (f, "VARIABLE\n");
+  for (i=0; i<val_num; ++i)
+    fprintf (f, "scalar per node:\t%d\t%s\t%s.****.scl\n", 1, data_names[i].c_str(), data_names[i].c_str());            
+  //    fprintf (f, "scalar per node:\t%d\t%s****.%s.scl\n",1,filename_root.c_str(),data_names[i].c_str());            
+          
+  fprintf (f, "TIME\n");            
+  fprintf (f, "time set:\t%d\n",1);            
+  fprintf (f, "number of steps:\t%d\n",1);            
+  fprintf (f, "filename start number:\t%d%d%d%d\n",0,0,0,0);            
+  fprintf (f, "filename increment:\t%d\n",1);            
+  fprintf (f, "time values:\t%f\n",1.0);            
+
+  fclose (f);
+
+  //*****************
+
+
+  // deallocate lists
+  final_box_list.clear ();
+  box_list.clear ();
+  next_box_list.clear ();
+
+  printf ("done\n");
+  fflush (stdout);
+  // Set internal AMR state ready for another writing
+  size = 0;
+  cells = 0;
+}
+//--------ERIC: ENSIGHT IN PROGRESS------------
+
+
+
 //-----------------------------------------------------------------------------------
 // Write point data into VTK file (2 or 3D)
 // All data are treated to be scalars
@@ -638,6 +900,38 @@ void AMR::set_point_data (FILE *file, const bool binary) {
   fprintf (file,  "\n");
 }
 
+//-----------------------------------------------------------------------------------
+// Write point data into Ensight Gold file (2 or 3D)
+// All data are treated to be scalars
+void AMR::set_point_data_ensght (FILE *file, const bool binary, int ivar) {
+  // called from 2-3D section only
+  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
+    return;
+
+  char sn[SN_MAX];
+
+  for (int i=0; i<val_num; ++i) {                // write real function
+    std::string s = data_names[i];
+    if ( s.size() == 0 ) {
+      sprintf (sn,"%d",i+1);
+      s = "data_" + std::string(sn);
+    }
+    fprintf (file,  "\nSCALARS %s float\n",s.c_str());
+    fprintf (file,  "LOOKUP_TABLE default\n");
+    set_points ( file, binary, i );
+  }
+  for (int i=0; i<val_num_i; ++i) {              // write integer function
+    std::string s = data_names[i+val_num];
+    if ( s.size() == 0 ) {
+      sprintf (sn,"%d",i+1+val_num);
+      s = "data_" + std::string(sn);
+    }
+    fprintf (file,  "\nSCALARS %s int\n",s.c_str());
+    fprintf (file,  "LOOKUP_TABLE default\n");
+    set_points ( file, binary, i+val_num );
+  }
+  fprintf (file,  "\n");
+}
 
 //-----------------------------------------------------------------------------------
 // We may try to get data names from the comment,
@@ -682,6 +976,7 @@ inline int AMR::htonl( int a ) {
 // in VTK (format==0) or Plot3D (format==1) file format, or
 // allocate CGNS array (format==2)
 // call from AMR::interpolate (format==3)
+// Ensight Gold format (format==4)
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
   
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))           // called from 2-3D section only
@@ -788,6 +1083,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	    fprintf (file,  "3 %d %d %d 3 %d %d %d ", P_(0),P_(1),P_(2),P_(2),P_(3),P_(1) );
 	  } else {
 	    fprintf (file,  "4 %d %d %d %d ", P_(0),P_(1),P_(2),P_(3) );
+	    printf("%d",P_(1));
 	  }
 	else
 	  if (IS_TETRAHEDRA) {
@@ -1004,6 +1300,105 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     fclose (fb2);
 #endif
       break;
+    }
+  case 4:                      // Ensight Gold Format
+    {
+    // write the boxes
+    if (binary)
+      for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
+	
+#ifndef P_                                                   //
+	//#define P_(a) ( htonl( (it->p[(a)]->vid) ) )                 // Some typing acceleration  //ERIC: plus one for node list starting at 1 instead of 0
+#define P_(a) (it->p[(a)]->vid) + 1                              // Some typing acceleration //ERIC: plus one for node list starting at 1 instead of 0
+#else                                                        //
+#error Please rename already defined local macros P_         //
+#endif                                                       //
+
+	int point_index [24] =
+	  { 
+	    P_(0), P_(1), P_(3), P_(2),
+	    0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0};
+
+	
+	if (g->DIM_NUM == 3) {
+	  if (IS_TETRAHEDRA) {                              // six Ensight tetra4 cells
+	    point_index [3] = P_(5);                        // for each 3D box
+	    point_index [4] = P_(1);
+	    point_index [5] = P_(2);
+	    point_index [6] = P_(3);
+	    point_index [7] = P_(5);
+	    point_index [8] = P_(0);
+	    point_index [9] = P_(3);
+	    point_index [10] = P_(4);
+	    point_index [11] = P_(5);
+	    point_index [12] = P_(3);
+	    point_index [13] = P_(7);
+	    point_index [14] = P_(4);
+	    point_index [15] = P_(5);
+	    point_index [16] = P_(2);
+	    point_index [17] = P_(6);
+	    point_index [18] = P_(3);
+	    point_index [19] = P_(5);
+	    point_index [20] = P_(6);
+	    point_index [21] = P_(7);
+	    point_index [22] = P_(3);
+	    point_index [23] = P_(5);
+	    fwrite (point_index, sizeof(int), 24, file);  
+	  } else {
+	    point_index [4] = P_(4);                      // one Ensight hexa8 cell
+	    point_index [5] = P_(5);                     // for each 3D box
+	    point_index [6] = P_(6);
+	    point_index [7] = P_(7);
+	    fwrite (point_index, sizeof(int), 8, file);
+	  }
+	} else {
+	  if (IS_TETRAHEDRA) {                             // two Ensight tri3 cell
+	    point_index [3] = P_(3);                       // for each 2D box 
+	    point_index [4] = P_(2);
+	    point_index [5] = P_(1);
+	    fwrite (point_index, sizeof(int), 6, file);
+	  } else {                                         // one Ensight quad4 cell
+	    fwrite (point_index, sizeof(int), 4, file);    // for each 2D box
+	  }
+	}
+#undef P_                                                    // Some typing acceleration
+	
+      }
+    else
+      for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
+	
+#ifndef P_                                                   //
+#define P_(a) (it->p[(a)]->vid) + 1                              // Some typing acceleration //ERIC: plus one for node list starting at 1 instead of 0
+#else                                                        //
+#error Please rename already defined local macros P_         //
+#endif                                                       //
+	
+	if (g->DIM_NUM == 2)
+	  if (IS_TETRAHEDRA) {
+	    fprintf (file,  "%10d%10d%10d\n", P_(0),P_(1),P_(3) );
+	    fprintf (file,  "%10d%10d%10d\n", P_(3),P_(2),P_(1) );  //Ensight tri3
+	  } else {
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(0),P_(1),P_(3),P_(2) );  // Ensight quad4
+	  }
+	else
+	  if (IS_TETRAHEDRA) {
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(0), P_(1), P_(3), P_(5) );
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(1), P_(2), P_(3), P_(5) );
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(0), P_(3), P_(4), P_(5) );
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(3), P_(7), P_(4), P_(5) );
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(2), P_(6), P_(3), P_(5) );
+	    fprintf (file,  "%10d%10d%10d%10d\n", P_(6), P_(7), P_(3), P_(5) );  //Ensigh hex8
+	  } else {
+	    fprintf (file,  "%10d%10d%10d%10d%10d%10d%10d%10d\n",
+		     P_(0), P_(1), P_(3), P_(2), P_(4), P_(5), P_(7), P_(6) );  //Ensight quad4
+	  }
+	
+	
+      }
+#undef P_                                                    // Some typing acceleration
+    
+
+    break;
     }
   } // of switch
 }
@@ -1749,6 +2144,89 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
   //
 }
 
+//-----------------------------------------------------------------------------------
+// Number all the nodes and write the
+// correspondent points into Ensight file ( first call, with val_index < 0 )
+// Write function values into ensight file ( second call, with val_index >= 0 )
+// 2 or 3-D
+void AMR::set_points_ensght (FILE *file, const bool binary, const int val_index, int idim) {
+  //
+  // size = 0 by AMR constructor (for the first call only)
+  //
+  // --------------- tree search for all the nodes -----------------------
+  Node *tmp;
+  int coord [DIM_MAX];
+  int delta [DIM_MAX];
+  
+  int depth = g->J_MAX - g->J_TREE + 1;
+  vector <Node*> path_node (depth, (Node*) 0);
+  vector <int>   path_cindex (depth,  0);
+  
+  for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
+    int main_index = 0;
+    path_node   [0] = (f->get_trees())[si]->get_root();
+    path_cindex [0] = 0;
+    Node *node = path_node [0];
+
+    // added in order to count only significant tree roots
+    if ( ( node->id & significant_id )||( node->id & id_of_added_amr ) ) {
+      if ( val_index < 0 ) {
+	node->vid = size;                   // set node's VTK point number
+	size++;                             // count that point
+	ensght_print_point (node,file,binary, idim); // print this point to VTK file
+      } else                                // print point's data to VTK file
+	ensght_print_point_data (node,file,binary,val_index);
+    }
+    
+    while (true) {
+      int ilow = path_cindex [main_index];
+      int ci;
+      int totc = 0;
+      if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
+	
+	main_index ++;
+	path_cindex [main_index-1] = ci+1;
+	path_cindex [main_index]   = 0;
+	
+#if (TREE_VERSION == 1)
+	path_node [main_index] = node->ptr + ci;
+	node = node->ptr + ci;
+#else
+	path_node [main_index] = node->leaves [ci];
+	node = node->leaves [ci];
+#endif
+	
+	if ( ( node->id & significant_id ) ||
+	     ( node->id & id_of_added_amr ) )
+	  {
+	    if ( val_index < 0 ) {
+	      node->vid = size;
+	      size++;
+	      ensght_print_point (node,file,binary, idim);
+	    } else
+	      ensght_print_point_data (node,file,binary,val_index);
+	  }
+      } else {
+	
+	main_index --;
+	if (main_index < 0) break;
+	
+	path_node   [main_index+1] = NULL;
+	path_cindex [main_index+1] = 0;
+	node = path_node [main_index];
+      }
+    }
+    
+    for (int i=1; i< depth; i++) {
+      path_node   [i] = NULL;
+      path_cindex [i] = 0;
+    }
+  }
+  //
+  // size = actual number of points (for the first call only)
+  //
+}
+
 
 //-----------------------------------------------------------------------------------
 // Print VTK point into the file
@@ -1778,7 +2256,7 @@ void AMR::vtk_print_point (Node* n, FILE* f, const bool b) {
 	if (g->DIM_NUM == 3)
 	  tmp[2] = get_coord ( n->ii,2 );
       } else {
-	tmp [0] = FloatSwap( get_coord( n->ii,0 ) );
+	tmp [0] = FloatSwap( get_coord( n->ii,0 ) );  //ERIC: might not need float swap for ensight
 	tmp [1] = FloatSwap( get_coord( n->ii,1 ) );
 	tmp [2] = 0.0;
 	if (g->DIM_NUM == 3)
@@ -1826,6 +2304,101 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
 }
 
 
+//-----------------------------------------------------------------------------------
+// Print ENSIGHT point into the file
+// Assumes integer or float point coordinates
+// 2 or 3-D
+void AMR::ensght_print_point (Node* n, FILE* f, const bool b, int idim) {     
+
+
+  if (COORD_INTEGER)    //I don't think integer coordinates will work.  Might have to convert to real before write
+    if (b) {
+      int tmp [3] = { htonl ( n->ii[0] ), htonl ( n->ii[1] ), 0 };
+      if (g->DIM_NUM == 3)
+	tmp[2] = htonl ( n->ii[2] );
+      
+	fwrite (&tmp[idim], sizeof(int), 1, f);
+
+    } else {
+      int n3 [3] = {0,0,0};
+      n3[0] = n->ii[0];
+      n3[1] = n->ii[1];
+      if (g->DIM_NUM == 3)
+	n3[2] = n->ii[2];
+      else
+	n3[2] = 0;
+
+	fprintf (f,  "%10d\n", n3[idim] );
+    }
+  else
+    if (b) {
+      float tmp[3];
+      if (IS_BIG_ENDIAN) {
+	tmp [0] = get_coord( n->ii,0 );
+	tmp [1] = get_coord( n->ii,1 );
+	tmp [2] = 0.0;
+	if (g->DIM_NUM == 3)
+	  tmp[2] = get_coord ( n->ii,2 );
+      } else {
+	//	tmp [0] = FloatSwap( get_coord( n->ii,0 ) );
+	//	tmp [1] = FloatSwap( get_coord( n->ii,1 ) );  
+	//	tmp [2] = 0.0;
+	//	if (g->DIM_NUM == 3)
+	//	  tmp[2] = FloatSwap( get_coord ( n->ii,2 ) );
+	tmp [0] = get_coord( n->ii,0 );
+	tmp [1] = get_coord( n->ii,1 );
+	tmp [2] = 0.0;
+	if (g->DIM_NUM == 3)
+	  tmp[2] = get_coord ( n->ii,2 );    //ERIC: te see if FloatSwap is inappropriate for Ensight
+
+      }
+      
+      fwrite (&tmp[idim], sizeof(float), 1, f);
+
+    } else {
+      float tmp [3] = { get_coord( n->ii,0 ), get_coord( n->ii,1 ), 0.0 };
+      if (g->DIM_NUM == 3)
+	tmp[2] = get_coord( n->ii,2 );
+
+
+      fprintf (f,  "%12.5e\n", tmp[idim] );
+    }
+}
+
+
+//-----------------------------------------------------------------------------------
+// Print ENSIGHT point's data  into the file
+// Called from set_points ( ... , data_index )
+// 2 or 3-D
+void AMR::ensght_print_point_data (Node *n, FILE *f, const bool b, const int i) {
+  int ival;
+  float val;
+  if (b)
+    {
+      if ( i < val_num ) {                 // this is real value
+	if (IS_BIG_ENDIAN) {
+	  val = n->val[i];
+	} else {
+	  //val = FloatSwap ( n->val[i] );  
+
+	  //ERIC: might not need floatSwap for ensight
+	  val = n->val[i];
+
+	}
+	fwrite (&val, sizeof(float), 1, f);
+      } else {                                // this is integer value  ERIC:  Don't think that integer values are valid for ensight
+	ival = htonl ( n->ival[i - val_num] );
+	fwrite (&ival, sizeof(int), 1, f);
+      }
+    }
+  else
+    {
+      if ( i < val_num )                   // this is real value
+	fprintf (f,  "%12.5e\n",n->val[i]);
+      else                                   // this is integer value
+	fprintf (f,  "%10d\n",n->ival[i - val_num]);
+    }
+}
 
 
 
@@ -2182,7 +2755,7 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
 	  if ( (tmp+1)*tree_size == xyz[dim] ) {
 	    xyz[dim] --;
 #ifdef EBUG
-	    printf ("/ammended for the upper boundary to %d/n",xyz[dim]);
+	    printf ("/ammended for the upper boundary to %d\n",xyz[dim]);
 #endif
 	  }
 	}

@@ -20,7 +20,7 @@ MODULE elliptic_mod
 !!$ DEBUG
 !!$#define DEBUG_GMRES
 !!$#define DEBUG_JACOBY
-!!$#define NO_wlog_diagnostics_elliptic     
+#define NO_wlog_diagnostics_elliptic     
 
 CONTAINS
 
