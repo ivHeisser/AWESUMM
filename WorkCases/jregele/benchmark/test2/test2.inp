@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test2.ti3.hyperOld.'
+file_gen = 'test2.ti3.hyperNew.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 

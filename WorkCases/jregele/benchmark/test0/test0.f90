@@ -252,11 +252,12 @@ CONTAINS
 !!$    p=0.7142857E+00
 
     ! Weak Shock tube problem
-    rho = 0.5_pr*(1.0_pr-tanh((x(:,1)-delta)/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    p = .5_pr*(1.0_pr-tanh((x(:,1)-delta)/delta))*0.9_pr+0.1_pr
+!    rho = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
 
     u(:,n_var_den) = rho
-    u(:,n_var_fuel) = rho
+    u(:,n_var_fuel) = 0.0_pr !rho
     u(:,n_var_mom(1:dim)) = 0.0_pr
     u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
 

@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test1.ti5.hyperOld.'
+file_gen = 'test1.ti3.testSB.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -71,7 +71,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 3 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 0.0500000e+00 	#  tend  
+t_end = 5.000000e-03 	#  tend  
 dt = 1.0000000e-03 	#  dt
 dtmax = 1.000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -155,6 +155,7 @@ hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
+limiter_type = 2	# limiter_type: Minbee=0, van Leer=1, Superbee=2
 min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 

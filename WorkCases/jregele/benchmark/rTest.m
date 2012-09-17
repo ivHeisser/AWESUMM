@@ -3,7 +3,7 @@
 % Create function
 x=-1:0.1:1;
 delta=0.1;
-u=0.5*(1-tanh(-x./delta))+1
+u=0.5*(1-tanh(x./delta))*(1-0.125)+0.125
 
 % Create r function
 nx=length(x);
