@@ -36,7 +36,8 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  REAL (pr) :: Dfac, alphcoef
+  REAL (pr) :: Dfac, alphcoef, mydt_orig
+
 
 CONTAINS
 
@@ -68,9 +69,6 @@ CONTAINS
        PRINT *, '*****************************************************'
     ENDIF
     n_integrated = dim + 1 
-    n_time_levels = 1  !--3 time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = n_var_additional + 1+1 !pressure, temp
 
@@ -90,7 +88,7 @@ CONTAINS
     n_var_pressure = n_var_Fx
     n_var_mask = n_var_pressure +1
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     !
     !--Allocate logical arrays 
@@ -194,15 +192,6 @@ CONTAINS
 
 
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+n_var; n2 = n1+n_var
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
@@ -216,8 +205,6 @@ CONTAINS
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -252,6 +239,9 @@ CONTAINS
     call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
     call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
     call input_real ('Dfac',Dfac,'stop', 'Dfac: fraction to apply to diffusion dt in IC')
+    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
+    IF (mydt_orig < 0.0_pr) mydt_orig = dt
+    IF (IC_restart_mode==1) dt_original = mydt_orig
 
 
   END SUBROUTINE user_read_input
@@ -546,7 +536,6 @@ CONTAINS
 
     !--Form right hand side of SWE
     !
-    
     DO j = 1, dim
        F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convenience
        F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
@@ -851,7 +840,7 @@ CONTAINS
 !
 !PRINT *, 'Ok to here 111'
 !PAUSE
-    u(:,n_var_Fx) =(1.0_pr/pi)*cos(pi*x(:,2)) ! dummy variable
+    u(:,n_var_Fx) = (1.0_pr/pi)*cos(pi*x(:,2)) ! dummy variable
     u(:,n_var_mask) = user_chi (nwlt, t_local )
     
    ! u(:,n_visc) = u(:, n_var_Mask)
@@ -1012,57 +1001,46 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out 
-  REAL(pr)                   :: cfl_out_grav
   REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
   INTEGER                    :: i
   REAL (pr)                  :: floor
-  REAL (pr), DIMENSION (dim) :: cfl, cfl_grav
+  REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   INTEGER                    :: mynwlt_global
  
   use_default = .FALSE.
 
+  IF (it>0) dt_original = mydt_orig
+
+
   floor = 1e-12_pr
   cfl_out = floor
-  cfl_out_grav = floor
-  
+   
   CALL get_all_local_h (h_arr)
   
   DO i = 1, nwlt
      IF(imask_obstacle) THEN
-     !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl_grav(1:dim) = (1.0_pr-penal(i))*(ABS ((delta_i**2)* u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = ABS ( (delta_i**2)*u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+      cfl(1:dim) = (1.0_pr-penal(i))*(ABS ((delta_i**2)* u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
       cfl_out = MAX (cfl_out, MAXVAL(cfl))
-      cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
-      ELSE
-     !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl_grav(1:dim) = (ABS ( (delta_i**2)*u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = ABS ( (delta_i**2)*u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+     ELSE
+      cfl(1:dim) = (ABS ( (delta_i**2)*u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
       cfl_out = MAX (cfl_out, MAXVAL(cfl))
-      cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
      ENDIF
 
   END DO
   CALL parallel_global_sum( REALMAXVAL=cfl_out )
-  CALL parallel_global_sum( REALMAXVAL=cfl_out_grav )
   
   mynwlt_global = nwlt
   CALL parallel_global_sum( INTEGER=mynwlt_global )
   IF (par_rank.EQ.0) THEN
      PRINT *, 'CFL=',cfl_out
-     PRINT *, 'CFL_grav=',cfl_out_grav
      PRINT *, 'it     = ', it,             '  t       = ', t
      PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
      PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
      PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
      PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
 
-  ENDIF
-  cfl_out=cfl_out
-  IF (par_rank.EQ.0) THEN
-     PRINT *, 'CFL_using=',cfl_out
   ENDIF
 
 
