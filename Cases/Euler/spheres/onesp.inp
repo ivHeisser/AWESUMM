@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'onesp_JMX8.'
+file_gen = 'onesp_testRK.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -57,7 +57,7 @@ J_FILT = 20            	#  J_FILT
 #J_MX = 5            	#  J_MX
 
 
-J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 j_zn = 2                #  j_zone
@@ -99,11 +99,11 @@ ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 4  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end   = 2.00000e-00 	#  tend  
-dt      = 1.0000000e-04 #  dt
+dt      = 5.0000000e-05 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 2.0000000e-04	#  dtwrite 1.0000000e-02 
@@ -121,10 +121,11 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 4225      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 # IC_filename = 'results/onesp_ic_JMX6.p0.res'
-IC_filename = 'results/onesp_JMX8.4225.p0.res'
+# IC_filename = 'results/onesp2D/JMX8/onesp_JMX8_in.p0.res'
+IC_filename = 'results/onesp2D/JMX8/res/onesp_JMX8_in.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -335,7 +336,7 @@ phi = 1.000000e-00
 
 gamma = 1.4
 
-cfl_out_max = 5.0E-01
+cfl_out_max = 2.5E-01
 cfl_obs_max = 1.0E+02
 
 # Wedge parameters

@@ -7558,11 +7558,11 @@ END SUBROUTINE  user_setup_pde
 
 
     IF (doSHOCK) THEN
-       WHERE (x(:, 1) - shock - SSPEED*t_local > 20.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
+       WHERE (x(:, 1) - shock - SSPEED*t_local > 40.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
           u(:, nvel(1)) = rhoR*uR(1)
           u(:, nden) = rhoR
           u(:, neng) = ER
-       ELSEWHERE (x(:, 1) - shock - SSPEED*t_local < -20.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
+       ELSEWHERE (x(:, 1) - shock - SSPEED*t_local < -40.0_pr*h(1, 1)/2.0_pr**(j_mx - 1))
           u(:, nvel(1)) = rhoL*uL(1)
           u(:, nden) = rhoL
           u(:, neng) = EL
