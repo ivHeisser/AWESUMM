@@ -1777,9 +1777,9 @@ CONTAINS
        PRINT *, 'Mxyz from input file  :' ,mxyz
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -1791,8 +1791,8 @@ CONTAINS
        PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
        PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2616,12 +2616,12 @@ CONTAINS
     
     ! this is pure restart
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
-       PRINT *, 'Mxyz from input file  :' ,mxyz
-       PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -2630,11 +2630,11 @@ CONTAINS
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
     IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
-       PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from input   file:', j_mn,      j_mx
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from restart file:', j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2651,9 +2651,9 @@ CONTAINS
     !
     ! it is restart as IC
     IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
-       WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       IF (par_rank.EQ.0) WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        CALL error ( &
-            'not supported: j_mx (from .inp) < j_lev (from .res)' )
+            'Not Supported: j_mx (from .inp) < j_lev (from .res)' )
     END IF
     !
     ! In non-restart cases that the IC file is read from a restart file
