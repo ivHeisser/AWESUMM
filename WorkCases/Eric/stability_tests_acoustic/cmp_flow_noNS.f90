@@ -5898,7 +5898,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
     !IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
-    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(delta_pts*min_h)
+    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*min_h)
     offset = REAL(IB_pts,pr)*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
 
     !IF(par_rank .EQ. 0)PRINT *, 'VP support slope/offset', slope, offset 
@@ -6088,7 +6088,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF (mymeth == 0)delta_jmx = 1.0_pr*min_h
     !IF (mymeth == 1)delta_jmx = 2.0_pr*min_h
 
-    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(delta_pts*min_h)
+    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*min_h)
     offset = REAL(IB_pts,pr)*min_h - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
 
 

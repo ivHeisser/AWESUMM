@@ -350,7 +350,8 @@ CONTAINS
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
     
-    
+    PRINT *, ADD_DOMAIN
+    PRINT *, ADD_LEVEL
     ! set integer variable numbers
     i_level = 0
     i_domain = 0
@@ -665,8 +666,6 @@ CONTAINS
     ! delete boundary nodes
     IF (ASSOCIATED(add_coord)) DEALLOCATE( add_coord )
     IF (ASSOCIATED(add_u)) DEALLOCATE( add_u )
-    
-    
     
     ! statistics
     IF (i_level.GT.0) THEN
