@@ -670,7 +670,14 @@ CONTAINS
     
     ! statistics
     IF (i_level.GT.0) THEN
-       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+       ii = j_lev
+       kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+
+       WRITE(WRITE_NUM_FMT,'(I)') ii
+       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+
+       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
+      !WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
             ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
     END IF
     IF (i_domain.GT.0) THEN
