@@ -49,7 +49,9 @@ MODULE pde
                            TIME_INT_RK2             = 3, & !
                            TIME_INT_RK4             = 4, & !
                            TIME_INT_RK2TVD          = 5, & !
-                           TIME_INT_RK3TVD          = 6    !
+                           TIME_INT_RK3TVD          = 6, & !
+                           TIME_INT_EULER           = 7
+  
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation

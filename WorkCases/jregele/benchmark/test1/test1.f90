@@ -263,7 +263,7 @@ CONTAINS
     p = 1.0_pr
 
     u(:,n_var_den) = rho
-    u(:,n_var_fuel) = 0.0_pr !rho
+    u(:,n_var_fuel) = rho
     u(:,n_var_mom(1)) = rho*u1
     u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
 
@@ -888,8 +888,8 @@ CONTAINS
 
 
 
-    CALL hyperbolic(u, ng, user_Drhs)
-!!$
+!    CALL hyperbolic(u, ng, user_Drhs)
+
   END FUNCTION user_Drhs
 
 
@@ -976,7 +976,7 @@ CONTAINS
 
 
 
-    CALL hyperbolic_diag(user_Drhs_diag, ng)
+!    CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
 
@@ -1377,6 +1377,9 @@ FUNCTION w_e (u, u_b, n, ne, regime)
           + u_b(1:n,n_var_fuel)/(E_act*TT_b(1:n)**2)*TT(1:n))
 
   END IF
+
+  ! Set equal to zero
+  w_e=0.0_pr
 
 END FUNCTION w_e
 

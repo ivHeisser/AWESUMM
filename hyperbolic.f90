@@ -21,6 +21,8 @@ MODULE hyperbolic_solver
   PRIVATE
 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
+  ! Hard-code epsR
+  REAL (pr), PARAMETER :: epsR=1E-6_pr
   INTEGER :: n_visc
   INTEGER :: limiter_type
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
@@ -131,7 +133,12 @@ CONTAINS
     IF(ALLOCATED(visc)) DEALLOCATE(visc)
     ALLOCATE(visc(n))
 
-    CALL set_diffusion(u, n, neq, c)
+    SELECT CASE (hypermodel)
+    CASE(1) ! Wavelet based diffusion
+       CALL set_diffusion(u, n, neq, c)
+    CASE(2) ! Flux limited method
+       CALL set_diffusion2(u, n, n_integrated, c)
+    END SELECT
 
     CALL add_bc(n, j_lev)
 
@@ -151,7 +158,7 @@ CONTAINS
 
   END SUBROUTINE hyper_additional_vars
 
-  SUBROUTINE set_diffusion (u, n, neq, c) !--Set Localized diffusion
+  SUBROUTINE set_diffusion2 (u, n, neq, c) !--Set Localized diffusion
     USE PDE
     USE parallel
     IMPLICIT NONE
@@ -170,9 +177,8 @@ CONTAINS
     ! Get coefficients for maxima locations
 
     ! New variables for testing
-    REAL (pr), DIMENSION (n,dim) :: du_back,du_for, d2u
-    REAL (pr) :: epsR
-    REAL (pr), DIMENSION (n) :: phi_for, phi_back, r_back, r_for, phi
+    REAL (pr), DIMENSION (n,dim) :: du_back, du_for, d2u
+    REAL (pr), DIMENSION (n) :: r_back, r_for, phi
 
 
     CALL get_all_local_h (h_arr)
@@ -193,67 +199,32 @@ CONTAINS
 
     ! Create flux limiter function
     phi=2.0_pr
-    DO ieq=1,1!neq
+    DO ieq=1,neq
        ! Don't base flux limiter on momentum equations
-       if (ieq.eq.2) cycle
-       ! -----------------------------
-       ! Calculate rBack and rFor
-       ! Start with calculating derivatives in forward and backward directions
-       ! First test with only total energy as signaling variable
-       CALL c_diff_fast(u(1:n,ieq), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
-       CALL c_diff_fast(u(1:n,ieq), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
-       
-       ! Hard-code epsR
-       epsR=1E-2_pr
-       
-       ! Apply corrections to prevent overflow
-       ! First start with single direction dim=1
-       DO i=1,n
-          ! r_back
-          IF ( ABS(du_for(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
-             r_back(i) = SIGN(1.0_pr,du_for(i,dim))*du_back(i,dim)*h_arr(dim,i)/epsR
-          ELSE
-             r_back(i) = du_back(i,dim)/du_for(i,dim)
-          END IF
-          
-          ! r_for
-          IF ( ABS(du_back(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
-             r_for(i) = SIGN(1.0_pr,du_back(i,dim))*du_for(i,dim)*h_arr(dim,i)/epsR
-          ELSE
-             r_for(i) = du_for(i,dim)/du_back(i,dim)
-          END IF
-          
-       END DO
-       
-!       phi = min(phi,min(limiter(r_for,n),limiter(r_back,n)))
-       phi = min(limiter(r_for,n),limiter(r_back,n))
-    END DO
-    visc = phi !1.0_pr-phi
+       if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
+  
+       ! Calculate r values
+       CALL calc_r (u(1:n,ieq), n, r_back, r_for)
 
-    adj_type = 1
+       phi = min(phi,min(limiter(r_for,n),limiter(r_back,n)))
 
- !   visc = 0.0_pr
+    END DO 
 
- 
- 
+    ! Create viscosity for non-conservative formulation
+!    visc = (1.0_pr-phi)*(abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)
+    ! For debugging
+    visc = 1.0_pr-phi
+
     DO i=1,dim
-       vMask(1:nwlt,i) = (1.0_pr - phi) * (abs(u(1:nwlt,2)/u(1:nwlt,i))+c) !visc(1:nwlt)
+       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi)
     END DO
 
-    CALL shift_by(vMask, phiTemp, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
-    CALL shift_by(vMask, phiTemp, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
+    CALL shift_by(vMask, phiTemp, n, 1)
+    v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+    CALL shift_by(vMask, phiTemp, n, -1)
+    v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
 
-!08.15.2012, Oleg: I commented this, because it is non-conservative
-!!$    ! Non-conservative formulation
-!!$    DO i=1,dim
-!!$       v_for(1:nwlt,i) = visc(1:nwlt)
-!!$       v_back(1:nwlt,i) = visc(1:nwlt)
-!!$    END DO
-
-
-  END SUBROUTINE set_diffusion
+  END SUBROUTINE set_diffusion2
 
   FUNCTION limiter (r_, n)
     IMPLICIT NONE
@@ -266,16 +237,59 @@ CONTAINS
     one = 1_pr
     
     SELECT CASE(limiter_type)
-       CASE(0)    ! Min Bee
+       CASE(0)    ! First order accurate
+          limiter = zero 
+       CASE(1)    ! Min Bee
           limiter = max(min(r_,one),zero)
-       CASE(1) ! van Leer
+       CASE(2) ! van Leer
           limiter = max(2_pr*r_/(1+r_),zero)
-       CASE(2) ! Super Bee
-          limiter = max(min(2_pr*r_,1.5_pr*one),zero)
+       CASE(3) ! Super Bee
+          limiter = max(zero,min(max(min(2.0_pr*r_,one),r_),2.0_pr*one))
+       CASE(4) ! Ultra Bee
+          limiter = max(min(2_pr*r_,2.0_pr*one),zero)
        END SELECT
   END FUNCTION limiter
 
-  SUBROUTINE set_diffusion_wlt (u, n, ieq, c) !--Set Localized diffusion
+  SUBROUTINE calc_r (u, n, r_back, r_for)
+    IMPLICIT NONE
+    INTEGER :: i, n
+    REAL (pr), DIMENSION (n), INTENT (IN) :: u
+    REAL (pr), DIMENSION (n,dim) :: du_back,du_for, d2u
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (n), INTENT (OUT) :: r_back, r_for
+
+    ! Get grid spacing
+    CALL get_all_local_h (h_arr)
+    
+    ! -----------------------------
+    ! Calculate rBack and rFor
+    ! Start with calculating derivatives in forward and backward directions
+    ! First test with only total energy as signaling variable
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
+     
+     ! Apply corrections to prevent overflow
+    ! First start with single direction dim=1
+    DO i=1,n
+       ! r_back
+       IF ( ABS(du_for(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
+          r_back(i) = SIGN(1.0_pr,du_for(i,dim))*du_back(i,dim)*h_arr(dim,i)/epsR
+       ELSE
+          r_back(i) = du_back(i,dim)/du_for(i,dim)
+       END IF
+       
+       ! r_for
+       IF ( ABS(du_back(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
+          r_for(i) = SIGN(1.0_pr,du_back(i,dim))*du_for(i,dim)*h_arr(dim,i)/epsR
+       ELSE
+          r_for(i) = du_for(i,dim)/du_back(i,dim)
+       END IF
+       
+     END DO
+ 
+  END SUBROUTINE calc_r
+
+  SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
     USE PDE
     USE parallel
     IMPLICIT NONE
@@ -331,45 +345,45 @@ CONTAINS
        END DO
        vMask_loc = ABS(uTemp)
        
-!!$       DO i=1,n
-!!$          vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
-!!$       END DO
-!!$       
-!!$       visc = c
-!!$       !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
-!!$       !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
-!!$       tmp1 = MAXVAL(visc)
-!!$       CALL parallel_global_sum( REALMAXVAL=tmp1 )
-!!$       IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
-!!$          visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
-!!$       ELSE
-!!$          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
-!!$       END IF
-!!$       
-!!$       visc = vMask_loc*tmp1
-!!$       
-!!$       ! Smooth the viscosity function
-!!$       visc = MAX(0.0_pr*visc,visc)
-!!$       DO i=1,2
-!!$          CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
-!!$       END DO
-!!$       
-!!$       ! Time average viscosity
-!!$       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
-!!$       !      we need to play with this parameter to make it as large as possible, yet have quality results.
-!!$       visc_tail_thickness = 2.0_pr
-!!$       q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
-!!$       CALL parallel_global_sum( REALMAXVAL=q_wght )
-!!$       
-!!$       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
-!!$       CALL parallel_global_sum( LOGICALOR=tmpl )
-!!$       IF(tmpl) THEN
-!!$          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
-!!$       END IF
+       DO i=1,n
+          vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
+       END DO
+       
+       visc = c
+       !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
+       !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
+       tmp1 = MAXVAL(visc)
+       CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
+          visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
+       ELSE
+          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+       END IF
+       
+       visc = vMask_loc*tmp1
+       
+       ! Smooth the viscosity function
+       visc = MAX(0.0_pr*visc,visc)
+       DO i=1,2
+          CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
+       END DO
+       
+       ! Time average viscosity
+       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
+       !      we need to play with this parameter to make it as large as possible, yet have quality results.
+       visc_tail_thickness = 2.0_pr
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
+       CALL parallel_global_sum( REALMAXVAL=q_wght )
+       
+       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+       IF(tmpl) THEN
+          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+       END IF
 
     END IF
 
-    visc = 0.0_pr !abs(u(1:n,2)/u(1:n,1))+c
+!    visc = 0.0_pr !abs(u(1:n,2)/u(1:n,1))+c
 
     DO i=1,dim
        vMask(1:nwlt,i) = visc(1:nwlt)
@@ -388,7 +402,7 @@ CONTAINS
 !!$    END DO
 
 
-  END SUBROUTINE set_diffusion_wlt
+  END SUBROUTINE set_diffusion
 
   SUBROUTINE add_BC (nlocal, jlev)
     IMPLICIT NONE

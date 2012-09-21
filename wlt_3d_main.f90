@@ -1169,6 +1169,29 @@ PROGRAM wavelet_transform
      
      CALL user_pre_process
      
+     !--Calculate cfl
+     CALL timer_reset(8); CALL timer_start(8)
+     CALL cal_cfl (u(:,1:n_integrated), cfl)
+     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
+     IF (cfl>cflmax) THEN !--Limit time step
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
+        ! we will come up with an input flag for this as soona s I can. D.G.
+        !IF( dt >= dtwrite ) THEN
+        !   dt = dtwrite !limit dt based on dtwrite
+        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+        !END IF
+        cfl = cflmax
+        dt_changed = .TRUE.
+     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+        dt_changed = .FALSE.
+        IF( dt < dt_original) dt_changed = .TRUE.
+     END IF
+     CALL timer_stop(8)
+
      !
      !  time advancement 
      !
@@ -1197,6 +1220,10 @@ PROGRAM wavelet_transform
         
         CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
         
+    ELSE IF( time_integration_method == TIME_INT_EULER ) THEN
+        
+        CALL time_adv_euler (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method
         PRINT *,' Exiting ...'
@@ -1219,28 +1246,28 @@ PROGRAM wavelet_transform
      END IF
      !end debug  
 
-     !--Calculate cfl
-     CALL timer_reset(8); CALL timer_start(8)
-     CALL cal_cfl (u(:,1:n_integrated), cfl)
-     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-     IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
-        ! we will come up with an input flag for this as soona s I can. D.G.
-        !IF( dt >= dtwrite ) THEN
-        !   dt = dtwrite !limit dt based on dtwrite
-        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
-        !END IF
-        cfl = cflmax
-        dt_changed = .TRUE.
-     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
-        dt_changed = .FALSE.
-        IF( dt < dt_original) dt_changed = .TRUE.
-     END IF
-     CALL timer_stop(8)
+!!$     !--Calculate cfl
+!!$     CALL timer_reset(8); CALL timer_start(8)
+!!$     CALL cal_cfl (u(:,1:n_integrated), cfl)
+!!$     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
+!!$     IF (cfl>cflmax) THEN !--Limit time step
+!!$        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+!!$        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+!!$        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
+!!$        ! we will come up with an input flag for this as soona s I can. D.G.
+!!$        !IF( dt >= dtwrite ) THEN
+!!$        !   dt = dtwrite !limit dt based on dtwrite
+!!$        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+!!$        !END IF
+!!$        cfl = cflmax
+!!$        dt_changed = .TRUE.
+!!$     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+!!$        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+!!$        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+!!$        dt_changed = .FALSE.
+!!$        IF( dt < dt_original) dt_changed = .TRUE.
+!!$     END IF
+!!$     CALL timer_stop(8)
      
      
      !
