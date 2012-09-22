@@ -12,8 +12,8 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test0.ti6.test_wlt.'
-dimension = 1		#  dim (1,2,3), # of dimensions
+file_gen = 'test0y.ti6.'
+dimension = 2		#  dim (1,2,3), # of dimensions
 
 
 IC_restart_mode   = 0     #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
@@ -47,12 +47,12 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2           	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 2             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 4             	#  J_MX
+J_MX = 2             	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT=2		#  Min root for tree
 
-M_vector = 20,2	#  Mx, etc
-periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+M_vector = 5,2	#  Mx, etc
+periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -75,7 +75,7 @@ t_end = 0.400000e-0 	#  tend
 dt = 5.0000000e-03 	#  dt
 dtmax = 1.000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-01 	#  dtwrite 1.0000000e-02 
+dtwrite = 4.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+06      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.8000000e-00 	#  cflmax
@@ -151,7 +151,7 @@ t_final = 5.0000e+00	# t_final: Time for heat addition to stop
 
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
-hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
+hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative

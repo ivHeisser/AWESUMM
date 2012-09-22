@@ -164,21 +164,18 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, neq
     REAL (pr), DIMENSION (n, neq), INTENT (IN) :: u
-    INTEGER :: i, ieq
+    INTEGER :: i, ieq, idim
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(n) :: c
+    REAL (pr), DIMENSION(n) :: c, one
     REAL (pr), DIMENSION (dim,n) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
-    ! Get coefficients for maxima locations
-
-    ! New variables for testing
-    REAL (pr), DIMENSION (n,dim) :: du_back, du_for, d2u
-    REAL (pr), DIMENSION (n) :: r_back, r_for, phi
+    REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi
+    REAL (pr), DIMENSION (n) :: phiMin
 
 
     CALL get_all_local_h (h_arr)
@@ -197,28 +194,41 @@ CONTAINS
        ALLOCATE(visc(1:n))
     END IF
 
+    one = 1.0_pr
+
     ! Create flux limiter function
     phi=2.0_pr
-    DO ieq=1,neq
-       ! Don't base flux limiter on momentum equations
-       if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
-  
-       ! Calculate r values
-       CALL calc_r (u(1:n,ieq), n, r_back, r_for)
-
-       phi = min(phi,min(limiter(r_for,n),limiter(r_back,n)))
-
-    END DO 
+    phiMin=2.0_pr
+    DO idim=1,dim
+       DO ieq=1,neq
+          ! Don't base flux limiter on momentum equations
+          if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
+          
+          ! Calculate r values
+          CALL calc_r (u(1:n,ieq), n, r_back, r_for)
+          
+          ! Take minimum limiter of different integrated variables
+          phi(1:n,idim) = min(phi(1:n,idim),min(limiter(r_for(1:n,idim),n), &
+               limiter(r_back(1:n,idim),n)))
+          
+       END DO
+       phiMin = min(phiMin,phi(1:n,idim))
+   END DO
 
     ! Create viscosity for non-conservative formulation
-!    visc = (1.0_pr-phi)*(abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)
+!    visc = (1.0_pr-phiMin)*(abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)
     ! For debugging
-    visc = 1.0_pr-phi
+    visc = 1.0_pr-phiMin
 
+    ! Setup vMask
+    ! Maximum characteristic speed x (1-phi)
+    ! Use (1-phi) because we are adding viscosity instead of subtracting it
+    ! as conventionally done in flux limited methods
     DO i=1,dim
-       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi)
+       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
     END DO
 
+    ! Must take maximum viscosity for i+1/2, i-1/2 locations
     CALL shift_by(vMask, phiTemp, n, 1)
     v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
     CALL shift_by(vMask, phiTemp, n, -1)
@@ -252,11 +262,11 @@ CONTAINS
 
   SUBROUTINE calc_r (u, n, r_back, r_for)
     IMPLICIT NONE
-    INTEGER :: i, n
+    INTEGER :: i, n, idim
     REAL (pr), DIMENSION (n), INTENT (IN) :: u
     REAL (pr), DIMENSION (n,dim) :: du_back,du_for, d2u
     REAL (pr), DIMENSION (dim,n) :: h_arr
-    REAL (pr), DIMENSION (n), INTENT (OUT) :: r_back, r_for
+    REAL (pr), DIMENSION (n,dim), INTENT (OUT) :: r_back, r_for
 
     ! Get grid spacing
     CALL get_all_local_h (h_arr)
@@ -268,24 +278,27 @@ CONTAINS
     CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
     CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
      
-     ! Apply corrections to prevent overflow
+    ! Apply corrections to prevent overflow
     ! First start with single direction dim=1
-    DO i=1,n
-       ! r_back
-       IF ( ABS(du_for(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
-          r_back(i) = SIGN(1.0_pr,du_for(i,dim))*du_back(i,dim)*h_arr(dim,i)/epsR
-       ELSE
-          r_back(i) = du_back(i,dim)/du_for(i,dim)
-       END IF
-       
-       ! r_for
-       IF ( ABS(du_back(i,dim)) .LT. epsR/h_arr(dim,i) ) THEN
-          r_for(i) = SIGN(1.0_pr,du_back(i,dim))*du_for(i,dim)*h_arr(dim,i)/epsR
-       ELSE
-          r_for(i) = du_for(i,dim)/du_back(i,dim)
-       END IF
-       
-     END DO
+    DO idim=1,dim
+       DO i=1,n
+
+          ! r_back
+          IF ( ABS(du_for(i,idim)) .LT. epsR/h_arr(idim,i) ) THEN
+             r_back(i,idim) = SIGN(1.0_pr,du_for(i,idim))*du_back(i,idim)*h_arr(idim,i)/epsR
+          ELSE
+             r_back(i,idim) = du_back(i,idim)/du_for(i,idim)
+          END IF
+          
+          ! r_for
+          IF ( ABS(du_back(i,idim)) .LT. epsR/h_arr(idim,i) ) THEN
+             r_for(i,idim) = SIGN(1.0_pr,du_back(i,idim))*du_for(i,idim)*h_arr(idim,i)/epsR
+          ELSE
+             r_for(i,idim) = du_for(i,idim)/du_back(i,idim)
+          END IF
+          
+       END DO
+    END DO
  
   END SUBROUTINE calc_r
 
