@@ -1,6 +1,6 @@
 clc
-s = 0;
-for i = 1:100
-	s = s + log10(i);
-end
-floor(10^(s - floor(s)))
+delta = 0.1;
+x0 = 1;
+x = 0.9:0.000001:1.1;
+y = ((x - x0)/delta - 1).^2.*((x - x0)/delta + 1).^2;
+plot(x, y)
