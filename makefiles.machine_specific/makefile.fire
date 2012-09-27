@@ -18,8 +18,8 @@ CGNSLIBDIR = /usr/lib
 CGNSINC    = /usr/include
 
 # MPI library (standard compilation)
-MPIINC   =  -I/usr/local/lam-7.1.4/include/
-MPILIB   =  -pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+#MPIINC   =  -I/opt/mpich2/include/
+#MPILIB   =  -pthread -L/opt/mpich2/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -29,9 +29,9 @@ ZOLTANINC= -I/opt/zoltan/include/
 
 
 ############################
-FC      =   ifort #mpif90 #ifort 
-FC77    =   $(FC) #mpif77 #$(FC)
-CC      =   icc #mpicc  #icc
+FC      =   mpif90 #ifort 
+FC77    =   mpif77 #$(FC)
+CC      =   mpicc  #icc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -43,7 +43,7 @@ LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 # -traceback = provide source file traceback information when severe errors occur at run time
 # -check bounds = reports an error if access array outside bounds
 
-LOCAL_COMPILE_MODE=1
+LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging

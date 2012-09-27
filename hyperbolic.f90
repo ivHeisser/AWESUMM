@@ -697,7 +697,7 @@ CONTAINS
                 IF(n_var_hyper_active(ieq)) THEN
                    shift=(ieq-1)*ng
                    DO idim=1,dim
-                      rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
+                      rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + & !(1.0_pr-face_wall_type(face_type,idim)) * &
                                             ( - 0.5_pr*v_back(iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
                                               + 0.5_pr*v_for(iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
                    END DO

@@ -253,8 +253,8 @@ CONTAINS
 
     ! Weak Shock tube problem
 !    rho = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
+    rho = 0.5_pr*(1.0_pr-tanh((x(:,2))/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    p = .5_pr*(1.0_pr-tanh((x(:,2))/delta))*0.9_pr+0.1_pr
 
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
@@ -358,11 +358,11 @@ CONTAINS
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == n_var_energy) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
+!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
+!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
                    ELSE IF(ie == dim + 2) THEN
   !                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - T_top/gamma/(gamma-1.0_pr)*u(iloc(1:nloc)) !rho*e=gamma/(gamma-1)*Tw
                    END IF
@@ -433,7 +433,7 @@ CONTAINS
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    END IF
@@ -492,7 +492,7 @@ CONTAINS
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+!                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_var_energy) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF

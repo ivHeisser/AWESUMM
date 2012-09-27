@@ -1,14 +1,26 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
+function showme3D(fileName,varName,st_num,fig_type)
+global RYB
+global Umn
+Umn = 1.0;
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
+else
+    RYB=logical(0);
+end
 local_dir = pwd
 if isunix
     pl = '/'
 else
-    pl = '\'; %'
+    pl = '\';
 end
 global POSTPROCESS_DIR
-POSTPROCESS_DIR = '/home/jregele/personal/wlt_code/25March2011/post_process'
-%POSTPROCESS_DIR = [pwd pl 'post_process'];
+POSTPROCESS_DIR = '/home/jregele/Research/wlt/jonathan/post_process'
+%POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
+%POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
@@ -23,7 +35,7 @@ cd(local_dir)
 %    eps        plot only valuse > eps (if<0  percent of wlt coeff. range)
 %    bounds     = [xmin xmax ymin ymax zmin zmax] plot within bounds
 %    fig_type   'coeff' = plot wlt coefficents, 'grid' = plot grid, 'solution' = plot solution
-%    plot_type  'surf' = surface plotsz, 'contour' = contour plots, 'isosurface' = plot isosurface
+%    plot_type  'surf' = surface plots, 'contour' = contour plots, 'isosurface' = plot isosurface
 %               'slice' = sliceomatic
 %    obstacle   'none' = no obstacle plot, 'sphere', 'cylinder' 
 %    az, el     azimuth and elevation for the direction to look at the plot
@@ -37,30 +49,22 @@ cd(local_dir)
 %
 %
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
-%twoPlot('channel_0800b5.', [ 0 20], 0.0, [0], 'solution', 'contour', 'none', 0, 0, 0.9, 'Temperature', 145, 0, [0 0 0 2], [[0 1 1]' [0 1 -1]'] )
-
-
-c_wlt_3d( ... 
-'det2D_E0725_B035_j7.' ... %file,
-...%'channel_0725_140_14b1_small.' ... %file,
-...%'cchannel_0725_035c1.' ... %file,
+ 
+c_wlt_3d( ...
+ fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, [0]...% bounds,
-, 'solution' ...% fig_type,
-, 'contour' ...% plot_type,
+, [-2 5 -2 2] ...% bounds,
+, fig_type ...% fig_type,
+, 'surf' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Pressure' ...% plot_comp,
-, 160 ...% station_num,
+, varName ...% plot_comp,
+, st_num ...% station_num,
 , 0 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 1 1]' [0 1 -1]']... % n0 
-, 'p') % s/p
+, [0 0 0 1000]...% x0,
+, [[0 1 0]' [1 0 0]'] ) % n0 
+set(gca,'View',[0 90])
 
-%caxis([ 0 15])
-set(gca,'clim',[0 ,15])
-
-%colorbar
