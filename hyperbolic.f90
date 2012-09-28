@@ -200,7 +200,7 @@ CONTAINS
     phi=2.0_pr
     phiMin=2.0_pr
     DO idim=1,dim
-       DO ieq=1,neq
+       DO ieq=1,1!neq
           ! Don't base flux limiter on momentum equations
           if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
           
@@ -218,7 +218,7 @@ CONTAINS
     ! Create viscosity for non-conservative formulation
 !    visc = (1.0_pr-phiMin)*(abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)
     ! For debugging
-    visc = 1.0_pr-phiMin
+    visc = phi(1:n,1) !1.0_pr-phiMin
 
     ! Setup vMask
     ! Maximum characteristic speed x (1-phi)
