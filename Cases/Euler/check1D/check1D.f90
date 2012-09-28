@@ -58,6 +58,7 @@ MODULE Brinkman
   USE additional_nodes
   USE penalization
   USE user_case_vars
+  USE hyperbolic_solver
 
 CONTAINS
 
@@ -168,6 +169,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng)     :: A, C, F
     REAL (pr), DIMENSION(ng, dim) :: B
 
+    REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
+
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
@@ -227,7 +230,7 @@ CONTAINS
     DO ie = 1,dim
        DO i = 1,dim
           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
-               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
+               penal*Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/(u_integrated(:, nden)*eta_c)
        END DO
     END DO
     user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) 
@@ -248,6 +251,14 @@ CONTAINS
        Ugoal(neng) = ER
     END IF
 
+    DO i=1,dim
+       vTemp(1:nwlt,i) = Spenal2
+    END DO
+
+    CALL shift_by(vTemp, v_for, nwlt, 1)
+    v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+    CALL shift_by(vTemp, v_back, nwlt, -1)
+    v_back(1:nwlt,1:dim) = MAX(vTemp, v_for)
 
     !Diffusion
     DO ie = 1, ne
@@ -262,8 +273,8 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              DO i = 1, dim
-                user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* &
-                                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+                user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))* &
+                     (v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
              END DO
           END IF
        END DO
@@ -353,6 +364,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     REAL (pr), DIMENSION (ng)     :: A_prev, C_prev, F_prev
     REAL (pr), DIMENSION(ng, dim) :: B, B_prev
 
+    REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -402,7 +414,6 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     CALL c_diff_fast(un, du(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
     CALL c_diff_fast(un_prev, du(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
 
-    !For testoing purposes only, sets NN RHS to zero inside of Brinkman zone
     DO ie = 1,ne
        user_Drhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs((ie-1)*ng+1:ie*ng) 
     END DO
@@ -428,15 +439,24 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
        DO i = 1,dim
           user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + &
                penal*delta_Jmx*(d2un_prev(nvel(ie),:,i)*(Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,i)*d2un(nvel(ie),:,i)/u_prev(:,nden)) + &
-               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c ! 0 -> 1
+               penal*(norm(:,i)*du(ne+nvel(ie),:,i)*(Unorm(:,ie)*u_prev(:,nden)-Unorm_prev(:,ie)*u(:,nden))/u_prev(:,nden)**2+Unorm_prev(:,ie)*du(nvel(ie),:,i)*norm(:,i)/u_prev(:,nden))/eta_c
        END DO
     END DO
-    user_Drhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_Drhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_Drhs((neng-1)*ng+1:neng*ng) 
+    user_Drhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_Drhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_Drhs((neng-1)*ng+1:neng*ng) ! If we want to terms above undone
     DO ie = 1,dim
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) -  Spenal* &
             0.5_pr*( duBD(neng, :, ie)*(norm(:,ie)+ABS(norm(:,ie))) + duFD(neng, :, ie)*(norm(:,ie)-ABS(norm(:,ie))) )/eta_c - &
             penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(eta_B*u_prev(:, nden)**2)
     END DO
+
+    DO i=1,dim
+       vTemp(1:nwlt,i) = Spenal2
+    END DO
+
+    CALL shift_by(vTemp, v_for, nwlt, 1)
+    v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+    CALL shift_by(vTemp, v_back, nwlt, -1)
+    v_back(1:nwlt,1:dim) = MAX(vTemp, v_for)
 
     !Diffusion
     DO ie = 1, ne
@@ -451,8 +471,12 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              DO i = 1, dim
-                user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* &
-                                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+!!$                user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* &
+!!$                                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+
+                user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))* &
+                     (v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
+
              END DO
           END IF
        END DO
@@ -1090,10 +1114,13 @@ END SUBROUTINE  user_setup_pde
        ! Perturbations
        DO i = nden, neng
           WHERE (x(:, 1) >= (pulse_loc - pulse_wd) .AND. x(:, 1) <= (pulse_loc + pulse_wd))
-             u(:, i) = u(:, i) + 0.001*((x(:, 1) - pulse_loc)/pulse_wd - 1)**2*((x(:, 1) - pulse_loc)/pulse_wd + 1)**2
+             u(:, i) = u(:, i) + 0.001*((x(:, 1) - pulse_loc)/pulse_wd - 1)**2*((x(:, 1) - pulse_loc)/pulse_wd + 1)**2 ! Setting density, velocity and pressure
           END WHERE
        END DO
-       u(:,neng) = u(:,neng)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)
+       DO i = 1, dim
+          u(:, nvel(i)) = u(:, nvel(i))/u(:, nden) ! Momentum recalculation
+       END DO
+       u(:,neng) = u(:,neng)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden) ! Energy recalculation
     END IF
 
     IF (Nspec>1) u(:,nspc(1)) = 0.0_pr

@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = '1D_sharp.'
+file_gen = '1D_visc4_diff.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -329,14 +329,14 @@ delta_conv = 1.0E-03  # relative transition thickness (delta_Jmx) of the convect
 delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
 shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
 shift_diff = 2.0  # relative thickness (delta_Jmx) when diffusion is on
-eta_c = 1.000000e-02   # convective penalization parameter
+eta_c = 1.000000e-03   # convective penalization parameter
 eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00
 
 gamma = 1.4
 
 cfl_out_max = 9.0E-01
-cfl_obs_max = 1.0E+02
+cfl_obs_max = 1.0E+03
 
 # Wedge parameters
 xw = 0.28
@@ -389,8 +389,8 @@ saveUn = T  # if T saves normal and tangential components of the veloci
 # Hyperbolic solver variables
 hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
 savevisc = T            # if T save numerical viscosity 
-eps_low  = 1.00000e-07	# eps_low: lower bound error threshold
-eps_high = 2.00000e-05	# eps_high: upper bound error threshold
+eps_low  = 1.00000e-04	# eps_low: lower bound error threshold
+eps_high = 2.00000e-03	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
