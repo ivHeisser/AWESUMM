@@ -27,6 +27,8 @@ MODULE user_case_vars
   LOGICAL :: doSHOCK
   LOGICAL :: IC_pulse
   REAL (pr) :: pulse_loc, pulse_wd
+  INTEGER :: ORDER, ORDER_DIFF
+  LOGICAL :: doVISCLIMIT
 END MODULE user_case_vars
 
 !$fs brinkman module
@@ -59,6 +61,9 @@ MODULE Brinkman
   USE penalization
   USE user_case_vars
   USE hyperbolic_solver
+  
+  INTEGER :: meth_brink, meth_brink_central, meth_brink_backward, meth_brink_forward
+  INTEGER :: meth_diff_brink, meth_diff_brink_central, meth_diff_brink_backward, meth_diff_brink_forward
 
 CONTAINS
 
@@ -137,12 +142,12 @@ CONTAINS
 
   END SUBROUTINE user_dist
 
-  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth)
+  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, sos)
     USE user_case_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: sos ! speed of sound
     LOGICAL, INTENT(IN) :: homog
 
     INTEGER :: ie, shift,i, idim
@@ -155,7 +160,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2
     REAL (pr), DIMENSION (ne) :: Ugoal
     REAL (pr) :: delta_Jmx
-    INTEGER :: meth_central, meth_backward, meth_forward  
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -169,11 +173,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng)     :: A, C, F
     REAL (pr), DIMENSION(ng, dim) :: B
 
-    REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
+    REAL (pr), DIMENSION(ng) :: visc_factor
 
-    meth_central  = meth + BIASING_NONE
-    meth_backward = meth + BIASING_BACKWARD
-    meth_forward  = meth + BIASING_FORWARD
+    REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
     IF (use_dist) THEN
        CALL user_dist (ng, t, NORMAL=norm)
@@ -200,10 +202,10 @@ CONTAINS
     un = u_integrated
     uh(:, nvel(1):nvel(dim)) = Utan(:,1:dim)
     un(:, nvel(1):nvel(dim)) = Unorm(:, 1:dim)
-    CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_backward, 10, ne, 1, ne)
-    CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_forward, 10, ne, 1, ne)
-    CALL c_diff_fast(u_integrated, du(1:ne, :, :),   d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
-    CALL c_diff_fast(un, du(1:ne, :, :),   d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
+    CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_backward, 10, ne, 1, ne)
+    CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_forward, 10, ne, 1, ne)
+    CALL c_diff_fast(u_integrated, du(1:ne, :, :),   d2u(1:ne, :, :), j_lev, ng, meth_brink_central, 11, ne, 1, ne)
+    CALL c_diff_fast(un, du(1:ne, :, :),   d2un(1:ne, :, :), j_lev, ng, meth_brink_central, 11, ne, 1, ne)
 
     !For testoing purposes only, sets NN RHS to zero inside of Brinkman zone
     DO ie = 1,ne
@@ -251,8 +253,14 @@ CONTAINS
        Ugoal(neng) = ER
     END IF
 
+!!$    print *, '-------------------'
+!!$    print *, MAX(sos, delta_Jmx/eta_c)
+!!$    pause
+    visc_factor = 1.0_pr
+    IF (doVISCLIMIT) visc_factor = MAX(sos, delta_Jmx/eta_c)
+    
     DO i=1,dim
-       vTemp(1:nwlt,i) = Spenal2
+       vTemp(1:nwlt,i) = Spenal2*visc_factor
     END DO
 
     CALL shift_by(vTemp, v_for, nwlt, 1)
@@ -260,6 +268,13 @@ CONTAINS
     CALL shift_by(vTemp, v_back, nwlt, -1)
     v_back(1:nwlt,1:dim) = MAX(vTemp, v_for)
 
+    IF (meth_diff_brink /= meth_brink) THEN
+       CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_diff_brink_backward, 10, ne, 1, ne)
+       CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_diff_brink_forward, 10, ne, 1, ne)
+    END IF
+
+!!$    print *, sos, user_sound_speed
+    
     !Diffusion
     DO ie = 1, ne
        shift = ng*(ie-1)
@@ -320,12 +335,12 @@ CONTAINS
 
 
 ! find Jacobian of Right Hand Side of the problem
-SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
+SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, sos)
     USE penalization
     USE user_case_vars
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u, u_prev
+    REAL (pr), DIMENSION (ng), INTENT (IN) :: sos ! speed of sound
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
     REAL (pr), DIMENSION (ng,dim)     :: Unorm, Unorm_prev, Utan, Utan_prev, xp, norm, Uprime
     REAL (pr), DIMENSION (ne,ng,dim) :: duBD, duFD
@@ -333,7 +348,6 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     REAL (pr) :: delta_Jmx
 
     INTEGER :: ie, shift,i, idim
-    INTEGER :: meth_central, meth_backward, meth_forward  
 
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
@@ -371,10 +385,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth_central  = meth + BIASING_NONE
-    meth_backward = meth + BIASING_BACKWARD
-    meth_forward  = meth + BIASING_FORWARD
-
+    REAL (pr), DIMENSION (ng) :: visc_factor
     
     IF (use_dist) THEN
        CALL user_dist (ng, t, NORMAL=norm)
@@ -408,11 +419,11 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     uh(:, nvel(1):nvel(dim)) = Utan(:,1:dim)
     un(:, nvel(1):nvel(dim)) = Unorm(:,1:dim)
     un_prev(:, nvel(1):nvel(dim)) = Unorm_prev(:, 1:dim)
-    CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_backward, 10, ne, 1, ne)
-    CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_forward, 10, ne, 1, ne)
-    CALL c_diff_fast(u, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)    
-    CALL c_diff_fast(un, du(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
-    CALL c_diff_fast(un_prev, du(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
+    CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_backward, 10, ne, 1, ne)
+    CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_forward, 10, ne, 1, ne)
+    CALL c_diff_fast(u, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_central, 11, ne, 1, ne)    
+    CALL c_diff_fast(un, du(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, meth_brink_central, 11, ne, 1, ne)
+    CALL c_diff_fast(un_prev, du(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, meth_brink_central, 11, ne, 1, ne)
 
     DO ie = 1,ne
        user_Drhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs((ie-1)*ng+1:ie*ng) 
@@ -449,14 +460,22 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
             penal*(2.0_pr*Unorm_prev(:, ie)*Unorm(:, ie)*u_prev(:, nden) - u(:, nden)*Unorm_prev(:, ie)**2)/(eta_B*u_prev(:, nden)**2)
     END DO
 
+    visc_factor = 1.0_pr
+    IF (doVISCLIMIT) visc_factor = MAX(sos, delta_Jmx/eta_c)
+
     DO i=1,dim
-       vTemp(1:nwlt,i) = Spenal2
+       vTemp(1:nwlt,i) = Spenal2*visc_factor
     END DO
 
     CALL shift_by(vTemp, v_for, nwlt, 1)
     v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
     CALL shift_by(vTemp, v_back, nwlt, -1)
     v_back(1:nwlt,1:dim) = MAX(vTemp, v_for)
+
+    IF (meth_diff_brink /= meth_brink) THEN
+       CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_diff_brink_backward, 10, ne, 1, ne)
+       CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_diff_brink_forward, 10, ne, 1, ne)
+    END IF
 
     !Diffusion
     DO ie = 1, ne
@@ -515,7 +534,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
        F = A*SUM(vel_tan_prev**2 +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
        !-----------------------------------------------------------------------------------------------------
        curv(:) = 0.0_pr
-       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
+       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim)
        ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
        DO i = 1, dim
           curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
@@ -626,6 +645,9 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
+
+  REAL (pr) :: buff_thick  !thickness of buffer region
+
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER :: nspc_lil, nspc_big
@@ -1150,8 +1172,8 @@ END SUBROUTINE  user_setup_pde
 
     !quiescent boundary for Freund
     bndvals(nden,:)               =  1.0_pr
-    bndvals(neng,:)               =  u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
     bndvals(nvel(1):nvel(dim),:)  = 0.0_pr
+    bndvals(neng,:)               =  bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
     
     !Steady flow for freund
     IF (ICver == 2) THEN
@@ -6124,27 +6146,38 @@ END SUBROUTINE  user_setup_pde
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
+
+    !SUBROUTINE only for single species flow
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: myrhs_loc
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: ulc
 
     INTEGER :: ie, i, j, shift
-    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
+    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u  !derivatives of native variables
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
     REAL (pr), DIMENSION (mynloc,myne_loc) :: myu_zer
-          
-!!$    CALL c_diff_fast(myu_zer, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+
+
+
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
 
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+    IF(cnvtBC) THEN !add convection to bufferzone
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
-    DO j = 1,dim
-       DO ie=1,myne_loc
-          shift = (ie-1)*mynloc   
+       DO j = 1,dim
+          DO ie=1,myne_loc
+             shift = (ie-1)*mynloc   
 !!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*SUM(c0)/SIZE(c0)*buffU0*du(ie,:,j) 
+             IF (j ==1 .AND. BCver .NE. 0) THEN  !add inflow at xmin
+                myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
+             ELSE
+                myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j) 
+             END IF
+          END DO
        END DO
-    END DO
+    END IF
+
 
   END SUBROUTINE user_convectzone_BC_rhs 
 
@@ -6158,17 +6191,27 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
 
-    DO j = 1,dim
-       DO ie=1,myne_loc
-          shift = (ie-1)*mynloc   
+
+    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+
+
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
+       DO j = 1,dim
+          DO ie=1,myne_loc
+             shift = (ie-1)*mynloc   
 !!$       Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-          Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*SUM(c0)/SIZE(c0)*buffU0*du(ie,:,j)   
+             IF (j == 1 .AND. BCver .NE. 0) THEN
+                Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
+             ELSE
+                Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - ( - bigU(:,2*j-1)+bigU(:,2*j) )*buffU0*du(ie,:,j)   
+             END IF
+          END DO
        END DO
-    END DO
   END SUBROUTINE user_convectzone_BC_Drhs 
+
+
 
   SUBROUTINE user_convectzone_BC_Drhs_diag (Drhs_diag_local, ulc_prev, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
@@ -6181,17 +6224,50 @@ END SUBROUTINE  user_setup_pde
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
     CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
-    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
 
     DO j = 1,dim
        DO ie=1,myne_loc
           shift = (ie-1)*mynloc   
 !!$          Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du_diag_local(:,1)
-          Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - ( bigU(:,2*j-1) + bigU(:,2*j) )*SUM(c0)/SIZE(c0)*buffU0*du_diag_local(:,j) 
+          IF (j==1 .AND. BCver .NE. 0) THEN
+             Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - ( bigU(:,2*j-1) + bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
+          ELSE
+             Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - ( - bigU(:,2*j-1) + bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
+          END IF
        END DO
     END DO
   END SUBROUTINE user_convectzone_BC_Drhs_diag 
+
+  SUBROUTINE user_bufferfunc_eric (bigU, mynloc, buffd,locpoly)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc
+    REAL (pr), DIMENSION (mynloc,2*dim), INTENT(INOUT) :: bigU
+    REAL (pr), DIMENSION (5), INTENT(IN) :: buffd
+    LOGICAL, INTENT(IN) :: locpoly
+
+    REAL (pr), DIMENSION (mynloc,2*dim) :: bigU2
+    INTEGER :: ie, i, j, shift, stri, stpi
+    REAL (pr) :: slope, offset
+
+    bigU(:,:)=0.0_pr
+    bigU2(:,:)=0.0_pr
+
+!Establish buffer functions for each direction - boundary order for bigU: xmin, xmax, ymin, ymax, zmin, zmax
+
+    !slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(buff_thick) !same algorithm as for volume penalization
+    slope  =  ( ATANH(  (10.0_pr**-3.0_pr - 0.5_pr  )/0.5_pr)- ATANH(0.49_pr/0.5_pr)    ) / -buff_thick
+    offset =  ATANH(0.49_pr/0.5_pr)/slope !offste distance
+
+    DO j = 1,dim
+       bigU(:,2*j-1) = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(1,j) + offset) )) , 0.0_pr )
+       bigU(:,2*j) = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(2,j) - offset) )) , 0.0_pr )
+    END DO
+
+
+  END SUBROUTINE user_bufferfunc_eric 
 
   SUBROUTINE user_bufferfunc (bigU, mynloc, buffd,locpoly)
     IMPLICIT NONE
@@ -6370,7 +6446,8 @@ END SUBROUTINE  user_setup_pde
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -6399,7 +6476,8 @@ END SUBROUTINE  user_setup_pde
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -6425,7 +6503,8 @@ END SUBROUTINE  user_setup_pde
     INTEGER :: ie, i, j, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
-    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+!!$    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
 !!$    stri=1
 !!$    stpi=myne_loc
@@ -7092,7 +7171,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER) !add penalization ter
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., user_sound_speed(u_integrated, ne, ng)) !add penalization ter
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs      (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_rhs  (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -7118,7 +7197,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, user_sound_speed(u_p, ne, ng))  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs      (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs  (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -7151,7 +7230,7 @@ END SUBROUTINE  user_setup_pde
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, LOW_ORDER)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs_diag      (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (LODIit==2) CALL user_evol_LODIslip_BC_Drhs_diag  (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -7415,7 +7494,6 @@ END SUBROUTINE  user_setup_pde
     uL = uL - U_MN_BC
     uR = uR - U_MN_BC
 
-    call input_integer ('BCType',BCType,'stop', 'boundary condition type. if 1 moving reference frame')
     doSHOCK = .FALSE.
     call input_logical ('doSHOCK',doSHOCK,'default', 'shock work out')
 
@@ -7441,6 +7519,32 @@ END SUBROUTINE  user_setup_pde
     
     call input_real ('shock',shock,'stop', 'shock location')
     call input_real ('shock_delta',shock_delta,'stop', 'shock thicknes in hmin units')
+
+    call input_integer ('ORDER',ORDER,'stop', 'ORDER of differentiation for penalization')
+    call input_integer ('ORDER_DIFF',ORDER_DIFF,'stop', 'ORDER of differentiation for diffusion in penalization')
+    call input_logical ('doVISCLIMIT',doVISCLIMIT,'default', 'if True limit viscosity')
+
+    call input_real ('buff_thick',buff_thick,'stop',' buff_thick: thickness of freund buffer region')
+
+    IF (ORDER == 0) THEN
+       meth_brink = LOW_ORDER
+    ELSE IF (ORDER == 1) THEN
+       meth_brink = HIGH_ORDER
+    END IF
+
+    IF (ORDER_DIFF == 0) THEN
+       meth_diff_brink = LOW_ORDER
+    ELSE IF (ORDER_DIFF == 1) THEN
+       meth_diff_brink = HIGH_ORDER
+    END IF
+
+    meth_brink_central  = meth_brink + BIASING_NONE
+    meth_brink_backward = meth_brink + BIASING_BACKWARD
+    meth_brink_forward  = meth_brink + BIASING_FORWARD
+
+    meth_diff_brink_central  = meth_diff_brink + BIASING_NONE
+    meth_diff_brink_backward = meth_diff_brink + BIASING_BACKWARD
+    meth_diff_brink_forward  = meth_diff_brink + BIASING_FORWARD
 
  
     IF (mydt_orig < 0.0_pr) mydt_orig = dt

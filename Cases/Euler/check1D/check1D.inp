@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = '1D_visc4_diff.'
+file_gen = '1D_visc_bigger_shifts_HIGH2.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -269,19 +269,20 @@ usedP0 = T       # usedP0: T to use dP0 for X2 perthcar, F to use -rhoYg
 PLpinf = 1       # PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing
 ##IF TRUE(.ne. 0): Pressure Difference Forcing Term## 
 pBsig = 2.500e-01  # pBsig: sigma used in coefficient for pressure Brinkman term, 0 is no reflection
-cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
 ##IF TRUE: Convection BC Zone##
 polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-buffU0  = 2.0   # buffU0: scale for convect BC above c0
+buffU0  = 1.15   # buffU0: scale for convect BC above c0
 buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
 buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
-buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
 ##IF TRUE: Buffer BC Zone##
 pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
 polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-buffSig = 2.500e-01   # buffSig: scale for buff BC
+buffSig = 1.000e-00   # buffSig: scale for buff BC
 buffbfd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
 buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
+buff_thick = 0.1
 #########################################
 
 ########## COORDZONE ##########
@@ -327,8 +328,8 @@ saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 obstacle = T  #T to use brinkman penalization   
 delta_conv = 1.0E-03  # relative transition thickness (delta_Jmx) of the convective penalization zone
 delta_diff = 1.0E-03  # relative transition thickness (delta_Jmx) of the diffusion penalization zone
-shift_conv = 2.0  # relative thickness (delta_Jmx) when convections is off
-shift_diff = 2.0  # relative thickness (delta_Jmx) when diffusion is on
+shift_conv = 3.0  # relative thickness (delta_Jmx) when convections is off
+shift_diff = 3.0  # relative thickness (delta_Jmx) when diffusion is on
 eta_c = 1.000000e-03   # convective penalization parameter
 eta_B = 1.000000e-04   # Brinkman penalization parameter
 phi = 1.000000e-00
@@ -401,3 +402,7 @@ shock_delta = 5.0E-01      # Thickness of the shock in hmin units
 BCType = 0    # 1 if moving frame of reference
 doNORM = 1.0
 doSHOCK = F
+
+ORDER = 1 # 0 for LOW_ORDER, 1 for HIGH_ORDER
+ORDER_DIFF = 1 # 0 for LOW_ORDER, 1 for HIGH_ORDER
+doVISCLIMIT = F # if F do not limit
