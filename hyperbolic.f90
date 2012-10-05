@@ -30,7 +30,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag
+       hyperbolic, hyperbolic_diag, shift_by
   
 CONTAINS
   

@@ -907,7 +907,7 @@ CONTAINS
     !***********************************************************
     !* Special Grid adaptation criteria within zone
     !***********************************************************
-    CALL zone_wlt_DB (j_lev,j_zn)
+    CALL zone_wlt_DB (j_lev,j_zn)   !ERIC: copy and edit this supbroutine from db_tree.f90 for J_mx_fluid
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG

@@ -66,6 +66,7 @@ MODULE Brinkman
   USE penalization
   USE user_case_vars
   USE hyperbolic_solver
+  USE VT
 
 
 CONTAINS
@@ -236,8 +237,8 @@ CONTAINS
        offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
        Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
        !Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal  !core
-       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 2.0_pr*delta_Jmx)) , 0.0_pr )*penal
-       Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 2.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
+       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
     ELSE
        Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal  !ERIC: insert alternate version of support equations
        Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
@@ -472,6 +473,10 @@ CONTAINS
 
 
 
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+         CALL user_rhs__VT (user_rhs, u_integrated, du_diff(1:ne,:,:), d2u_diff(1:ne,:,:)) ! Cf: OPTIONAL
+
+
   END SUBROUTINE Brinkman_rhs
 
 
@@ -487,7 +492,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     REAL (pr), DIMENSION (ng,dim)     :: Vnorm, Vnorm_prev, Vtan, Vtan_prev
     REAL (pr), DIMENSION (dim,ng,dim) :: dv, d2v, dv_prev, d2v_prev
     !REAL (pr), DIMENSION (ne,ng,dim) :: duBD, duFD, dunBD, dunFD, dunBD_prev, dunFD_prev, duBD_LO, duFD_LO
-    REAL (pr), DIMENSION (ne*2,ng,dim) :: dunBD, dunFD
+    REAL (pr), DIMENSION (ne*2,ng,dim) :: dunBD, dunFD,du_pass
     REAL (pr), DIMENSION (ne,ng,dim) :: duBD, duFD, duBD_LO, duFD_LO
 
     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2,Spenal3
@@ -568,8 +573,8 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
        offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
        Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
        !vp_core = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal
-       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset - 2.0_pr*delta_Jmx)) , 0.0_pr )*penal
-       Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 2.0_pr*delta_Jmx)) , 0.0_pr ) - Spenal)*penal !low order convection before transition
+       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset - 3.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr ) - Spenal)*penal !low order convection before transition
     ELSE
        Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal  !ERIC: insert alternate version of support equations
        Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
@@ -850,6 +855,12 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     END IF
 !-----------------------------------------------------------------------
 
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+       du_pass(1:ne,:,:) = du_diff(1:ne,:,:)
+       du_pass(ne+1:2*ne,:,:) = du_diff(ne+2*dim+1:2*ne+2*dim,:,:)
+       CALL user_Drhs__VT (user_Drhs, u, u_prev, du_pass(1:2*ne,:,:), d2u_diff(1:ne,:,:), meth)
+    END IF
+
 END SUBROUTINE Brinkman_Drhs
 
   !
@@ -901,6 +912,9 @@ END SUBROUTINE Brinkman_Drhs
 !!$       user_Drhs_diag((ie-1)*ng+1:ie*ng) = user_Drhs_diag((ie-1)*ng+1:ie*ng) + penal/eta
 !!$    END DO
 
+!IF( do_Adp_Eps_Spatial_Evol ) &
+    !CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+
   END SUBROUTINE Brinkman_Drhs_diag
 
 
@@ -935,6 +949,7 @@ MODULE user_case
   USE hyperbolic_solver
   USE Brinkman
   USE user_case_vars
+  USE VT
 
   !
   ! case specific variables
@@ -1368,6 +1383,11 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
+
+    !Use variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_setup_pde__VT
+
   END SUBROUTINE  user_setup_pde
 
 
@@ -1482,6 +1502,11 @@ CONTAINS
 !!$     PRINT *, 'bndvals - eng',bndvals(neng,:)
 !!$     PRINT *, 'bndvals - mom',bndvals(nvel(:),:)
 !!$  END IF
+  
+  !variable thresholding
+  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+       CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
+    
 END SUBROUTINE user_initial_conditions
 
 SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
@@ -1637,6 +1662,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END IF
        END DO
     END DO
+
+    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -1703,6 +1733,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END IF
        END DO
     END DO
+
+    !varibale thresholding for evolution eps
+    !IF ( do_Adp_Eps_Spatial_Evol ) &
+    !CALL VT_algebraic_BC_diag (Lu_diag, du, nlocal, ne_local, jlev, meth) 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -1779,6 +1813,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END IF
        END DO
     END DO
+
+    !variable thresholding for evolution eps
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+         CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
+
   END SUBROUTINE user_algebraic_BC_rhs
 
   SUBROUTINE user_evol_LODIslip_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -8113,6 +8152,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
 
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
+
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -8175,6 +8215,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
     IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
+
 
   END FUNCTION user_Drhs_diag
 
@@ -8757,6 +8798,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (ALLOCATED(bndvals)) DEALLOCATE(bndvals)
     ALLOCATE(bndvals(dim+Nspec+3,2*dim))  ! 1-flow variable, 2-boundary
 
+    !variable thresholding
+    CALL user_read_input__VT
+
   END SUBROUTINE user_read_input
 
   !
@@ -9276,6 +9320,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   SUBROUTINE  user_post_process
     IMPLICIT NONE
     CALL user_pre_process
+
+    !variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
   END SUBROUTINE user_post_process
 
 
