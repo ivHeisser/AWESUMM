@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test1move.'
+file_gen = 'test4move.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -71,8 +71,8 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 6 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-#t_end = 2.000000e-00	#  tend  
-t_end = 1.000000e-01	#  tend  
+t_end = 2.000000e-00	#  tend  
+#t_end = 1.000000e-01	#  tend  
 dt = 5.0000000e-02 	#  dt
 dtmax = 1.000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)

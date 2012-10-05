@@ -174,8 +174,9 @@ CONTAINS
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
-    REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi
+    REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
     REAL (pr), DIMENSION (n) :: phiMin
+    REAL (pr) :: tmp2
 
 
     CALL get_all_local_h (h_arr)
@@ -200,7 +201,7 @@ CONTAINS
     phi=2.0_pr
     phiMin=2.0_pr
     DO idim=1,dim
-       DO ieq=1,1!neq
+       DO ieq=1,neq
           ! Don't base flux limiter on momentum equations
           if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
           
@@ -208,9 +209,14 @@ CONTAINS
           CALL calc_r (u(1:n,ieq), n, r_back, r_for)
           
           ! Take minimum limiter of different integrated variables
-          phi(1:n,idim) = min(phi(1:n,idim),min(limiter(r_for(1:n,idim),n), &
-               limiter(r_back(1:n,idim),n)))
-          
+          phi_tmp(1:n,idim) = min(limiter(r_for(1:n,idim),n), limiter(r_back(1:n,idim),n))
+          tmp2 = MAXVAL(phi_tmp)
+          tmp2 = abs(maxval(u(1:n,ieq))-minval(u(1:n,ieq)))
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (tmp2.GT.1E-6) THEN
+          print*, 'ieq:',ieq,'tmp2:',tmp2, 'add visc'             
+             phi(1:n,idim) = min(phi(1:n,idim),phi_tmp(1:n,idim))
+          END IF
        END DO
        phiMin = min(phiMin,phi(1:n,idim))
    END DO
@@ -218,7 +224,7 @@ CONTAINS
     ! Create viscosity for non-conservative formulation
 !    visc = (1.0_pr-phiMin)*(abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)
     ! For debugging
-    visc = phi(1:n,1) !1.0_pr-phiMin
+    visc = 1.0_pr-phiMin
 
     ! Setup vMask
     ! Maximum characteristic speed x (1-phi)

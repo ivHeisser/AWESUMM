@@ -1,14 +1,17 @@
 % Test r
+format long
 
 % Create function
 x=-1:0.1:1;
 delta=0.1;
-u=0.5*(1-tanh(x./delta))*(1-0.125)+0.125
+u=0.5*(1-tanh(x./delta))*(1-0.125)+0.125;
+
 
 % Create r function
 nx=length(x);
 rL=zeros(size(x));
 rR=rL;
+theta=rR;
 for i=2:nx-1
     eps = 1E-2;
     if abs(u(i+1) - u(i)) < eps
@@ -21,8 +24,9 @@ for i=2:nx-1
     else
         rR(i)=(u(i+1)-u(i))/(u(i)-u(i-1));
     end
-      
+    theta(i)=abs(u(i+1)-2*u(i)+u(i-1))/(abs(u(i+1)-u(i))+abs(u(i)-u(i-1))-eps);
 end
+
 
 % Calculate phi_L and phi_R
 phiL_MB=max(min(rL,1),0);
@@ -51,7 +55,7 @@ subplot(3,1,3)
 title('\phi')
 plot(x,phiL_MB,'+k',x,phiR_MB,'xk',x,phiLR_MB,'-k',...
     x,phiL_VL,'+b',x,phiR_VL,'xb',x,phiLR_VL,'-b',...
-    x,phiL_UB,'+r',x,phiR_UB,'xr',x,phiLR_UB,'-r')
+    x,phiL_UB,'+r',x,phiR_UB,'xr',x,phiLR_UB,'-r',x,theta,'-g')
 legend('Minbee Left','Minbee Right','Minbee LR',...
     'van Leer Left', 'van Leer Right','van Leer LR',...
     'Ultrabee Left','Ultrabee Right','Ultrabee LR')

@@ -31,7 +31,7 @@ MODULE user_case
 !  INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
   INTEGER n_var_pressure, n_var_visc, n_var_reaction, n_var_heat,n_var_temp  ! start of pressure in u array
   REAL (pr) :: delta, gamma, xL, xR, radius, t_init, t_final, u1
-  REAL (pr) :: Bhat, E_act, qHeat, qDepos ! Reaction variables
+  REAL (pr) :: Bhat, E_act, qHeat, qDepos, p0 ! Reaction variables
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhsdiag
   INTEGER startup_flag
@@ -243,21 +243,27 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr) :: rho1, rho2, e1, e2
     INTEGER :: i,k, dir
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya,fun
 
     IF (.NOT. IC_restart) THEN
 
     ! Propagating pocket
+    p = p0/gamma
+    rho1 = 1.0_pr
+    e1 = p0/gamma/(gamma-1.0_pr)/rho1
+    e2 = e1 + qHeat
+    rho2 = rho1*e1/e2
+
     fun = (0.5_pr*((1.0_pr-tanh((xL-x(:,1))/delta))+(1.0_pr-tanh((x(:,1)-xR)/delta)))-1.0_pr)
-    rho = fun*(1.0_pr+qHeat) + (1.0_pr-fun)
+    rho = fun*rho1 + (1.0_pr-fun)*rho2
     
 
-    p = 1.0_pr
 
     u(:,n_var_den) = rho
-    u(:,n_var_fuel) = rho
-    u(:,n_var_mom(1)) = 0.0_pr !rho*u1
+    u(:,n_var_fuel) = rho*fun
+    u(:,n_var_mom(1)) = 0.0_pr
     u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
 
        IF (verb_level.GT.0) THEN
@@ -342,13 +348,18 @@ CONTAINS
 !!$                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-                   IF(ie == 2) THEN
+                   IF(ie == 1) THEN
+!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                   ELSE IF(ie == 2) THEN
+!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
 !                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - U_wall*u(iloc(1:nloc)) !rho*u=rho*Uw
+!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !rho*u=rho*Uw
 !                   ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
  !                     Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                   ELSE IF(ie == dim + 2) THEN
+                   ELSE IF(ie == n_var_energy) THEN
   !                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - T_top/gamma/(gamma-1.0_pr)*u(iloc(1:nloc)) !rho*e=gamma/(gamma-1)*Tw
+!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 END IF
 
@@ -413,13 +424,18 @@ CONTAINS
 !!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-                   IF(ie == 2 ) THEN
+                   IF(ie == 1 ) THEN
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                   ELSE IF(ie == 2 ) THEN
+!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == n_var_energy) THEN
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
+!                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 END IF
 !!$                IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
@@ -477,6 +493,8 @@ CONTAINS
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
+!                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   ELSE IF(ie == 1 ) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_var_energy) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
@@ -766,7 +784,8 @@ CONTAINS
 !!$    p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
     p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
     Yf = u_integrated(:,n_var_fuel)/u_integrated(:,1) ! Fuel mass fraction
-    TT = gamma*p/u_integrated(:,1)
+!    TT = gamma*p/u_integrated(:,1)
+    TT = p/u_integrated(:,1)
     Wi = w_e(u_integrated, u_integrated, ng, n_integrated, 0)
 
     !
@@ -784,7 +803,8 @@ CONTAINS
 
     ! Create source term
     S = 0.0_pr
-    S(:,n_var_energy) = heat_addition(ng,t) + qHeat*Wi/(gamma-1.0_pr)
+!    S(:,n_var_energy) = heat_addition(ng,t) + qHeat*Wi/(gamma-1.0_pr)
+    S(:,n_var_energy) = heat_addition(ng,t) + qHeat*Wi
     S(:,n_var_fuel) = -Wi
 
     ! Set up Euler Equations
@@ -840,14 +860,17 @@ CONTAINS
     Yf_b = u_prev(:,n_var_fuel)/u_prev(:,1)
     Yf = (u_prev(:,1)*u(:,n_var_fuel)-u_prev(:,n_var_fuel)*u(:,1))/u_prev(:,1)**2
 
-    TT_b = gamma*p_b/u_prev(:,1)
-    TT = gamma*1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
+!!$    TT_b = gamma*p_b/u_prev(:,1)
+!!$    TT = gamma*1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
+    TT_b = p_b/u_prev(:,1)
+    TT = 1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
 
     Wi = w_e(u, u_prev, ng, n_integrated, 1)
 
     ! Create Source Terms
     S=0.0_pr
-    S(:,n_var_energy) = qHeat*Wi/(gamma-1.0_pr)
+!    S(:,n_var_energy) = qHeat*Wi/(gamma-1.0_pr)
+    S(:,n_var_energy) = qHeat*Wi
     S(:,n_var_fuel) = -Wi
 
     !
@@ -917,8 +940,10 @@ CONTAINS
     Yf_b = u_prev(:,n_var_fuel)/u_prev(:,1)
     Yf = (u_prev(:,1)*u(:,n_var_fuel)-u_prev(:,n_var_fuel)*u(:,1))/u_prev(:,1)**2
 
-    TT_b = gamma*p_b/u_prev(:,1)
-    TT = gamma*1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
+!!$    TT_b = gamma*p_b/u_prev(:,1)
+!!$    TT = gamma*1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
+    TT_b = p_b/u_prev(:,1)
+    TT = 1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
 
     Wi_e = w_e_diag(u, u_prev, ng, n_integrated, 0)
     Wi_f = w_e_diag(u, u_prev, ng, n_integrated, 1)
@@ -1102,6 +1127,7 @@ end if
   call input_real ('qDepos',qDepos,'stop',' qDepos: Magnitude of thermal deposition increase')
   call input_integer ('startup_flag',startup_flag,'stop','startup_flag: Start new qChem file or append to existing file')
   call input_real ('u1',u1,'stop',' u1: initial velocity')
+  call input_real ('p0',p0,'stop',' initial pressure')
 !  CALL read_hyper_vars()
 
 
@@ -1141,15 +1167,16 @@ end if
 
     meth=1
 
-! Dave's non-dimensionalization
-    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
-      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-!!$! Jonathan's non-dimensionalization
-!!$    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
+!!$! Dave's non-dimensionalization
+!!$    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
 !!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
+! Jonathan's non-dimensionalization
+    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
+      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
     u(:,n_var_heat) = heat_addition(nwlt, t_local)
     We = w_e(u, u, nwlt, n_integrated, 0)
-    u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
+!    u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
+    u(:,n_var_reaction) = We*qHeat !u(:,2)/u(:,1)
 !    u(:,n_var_temp) = u(:,n_var_fuel)/u(:,1) !u(:,n_var_pressure)/u(:,1) ! Temperature
 !!$    CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
 !!$    u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
@@ -1342,7 +1369,8 @@ FUNCTION w_e (u, u_b, n, ne, regime)
   p_b(1:n) = (gamma-1.0_pr)*( u_b(1:n,n_var_energy)-0.5d0*SUM(u_b(1:n,n_var_mom(1:dim))**2,DIM=2)/rho_b(1:n) )
 !  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2)/rho_b(1:n))
 !  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2+u_b(1:n,3)**2)/rho_b(1:n))
-  TT_b(1:n) = gamma*p_b/rho_b
+!  TT_b(1:n) = gamma*p_b/rho_b
+  TT_b(1:n) = p_b/rho_b
 
   DO i=1,dim
      Ux_b(1:n,i)  = u_b(1:n,n_var_mom(i))/rho_b(1:n)
@@ -1350,7 +1378,8 @@ FUNCTION w_e (u, u_b, n, ne, regime)
 
   ! Rhs term
   IF( regime == 0) THEN
-     w_e(1:n) = Bhat/gamma*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-1.0_pr/(E_act*TT_b(1:n)))
+!     w_e(1:n) = Bhat/gamma*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-1.0_pr/(E_act*TT_b(1:n)))
+     w_e(1:n) = Bhat*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-E_act/gamma/TT_b(1:n))
   ELSE
 
      rho = u(1:n,1)
@@ -1364,15 +1393,17 @@ FUNCTION w_e (u, u_b, n, ne, regime)
 !!$            -rho_b*(Ux_b(:,1)*Ux(:,1)+Ux_b(:,2)*Ux(:,2)))
  
 
-     TT = gamma*(rho_b*p-p_b*rho)/rho_b**2
+!     TT = gamma*(rho_b*p-p_b*rho)/rho_b**2
+     TT = (rho_b*p-p_b*rho)/rho_b**2
 
-     w_e(1:n) = Bhat/gamma*EXP(-1.0_pr/(E_act*TT_b(1:n)))*(u(1:n,n_var_fuel) &
-          + u_b(1:n,n_var_fuel)/(E_act*TT_b(1:n)**2)*TT(1:n))
+! Not coded for Krylov
+!!$     w_e(1:n) = Bhat/gamma*EXP(-1.0_pr/(E_act*TT_b(1:n)))*(u(1:n,n_var_fuel) &
+!!$          + u_b(1:n,n_var_fuel)/(E_act*TT_b(1:n)**2)*TT(1:n))
 
   END IF
 
   ! Set equal to zero
-  w_e=0.0_pr
+!  w_e=0.0_pr
 
 END FUNCTION w_e
 
@@ -1390,7 +1421,8 @@ FUNCTION w_e_diag (u, u_b, n, ne, regime)
   p_b(1:n) = (gamma-1.0_pr)*( u_b(1:n,n_var_energy)-0.5d0*SUM(u_b(1:n,n_var_mom(1:dim))**2,DIM=2)/rho_b(1:n) )
 !  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2)/rho_b(1:n))
 !  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2+u_b(1:n,3)**2)/rho_b(1:n))
-  TT_b(1:n) = gamma*p_b/rho_b
+!  TT_b(1:n) = gamma*p_b/rho_b
+  TT_b(1:n) = p_b/rho_b
 
  
   ! Energy Term
