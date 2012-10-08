@@ -225,7 +225,7 @@ CONTAINS
     DO ie = 1,dim
        DO i = 1,dim
           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*delta_Jmx*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
-               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c)
+               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/(u_integrated(:, nden)*eta_c))
        END DO
     END DO
     user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) 
