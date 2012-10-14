@@ -1027,15 +1027,6 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,dim) :: pMask
     CHARACTER (LEN=256)  :: qFileName, fileName
     INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
-!!$    CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank (p0, p1, ..., p10, p11, etc.)
-!!$    CHARACTER (LEN=par_LENSTR1) :: tmp_str
-!!$
-!!$    
-!!$    par_rank_str = ''       ! default extension for single processor mode
-!!$    IF (par_size.GT.1) THEN
-!!$       WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')' ) par_rank
-!!$       par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
-!!$    END IF
  
     CALL get_all_local_h (h_arr)
 !
@@ -1043,24 +1034,14 @@ CONTAINS
 !
 
 !
-! Integrate chemical heat release and save in file
+! Integrate fuel contained in domain and store in monitor file
 !
-!!$    qChem = 0.0_pr
-!!$    DO i=1,nwlt
-!!$       area=1.0_pr
-!!$       DO idim=1,dim
-!!$          area = area * h_arr(idim,i)
-!!$       END DO
-!!$       qChem = qChem + area*u(i,n_var_reaction)
-!!$    END DO
     areaRay(1:nwlt)=PRODUCT(h_arr(1:dim,1:nwlt),DIM=1)
-    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_reaction))
+    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_fuel))
     CALL parallel_global_sum( REAL=qChem )
 
-!    print*, '***  qChem=',qChem,' *****'
-
     ! Create output file
-    qFileName = 'results/'//TRIM(file_gen)//'qChem.txt'
+    qFileName = 'results/'//TRIM(file_gen)//'fuel.txt'
 
 if(par_rank==0) then
     ! Write results
@@ -1072,11 +1053,8 @@ if(par_rank==0) then
     END IF
 
   IF(status == 0) THEN
-!     WRITE (*,FMT=100,IOSTAT=status) t, qChem
-!!$     WRITE (UNIT=20,FMT=100) t, qChem
-!!$100 FORMAT ( es10.4, 2x, es10.4 )
-     WRITE (*,FMT='(2(es12.4,2x))') t, qChem
-     WRITE (UNIT=20,FMT='(2(es12.4,2x))') t, qChem
+     WRITE (*,FMT='(2(es14.6,2x))') t, qChem
+     WRITE (UNIT=20,FMT='(2(es14.6,2x))') t, qChem
 !100 FORMAT ( es10.4, 2x, es10.4 )
   END IF
 
@@ -1521,11 +1499,13 @@ END SUBROUTINE  user_sgs_force
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-     
+
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
+
     
   END SUBROUTINE user_post_process
 

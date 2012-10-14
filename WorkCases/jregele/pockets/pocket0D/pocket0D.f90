@@ -255,7 +255,8 @@ CONTAINS
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
     u(:,n_var_mom(1)) = 0.0_pr
-    u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
+    u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho &
+         + u(:,n_var_fuel)*qHeat
 
        IF (verb_level.GT.0) THEN
           print*,'xmax ', maxval(x(:,1))!, 'ymax ', maxval(x(:,2))
@@ -263,6 +264,8 @@ CONTAINS
           WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
        END IF
 
+    ! Calculate and print initial fuel mass
+    call user_stats ( u ,j_mn, 1)
  END IF
 
   END SUBROUTINE user_initial_conditions
@@ -773,11 +776,12 @@ CONTAINS
     !set up for arbitrary dimensionality
 
 !!$    p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
-    p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
+    p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) - u_integrated(:,n_var_fuel)*qHeat) ! pressure
     Yf = u_integrated(:,n_var_fuel)/u_integrated(:,1) ! Fuel mass fraction
 !    TT = gamma*p/u_integrated(:,1)
     TT = p/u_integrated(:,1)
     Wi = w_e(u_integrated, u_integrated, ng, n_integrated, 0)
+!w_e(u_integrated, u_integrated, ng, n_integrated, 0)
 
     !
     !--Form right hand side of Euler Equations
@@ -795,8 +799,9 @@ CONTAINS
     ! Create source term
     S = 0.0_pr
 !    S(:,n_var_energy) = heat_addition(ng,t) + qHeat*Wi/(gamma-1.0_pr)
-    S(:,n_var_energy) = heat_addition(ng,t) + qHeat*Wi
+    S(:,n_var_energy) = heat_addition(ng,t) !+ qHeat*Wi
     S(:,n_var_fuel) = -Wi
+
 
     ! Set up Euler Equations
     user_rhs = 0.0_pr
@@ -817,7 +822,7 @@ CONTAINS
 
 
 
-    CALL hyperbolic(u_integrated, ng, user_rhs)
+!    CALL hyperbolic(u_integrated, ng, user_rhs)
 
 
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
@@ -844,9 +849,9 @@ CONTAINS
 
     !set up for arbitrary dimensionality
 
-    p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
-    p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
-                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
+!!$    p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
+!!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
+!!$                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
 
     Yf_b = u_prev(:,n_var_fuel)/u_prev(:,1)
     Yf = (u_prev(:,1)*u(:,n_var_fuel)-u_prev(:,n_var_fuel)*u(:,1))/u_prev(:,1)**2
@@ -924,9 +929,9 @@ CONTAINS
 
     !set up for arbitrary dimensionality
 
-    p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
-    p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
-                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
+!!$    p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
+!!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
+!!$                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
 
     Yf_b = u_prev(:,n_var_fuel)/u_prev(:,1)
     Yf = (u_prev(:,1)*u(:,n_var_fuel)-u_prev(:,n_var_fuel)*u(:,1))/u_prev(:,1)**2
@@ -1018,60 +1023,38 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,dim) :: pMask
     CHARACTER (LEN=256)  :: qFileName, fileName
     INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
-!!$    CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank (p0, p1, ..., p10, p11, etc.)
-!!$    CHARACTER (LEN=par_LENSTR1) :: tmp_str
-!!$
-!!$    
-!!$    par_rank_str = ''       ! default extension for single processor mode
-!!$    IF (par_size.GT.1) THEN
-!!$       WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')' ) par_rank
-!!$       par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
-!!$    END IF
- 
+
     CALL get_all_local_h (h_arr)
 !
 ! Generate statisitics with variables previously defined in this module
 !
 
 !
-! Integrate chemical heat release and save in file
+! Integrate fuel contained in domain and store in monitor file
 !
-!!$    qChem = 0.0_pr
-!!$    DO i=1,nwlt
-!!$       area=1.0_pr
-!!$       DO idim=1,dim
-!!$          area = area * h_arr(idim,i)
-!!$       END DO
-!!$       qChem = qChem + area*u(i,n_var_reaction)
-!!$    END DO
     areaRay(1:nwlt)=PRODUCT(h_arr(1:dim,1:nwlt),DIM=1)
-    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_reaction))
+    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_fuel))
     CALL parallel_global_sum( REAL=qChem )
 
-!    print*, '***  qChem=',qChem,' *****'
-
     ! Create output file
-    qFileName = 'results/'//TRIM(file_gen)//'qChem.txt'
+    qFileName = 'results/'//TRIM(file_gen)//'fuel.txt'
 
-if(par_rank==0) then
-    ! Write results
-    IF (startup_flag .AND. flag) THEN
-       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
-       startup_flag=0
-    ELSE
-       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
-    END IF
-
-  IF(status == 0) THEN
-!     WRITE (*,FMT=100,IOSTAT=status) t, qChem
-!!$     WRITE (UNIT=20,FMT=100) t, qChem
-!!$100 FORMAT ( es10.4, 2x, es10.4 )
-     WRITE (*,FMT='(2(es12.4,2x))') t, qChem
-     WRITE (UNIT=20,FMT='(2(es12.4,2x))') t, qChem
-!100 FORMAT ( es10.4, 2x, es10.4 )
-  END IF
-
-end if
+    if(par_rank==0) then
+       ! Write results
+       IF (startup_flag .AND. flag) THEN
+          OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
+          startup_flag=0
+       ELSE
+          OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
+       END IF
+       
+       IF(status == 0) THEN
+          WRITE (*,FMT='(2(es14.6,2x))') t, qChem
+          WRITE (UNIT=20,FMT='(2(es14.6,2x))') t, qChem
+          !100 FORMAT ( es10.4, 2x, es10.4 )
+       END IF
+       
+    end if
   
   CLOSE (20)
 
@@ -1158,12 +1141,8 @@ end if
 
     meth=1
 
-!!$! Dave's non-dimensionalization
-!!$    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
-!!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-! Jonathan's non-dimensionalization
     u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
-      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
+      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) - u(:,n_var_fuel)*qHeat) ! pressure
     u(:,n_var_heat) = heat_addition(nwlt, t_local)
     We = w_e(u, u, nwlt, n_integrated, 0)
 !    u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
@@ -1285,8 +1264,11 @@ end if
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+!!$    c = SQRT( gamma*(gamma-1.0_pr)* &
+!!$         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+   c = SQRT( gamma*(gamma-1.0_pr)* &
+         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) &
+         - u(:,n_var_fuel)*qHeat)/u(:,n_var_den)) ! pressure
 
     CALL get_all_local_h (h_arr)
     
@@ -1335,7 +1317,7 @@ end if
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-    user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
@@ -1351,17 +1333,17 @@ FUNCTION w_e (u, u_b, n, ne, regime)
   INTEGER :: n, ne, regime
   REAL (pr), DIMENSION (n,ne), INTENT (IN) :: u, u_b
   REAL (pr), DIMENSION (n) :: w_e
-  REAL (pr), DIMENSION (n) :: TT_b, TT, rho_b, rho, p_b, p
+  REAL (pr), DIMENSION (n) :: TT_b, TT, rho_b, rho, p_b, p, Yf
 !  REAL (pr), DIMENSION (n) :: Ux_b,Ux,Uy_b,Uy
   REAL (pr), DIMENSION (n,1:dim) :: Ux_b,Ux
   INTEGER :: i
 
   rho_b = u_b(1:n,1)
-  p_b(1:n) = (gamma-1.0_pr)*( u_b(1:n,n_var_energy)-0.5d0*SUM(u_b(1:n,n_var_mom(1:dim))**2,DIM=2)/rho_b(1:n) )
-!  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2)/rho_b(1:n))
-!  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,n_var_energy)-0.5d0*(u_b(1:n,2)**2+u_b(1:n,3)**2)/rho_b(1:n))
-!  TT_b(1:n) = gamma*p_b/rho_b
+!!$  p_b(1:n) = (gamma-1.0_pr)*( u_b(1:n,n_var_energy)-0.5d0*SUM(u_b(1:n,n_var_mom(1:dim))**2,DIM=2)/rho_b(1:n) )
+  p_b(1:n) = (gamma-1.0_pr)*( u_b(1:n,n_var_energy)-0.5d0*SUM(u_b(1:n,n_var_mom(1:dim))**2,DIM=2)/rho_b(1:n) - u_b(1:n,n_var_fuel)*qHeat )
+Yf = u_b(1:n,n_var_fuel)/u_b(1:n,n_var_den)
   TT_b(1:n) = p_b/rho_b
+
 
   DO i=1,dim
      Ux_b(1:n,i)  = u_b(1:n,n_var_mom(i))/rho_b(1:n)
@@ -1369,24 +1351,23 @@ FUNCTION w_e (u, u_b, n, ne, regime)
 
   ! Rhs term
   IF( regime == 0) THEN
-!     w_e(1:n) = Bhat/gamma*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-1.0_pr/(E_act*TT_b(1:n)))
-     w_e(1:n) = Bhat*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-E_act/gamma/TT_b(1:n))
+     w_e(1:n) = Bhat*u_b(1:n,n_var_fuel)*EXP(-E_act/TT_b(1:n))
+!    w_e(1:n) = Bhat*u_b(1:n,n_var_fuel)*exp(-E_act/(p0/gamma+(gamma-1.0_pr)*qHeat*(1.0_pr-Yf)))
+
   ELSE
 
-     rho = u(1:n,1)
-     DO i=1,dim
-        Ux(1:n,i)  = (u(1:n,n_var_mom(i))-rho(1:n)*Ux_b(1:n,i))/rho_b(1:n)
-     END DO
-!       p   = (gamma-1.0_pr)*(u(:,n_var_energy)-0.5_pr*rho*(Ux_b(:,1)**2)-rho_b*(Ux_b(:,1)*Ux(:,1)))
-     p   = (gamma-1.0_pr)*( u(:,n_var_energy)-0.5_pr*rho*SUM(Ux_b(:,1:dim)**2,DIM=2) &
-          -rho_b*SUM(Ux_b(:,1:dim)*Ux(:,1:dim),DIM=2) )
-!!$       p   = (gamma-1.0_pr)*(u(:,n_var_energy)-0.5_pr*rho*(Ux_b(:,1)**2+Ux_b(:,2)**2) &
-!!$            -rho_b*(Ux_b(:,1)*Ux(:,1)+Ux_b(:,2)*Ux(:,2)))
- 
-
-!     TT = gamma*(rho_b*p-p_b*rho)/rho_b**2
-     TT = (rho_b*p-p_b*rho)/rho_b**2
-
+!!$     rho = u(1:n,1)
+!!$     DO i=1,dim
+!!$        Ux(1:n,i)  = (u(1:n,n_var_mom(i))-rho(1:n)*Ux_b(1:n,i))/rho_b(1:n)
+!!$     END DO
+!!$!       p   = (gamma-1.0_pr)*(u(:,n_var_energy)-0.5_pr*rho*(Ux_b(:,1)**2)-rho_b*(Ux_b(:,1)*Ux(:,1)))
+!!$     p   = (gamma-1.0_pr)*( u(:,n_var_energy)-0.5_pr*rho*SUM(Ux_b(:,1:dim)**2,DIM=2) &
+!!$          -rho_b*SUM(Ux_b(:,1:dim)*Ux(:,1:dim),DIM=2) )
+!!$ 
+!!$
+!!$!     TT = gamma*(rho_b*p-p_b*rho)/rho_b**2
+!!$     TT = (rho_b*p-p_b*rho)/rho_b**2
+!!$
 ! Not coded for Krylov
 !!$     w_e(1:n) = Bhat/gamma*EXP(-1.0_pr/(E_act*TT_b(1:n)))*(u(1:n,n_var_fuel) &
 !!$          + u_b(1:n,n_var_fuel)/(E_act*TT_b(1:n)**2)*TT(1:n))
@@ -1459,7 +1440,7 @@ FUNCTION sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
   REAL (pr), DIMENSION (nwlt) :: sound_speed
 
-  sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
 

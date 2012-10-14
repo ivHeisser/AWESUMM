@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test1.'
+file_gen = 'cv.T004test.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -32,7 +32,7 @@ startup_flag = 1
  
 
 coord_min = 0.0, -1.0, -1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_max = 2.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
 coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
@@ -68,18 +68,18 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 6 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 5 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 2.000000e+00	#  tend  
-#t_end = 1.000000e-01	#  tend  
+t_end = 8.000000e+00	#  tend  
+#t_end = 1.000000e-02	#  tend  
 dt = 1.0000000e-02 	#  dt
 dtmax = 1.000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+06      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.5000000e-00 	#  cflmax
+cflmax = 0.5000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
@@ -131,13 +131,13 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 # Initial condition and general flow variables
 delta = 1.00000000e-04	# delta: width of initial condition
-gamma = 1.40000000e-00  # gamma: specific heat ratio
+gamma = 1.20000000e-00  # gamma: specific heat ratio
 radius = 0.40000000e-00  # radius: where initial discontinuity lies
 
 # Reaction variables
-Bhat = 100.000000e+00	# Bhat: Reaction pre-exponential factor
-E_act = 10.00000e-00	# E_act: Reaction activation energy
-qHeat = 10.00000e+00	# qHeat: Heat of reaction
+Bhat = 10.000000e+00	# Bhat: Reaction pre-exponential factor
+E_act = 20.00000e-00	# E_act: Reaction activation energy
+qHeat = 42.00000e+00	# qHeat: Heat of reaction
 qDepos = 1.00000e+00	# qDepos: Magnitude of increase in heat deposition 
 
 # Heat addition variables
@@ -150,7 +150,7 @@ t_final = 5.0000e+00	# t_final: Time for heat addition to stop
 #t_init = 1.000000e-01	# t_init: Time for heat addition to start
 #t_final = 1.000000e-00	# t_final: Time for heat addition to stop
 u1 = 0.000000e-00	# u1: Initialization velocity
-p0 = 10.000000e+00	# p0: Initialization pressure
+p0 = 4.000000e+00	# p0: Initialization pressure
 
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
@@ -167,7 +167,7 @@ max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 ###############################################################################################################################################################
 #  D e b u g     F l a g s
 #
-verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 
 
 ###############################################################################################################################################################
