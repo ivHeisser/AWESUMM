@@ -38,22 +38,22 @@ res2matlab.out: $(OBJ) res2matlab.f90
 	$(LINK) $(LINKFLAGS) $(OBJ)  res2matlab.f90 -o res2matlab.out $(LINKLIB)
 
 tests:
-	@(cd view_spectra && gmake tests); \
-	(cd visualization && gmake tests); \
-	(cd interpolation && gmake tests)
+	@(cd view_spectra && make tests); \
+	(cd visualization && make tests); \
+	(cd interpolation && make tests)
 clean:
 	@\rm -rf $(CLEANFLS); \
-	(cd view_spectra && gmake clean); \
-	(cd visualization && gmake clean); \
-	(cd interpolation && gmake clean); \
-	(cd convert_output_format && gmake clean); \
-	(cd user_post_process && gmake clean)
+	(cd view_spectra && make clean); \
+	(cd visualization && make clean); \
+	(cd interpolation && make clean); \
+	(cd convert_output_format && make clean); \
+	(cd user_post_process && make clean)
 distclean:
 	@\rm -rf $(CLEANFLS) *~ c_wlt_inter.out res2matlab.out; \
-	(cd view_spectra && gmake distclean); \
-	(cd visualization && gmake distclean); \
-	(cd interpolation && gmake distclean); \
-	(cd convert_output_format && gmake distclean)
+	(cd view_spectra && make distclean); \
+	(cd visualization && make distclean); \
+	(cd interpolation && make distclean); \
+	(cd convert_output_format && make distclean)
 
 
 # What is going on in the following directories ?

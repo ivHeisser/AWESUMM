@@ -77,7 +77,7 @@ tests:
 
 clean:
 	@\rm  -rf $(CLEANFLS); \
-	(cd adaptive/ && gmake clean)
+	(cd adaptive/ && make clean)
 
 distclean:
 	@\rm -rf $(CLEANFLS)  adaptive/TEST_LOGS; \

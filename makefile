@@ -285,7 +285,7 @@ nmp: n2m
 # Get case we are compiling for from command line arg
 theCase:
 ifndef CASE
-	$(error 'ERROR: CASE is not defined. The correct syntax is: gmake CASE=casename')
+	$(error 'ERROR: CASE is not defined. The correct syntax is: make CASE=casename')
 endif
 
 
@@ -301,37 +301,37 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 
 # nonadaptive matlab postprocessing for showme3D.m script (will use db_wrk)
 inter: theDB
-	(cd post_process;  gmake)
+	(cd post_process;  make)
 
 # postprocessing to convert output data to different graphics file formats
 convert: theDB
-	(cd post_process/convert_output_format; gmake \
+	(cd post_process/convert_output_format; make \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)")
 
 # spectrum computing
 spectrum: theDB
-	(cd  post_process/view_spectra; gmake \
+	(cd  post_process/view_spectra; make \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 spectrum_adaptive: theDB
-	(cd  post_process/view_spectra/adaptive; gmake \
+	(cd  post_process/view_spectra/adaptive; make \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
-	(cd  post_process/visualization; gmake \
+	(cd  post_process/visualization; make \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 int: theDB
-	(cd  post_process/interpolation; gmake \
+	(cd  post_process/interpolation; make \
         "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
         "CASE=$(CASE)" \
@@ -339,15 +339,15 @@ int: theDB
 
 # user_post_process computing
 user_post_process: theDB
-	(cd  post_process/user_post_process; gmake \
+	(cd  post_process/user_post_process; make \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
 
 # run verification test cases
 tests:
-	@(cd TestCases && gmake tests); \
-	(cd post_process && gmake tests)
+	@(cd TestCases && make tests); \
+	(cd post_process && make tests)
 
 
 #########################################################################################################
@@ -356,17 +356,17 @@ tests:
 
 clean:
 	@\rm -rf $(CLEANFLS); \
-	(cd  fft/adaptive/ && gmake clean); \
-	(cd post_process && gmake clean); \
-	(cd TestCases && gmake clean); \
+	(cd  fft/adaptive/ && make clean); \
+	(cd post_process && make clean); \
+	(cd TestCases && make clean); \
 	(cd Documentation/ && make clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
 	@\rm -rf $(CLEANFLS) *~; \
-	(cd  fft/adaptive/ && gmake distclean); \
-	(cd post_process/ && gmake distclean); \
-	(cd TestCases && gmake distclean); \
+	(cd  fft/adaptive/ && make distclean); \
+	(cd post_process/ && make distclean); \
+	(cd TestCases && make distclean); \
 	(cd Documentation/ && make distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
