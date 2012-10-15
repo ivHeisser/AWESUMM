@@ -214,11 +214,12 @@ CONTAINS
           tmp2 = abs(maxval(u(1:n,ieq))-minval(u(1:n,ieq)))
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           IF (tmp2.GT.1E-6) THEN
-          print*, 'ieq:',ieq,'tmp2:',tmp2, 'add visc'             
+!          print*, 'ieq:',ieq,'tmp2:',tmp2, 'add visc'             
              phi(1:n,idim) = min(phi(1:n,idim),phi_tmp(1:n,idim))
           END IF
        END DO
        phiMin = min(phiMin,phi(1:n,idim))
+       print*,'maxval phi', maxval(phi)
    END DO
 
     ! Create viscosity for non-conservative formulation

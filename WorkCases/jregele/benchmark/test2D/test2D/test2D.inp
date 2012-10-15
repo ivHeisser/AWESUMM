@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test2D.'
+file_gen = 'test2D.sound.'
 dimension = 2		#  dim (1,2,3), # of dimensions
 
 
