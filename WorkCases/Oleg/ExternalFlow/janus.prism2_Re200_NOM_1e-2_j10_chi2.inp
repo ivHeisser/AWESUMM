@@ -13,11 +13,11 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'square_interp.'
+file_gen   = 'square_tst.'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/janus.prism2Z_Re200_NOM_1e-2_j10_chi2.0008.p0.res'
-IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
+IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/square_sponge.0081.res'
+IC_restart_station 	= 81    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -44,8 +44,16 @@ coord_min  = -6.0, -6.0, -4.0	#  XMIN, YMIN, ZMIN, etc
 coord_max  = 18.0,  6.0,  4.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outside of the zone the mesh is uniform at level j_zn
-coord_zone_min =  -5.0, -5.0, -1.0e+05  # XMINzone, etc
-coord_zone_max =  17.0,  5.0,  1.0e+05  # XMAXzone, etc
+coord_zone_min =  -5.5, -5.5, -1.0e+05  # XMINzone, etc
+coord_zone_max =  17.5,  5.5,  1.0e+05  # XMAXzone, etc
+
+#-------------- Parameters related to sponge zone settings:
+sponge_active = T           # if .TRUE. adds sponge layer to dump velocity fluctuations
+sponge_zone_min =  -5.0, -5.0, -1.0e+05  # sponge zone, etc
+sponge_zone_max =  17.0,  5.0,  1.0e+05  # sponge zone, etc
+del_sponge    = 1.0E-01     # del_sponge: widths of sponge layer at sponge_zone(0:1,1;dim) locations
+eta_sponge    = 1.0E-01     # eta_sponge: characteristic dumping time of sponge layer
+
 
 M_vector 	 = 6, 3, 2	#  Mx, My, Mz
 j_mn_init  = 4             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
@@ -87,12 +95,19 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
-Zero_Mean = T           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+Zero_Mean = F          #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 
 u0 = 0.0000000e+00 	#  u0
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
  
+
+# elliptic_zone thickness: 
+elliptic_zone_min =  0, 0, 0  # elliptic_zone thickness on MIN boundaries
+elliptic_zone_max =  0, 0, 0  # elliptic_zone thickness on MAX boundaries
+
+GS_ACTIVE = F           # if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations.
+
 debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
@@ -103,21 +118,22 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 3			#  kry_p
-kry_perturb = 3			#  kry_perturb
+kry_p = 0			#  kry_p
+kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
-len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 5            	#  len_iter
+len_bicgstab = 100             	#  len_bicgstab
+len_bicgstab_coarse = 1	#  len_bicgstab_coarse
+len_iter = 3            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
-W3 = 1.0000000e+00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 1.00000e-02	#  W_min correcton factor 
+W3 = 0.6000000e+00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_GS = 0.6000000e+00 	#  W_GS overrelaxation factor for Gauss-Sidel (inner points)
+W_min = 1.00000e-03	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol_gmres =  1.0e-3
+tol_gmres =  1.0e-5
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
 wlog = T              	#  wlog
@@ -240,19 +256,14 @@ tau_av     = 1.0E+01   # tau_av: exponential time average constant
 t_decision = 1.0E+06   # for t>t_decision and drag_av > drag_max, the code stops with dtag_av=drag_max
 drag_max   = 1.5E+00   # if for t>t-decision drag>drag_max the codes stops with drag_av=drag_max 
  
-#-------------- Parameters related to sponge layer settings:
-sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
-x_sponge      = 26.0, 24.0  # x_sponge: (xmin,xmax) locations of sponge layer to dump velocity fluctuations
-del_sponge    = 1.0, 0.5    # del_sponge: widths of sponge layer at x_sponge(0:1) locations
-eta_sponge    = 1.0E-01     # eta_sponge: characteristic dumping time of sponge layer
-
+#--- TO DO  div_grad_sym - to improve symmetry of the eoperator 
 div_grad                = T # if F - div(grad) is approximated analitically as Laplacian
 pressure_high_order     = T
 divergence_correction   = T # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
 set_to_zero_if_diverged = F # if T - set the solution of elliptic problem to zero if diverged, F - do not do anything
 zero_flux_correction    = F # if T - corrects mean velocity based on net mass flux trhough boundary to ensure no mass accumulation inside of the domain
 two_step_pressure       = F # if T - implements 2 step solution, with prediction for pressure using Derichlet BC
-doassym 		= T # if T - change assymetry of wavelet transform and derivatives in user_setup_pde
+doassym 		= F # if T - change assymetry of wavelet transform and derivatives in user_setup_pde
 
 #-------------- Parameters for parallel version
 domain_split = 0,0,1

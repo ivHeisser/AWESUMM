@@ -229,7 +229,8 @@ MODULE user_case
   REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
   REAL(pr) :: length, height, angle
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
-  REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
+  REAL (pr) :: del_sponge, eta_sponge
+  REAL (pr), ALLOCATABLE :: sponge_zone(:,:)
   LOGICAL :: sponge_active
   LOGICAL :: divergence_correction
   LOGICAL :: div_grad, pressure_high_order, zero_flux_correction, two_step_pressure
@@ -429,10 +430,10 @@ CONTAINS
        !**************** Predefine maximum assymetry allowed ***********************************
        !CALL set_max_assymetry   ! from wlt_vars module
     
-       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
-       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
-       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_high        = 2 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 3 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 4 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
        nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
        nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
        nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
@@ -445,10 +446,10 @@ CONTAINS
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
        DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
 
@@ -549,16 +550,18 @@ END SUBROUTINE user_read_command_line_input
 
   IF(sponge_active) THEN
 
-     x_sponge = 1.0E+14_pr
-     call input_real_vector('x_sponge', x_sponge, 2, 'default',&
-                 ' x_sponge: (xmin,xmax) location of sponge layer to dump velocity fluctuations')
+     ALLOCATE(sponge_zone(0:1,dim))
+
+     call input_real_vector('sponge_zone_min', sponge_zone(0,:), dim, 'stop',&
+                 ' sponge_zone_min: min locations of sponge zone')
+
+     call input_real_vector('sponge_zone_max', sponge_zone(1,:), dim, 'stop',&
+                 ' sponge_zone_max: max locations of sponge zone')
      
-     del_sponge = 1.0_pr
-     call input_real_vector ('del_sponge', del_sponge, 2, 'default', &
+     call input_real('del_sponge', del_sponge, 'stop', &
           ' del_sponge: width of sponge layers at xsponge(0:1) locations')
 
-     eta_sponge = 1.0_pr
-     call input_real ('eta_sponge',eta_sponge,'default', &
+     call input_real ('eta_sponge',eta_sponge,'stop', &
           ' eta_sponge: characteristic dumping time of sponge layer')
 
   END IF
@@ -1032,7 +1035,7 @@ END SUBROUTINE user_read_command_line_input
     !--Make u  divergence free
     dp = 0.0_pr 
     dp0 = 0.0_pr
-    f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
+    f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth_p)
     clip = 0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
@@ -2156,9 +2159,9 @@ END SUBROUTINE user_read_command_line_input
     REAL (pr), DIMENSION (nwlt,ne_local) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
-    REAL (pr), DIMENSION(dim) :: Uav                   !!! by Giuliano
-    REAL (pr) :: tmp1, tmp2                                  !!! by Giuliano
-    INTEGER :: ie                                      !!! by Giuliano
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1, tmp2
+    INTEGER :: ie, idim
     REAL (pr), DIMENSION(dim) :: du, dS
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -2228,7 +2231,7 @@ END SUBROUTINE user_read_command_line_input
        dp = 0.0_pr 
        dp0 = 0.0_pr
        
-       f = Laplace_rhs (u(:,1:dim), nwlt, dim, HIGH_ORDER)
+       f = Laplace_rhs (u(:,1:dim), nwlt, dim, meth_p)
        clip = MINVAL(prd(1:dim))
        
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
@@ -2263,11 +2266,11 @@ END SUBROUTINE user_read_command_line_input
     IF(sponge_active) THEN
        IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
        ALLOCATE(chi_sponge(nwlt))
-       chi_sponge = 0.0_pr
-       DO i = -prd(1), prd(1)
-          chi_sponge = chi_sponge + &
-               0.5_pr * ( tanh( ( x(:,1)-x_sponge(0)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(0) )    &
-               -tanh( ( x(:,1)-x_sponge(1)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(1) ) ) 
+       chi_sponge = 1.0_pr
+       DO idim = 1,dim
+          chi_sponge = chi_sponge * &
+               0.5_pr * ( 2.0_pr - tanh( ( x(:,idim)-sponge_zone(0,idim))/del_sponge )    &
+                                 + tanh( ( x(:,idim)-sponge_zone(1,idim))/del_sponge ) ) 
        END DO
     END IF
     

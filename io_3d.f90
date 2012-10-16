@@ -3463,6 +3463,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
     INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
+    INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
@@ -3848,6 +3849,10 @@ CONTAINS
     call input_real ('W3',w3 ,'stop', &
          ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
+    w_GS = w2
+    call input_real ('W_GS',w_GS ,'default', &
+         ' w_GS !underrelaxation factor for the Gauss-Sidel irerative algorithm')
+
     w_penal = w2
     call input_real ('W_penal',w_penal ,'default', &
          ' w_pena !underrelaxation factor for weighted Jacoby (for penalized points)')
@@ -3876,6 +3881,22 @@ CONTAINS
     wlog = .FALSE.
     call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
+
+    ALLOCATE(elliptic_zone(2,dim))
+    elliptic_zone = 0
+    elliptic_zone_active = .FALSE.
+    call input_integer_vector ('elliptic_zone_min',elliptic_zone(1,:),dim,'default', &
+         '  elliptic_zone thickness on MIN boundaries')
+    call input_integer_vector ('elliptic_zone_max',elliptic_zone(2,:),dim,'default', &
+         '  elliptic_zone thickness on MAX boundaries')
+    DO i = 1,2
+       elliptic_zone(i,1:dim) = elliptic_zone(i,1:dim)*(1-prd(1:dim))
+    END DO
+    IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
+
+    GS_ACTIVE = .FALSE.
+    call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
+         ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
 
     set_to_zero_if_diverged = .FALSE.
     call input_logical ('set_to_zero_if_diverged',set_to_zero_if_diverged,'default', &
