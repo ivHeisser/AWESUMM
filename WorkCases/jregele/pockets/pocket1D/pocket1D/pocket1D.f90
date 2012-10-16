@@ -250,9 +250,10 @@ CONTAINS
     IF (.NOT. IC_restart) THEN
 
     ! Propagating pocket
-    p = p0/gamma
+    p = p0!/gamma
     rho1 = 1.0_pr
-    e1 = p0/gamma/(gamma-1.0_pr)/rho1
+!    e1 = p0/gamma/(gamma-1.0_pr)/rho1
+    e1 = p0/(gamma-1.0_pr)/rho1
     e2 = e1 + qHeat
     rho2 = rho1*e1/e2
 
@@ -1272,7 +1273,7 @@ end if
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
+    c = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
@@ -1322,7 +1323,7 @@ end if
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-    user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
@@ -1357,7 +1358,9 @@ FUNCTION w_e (u, u_b, n, ne, regime)
   ! Rhs term
   IF( regime == 0) THEN
 !     w_e(1:n) = Bhat/gamma*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-1.0_pr/(E_act*TT_b(1:n)))
-     w_e(1:n) = Bhat*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-E_act/gamma/TT_b(1:n))
+!     w_e(1:n) = Bhat*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-E_act/gamma/TT_b(1:n))
+!     w_e(1:n) = Bhat*MAX(0.0_pr,u_b(1:n,n_var_fuel))*EXP(-E_act/TT_b(1:n))
+     w_e(1:n) = Bhat*u_b(1:n,n_var_fuel)*EXP(-E_act/TT_b(1:n))
   ELSE
 
      rho = u(1:n,1)
@@ -1446,7 +1449,7 @@ FUNCTION sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
   REAL (pr), DIMENSION (nwlt) :: sound_speed
 
-  sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
 

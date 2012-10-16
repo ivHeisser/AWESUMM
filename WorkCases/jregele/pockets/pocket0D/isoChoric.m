@@ -9,10 +9,10 @@ global B;
 global Eact;
 To = Tin;
 
-% gamma=1.2;
-% q=42;
-% B=100;
-% Eact=50;
+gamma=1.2;
+q=42;
+B=10;
+Eact=17;
 
 %figure(1)
 %clf

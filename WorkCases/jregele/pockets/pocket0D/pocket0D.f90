@@ -250,7 +250,7 @@ CONTAINS
 
     ! 0-D problem, uniform conditions with periodic BC's
     rho = 1.0_pr
-    p = p0/gamma
+    p = p0!/gamma
 
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
@@ -1318,7 +1318,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
     user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
-           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) - u(:,n_var_fuel)*qHeat ) ! pressure
 
   END FUNCTION user_sound_speed
 
@@ -1441,7 +1441,8 @@ FUNCTION sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt) :: sound_speed
 
   sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)&
+         - u(:,n_var_fuel)*qHeat ) ) ! pressure
 
 
 END FUNCTION sound_speed

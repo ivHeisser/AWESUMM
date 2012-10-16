@@ -8,22 +8,23 @@ global B;
 global Eact;
 
 gamma=1.2;
-To=4/gamma;
+To=5;
 q=42;
 B=10;
-Eact=20;
+Eact=17;
 
 figure(1)
 clf
 cla
 hold on
-j=0;
-for i=40:2:40
-    j=j+1;
-    To=i/10/gamma;
+j=1;
+% for i=40:2:40
+%     j=j+1;
+%     To=i/10/gamma;
+%    ToV(j)=To/gamma;
     ToV(j)=To;
 options = odeset('RelTol',1e-5','AbsTol',[1e-5]);
-[T,Y] = ode45(@constV,[0:0.01:10],[1],options);
+[T,Y] = ode45(@constV,[0:0.01:3],[1],options);
 
 % Find half-reaction time
 k=0;
@@ -40,10 +41,10 @@ while y2>yHalf
 end
 t1;
 t2;
-tau(j) = t1*(yHalf-y2)/(y1-y2) + t2*(yHalf-y1)/(y2-y1);
+tau(j) = t1*(yHalf-y2)/(y1-y2) + t2*(yHalf-y1)/(y2-y1)
 
 loglog(T,Y)
-end
+%end
 shg
 xlabel('Time t')
 ylabel('Fuel Mass Fraction Y_f')
