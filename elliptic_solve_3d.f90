@@ -219,7 +219,7 @@ CONTAINS
     !OLEG: convergence test
     kmax = 7
 #else
-    kmax = 10
+    kmax = 20
 #endif
     DO WHILE ( ANY(error > tolh) .AND. k <= kmax)  !Oleg:  I do not like fixing # of iterations
 #ifdef NO_wlog_diagnostics_elliptic                                                                                         
