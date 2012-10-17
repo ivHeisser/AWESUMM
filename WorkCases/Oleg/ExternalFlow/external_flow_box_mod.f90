@@ -229,8 +229,7 @@ MODULE user_case
   REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
   REAL(pr) :: length, height, angle
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
-  REAL (pr) :: eta_sponge
-  REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:)
+  REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:), eta_sponge(:)
   LOGICAL :: sponge_active
   LOGICAL :: divergence_correction
   LOGICAL :: div_grad, pressure_high_order, zero_flux_correction, two_step_pressure
@@ -550,7 +549,7 @@ END SUBROUTINE user_read_command_line_input
 
   IF(sponge_active) THEN
 
-     ALLOCATE(sponge_zone(0:1,dim),del_sponge(0:1,dim))
+     ALLOCATE(sponge_zone(0:1,dim), del_sponge(0:1,dim), eta_sponge(dim))
 
      call input_real_vector('sponge_zone_min', sponge_zone(0,:), dim, 'stop',&
                  ' sponge_zone_min: min locations of sponge zone')
@@ -564,8 +563,8 @@ END SUBROUTINE user_read_command_line_input
      call input_real_vector('del_sponge_max', del_sponge(1,:), dim, 'stop',&
           ' del_sponge: width of sponge layers at sponge_zone_max(0:1,:) locations')
 
-     call input_real ('eta_sponge',eta_sponge,'stop', &
-          ' eta_sponge: characteristic dumping time of sponge layer')
+     call input_real_vector('eta_sponge', eta_sponge(:), dim, 'stop',&
+          ' eta_sponge: characteristic dumping time in songe layer for each direction')
 
   END IF
 
@@ -1378,10 +1377,10 @@ END SUBROUTINE user_read_command_line_input
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 2, dim !dump non-streamwise velocity components
+       DO ie = 1, dim !dump non-streamwise velocity components
           shift=(ie-1)*ng
-!          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u_integrated(:,ie)
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*(u_integrated(:,ie)-Uav(ie))     !!!by Giuliano
+!          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge(ie)*u_integrated(:,ie)
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge(ie)*(u_integrated(:,ie)-Uav(ie))     !!!by Giuliano
        END DO
     END IF
 

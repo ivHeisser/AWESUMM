@@ -13,7 +13,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'square_tst.'
+file_gen   = 'square_tst2.'
 #***************************************************************************************
 IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/square_tst.0230.res'
@@ -49,11 +49,11 @@ coord_zone_max =  17.5,  5.5,  1.0e+05  # XMAXzone, etc
 
 #-------------- Parameters related to sponge zone settings:
 sponge_active = T           # if .TRUE. adds sponge layer to dump velocity fluctuations
-sponge_zone_min =  -5.5, -5.0, -1.0e+05  # sponge zone, etc
-sponge_zone_max =  16.0,  5.0,  1.0e+05  # sponge zone, etc
-del_sponge_min =  0.2, 0.1, 0.1         # del_sponge: widths of sponge layer at sponge_zone_min(0,1;dim) locations
-del_sponge_max =  0.5, 0.1, 0.1         # del_sponge: widths of sponge layer at sponge_zone_max(0,1;dim) locations
-eta_sponge    = 1.0E-01                  # eta_sponge: characteristic dumping time of sponge layer
+sponge_zone_min =  -5.5, -35.5, -1.0e+05  # sponge zone, etc
+sponge_zone_max =  17.0,  35.5,  1.0e+05  # sponge zone, etc
+del_sponge_min =  0.2, 0.2, 0.1         # del_sponge: widths of sponge layer at sponge_zone_min(0,1;dim) locations
+del_sponge_max =  0.5, 0.2, 0.1         # del_sponge: widths of sponge layer at sponge_zone_max(0,1;dim) locations
+eta_sponge     =  0.5, 0.1, 0.1         # eta_sponge: characteristic dumping time of sponge layer for each direction
 
 
 M_vector 	 = 6, 3, 2	#  Mx, My, Mz
