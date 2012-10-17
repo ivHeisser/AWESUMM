@@ -1526,10 +1526,10 @@ END SUBROUTINE user_read_command_line_input
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 2, dim !dump non-streamwise velocity component
+       DO ie = 1, dim !dump non-streamwise velocity component
           shift=(ie-1)*ng
-!          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u(:,ie)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*(u(:,ie)-Uav(ie))          !!! by Giuliano
+!          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge(ie)*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge(ie)*(u(:,ie)-Uav(ie))          !!! by Giuliano
        END DO
     END IF
 
@@ -1669,9 +1669,9 @@ END SUBROUTINE user_read_command_line_input
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 2, dim !dump non-streamwise velocity components
+       DO ie = 1, dim !dump non-streamwise velocity components
           shift=(ie-1)*ng
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge(ie)
        END DO
     END IF
 
