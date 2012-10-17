@@ -229,8 +229,8 @@ MODULE user_case
   REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
   REAL(pr) :: length, height, angle
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
-  REAL (pr) :: del_sponge, eta_sponge
-  REAL (pr), ALLOCATABLE :: sponge_zone(:,:)
+  REAL (pr) :: eta_sponge
+  REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:)
   LOGICAL :: sponge_active
   LOGICAL :: divergence_correction
   LOGICAL :: div_grad, pressure_high_order, zero_flux_correction, two_step_pressure
@@ -550,7 +550,7 @@ END SUBROUTINE user_read_command_line_input
 
   IF(sponge_active) THEN
 
-     ALLOCATE(sponge_zone(0:1,dim))
+     ALLOCATE(sponge_zone(0:1,dim),del_sponge(0:1,dim))
 
      call input_real_vector('sponge_zone_min', sponge_zone(0,:), dim, 'stop',&
                  ' sponge_zone_min: min locations of sponge zone')
@@ -558,8 +558,11 @@ END SUBROUTINE user_read_command_line_input
      call input_real_vector('sponge_zone_max', sponge_zone(1,:), dim, 'stop',&
                  ' sponge_zone_max: max locations of sponge zone')
      
-     call input_real('del_sponge', del_sponge, 'stop', &
-          ' del_sponge: width of sponge layers at xsponge(0:1) locations')
+     call input_real_vector('del_sponge_min', del_sponge(0,:), dim, 'stop',&
+          ' del_sponge: width of sponge layers at sponge_zone_min(0:1,:) locations')
+
+     call input_real_vector('del_sponge_max', del_sponge(1,:), dim, 'stop',&
+          ' del_sponge: width of sponge layers at sponge_zone_max(0:1,:) locations')
 
      call input_real ('eta_sponge',eta_sponge,'stop', &
           ' eta_sponge: characteristic dumping time of sponge layer')
@@ -2269,8 +2272,8 @@ END SUBROUTINE user_read_command_line_input
        chi_sponge = 1.0_pr
        DO idim = 1,dim
           chi_sponge = chi_sponge * &
-               0.5_pr * ( tanh( ( x(:,idim)-sponge_zone(0,idim))/del_sponge )    &
-                         -tanh( ( x(:,idim)-sponge_zone(1,idim))/del_sponge ) ) 
+               0.5_pr * ( tanh( ( x(:,idim)-sponge_zone(0,idim))/del_sponge(0,idim) )    &
+                         -tanh( ( x(:,idim)-sponge_zone(1,idim))/del_sponge(1,idim) ) ) 
        END DO
        chi_sponge = 1.0_pr - chi_sponge
     END IF
