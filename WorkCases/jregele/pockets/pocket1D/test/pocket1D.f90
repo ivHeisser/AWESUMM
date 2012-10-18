@@ -1036,17 +1036,20 @@ CONTAINS
 !
 ! Integrate fuel contained in domain and store in monitor file
 !
-    areaRay(1:nwlt)=PRODUCT(h_arr(1:dim,1:nwlt),DIM=1)
-    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_fuel))
+!
+! Integrate fuel contained in domain and store in monitor file
+!
+    area = sum(dA)
+    CALL parallel_global_sum( REAL=area )
+    qChem=SUM(u(1:nwlt,n_var_fuel)*dA)
     CALL parallel_global_sum( REAL=qChem )
-
 
     ! Create output file
     qFileName = 'results/'//TRIM(file_gen)//'fuel.txt'
 
     if(par_rank==0) then
        ! Write results
-       IF (startup_flag .AND. flag) THEN
+       IF (startup_flag .AND. flag .OR. t.EQ.0.0_pr) THEN
           OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
           startup_flag=0
        ELSE
@@ -1221,6 +1224,8 @@ CONTAINS
 !!$     END IF
 !!$  END DO
 
+!!$  cmax   = MAXVAL( SQRT( gamma*(gamma-1.0_pr)* &
+!!$         ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2) ) )
   cmax   = MAXVAL( SQRT( gamma*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2) ) )
 
@@ -1320,8 +1325,10 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
+!!$    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
+!!$           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) - u(:,n_var_fuel)*qHeat ) ! pressure
     user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
-           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) - u(:,n_var_fuel)*qHeat ) ! pressure
+           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) - u(:,n_var_fuel)*qHeat ) ) ! pressure
 
   END FUNCTION user_sound_speed
 
@@ -1378,7 +1385,7 @@ Yf = u_b(1:n,n_var_fuel)/u_b(1:n,n_var_den)
   END IF
 
   ! Set equal to zero
-  w_e=0.0_pr
+!  w_e=0.0_pr
 
 END FUNCTION w_e
 
@@ -1502,7 +1509,7 @@ END SUBROUTINE  user_sgs_force
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
-    
+
   END SUBROUTINE user_post_process
 
 END MODULE user_case

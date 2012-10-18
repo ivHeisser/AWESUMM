@@ -1,0 +1,192 @@
+#------------------------------------------------------------------#
+# General input file format                                        #
+#                                                                  #
+# comments start with # till the end of the line                   #
+# string constant are quoted by "..." or '...'                     #
+# boolean can be (T F 1 0 on off) in or without ' or " quotes      #
+# integers are integers                                            #
+# real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
+# vector elements are separated by commas                          #
+# spaces between tokens are not important                          #
+# empty or comment lines are not important                         #
+# order of lines is not important                                  #
+#------------------------------------------------------------------#
+
+file_gen = 'small10test_j3.'
+dimension = 1		#  dim (1,2,3), # of dimensions
+
+
+IC_restart_mode   = 0     #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+IC_restart_station = 6     #  it_start, restart file number to use (NOT iteration!)
+ 
+IC_filename = 'init/det2D_E0725_B050.0005.p0.res'
+ 
+IC_file_fmt         = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+Data_file_format = F    #  T = formatted, F = unformatted
+IC_adapt_grid    = F     # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_processors   = 5
+
+startup_flag = 1
+
+
+ 
+
+coord_min = 0.0, -1.0, -1.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+
+coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
+coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
+
+eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-4  	#  EPS used in run  
+eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+
+Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2           	#  starts adapting IC by having all the points on this level of resolution
+j_ICdatafile = 2             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+J_MN = 2             	#  J_MN
+J_MX =3             	#  J_MX
+J_FILT = 20            	#  J_FILT
+J_TREE_ROOT=2		#  Min root for tree
+
+M_vector = 40,2	#  Mx, etc
+periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+
+i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
+N_predict = 2             	#  N_predict
+N_update = 0             	#  N_update
+N_diff = 2             		#  N_diff
+
+IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+
+BNDzone = F	  	#  BNDzone
+BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+
+
+time_integration_method = 6 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+
+t_begin = 0.0000e+00   	#  tbeg  
+#t_end = 8.000000e+00	#  tend  
+t_end = 1.000000e-00	#  tend  
+dt = 1.0000000e-02 	#  dt
+dtmax = 5.000000e-03 	#  dtmax
+dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
+t_adapt = 0.0000000e+06      # when t > t_adapt use an adaptive time step if possible
+
+cflmax = 0.5000000e-00 	#  cflmax
+cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
+
+Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+eta = 1.0000000e-04 	#  eta
+
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag = T              	#  GMRESflag
+BiCGSTABflag = F              	#  BiCGSTABflag
+
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = T           # GMRES_correction 
+
+kry_p = 4			#  kry_p
+kry_p_coarse = 100           	#  kry_p_coarse
+len_bicgstab = 6             	#  len_bicgstab
+len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_iter = 3             	#  len_iter
+
+W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
+W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
+W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
+
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
+itime = 3   	           	# itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
+obstacle_X = 0,0,0 		#  Xo(:)! Location of obstacle
+obstacle_U = 0,0,0		#  Uo(:)! Velocity of obstacle
+obstacle_move = 0,0,0		#  1- Obstacle allowed to move in that direction, else == 0
+
+
+diameter = 1.0		#  d diameter of cylinder as an obstacle
+k_star = 8.7400000e+00 	#  k_star
+m_star = 5.0000000e+00 	#  m_star
+b_star = 0.0000000e-03 	#  b_star
+tol1 = 1.0000000e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.0000000e-03 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.0e-3           #  tol3 used to set tolerence for time step
+tol_gmres = 1.0e-4        #  used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
+wlog = T              	#  wlog
+
+dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
+Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
+
+SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
+
+# Initial condition and general flow variables
+delta = 1.00000000e-04	# delta: width of initial condition
+gamma = 1.20000000e-00  # gamma: specific heat ratio
+radius = 0.40000000e-00  # radius: where initial discontinuity lies
+
+# Reaction variables
+Bhat = 10.000000e+00	# Bhat: Reaction pre-exponential factor
+E_act = 17.00000e-00	# E_act: Reaction activation energy
+qHeat = 42.00000e+00	# qHeat: Heat of reaction
+qDepos = 1.00000e+00	# qDepos: Magnitude of increase in heat deposition 
+
+# Heat addition variables
+#xL = 1.0000000e+00	# xL: Left boundary for heat addition
+#xR = 5.0000000e+00	# xR: Right boundary for heat addition
+xL = -0.3333000e+00	# xL: Left boundary for heat addition
+xR = 2.00100000e-01	# xR: Right boundary for heat addition
+t_init = 5.000000e-01	# t_init: Time for heat addition to start
+t_final = 5.0000e+00	# t_final: Time for heat addition to stop
+#t_init = 1.000000e-01	# t_init: Time for heat addition to start
+#t_final = 1.000000e-00	# t_final: Time for heat addition to stop
+u1 = 0.000000e-00	# u1: Initialization velocity
+p0 = 5.000000e+00	# p0: Initialization pressure
+
+# Hyperbolic solver variables
+# hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
+hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
+eps_low = 2.00000e-04	# eps_low: lower bound error threshold
+eps_high = 1.0000e-02	# eps_high: upper bound error threshold
+hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
+limiter_type = 2	# limiter_type: Minbee=1, van Leer=2, Superbee=3
+min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
+max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
+
+
+
+###############################################################################################################################################################
+#  D e b u g     F l a g s
+#
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+
+
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+#domain_debug  = F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth   = 0     # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+
+IC_processors = 1
+#domain_imbalance_tol = 0,0.15,0.2
+
+###############################################################################################################################################################

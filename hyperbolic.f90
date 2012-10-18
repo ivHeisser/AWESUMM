@@ -219,7 +219,7 @@ CONTAINS
           END IF
        END DO
        phiMin = min(phiMin,phi(1:n,idim))
-       print*,'maxval phi', maxval(phi)
+!       print*,'maxval phi', maxval(phi)
    END DO
 
     ! Create viscosity for non-conservative formulation
