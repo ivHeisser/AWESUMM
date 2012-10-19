@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'small10test_j3.'
+file_gen = 'small10test_j9.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -47,7 +47,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2           	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 2             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2             	#  J_MN
-J_MX =3             	#  J_MX
+J_MX = 9             	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT=2		#  Min root for tree
 
@@ -158,7 +158,7 @@ hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
-limiter_type = 2	# limiter_type: Minbee=1, van Leer=2, Superbee=3
+limiter_type = 3	# limiter_type: Minbee=1, van Leer=2, Superbee=3
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
