@@ -783,7 +783,7 @@ CONTAINS
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 !!$    REAL (pr), DIMENSION (n) :: user_rhs
@@ -798,6 +798,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
     REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
+    ! Testing
+    REAL (pr), DIMENSION (ng) :: c
+
 
     !set up for arbitrary dimensionality
 
@@ -843,6 +846,10 @@ CONTAINS
     END DO
 
 
+
+    ! Create flux limiter/diffusion for current solution iteration
+    c = user_sound_speed(u_integrated,n_integrated,ng)
+    CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
 
 
     CALL hyperbolic(u_integrated, ng, user_rhs)
@@ -1041,7 +1048,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: i, status, idim
-    REAL (pr) :: qChem, xPos, area
+    REAL (pr) :: fuel, xPos, area, rhoMax, rhoMin, pMax, pMin, Tmax, Tmin
     REAL (pr), DIMENSION(nwlt) :: areaRay
     REAL (pr), DIMENSION (nwlt,dim) :: pMask
     CHARACTER (LEN=256)  :: qFileName, fileName
@@ -1053,31 +1060,55 @@ CONTAINS
 !
 
 !
-! Integrate fuel contained in domain and store in monitor file
+!  Store in monitor file
 !
-!
-! Integrate fuel contained in domain and store in monitor file
-!
+    ! area
     area = sum(dA)
     CALL parallel_global_sum( REAL=area )
-    qChem=SUM(u(1:nwlt,n_var_fuel)*dA)
-    CALL parallel_global_sum( REAL=qChem )
+    ! fuel
+    fuel=SUM(u(1:nwlt,n_var_fuel)*dA)
+    CALL parallel_global_sum( REAL=fuel )
+
+    ! rhoMax
+    rhoMax = MAXVAL(u(1:nwlt,n_var_den))
+    CALL parallel_global_sum( REALMAXVAL=rhoMax )
+    ! rhoMin
+    rhoMin=MINVAL(u(1:nwlt,n_var_den))
+    CALL parallel_global_sum( REALMINVAL=rhoMin )
+    PRINT*, 'rhoMin/rhoMax', rhoMin, rhoMax
+
+
+    ! pMax
+    pMax = maxval(u(1:nwlt,n_var_pressure))
+    CALL parallel_global_sum( REALMAXVAL=pMax )
+    ! pMin
+    pMin=MINVAL(u(1:nwlt,n_var_pressure))
+    CALL parallel_global_sum( REALMINVAL=pMin )
+
+    ! Tmax
+    Tmax = maxval(u(1:nwlt,n_var_temp))
+    CALL parallel_global_sum( REALMAXVAL=Tmax )
+    ! Tmin
+    Tmin=MINVAL(u(1:nwlt,n_var_temp))
+    CALL parallel_global_sum( REALMINVAL=Tmin )
+
 
     ! Create output file
-    qFileName = 'results/'//TRIM(file_gen)//'fuel.txt'
+    qFileName = 'results/'//TRIM(file_gen)//'monitor.txt'
 
     if(par_rank==0) then
        ! Write results
        IF (startup_flag .AND. flag .OR. t.EQ.0.0_pr) THEN
           OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
           startup_flag=0
+          WRITE (UNIT=20,FMT='(8(A14,2x))') "t", "fuel", "rhoMax", "rhoMin", "pMax", "pMin", "Tmax", "Tmin"
        ELSE
           OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
        END IF
        
        IF(status == 0) THEN
-          WRITE (*,FMT='(2(es14.6,2x))') t, qChem
-          WRITE (UNIT=20,FMT='(2(es14.6,2x))') t, qChem
+!          WRITE (*,FMT='(3(es14.6,2x))') t, fuel, rhoMax
+          WRITE (UNIT=20,FMT='(8(es14.6,2x))') t, fuel, rhoMax, rhoMin, pMax, pMin, Tmax, Tmin
           !100 FORMAT ( es10.4, 2x, es10.4 )
        END IF
        

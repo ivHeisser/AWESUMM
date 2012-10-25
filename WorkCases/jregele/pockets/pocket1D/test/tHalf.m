@@ -8,13 +8,14 @@ function out = tHalf(casename)
 format long
 
 % Read in mass data
-fuelData = importdata([casename, '.fuel.txt']);
-[n_step, dum] = size(fuelData);
+fuelData = importdata([casename, '.monitor.txt'])
+data = fuelData.data;
+[n_step, dum] = size(data)
 
 % Assign time and mass fraction
-m0= fuelData(1,2)      % Initial mass
-t = fuelData(:,1);      % time
-y = fuelData(:,2)/m0;   % Mass fraction
+m0= data(1,2)      % Initial mass
+t = data(:,1);      % time
+y = data(:,2)/m0;   % Mass fraction
 
 % Plot fuel mass fraction vs time
 figure(3)
