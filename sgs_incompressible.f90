@@ -334,9 +334,12 @@ CONTAINS
    END IF
    !************* variables specific to DSM, LKM, LDKMB, & LDKMG  models ****************
 
-   IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+   IF( sgsmodel_LDKMB <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
       call input_logical ('uniform_C_nu',uniform_C_nu,'stop', &
            '  uniform_C_nu, uniform C_nu given the global dissipation')
+   END IF
+
+   IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
       call input_logical ('adaptK',adaptK,'stop', &
            '  adaptK, Adapt on sgs kinetic energy k')
       
