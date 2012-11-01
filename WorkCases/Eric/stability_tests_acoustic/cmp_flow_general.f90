@@ -37,6 +37,7 @@ MODULE user_case_vars
   REAL (pr) :: eta_b, eta_c
   REAL (pr) :: visc_factor_d,visc_factor_n, visc_width  !parameters for viscous zone around penalized obstacle
   INTEGER :: delta_pts, IB_pts
+  LOGICAL :: meth_vect_diff
 
 
 END MODULE user_case_vars
@@ -181,7 +182,7 @@ CONTAINS
     INTEGER :: ie, shift,i,j, idim
     REAL (pr), DIMENSION (ng,dim)     :: dp
     REAL (pr), DIMENSION (ng,dim)     :: Unorm, Utan, xp, norm
-   
+
     REAL (pr), DIMENSION (ng,ne) :: uh, un
     REAL (pr), DIMENSION (ng,ne+2*dim) :: u_diff
     REAL (pr), DIMENSION (ng,dim) :: Vtan, Vnorm   !velocity
@@ -191,7 +192,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u, d2un
     REAL (pr), DIMENSION (ne,ng,dim) :: duBD, duFD,dunBD, dunFD, duBD_LO, duFD_LO
     REAL (pr), DIMENSION (ne+2*dim,ng,dim) :: du_diff, du_diffFD, du_diffBD, d2u_diff
-    INTEGER :: n_deriv, norm_shift, tan_shift
+    INTEGER :: norm_shift, tan_shift, n_deriv
     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2,Spenal3
     REAL (pr) :: slope, offset
     REAL (pr), DIMENSION (ne) :: Ugoal
@@ -212,14 +213,15 @@ CONTAINS
 
     REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
+    REAL (pr), DIMENSION(2*ng,ne+2*dim) ::uh_vector
+    REAL (pr), DIMENSION(ne+2*dim,2*ng,dim) ::du_vector, d2u_vector
+    INTEGER, DIMENSION(2) :: meth_vector
 
     meth_central  = meth + BIASING_NONE     !to allow for constant flux testing
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
     !meth_backward = meth + BIASING_NONE
     !meth_forward  = meth + BIASING_NONE
-
-
 
     IF (use_dist) THEN
        CALL user_dist (ng, t, NORMAL=norm)
@@ -282,10 +284,22 @@ CONTAINS
     u_diff(:,1:ne) = u_integrated
     u_diff(:,(ne+1):(ne+dim)) = Unorm(:, 1:dim)
     u_diff(:,(ne+dim+1):(ne+2*dim)) = Utan(:, 1:dim)
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward, 10, n_deriv, 1, n_deriv)
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diff(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_central, 11, n_deriv, 1, n_deriv)
-    
+
+    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diff(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_central, 01, n_deriv, 1, n_deriv)  !first derivative unneeded in this implementation
+    IF(.NOT. meth_vect_diff ) THEN
+         CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
+         CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward, 10, n_deriv, 1, n_deriv)
+    ELSE 
+         meth_vector(1) = meth_backward
+         meth_vector(2) = meth_forward
+         uh_vector(1:ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+         uh_vector(ng+1:2*ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+         CALL c_diff_fast_vector(uh_vector(:,1:n_deriv), du_vector(1:n_deriv, :, :), d2u_vector(1:n_deriv, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, n_deriv, 1, n_deriv)
+         du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
+         du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
+    END IF
+
+
     !populate derivatives  ERIC: some derivatives are unnecessary, reduce only to necessary derivatives
     duBD(1:ne,:,:) = du_diffBD(1:ne,:,:)
     duFD(1:ne,:,:) = du_diffFD(1:ne,:,:)
@@ -320,12 +334,22 @@ CONTAINS
 
 !!$    CALL c_diff_fast(Vnorm(:,1:dim), dv(1:dim, :, :),   d2v(1:dim, :, :), j_lev, ng, meth_central, 11, dim, 1, dim)
 
+    IF(.NOT.(meth_vect_diff)) THEN
+         !LOW ORDER DERIVATIVES FOR CORE DIFFUSION
+         CALL c_diff_fast(uh, duBD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_BACKWARD, 10, ne, 1, ne)
+         CALL c_diff_fast(uh, duFD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_FORWARD, 10, ne, 1, ne)
 
-    !LOW ORDER DERIVATIVES FOR CORE DIFFUSION
-    CALL c_diff_fast(uh, duBD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_BACKWARD, 10, ne, 1, ne)
-    CALL c_diff_fast(uh, duFD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_FORWARD, 10, ne, 1, ne)
-
-    
+    ELSE !for c_diff_fast_vector testing
+         meth_vector(1) = LOW_ORDER+BIASING_BACKWARD
+         meth_vector(2) = LOW_ORDER+BIASING_FORWARD
+         uh_vector(1:ng,1:ne) = uh(1:ng,1:ne)
+         uh_vector(ng+1:2*ng,1:ne) = uh(1:ng,1:ne)
+         CALL c_diff_fast_vector(uh_vector(:,1:ne), du_vector(1:ne, :, :), d2u_vector(1:ne, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, ne, 1, ne)
+         duBD_LO(1:ne,:,:) = du_vector(1:ne,1:ng,:)
+         duFD_LO(1:ne,:,:) = du_vector(1:ne,1+ng:2*ng,:)
+    END IF
+    !PRINT *,'vector meth test fwd', MINVAL(du_vector(:,1:ng,:)-duBD_LO(:,:,:)), MAXVAL(du_vector(:,1:ng,:)-duBD_LO(:,:,:))
+    !PRINT *,'vector meth test bwd', MINVAL(du_vector(:,ng+1:2*ng,:)-duFD_LO(:,:,:)), MAXVAL(du_vector(:,1+ng:2*ng,:)-duFD_LO(:,:,:))
 !!$    !For continuous fluxes
 !!$    !du/dx
 !!$    DO i = 1,dim
@@ -550,6 +574,10 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
 
     REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
+    REAL (pr), DIMENSION(2*ng,2*(ne+2*dim)) ::uh_vector
+    REAL (pr), DIMENSION(2*(ne+2*dim),2*ng,dim) ::du_vector, d2u_vector
+    INTEGER, DIMENSION(2) :: meth_vector
+
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
@@ -641,10 +669,19 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     u_diff(:,(ne+1)+prev_shift:(ne+dim)+prev_shift) = Unorm_prev(:, 1:dim)
     u_diff(:,(ne+dim+1)+prev_shift:(ne+2*dim)+prev_shift) = Utan_prev(:, 1:dim)
 
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward, 10, n_deriv, 1, n_deriv)
-    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diff(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_central, 11, n_deriv, 1, n_deriv)
-
+    CALL c_diff_fast(u_diff(:,1:n_deriv), du_diff(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_central, 01, n_deriv, 1, n_deriv)
+    IF(.NOT. meth_vect_diff ) THEN
+       CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
+       CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward, 10, n_deriv, 1, n_deriv)
+    ELSE
+       meth_vector(1) = meth_backward
+       meth_vector(2) = meth_forward
+       uh_vector(1:ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+       uh_vector(ng+1:2*ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+       CALL c_diff_fast_vector(uh_vector(:,1:n_deriv), du_vector(1:n_deriv, :, :), d2u_vector(1:n_deriv, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, n_deriv, 1, n_deriv)
+       du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
+       du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
+    END IF
     !populate derivatives  ERIC: some derivatives are unnecessary, reduce only to necessary derivatives
     duBD(1:ne, :, :) = du_diffBD(1:ne, :, :)  !no previous variables necessary for tangent components
     duFD(1:ne, :, :) = du_diffFD(1:ne, :, :)
@@ -693,9 +730,18 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
     !unneeded for non-conservative vis on momentum CALL c_diff_fast(Vnorm_prev, dv_prev(1:dim, :, :), d2v_prev(1:dim, :, :), j_lev, ng, meth_central, 11, dim, 1, dim)
 
     !LOW ORDER DERIVATIVES FOR CORE DIFFUSION
-    CALL c_diff_fast(uh(:,1:ne), duBD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_BACKWARD, 10, ne, 1, ne)
-    CALL c_diff_fast(uh(:,1:ne), duFD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_FORWARD, 10, ne, 1, ne)
-
+    IF(.NOT.(meth_vect_diff)) THEN
+       CALL c_diff_fast(uh(:,1:ne), duBD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_BACKWARD, 10, ne, 1, ne)
+       CALL c_diff_fast(uh(:,1:ne), duFD_LO(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER + BIASING_FORWARD, 10, ne, 1, ne)
+    ELSE !for c_diff_fast_vector testing
+         meth_vector(1) = LOW_ORDER+BIASING_BACKWARD
+         meth_vector(2) = LOW_ORDER+BIASING_FORWARD
+         uh_vector(1:ng,1:ne) = uh(1:ng,1:ne)
+         uh_vector(ng+1:2*ng,1:ne) = uh(1:ng,1:ne)
+         CALL c_diff_fast_vector(uh_vector(:,1:ne), du_vector(1:ne, :, :), d2u_vector(1:ne, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, ne, 1, ne)
+         duBD_LO(1:ne,:,:) = du_vector(1:ne,1:ng,:)
+         duFD_LO(1:ne,:,:) = du_vector(1:ne,1+ng:2*ng,:)
+    END IF
 
     !For continuous fluxes
     !du/dx
@@ -4000,6 +4046,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   
 
     IF (imask_obstacle) THEN
+       !use a vector method for speed (at expense of memory)
+       call input_logical ('meth_vect_diff',meth_vect_diff,'stop','use c_diff_fast_vector for forward/backward derivatives')
+
        !Type of obstacle
        call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
        call input_logical ('vp',vp,'stop','volume penalization to be used')
