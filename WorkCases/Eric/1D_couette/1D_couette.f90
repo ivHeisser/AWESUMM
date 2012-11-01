@@ -161,7 +161,7 @@ CONTAINS
           !ELSEWHERE
           !   NORMAL(:,1) = -1.0_pr
           !END WHERE
-          NORMAL(:,1) = 1.0_pr
+          NORMAL(:,1) = -1.0_pr
        END IF
           
     END IF
@@ -3942,7 +3942,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$       !n_var_hyper_active(nden) = .TRUE.
 !!$    END IF
 
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0 .AND. MOD(it,100)==0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 't = ', t
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
