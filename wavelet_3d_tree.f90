@@ -1,4 +1,4 @@
- !-------------------------------------------------------!
+!-------------------------------------------------------!
 ! define whether to use C or Fortran style node pointer !
 #ifdef TREE_NODE_POINTER_STYLE_C
 #undef TREE_NODE_POINTER_STYLE_C
@@ -42,10 +42,11 @@ MODULE wlt_trns_mod
   !==========================================================================================================================
 
   PUBLIC :: adapt_grid, &
-       c_diff_diag, &
+       c_diff_diag, & 
        !c_diff_diag_bnd, &
        c_diff_fast,  &
        c_diff_fast_db, &
+       c_diff_fast_vector, &    !ERIC: wrapper to use a vectr of methods for c_diff_fast
        c_wlt_trns, &
        c_wlt_trns_interp, &
        c_wlt_trns_interp_free, & 
@@ -386,7 +387,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, meth_vect )
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -404,7 +405,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-    
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
     
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
@@ -432,13 +433,17 @@ CONTAINS
           CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
        END IF
        IF( debug_c_diff_fast>=3) THEN
-          DO i=1,nlocal
+          DO i=1,nlocal     
              WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
           END DO
           PAUSE 'before wlt_diff_DB'
        END IF
        
-       CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
+       IF( PRESENT(meth_vect) ) THEN
+          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id, METH_VECT=meth_vect)          
+       ELSE
+          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
+       END IF
     
     END DO DERIVATIVE_LOOP
 
@@ -471,8 +476,65 @@ CONTAINS
     END IF
     
   END SUBROUTINE c_diff_fast
-  
 
+
+  !
+  ! 
+  !**************************************************************************
+  !
+  ! Wrapper for spacial derivatives with multiple methods for backwards compatibility
+  ! Calls the old c_diff_fast for each value in second arg of u
+  !
+  !
+  ! Arguments
+  !u, du, d2u, j_in, nlocal, meth, meth1, 
+  ! ID Sets which derivative is done 
+  !    10 - do first derivative
+  !    11 - do first and secont derivative
+  !    01 - do second derivative
+  !    if ID > 0 then the second derivative is central difference D_central
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
+  ! meth  - order of the method, high/low: vector for multiple methods
+  ! nlocal = nwlt*size(meth_vector)
+  !
+  !  dimensions of u are u(1:nlocal,1:ie) 
+  !  derivative is done on  u(1:nlocal,mn_var:mx_var)
+  !  
+  !PUBLIC
+  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var )
+    !ERIC: which modules to use?
+    USE precision
+    USE sizes
+    USE wlt_vars    ! dim
+    USE user_case_db      ! max_dim, n_var_db
+    USE db_tree 
+    USE debug_vars
+    !USE parallel
+    !ERIC: remove unused integers for memory efficiency
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: j_in, nlocal, nmeth, id
+    INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+    INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+    !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
+    INTEGER, DIMENSION(nmeth), INTENT(IN) :: meth
+    INTEGER :: i, idim, ii
+    INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
+    REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u                           
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u          
+    LOGICAL :: var_mask(ie)
+
+    INTEGER, DIMENSION(nmeth) :: order_check
+    DO i =1,nmeth
+       order_check(i) = MOD(meth(i),2)
+    END DO
+    IF( MOD(SUM(order_check),nmeth) .NE. 0) THEN
+       PRINT *, 'c_diff_fast_vector methods not of the same order'
+       STOP
+    END IF
+       
+    CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
+
+  END SUBROUTINE c_diff_fast_vector
 
 
   !
