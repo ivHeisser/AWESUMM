@@ -1845,12 +1845,12 @@ END IF  !IF (  (IC_restart  ....
            IF (par_rank.EQ.0) THEN
               OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')
               IF ( start ) THEN
-                 WRITE(UNIT=UNIT_VT_STATS,ADVANCE='YES', FMT='( a )' ) &
+                 WRITE(UNIT=UNIT_VT_STATS_EVOL,ADVANCE='YES', FMT='( a )' ) &
                       '%Time          Nwlt    % VT:  EpsSpatial_Forcing_TimeScale          (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )          (Min,Max,Mean,VolumeAverage)( sqrt(0.5*RD/nu) ) [Local Time-Scale] '
               END IF
               start = .FALSE.
-              WRITE (UNIT_VT_STATS,'(es13.6,5x, I10,5x, F12.5,18x, 4(F12.5,1x), 7x, 4(F12.5,1x))') t, nwlt_global, EpsSpatial_Forcing_TimeScale, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8
-              CLOSE (UNIT=UNIT_VT_STATS)
+              WRITE (UNIT_VT_STATS_EVOL,'(es13.6,5x, I10,5x, F12.5,18x, 4(F12.5,1x), 7x, 4(F12.5,1x))') t, nwlt_global, EpsSpatial_Forcing_TimeScale, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8
+              CLOSE (UNIT=UNIT_VT_STATS_EVOL)
            END IF
        END IF
 
