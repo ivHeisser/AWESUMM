@@ -1,4 +1,4 @@
-function [outstuff] = showme_statread_new(filebase)
+function [outstuff] = showme_statread_new(filebase,At,numdts)
 close all
 
 %filebase = 'rt_Rico12';%LST_6';
@@ -10,7 +10,7 @@ close all
 %dovels=1;
 %myavgnum=1000;
 
-numdts=0;%200000;
+%numdts=0;%10000;
 skiplines=0;
 dorestart=1;
 np = 4;
@@ -35,15 +35,118 @@ dim = 2;
       %  6+dim+j_mx - 5+dim+j_mx+12*np  :              NWLT,  GHO,  SEND,  RECV,  TIMER(1),  TIMER(2),  TIMER(3),  TIMER(4),  TIMER(5),  TIMER(6),  TIMER(7),  TIMER(8)   [x np]    
 
 
-curstr=strcat('plots/Beau/',filebase);
+curstr=strcat('plots/Long2d/',filebase);
 
 if dim==2
-[mytime, mysvars] = readstatorlog(filebase,[33,34,123,126,127,128,136,137,138],numdts,dorestart,np,j_mx,dim,skiplines);
+[mytime, mysvars] = readstatorlog(filebase,[33,34,123,126,127,128,136,137,138, 40:51, 36:39],numdts,dorestart,np,j_mx,dim,skiplines);
+
+figure
+for i=1:4
+subplot(2,2,i)
+plot(mytime,mysvars(10+(i-1)*3,:),mytime,mysvars(11+(i-1)*3,:))%,mytime,mysvars(12+(i-1)*3,:))
+end
+savestat(strcat(curstr,'.vols'))
+
+figure
+plot(mytime,mysvars(22,:),mytime,mysvars(23,:),mytime,mysvars(24,:),mytime,mysvars(25,:))
+savestat(strcat(curstr,'.cent'))
+
 figure
 plot(mytime,mysvars(4,:)-mysvars(7,:),mytime,-(mysvars(5,:)-mysvars(8,:)),mytime,mysvars(6,:)-mysvars(9,:))
+savestat(strcat(curstr,'.diff'))
+%saveas(gcf,['plots/Rico/',filebase,'.diff.fig'])
+
+
 [veltime1, vel1, avgvar1] = calcvel(mytime,mysvars(1,:),1e-2);
 %[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
 [veltime3, vel3, avgvar3] = calcvel(mytime,-mysvars(2,:),1e-2);
+
+[lveltime1, lvel1, lavgvar1] = calcvel(mytime,log(mysvars(1,:)),1e-2);
+%[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
+[lveltime3, lvel3, lavgvar3] = calcvel(mytime,log(-mysvars(2,:)),1e-2);
+
+figure
+subplot(2,1,1)
+%plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),mytime,mysvars(3,:)/2,mytime,mysvars(1,:)-mysvars(3,:)/2,veltime1,avgvar1,veltime2,avgvar2)
+plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),veltime1,avgvar1,veltime3,avgvar3)
+%figure
+subplot(2,1,2)
+%plot(veltime1,vel1,veltime2,vel2,veltime1,vel1-vel2)
+plot(veltime1,vel1,veltime3,vel3)
+savestat(strcat(curstr,'.hvbs'))
+%saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
+outstuff=zeros(length(veltime1),5);
+outstuff(:,1)=veltime1;
+outstuff(:,2)=avgvar1;
+outstuff(:,3)=vel1;
+outstuff(:,4)=avgvar3;
+outstuff(:,5)=vel3;
+
+figure
+subplot(2,1,1)
+%plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),mytime,mysvars(3,:)/2,mytime,mysvars(1,:)-mysvars(3,:)/2,veltime1,avgvar1,veltime2,avgvar2)
+plot(lveltime1,lavgvar1,lveltime3,lavgvar3)
+%figure
+subplot(2,1,2)
+%plot(veltime1,vel1,veltime2,vel2,veltime1,vel1-vel2)
+plot(lveltime1,lvel1,lveltime3,lvel3)
+savestat(strcat(curstr,'.hvbslog'))
+%saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
+
+figure
+plot(veltime1,(vel1./avgvar1) - sqrt(At),veltime3,(vel3./avgvar3) - sqrt(At*(1+At)))
+%plot(veltime1,(vel1./avgvar1) - sqrt(At),veltime3,(vel3./avgvar3) - sqrt(At*exp(At^2)))
+%plot(veltime1,vel3-vel1,veltime3,avgvar3-avgvar1)
+hold on
+plot(veltime1,veltime1*0,'k',veltime3,veltime3*0,'k')
+hold off
+set(gca,'ylim',[-0.2 0.2])
+
+figure
+plot(avgvar1,vel1,avgvar3,vel3)
+
+else
+%[mytime, mysvars] = readstatorlog(filebase,[33,34,123,151,152,153,166,167,168,176,177,178,191,192,193],numdts,dorestart,np,j_mx,dim,skiplines);
+[mytime, mysvars] = readstatorlog(filebase,[33,34,123,146,147,148,156,157,158,186,187,188,196,197,198, 40:51, 36:39],numdts,dorestart,np,j_mx,dim,skiplines);
+
+
+
+figure
+for i=1:4
+subplot(2,2,i)
+plot(mytime,mysvars(16+(i-1)*3,:),mytime,mysvars(17+(i-1)*3,:))%,mytime,mysvars(12+(i-1)*3,:))
+end
+savestat(strcat(curstr,'.vols'))
+
+figure
+plot(mytime,mysvars(28,:),mytime,mysvars(29,:),mytime,mysvars(30,:),mytime,mysvars(31,:))
+savestat(strcat(curstr,'.cent'))
+
+figure
+dtop=max(max(max(max(max(abs(mysvars(4,:)-mysvars(7,:)),abs(mysvars(4,:)-mysvars(10,:))),abs(mysvars(4,:)-mysvars(13,:))),abs(mysvars(7,:)-mysvars(10,:))),abs(mysvars(7,:)-mysvars(13,:))),abs(mysvars(10,:)-mysvars(13,:)));
+dbot=max(max(max(max(max(abs(mysvars(5,:)-mysvars(8,:)),abs(mysvars(5,:)-mysvars(11,:))),abs(mysvars(5,:)-mysvars(14,:))),abs(mysvars(8,:)-mysvars(11,:))),abs(mysvars(8,:)-mysvars(14,:))),abs(mysvars(11,:)-mysvars(14,:)));
+dwid=max(max(max(max(max(abs(mysvars(6,:)-mysvars(9,:)),abs(mysvars(6,:)-mysvars(12,:))),abs(mysvars(6,:)-mysvars(15,:))),abs(mysvars(9,:)-mysvars(12,:))),abs(mysvars(9,:)-mysvars(15,:))),abs(mysvars(12,:)-mysvars(15,:)));
+plot(mytime,dtop,mytime,dbot,mytime,dwid)
+figure
+plot(mytime,mysvars(4,:),mytime,mysvars(7,:),mytime,mysvars(10,:),mytime,mysvars(13,:))
+%mysvars(4,end)
+%mysvars(7,end)
+%mysvars(10,end)
+%mysvars(13,end)
+%plot(mytime,mysvars(5,:),mytime,mysvars(8,:),mytime,mysvars(11,:),mytime,mysvars(14,:))
+%mysvars(5,end)
+%mysvars(8,end)
+%mysvars(11,end)
+%mysvars(14,end)
+%plot(mytime,mysvars(6,:),mytime,mysvars(9,:),mytime,mysvars(12,:),mytime,mysvars(15,:))
+%mysvars(6,end)
+%mysvars(9,end)
+%mysvars(12,end)
+%mysvars(15,end)
+
+[veltime1, vel1, avgvar1] = calcvel(mytime,mysvars(1,:),2e-2);
+%[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
+[veltime3, vel3, avgvar3] = calcvel(mytime,-mysvars(2,:),2e-2);
 savestat(strcat(curstr,'.diff'))
 %saveas(gcf,['plots/Rico/',filebase,'.diff.fig'])
 
@@ -63,49 +166,6 @@ outstuff(:,2)=avgvar1;
 outstuff(:,3)=vel1;
 outstuff(:,4)=avgvar3;
 outstuff(:,5)=vel3;
-else
-%[mytime, mysvars] = readstatorlog(filebase,[33,34,123,151,152,153,166,167,168,176,177,178,191,192,193],numdts,dorestart,np,j_mx,dim,skiplines);
-[mytime, mysvars] = readstatorlog(filebase,[33,34,123,146,147,148,156,157,158,186,187,188,196,197,198],numdts,dorestart,np,j_mx,dim,skiplines);
-figure
-dtop=max(max(max(max(max(abs(mysvars(4,:)-mysvars(7,:)),abs(mysvars(4,:)-mysvars(10,:))),abs(mysvars(4,:)-mysvars(13,:))),abs(mysvars(7,:)-mysvars(10,:))),abs(mysvars(7,:)-mysvars(13,:))),abs(mysvars(10,:)-mysvars(13,:)));
-dbot=max(max(max(max(max(abs(mysvars(5,:)-mysvars(8,:)),abs(mysvars(5,:)-mysvars(11,:))),abs(mysvars(5,:)-mysvars(14,:))),abs(mysvars(8,:)-mysvars(11,:))),abs(mysvars(8,:)-mysvars(14,:))),abs(mysvars(11,:)-mysvars(14,:)));
-dwid=max(max(max(max(max(abs(mysvars(6,:)-mysvars(9,:)),abs(mysvars(6,:)-mysvars(12,:))),abs(mysvars(6,:)-mysvars(15,:))),abs(mysvars(9,:)-mysvars(12,:))),abs(mysvars(9,:)-mysvars(15,:))),abs(mysvars(12,:)-mysvars(15,:)));
-plot(mytime,dtop,mytime,dbot,mytime,dwid)
-figure
-plot(mytime,mysvars(4,:),mytime,mysvars(7,:),mytime,mysvars(10,:),mytime,mysvars(13,:))
-mysvars(4,end)
-mysvars(7,end)
-mysvars(10,end)
-mysvars(13,end)
-%plot(mytime,mysvars(5,:),mytime,mysvars(8,:),mytime,mysvars(11,:),mytime,mysvars(14,:))
-%mysvars(5,end)
-%mysvars(8,end)
-%mysvars(11,end)
-%mysvars(14,end)
-%plot(mytime,mysvars(6,:),mytime,mysvars(9,:),mytime,mysvars(12,:),mytime,mysvars(15,:))
-%mysvars(6,end)
-%mysvars(9,end)
-%mysvars(12,end)
-%mysvars(15,end)
-
-[veltime1, vel1, avgvar1] = calcvel(mytime,mysvars(1,:),1e-2);
-%[veltime2, vel2, avgvar2] = calcvel(mytime,mysvars(3,:)/2,10e-2);
-[veltime3, vel3, avgvar3] = calcvel(mytime,-mysvars(2,:),1e-2);
-savestat(strcat(curstr,'.diff'))
-%saveas(gcf,['plots/Rico/',filebase,'.diff.fig'])
-
-figure
-subplot(2,1,1)
-%plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),mytime,mysvars(3,:)/2,mytime,mysvars(1,:)-mysvars(3,:)/2,veltime1,avgvar1,veltime2,avgvar2)
-plot(mytime, mysvars(1,:),mytime,-mysvars(2,:),veltime1,avgvar1,veltime3,avgvar3)
-%figure
-subplot(2,1,2)
-%plot(veltime1,vel1,veltime2,vel2,veltime1,vel1-vel2)
-plot(veltime1,vel1,veltime3,vel3)
-savestat(strcat(curstr,'.hvbs'))
-%saveas(gcf,['plots/Rico/',filebase,'.hvbs.fig'])
-
-
 end
 end
 

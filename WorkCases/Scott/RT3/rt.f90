@@ -448,7 +448,6 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
     !if restarts - DO NOTHING
-PRINT *, 'GOT HERE'
     IF (savepardom) uin(:,ndom) = REAL(par_rank,pr)
   ELSE
      IF (compdelta) THEN
@@ -501,7 +500,7 @@ PRINT *, 'GOT HERE'
            myA(:) = pureR(:)*(lammag**2+ntem**2/c0(:)**2)
            myG(1) = lamda(1,1)/(1.0_pr-EXP(xyzlimits(2,1)*(lamda(1,1)-lamda(2,1)))) + lamda(2,1)/(1.0_pr-EXP(xyzlimits(2,1)*(lamda(2,1)-lamda(1,1)))) !Du_1
            myG(2) = lamda(1,2)/(1.0_pr-EXP(xyzlimits(1,1)*(lamda(1,2)-lamda(2,2)))) + lamda(2,2)/(1.0_pr-EXP(xyzlimits(1,1)*(lamda(2,2)-lamda(1,2)))) !Du_2
-           myF(:) = lammag**2/pureg(:)/ntem**2           
+           myF(:) = lammag**2*pureg(:)/ntem**2           
 
            IF (BCver<0) THEN
               myG(1) = lamda(2,1)
@@ -4050,6 +4049,7 @@ PRINT *, 'GOT HERE'
           p_prev(:) = p_prev(:) + du(i,:,i) !du0_i/dx_i
        END DO
        DO j = 1, dim
+          jshift=ne*(j-1)
           DO i = 1, dim
              F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) - ReU(:)*props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
           END DO

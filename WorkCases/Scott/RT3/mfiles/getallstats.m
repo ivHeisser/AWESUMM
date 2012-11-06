@@ -1,78 +1,60 @@
 function getallstats
-
-[data11] = showme_statread_new('rt_Beau11');
-[data12] = showme_statread_new('rt_Beau12');
-[data13] = showme_statread_new('rt_Beau13');
-[data14] = showme_statread_new('rt_Beau14');
-[data15] = showme_statread_new('rt_Beau15');
-
-[data21] = showme_statread_new('rt_Beau21');
-[data22] = showme_statread_new('rt_Beau22');
-[data23] = showme_statread_new('rt_Beau23');
-[data24] = showme_statread_new('rt_Beau24');
-[data25] = showme_statread_new('rt_Beau25');
-
-[data31] = showme_statread_new('rt_Beau31');
-[data32] = showme_statread_new('rt_Beau32');
-[data33] = showme_statread_new('rt_Beau33');
-[data34] = showme_statread_new('rt_Beau34');
-[data35] = showme_statread_new('rt_Beau35');
-
-[data41] = showme_statread_new('rt_Beau41');
-[data42] = showme_statread_new('rt_Beau42');
-[data43] = showme_statread_new('rt_Beau43');
-[data44] = showme_statread_new('rt_Beau44');
-[data45] = showme_statread_new('rt_Beau45');
-
-[data51] = showme_statread_new('rt_Beau51');
-[data52] = showme_statread_new('rt_Beau52');
-[data53] = showme_statread_new('rt_Beau53');
-[data54] = showme_statread_new('rt_Beau54');
-[data55] = showme_statread_new('rt_Beau55');
-
-[data61] = showme_statread_new('rt_Beau61');
-[data62] = showme_statread_new('rt_Beau62');
-[data63] = showme_statread_new('rt_Beau63');
-[data64] = showme_statread_new('rt_Beau64');
-[data65] = showme_statread_new('rt_Beau65');
-
-
-[data11_v] = showme_statread_new('rt_Beau11_v');
-[data13_v] = showme_statread_new('rt_Beau11_v');
-[data15_v] = showme_statread_new('rt_Beau11_v');
-
-[data31_v] = showme_statread_new('rt_Beau31_v');
-[data33_v] = showme_statread_new('rt_Beau31_v');
-[data35_v] = showme_statread_new('rt_Beau31_v');
-
-[data51_v] = showme_statread_new('rt_Beau51_v');
-[data53_v] = showme_statread_new('rt_Beau51_v');
-[data55_v] = showme_statread_new('rt_Beau51_v');
-
-
-[data3D11] = showme_statread_new('rt_Beau3D11');
-[data3D13] = showme_statread_new('rt_Beau3D13');
-[data3D15] = showme_statread_new('rt_Beau3D15');
-
-[data3D31] = showme_statread_new('rt_Beau3D31');
-[data3D33] = showme_statread_new('rt_Beau3D33');
-[data3D35] = showme_statread_new('rt_Beau3D35');
-
-[data3D51] = showme_statread_new('rt_Beau3D51');
-[data3D53] = showme_statread_new('rt_Beau3D53');
-[data3D55] = showme_statread_new('rt_Beau3D55');
-
-
-[data3D11_v] = showme_statread_new('rt_Beau3D11_v');
-[data3D13_v] = showme_statread_new('rt_Beau3D13_v');
-[data3D15_v] = showme_statread_new('rt_Beau3D15_v');
-
-[data3D31_v] = showme_statread_new('rt_Beau3D31_v');
-[data3D33_v] = showme_statread_new('rt_Beau3D33_v');
-[data3D35_v] = showme_statread_new('rt_Beau3D35_v');
-
-[data3D51_v] = showme_statread_new('rt_Beau3D51_v');
-[data3D53_v] = showme_statread_new('rt_Beau3D53_v');
-[data3D55_v] = showme_statread_new('rt_Beau3D55_v');
-
+if 1==0
+    [data14] = showme_statread_new('rt_Long2dRepsM14');
+    [data14] = showme_statread_new('rt_Long2dRepsM24');
+    [data14] = showme_statread_new('rt_Long2dRepsM34');
+    [data14] = showme_statread_new('rt_Long2dRepsM44');
+    [data14] = showme_statread_new('rt_Long2dRepsM54');
+    [data14] = showme_statread_new('rt_Long2dRepsM64');
+elseif 2==0
+    [data14] = showme_statread_new('rt_Long2Dlo14');
+    [data14] = showme_statread_new('rt_Long2Dlo24');
+    [data14] = showme_statread_new('rt_Long2Dlo34');
+    [data14] = showme_statread_new('rt_Long2Dlo44');
+    [data14] = showme_statread_new('rt_Long2Dlo54');
+    [data14] = showme_statread_new('rt_Long2Dlo64');
+    
+    [data14] = showme_statread_new('rt_Long2Dhi14');
+    [data14] = showme_statread_new('rt_Long2Dhi24');
+    [data14] = showme_statread_new('rt_Long2Dhi34');
+    [data14] = showme_statread_new('rt_Long2Dhi44');
+    [data14] = showme_statread_new('rt_Long2Dhi54');
+    [data14] = showme_statread_new('rt_Long2Dhi64');
+else
+    [data14] = showme_statread_new('rt_LongRe10k11',0.1,0);
+    [data14] = showme_statread_new('rt_LongRe10k21',0.1,0);
+    [data14] = showme_statread_new('rt_LongRe10k31',0.1,0);
+    [data14] = showme_statread_new('rt_LongRe10k41',0.1,0);
+    [data14] = showme_statread_new('rt_LongRe10k51',0.1,0);
+    [data14] = showme_statread_new('rt_LongRe10k61',0.1,0);
+    
+    [data14] = showme_statread_new('rt_LongRe10k12',0.3,0);
+    [data14] = showme_statread_new('rt_LongRe10k22',0.3,0);
+    [data14] = showme_statread_new('rt_LongRe10k32',0.3,0);
+    [data14] = showme_statread_new('rt_LongRe10k42',0.3,0);
+    [data14] = showme_statread_new('rt_LongRe10k52',0.3,0);
+    [data14] = showme_statread_new('rt_LongRe10k62',0.3,0);
+    
+    [data14] = showme_statread_new('rt_LongRe10k13',0.5,0);
+    [data14] = showme_statread_new('rt_LongRe10k23',0.5,0);
+    [data14] = showme_statread_new('rt_LongRe10k33',0.5,0);
+    [data14] = showme_statread_new('rt_LongRe10k43',0.5,0);
+    [data14] = showme_statread_new('rt_LongRe10k53',0.5,0);
+    [data14] = showme_statread_new('rt_LongRe10k63',0.5,0);
+    
+    [data14] = showme_statread_new('rt_LongRe10k14',0.7,0);
+    [data14] = showme_statread_new('rt_LongRe10k24',0.7,0);
+    [data14] = showme_statread_new('rt_LongRe10k34',0.7,0);
+    [data14] = showme_statread_new('rt_LongRe10k44',0.7,0);
+    [data14] = showme_statread_new('rt_LongRe10k54',0.7,0);
+    [data14] = showme_statread_new('rt_LongRe10k64',0.7,0);
+    
+    [data14] = showme_statread_new('rt_LongRe10k15',0.9,0);
+    [data14] = showme_statread_new('rt_LongRe10k25',0.9,0);
+    [data14] = showme_statread_new('rt_LongRe10k35',0.9,0);
+    [data14] = showme_statread_new('rt_LongRe10k45',0.9,0);
+    [data14] = showme_statread_new('rt_LongRe10k55',0.9,0);
+    [data14] = showme_statread_new('rt_LongRe10k65',0.9,0);
+    
+end
 end
