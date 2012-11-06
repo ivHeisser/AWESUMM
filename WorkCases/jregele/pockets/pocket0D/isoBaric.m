@@ -13,16 +13,11 @@ gamma=1.2;
 q=42;
 B=10;
 Eact=17;
-
-%figure(1)
-%clf
-%cla
-%h/old on
-%j=0;
+t_end = 8;
 
 % Solve ode
 options = odeset('RelTol',1e-5','AbsTol',[1e-5]);
-[T,Y] = ode23(@constP,[0:0.01:100],[1],options);
+[T,Y] = ode23(@constP,[0:0.001:t_end],[1],options);
 
 % Find half-reaction time
 k=0;
@@ -41,11 +36,18 @@ t1;
 t2;
 out = t1*(yHalf-y2)/(y1-y2) + t2*(yHalf-y1)/(y2-y1);
 
-%loglog(T,Y)
+% Plot data
+figure(1)
+plot(T,Y)
+xlabel('Time t')
+ylabel('Fuel Fraction Y')
+
+% Save data to file
+M = [T, Y];
+fileName = sprintf('isoBaric_T%03d.csv',To)
+csvwrite(fileName,M);
+
 end
-%shg
-%xlabel('Time t')
-%ylabel('Fuel Mass Fraction Y_f')
-%hold off
+
 
 
