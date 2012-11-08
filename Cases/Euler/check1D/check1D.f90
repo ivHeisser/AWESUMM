@@ -144,6 +144,7 @@ CONTAINS
 
   SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, sos)
     USE user_case_vars
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -174,6 +175,7 @@ CONTAINS
     REAL (pr), DIMENSION(ng, dim) :: B
 
     REAL (pr), DIMENSION(ng) :: visc_factor
+    REAL (pr) :: tmp
 
     REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
@@ -257,8 +259,14 @@ CONTAINS
 !!$    print *, MAX(sos, delta_Jmx/eta_c)
 !!$    pause
     visc_factor = 1.0_pr
-    IF (doVISCLIMIT) visc_factor = MAX(sos, delta_Jmx/eta_c)
-    
+    IF (doVISCLIMIT) THEN
+       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), delta_Jmx/eta_c)
+       CALL parallel_global_sum (REALMAXVAL=tmp)
+       visc_factor = tmp
+    END IF
+    IF (par_rank == 0) THEN
+       PRINT *, MAXVAL(visc_factor)
+    END IF
     DO i=1,dim
        vTemp(1:nwlt,i) = Spenal2*visc_factor
     END DO
@@ -1086,6 +1094,7 @@ END SUBROUTINE  user_setup_pde
     INTEGER :: i, l
     REAL (pr) :: alpha, beta, hypdelta
     INTEGER, SAVE :: icnt = 0
+    REAL (pr), DIMENSION(dim+2) :: coefs
 
 !!$    !establish quiescent fluid
 !!$    IF(.NOT.ALLOCATED(uL)) ALLOCATE(uL(dim)); uL = 0.0_pr
@@ -1134,13 +1143,16 @@ END SUBROUTINE  user_setup_pde
        u(:, nvel(1):nvel(dim)) = 0.0_pr
        u(:, neng) = 1.0_pr
        ! Perturbations
+       coefs(nden) = 1.0_pr
+       coefs(nvel(1):nvel(dim)) = SQRT(gamma)
+       coefs(neng) = gamma
        DO i = nden, neng
           WHERE (x(:, 1) >= (pulse_loc - pulse_wd) .AND. x(:, 1) <= (pulse_loc + pulse_wd))
-             u(:, i) = u(:, i) + 0.001*((x(:, 1) - pulse_loc)/pulse_wd - 1)**2*((x(:, 1) - pulse_loc)/pulse_wd + 1)**2 ! Setting density, velocity and pressure
+             u(:, i) = u(:, i) + 0.001*coefs(i)*((x(:, 1) - pulse_loc)/pulse_wd - 1)**2*((x(:, 1) - pulse_loc)/pulse_wd + 1)**2 ! Setting density, velocity and pressure
           END WHERE
        END DO
        DO i = 1, dim
-          u(:, nvel(i)) = u(:, nvel(i))/u(:, nden) ! Momentum recalculation
+          u(:, nvel(i)) = u(:, nvel(i))*u(:, nden) ! Momentum recalculation
        END DO
        u(:,neng) = u(:,neng)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden) ! Energy recalculation
     END IF

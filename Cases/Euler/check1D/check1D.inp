@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = '1D_visc_bigger_shifts_HIGH2.'
+file_gen = '1D_visc.'
 #file_gen = 'initial_1D.'
 ###############################################################################################################################################################
 
@@ -106,7 +106,7 @@ t_end   = 5.00000e-01 	#  tend
 dt      = 5.0000000e-05 #  dt
 dtmax   = 1.0000000e-02 # dtmax
 dtmin   = 1.0000000e-08 # dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-04	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
@@ -136,7 +136,7 @@ IC_SINGLE_LOOP       = T         # T: grid adaptation only once during IC
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  = F
-domain_split  = 0, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
 domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
@@ -272,14 +272,14 @@ pBsig = 2.500e-01  # pBsig: sigma used in coefficient for pressure Brinkman term
 cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
 ##IF TRUE: Convection BC Zone##
 polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-buffU0  = 1.15   # buffU0: scale for convect BC above c0
+buffU0  = 1.8   # buffU0: scale for convect BC above c0
 buffcvd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
 buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
-buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
 ##IF TRUE: Buffer BC Zone##
 pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
 polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-buffSig = 1.000e-00   # buffSig: scale for buff BC
+buffSig =  1.500e-02   # buffSig: scale for buff BC
 buffbfd  =  0.50,  0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
 buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 buff_thick = 0.1
@@ -403,6 +403,6 @@ BCType = 0    # 1 if moving frame of reference
 doNORM = 1.0
 doSHOCK = F
 
-ORDER = 1 # 0 for LOW_ORDER, 1 for HIGH_ORDER
-ORDER_DIFF = 1 # 0 for LOW_ORDER, 1 for HIGH_ORDER
+ORDER = 0 # 0 for LOW_ORDER, 1 for HIGH_ORDER
+ORDER_DIFF = 0 # 0 for LOW_ORDER, 1 for HIGH_ORDER
 doVISCLIMIT = F # if F do not limit

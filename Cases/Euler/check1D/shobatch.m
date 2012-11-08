@@ -12,10 +12,10 @@ lim4 = [2.5-1e-4, 2.504];
 limits = [lim1;lim2;lim3;lim4];
 
 n0 = 0;
-N = 500;
-each = 5;
+N = 5000;
+each = 10;
 for i = n0:each:N
-    plot_1D('results/1D_visc4_diff', i, params, limits)
+    plot_1D('results/1D_visc', i, params, limits)
     pause(0.05)
 end
 % plot_1D('results/1D_sharp', station, params)
