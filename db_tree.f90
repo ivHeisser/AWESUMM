@@ -1446,6 +1446,11 @@ CONTAINS
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
     END IF
+    IF(additional_planes_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_planes) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_planes, j_mx, j_mx_adj))
+       END IF
+    END IF
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
