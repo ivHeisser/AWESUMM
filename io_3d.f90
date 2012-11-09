@@ -3711,6 +3711,44 @@ CONTAINS
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
          
+    !***********************************************************
+    !* Add additional planes
+    !***********************************************************
+    additional_planes_active = .FALSE.
+    call input_logical ('additional_planes_active',additional_planes_active,'default', &
+         ' additional_planes_active: if T adds nodes for additional user specified planes and activates the module')
+
+    IF(additional_planes_active) THEN
+
+       call input_integer ('j_additional_planes',j_additional_planes,'stop', &
+         ' j_additional_planes - level at which points on the planes are added')
+       j_additional_planes = MIN(j_additional_planes,j_mx)
+       
+       call input_integer ('n_additional_planes',n_additional_planes,'stop', &
+         ' n_additional_planes - number of additional planes to be added')
+
+       ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+
+       call input_real_vector ('x_planes',xyz_planes(1,:), n_additional_planes,'stop', &
+         '  x-coordinates for additional planes')
+
+       IF(dim>1) call input_real_vector ('y_planes',xyz_planes(2,:), n_additional_planes,'stop', &
+         '  y-coordinates for additional planes')
+
+       IF(dim>2) call input_real_vector ('z_planes',xyz_planes(3,:), n_additional_planes,'stop', &
+         '  z-coordinates for additional planes')
+       
+       call input_integer_vector ('dir_planes',dir_planes,n_additional_planes,'stop', &
+         '  directions of additional planes')
+
+       DO i=1,n_additional_planes
+          IF(dir_planes(i) > dim) THEN
+             IF (par_rank.EQ.0) WRITE(*,'("ERROR: dir_planes > dim")')
+             STOP
+          END IF
+       END DO
+    END IF
+
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
 

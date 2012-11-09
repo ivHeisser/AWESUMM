@@ -11,7 +11,7 @@ MODULE additional_nodes
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: x_additional_vec  
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_patch
   INTEGER, DIMENSION(:,:), ALLOCATABLE:: i_patch
-  
+
   PUBLIC :: initialize_additional_nodes, &
        add_additional_nodes,             &
        free_additional_nodes

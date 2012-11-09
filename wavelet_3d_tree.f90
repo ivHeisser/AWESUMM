@@ -813,6 +813,17 @@ CONTAINS
 
     CALL add_nodes_DB (j_lev)   !Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
     
+    !***********************************************************
+    !* Add additional planes
+    !***********************************************************
+    IF(additional_planes_active) THEN
+       DO i = 1, n_additional_planes
+          CALL add_plane_DB(xyz_planes(:,i),dir_planes(i),j_additional_planes)
+       END DO
+    END IF
+
+    PRINT *, 'HERE 1'
+
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')

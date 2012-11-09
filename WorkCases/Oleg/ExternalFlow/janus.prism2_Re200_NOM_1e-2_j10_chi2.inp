@@ -13,11 +13,11 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'square_tst3.'
+file_gen   = 'square_tst5.'
 #***************************************************************************************
-IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/square_tst.0230.res'
-IC_restart_station 	= 230    #  it_start, restart file number to use (NOT iteration!)
+IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/square_tst5.0547.res'
+IC_restart_station 	= 547    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -44,8 +44,21 @@ coord_min  = -6.0, -6.0, -4.0	#  XMIN, YMIN, ZMIN, etc
 coord_max  = 18.0,  6.0,  4.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outside of the zone the mesh is uniform at level j_zn
-coord_zone_min =  -5.5, -5.5, -1.0e+05  # XMINzone, etc
-coord_zone_max =  17.5,  5.5,  1.0e+05  # XMAXzone, etc
+coord_zone_min =  -5.75, -5.75, -1.0e+05  # XMINzone, etc
+coord_zone_max =  17.75,  5.75,  1.0e+05  # XMAXzone, etc
+
+
+# ADD_PLANES
+additional_planes_active = T #  if T adds nodes for additional user specified planes and activates the module
+j_additional_planes = 9      #  level at which points on the planes are addded
+n_additional_planes = 3      #  number of additional planes to be added
+x_planes =  1.0,  0.0,  3.0  #  x-coordinates for additional planes
+y_planes = -2.0,  0.0,  0.0  #  y-coordinates for additional planes
+z_planes =  0.0,  0.0,  0.0  #  z-coordinates for additional planes
+dir_planes =  2,    1,    1  #   direction for additioanl planes
+
+
+
 
 #-------------- Parameters related to sponge zone settings:
 sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
@@ -63,7 +76,7 @@ J_MN 	   = 4         		#  4 J_MN
 J_MX 	   = 7        		#  7 J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20        	        #  J_FILT
-j_zn       = 6                  #  5 
+j_zn       = 5                  #  5 
 j_tree_root= 4 
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
@@ -72,8 +85,8 @@ tol1 			 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 			 = 1.00e-04	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-03     #  used to set tolerence for time step
 
-eps_init 	 = 1.00e-03	# 5.00e-03 (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run 	 = 1.00e-03     # EPS used in run  
+eps_init 	 = 3.00e-01	# 5.00e-03 (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run 	 = 3.00e-01     # EPS used in run  
 eps_adapt_steps =  4    	# eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 eps_expl = 0.00e-0         	# eps_expl - threshold sed for explicit filtering
 
@@ -83,11 +96,11 @@ scaleCoeff = 1 1 1 1 1 1 1 1 1 1
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2           #  N_predict
+N_predict = 1           #  N_predict
 N_predict_low_order = 1 # 1 N_predict_low_order
 N_update =0           	#  N_update
 N_update_low_order = 0  # 0 N_update_low_order
-N_diff = 2          		#  N_diff
+N_diff = 1          		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -104,8 +117,8 @@ theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
  
 
 # elliptic_zone thickness: 
-elliptic_zone_min =  0, 0, 0  # elliptic_zone thickness on MIN boundaries
-elliptic_zone_max =  2, 0, 0  # elliptic_zone thickness on MAX boundaries
+elliptic_zone_min =  1, 0, 0  # elliptic_zone thickness on MIN boundaries
+elliptic_zone_max =  1, 0, 0  # elliptic_zone thickness on MAX boundaries
 
 GS_ACTIVE = F           # if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations.
 
@@ -119,12 +132,12 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 0			#  kry_p
+kry_p = 3			#  kry_p
 kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 100             	#  len_bicgstab
-len_bicgstab_coarse = 1	#  len_bicgstab_coarse
-len_iter = 3            	#  len_iter
+len_bicgstab_coarse = 2	        #  len_bicgstab_coarse
+len_iter = 5            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
