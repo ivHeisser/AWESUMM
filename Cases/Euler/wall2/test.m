@@ -1,13 +1,13 @@
 clc
-delta1 = 0.5;
+delta1 = 0.1;
 delta2 = 0.01;
 delta3 = 0.1;
 delta4 = 0.1;
 
 x1 = 2;
-x2 = 3;
+x2 = 4;
 x3 = 2;
-x4 = 2;
+x4 = 4;
 
 x = linspace(0, 5, 20000);
 y1 = 0.5*(1 - tanh((x-x1)/delta1));

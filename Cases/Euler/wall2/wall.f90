@@ -203,8 +203,8 @@ CONTAINS
     delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1))
 !!$    Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal
 !!$    Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
-    Spenal  = 0.5_pr*(1.0_pr - TANH((Spenal - shift_conv_low*delta_Jmx)/(delta_conv*delta_Jmx)))*penal
-    Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
+    Spenal  = 0.5_pr*(1.0_pr - TANH((Spenal - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)))*penal
+    Spenal2 = 0.5_pr*(1.0_pr + TANH((Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
 
     Utan(:, 1) = 0.0_pr
     DO idim = 1, dim
@@ -226,7 +226,7 @@ CONTAINS
 !!$    PRINT *, 'meth', meth, meth_brink, meth_diff_brink
 !!$    PAUSE
     IF (doTRIPLEL) THEN
-       Spenal3 = 0.5_pr*(TANH((Spenal3 - shift_conv_low*delta_Jmx)/(delta_conv_low*delta_Jmx)) - TANH((Spenal3 - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)))*penal
+       Spenal3 = 0.5_pr*(TANH((Spenal3 - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)) - TANH((Spenal3 - shift_conv_low*delta_Jmx)/(delta_conv_low*delta_Jmx)))*penal
        CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_BACKWARD, 10, ne, 1, ne)
        CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
        CALL c_diff_fast(u_integrated, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_NONE, 01, ne, 1, ne)
@@ -234,8 +234,8 @@ CONTAINS
        CALL c_diff_fast(un, dunFD(1:ne, :, :),   d2un(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_FORWARD, 11, ne, 1, ne)
        CALL c_diff_fast(un, du(1:ne, :, :),   d2un(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_NONE, 11, ne, 1, ne)
        
-!!$       CALL c_diff_fast(uh, duBD_L(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_BACKWARD, 10, ne, 1, ne)
-!!$       CALL c_diff_fast(uh, duFD_L(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
+       CALL c_diff_fast(uh, duBD_L(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_BACKWARD, 10, ne, 1, ne)
+       CALL c_diff_fast(uh, duFD_L(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
        CALL c_diff_fast(u_integrated, du(1:ne, :, :),   d2u_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_NONE, 01, ne, 1, ne)
        CALL c_diff_fast(un, du_L(1:ne, :, :),   d2un_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_NONE, 11, ne, 1, ne)
     ELSE
@@ -259,6 +259,7 @@ CONTAINS
     END DO
 
     !Momentum Equation
+!!$    visc_num = MAX(9.0_pr*delta_Jmx**2/eta_B, 3.0_pr*delta_Jmx/eta_c)
     visc_num = 9.0_pr*delta_Jmx**2/eta_B
     DO ie = 1,dim 
        DO i = 1, dim
@@ -274,8 +275,7 @@ CONTAINS
        DO i = 1,dim
           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + penal*visc_num*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) + &
 !!$               penal*(Unorm(:, ie)*du(nvel(ie), :, i)*norm(:, i)/eta_c) ! not really consistent, do not use upwind
-               penal*(Unorm(:, ie)/u_integrated(:,nden)*  0.5_pr*( dunBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + dunFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  ) + &
-               penal*visc_num*Unorm(:, ie)*d2un(nvel(ie), :, i)/u_integrated(:, nden) !artificial viscosity in non-conservative form
+               penal*(Unorm(:, ie)/u_integrated(:,nden)*  0.5_pr*( dunBD(nvel(ie), :, i)*(norm(:,i) + ABS(norm(:,i))) + dunFD(nvel(ie), :, i)*(norm(:,i) - ABS(norm(:,i))) )/eta_c  )
        END DO
     END DO
     user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) 
@@ -345,7 +345,7 @@ CONTAINS
  
     visc_factor = 1.0_pr
     IF (doVISCLIMIT) THEN
-       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), delta_Jmx/eta_c)
+       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), 9.0_pr*delta_Jmx/eta_B, 1.0_pr/eta_c)
        CALL parallel_global_sum (REALMAXVAL=tmp)
        visc_factor = tmp
     END IF
@@ -498,7 +498,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, sos) ! sos -> meth
     Spenal3 = Spenal
     !MASK within penal to add diffusion and sink
     delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1))
-    Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv*delta_Jmx)/(delta_conv*delta_Jmx)))*penal
+    Spenal  = 0.5_pr*(1.0_pr - TANH( (Spenal  - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)))*penal
     Spenal2 = 0.5_pr*(1.0_pr + TANH( (Spenal2 - shift_diff*delta_Jmx)/(delta_diff*delta_Jmx)))*penal
 
     Utan(:, 1) = 0.0_pr
@@ -527,7 +527,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, sos) ! sos -> meth
 !!$    CALL c_diff_fast(un, du(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
 !!$    CALL c_diff_fast(un_prev, du(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, meth_central, 11, ne, 1, ne)
     IF (doTRIPLEL) THEN
-       Spenal3 = 0.5_pr*(TANH((Spenal3 - shift_conv_low*delta_Jmx)/(delta_conv_low*delta_Jmx)) - TANH((Spenal3 - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)))*penal
+       Spenal3 = 0.5_pr*(TANH((Spenal3 - shift_conv_high*delta_Jmx)/(delta_conv_high*delta_Jmx)) - TANH((Spenal3 - shift_conv_low*delta_Jmx)/(delta_conv_low*delta_Jmx)))*penal
        CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_BACKWARD, 10, ne, 1, ne)
        CALL c_diff_fast(uh_prev, duBD(ne+1:2*ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_BACKWARD, 10, ne, 1, ne)
        CALL c_diff_fast(uh, duFD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, HIGH_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
@@ -545,11 +545,7 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, sos) ! sos -> meth
        CALL c_diff_fast(uh, duFD_L(1:ne, :, :), d2u_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
        CALL c_diff_fast(uh_prev, duFD_L(ne+1:2*ne, :, :), d2u_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 10, ne, 1, ne)
        CALL c_diff_fast(u, du_L(1:ne, :, :), d2u_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_NONE, 11, ne, 1, ne)
-!!$       CALL c_diff_fast(un, dunBD_L(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_BACKWARD, 11, ne, 1, ne)
-!!$       CALL c_diff_fast(un, dunFD_L(1:ne, :, :), d2un(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 11, ne, 1, ne)
        CALL c_diff_fast(un, du_L(1:ne, :, :), d2un_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_NONE, 11, ne, 1, ne)
-!!$       CALL c_diff_fast(un_prev, dunBD_L(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_BACKWARD, 11, ne, 1, ne)
-!!$       CALL c_diff_fast(un_prev, dunFD_L(ne+1:2*ne, :, :), d2un_prev(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_FORWARD, 11, ne, 1, ne)
        CALL c_diff_fast(un_prev, du_L(ne+1:2*ne, :, :), d2un_prev_L(1:ne, :, :), j_lev, ng, LOW_ORDER+BIASING_NONE, 11, ne, 1, ne)
     ELSE
        CALL c_diff_fast(uh, duBD(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth_brink_backward, 10, ne, 1, ne)
@@ -651,7 +647,8 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, sos) ! sos -> meth
 
     visc_factor = 1.0_pr
     IF (doVISCLIMIT) THEN
-       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), delta_Jmx/eta_c)
+!!$       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), delta_Jmx/eta_c)
+       tmp = MAX(MAXVAL((1.0_pr - penal)*sos), 9.0_pr*delta_Jmx/eta_B, 1.0_pr/eta_c)
        CALL parallel_global_sum (REALMAXVAL=tmp)
        visc_factor = tmp
     END IF
