@@ -1950,13 +1950,12 @@ CONTAINS
     END DO
 
     !---------- include all points on the plane for  j <= j_plane ------------------
-    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+    i_p(0) = 1
+    i_p(1:dim) = INT(nxyz_DB(1:dim)/step) + 1 - prd(1:dim)
     i_p(dir_plane) = 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    PRINT *, 'j_lev=',j_lev, 'j_mx=',j_mx,'j_plane_loc=',j_plane_loc,'j_plane=',j_plane
-    PRINT *, 'ixyz_plnae=',ixyz_plane
     DO i = 1,i_p(dim)
        ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
        ixyz(dir_plane) = ixyz_plane(dir_plane)
@@ -1966,8 +1965,6 @@ CONTAINS
        END IF
     END DO
 
-    PRINT *, 'here 1'
-    
   END SUBROUTINE add_plane_DB
 
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
