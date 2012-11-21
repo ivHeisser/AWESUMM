@@ -673,7 +673,7 @@ CONTAINS
      IF (ICver .NE. 0) THEN  
         u(:,nvel(1))       = Ma*(1.0_pr-penal)
         !forcing(:,1)           = Ma*(1.0_pr-penal)
-        CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+        IF (j_lev==j_mx) CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
 
         !u(:,nvel(1))       = u(:,nvel(1))*(1.0_pr-penal)
         u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst

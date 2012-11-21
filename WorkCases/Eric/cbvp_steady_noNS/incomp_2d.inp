@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'incomp_2D_J11_43_22_test_noNS.'
+file_gen = 'incomp_2D_J12_43_22_test_noNS.'
 #results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
 #results_dir = './test_results/'
 ###############################################################################################################################################################
@@ -24,14 +24,14 @@ file_gen = 'incomp_2D_J11_43_22_test_noNS.'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min =  -5.5,-5.5,-7.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  10.5, 5.5, 7.0	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -3.5,-3.5,-7.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =   3.5, 3.5, 7.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 11            	#  J_MX
+J_MX = 12            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -40,7 +40,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 17,12,16	#  Mx, etc
+M_vector = 7,7,16	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -77,10 +77,10 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+03	#  tend  
-dt = 8.250000000e-04      #  dt
+dt = 4.00000e-04      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e+00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 9.0000000e-01 	#  cflmax
