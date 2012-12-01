@@ -36,7 +36,7 @@ LINK    =	$(FC)
 LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
-LOCAL_COMPILE_MODE=7
+LOCAL_COMPILE_MODE=777
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
@@ -121,9 +121,9 @@ ifeq ($(LOCAL_COMPILE_MODE),77)
 else
 ifeq ($(LOCAL_COMPILE_MODE),777)
   #optimized + no debug
-  FFLAGS   = -O2 -fpp -DPTR_INTEGER8 -Wl,-stack_size,0x80000000 #-DDISTANCE_FUNCTION
-  F77FLAGS = -O2 -fpp -Wl,-stack_size,0x80000000
-  CCFLAG   = -O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  
+  FFLAGS   = -O1 -fpp -DPTR_INTEGER8 -Wl,-stack_size,0x80000000 #-DDISTANCE_FUNCTION
+  F77FLAGS = -O1 -fpp -Wl,-stack_size,0x80000000
+  CCFLAG   = -O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  
 else
 ifeq ($(LOCAL_COMPILE_MODE),8)
   #unoptimized + debug + -DCOP_1

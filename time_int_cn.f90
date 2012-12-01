@@ -193,7 +193,8 @@ CONTAINS
 
     INTEGER,                         INTENT (IN)   :: nwlt_in
     REAL (pr), DIMENSION (nwlt_in),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(IN)    :: u_in
+!    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(IN)    :: u_in
+    REAL (pr), DIMENSION (nwlt_in,n_integrated)    :: u_in
     REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(OUT)   :: u_out
     REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(INOUT) :: du
     REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
