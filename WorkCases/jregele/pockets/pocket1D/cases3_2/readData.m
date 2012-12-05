@@ -14,10 +14,11 @@ vars.rho = data(:,2);
 vars.rhoU = data(:,3);
 vars.rhoE = data(:,4);
 vars.Yf = data(:,5);
-vars.p = data(:,8);
-vars.T = data(:,9);
-vars.Wq = data(:,7);
-vars.phi = data(:,10);
+vars.Yt = data(:,6);
+vars.Wq = data(:,8);
+vars.p = data(:,9);
+vars.T = data(:,10);
+vars.phi = data(:,11);
 
 % Extra variables
 vars.u = vars.rhoU./vars.rho;

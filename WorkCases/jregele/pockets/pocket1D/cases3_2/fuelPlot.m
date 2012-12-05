@@ -2,12 +2,12 @@
 % constant pressure combustion.
 
 % Read in constant pressure data
-M = csvread('../../pocket0D/isoBaric_t005.csv');
+M = csvread('../../pocket0D/isoBaric_T005.csv');
 tcp = M(:,1);
 Ycp = M(:,2);
 
 % Read in constant volume data
-M = csvread('../../pocket0D/isoChoric_t005.csv');
+M = csvread('../../pocket0D/isoChoric_T005.csv');
 tcv = M(:,1);
 Ycv = M(:,2);
 
@@ -28,17 +28,21 @@ YpL10 = large10.Y./large10.Y(1);
 figure1 = figure(1)
 clf
 plot(small10.t,YpS10,'-b',pocket1D.t,Yp,'--r',...
-     large10.t,YpL10,'.-g','LineWidth',1)
+     large10.t,YpL10,'-.g','LineWidth',1)
 hold on
 plot(tcp,Ycp,'-k',tcv,Ycv,'-k','LineWidth',1)
 hold off
 xlim([0, 3])
-set(gca,'fontsize',20)
-legend('t_a = \tau / 10','t_a = \tau','t_a = 10 \tau')
+set(gca,'fontsize',18)
+legh=legend('t_a = \tau / 10','t_a = \tau','t_a = 10 \tau')
+set(legh,...
+    'Position',[0.70 0.68 0.18 0.24],...
+    'FontSize',16);
+legend boxoff
 xlabel('Time t','fontsize',18)
 ylabel('Fuel Fraction Y','fontsize',18)
 
-annotation(figure1,'textarrow',[0.54 0.4],[0.47 0.47],...
+annotation(figure1,'textarrow',[0.54 0.395],[0.47 0.47],...
     'TextEdgeColor','none',...
     'FontSize',18,...
     'FontName','Times New Roman',...
@@ -52,3 +56,5 @@ annotation(figure1,'textarrow',[0.3 0.43],[0.32 0.32],...
 
 % Export figure
 print -dpng -r300 figures/fuelPlot.png
+print -dpdf -r600 figures/fuelPlot.pdf
+!pdfcrop figures/fuelPlot.pdf figures/fuelPlot.pdf

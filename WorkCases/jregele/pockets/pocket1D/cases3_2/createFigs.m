@@ -31,7 +31,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x/L')
 ylabel('t')
-title('Pressure p')
+%title('Pressure p')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
@@ -51,15 +51,15 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x')
 ylabel('t')
-title('Velocity u')
+%title('Velocity u')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
 %caxis([0, 1.0])
 
-% print -dpng -r200 xtVelocity2D.png
-% print -dpdf -r300 xtVelocity2D.pdf
-% !pdfcrop --resolution 300 xtVelocity2D.pdf xtVelocity2D.pdf
+%print -dpng -r200 xtVelocity2D.png
+%print -dpdf -r300 xtVelocity2D.pdf
+%!pdfcrop --resolution 300 xtVelocity2D.pdf xtVelocity2D.pdf
 % 
 % Fuel Mass Fraction
 figure(figNum)
@@ -70,7 +70,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x')
 ylabel('t')
-title('Fuel Fraction Y')
+%title('Fuel Fraction Y')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
@@ -90,7 +90,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x')
 ylabel('t')
-title('Density')
+%title('Density')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
@@ -111,7 +111,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x')
 ylabel('t')
-title('Mach Number')
+%title('Mach Number')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
@@ -132,7 +132,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('x')
 ylabel('t')
-title('Temperature T')
+%title('Temperature T')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)

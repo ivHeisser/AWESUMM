@@ -36,7 +36,7 @@ runObj.Lp = Lp;
 % Time information
 nStart = 0;
 nStop = 750;
-nStep = 10;
+nStep = 5;
 iTime = nStart:nStep:nStop;
 t = iTime.*dt;
 nt = length(iTime);
@@ -52,6 +52,9 @@ dataObj = xtData(runObj,timeObj);
 % Create figures
 figNum = createFigs(dataObj);    
 
+% Get burnt-unburnt gas interface location
+xHalf = dataObj.xHalf;
+
 % Customize figures
 x=x./Lp;
 y=(2*sign(x-1)-1)*1000;
@@ -61,50 +64,55 @@ yta =x.*0+ta;
 % Pressure
 figure(figNum.p)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 xlabel('x/L')
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-
+plot(xHalf,t,'-w','LineWidth',2)
 hold off
 %set(gca, 'yscale', 'log')
 
 % Velocity
 figure(figNum.u)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
 
 % Fuel Fraction
 figure(figNum.Y)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
 
 % Density
 figure(figNum.rho)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
 
 % Mach
 figure(figNum.mach)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
 
 % Temperature
 figure(figNum.temp)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
 
@@ -113,7 +121,7 @@ hold off
 exportDir='figures/';
 expObj.exportDir = exportDir;
 expObj.runName = runName;
-expObj.res = 300;
+expObj.res = 150;
 
 exportFigs(expObj,figNum)
 

@@ -64,9 +64,10 @@ yta =x.*0+ta;
 % Pressure
 figure(figNum.p)
 hold on
-plot(x,y,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
 xlabel('x/L')
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 hold off
 %set(gca, 'yscale', 'log')
@@ -74,8 +75,9 @@ hold off
 % Velocity
 figure(figNum.u)
 hold on
-plot(x,y,'-w','LineWidth',2)
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
@@ -83,9 +85,9 @@ hold off
 % Fuel Fraction
 figure(figNum.Y)
 hold on
-plot(x,y,'-w','LineWidth',2)
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(xHalf,t,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
@@ -93,8 +95,9 @@ hold off
 % Density
 figure(figNum.rho)
 hold on
-plot(x,y,'-w','LineWidth',2)
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
@@ -102,8 +105,9 @@ hold off
 % Mach
 figure(figNum.mach)
 hold on
-plot(x,y,'-w','LineWidth',2)
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
@@ -111,8 +115,9 @@ hold off
 % Temperature
 figure(figNum.temp)
 hold on
-plot(x,y,'-w','LineWidth',2)
-plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,y,'-w','LineWidth',2)
+%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
@@ -122,7 +127,7 @@ hold off
 exportDir='figures/';
 expObj.exportDir = exportDir;
 expObj.runName = runName;
-expObj.res = 300;
+expObj.res = 150;
 
 exportFigs(expObj,figNum)
 
