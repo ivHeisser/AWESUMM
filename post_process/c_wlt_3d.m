@@ -395,6 +395,13 @@ if( strcmp(fig_type , 'solution') )
       ax1 = axes('position',[l1,b1,w1,h1]);
       set(ax1,'fontsize',16); 
       contourf(x,y,u(:,:,zslice),100,'Linecolor','none')
+      if( nz ~= 1 )
+        fprintf(' zSlice = %d\n', zslice );  
+        title(['Solution, zSlice =' , num2str(zslice) ])
+      else
+    	title(['Solution' ])
+      end
+      
       if color_scheme == 1 
 	vor_pal;
 	wmax = max(max(abs(u(:,:,zslice))))
@@ -404,21 +411,17 @@ if( strcmp(fig_type , 'solution') )
 	wmax = max(max(u(:,:,zslice)))
       end
       axis([xmin xmax ymin ymax]);
-      caxis([wmin wmax]);
+%      caxis([wmin wmax]);
       view(0,90);
-      ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
-      set(ax2,'fontsize',16);
-      colorbar(ax2,'peer',ax1);
-      set(gcf,'renderer','zbuffer');
-      if( nz ~= 1 )
-	title(['Solution, zSlice =' , num2str(zslice) ])
-	fprintf(' zSlice = %d\n', zslice );            
-      else
-	title(['Solution' ])
-      end
-      %xlabel('x')
-      %ylabel('y')
-      set(gca,'clim',[wmin,wmax])
+      colorbar
+%       ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
+%       set(ax2,'fontsize',16);
+%       colorbar(ax2,'peer',ax1);
+%       set(gcf,'renderer','zbuffer');
+% 
+%       %xlabel('x')
+%       %ylabel('y')
+%       set(gca,'clim',[wmin,wmax])
       if( nz ~= 1 ) 
 	inp = input(' Show next active Zslice? y/n [y]: ','s');
 	if strcmpi(inp,'n')

@@ -18,8 +18,10 @@ CGNSLIBDIR = /usr/lib
 CGNSINC    = /usr/include
 
 # MPI library (standard compilation)
-MPIINC   =  -I/opt/mpich2/include/
-MPILIB   =  -pthread -L/opt/mpich2/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+#MPIINC  =  -I/opt/mpich2/include/
+#MPILIB  =  -L/opt/mpich2/lib -lmpichf90 -lmpich -lpthread -lrt
+#MPIINC   =  -I/opt/mpich2/include/
+#MPILIB   =  -pthread -L/opt/mpich2/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -29,9 +31,9 @@ ZOLTANINC= -I/opt/zoltan/include/
 
 
 ############################
-FC      =   ifort #mpif90 #ifort 
-FC77    =   ifort #mpif77 #$(FC)
-CC      =   icc #mpicc  #icc
+FC      =   /opt/mpich2/bin/mpif90 #ifort 
+FC77    =   /opt/mpich2/bin/mpif77 #$(FC)
+CC      =   /opt/mpich2/bin/mpicc  #icc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -43,30 +45,30 @@ LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 # -traceback = provide source file traceback information when severe errors occur at run time
 # -check bounds = reports an error if access array outside bounds
 
-LOCAL_COMPILE_MODE=0
+LOCAL_COMPILE_MODE=2
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging
-  FFLAGS   =    -O2  -fpp -DPTR_INTEGER8 -nofixed
-  F77FLAGS =    -O2  
-  CCFLAG   =    -O2  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -nofixed
+  F77FLAGS =    -O0  
+  CCFLAG   =    -O0  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimize, debug, profile
-  FFLAGS   =    -O2  -g -fpp -DPTR_INTEGER8 -nofixed -warn errors -traceback -check bounds 
-  F77FLAGS =    -O2  -g  -warn errors -traceback -check bounds
-  CCFLAG   =    -O2  -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -traceback 
+  FFLAGS   =    -O0  -g -fpp -DPTR_INTEGER8 -nofixed -warn errors -traceback -check bounds 
+  F77FLAGS =    -O0  -g  -warn errors -traceback -check bounds
+  CCFLAG   =    -O0  -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -traceback 
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized with debugging
- FFLAGS   =    -O0 -g -fpp -DPTR_INTEGER8 -nofixed -traceback -check bounds -heap-arrays 4194304
- F77FLAGS =    -O0 -g -fpp -traceback -check bounds -heap-arrays 4194304 
+ FFLAGS   =    -O0 -g -fpp -DPTR_INTEGER8 -nofixed -traceback -check bounds
+ F77FLAGS =    -O0 -g -fpp -traceback -check bounds
  CCFLAG   =    -O0 -g  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
   #extra run time checks, check everything
- FFLAGS   =	-O0 -g -fpp -DPTR_INTEGER8 -traceback -heap-arrays 4194304 -check all -ftrapuv -fp-stack-check 
- F77FLAGS =	-O0 -g -fpp -traceback -heap-arrays 4194304 -check all -ftrapuv -fp-stack-check
+ FFLAGS   =	-O0 -g -fpp -DPTR_INTEGER8 -traceback -check all -ftrapuv -fp-stack-check 
+ F77FLAGS =	-O0 -g -fpp -traceback -check all -ftrapuv -fp-stack-check
  CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE -traceback -Wall -check-uninit -ftrapuv
 #-DEBUG_AMR -DEBUG1  -DEBUG_READ -DEBUG_WRITE
 else
