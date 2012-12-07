@@ -15,6 +15,7 @@ MODULE user_case_vars
   INTEGER, ALLOCATABLE :: nvel(:)!, nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr) :: heat_flux
 
  ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
  ! INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
@@ -235,7 +236,7 @@ CONTAINS
     Spenal2= Spenal
     Spenal3= Spenal*0.0_pr
     !MASK within penal to add diffusion and sink
-    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1))
+    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1.0_pr))
 
     IF (delta_conv < 0.0_pr) THEN
        slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*delta_Jmx)
@@ -461,6 +462,11 @@ CONTAINS
         user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + (Spenal +Spenal3)/eta_c*u_integrated(:,ndrho) * & 
           - 0.5_pr*u_integrated(:,nvel(i))**2.0_pr/u_integrated(:,nden)**2.0_pr
     END DO
+
+    !add on heat flux term
+       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+            + Spenal /eta_c * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*heat_flux &
+            + Spenal3/eta_c * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*heat_flux
 !!$    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) - penal*Unorm**2/(eta*u_integrated(:, nden))
 
     !IF(homog) THEN   !ERIC: unused
@@ -902,6 +908,14 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
         user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + (Spenal +Spenal3)/eta_c* (& 
              - 0.5_pr*u_prev(:,nvel(i))**2.0_pr*u(:,ndrho)/u_prev(:,nden)**2.0_pr + 0.5_pr*u_prev(:,nvel(i))**2.0_pr*u_prev(:,ndrho)*u(:,nden)/u_prev(:,nden)**3.0_pr )  !some kinetic energy perturbations omitted b/c of order of magnitude is negligible
     END DO
+
+
+    !add on heat flux term
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+            + Spenal /eta_c * u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*heat_flux &
+            + Spenal3/eta_c * u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*heat_flux
+
+
     !Use conservative form
 
     DO i=1,dim
@@ -2079,12 +2093,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !Establish buffer functions for each direction - boundary order for bigU: xmin, xmax, ymin, ymax, zmin, zmax
 
     !slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(buff_thick) !same algorithm as for volume penalization
-    slope  =  ( ATANH(  (10.0_pr**-3.0_pr - 0.5_pr  )/0.5_pr)- ATANH(0.49_pr/0.5_pr)    ) / -buff_thick
+    slope  =  ( ATANH(  (10.0_pr**-1.85_pr - 0.5_pr  )/0.5_pr)- ATANH(0.49_pr/0.5_pr)    ) / -buff_thick
     offset =  ATANH(0.49_pr/0.5_pr)/slope !offste distance
 
     DO j = 1,dim
-       bigU(:,2*j-1) = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(1,j) + offset) )) , 0.0_pr )
-       bigU(:,2*j) = penal_obs*MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(2,j) - offset) )) , 0.0_pr )
+       bigU(:,2*j-1) = MAX(0.5_pr - 10.0_pr**-1.85_pr - 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(1,j) + offset) )) , 0.0_pr )
+       bigU(:,2*j) = penal_obs*MAX(0.5_pr - 10.0_pr**-1.85_pr + 0.5_pr*TANH(slope*( x(:,j) - (xyzlimits(2,j) - offset) )) , 0.0_pr )
     END DO
 
 
@@ -2488,8 +2502,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=p(:)-SUM(v(:,dim+2:dim+Nspec),DIM=2)
        
-       props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
-       !props(:,1)=p(:)*mu_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
+       !props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
+       props(:,1)=p(:)*mu_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
        props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
        props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
        IF (Nspec>1) THEN
@@ -2814,13 +2828,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        p(:) = 0.0_pr
        IF (Nspec>1) p_prev(:) = (p_prev(:)-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
        IF (Nspec>1) p(:)      =           -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
-       props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
-       !props_prev(:,1) = p_prev(:)*mu_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
+       !props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
+       props_prev(:,1) = p_prev(:)*mu_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
        props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
        props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
-       props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
-       !props(:,1)      = p_prev(:)*mu_in(Nspec) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-       ! + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr !mu'_Nspec !ERIC: double check for accuracy
+       !props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
+       props(:,1)      = p_prev(:)*mu_in(Nspec) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr !mu'_Nspec !ERIC: double check for accuracy
        props(:,2)      = p(:)*kk_in(Nspec)  !kk'_Nspec
        props(:,3)      = p(:)*bD_in(Nspec)  !bD'_Nspec
        DO l=1,Nspecm
@@ -3748,6 +3762,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        call input_logical ('vpcfl',vpcfl,'stop', 'vpcfl: T to use volume penalization cfl, F to use acoustic cfl')
        
+       call input_real ('heat_flux',heat_flux,'stop','heat_flux: heat flux at thesurface for an obstacle')
+       IF(.NOT. NS) heat_flux=0.0_pr
        
        call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
        call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
