@@ -15,14 +15,14 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'channel_DNS_compressible.'
+file_gen = 'channel_DNS_compressible_laminar.'
 #results_dir = './results/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 2		#  dim (2,3), # of dimensions
+dimension = 3		#  dim (2,3), # of dimensions
 coord_min = -2.0,-1.0,-2.0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  2.0, 1.0, 2.0	#  XMAX, YMAX, ZMAX, etc
 
@@ -30,7 +30,7 @@ j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -54,7 +54,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-3  	#  EPS used in run  
-eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -127,11 +127,11 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 time_integration_method = 4  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 5.00000e-00	#  tend  
-dt = 5.00000000e-04      #  dt
+t_end = 2.00000e+02	#  tend  
+dt = 2.00000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e+01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 9.0000000e-01 	#  cflmax
@@ -239,6 +239,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
+grav_coeff  = 0.10        # grav_coeff: coefficient for gravity forcing
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -248,11 +249,11 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 2.0000000e+02          #  Re: Reynolds Number
+Re  = 5.0000000e+01          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 1.5000000e-01          #  Ma: Mach Number
+Ma  = 5.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
