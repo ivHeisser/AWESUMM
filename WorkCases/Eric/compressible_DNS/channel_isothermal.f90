@@ -1338,7 +1338,7 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, l, ie, ii
+    INTEGER :: i, l, ie, ii, k
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -1348,19 +1348,74 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1) :: forcing
     REAL (pr), DIMENSION(nlocal) :: p
 
+    REAL (pr) :: Re_tau, r_max, PI
+    REAL (pr) :: fourier_coeff
+    REAL (pr), DIMENSION(nlocal) :: u_r
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
      !Set Density
      u(:,nden)              = 1.0_pr
 
-     !Set Momentums
+     !Set Background Momentum
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
-        !IF(i==1) u(:,nvel(i)) = ((0.0_pr-1.0_pr)/(xyzlimits(2,2)-xyzlimits(1,2))*(x(:,2)- xyzlimits(2,2))    ) !Couette flow
      END DO
-     !Set Energy
-     u(:,neng)              = u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+
+     Re_tau = 200.0_pr  !target stress Reynolds number
+     k = 0
+     r_max = 1.0_pr
+     DO WHILE (r_max > 1.0e-8_pr) !convergence threshold
+          !Spalding's law of the wall ERIC: check that xyzlimits(MAXMIN,DIR)
+          WHERE (x(:,2)  < (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)
+               u_r(:) = Re/Re_tau*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1))) &
+                    -(0.4_pr*Re/Re_tau*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1)))**3.0_pr/6.0_pr) &
+                    -Re_tau*(x(:,2)-xyzlimits(1,2))
+          ELSEWHERE
+               u_r(:) = Re/Re_tau*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1))) &
+                    -(0.4_pr*Re/Re_tau*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1)))**3.0_pr/6.0_pr) &
+                    -Re_tau*(-x(:,2)+xyzlimits(2,2))
+          END WHERE
+          !use maximum residual to determine convergence
+          u(:,nvel(1))=u(:,nvel(1))-u_r*0.025_pr*Re_tau/Re  !update guess
+          r_max = MAXVAL(ABS(u_r))
+          CALL parallel_global_sum(REALMAXVAL=r_max)
+          k = k+1
+          IF(k .GE. 5000) THEN  !iteration control
+               PRINT *, 'WARNING: ICs did not converge' 
+               EXIT
+          END IF
+     END DO
+     IF(par_rank ==0) PRINT *, 'IC', k,r_max 
+     !set momentum perturbations: divergence free
+
+     !Random coefficients, but seeded so consistent across processors and
+     !adaptation iterations
+     PI=4.0_pr*ATAN(1.0_pr)
+     call RANDOM_SEED(SIZE=n)  
+     ALLOCATE(seed(n))
+     seed(:)=7
+     call RANDOM_SEED(PUT=seed)
+     DEALLOCATE(seed)
+     DO n=1,mxyz(2)*2**(j_mx-6)  !Set maximum frequency here: Nyquist at j_mx-2
+          !generate random coefficient
+          call RANDOM_NUMBER(fourier_coeff)
+          call parallel_global_sum(REAL=fourier_coeff)
+          fourier_coeff = fourier_coeff/par_size  !same coefficient across all processors
+          fourier_coeff = (0.001_pr+0.005_pr*fourier_coeff)*(-1.0_pr)**REAL(n,pr)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          !IF(par_rank == 0) PRINT *, 'a_n', n,fourier_coeff 
+          
+          !Fourier series
+          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+               *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+               *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+     END DO
+
+     !Set Energy for constant temperature
+     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
      !u(:,neng)              =
      !u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*((1.5_pr-1.0_pr)/(xyzlimits(1,2)-xyzlimits(2,2))*(x(:,2)-xyzlimits(1,2))+1.5_pr    )  ! temperature differential
      !u(:,neng)              = 0.5_pr*u(:,nvel(1))**2.0_pr/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst  !couette flow
@@ -1376,7 +1431,8 @@ CONTAINS
      !u(:,nvel(1))       = 1.0_pr
      !u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
 
-     !introduce boundary conditions so that the code will adapt on IC's
+     !introduce boundary conditions so that the code will adapt on IC's if
+     !necessary
      DO ie = 1, ne_local
         !--Go through all Boundary points that are specified
         i_p_face(0) = 1
@@ -1390,9 +1446,9 @@ CONTAINS
               IF(nloc > 0 ) THEN 
                  IF( ABS(face(2)) == 1  ) THEN  !Left and Right - Full
                    IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
-                      u(iloc(1:nloc),ie)              =  0.0_pr
+                      u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
                    ELSE IF(ie == neng) THEN
-                      u(iloc(1:nloc),ie)              =  u(1:nloc,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+                      u(iloc(1:nloc),ie)              =  u(1:nloc,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst !temperatures
                    END IF
 
                  END IF
@@ -3102,7 +3158,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !ALIREZA: the body force is defined here
     gr_in(:) = 0.0_pr  !g's by species, then dimension
-    IF (GRAV) gr_in(1:Nspec) = -grav_coeff
+    IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
 
 !    MW_in(:) = 1.0_pr
     MW_in(:) = gamm(:)
@@ -3624,16 +3680,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
 
-
+    !calculate current Re_tau
 
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
-       PRINT *, 'CFLconv= ', CFLconv
-       PRINT *, 'CFLacou= ', CFLacou
-       PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
+       PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou
+       !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
+       !PRINT *, 'Re_tau = ', Re_tau
        !PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        !PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
