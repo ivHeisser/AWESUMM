@@ -17,7 +17,8 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-POSTPROCESS_DIR = '/home/jregele/Research/wlt/jonathan/post_process'
+%POSTPROCESS_DIR = '/home/jregele/Research/wlt/jonathan/post_process'
+POSTPROCESS_DIR = '/Users/jregele/Research/wlt/jonathan/post_process'
 %POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
 %POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
 

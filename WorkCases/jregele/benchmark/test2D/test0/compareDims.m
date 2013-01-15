@@ -1,11 +1,12 @@
 % Compare 1-D and 2-D solutions
 
-stat_num=10;
+stat_num=97;
 
 % Read 1-D data
 %dataX = plot_1D('results/test0x.ti6',stat_num)
-dataX=showme1D('test0x.ti6.','Density',stat_num,'solution',1)
-dataY=showme1D('test0y.ti6.','Density',stat_num,'solution',2)
+dataX=showme1D('test0x.ti7.','visc',stat_num,'solution',1)
+%dataY=dataX;
+dataY=showme1D('test0y.ti7.','visc',stat_num,'solution',2)
 %dataZ=showme1D('test0z.ti6.','Density',stat_num,'solution',3)
 
 % Density plot

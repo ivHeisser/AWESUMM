@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test3.ti6.test_limiter.'
+file_gen = 'test3.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -78,7 +78,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 2.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+06      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.8000000e-00 	#  cflmax
+cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing

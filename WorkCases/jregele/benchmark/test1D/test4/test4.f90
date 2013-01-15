@@ -745,7 +745,7 @@ CONTAINS
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 !!$    REAL (pr), DIMENSION (n) :: user_rhs
@@ -760,6 +760,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
     REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
+    REAL (pr), DIMENSION (ng) :: c
 
     !set up for arbitrary dimensionality
 
@@ -804,6 +805,9 @@ CONTAINS
     END DO
 
 
+    ! Create flux limiter/diffusion for current solution iteration
+    c = user_sound_speed(u_integrated,n_integrated,ng)
+    CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
 
 
     CALL hyperbolic(u_integrated, ng, user_rhs)
@@ -1267,7 +1271,7 @@ end if
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
+    c = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
@@ -1317,7 +1321,7 @@ end if
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-    user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
@@ -1436,7 +1440,7 @@ FUNCTION sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
   REAL (pr), DIMENSION (nwlt) :: sound_speed
 
-  sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
 

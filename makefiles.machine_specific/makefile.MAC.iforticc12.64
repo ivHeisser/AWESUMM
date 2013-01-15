@@ -18,8 +18,8 @@ CGNSLIBDIR		=	/usr/local/lib
 CGNSINC			=	/usr/local/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/usr/include/openmpi-x86_64
-MPILIB		=	-pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
+#MPIINC		=	-I/usr/include/openmpi-x86_64
+#MPILIB		=	-pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -29,9 +29,9 @@ ZOLTANINC		=	-I/usr/local/Zoltan/include
 
 
 ############################
-FC		=	ifort 
-FC77	=	$(FC)
-CC      =	icc
+FC	=	/opt/openmpi/bin/mpif90 #ifort 
+FC77	=	/opt/openmpi/bin/mpif77 #$(FC)
+CC      =	/opt/openmpi/bin/mpicc #icc
 LINK    =	$(FC)
 LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 

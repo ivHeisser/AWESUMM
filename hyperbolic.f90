@@ -33,7 +33,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag
+       hyperbolic, hyperbolic_diag, visc
   
 CONTAINS
   
@@ -175,7 +175,7 @@ CONTAINS
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
-    REAL (pr), DIMENSION (n) :: phiMin
+    REAL (pr), DIMENSION (n) :: phiMin, vMax
     REAL (pr) :: tmp2
 
 
@@ -231,15 +231,26 @@ CONTAINS
     ! Maximum characteristic speed x (1-phi)
     ! Use (1-phi) because we are adding viscosity instead of subtracting it
     ! as conventionally done in flux limited methods
+    vMask = 0.0_pr
     DO i=1,dim
        vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
     END DO
+    
+    ! Test directional instability
+    ! x-direction
+!    vMask(1:n,2) = 0.0_pr
+    visc = vMask(:,1)!v_back(:,1)
+!!$    ! y-direction
+!!$!    vMask(1:n,1) = 0.0_pr
+!!$    visc = vMask(:,2)!v_back(:,1)
+
 
     ! Must take maximum viscosity for i+1/2, i-1/2 locations
     CALL shift_by(vMask, phiTemp, n, 1)
     v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
     CALL shift_by(vMask, phiTemp, n, -1)
     v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+
 
   END SUBROUTINE set_diffusion2
 
@@ -250,8 +261,8 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: limiter
     REAL (pr), DIMENSION (n) :: zero, one
 
-    zero = 0_pr
-    one = 1_pr
+    zero = 0.0_pr
+    one = 1.0_pr
     
     SELECT CASE(limiter_type)
        CASE(0)    ! First order accurate

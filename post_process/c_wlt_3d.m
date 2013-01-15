@@ -42,7 +42,7 @@ color_scheme = 0;                                  % 0 standard, 1 - for vortici
 % end
 
 mrkcl = 'k';
-mrksz = 1.0;
+mrksz = 2.0;
 
 if nargin == 16      % s/p marker present
   spmarker = spm;
@@ -174,7 +174,7 @@ if( strcmp(fig_type , 'grid') )
     if( dim == 3 )
       plot3(xstm,ystm,zstm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz)
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]); 
-      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),(zmax-zmin)])
+%      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),(zmax-zmin)])
       grid on
       view(az,el);
       %xlabel('x');
@@ -183,7 +183,7 @@ if( strcmp(fig_type , 'grid') )
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
-      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
+%      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
       %ylabel('y');
     end
@@ -247,7 +247,7 @@ if( strcmp(fig_type , 'grid') )
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
-      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
+%      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
       %ylabel('y');
     end
@@ -395,6 +395,7 @@ if( strcmp(fig_type , 'solution') )
       ax1 = axes('position',[l1,b1,w1,h1]);
       set(ax1,'fontsize',16); 
       contourf(x,y,u(:,:,zslice),100,'Linecolor','none')
+%      meshc(x,y,u(:,:,zslice))
       if( nz ~= 1 )
         fprintf(' zSlice = %d\n', zslice );  
         title(['Solution, zSlice =' , num2str(zslice) ])

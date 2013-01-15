@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test4n.'
+file_gen = 'test4.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 

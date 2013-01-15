@@ -253,8 +253,8 @@ CONTAINS
 
     ! Weak Shock tube problem
 !    rho = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    rho = 0.5_pr*(1.0_pr-tanh((x(:,2))/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    p = .5_pr*(1.0_pr-tanh((x(:,2))/delta))*0.9_pr+0.1_pr
+    rho = 0.5_pr*(1.0_pr-tanh(-(x(:,2)-delta)/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    p = .5_pr*(1.0_pr-tanh(-(x(:,2)-delta)/delta))*0.9_pr+0.1_pr
 
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
@@ -1221,7 +1221,7 @@ end if
 !!$  END DO
 
   cmax   = MAXVAL( SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2) ) )
+         ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/u(:,n_var_den)**2 ) )
 
 
   scl(1) = MAXVAL ( ABS( u(1:nwlt,1) ) )
@@ -1261,24 +1261,29 @@ end if
     REAL (pr), DIMENSION (dim) :: cfl
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(nwlt) :: c
-    REAL (pr) :: cMax
+    REAL (pr) :: cMax, cSum
 
     use_default = .FALSE.
 
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
+    c = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
     
-
-    DO i = 1, dim
-       cfl(i) = MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,1))+c(:))* dt/h_arr(i,:) ) 
-!!$       cfl(1) = dt/h_arr(1,i)
+    
+    cSum = 0.0_pr
+    DO i=1,dim
+       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))) + c) *dt/h_arr(i,:) )
     END DO
-    cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    cfl_out = MAX (cfl_out, cSum)
+!!$    DO i = 1, dim
+!!$!       cfl(i) = MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,1))+c(:))* dt/h_arr(i,:) ) 
+!!$    cfl(i) = MAXVAL(SUM(ABS(u(:,n_var_mom(1:dim))),DIM=2)/u(:,n_var_den) + dim*c)*dt/h_arr(i,:)
+!!$    END DO
+!!$    cfl_out = MAX (cfl_out, MAXVAL(cfl))
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 
@@ -1318,7 +1323,7 @@ end if
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-    user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
@@ -1438,7 +1443,7 @@ FUNCTION sound_speed (u, neq, nwlt)
   REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
   REAL (pr), DIMENSION (nwlt) :: sound_speed
 
-  sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
 

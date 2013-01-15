@@ -785,7 +785,7 @@ CONTAINS
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 !!$    REAL (pr), DIMENSION (n) :: user_rhs
@@ -800,7 +800,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
     REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
-
+    ! Testing
+    REAL (pr), DIMENSION (ng) :: c
     !set up for arbitrary dimensionality
 
 !!$    p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
@@ -844,6 +845,9 @@ CONTAINS
     END DO
 
 
+    ! Create flux limiter/diffusion for current solution iteration
+    c = user_sound_speed(u_integrated,n_integrated,ng)
+    CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
 
 
     CALL hyperbolic(u_integrated, ng, user_rhs)
@@ -1300,24 +1304,29 @@ end if
     REAL (pr), DIMENSION (dim) :: cfl
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(nwlt) :: c
-    REAL (pr) :: cMax
+    REAL (pr) :: cMax, cSum
 
     use_default = .FALSE.
 
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
+    c = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
     
 
-    DO i = 1, dim
-       cfl(i) = MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,1))+c(:))* dt/h_arr(i,:) ) 
-!!$       cfl(1) = dt/h_arr(1,i)
+    cSum = 0.0_pr
+    DO i=1,dim
+       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))) + c) *dt/h_arr(i,:) )
     END DO
-    cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    cfl_out = MAX (cfl_out, cSum)
+!!$    DO i = 1, dim
+!!$!       cfl(i) = MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,1))+c(:))* dt/h_arr(i,:) ) 
+!!$    cfl = MAXVAL((SUM(ABS(u(:,n_var_mom(1:dim))),DIM=2) + dim*c))*dt/h_arr(i,:)
+!!$    END DO
+!!$    cfl_out = MAX (cfl_out, MAXVAL(cfl))
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 

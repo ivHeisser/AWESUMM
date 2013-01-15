@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test1.ti6.test_wlt.'
+file_gen = 'test1.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -153,7 +153,7 @@ u1 = 1.000000e-00	# u1: Initialization velocity
 
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
-hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
+hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
