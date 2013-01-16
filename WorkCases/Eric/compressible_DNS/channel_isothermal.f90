@@ -1349,7 +1349,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: p
 
     REAL (pr) :: Re_tau, r_max, PI
-    REAL (pr) :: fourier_coeff
+    REAL (pr) :: fourier_coeff, L_y, L_z
     REAL (pr), DIMENSION(nlocal) :: u_r
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
 
@@ -1399,19 +1399,28 @@ CONTAINS
      seed(:)=7
      call RANDOM_SEED(PUT=seed)
      DEALLOCATE(seed)
-     DO n=1,mxyz(2)*2**(j_mx-6)  !Set maximum frequency here: Nyquist at j_mx-2
+
+     L_y = (xyzlimits(2,2)-xyzlimits(1,2))/2.0_pr
+     L_z = (xyzlimits(2,3)-xyzlimits(1,3))/2.0_pr
+     DO n=1,mxyz(2)*2**(j_mx-5)  !Set maximum frequency here: Nyquist at j_mx-2
           !generate random coefficient
           call RANDOM_NUMBER(fourier_coeff)
           call parallel_global_sum(REAL=fourier_coeff)
           fourier_coeff = fourier_coeff/par_size  !same coefficient across all processors
+          !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
           fourier_coeff = (0.001_pr+0.005_pr*fourier_coeff)*(-1.0_pr)**REAL(n,pr)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
           !IF(par_rank == 0) PRINT *, 'a_n', n,fourier_coeff 
           
           !Fourier series
-          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-               *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-               *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+          !     *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+          !     *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+          
+          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+               *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+               *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
      END DO
 
      !Set Energy for constant temperature

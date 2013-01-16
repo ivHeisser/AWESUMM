@@ -53,9 +53,9 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-3  	#  EPS used in run  
-eps_adapt_steps = 000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -125,11 +125,11 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 4  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 2.00000e-03	#  tend  
-dt = 1.00000000e-03      #  dt
+t_end = 1.00000e-02	#  tend  
+dt = 5.00000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
