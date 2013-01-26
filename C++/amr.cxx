@@ -12,9 +12,9 @@
 #include <algorithm>
 #include <string>
 #include "amr.h"
-#include <sys/stat.h>      //ERIC: for mkdir in ensight format
-#include <string.h>      //ERIC: for mkdir in ensight format
-#include <iostream>      //ERIC: for str to int
+#include <sys/stat.h>    //for mkdir in ensight format
+#include <string.h>      //for mkdir in ensight format
+#include <iostream>      //for str to int
 
 #ifdef USE_TLL_TREE
 #include "tll_tree.h"    // for AMR::interpolate ()
@@ -607,8 +607,7 @@ void AMR::write_amr (const char* c, const char* file_type) {
 }
 
 
-//--------ERIC: ENSIGHT IN PROGRESS------------
-//-----------------------------------------------------------------------------------
+//----------------------------------------------------------------
 // Write data in ENSIGHT GOLD ASCI or binary file ( 2 or 3D)
 // Set internal AMR state ready for another writing
 void AMR::write_amr_ensght (const char* c, const char* file_type) {
@@ -741,7 +740,7 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   else
     fprintf (f, "%10d\n", size);      
 
-  set_cells (f, is_binary, 4);                               // write cell connectivities, 4 = Ensight format
+  set_cells (f, is_binary, 4);                              // write cell connectivities
 
 
 #ifdef EBUG_AMR
@@ -821,9 +820,18 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   fprintf (f, "filename start number:\t%4.4d\n",istation_start);            
   fprintf (f, "filename increment:\t%d\n",istation_step);            
   fprintf (f, "time values:");
-  for (int i = istation_start; i <= istation_number; i = i+istation_step)
-    fprintf (f, "\t%5.1f", (float) i);
 
+  int k;
+  k=1;
+  for (int i = istation_start; i <= istation_number; i = i+istation_step) 
+  {
+    if (k % 8 == 0)  
+    {
+    fprintf (f, "\n");
+    }
+    fprintf (f, "\t%5.1f", (float) i);
+    k++;
+  }
 
   fclose (f);
 
@@ -843,7 +851,6 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   size = 0;
   cells = 0;
 }
-//--------ERIC: ENSIGHT IN PROGRESS------------
 
 
 
@@ -1264,7 +1271,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 
 	int point_index [24] =
 	  { 
-	    P_(0), P_(1), P_(3), P_(2),
+	    P_(0), P_(1), P_(3), P_(2),  
 	    0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0};
 
 	
@@ -1295,8 +1302,8 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	  } else {
 	    point_index [4] = P_(4);                      // one Ensight hexa8 cell
 	    point_index [5] = P_(5);                     // for each 3D box
-	    point_index [6] = P_(6);
-	    point_index [7] = P_(7);
+	    point_index [6] = P_(7);
+	    point_index [7] = P_(6);  
 	    fwrite (point_index, sizeof(int), 8, file);
 	  }
 	} else {
