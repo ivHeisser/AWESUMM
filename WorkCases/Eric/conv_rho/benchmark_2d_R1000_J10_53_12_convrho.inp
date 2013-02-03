@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'benchmark_2d_R1000_J10_53_12_convrho_conv_dynvisc.'
+file_gen = 'benchmark_2d_R1000_J10_53_12_convrho_dynvisc.'
 results_dir = '/work/erbr9570/cbvp_vortex/benchmark_2d_R1000_J10_53_12_convrho/'
 #results_dir = './results_error/'
 ###############################################################################################################################################################
@@ -130,7 +130,7 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 1.00000e+02   	#  tbeg  
 t_end = 2.00000e+02	#  tend  
-dt = 1.25000e-03      #  dt
+dt = 1.00000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
@@ -148,9 +148,9 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0038      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/work/erbr9570/cbvp_vortex/benchmark_2d_R1000_J10_53_12_convrho/benchmark_2d_R1000_J10_53_12_convrho_conv.0200.p0.res'
+IC_filename = '/work/erbr9570/cbvp_vortex/benchmark_2d_R1000_J10_53_12_convrho/benchmark_2d_R1000_J10_53_12_convrho_dynvisc.0038.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -245,7 +245,7 @@ Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
-convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
