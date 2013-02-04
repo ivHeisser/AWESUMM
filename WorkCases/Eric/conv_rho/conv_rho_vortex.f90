@@ -344,11 +344,6 @@ CONTAINS
     
     user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + (Spenal +Spenal3)/eta_c*u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)
     
-    DO i = 1,dim
-       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
-            + (Spenal +Spenal3)/eta_c*u_integrated(:,ndrho) * - 0.5_pr*u_integrated(:,nvel(i))**2.0_pr/u_integrated(:,nden)**2.0_pr
-    END DO
-    
     !add on heat flux term
     user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
          + Spenal /eta_c * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*heat_flux &
