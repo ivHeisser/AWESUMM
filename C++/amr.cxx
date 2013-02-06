@@ -817,11 +817,41 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   fprintf (f, "\nTIME\n");            
   fprintf (f, "time set:\t%d\n",1);            
   fprintf (f, "number of steps:\t%d\n",istation_count);            
-  fprintf (f, "filename start number:\t%4.4d\n",istation_start);            
-  fprintf (f, "filename increment:\t%d\n",istation_step);            
-  fprintf (f, "time values:");
+  //fprintf (f, "filename start number:\t%4.4d\n",istation_start);            
+  //fprintf (f, "filename increment:\t%d\n",istation_step);            
+  //fprintf (f, "time values:");
+  fprintf (f, "filename numbers file:\t%s.fn.dat\n",filename_root.c_str());            
+  fprintf (f, "time values file:\t%s.tv.dat",filename_root.c_str());            
+  fclose (f);
+  fflush (stdout);
+
+  filename = results_directory + filename_root + "/" + filename_root + ".fn.dat";        // Casefile, overwrites everytime a station is written
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
 
   int k;
+  k=1;
+  for (int i = istation_start; i <= istation_number; i = i+istation_step) 
+  {
+    if (k % 8 == 0)  
+    {
+    fprintf (f, "\n");
+    }
+    fprintf (f, "\t%4d", i);
+    k++;
+  }
+
+  fclose (f);
+  fflush (stdout);
+
+  filename = results_directory + filename_root + "/" + filename_root + ".tv.dat";        // Casefile, overwrites everytime a station is written
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
+
   k=1;
   for (int i = istation_start; i <= istation_number; i = i+istation_step) 
   {
