@@ -646,10 +646,6 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, u, u_prev, meth)
 
     user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + (Spenal +Spenal3)/eta_c*(&
          u(:,neng)*u_prev(:,ndrho)/u_prev(:,nden) + u_prev(:,neng)*u(:,ndrho)/u_prev(:,nden) - u_prev(:,neng)*u_prev(:,ndrho)*u(:,nden)/u_prev(:,nden)**2.0_pr )
-    DO i = 1,dim
-        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + (Spenal +Spenal3)/eta_c* (& 
-             - 0.5_pr*u_prev(:,nvel(i))**2.0_pr*u(:,ndrho)/u_prev(:,nden)**2.0_pr + 0.5_pr*u_prev(:,nvel(i))**2.0_pr*u_prev(:,ndrho)*u(:,nden)/u_prev(:,nden)**3.0_pr )  !some kinetic energy perturbations omitted b/c of order of magnitude is negligible for a stationary obstacle
-    END DO
 
 
     !add on heat flux term
