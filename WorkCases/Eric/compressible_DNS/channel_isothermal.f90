@@ -954,6 +954,9 @@ MODULE user_case
   REAL (pr) :: buff_thick  !thickness of buffer region
   REAL (pr) :: upwind_norm
   REAL (pr) :: grav_coeff
+  REAL (pr), DIMENSION(1000) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr) :: Re_tau, Re_bulk                                                !spatio-temporal averaged values
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -969,7 +972,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE: External Flow '
+       PRINT * ,'CASE: Compressible Channel Flow '
        PRINT *, '*****************************************************'
     END IF
 
@@ -1349,7 +1352,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: p
 
     REAL (pr) :: Re_tau, r_max, PI
-    REAL (pr) :: fourier_coeff, L_y, L_z
+    REAL (pr) :: fourier_coeff, L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr), DIMENSION(nlocal) :: u_r
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
 
@@ -1400,15 +1403,21 @@ CONTAINS
      call RANDOM_SEED(PUT=seed)
      DEALLOCATE(seed)
 
-     L_y = (xyzlimits(2,2)-xyzlimits(1,2))/2.0_pr
-     L_z = (xyzlimits(2,3)-xyzlimits(1,3))/2.0_pr
-     DO n=1,mxyz(2)*2**(j_mx-5)  !Set maximum frequency here: Nyquist at j_mx-2
+     L_x   = (xyzlimits(2,1)-xyzlimits(1,1))/1.0_pr
+     x_mid = (xyzlimits(2,1)+xyzlimits(1,1))/2.0_pr
+     L_y   = (xyzlimits(2,2)-xyzlimits(1,2))/1.0_pr
+     y_mid = (xyzlimits(2,2)+xyzlimits(1,2))/2.0_pr
+     L_z   = (xyzlimits(2,3)-xyzlimits(1,3))/1.0_pr
+     z_mid = (xyzlimits(2,3)+xyzlimits(1,3))/2.0_pr
+     !IF(par_rank==0) PRINT *, PI,'limits',L_y,y_mid,L_z,z_mid
+
+     DO n=2,mxyz(2)*2**(j_mx-5)  !Set maximum frequency here: Nyquist at j_mx-2
           !generate random coefficient
           call RANDOM_NUMBER(fourier_coeff)
           call parallel_global_sum(REAL=fourier_coeff)
           fourier_coeff = fourier_coeff/par_size  !same coefficient across all processors
           !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
-          fourier_coeff = (0.001_pr+0.005_pr*fourier_coeff)*(-1.0_pr)**REAL(n,pr)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff = (0.03_pr+0.01_pr*fourier_coeff)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
           !IF(par_rank == 0) PRINT *, 'a_n', n,fourier_coeff 
           
           !Fourier series
@@ -1417,10 +1426,18 @@ CONTAINS
           !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
           !     *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
           
-          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-               *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-               *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+          !     *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+          !     *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+
+          u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**7.0_pr)
+          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid))*COS(8.0_pr*PI/L_x*(x(:,1)-x_mid))
+
+
+          u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*L_z/L_y*( COS(2.0_pr*PI*n/L_y*(x(:,2)-y_mid) )*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr) &
+               +SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*10.0_pr*(x(:,2)-y_mid)**4.0_pr*COS(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)  ) * SIN(2.0_pr*PI/L_z*(x(:,3)-z_mid))/n*COS(8.0_pr*PI/L_x*(x(:,1)-x_mid))
+
      END DO
 
      !Set Energy for constant temperature
@@ -1457,7 +1474,7 @@ CONTAINS
                    IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
                       u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
                    ELSE IF(ie == neng) THEN
-                      u(iloc(1:nloc),ie)              =  u(1:nloc,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst !temperatures
+                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst !temperatures
                    END IF
 
                  END IF
@@ -3167,7 +3184,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !ALIREZA: the body force is defined here
     gr_in(:) = 0.0_pr  !g's by species, then dimension
-    IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+    !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+    grav_coeff_hist = grav_coeff
+    Re_bulk_hist = Re
+    Re_tau_hist = 200.0_pr
+
 
 !    MW_in(:) = 1.0_pr
     MW_in(:) = gamm(:)
@@ -3281,6 +3302,96 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
 
+
+    REAL (pr), DIMENSION(nwlt) :: a_wall
+    INTEGER :: face_type, nloc, wlt_type, k, j_df
+    INTEGER :: ie, i_bnd,pts_total
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr) :: a_total, rho_w, rho_m, volume_total, vel_bulk
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
+
+
+    !Wall averaging:
+    DO i = 1,dim
+        v(:,i) = u(:,nvel(i))/u(:,nden)
+    END DO
+    CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
+
+    a_total = 0.0_pr
+    pts_total = 0
+
+    Re_tau = 0.0_pr
+    rho_w = 0.0_pr
+    DO j = 1, j_mn
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      !we have the necessary index for this point
+                      Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
+                      rho_w = rho_w + u(i_bnd,nden) 
+                      !PRINT *, u(i_bnd,nvel(2))
+                      !PRINT *, x(i_bnd,:)
+                      pts_total = pts_total+1
+                      !AREA CHECK
+                      a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
+                   END DO
+                END DO
+             END DO
+          END IF
+       END DO
+    END DO
+
+    !Bulk averaging
+    rho_m        = SUM(u(:,nden)*dA)
+    volume_total = SUM(dA)
+    vel_bulk     = SUM(u(:,nvel(1))*dA)
+   
+    !PRINT *, 'summing on proc', par_rank
+    !sum across processors
+    CALL parallel_global_sum(REAL=Re_tau)
+    CALL parallel_global_sum(REAL=rho_w)   
+    CALL parallel_global_sum(REAL=rho_m)   
+    CALL parallel_global_sum(REAL=volume_total)   
+    CALL parallel_global_sum(REAL=vel_bulk)   
+    CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
+    CALL parallel_global_sum(REAL=a_total)    !area_check
+
+    !Temporal averaging
+    !wall
+    Re_tau_hist(MOD(it,1000)+1)     = Re_tau/pts_total
+    rho_w    = rho_w/pts_total
+    Re_tau   = Re_tau/pts_total
+    !bulk
+    Re_bulk_hist(MOD(it,1000)+1)    = vel_bulk/volume_total*Re 
+    rho_m    = rho_m/volume_total 
+
+    !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
+    grav_coeff_hist(MOD(it,1000)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
+  
+    Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
+    Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
+    grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
+    IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+
+    IF(par_rank == 0) THEN 
+        PRINT *, '**********************************************'
+        PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
+        PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
+        PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
+        PRINT *, 'Grav_coeff', grav_coeff
+        PRINT *, '**********************************************'
+    END IF
 
 
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
@@ -3688,7 +3799,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
-
+    cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr))
     !calculate current Re_tau
 
     IF (par_rank.EQ.0) THEN
