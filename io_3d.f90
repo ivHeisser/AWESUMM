@@ -3815,7 +3815,7 @@ CONTAINS
        aim(2,2) = IMEXgamma
        aex(1,1) = IMEXgamma
        aex(2,1) = IMEXgamma-1.0_pr
-       aex(2,2) = 2.0_pr*(1.0_pr-IMEXdelta)
+       aex(2,2) = 2.0_pr*(1.0_pr-IMEXgamma)
        bim(1:2) = 1.0_pr/2.0_pr
        bex(1)   = 0.0_pr
        bex(2:3) = bim(1:2)
