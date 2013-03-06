@@ -3458,7 +3458,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !number of points in integration curve defined as a parameter
           DO i = 1,surf_pts  !calculate interpolation points
              x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
-             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
+             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i) +0.4_pr*COS(2.0_pr*pi*0.04255_pr*t) 
           END DO
           
           !filter out points not on local processor  ERIC:possibly use h vector
