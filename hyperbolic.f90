@@ -186,7 +186,7 @@ CONTAINS
 
     visc = 0.0_pr
 
-    IF(j_lev == j_mx) THEN
+    IF(j_lev >= J_hyper) THEN
 
        uTemp = 0.0_pr
        
@@ -393,7 +393,7 @@ CONTAINS
 
     INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
-    INTEGER :: j_df, wlt_type, face_type
+    INTEGER :: j_df, wlt_type, face_type, step
     INTEGER, DIMENSION(1:3**dim) :: i_nbhd
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
@@ -416,7 +416,7 @@ CONTAINS
     END DO
 
     ! Filter wavelets on finest level only
-    DO j = 1,j_in-1
+    DO j = 1,MIN(j_in-1,J_hyper-1)
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_in
@@ -453,8 +453,9 @@ CONTAINS
 
     !******************* Filtering  ******************************************
 
-    !---------- filtering only on level j=j_lev
-    DO j = 1, j_in
+    !---------- filtering only on levels j>=j_J_hyper
+    DO j = j_in,j_hyper,-1
+       step = 2**MIN(j_in-j,j_in-J_hyper)
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_in
@@ -464,18 +465,18 @@ CONTAINS
                    ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                    ! check if point on the boundary
                    ixyz_l=0; ixyz_h=0
-                   ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
-                   ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
-                   ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
-                   ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
+                   ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
+                   ixyz_h(1:dim) = MIN(ixyz(1:dim)+step, nxyz(1:dim))
+                   ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-step)
+                   ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+step)
 
-                   i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
+                   i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) )/step + 1
                    DO ii=1,dim
                       i_p(ii) = i_p(ii-1)*i_p(ii)
                    END DO
                    
                    DO ii=1,i_p(dim)
-                      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
+                      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step+ixyz_l(1:dim)                 
                       ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
                            + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                    END DO

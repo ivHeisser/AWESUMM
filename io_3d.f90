@@ -4065,6 +4065,9 @@ CONTAINS
        savevisc = .FALSE.
        call input_logical ('savevisc',savevisc,'default', &
        ' savevisc! TRUE - save numerical vicosity')
+       J_hyper = J_mx
+       call input_integer ('J_hyper',J_hyper,'default', &
+         'j_hyper: level at which the viscosity is added')
     END IF
 
     imask_obstacle = .FALSE.
