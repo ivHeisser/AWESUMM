@@ -17,6 +17,7 @@ MODULE hyperbolic_solver
   USE field
   USE input_file_reader
   USE wavelet_filters_mod
+  USE penalization
   IMPLICIT NONE
   PRIVATE
 
@@ -30,7 +31,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag
+       hyperbolic, hyperbolic_diag, shift_by
   
 CONTAINS
   
@@ -218,7 +219,7 @@ CONTAINS
           visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
        END IF
        
-       visc = vMask_loc*tmp1
+       visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
@@ -237,6 +238,7 @@ CONTAINS
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
           visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+!!$          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
     END IF
@@ -393,10 +395,19 @@ CONTAINS
 
     INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
-    INTEGER :: j_df, wlt_type, face_type, step
+    INTEGER :: j_df, wlt_type, face_type, step, jj
+!!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
+!!$    INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_nbhd
+!!$    REAL(pr), DIMENSION(:), ALLOCATABLE :: v_tmp
+    
     INTEGER, DIMENSION(1:3**dim) :: i_nbhd
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
+
+    
+!!$    IF (.NOT. ALLOCATED(ixyz_nbhd)) ALLOCATE(ixyz_nbhd(1:dim,1:(2**(j_in-j_hyper+1)+1)**dim))
+!!$    IF (.NOT. ALLOCATED(i_nbhd)) ALLOCATE(i_nbhd(1:(2**(j_in-j_hyper+1)+1)**dim))
+!!$    IF (.NOT. ALLOCATED(v_tmp)) ALLOCATE(v_tmp(1:(2**(j_in-j_hyper+1)+1)**dim))
 
     u = ABS(u)
 
@@ -414,20 +425,6 @@ CONTAINS
     DO i=1,dim
        i_p_nxyz(i) = i_p_nxyz(i-1)*(1+nxyz(i))
     END DO
-
-    ! Filter wavelets on finest level only
-    DO j = 1,MIN(j_in-1,J_hyper-1)
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_in
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
-    u_tmp =  u
 
 
 !!$ u_tmp = 0.0_pr
@@ -454,35 +451,50 @@ CONTAINS
     !******************* Filtering  ******************************************
 
     !---------- filtering only on levels j>=j_J_hyper
-    DO j = j_in,j_hyper,-1
-       step = 2**MIN(j_in-j,j_in-J_hyper)
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_in
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
-                   ! check if point on the boundary
-                   ixyz_l=0; ixyz_h=0
-                   ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
-                   ixyz_h(1:dim) = MIN(ixyz(1:dim)+step, nxyz(1:dim))
-                   ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-step)
-                   ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+step)
-
-                   i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) )/step + 1
-                   DO ii=1,dim
-                      i_p(ii) = i_p(ii-1)*i_p(ii)
+    DO jj = j_in, J_hyper, -1
+       u_tmp =  u
+       ! Filter wavelets on j<jj levels of resolution
+       DO j = 1,jj-1
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_in
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      u_tmp(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
                    END DO
-                   
-                   DO ii=1,i_p(dim)
-                      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step+ixyz_l(1:dim)                 
-                      ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
-                           + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+                END DO
+             END DO
+          END DO
+       END DO
+       step = 2**(j_in-jj)
+       DO j = jj, 1, -1
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_in
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                      ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                      ! check if point on the boundary
+                      ixyz_l=0; ixyz_h=0
+                      ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
+                      ixyz_h(1:dim) = MIN(ixyz(1:dim)+step, nxyz(1:dim))
+                      ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-step)
+                      ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+step)
+                      
+                      i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) )/step + 1
+                      DO ii=1,dim
+                         i_p(ii) = i_p(ii-1)*i_p(ii)
+                      END DO
+                      
+                      DO ii=1,i_p(dim)
+                         lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step+ixyz_l(1:dim)                 
+                         ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
+                              + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+                      END DO
+                      CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
+                      FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
+                      u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
                    END DO
-                   CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
-                   FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
-                   u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
                 END DO
              END DO
           END DO

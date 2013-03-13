@@ -313,6 +313,11 @@ CONTAINS
        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='new', IOSTAT=io_status)
        IF( io_status /= 0 ) CALL error_opening(file_name_log)
        CLOSE (UNIT_LOG)
+    ELSE IF ( ADJUSTL(FILE).EQ.'user_statz' ) THEN     !by Giuliano Nov 2012
+       OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS=TRIM(STATUS), IOSTAT=io_status)
+       IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='new', IOSTAT=io_status)
+       IF( io_status /= 0 ) CALL error_opening(file_name_user_statz)
+       CLOSE (UNIT_USER_STATZ)
     ELSE
        CALL error ( 'open_single_file: illegal FILE argument', IW=ignore_warnings )
        
@@ -4300,6 +4305,7 @@ CONTAINS
 
     IF (LEN_TRIM(par_rank_str).GT.2) THEN
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_user_statz = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_statz'    !by Giuliano
        file_name_log = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
     ELSE
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//'_user_stats'
