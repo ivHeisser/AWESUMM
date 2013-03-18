@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'case3_3.large10.'
+file_gen = 'case3_3.large10.test.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 

@@ -37,8 +37,8 @@ coord_max = 100.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
 coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
 
-eps_init = 4.0000000e-4  	#  EPS used to adapt initial grid  
-eps_run = 4.0000000e-4  	#  EPS used in run  
+eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-4  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
@@ -158,7 +158,7 @@ hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 2.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
-limiter_type = 3	# limiter_type: Minbee=1, van Leer=2, Superbee=3
+limiter_type = 2	# limiter_type: Minbee=1, van Leer=2, Superbee=3
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
