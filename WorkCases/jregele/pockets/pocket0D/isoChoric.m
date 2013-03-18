@@ -14,7 +14,7 @@ gamma=1.2;
 q=42;
 B=10;
 Eact=17;
-t_end = 8;
+t_end = 1;
 
 % Solve ode
 options = odeset('RelTol',1e-5','AbsTol',[1e-5]);
