@@ -1,0 +1,47 @@
+The directory contains:
+
+	1) bins.f90
+	   com_sol_aux.f90
+	   com_sol.f90
+	   makefile
+
+	Result file comparator. Compares wavelet locations and coefficient
+	values from two result files. Outputs various statistics.
+
+		In order to build the comparator, type:
+			make
+
+	2) input_make.sh
+	   input_make.rules_example
+
+	Script to generate input files for different test cases
+	from a single input file according to the rules
+	given in the input file for that script.
+
+		In order to run the script, type:
+		sh input_make.sh input_make.rules_example
+
+	3) RUN.sh
+	   RUN_2.sh
+	   RUN_3.sh
+	   RUN_lists.txt
+
+	The testing suite for AWCM code developers.
+
+		In order to run the all the testing scripts, type:
+		cd ../../ ; make tests
+
+		The scripts could also run separately as:
+		sh RUN.sh; sh RUN_2.sh; sh RUN_3.sh, or as
+		make test1; make test2; make test3
+
+	4) analyze_compare_solns_output.sh
+	   clean_results.sh
+	   compare_dbs.sh
+	   compare_exact_solns.sh
+	   compare_results.sh
+	   init_pairs.sh
+	   numerous_input_rules_generator.sh
+
+	Various testing scripts to be called from the testing suite RUN*.sh
+

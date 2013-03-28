@@ -1,0 +1,68 @@
+<html>
+<body>
+<pre>
+<h1>Build Log</h1>
+<h3>
+--------------------Configuration: wlt_3d_pseudo_dblines - Win32 Debug--------------------
+</h3>
+<h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP10B.tmp" with contents
+[
+netcdf.dll kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x5f5e100,0x5f5e100 /subsystem:console /profile /debug /machine:I386 /out:"Debug/wlt_3d_pseudo_dblines.exe" /libpath:"c:\dan\research\netcdf\lib" 
+.\Debug\case_isoturb_timeint_cn.obj
+.\Debug\ch_resolution_fs.obj
+.\Debug\d1mach.obj
+.\Debug\db_lines.obj
+.\Debug\default_util.obj
+.\Debug\derf.obj
+.\Debug\derfc.obj
+.\Debug\dgamma.obj
+.\Debug\dgeev.obj
+.\Debug\dgels.obj
+.\Debug\dqag.obj
+.\Debug\dqage.obj
+.\Debug\dtrsm.obj
+.\Debug\elliptic_solve_3d.obj
+.\Debug\endienness_small.obj
+.\Debug\fft.obj
+.\Debug\fft.interface.temperton.obj
+.\Debug\fft_util.obj
+.\Debug\fftpacktvms.obj
+.\Debug\gaussq.obj
+.\Debug\input_files_reader.obj
+.\Debug\io_3d.obj
+.\Debug\needblas.obj
+.\Debug\r1mach.obj
+.\Debug\read_data_wray.obj
+.\Debug\read_init.obj
+.\Debug\read_netcdf.obj
+.\Debug\sgs_models.obj
+.\Debug\shared_modules.obj
+.\Debug\spectra.obj
+.\Debug\time_int_cn.obj
+.\Debug\time_int_krylov_3d.obj
+.\Debug\time_integration_meth2.obj
+.\Debug\time_integration_meth2_aux.obj
+.\Debug\user_case_db_defs.obj
+.\Debug\user_elliptic_IC.obj
+.\Debug\util_3d.obj
+.\Debug\vector_util.obj
+.\Debug\wavelet_3d.obj
+.\Debug\wavelet_3d_lines.obj
+.\Debug\wlt_3d_main.obj
+.\Debug\zgetrf.obj
+.\Debug\zgetri.obj
+]
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP10B.tmp"
+<h3>Output Window</h3>
+Linking...
+netcdf.dll : fatal error LNK1136: invalid or corrupt file
+Error executing link.exe.
+
+
+
+<h3>Results</h3>
+wlt_3d_pseudo_dblines.exe - 1 error(s), 0 warning(s)
+</pre>
+</body>
+</html>

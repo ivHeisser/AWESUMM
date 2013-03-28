@@ -1,0 +1,71 @@
+######################################################################################
+#
+# melting.stanford.edu
+#
+######################################################################################
+
+
+COMPILE_MACHINE= $(HOSTNAME)
+ENDIENNESS = ENDIENNESS_SMALL
+FTAR	=	cvzf
+FC	=	/share/apps/mvapich/pgi/bin/mpif90
+FC77	=	/share/apps/mvapich/pgi/bin/mpif77
+#FC	=	pgf90
+#FC77	=	pgf77
+CC      =	gcc
+VTKLIB	=	-I/usr/include/vtk -L/usr/lib/vtk  -lvtkCommon -lvtkFiltering -lvtkIO -lvtkGraphics
+# NOTE f77  fftpacktvms.f will give error if bounds checking is used...
+
+#unoptimized
+ifeq ($(DEBUG),YES)
+#  FFLAGS  =   -C -g -O0 -Mbounds -Mpreprocess -tp k8-64 -mp
+  FFLAGS  =      -g -O0  -Mpreprocess -tp k8-64 # -mp
+  F77FLAGS  =   -g -O0  -Mpreprocess -tp k8-64 # -mp
+# optimized with debugging
+#FFLAGS  =   -g -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays
+#F77FLAGS = ${FFLAGS}
+
+
+else
+
+# Optimized
+  FFLAGS  =    -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+  F77FLAGS = ${FFLAGS} 
+endif 
+
+# auto parallelize: -Minfo -Mconcur
+ifeq ($(OPENMP),YES)
+  FFLAGS    :=   -mp  ${FFLAGS}
+  F77FLAGS  :=   -mp ${F77FLAGS}
+  OBJ_ARC_SPECIFIC = /opt/local/pgi/linux86-64/6.1/lib/omp_lib.o
+endif
+
+#profiling
+ifeq ($(PROFILE),YES)
+## Profile (hardware counters: -Mprof=hwcts )
+FFLAGS    :=   -Mprof=lines ${FFLAGS}
+F77FLAGS  :=   -Mprof=lines ${F77FLAGS}
+endif
+
+# Othe possible flags
+#no   FFLAGS  =   -fastsse -Mipa=fast,inline  -Mpreprocess -tp k8-64
+#If using more then 2Gb of memory:
+#-mcmodel=medium
+#To have arrays larger then 2Gb (only when compiling 64bit):
+#-Mlarge_arrays
+#Allow files bigger then 2Gb:
+#-Mlfs
+#FFLAGS  =   -fastsse -O3 -Mipa=fast -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+ 
+#possible flags -fast -r8 -O3 -tp k8-64 -Munroll -Mvect=sse -Mvect=assoc,cachesize:1048576 -Mcache_align -Kieee -Mvect=prefetch
+# We typically recommend using "-fastsse -Mipa=fast,inline". For most programs this flag set gives the best performance. You can also try "-fast", "-fastsse", "-fast -Mipa=fast", "-fastsse -O3 -Mipa=fast", etc. 
+
+RSIZE8 =  -r8
+#HDFLIBDIR = /export/local/netcdf-pgf64/lib
+#HDFINC = /export/local/hdf4.2r0-pgf64/include
+#HDFLIBDIR = /home/olegv/wlt_3d_DBs_trunk/WorkCases/Oleg/HomogeneousTurbulence/netcdf-pgf64
+HDFLIBDIR = /usr/local/lib
+HDFINC = /usr/local/lib
+LIBJPEG = .
+SUPPORT_HDF =  YES
+CLEANFLS =  *.o *.mod *.il  *.ipo fft/*.o fft/*.mod fft/*.il fft/*.ipo

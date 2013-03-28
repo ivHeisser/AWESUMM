@@ -1,0 +1,1 @@
+sqsub -o outfile_n32 -e errfile -r 4h -n 128 --mpp 4G -q mpi ./wlt_3d_parallel_sphere.out sphere.inp
