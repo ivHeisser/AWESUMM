@@ -104,11 +104,15 @@ CONTAINS
        !PRINT *, 'Distance function is calculated'
        !Find distance function
        !1D obstacle 
-       IF (dim ==1) THEN
+       IF (dim ==1 .AND. osc_sps) THEN
           !DST = 0.075_pr-ABS(    x(:,1) - 0.075_pr)  !closed obstacle centered at x = 0.075
 !          DST = x(:,1) - (- 0.001_pr*t_local)! - (-0.01_pr*SIN(5.0_pr*t_local+PI/2.0_pr)   )                           ! interface at origin
-          DST = x(:,1) - (-0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)   )                           ! interface at origin
-       ELSE
+          
+          DST = x(:,1) - (0.25_pr - 0.5_pr*t_local)
+          !DST = x(:,1) - (-0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)   )                           ! interface at origin
+       ELSE IF (dim==1 .AND. .NOT.(osc_sps)) THEN
+          DST = x(:,1)
+       ELSE   !multidimensional obstacle
           ! WEDGE ONLY:
           !pi = 2.0_pr*ASIN(1.0_pr)
           !xp= 0.0_pr
@@ -192,16 +196,18 @@ CONTAINS
        U_TARGET=0.0_pr
        !U_TARGET=-0.001_pr
        !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-       IF(dim==1) THEN
-          U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-       ELSE
-          IF(osc_sps) THEN
-             U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
-          ELSE
-             U_TARGET=0.0_pr
-          END IF
+       IF(dim==1 .AND. osc_sps) THEN
+          !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
+          U_TARGET=-0.5_pr
+           !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
+
+       END IF
+       IF(dim >1 .AND. osc_sps) THEN
+          U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
        END IF
     END IF
+            !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
+
 
   END SUBROUTINE user_dist
 
@@ -283,6 +289,7 @@ CONTAINS
         ELSE
                 CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
         END IF
+        !PRINT *, MINVAL(u_0), MAXVAL(u_0)
         Spenal2= Spenal
         Spenal3= Spenal
         !MASK within penal to add diffusion and sink
@@ -347,223 +354,223 @@ CONTAINS
                 du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
                 du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
         END IF
-    !For Navier-Stokes, zero out tangential velocity derivatives
-    IF(NS) THEN
-       du_diffBD((ne+1):(ne+dim),:,:) = 0.0_pr
-       du_diffFD((ne+1):(ne+dim),:,:) = 0.0_pr
-    END IF
-
-    !Set normal upwind+derivatives
-    DO j = 1,ne+dim
-       dudn(j,:) = 0.5_pr*SUM( du_diffBD(j, :, :)*(norm(:,:) + ABS(norm(:,:))) + du_diffFD(j, :, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
-    END DO
-
-    !set nu_n
-    nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
-    !nu_n = visc_factor_d *delta_Jmx
-
-    
-    ! RHS to zero inside of Brinkman zone
-    DO ie = 1,ne
-       user_rhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_rhs((ie-1)*ng+1:ie*ng) 
-    END DO 
+        !For Navier-Stokes, zero out tangential velocity derivatives
+        IF(NS) THEN
+           du_diffBD((ne+1):(ne+dim),:,:) = 0.0_pr
+           du_diffFD((ne+1):(ne+dim),:,:) = 0.0_pr
+        END IF
+        
+        !Set normal upwind+derivatives
+        DO j = 1,ne+dim
+           dudn(j,:) = 0.5_pr*SUM( du_diffBD(j, :, :)*(norm(:,:) + ABS(norm(:,:))) + du_diffFD(j, :, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
+        END DO
+        
+        !set nu_n
+        nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
+        !nu_n = visc_factor_d *delta_Jmx
+        
+        
+        ! RHS to zero inside of Brinkman zone
+        DO ie = 1,ne
+           user_rhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_rhs((ie-1)*ng+1:ie*ng) 
+        END DO
+        
+        IF(conv_drho) THEN 
+           !Convect normal derivative
+           user_rhs((ndrho-1)*ng+1:ndrho*ng) = user_rhs((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
+                - (Spenal)* dudn(ndrho,:)/eta_c &!use low order
+                - (Spenal3)*dudn(ndrho,:)/eta_c !use low order
+           user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) &   ! cont eq penalization
+                - Spenal*(-u_integrated(:,ndrho))/eta_c -Spenal3*(-u_integrated(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
+           DO ie = 1,dim 
+              user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+                   - (Spenal+Spenal3)*(-Unorm(:,ie)/ u_integrated(:,nden)*u_integrated(:,ndrho))/eta_c     !density target
+           END DO
+           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
+                + Spenal *u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
+                + Spenal3*u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)/eta_c   !remove evolutionary drho effects from Temperature slope
+        END IF
+        
+        !Continuity Equation
+        user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) &   ! cont eq penalization
+             - Spenal *(dudn(nden,:) )/eta_c &
+             - Spenal3*(dudn(nden,:) )/eta_c 
+        
+        !Momentum Equation
+        DO ie = 1,dim 
+           user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+                - Spenal * dudn(ne+ie,:)/eta_c  &       !tangential: Euler, ERIC:need density term
+                - Spenal3* dudn(ne+ie,:)/eta_c  &       !tangential: Euler
+                + penal*nu_n*u_integrated(:,nden)*SUM(d2u_brink(ie, :, :),DIM=2)  !artificial viscosity in non-conservative form
+           user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+                - penal*(Unorm(:,ie) - u_integrated(:,nden)*u_0(:,ie))/eta_b !&   !Normal & Navier-Stokes: Dirichlet
+           user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+                - Spenal *(Unorm(:,ie)/ u_integrated(:,nden) * dudn(nden,:) )/eta_c &
+                - Spenal3*(Unorm(:,ie)/ u_integrated(:,nden) * dudn(nden,:) )/eta_c 
+        END DO
+        
+        
+        !Energy Equation
+        DO ie = 1,dim
+           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
+                + Spenal *(   brink_var(:, ie)*( dudn(nvel(ie),:) - dudn(nden,:)*brink_var(:, ie) )         )/eta_c   &            !do not convect no-slip
+                + Spenal3*( brink_var(:, ie)*(dudn(nvel(ie),:) - dudn(nden,:)*brink_var(:, ie) ))/eta_c   &            !do not convect no-slip
+                + penal*nu_n*Unorm(:, ie)*SUM(d2u_brink(ie, :, :),DIM=2)  &                               !artificial viscosity in non-conservative form
+                - penal*(Unorm(:, ie)*(Unorm(:, ie)/u_integrated(:,nden) - u_0(:,ie)))/eta_b ! &                   ! Dirichlet velocity BC term
+           !+ Spenal * 0.5_pr*   Unorm(:,ie)**2.0_pr/u_integrated(:,nden)**2.0_pr *u_integrated(:, ndrho)  /eta_c &   !These terms part of specific total energy added later
+           !+ Spenal3* 0.5_pr*   Unorm(:,ie)**2.0_pr/u_integrated(:,nden)**2.0_pr *u_integrated(:, ndrho)  /eta_c
+        END DO
+        !user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) !ERIC: is this used?
+        
+        ! ------- NEED TO CONSISTENTLY UPDATE du to duFD and duBD--------------------
+        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
+             - Spenal * dudn(neng,:)/eta_c &  !convect energy (for Neumann/Robin temperature condition)
+             - Spenal3* dudn(neng,:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
+        
+        !add on Neumann/Robin condition targets
+        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+             + Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
+             + Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
+        
+        user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+             + Spenal  * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c &
+             + Spenal3 * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c
+        
+        !Use Conservative form
+        
+        DO i=1,dim
+           vTemp(1:nwlt,i) = Spenal2
+        END DO
+        
+        CALL shift_by(vTemp, v_for, nwlt, 1)
+        v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+        CALL shift_by(vTemp, v_back, nwlt, -1)
+        v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)
+        
+        
+        !Diffusion
+        
+        DO ie = 1,ne
+           IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
+              !       IF( NOT(NS .AND. (ANY(nvel==ie))) ) THEN  !skip velocity components for NS
+              shift = ng*(ie-1)
+              !--Go through all Boundary points that are specified
+              i_p_face(0) = 1
+              DO i=1,dim
+                 i_p_face(i) = i_p_face(i-1)*3
+              END DO
+              DO face_type = 0, 3**dim - 1
+                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                 CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                 IF(nloc > 0 ) THEN 
+                    DO i = 1, dim
+                       !user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n *&
+                       !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+                       
+                       user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) ))*visc_factor_n&
+                            *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diffFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diffBD(ie,iloc(1:nloc),i) )  
+                    END DO
+                 END IF
+              END DO
+           END IF
+        END DO
+        
+        !----------------Add curvature related adjustment for penalization terms
+        IF (doCURV) THEN
+           ! Calculate additional parameters we'll need to simplify equations-----------------------------------
+           DO i = 1, dim
+              vel_tan(:, i) = Utan(:, i)/u_integrated(:, nden)                           ! Actual tangential velocity components
+              vel_norm(:, i) = Unorm(:, i)/u_integrated(:, nden)                         ! Actual normal velocity components
+              vel_void(:, i) = u_integrated(:, nvel(i))/u_integrated(:, nden)            ! Actual velocity components
+           END DO
+           
+           p = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_integrated(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
+           
+           A = SUM(Utan**2.0_pr, DIM=2)/p                                                        ! A parameter, see pdf file for details
+           DO i = 1, dim
+              B(:, i) = A*vel_tan(:, i)                                                     ! B parameter, see pdf file for details
+           END DO
+           C = SUM(Utan*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                                    ! C parameter, see pdf file for details
+           F = A*(SUM(vel_tan**2.0_pr + ( 1.0_pr - 2.0_pr*doNORM)*vel_norm**2.0_pr, DIM=2))/2.0_pr    ! F parameter, see pdf file for details
+           !-----------------------------------------------------------------------------------------------------
+           curv(:) = 0.0_pr
+           CALL c_diff_fast(norm, dn, d2n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim)
+           ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+           DO i = 1, dim
+              curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
+           END DO
+           curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
+           ! Add curvature to continuity
+           user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) + curv*A
+           ! Add curvature to momentum equation
+           DO ie = 1,dim 
+              user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
+           END DO
+           ! Add curvature to energy equation
+           user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
+        END IF
+        !-----------------------------------------------------------------------
+        
+     END IF
+     
+     IF( do_Adp_Eps_Spatial_Evol ) & 
+          CALL user_rhs__VT (user_rhs, u_integrated, du_diff(1:ne,:,:), d2u_diff(1:ne,:,:)) ! Cf: OPTIONAL
+     
+     
+   END SUBROUTINE Brinkman_rhs
    
-    IF(conv_drho) THEN 
-       !Convect normal derivative
-       user_rhs((ndrho-1)*ng+1:ndrho*ng) = user_rhs((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
-            - (Spenal)* dudn(ndrho,:)/eta_c &!use low order
-            - (Spenal3)*dudn(ndrho,:)/eta_c !use low order
-       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) &   ! cont eq penalization
-            - Spenal*(-u_integrated(:,ndrho))/eta_c -Spenal3*(-u_integrated(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
-       DO ie = 1,dim 
-          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-               - (Spenal+Spenal3)*(-Unorm(:,ie)/ u_integrated(:,nden)*u_integrated(:,ndrho))/eta_c     !density target
-       END DO
-       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
-            + Spenal *u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
-            + Spenal3*u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)/eta_c   !remove evolutionary drho effects from Temperature slope
-    END IF
-
-    !Continuity Equation
-    user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) &   ! cont eq penalization
-         - Spenal *(dudn(nden,:) )/eta_c &
-         - Spenal3*(dudn(nden,:) )/eta_c 
-    
-    !Momentum Equation
-    DO ie = 1,dim 
-       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - Spenal * dudn(ne+ie,:)/eta_c  &       !tangential: Euler, ERIC:need density term
-            - Spenal3* dudn(ne+ie,:)/eta_c  &       !tangential: Euler
-            + penal*nu_n*u_integrated(:,nden)*SUM(d2u_brink(ie, :, :),DIM=2)  !artificial viscosity in non-conservative form
-       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - penal*(Unorm(:,ie) - u_integrated(:,nden)*u_0(:,ie))/eta_b !&   !Normal & Navier-Stokes: Dirichlet
-       user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-            - Spenal *(Unorm(:,ie)/ u_integrated(:,nden) * dudn(nden,:) )/eta_c &
-            - Spenal3*(Unorm(:,ie)/ u_integrated(:,nden) * dudn(nden,:) )/eta_c 
-    END DO
-
-
-    !Energy Equation
-    DO ie = 1,dim
-       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
-            + Spenal *(   brink_var(:, ie)*( dudn(nvel(ie),:) - dudn(nden,:)*brink_var(:, ie) )         )/eta_c   &            !do not convect no-slip
-            + Spenal3*( brink_var(:, ie)*(dudn(nvel(ie),:) - dudn(nden,:)*brink_var(:, ie) ))/eta_c   &            !do not convect no-slip
-            + penal*nu_n*Unorm(:, ie)*SUM(d2u_brink(ie, :, :),DIM=2)  &                               !artificial viscosity in non-conservative form
-            - penal*(Unorm(:, ie)*(Unorm(:, ie)/u_integrated(:,nden) - u_0(:,ie)))/eta_b ! &                   ! Dirichlet velocity BC term
-            !+ Spenal * 0.5_pr*   Unorm(:,ie)**2.0_pr/u_integrated(:,nden)**2.0_pr *u_integrated(:, ndrho)  /eta_c &   !These terms part of specific total energy added later
-            !+ Spenal3* 0.5_pr*   Unorm(:,ie)**2.0_pr/u_integrated(:,nden)**2.0_pr *u_integrated(:, ndrho)  /eta_c
-    END DO
-    !user_rhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_rhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_rhs((neng-1)*ng+1:neng*ng) !ERIC: is this used?
-    
-       ! ------- NEED TO CONSISTENTLY UPDATE du to duFD and duBD--------------------
-    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
-         - Spenal * dudn(neng,:)/eta_c &  !convect energy (for Neumann/Robin temperature condition)
-         - Spenal3* dudn(neng,:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
    
-    !add on Neumann/Robin condition targets
-    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-         + Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
-         + Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
-
-    user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-         + Spenal  * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c &
-         + Spenal3 * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c
-
-    !Use Conservative form
-
-    DO i=1,dim
-       vTemp(1:nwlt,i) = Spenal2
-    END DO
-
-    CALL shift_by(vTemp, v_for, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
-    CALL shift_by(vTemp, v_back, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)
-    
-
-    !Diffusion
-    
-    DO ie = 1,ne
-       IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
-!       IF( NOT(NS .AND. (ANY(nvel==ie))) ) THEN  !skip velocity components for NS
-          shift = ng*(ie-1)
-          !--Go through all Boundary points that are specified
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                DO i = 1, dim
-                   !user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n *&
-                   !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
-                   
-                   user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) ))*visc_factor_n&
-                        *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diffFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diffBD(ie,iloc(1:nloc),i) )  
-                END DO
-             END IF
-          END DO
-       END IF
-    END DO
-       
-!----------------Add curvature related adjustment for penalization terms
-    IF (doCURV) THEN
-       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
-       DO i = 1, dim
-          vel_tan(:, i) = Utan(:, i)/u_integrated(:, nden)                           ! Actual tangential velocity components
-          vel_norm(:, i) = Unorm(:, i)/u_integrated(:, nden)                         ! Actual normal velocity components
-          vel_void(:, i) = u_integrated(:, nvel(i))/u_integrated(:, nden)            ! Actual velocity components
-       END DO
-
-       p = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_integrated(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
-
-       A = SUM(Utan**2.0_pr, DIM=2)/p                                                        ! A parameter, see pdf file for details
-       DO i = 1, dim
-          B(:, i) = A*vel_tan(:, i)                                                     ! B parameter, see pdf file for details
-       END DO
-       C = SUM(Utan*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                                    ! C parameter, see pdf file for details
-       F = A*(SUM(vel_tan**2.0_pr + ( 1.0_pr - 2.0_pr*doNORM)*vel_norm**2.0_pr, DIM=2))/2.0_pr    ! F parameter, see pdf file for details
-       !-----------------------------------------------------------------------------------------------------
-       curv(:) = 0.0_pr
-       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim)
-       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
-       DO i = 1, dim
-          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
-       END DO
-       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
-       ! Add curvature to continuity
-       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) + curv*A
-       ! Add curvature to momentum equation
-       DO ie = 1,dim 
-          user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
-       END DO
-       ! Add curvature to energy equation
-       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
-    END IF
-!-----------------------------------------------------------------------
-
-    END IF
-
-    IF( do_Adp_Eps_Spatial_Evol ) & 
-         CALL user_rhs__VT (user_rhs, u_integrated, du_diff(1:ne,:,:), d2u_diff(1:ne,:,:)) ! Cf: OPTIONAL
-
-
-  END SUBROUTINE Brinkman_rhs
-
-
-! find Jacobian of Right Hand Side of the problem
-SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth)
-    USE penalization
-    USE user_case_vars
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: meth
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: ulc, u_prev
-    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: user_Drhs
-    REAL (pr), DIMENSION (ng,dim)     :: Unorm, Unorm_prev, Utan, Utan_prev, norm
-    REAL (pr), DIMENSION (ng,2*dim)     :: brink_var     !for non-stationary obstacle
-    REAL (pr), DIMENSION (dim*2,ng,dim) :: d2u_brink
-
-    REAL (pr), DIMENSION (ne*2,ng,dim) :: du_pass
-    REAL (pr), DIMENSION (2*(ne+dim),ng) :: dudn
-    REAL (pr), DIMENSION (ng,dim)     :: u_0     !for non-stationary obstacle
-
-    REAL (pr), DIMENSION (ng) :: Spenal,Spenal2,Spenal3
-    REAL (pr) :: slope, offset
-
-    REAL (pr) :: delta_Jmx, nu_n
-    REAL (pr) :: cbvp_t
-
-    INTEGER :: ie, shift,i,j, idim
-    INTEGER :: meth_central, meth_backward, meth_forward  
-
-    REAL (pr), DIMENSION (ng,2*(ne+dim)) :: u_diff
-    REAL (pr), DIMENSION (2*(ne+dim),ng,dim) :: du_diff, du_diffFD, du_diffBD, d2u_diff
-    INTEGER :: n_deriv
-
-    REAL (pr), DIMENSION(ng) :: curv                 ! curvature
-    REAL (pr), DIMENSION (dim, ng, dim) :: dn, d2n   ! derivative of normal
-
-    REAL (pr), DIMENSION (ng) :: p, p_prev                   ! pressure, for curvature adjustment if applicable
-    REAL (pr), DIMENSION(ng, dim) :: vel_tan, vel_norm, vel_void
-    REAL (pr), DIMENSION(ng, dim) :: vel_tan_prev, vel_norm_prev, vel_void_prev
-    REAL (pr), DIMENSION (ng)     :: A, C, F
-    REAL (pr), DIMENSION (ng)     :: A_prev, C_prev, F_prev
-    REAL (pr), DIMENSION(ng, dim) :: B, B_prev
-
-    INTEGER :: prev_shift
-
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
-
-    REAL (pr), DIMENSION(2*ng,2*(ne+2*dim)) ::uh_vector
-    REAL (pr), DIMENSION(2*(ne+2*dim),2*ng,dim) ::du_vector, d2u_vector
-    INTEGER, DIMENSION(2) :: meth_vector
+   ! find Jacobian of Right Hand Side of the problem
+   SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth)
+     USE penalization
+     USE user_case_vars
+     IMPLICIT NONE
+     INTEGER, INTENT(IN) :: meth
+     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: ulc, u_prev
+     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: user_Drhs
+     REAL (pr), DIMENSION (ng,dim)     :: Unorm, Unorm_prev, Utan, Utan_prev, norm
+     REAL (pr), DIMENSION (ng,2*dim)     :: brink_var     !for non-stationary obstacle
+     REAL (pr), DIMENSION (dim*2,ng,dim) :: d2u_brink
+     
+     REAL (pr), DIMENSION (ne*2,ng,dim) :: du_pass
+     REAL (pr), DIMENSION (2*(ne+dim),ng) :: dudn
+     REAL (pr), DIMENSION (ng,dim)     :: u_0     !for non-stationary obstacle
+     
+     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2,Spenal3
+     REAL (pr) :: slope, offset
+     
+     REAL (pr) :: delta_Jmx, nu_n
+     REAL (pr) :: cbvp_t
+     
+     INTEGER :: ie, shift,i,j, idim
+     INTEGER :: meth_central, meth_backward, meth_forward  
+     
+     REAL (pr), DIMENSION (ng,2*(ne+dim)) :: u_diff
+     REAL (pr), DIMENSION (2*(ne+dim),ng,dim) :: du_diff, du_diffFD, du_diffBD, d2u_diff
+     INTEGER :: n_deriv
+     
+     REAL (pr), DIMENSION(ng) :: curv                 ! curvature
+     REAL (pr), DIMENSION (dim, ng, dim) :: dn, d2n   ! derivative of normal
+     
+     REAL (pr), DIMENSION (ng) :: p, p_prev                   ! pressure, for curvature adjustment if applicable
+     REAL (pr), DIMENSION(ng, dim) :: vel_tan, vel_norm, vel_void
+     REAL (pr), DIMENSION(ng, dim) :: vel_tan_prev, vel_norm_prev, vel_void_prev
+     REAL (pr), DIMENSION (ng)     :: A, C, F
+     REAL (pr), DIMENSION (ng)     :: A_prev, C_prev, F_prev
+     REAL (pr), DIMENSION(ng, dim) :: B, B_prev
+     
+     INTEGER :: prev_shift
+     
+     INTEGER :: face_type, nloc
+     INTEGER, DIMENSION(0:dim) :: i_p_face
+     INTEGER, DIMENSION(dim) :: face
+     INTEGER, DIMENSION(nwlt) :: iloc
+     
+     REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
+     
+     REAL (pr), DIMENSION(2*ng,2*(ne+2*dim)) ::uh_vector
+     REAL (pr), DIMENSION(2*(ne+2*dim),2*ng,dim) ::du_vector, d2u_vector
+     INTEGER, DIMENSION(2) :: meth_vector
 
     IF(t.LE.1.0_pr) THEN
        cbvp_t = cbvp_B*t/1.0_pr
@@ -589,309 +596,307 @@ SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth)
 
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
     ELSE
-
-
-    meth_central  = meth + BIASING_NONE
-    meth_backward = meth + BIASING_BACKWARD
-    meth_forward  = meth + BIASING_FORWARD
-
-        !PRINT *, "Drhs, t:", t
-
-    IF (use_dist) THEN
-       CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
-       Spenal = dist
-    ELSE
-       CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
-    END IF
-    Spenal2= Spenal
-    Spenal3= Spenal
-    !MASK within penal to add diffusion and sink
-    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
-
-    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*delta_Jmx)
-    offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
-    Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
-    !Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal  !core
-    Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
-    !Spenal2 = penal
-    Spenal3 = 0.0_pr
-    !   Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
-
-
-    IF (NS) THEN
-       DO idim =1,dim
-          Utan(:, idim) = 0.0_pr
-          Utan_prev(:, idim) = 0.0_pr
-          Unorm (:,idim) = ulc(:, nvel(idim))  
-          Unorm_prev(:, idim) = u_prev(:, nvel(idim))
-       END DO
-    ELSE  !ERIC: double check this for Euler Eqs
-       Utan(:, 1) = 0.0_pr
-       Utan_prev(:, 1) = 0.0_pr
-       DO idim = 1, dim
-          Utan(:, 1) = Utan(:,1)+ ulc(:, nvel(idim))*norm(:,idim)
-          Utan_prev(:, 1) = Utan_prev(:,1)+ u_prev(:, nvel(idim))*norm(:,idim)
-       END DO
-       DO idim = 1, dim
-          Unorm(:, idim) = Utan(:,1)*norm(:,idim)
-          Unorm_prev(:, idim) = Utan_prev(:,1)*norm(:,idim)
-       END DO
-       DO idim = 1,dim
-          Utan(:,idim) = ulc(:, nvel(idim))-Unorm(:,idim)
-          Utan_prev(:,idim) = u_prev(:, nvel(idim)) - Unorm_prev(:,idim)
-       END DO
-    END IF
-    n_deriv = (ne+dim)*2 ! taking all of the derivatives because all perterbations are listed before previous  (maintain shift)
-
-
-    !Take all high order derivatives at the same time -------
-    !get normal derivatives
-    prev_shift = ne+dim
-    !perturbations
-    u_diff(:,1:ne) = ulc
-    u_diff(:,nvel(1):nvel(dim)) = Unorm(:, 1:dim)
-    u_diff(:,(ne+1):(ne+dim)) = Utan(:, 1:dim)
-    !pervious
-    u_diff(:,1+prev_shift:ne+prev_shift) = u_prev
-    u_diff(:,nvel(1)+prev_shift:nvel(dim)+prev_shift) = Unorm_prev(:, 1:dim)
-    u_diff(:,(ne+1)+prev_shift:(ne+dim)+prev_shift) = Utan_prev(:, 1:dim)
-
-    brink_var(:,1) = ulc(:,nden)  !reuse variable
-    brink_var(:,2) = u_prev(:,nden)  !reuse variable
-    CALL c_diff_fast(brink_var(:,1:2), du_diff(1:2, :, :), d2u_diff(1:2, :, :), j_lev, ng, LOW_ORDER, 10, 2, 1, 2)  !density derivative for convecting
-    !PRINT *, 'u_ndrho1:', MINVAL(u_diff(:,1)*penal), MAXVAL(u_diff(:,1)*penal)
-
-    u_diff(:,ndrho)            = SUM(norm(:,:)*du_diff(1,:,:),DIM=2)*(1.0_pr-penal)+   ulc(:,ndrho)*penal  !normal density derivative
-    u_diff(:,ndrho+prev_shift) = SUM(norm(:,:)*du_diff(2,:,:),DIM=2)*(1.0_pr-penal)+u_prev(:,ndrho)*penal  !normal density derivative
-
-
-    DO i=1,dim
-       brink_var(:,i)       = (Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*ulc(:,nden))/u_prev(:,nden)**2.0_pr
-       brink_var(:,i+dim)   = Unorm_prev(:,i)/u_prev(:,nden)
-    END DO
-
-    !PRINT *, 'ne', ne, 'ndrho', neng, 'n_deriv', n_deriv, 'prev_shift', prev_shift
-    !PRINT *, 'u_ndrho2:', MINVAL(u_diff(:,ndrho)*penal), MAXVAL(u_diff(:,ndrho)*penal)
-
-
-    CALL    c_diff_fast(brink_var(:,1:2*dim), du_diff(1:2*dim, :, :), d2u_brink(1:2*dim, :, :), j_lev, ng, meth_central, 01, 2*dim, 1, 2*dim)
-    IF(.NOT. meth_vect_diff ) THEN
-       CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
-       CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward,  10, n_deriv, 1, n_deriv)
-    ELSE
-       meth_vector(1) = meth_backward
-       meth_vector(2) = meth_forward
-       uh_vector(1:ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
-       uh_vector(ng+1:2*ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
-       CALL c_diff_fast_vector(uh_vector(:,1:n_deriv), du_vector(1:n_deriv, :, :), d2u_vector(1:n_deriv, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, n_deriv, 1, n_deriv)
-       du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
-       du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
-    END IF
-    IF(NS) THEN  !verify that tangential derivatives are zero
-       du_diffBD((ne+1):(ne+dim),:,:) = 0.0_pr
-       du_diffFD((ne+1):(ne+dim),:,:) = 0.0_pr
-       du_diffBD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
-       du_diffFD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
-    END IF
-
-    !PRINT *, 'duFD_drho:', MINVAL(du_diffFD(neng,:,1)*penal), MAXVAL(du_diffFD(neng,:,1)*penal)
-    !PRINT *, 'duBD_drho:', MINVAL(du_diffBD(neng,:,1)*penal), MAXVAL(du_diffBD(neng,:,1)*penal)
-
-
-    !Set normal derivatives upwind
-    DO j = 1,n_deriv
-       dudn(j,:) = 0.5_pr*SUM( du_diffBD(j, :, :)*(norm(:,:) + ABS(norm(:,:))) + du_diffFD(j, :, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
-    END DO
-
-    !PRINT *, 'dudn_ndrho:', MINVAL(dudn(ndrho,:)*penal), MAXVAL(dudn(ndrho,:)*penal)
-
-
-    !set nu_n
-    nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
-    !nu_n = visc_factor_d *delta_Jmx
-
-    ! sets NN RHS to zero inside of Brinkman zone
-    DO ie = 1,ne
-       user_Drhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs((ie-1)*ng+1:ie*ng) 
-    END DO
-
-    !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
-    !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
-
-    !PRINT *, 'DRHO2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal)
-  
-    IF(conv_drho) THEN 
-       !Convect normal derivative
-       user_Drhs((ndrho-1)*ng+1:ndrho*ng) = user_Drhs((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
-            - (Spenal)* dudn(ndrho,:)/eta_c &!use low order
-            - (Spenal3)*dudn(ndrho,:)/eta_c !use low order
-       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
-            - Spenal *(-ulc(:,ndrho))/eta_c - Spenal3 *(-ulc(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
-       DO ie = 1,dim 
-          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-            - (Spenal+Spenal3)*(-brink_var(:,ie+dim) *ulc(:,ndrho)     )/eta_c   &   !density target
-            - (Spenal+Spenal3)*(-brink_var(:,ie)     *u_prev(:,ndrho))/eta_c       !density target
-       END DO
-       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
-            + Spenal *ulc(:,ndrho)* u_prev(:,neng)/u_prev(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
-            + Spenal *u_prev(:,ndrho) * (ulc(:,neng)*u_prev(:,nden)-u_prev(:,neng)*ulc(:,nden) )/u_prev(:,nden)**2.0_pr/eta_c & !remove evolutionary drho effects from Temperature slope
-            + Spenal3*ulc(:,ndrho)* u_prev(:,neng)/u_prev(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
-            + Spenal3*u_prev(:,ndrho) * (ulc(:,neng)*u_prev(:,nden)-u_prev(:,neng)*ulc(:,nden) )/u_prev(:,nden)**2.0_pr/eta_c  !remove evolutionary drho effects from Temperature slope
-    END IF
-
-    !Continuity Equation
-    user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
-         - Spenal *  (dudn(nden,:))/eta_c &
-         - Spenal3*  (dudn(nden,:))/eta_c 
-
-    !PRINT *, 'DEN_2:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
-    !PRINT *, 'DRHO_2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
-
-    !Momentum Equation
-    DO ie = 1,dim 
-       user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - Spenal * dudn(ne+ie,:)/eta_c  & !tangential :Euler
-            - Spenal3* dudn(ne+ie,:)/eta_c  & !tangential: Euler
-            + penal*nu_n *ulc(:,nden)     *SUM(d2u_brink(dim+ie, :, :),DIM=2) & !artificial viscosity in non-conservative form
-            + penal*nu_n *u_prev(:,nden)*SUM(d2u_brink(ie, :, :)    ,DIM=2)   !artificial viscosity in non-conservative form
-       user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - penal*(Unorm(:,ie) - ulc(:,nden)*u_0(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
-       user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-            - Spenal *( brink_var(:,ie+dim) * dudn(nden,:)            )/eta_c &
-            - Spenal *( brink_var(:,ie)     * dudn(nden+prev_shift,:) )/eta_c &
-            - Spenal3*( brink_var(:,ie+dim) * dudn(nden,:)            )/eta_c &
-            - Spenal3*( brink_var(:,ie)     * dudn(nden+prev_shift,:) )/eta_c 
-    END DO
-    !PRINT *, 'ENG1:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-
-    !Energy Equation
-    DO ie = 1,dim
-       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng)  &
-            + Spenal *( brink_var(:, ie+dim) *(dudn(nvel(ie),:)            - dudn(nden+prev_shift,:)*brink_var(:, ie) - dudn(nden,:)*brink_var(:, ie+dim)) )/eta_c   &    !do not convect no-slip
-            + Spenal *( brink_var(:, ie)     *(dudn(nvel(ie)+prev_shift,:) - dudn(nden+prev_shift,:)*brink_var(:, ie+dim)                                ) )/eta_c   &   !do not convect no-slip
-            + Spenal3*( brink_var(:, ie+dim) *(dudn(nvel(ie),:)            - dudn(nden+prev_shift,:)*brink_var(:, ie) - dudn(nden,:)*brink_var(:, ie+dim)) )/eta_c   &     
-            + Spenal3*( brink_var(:, ie)     *(dudn(nvel(ie)+prev_shift,:) - dudn(nden+prev_shift,:)*brink_var(:, ie+dim)                                ) )/eta_c   &            
-            + penal*nu_n*( Unorm(:, ie)*SUM(d2u_brink(ie+dim, :, :),DIM=2) +  Unorm_prev(:, ie)*SUM(d2u_brink(ie, :, :),DIM=2) )   &          !artificial viscosity in non-conservative form
-            - penal*(     Unorm_prev(:, ie)*brink_var(:, ie) + Unorm(:, ie)*brink_var(:, ie+dim) - Unorm(:, ie)*u_0(:,ie)  )/eta_b ! &                   ! velocity BC term
-    END DO
-   ! user_Drhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_Drhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_Drhs((neng-1)*ng+1:neng*ng) !ERIC: is this used?
-    !PRINT *, 'ENG1:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-
-    user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
-         - Spenal * dudn(neng,:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
-    !PRINT *, 'ENG2:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-    user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
-         - Spenal3* dudn(neng,:)/eta_c 
-    !PRINT *, 'ENG3:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-
-    !PRINT *, 'ENG4:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-
-    !add on Neumann/Robin condition targets
-    user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-         + Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
-         + Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
-    DO i = 1,dim
-       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-            + Spenal  * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+i:1+dim),DIM=2 ))*cbvp_A/eta_c &
-            + Spenal3 * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+i:1+dim),DIM=2 ))*cbvp_A/eta_c
-    END DO
-
-
-    !Use conservative form
-
-    DO i=1,dim
-       vTemp(1:nwlt,i) = Spenal2   
-    END DO
-
-    CALL shift_by(vTemp, v_for, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
-    CALL shift_by(vTemp, v_back, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)   !
-
-    !Diffusion
-    DO ie = 1,ne 
-       IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
-!       IF( NOT(NS .AND. (ANY(nvel==ie)) ) ) THEN  !skip velocity components for NS
-          shift = ng*(ie-1)
-          !--Go through all Boundary points that are specified
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
+       
+       
+       meth_central  = meth + BIASING_NONE
+       meth_backward = meth + BIASING_BACKWARD
+       meth_forward  = meth + BIASING_FORWARD
+       
+       !PRINT *, "Drhs, t:", t
+       
+       IF (use_dist) THEN
+          CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
+          Spenal = dist
+       ELSE
+          CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
+       END IF
+       Spenal2= Spenal
+       Spenal3= Spenal
+       !MASK within penal to add diffusion and sink
+       delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
+       
+       slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*delta_Jmx)
+       offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
+       Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       !Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal  !core
+       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       !Spenal2 = penal
+       Spenal3 = 0.0_pr
+       !   Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
+       
+       
+       IF (NS) THEN
+          DO idim =1,dim
+             Utan(:, idim) = 0.0_pr
+             Utan_prev(:, idim) = 0.0_pr
+             Unorm (:,idim) = ulc(:, nvel(idim))  
+             Unorm_prev(:, idim) = u_prev(:, nvel(idim))
           END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                DO i = 1, dim
-                   !user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n*&
-                   !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
-                   
-                   user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *visc_factor_n&
-                        !*MAX(9.0_pr*delta_Jmx/eta_b,0.1_pr/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
-                        *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diffFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diffBD(ie,iloc(1:nloc),i) )
-                END DO
-             END IF
+       ELSE  !ERIC: double check this for Euler Eqs
+          Utan(:, 1) = 0.0_pr
+          Utan_prev(:, 1) = 0.0_pr
+          DO idim = 1, dim
+             Utan(:, 1) = Utan(:,1)+ ulc(:, nvel(idim))*norm(:,idim)
+             Utan_prev(:, 1) = Utan_prev(:,1)+ u_prev(:, nvel(idim))*norm(:,idim)
+          END DO
+          DO idim = 1, dim
+             Unorm(:, idim) = Utan(:,1)*norm(:,idim)
+             Unorm_prev(:, idim) = Utan_prev(:,1)*norm(:,idim)
+          END DO
+          DO idim = 1,dim
+             Utan(:,idim) = ulc(:, nvel(idim))-Unorm(:,idim)
+             Utan_prev(:,idim) = u_prev(:, nvel(idim)) - Unorm_prev(:,idim)
           END DO
        END IF
-    END DO
-
-!----------------Add curvature related adjustment for penalization terms
-    IF (doCURV) THEN
-       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
-       ! prev values
-       DO i = 1, dim
-          vel_tan_prev(:, i) = Utan_prev(:, i)/u_prev(:, nden)     ! Actual tangential velocity components
-          vel_norm_prev(:, i) = Unorm_prev(:, i)/u_prev(:, nden)   ! Actual normal velocity components
-          vel_void_prev(:, i) = u_prev(:, nvel(i))/u_prev(:, nden) ! Actual velocity components
+       n_deriv = (ne+dim)*2 ! taking all of the derivatives because all perterbations are listed before previous  (maintain shift)
+       
+       
+       !Take all high order derivatives at the same time -------
+       !get normal derivatives
+       prev_shift = ne+dim
+       !perturbations
+       u_diff(:,1:ne) = ulc
+       u_diff(:,nvel(1):nvel(dim)) = Unorm(:, 1:dim)
+       u_diff(:,(ne+1):(ne+dim)) = Utan(:, 1:dim)
+       !pervious
+       u_diff(:,1+prev_shift:ne+prev_shift) = u_prev
+       u_diff(:,nvel(1)+prev_shift:nvel(dim)+prev_shift) = Unorm_prev(:, 1:dim)
+       u_diff(:,(ne+1)+prev_shift:(ne+dim)+prev_shift) = Utan_prev(:, 1:dim)
+       
+       brink_var(:,1) = ulc(:,nden)  !reuse variable
+       brink_var(:,2) = u_prev(:,nden)  !reuse variable
+       CALL c_diff_fast(brink_var(:,1:2), du_diff(1:2, :, :), d2u_diff(1:2, :, :), j_lev, ng, LOW_ORDER, 10, 2, 1, 2)  !density derivative for convecting
+       !PRINT *, 'u_ndrho1:', MINVAL(u_diff(:,1)*penal), MAXVAL(u_diff(:,1)*penal)
+       
+       u_diff(:,ndrho)            = SUM(norm(:,:)*du_diff(1,:,:),DIM=2)*(1.0_pr-penal)+   ulc(:,ndrho)*penal  !normal density derivative
+       u_diff(:,ndrho+prev_shift) = SUM(norm(:,:)*du_diff(2,:,:),DIM=2)*(1.0_pr-penal)+u_prev(:,ndrho)*penal  !normal density derivative
+       
+       
+       DO i=1,dim
+          brink_var(:,i)       = (Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*ulc(:,nden))/u_prev(:,nden)**2.0_pr
+          brink_var(:,i+dim)   = Unorm_prev(:,i)/u_prev(:,nden)
        END DO
-
-       p_prev = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
-
-       A_prev = SUM(Utan_prev**2.0_pr, DIM=2)/p_prev                                       ! A parameter, see pdf file for details
-       DO i = 1, dim
-          B_prev(:, i) = A_prev*vel_tan_prev(:, i)                                    ! B parameter, see pdf file for details
+       
+       !PRINT *, 'ne', ne, 'ndrho', neng, 'n_deriv', n_deriv, 'prev_shift', prev_shift
+       !PRINT *, 'u_ndrho2:', MINVAL(u_diff(:,ndrho)*penal), MAXVAL(u_diff(:,ndrho)*penal)
+       
+       
+       CALL    c_diff_fast(brink_var(:,1:2*dim), du_diff(1:2*dim, :, :), d2u_brink(1:2*dim, :, :), j_lev, ng, meth_central, 01, 2*dim, 1, 2*dim)
+       IF(.NOT. meth_vect_diff ) THEN
+          CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
+          CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward,  10, n_deriv, 1, n_deriv)
+       ELSE
+          meth_vector(1) = meth_backward
+          meth_vector(2) = meth_forward
+          uh_vector(1:ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+          uh_vector(ng+1:2*ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+          CALL c_diff_fast_vector(uh_vector(:,1:n_deriv), du_vector(1:n_deriv, :, :), d2u_vector(1:n_deriv, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, n_deriv, 1, n_deriv)
+          du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
+          du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
+       END IF
+       IF(NS) THEN  !verify that tangential derivatives are zero
+          du_diffBD((ne+1):(ne+dim),:,:) = 0.0_pr
+          du_diffFD((ne+1):(ne+dim),:,:) = 0.0_pr
+          du_diffBD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
+          du_diffFD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
+       END IF
+       
+       !PRINT *, 'duFD_drho:', MINVAL(du_diffFD(neng,:,1)*penal), MAXVAL(du_diffFD(neng,:,1)*penal)
+       !PRINT *, 'duBD_drho:', MINVAL(du_diffBD(neng,:,1)*penal), MAXVAL(du_diffBD(neng,:,1)*penal)
+       
+       
+       !Set normal derivatives upwind
+       DO j = 1,n_deriv
+          dudn(j,:) = 0.5_pr*SUM( du_diffBD(j, :, :)*(norm(:,:) + ABS(norm(:,:))) + du_diffFD(j, :, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
        END DO
-       C_prev = SUM(Utan_prev*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                        ! C parameter, see pdf file for details
-       F_prev = A_prev*(SUM(vel_tan_prev**2.0_pr - doNORM*vel_norm_prev**2.0_pr, DIM=2))/2.0_pr ! F parameter, see pdf file for details
-       ! perturbations
-       DO i = 1, dim
-          vel_tan(:, i) = (Utan(:, i)*u_prev(:, nden) - Utan_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
-          vel_norm(:, i) = (Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
-          vel_void(:, i) = (ulc(:, nvel(i))*u_prev(:, nden) - u_prev(:, nvel(i))*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+       
+       !PRINT *, 'dudn_ndrho:', MINVAL(dudn(ndrho,:)*penal), MAXVAL(dudn(ndrho,:)*penal)
+       
+       
+       !set nu_n
+       nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
+       !nu_n = visc_factor_d *delta_Jmx
+       
+       ! sets NN RHS to zero inside of Brinkman zone
+       DO ie = 1,ne
+          user_Drhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs((ie-1)*ng+1:ie*ng) 
        END DO
-       p = (ulc(:, neng) - 0.5_pr*(SUM(ulc(:, nvel(1):nvel(dim))*vel_void_prev + u_prev(:, nvel(1):nvel(dim))*vel_void, DIM=2)))*(MW_in(Nspec) - 1.0_pr)
-       A = (2.0_pr*SUM(u_prev(:, nvel(1):nvel(dim))*ulc(:, nvel(1):nvel(dim)), DIM=2)*p_prev - SUM(u_prev(:, nvel(1):nvel(dim))*u_prev(:, nvel(1):nvel(dim)), DIM=2)*p)/p_prev**2.0_pr
-       DO i = 1, dim
-          B(:, i) = A*vel_tan_prev(:, i) + A_prev*vel_tan(:, i)
-       END DO
-       C = SUM(ulc(:, nvel(1):nvel(dim))*vel_tan_prev + u_prev(:, nvel(1):nvel(dim))*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)
-       F = A*SUM(vel_tan_prev**2.0_pr +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2.0_pr,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
-       !-----------------------------------------------------------------------------------------------------
-       curv(:) = 0.0_pr
-       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
-       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
-       DO i = 1, dim
-          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
-       END DO
-       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
-       ! Add curvature to continuity
-       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) + curv*A
-       ! Add curvature to momentum equation
+       
+       !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
+       !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
+       
+       !PRINT *, 'DRHO2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal)
+       
+       IF(conv_drho) THEN 
+          !Convect normal derivative
+          user_Drhs((ndrho-1)*ng+1:ndrho*ng) = user_Drhs((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
+               - (Spenal)* dudn(ndrho,:)/eta_c &!use low order
+               - (Spenal3)*dudn(ndrho,:)/eta_c !use low order
+          user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
+               - Spenal *(-ulc(:,ndrho))/eta_c - Spenal3 *(-ulc(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
+          DO ie = 1,dim 
+             user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+                  - (Spenal+Spenal3)*(-brink_var(:,ie+dim) *ulc(:,ndrho)     )/eta_c   &   !density target
+                  - (Spenal+Spenal3)*(-brink_var(:,ie)     *u_prev(:,ndrho))/eta_c       !density target
+          END DO
+          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+               + Spenal *ulc(:,ndrho)* u_prev(:,neng)/u_prev(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
+               + Spenal *u_prev(:,ndrho) * (ulc(:,neng)*u_prev(:,nden)-u_prev(:,neng)*ulc(:,nden) )/u_prev(:,nden)**2.0_pr/eta_c & !remove evolutionary drho effects from Temperature slope
+               + Spenal3*ulc(:,ndrho)* u_prev(:,neng)/u_prev(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
+               + Spenal3*u_prev(:,ndrho) * (ulc(:,neng)*u_prev(:,nden)-u_prev(:,neng)*ulc(:,nden) )/u_prev(:,nden)**2.0_pr/eta_c  !remove evolutionary drho effects from Temperature slope
+       END IF
+       
+       !Continuity Equation
+       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
+            - Spenal *  (dudn(nden,:))/eta_c &
+            - Spenal3*  (dudn(nden,:))/eta_c 
+       
+       !PRINT *, 'DEN_2:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
+       !PRINT *, 'DRHO_2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
+       
+       !Momentum Equation
        DO ie = 1,dim 
-          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
+          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+               - Spenal * dudn(ne+ie,:)/eta_c  & !tangential :Euler
+               - Spenal3* dudn(ne+ie,:)/eta_c  & !tangential: Euler
+               + penal*nu_n *ulc(:,nden)     *SUM(d2u_brink(dim+ie, :, :),DIM=2) & !artificial viscosity in non-conservative form
+               + penal*nu_n *u_prev(:,nden)*SUM(d2u_brink(ie, :, :)    ,DIM=2)   !artificial viscosity in non-conservative form
+          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+               - penal*(Unorm(:,ie) - ulc(:,nden)*u_0(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
+          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+               - Spenal *( brink_var(:,ie+dim) * dudn(nden,:)            )/eta_c &
+               - Spenal *( brink_var(:,ie)     * dudn(nden+prev_shift,:) )/eta_c &
+               - Spenal3*( brink_var(:,ie+dim) * dudn(nden,:)            )/eta_c &
+               - Spenal3*( brink_var(:,ie)     * dudn(nden+prev_shift,:) )/eta_c 
        END DO
-       ! Add curvature to energy equation
-       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
+       !PRINT *, 'ENG1:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
+       
+       !Energy Equation
+       DO ie = 1,dim
+          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng)  &
+               + Spenal *( brink_var(:, ie+dim) *(dudn(nvel(ie),:)            - dudn(nden+prev_shift,:)*brink_var(:, ie) - dudn(nden,:)*brink_var(:, ie+dim)) )/eta_c   &    !do not convect no-slip
+               + Spenal *( brink_var(:, ie)     *(dudn(nvel(ie)+prev_shift,:) - dudn(nden+prev_shift,:)*brink_var(:, ie+dim)                                ) )/eta_c   &   !do not convect no-slip
+               + Spenal3*( brink_var(:, ie+dim) *(dudn(nvel(ie),:)            - dudn(nden+prev_shift,:)*brink_var(:, ie) - dudn(nden,:)*brink_var(:, ie+dim)) )/eta_c   &     
+               + Spenal3*( brink_var(:, ie)     *(dudn(nvel(ie)+prev_shift,:) - dudn(nden+prev_shift,:)*brink_var(:, ie+dim)                                ) )/eta_c   &            
+               + penal*nu_n*( Unorm(:, ie)*SUM(d2u_brink(ie+dim, :, :),DIM=2) +  Unorm_prev(:, ie)*SUM(d2u_brink(ie, :, :),DIM=2) )   &          !artificial viscosity in non-conservative form
+               - penal*(     Unorm_prev(:, ie)*brink_var(:, ie) + Unorm(:, ie)*brink_var(:, ie+dim) - Unorm(:, ie)*u_0(:,ie)  )/eta_b ! &                   ! velocity BC term
+       END DO
+       ! user_Drhs((neng-1)*ng+1:neng*ng) = (1.0_pr-penal)*user_Drhs((neng-1)*ng+1:neng*ng) + doNORM * penal*user_Drhs((neng-1)*ng+1:neng*ng) !ERIC: is this used?
+       !PRINT *, 'ENG1:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
+       
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+            - Spenal * dudn(neng,:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
+       !PRINT *, 'ENG2:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+            - Spenal3* dudn(neng,:)/eta_c 
+       !PRINT *, 'ENG3:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
+       
+       !PRINT *, 'ENG4:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
+       
+       !add on Neumann/Robin condition targets
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+            + Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
+            + Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
+       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
+            + Spenal  * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c &
+            + Spenal3 * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c
+       
+       
+       !Use conservative form
+       
+       DO i=1,dim
+          vTemp(1:nwlt,i) = Spenal2   
+       END DO
+       
+       CALL shift_by(vTemp, v_for, nwlt, 1)
+       v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+       CALL shift_by(vTemp, v_back, nwlt, -1)
+       v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)   !
+       
+       !Diffusion
+       DO ie = 1,ne 
+          IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
+             !       IF( NOT(NS .AND. (ANY(nvel==ie)) ) ) THEN  !skip velocity components for NS
+             shift = ng*(ie-1)
+             !--Go through all Boundary points that are specified
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   DO i = 1, dim
+                      !user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n*&
+                      !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+                      
+                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *visc_factor_n&
+                           !*MAX(9.0_pr*delta_Jmx/eta_b,0.1_pr/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
+                           *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diffFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diffBD(ie,iloc(1:nloc),i) )
+                   END DO
+                END IF
+             END DO
+          END IF
+       END DO
+       
+       !----------------Add curvature related adjustment for penalization terms
+       IF (doCURV) THEN
+          ! Calculate additional parameters we'll need to simplify equations-----------------------------------
+          ! prev values
+          DO i = 1, dim
+             vel_tan_prev(:, i) = Utan_prev(:, i)/u_prev(:, nden)     ! Actual tangential velocity components
+             vel_norm_prev(:, i) = Unorm_prev(:, i)/u_prev(:, nden)   ! Actual normal velocity components
+             vel_void_prev(:, i) = u_prev(:, nvel(i))/u_prev(:, nden) ! Actual velocity components
+          END DO
+          
+          p_prev = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
+          
+          A_prev = SUM(Utan_prev**2.0_pr, DIM=2)/p_prev                                       ! A parameter, see pdf file for details
+          DO i = 1, dim
+             B_prev(:, i) = A_prev*vel_tan_prev(:, i)                                    ! B parameter, see pdf file for details
+          END DO
+          C_prev = SUM(Utan_prev*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                        ! C parameter, see pdf file for details
+          F_prev = A_prev*(SUM(vel_tan_prev**2.0_pr - doNORM*vel_norm_prev**2.0_pr, DIM=2))/2.0_pr ! F parameter, see pdf file for details
+          ! perturbations
+          DO i = 1, dim
+             vel_tan(:, i) = (Utan(:, i)*u_prev(:, nden) - Utan_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+             vel_norm(:, i) = (Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+             vel_void(:, i) = (ulc(:, nvel(i))*u_prev(:, nden) - u_prev(:, nvel(i))*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+          END DO
+          p = (ulc(:, neng) - 0.5_pr*(SUM(ulc(:, nvel(1):nvel(dim))*vel_void_prev + u_prev(:, nvel(1):nvel(dim))*vel_void, DIM=2)))*(MW_in(Nspec) - 1.0_pr)
+          A = (2.0_pr*SUM(u_prev(:, nvel(1):nvel(dim))*ulc(:, nvel(1):nvel(dim)), DIM=2)*p_prev - SUM(u_prev(:, nvel(1):nvel(dim))*u_prev(:, nvel(1):nvel(dim)), DIM=2)*p)/p_prev**2.0_pr
+          DO i = 1, dim
+             B(:, i) = A*vel_tan_prev(:, i) + A_prev*vel_tan(:, i)
+          END DO
+          C = SUM(ulc(:, nvel(1):nvel(dim))*vel_tan_prev + u_prev(:, nvel(1):nvel(dim))*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)
+          F = A*SUM(vel_tan_prev**2.0_pr +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2.0_pr,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
+          !-----------------------------------------------------------------------------------------------------
+          curv(:) = 0.0_pr
+          CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
+          ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+          DO i = 1, dim
+             curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
+          END DO
+          curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
+          ! Add curvature to continuity
+          user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) + curv*A
+          ! Add curvature to momentum equation
+          DO ie = 1,dim 
+             user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
+          END DO
+          ! Add curvature to energy equation
+          user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
+       END IF
+       !-----------------------------------------------------------------------
     END IF
-!-----------------------------------------------------------------------
-    END IF
-
+    
     IF( do_Adp_Eps_Spatial_Evol ) THEN
        du_pass(1:ne,:,:) = du_diff(1:ne,:,:)
        du_pass(ne+1:2*ne,:,:) = du_diff(ne+2*dim+1:2*ne+2*dim,:,:)
        CALL user_Drhs__VT (user_Drhs, ulc, u_prev, du_pass(1:2*ne,:,:), d2u_diff(1:ne,:,:), meth)
     END IF
-
+    
     !PRINT *, 'DEN:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)*penal), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng)*penal)
     !PRINT *, 'VEL:', MINVAL(user_Drhs((nvel(1)-1)*ng+1:nvel(1)*ng)*penal), MAXVAL(user_Drhs((nvel(1)-1)*ng+1:nvel(1)*ng)*penal)
     !PRINT *, 'ENG:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
@@ -902,10 +907,11 @@ END SUBROUTINE Brinkman_Drhs
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
-  SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, meth)
+  SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, u_prev, meth)
     USE user_case_vars
     USE parallel
     IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     INTEGER, INTENT (IN) :: meth
     INTEGER :: meth_central, meth_backward, meth_forward
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs_diag
@@ -914,11 +920,11 @@ END SUBROUTINE Brinkman_Drhs
     REAL (pr), DIMENSION (ng,dim) :: du_diagB, d2u_diagB
     REAL (pr), DIMENSION (ng,dim) :: du_diagC, d2u_diagC
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u, duF, d2uF,duB, d2uB
-    REAL (pr), DIMENSION (ne,ng) :: dudn_new, d2udn_new
+    REAL (pr), DIMENSION (ne,ng) :: dudn, d2udn_new
 !
 ! User defined variables
 !
-    REAL (pr), DIMENSION (ng,dim)     :: Unorm, Unorm_prev, Utan, Utan_prev, norm
+    REAL (pr), DIMENSION (ng,dim)     ::  Unorm_prev, Utan_prev, norm
     REAL (pr), DIMENSION (ng) :: dudn_diag
 
     REAL (pr), DIMENSION (ng,dim)     :: u_0     !for non-stationary obstacle
@@ -926,7 +932,7 @@ END SUBROUTINE Brinkman_Drhs
     REAL (pr), DIMENSION (ng) :: Spenal,Spenal2,Spenal3
     REAL (pr) :: slope, offset
 
-    REAL (pr) :: delta_Jmx, nu_n
+    REAL (pr) :: delta_Jmx, nu_n, cbvp_t
     REAL (pr), DIMENSION(ng, dim) :: v_back, v_for, vTemp
 
 
@@ -943,215 +949,243 @@ END SUBROUTINE Brinkman_Drhs
     INTEGER, DIMENSION(nwlt) :: iloc
     !ERIC: not set up for Euler
 
-    meth_central  = meth + BIASING_NONE
-    meth_backward = meth + BIASING_BACKWARD
-    meth_forward  = meth + BIASING_FORWARD
-
-    CALL c_diff_diag(du_diagF, d2u_diagF, j_lev, ng, meth_forward,  meth_forward, 10)  !ERIC: what are the two different 'meth'?
-    CALL c_diff_diag(du_diagB, d2u_diagB, j_lev, ng, meth_backward, meth_backward, 10)
-    CALL c_diff_diag(du_diagC, d2u_diagC, j_lev, ng, meth_central,  meth_central, 01)
-
-    CALL    c_diff_fast(u, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
-    CALL    c_diff_fast(u, duF, d2uF, j_lev, ng, meth_forward, 10, ne, 1, ne)
-    CALL    c_diff_fast(u, duB, d2uB, j_lev, ng, meth_backward, 10, ne, 1, ne)
-
-    IF (use_dist) THEN
-       CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
-       Spenal = dist
+    IF(t.LE.1.0_pr) THEN
+       cbvp_t = cbvp_B*t/1.0_pr
     ELSE
-       CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
-    END IF
-    Spenal2= Spenal
-    Spenal3= Spenal
-    !MASK within penal to add diffusion and sink
-    delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
-
-    slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*delta_Jmx)
-    offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
-    Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
-    !Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal  !core
-    Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
-    !Spenal2 = penal
-    Spenal3 = 0.0_pr
-    !   Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
-
-
-    IF (NS) THEN
-       DO idim =1,dim
-          Utan(:, idim) = 0.0_pr
-          Unorm (:,idim) = u(:, nvel(idim))  
-       END DO
-    ELSE  !ERIC: double check this for Euler Eqsi
-       PRINT *, 'DRHS_diag not set up for Euler eqns'
-       Utan(:, 1) = 0.0_pr
-       DO idim = 1, dim
-          Utan(:, 1) = Utan(:,1)+ u(:, nvel(idim))*norm(:,idim)
-       END DO
-       DO idim = 1, dim
-          Unorm(:, idim) = Utan(:,1)*norm(:,idim)
-       END DO
-       DO idim = 1,dim
-          Utan(:,idim) = u(:, nvel(idim))-Unorm(:,idim)
-       END DO
+       cbvp_t = cbvp_B
     END IF
 
+    IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
+       user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+       DO i = 1,dim  !penalize momentum for both brinkman/vp
+          user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) &
+             -penal/u_prev(:,nden)/eta_b  
+       END DO
+       !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+       !   - penal/eta_b*(   &             
+       !   (ulc_prev(:,neng)-0.5_pr*SUM(2.0_pr*u_prev(:,nvel(1):nvel(dim))*ulc(:,nvel(1):nvel(dim)),DIM=2) &
+       !   /u_prev(:,nden)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+       !   /u_prev(:,nden)**2.0_pr*ulc(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden) &
+       !   -(u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+       !   /u_prev(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden)**2.0_pr*ulc(:,nden) &
+       !   ) !brinkman on energy
 
-
-
-    !Set normal derivatives upwind
-    DO j = 1,ne
-       dudn_new(j,:) = 0.5_pr*SUM( duB(j,:, :)*(norm(:,:) + ABS(norm(:,:))) + duF(j,:, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
-    END DO
-    dudn_diag(:) = 0.5_pr*SUM( du_diagB(:, :)*(norm(:,:) + ABS(norm(:,:))) + du_diagF(:, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
-
-    !PRINT *, 'dudn_ndrho:', MINVAL(dudn(ndrho,:)*penal), MAXVAL(dudn(ndrho,:)*penal)
-
-
-    !set nu_n
-    nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
-    !nu_n = visc_factor_d *delta_Jmx
-
-    ! sets NN RHS to zero inside of Brinkman zone
-    DO ie = 1,ne
-       user_Drhs_diag((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs_diag((ie-1)*ng+1:ie*ng) 
-    END DO
-
-    !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
-    !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
-
-    !Convect normal derivative
-    user_Drhs_diag((ndrho-1)*ng+1:ndrho*ng) = user_Drhs_diag((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
-         - (Spenal)* dudn_diag(:)/eta_c &!use low order
-         - (Spenal3)*dudn_diag(:)/eta_c !use low order
-    !PRINT *, 'DRHO2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal)
-  
-    !Continuity Equation
-    user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
-         - Spenal *  (dudn_diag(:))/eta_c &
-         - Spenal3*  (dudn_diag(:))/eta_c 
-
-
-    !Momentum Equation
-    DO ie = 1,dim 
-       user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - Spenal * (dudn_diag(:)-0.0_pr)/eta_c  & !tangential :Euler  !ERIC:does d(1-n_x)/dn = 1 or 0?
-            - Spenal3* (dudn_diag(:)-0.0_pr)/eta_c  & !tangential: Euler
-            + penal*nu_n *(2.0_pr/u(:,nden)**2.0_pr*SUM(du(nden, :, :)**2.0_pr,DIM=2)+1.0_pr/u(:,nden)*SUM(d2u(nden, :, :),DIM=2))   !artificial viscosity in non-conservative form
-       user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-            - penal*(Unorm(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
-       user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-            - Spenal *( dudn_new(nden,:)/u(:,nden))/eta_c &
-            - Spenal3*( dudn_new(nden,:)/u(:,nden))/eta_c &
-            - (Spenal+Spenal3)*(-u(:,ndrho)/u(:,nden))/eta_c       !density target
-    END DO
-
-    !Energy Equation
-    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
-         - Spenal * dudn_diag(:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
-
-    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
-         - Spenal3* dudn_diag(:)/eta_c 
-
-    user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
-         + Spenal *u(:,ndrho) /u(:,nden)/eta_c & !remove evolutionary drho effects from Temperature slope
-         + Spenal3*u(:,ndrho) /u(:,nden)/eta_c  !remove evolutionary drho effects from Temperature slope
-
-    !add on Neumann/Robin condition targets
-    DO i = 1,dim
+       user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    ELSE
+       meth_central  = meth + BIASING_NONE
+       meth_backward = meth + BIASING_BACKWARD
+       meth_forward  = meth + BIASING_FORWARD
+       
+       CALL c_diff_diag(du_diagF, d2u_diagF, j_lev, ng, meth_forward,  meth_forward, 10)  !ERIC: what are the two different 'meth'?
+       CALL c_diff_diag(du_diagB, d2u_diagB, j_lev, ng, meth_backward, meth_backward, 10)
+       CALL c_diff_diag(du_diagC, d2u_diagC, j_lev, ng, meth_central,  meth_central, 01)
+       
+       CALL    c_diff_fast(u_prev, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
+       CALL    c_diff_fast(u_prev, duF, d2uF, j_lev, ng, meth_forward, 10, ne, 1, ne)
+       CALL    c_diff_fast(u_prev, duB, d2uB, j_lev, ng, meth_backward, 10, ne, 1, ne)
+       
+       IF (use_dist) THEN
+          CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
+          Spenal = dist
+       ELSE
+          CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
+       END IF
+       Spenal2= Spenal
+       Spenal3= Spenal
+       !MASK within penal to add diffusion and sink
+       delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
+       
+       slope = (ATANH( (0.5_pr-10.0_pr**-3.0_pr)/0.5_pr)- ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr))/(REAL(delta_pts,pr)*delta_Jmx)
+       offset = REAL(IB_pts,pr)*delta_Jmx - 1.0_pr/slope*ATANH( (-0.5_pr+10.0_pr**-3.0_pr)/0.5_pr )
+       Spenal = MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       !Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 1.0_pr*delta_Jmx)) , 0.0_pr )*penal  !core
+       Spenal2 = MAX(0.5_pr - 10.0_pr**-3.0_pr + 0.5_pr*TANH(slope*(Spenal2 - offset- 0.0_pr*delta_Jmx)) , 0.0_pr )*penal
+       !Spenal2 = penal
+       Spenal3 = 0.0_pr
+       !   Spenal3 = (MAX(0.5_pr - 10.0_pr**-3.0_pr - 0.5_pr*TANH(slope*(Spenal3 - offset- 3.0_pr*delta_Jmx)) , 0.0_pr )  - Spenal)  *penal  !low order convection before transition
+       
+       
+       IF (NS) THEN
+          DO idim =1,dim
+             Utan_prev(:, idim) = 0.0_pr
+             Unorm_prev (:,idim) = u_prev(:, nvel(idim))  
+          END DO
+       ELSE  !ERIC: double check this for Euler Eqsi
+          PRINT *, 'DRHS_diag not set up for Euler eqns'
+          Utan_prev(:, 1) = 0.0_pr
+          DO idim = 1, dim
+             Utan_prev(:, 1) = Utan_prev(:,1)+ u_prev(:, nvel(idim))*norm(:,idim)
+          END DO
+          DO idim = 1, dim
+             Unorm_prev(:, idim) = Utan_prev(:,1)*norm(:,idim)
+          END DO
+          DO idim = 1,dim
+             Utan_prev(:,idim) = u_prev(:, nvel(idim))-Unorm_prev(:,idim)
+          END DO
+       END IF
+       
+       
+       
+       
+       !Set normal derivatives upwind
+       DO j = 1,ne
+          dudn(j,:) = 0.5_pr*SUM( duB(j,:, :)*(norm(:,:) + ABS(norm(:,:))) + duF(j,:, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
+       END DO
+       dudn_diag(:) = 0.5_pr*SUM( du_diagB(:, :)*(norm(:,:) + ABS(norm(:,:))) + du_diagF(:, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
+       
+       !PRINT *, 'dudn_ndrho:', MINVAL(dudn(ndrho,:)*penal), MAXVAL(dudn(ndrho,:)*penal)
+       
+       
+       !set nu_n
+       nu_n = visc_factor_d**2.0_pr *delta_Jmx**2.0_pr/eta_b
+       !nu_n = visc_factor_d *delta_Jmx
+       
+       ! sets NN RHS to zero inside of Brinkman zone
+       DO ie = 1,ne
+          user_Drhs_diag((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs_diag((ie-1)*ng+1:ie*ng) 
+       END DO
+       
+       !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
+       !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng
+       
+       IF(conv_drho) THEN 
+          !Convect normal derivative
+          user_Drhs_diag((ndrho-1)*ng+1:ndrho*ng) = user_Drhs_diag((ndrho-1)*ng+1:ndrho*ng) &   ! cont eq penalization
+               - (Spenal)* dudn_diag(:)/eta_c &!use low order
+               - (Spenal3)*dudn_diag(:)/eta_c !use low order
+          !PRINT *, 'DRHO2:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal)
+          DO ie = 1,dim 
+             user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+                  - (Spenal+Spenal3)*(-u_prev(:,ndrho)/u_prev(:,nden)  )/eta_c       !density target
+          END DO
+          user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
+               + Spenal *u_prev(:,ndrho) * u_prev(:,nden)/u_prev(:,nden)**2.0_pr/eta_c & !remove evolutionary drho effects from Temperature slope
+               + Spenal3*u_prev(:,ndrho) * u_prev(:,nden)/u_prev(:,nden)**2.0_pr/eta_c  !remove evolutionary drho effects from Temperature slope
+       END IF
+       
+       !Continuity Equation
+       user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng)  &  ! cont eq penalization
+            - Spenal *  (dudn_diag(:))/eta_c &
+            - Spenal3*  (dudn_diag(:))/eta_c 
+       
+       
+       !Momentum Equation
+       DO ie = 1,dim  !ERIC: note, not valid for Euler 
+          user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+               - Spenal * (dudn_diag(:)-0.0_pr)/eta_c  & !tangential :Euler  !ERIC:does d(1-n_x)/dn = 1 or 0?
+               - Spenal3* (dudn_diag(:)-0.0_pr)/eta_c  & !tangential: Euler
+               + penal*nu_n *(2.0_pr/u_prev(:,nden)**3.0_pr*SUM(du(nden, :, :)**2.0_pr,DIM=2)-u_prev(:,nden)**-2.0_pr*SUM(d2u(nden, :, :),DIM=2)) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
+          user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
+               - penal*(Unorm_prev(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
+          user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
+               - Spenal *( dudn(nden,:)/u_prev(:,nden))/eta_c &
+               - Spenal3*( dudn(nden,:)/u_prev(:,nden))/eta_c 
+       END DO
+       
+       !Energy Equation
+       user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
+            - Spenal * dudn_diag(:)/eta_c   !convect energy (for Neumann/Robin temperature condition)
+       
+       user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &
+            - Spenal3* dudn_diag(:)/eta_c 
+       
+       
+       !add on Neumann/Robin condition targets
        user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
             + Spenal  *cbvp_A/eta_c &
             + Spenal3 *cbvp_A/eta_c
-    END DO
+       
+       
+       !Use conservative form
+       
+       DO i=1,dim
+          vTemp(1:nwlt,i) = Spenal2   
+       END DO
+       
+       CALL shift_by(vTemp, v_for, nwlt, 1)
+       v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+       CALL shift_by(vTemp, v_back, nwlt, -1)
+       v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)   !
+       
+       !Diffusion
+       DO ie = 1,ne 
+          IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
+             !       IF( NOT(NS .AND. (ANY(nvel==ie)) ) ) THEN  !skip velocity components for NS
+             shift = ng*(ie-1)
+             !--Go through all Boundary points that are specified
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   DO i = 1, dim
+                      !user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n*&
+                      !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
+                      
+                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *visc_factor_n&
+                           !*MAX(9.0_pr*delta_Jmx/eta_b,0.1_pr/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
+                           *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diagF(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diagB(iloc(1:nloc),i) )
+                   END DO
+                END IF
+             END DO
+          END IF
+       END DO
+       
+       !----------------Add curvature related adjustment for penalization terms
+       !    IF ( .NOT.(NS) .AND. doCURV) THEN
+       !       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
+       !       ! prev values
+       !       DO i = 1, dim
+       !          vel_tan_prev(:, i) = Utan_prev(:, i)/u_prev(:, nden)     ! Actual tangential velocity components
+       !          vel_norm_prev(:, i) = Unorm_prev(:, i)/u_prev(:, nden)   ! Actual normal velocity components
+       !          vel_void_prev(:, i) = u_prev(:, nvel(i))/u_prev(:, nden) ! Actual velocity components
+       !       END DO
+       !
+       !       p_prev = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
+       !
+       !       A_prev = SUM(Utan_prev**2.0_pr, DIM=2)/p_prev                                       ! A parameter, see pdf file for details
+       !       DO i = 1, dim
+       !          B_prev(:, i) = A_prev*vel_tan_prev(:, i)                                    ! B parameter, see pdf file for details
+       !       END DO
+       !       C_prev = SUM(Utan_prev*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                        ! C parameter, see pdf file for details
+       !       F_prev = A_prev*(SUM(vel_tan_prev**2.0_pr - doNORM*vel_norm_prev**2.0_pr, DIM=2))/2.0_pr ! F parameter, see pdf file for details
+       !       ! perturbations
+       !       DO i = 1, dim
+       !          vel_tan(:, i) = (Utan(:, i)*u_prev(:, nden) - Utan_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+       !          vel_norm(:, i) = (Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+       !          vel_void(:, i) = (ulc(:, nvel(i))*u_prev(:, nden) - u_prev(:, nvel(i))*ulc(:, nden))/u_prev(:, nden)**2.0_pr
+       !       END DO
+       !       p = (ulc(:, neng) - 0.5_pr*(SUM(ulc(:, nvel(1):nvel(dim))*vel_void_prev + u_prev(:, nvel(1):nvel(dim))*vel_void, DIM=2)))*(MW_in(Nspec) - 1.0_pr)
+       !       A = (2.0_pr*SUM(u_prev(:, nvel(1):nvel(dim))*ulc(:, nvel(1):nvel(dim)), DIM=2)*p_prev - SUM(u_prev(:, nvel(1):nvel(dim))*u_prev(:, nvel(1):nvel(dim)), DIM=2)*p)/p_prev**2.0_pr
+       !       DO i = 1, dim
+       !          B(:, i) = A*vel_tan_prev(:, i) + A_prev*vel_tan(:, i)
+       !       END DO
+       !       C = SUM(ulc(:, nvel(1):nvel(dim))*vel_tan_prev + u_prev(:, nvel(1):nvel(dim))*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)
+       !       F = A*SUM(vel_tan_prev**2.0_pr +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2.0_pr,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
+       !       !-----------------------------------------------------------------------------------------------------
+       !       curv(:) = 0.0_pr
+       !       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
+       !       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
+       !       DO i = 1, dim
+       !          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
+       !       END DO
+       !       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
+       !       ! Add curvature to continuity
+       !       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) + curv*A
+       !       ! Add curvature to momentum equation
+       !       DO ie = 1,dim 
+       !          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
+       !       END DO
+       !       ! Add curvature to energy equation
+       !       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
+       !    END IF
+       !-----------------------------------------------------------------------
 
-
-    !Use conservative form
-
-    DO i=1,dim
-       vTemp(1:nwlt,i) = Spenal2   
-    END DO
-
-    CALL shift_by(vTemp, v_for, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
-    CALL shift_by(vTemp, v_back, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)   !
-
-    !Diffusion
-    DO ie = 1,ne 
-       IF( NOT(NS .AND. (ANY(nvel==ie)) .OR. ie==ndrho) ) THEN  !skip velocity components for NS
-!       IF( NOT(NS .AND. (ANY(nvel==ie)) ) ) THEN  !skip velocity components for NS
-          shift = ng*(ie-1)
-          !--Go through all Boundary points that are specified
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                DO i = 1, dim
-                   !user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + (1.0_pr-ABS(face(i)))*delta_Jmx* visc_factor_n*&
-                   !                               Spenal2(iloc(1:nloc))*d2u(ie,iloc(1:nloc),i) ! No diffusion normal to the boundary
-                   
-                   user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *visc_factor_n&
-                        !*MAX(9.0_pr*delta_Jmx/eta_b,0.1_pr/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*duFD(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(ie,iloc(1:nloc),i) )
-                        *MAX(delta_Jmx/eta_c,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diagF(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diagB(iloc(1:nloc),i) )
-                END DO
-             END IF
-          END DO
-       END IF
-    END DO
-
-!----------------Add curvature related adjustment for penalization terms
-!    IF ( .NOT.(NS) .AND. doCURV) THEN
-!       ! Calculate additional parameters we'll need to simplify equations-----------------------------------
-!       ! prev values
-!       DO i = 1, dim
-!          vel_tan_prev(:, i) = Utan_prev(:, i)/u_prev(:, nden)     ! Actual tangential velocity components
-!          vel_norm_prev(:, i) = Unorm_prev(:, i)/u_prev(:, nden)   ! Actual normal velocity components
-!          vel_void_prev(:, i) = u_prev(:, nvel(i))/u_prev(:, nden) ! Actual velocity components
-!       END DO
-!
-!       p_prev = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))*(MW_in(Nspec)-1.0_pr) !pressure
-!
-!       A_prev = SUM(Utan_prev**2.0_pr, DIM=2)/p_prev                                       ! A parameter, see pdf file for details
-!       DO i = 1, dim
-!          B_prev(:, i) = A_prev*vel_tan_prev(:, i)                                    ! B parameter, see pdf file for details
-!       END DO
-!       C_prev = SUM(Utan_prev*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)                        ! C parameter, see pdf file for details
-!       F_prev = A_prev*(SUM(vel_tan_prev**2.0_pr - doNORM*vel_norm_prev**2.0_pr, DIM=2))/2.0_pr ! F parameter, see pdf file for details
-!       ! perturbations
-!       DO i = 1, dim
-!          vel_tan(:, i) = (Utan(:, i)*u_prev(:, nden) - Utan_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
-!          vel_norm(:, i) = (Unorm(:, i)*u_prev(:, nden) - Unorm_prev(:, i)*ulc(:, nden))/u_prev(:, nden)**2.0_pr
-!          vel_void(:, i) = (ulc(:, nvel(i))*u_prev(:, nden) - u_prev(:, nvel(i))*ulc(:, nden))/u_prev(:, nden)**2.0_pr
-!       END DO
-!       p = (ulc(:, neng) - 0.5_pr*(SUM(ulc(:, nvel(1):nvel(dim))*vel_void_prev + u_prev(:, nvel(1):nvel(dim))*vel_void, DIM=2)))*(MW_in(Nspec) - 1.0_pr)
-!       A = (2.0_pr*SUM(u_prev(:, nvel(1):nvel(dim))*ulc(:, nvel(1):nvel(dim)), DIM=2)*p_prev - SUM(u_prev(:, nvel(1):nvel(dim))*u_prev(:, nvel(1):nvel(dim)), DIM=2)*p)/p_prev**2.0_pr
-!       DO i = 1, dim
-!          B(:, i) = A*vel_tan_prev(:, i) + A_prev*vel_tan(:, i)
-!       END DO
-!       C = SUM(ulc(:, nvel(1):nvel(dim))*vel_tan_prev + u_prev(:, nvel(1):nvel(dim))*vel_tan, DIM=2)/(MW_in(Nspec) - 1.0_pr)
-!       F = A*SUM(vel_tan_prev**2.0_pr +(1.0_pr -2.0_pr*doNORM)*vel_norm_prev**2.0_pr,DIM=2)/2.0_pr + A_prev*SUM(vel_tan_prev*vel_tan + (1.0_pr -2.0_pr*doNORM)*vel_norm_prev*vel_norm,DIM=2)
-!       !-----------------------------------------------------------------------------------------------------
-!       curv(:) = 0.0_pr
-!       CALL c_diff_fast(norm, dn, d2n, j_lev, ng, meth_central, 10, dim, 1, dim)
-!       ! Calculating the curvature. PROBABLY NEED TO CREATE SEPARATE SUBROUTINE FOR SIMPLICITY!!!!
-!       DO i = 1, dim
-!          curv(:) = curv(:) + dn(i, :, i) ! Calculate the curvature
-!       END DO
-!       curv = Spenal*curv/eta_c ! Common term to simplify the equations, S*k/eta
-!       ! Add curvature to continuity
-!       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) + curv*A
-!       ! Add curvature to momentum equation
-!       DO ie = 1,dim 
-!          user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) + curv*B(:, ie)
-!       END DO
-!       ! Add curvature to energy equation
-!       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
-!    END IF
-!-----------------------------------------------------------------------
-!IF( do_Adp_Eps_Spatial_Evol ) &
+    END IF
+    !IF( do_Adp_Eps_Spatial_Evol ) &
     !CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
   END SUBROUTINE Brinkman_Drhs_diag
@@ -1746,6 +1780,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal,1) :: forcing
     REAL (pr), DIMENSION(nlocal) :: p
+    REAL (pr) :: pulse_center
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
@@ -1758,6 +1793,8 @@ CONTAINS
 !        u(:,nvel(i)) = -1.0_pr
         u(:,nvel(i)) = 0.0_pr !- 0.001_pr*penal
      END DO
+     IF (osc_sps) u(:,nvel(1)) = -0.5_pr !- 0.001_pr*penal
+
      !Set Energy
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u(:,nden)+u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 
@@ -1779,15 +1816,17 @@ CONTAINS
 
      IF(IC_gauss) THEN
         IF (dim==1) THEN
+           pulse_center = 0.0_pr
+           IF (.NOT.(osc_sps))           pulse_center = -0.25_pr
            !u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))! gaussian centered on x = -0.25
            !u(:,nvel(1)) = 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))  
            !p = 1.0_pr/MW_in(Nspec) + 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))
            !u(:,neng)              = u(:,nvel(1))**2.0_pr/2.0_pr/u(:,nden) + p/(MW_in(Nspec)-1.0_pr)
            p = 1.0_pr/MW_in(Nspec)
-           WHERE ( ABS(x(:,1)+0.25_pr)<0.2_pr )  !alternate pulse of cubic splines centered at x = -0.25  !fourth order ensures continuity of piecewise through the 2nd derivative
-              u(:,nden)    = 1.0_pr              +             1.0e-3_pr * ((x(:,1)+0.25_pr)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)+0.25_pr)/0.2_pr+1.0_pr)**4.0_pr
-              u(:,nvel(1)) = u(:,nvel(1))        +                u(:,nden)*1.e-3_pr * ((x(:,1)+0.25_pr)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)+0.25_pr)/0.2_pr+1.0_pr)**4.0_pr
-              p            = 1.0_pr/MW_in(Nspec) +             1.0e-3_pr * ((x(:,1)+0.25_pr)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)+0.25_pr)/0.2_pr+1.0_pr)**4.0_pr
+           WHERE ( ABS(x(:,1)-pulse_center)<0.2_pr )  !alternate pulse of cubic splines centered at x = -0.25  !fourth order ensures continuity of piecewise through the 2nd derivative
+              u(:,nden)    = 1.0_pr              +             1.0e-3_pr * ((x(:,1)-pulse_center)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)-pulse_center)/0.2_pr+1.0_pr)**4.0_pr
+              u(:,nvel(1)) = u(:,nden)*u(:,nvel(1))     +      u(:,nden)*1.e-3_pr * ((x(:,1)-pulse_center)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)-pulse_center)/0.2_pr+1.0_pr)**4.0_pr
+              p            = 1.0_pr/MW_in(Nspec) +             1.0e-3_pr * ((x(:,1)-pulse_center)/0.2_pr-1.0_pr)**4.0_pr * ((x(:,1)-pulse_center)/0.2_pr+1.0_pr)**4.0_pr
               u(:,neng)              = u(:,nvel(1))**2.0_pr/2.0_pr/u(:,nden) + p/(MW_in(Nspec)-1.0_pr)
            END WHERE
         ELSE
@@ -1813,9 +1852,10 @@ CONTAINS
   !quiescent boundary for Freund
   bndvals(:,:)                  = 0.0_pr 
   bndvals(nden,:)               =  1.0_pr
-  bndvals(neng,:)               =  bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
-!  bndvals(neng,:)               =  0.5_pr+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
   bndvals(nvel(1):nvel(dim),:)  =  0.0_pr
+  IF(osc_sps) bndvals(nvel(1),:)   =  -0.5_pr
+  bndvals(neng,:)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),:)**2.0_pr,DIM=1)+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+!  bndvals(neng,:)               =  0.5_pr+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
   
   !add inflow boundary
   IF (BCver .EQ. 1) THEN
@@ -2683,6 +2723,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        IF(dyn_visc) THEN
           props(:,1)=p(:)*mu_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
           props(:,2)=p(:)*kk_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr) !kk_Nspec
+          !PRINT *, 'mu_in', MINVAL(props(:,1)), MAXVAL(props(:,1)) 
+          !PRINT *, 'kk_in', MINVAL(props(:,2)), MAXVAL(props(:,2)) 
+          !PRINT *, 'Suth', MINVAL((1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)), MAXVAL((1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)) 
        ELSE
           props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
           props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
@@ -2996,11 +3039,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        IF (Nspec>1) p(:)      =           -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
        IF(dyn_visc) THEN
           props_prev(:,1) = p_prev(:)*mu_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
-          props(:,1)      = p_prev(:)*mu_in(Nspec) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-            + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr !mu'_Nspec !ERIC: double check for accuracy
+          props(:,1)      = p_prev(:)*mu_in(Nspec) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+            + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr) !mu'_Nspec !ERIC: double check for accuracy
           props_prev(:,2) = p_prev(:)*kk_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !kk0_Nspec
-          props(:,2)      = p(:)*kk_in(Nspec) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-            + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !kk'_Nspec
+          props(:,2)      = p_prev(:)*kk_in(Nspec) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+            + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr)  !kk'_Nspec
+          !PRINT *, 'mu_in', MINVAL(props_prev(:,1)), MAXVAL(props_prev(:,1)),MINVAL(props_prev(:,1)), MAXVAL(props_prev(:,1)) 
+          !PRINT *, 'kk_in', MINVAL(props_prev(:,2)), MAXVAL(props_prev(:,2)) ,MINVAL(props(:,2)), MAXVAL(props(:,2))
+          !PRINT *, 'Suth_p', MINVAL(), MAXVAL()
        ELSE
           props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
           props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
@@ -3013,10 +3059,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF(dyn_visc) THEN
              props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu0
              props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*kk_in(l) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !kk0
-             props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*mu_in(l) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !mu'
-             props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !kk'
+             props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*mu_in(l) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr)  !mu'
+             props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr)  !kk'
           ELSE
              props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l)   !mu0
              props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*kk_in(l)   !kk0
@@ -3233,13 +3279,19 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
-    INTEGER :: i, j, l, ll, ie, shift, zeroFlux
+    INTEGER :: i, j, l, ll, ie, shift, zeroFlux, jshift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, du_diag_F, d2u_diag_F, du_diag_B, d2u_diag_B
-    REAL (pr), DIMENSION (MAX(Nspec,dim),ng,dim) :: du, d2u, duB, d2uB, duF, d2uF, du_upwind, d2u_upwind
+    REAL (pr), DIMENSION (MAX(Nspec,dim)+1,ng,dim) :: du, d2u, duB, d2uB, duF, d2uF, du_upwind, d2u_upwind
+    REAL (pr), DIMENSION (n_integrated*dim,ng,dim) :: dv, d2v
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,(n_integrated)*dim) :: F2  !only used for viscous terms, does not require density
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
+    REAL (pr), DIMENSION (ng, dim+1) :: T_prev  !temperature and velocity
+    REAL (pr), DIMENSION (ng, dim+1) :: T_p_diag    !momentum and energy
+    REAL (pr), DIMENSION (ng, dim+2) :: props_diag  !momentum and energy(x2)
+    REAL (pr), DIMENSION (ng) :: p_prev
     REAL (pr), DIMENSION (ng) :: ReU
-    REAL (pr), DIMENSION (ng,6) :: props_prev
+    REAL (pr), DIMENSION (ng,7) :: props_prev   !extra for viscosity on energy and momentum
 
     REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: obs_norm
@@ -3272,6 +3324,33 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        props_prev(:,6) = props_prev(:,3) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
+
+    IF(dyn_visc) THEN !overwrite props !ERIC: correct this because energy and momentum perturbation used to calculate temperature
+       p_prev(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))/(props_prev(:,1)/props_prev(:,2)-1.0_pr)  !pressure    
+       T_prev(:,1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
+       DO i=1,dim !momentum diag terms
+          T_p_diag(:,i) =    ( u_prev(:,nvel(i))/u_prev(:,nden)) /  &
+               (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  
+       END DO
+       T_p_diag(:,dim+1) =    1.0_pr / (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  !Energy diag term
+       !ERIC: develop props_p coefficient for energy and momentum
+       props_prev(:,4:5) = 0.0_pr
+       props_diag(:,:)   = 0.0_pr
+       DO l=1,Nspec
+          props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !mu0
+          props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !kk0
+          !diag terms from Temperature-varying props
+          DO i = 1,dim
+             props_diag(:,i) = props_diag(:,i) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,i))/(T_prev(:,1)+S1) &
+                  + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,i) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', velocity
+          END DO
+          props_diag(:,dim+1) = props_diag(:,dim+1) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
+               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', energy
+          props_diag(:,dim+2) = props_diag(:,dim+2) + v_prev(:,l)*kk_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
+               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !kk', energy
+       END DO
+    END IF
+
     IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
        CALL c_diff_fast(u_prev(:,nvel(1))/u_prev(:,nden), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
        IF (Nspec>1) THEN
@@ -3312,7 +3391,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS .AND. NSdiag) THEN
-       CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
+       IF(Nspec>1) THEN
+          CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
+       ELSE
+          du(1:Nspec,:,:) = 0.0_pr
+          d2u(1:Nspec,:,:) = 0.0_pr
+       END IF
        IF (zeroFlux==1) THEN
           CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
@@ -3323,7 +3407,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              IF (Nspec>1) F(:,neng,j) =  F(:,neng,j) - ReU(:)*props_prev(:,6)*du(l,:,j)*cp_in(l)/(props_prev(:,1)-props_prev(:,2))*d2u(2,:,j)
           END DO 
        END DO
-       DO j = 1, dim
+       DO j = 1, dim    
           DO i = 1, dim
              shift=(nvel(i)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)*ReU(:)/u_prev(:,nden)*d2u_diag(:,j) * d2u(i,:,j)
@@ -3341,16 +3425,47 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     DO j = 1, dim
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
-
-          IF (imask_obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
-          ELSE
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-          END IF
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
        END DO
     END DO
+    
+    IF(dyn_visc .AND. .FALSE.) THEN  !ERIC: add on extra terms to momentum and energy (will also need derivatives) for dynamic viscosity
+       !double check no interference from successive loops
+       DO j = 1,dim
+          T_prev(:,1+j) = u_prev(:,nvel(j))/u_prev(:,nden)
+       END DO
+       CALL c_diff_fast(v_prev, dv(1:dim+1,:,:), d2v(1:dim+1,:,:), j_lev, ng, meth, 10, dim+1, 1, dim+1) ! dY_l/dx_j
+       p_prev(:) = dv(1+1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p_prev(:) = p_prev(:) + dv(i+1,:,i) !du0_i/dx_i
+       END DO
+       IF (zeroFlux==1) THEN
+          CALL user_flxfunc (d2v(1:dim,:,1:dim), ng, j_lev)
+       ELSE
+          d2u(:,:,:) = 1.0_pr
+       END IF
+       F2 = 0.0_pr
+       DO j = 1, dim
+          jshift=(ne)*(j-1)
+          DO i = 1, dim
+             F2(:,nvel(i)+jshift) = F2(:,nvel(i)+jshift) - ReU(:)*props_diag(:,i)*( dv(i+1,:,j)+du(j+1,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
+          END DO
+          F2(:,nvel(j)+jshift) = F2(:,nvel(j)+jshift) + 2.0_pr/3.0_pr*ReU(:)*props_diag(:,j)*p_prev(:) * d2u(j,:,j) !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
+          DO i = 1, dim
+             F2(:,neng+jshift) =  F2(:,neng+jshift) - ReU(:)*( du(i+1,:,j)+du(j+1,:,i) )*(T_prev(:,i+1)*props_diag(:,1+dim)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+          END DO
+          F2(:,neng+jshift) =  F2(:,neng+jshift) + 2.0_pr/3.0_pr*ReU(:)*p_prev(:)*(T_prev(:,j+1)*props_diag(:,1+dim)) * d2u(j,:,j) - ReU(:)*props_diag(:,dim+2)*du(1,:,j) * d2u(2,:,j)  
+                                                                                             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ] 
+       END DO
+       CALL c_diff_fast(F2(:,1:(ne)*dim), dv(1:(ne)*dim,:,:), d2v(1:(ne)*dim,:,:), j_lev, ng, meth_central, 10, (ne)*dim, 1, (ne)*dim)  !du(i,:,k)=dF_ij/dx_k
+       DO j = 1, dim
+          jshift=ne*(j-1)
+          DO i = 1, ne
+             shift=(i-1)*ng
+             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - dv(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
+          END DO
+       END DO
+    END IF
 
     IF (NS .AND. NSdiag .AND. zeroFlux==2) THEN
        CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
@@ -3372,23 +3487,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        DO l = 1, Nspec
           IF (Nspec>1) int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,nden)/(props_prev(:,1)-props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
        END DO
-    END IF
-    
-!!$    IF (imask_obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !not sure if these are correct, use krylov
-!!$       DO i = 1,dim
-!!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta_b))))/u_prev(1:ng,nden)
-!!$       END DO
-!!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta_b))))/u_prev(1:ng,nden)
-!!$    IF (imask_obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$       DO i = 1,dim
-!!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta_b/u_prev(1:ng,nden)
-!!$       END DO
-!!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta_b/u_prev(1:ng,nden)
-    IF (imask_obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
-       DO i = 1,dim
-          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta_b/u_prev(1:ng,nden)
-       END DO
-       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/eta_b/u_prev(1:ng,nden)
     END IF
         
     IF(conv_drho)      int_diag((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
@@ -3459,7 +3557,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag,u_prev, LOW_ORDER)  !add penalization terms
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
@@ -3799,7 +3897,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
     call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
-    call input_LOGICAL ('dyn_visc',dyn_visc,'stop',' dyn_visc: use dynamic viscosity model')
+    call input_logical ('dyn_visc',dyn_visc,'stop',' dyn_visc: use dynamic viscosity model')
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
