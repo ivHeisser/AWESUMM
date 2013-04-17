@@ -1342,17 +1342,22 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, l, ie, ii, k
+    INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-
+    REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
-    REAL (pr), DIMENSION(nlocal) :: p
+    !REAL (pr), DIMENSION(nlocal) :: p
+    REAL (pr), DIMENSION(nlocal) :: x_rndm
+    REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
 
-    REAL (pr) :: Re_tau, r_max, PI
-    REAL (pr) :: fourier_coeff, L_x, L_y, L_z, x_mid, y_mid, z_mid
+    REAL (pr) :: Re_tau, r_max, PI,nwlt_total,v_mean
+    REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
+    REAL (pr) :: a_rndm, b_rndm, c_rndm
+    REAL (pr) :: y_pos, width
     REAL (pr), DIMENSION(nlocal) :: u_r
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
 
@@ -1397,9 +1402,9 @@ CONTAINS
      !Random coefficients, but seeded so consistent across processors and
      !adaptation iterations
      PI=4.0_pr*ATAN(1.0_pr)
-     call RANDOM_SEED(SIZE=n)  
-     ALLOCATE(seed(n))
-     seed(:)=7
+     call RANDOM_SEED(SIZE=iseedsize)  
+     ALLOCATE(seed(iseedsize))
+     seed(:)=100000
      call RANDOM_SEED(PUT=seed)
      DEALLOCATE(seed)
 
@@ -1409,37 +1414,128 @@ CONTAINS
      y_mid = (xyzlimits(2,2)+xyzlimits(1,2))/2.0_pr
      L_z   = (xyzlimits(2,3)-xyzlimits(1,3))/1.0_pr
      z_mid = (xyzlimits(2,3)+xyzlimits(1,3))/2.0_pr
+     !IF(par_rank==0) THEN
+     !   PRINT *, 'x', L_x, x_mid
+     !   PRINT *, 'y', L_y, y_mid
+     !   PRINT *, 'z', L_z, z_mid
+     !   PRINT *, 'PI', PI
+     !END IF
+
+
      !IF(par_rank==0) PRINT *, PI,'limits',L_y,y_mid,L_z,z_mid
+     x_rndm = 0.0_pr  !x-variability of v and w, initialize
+     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid-0.7_pr*L_y/2.0_pr) ) )) &
+        - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid -0.85_pr*L_y/2.0_pr) ) )) &
+        + (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid+0.7_pr*L_y/2.0_pr) ) )) &
+        - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid +0.85_pr*L_y/2.0_pr) ) ))
 
-     DO n=2,mxyz(2)*2**(j_mx-5)  !Set maximum frequency here: Nyquist at j_mx-2
-          !generate random coefficient
-          call RANDOM_NUMBER(fourier_coeff)
-          call parallel_global_sum(REAL=fourier_coeff)
-          fourier_coeff = fourier_coeff/par_size  !same coefficient across all processors
-          !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
-          fourier_coeff = (0.03_pr+0.01_pr*fourier_coeff)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-          !IF(par_rank == 0) PRINT *, 'a_n', n,fourier_coeff 
-          
-          !Fourier series
-          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-          !     *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-          !     *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
-          
-          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-          !     *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-          !     *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+     Dloc_support(:,1) = -0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid-0.7_pr*L_y/2.0_pr) ) )**2.0_pr) &
+        +0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid+0.7_pr*L_y/2.0_pr) ) )**2.0_pr)
+     !loc_support(:,2) = (0.5_pr - 0.5_pr* TANH(15.0_pr*(x(:,2)- (y_mid-0.75_pr*L_y/2.0_pr) ) )) &
+     !   + (0.5_pr + 0.5_pr* TANH(15.0_pr*(x(:,2)- (y_mid +0.75_pr*L_y/2.0_pr) ) ))
+     !Dloc_support(:,2) = -0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid-0.75_pr*L_y/2.0_pr) ) )**2.0_pr) &
+     !   +0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid+0.75_pr*L_y/2.0_pr) ) )**2.0_pr)
+     !width = 0.15_pr
+     !y_pos = 0.7_pr
+     !loc_support(:,1) = 1.0_pr*EXP((ABS(x(:,2))-y_pos )**2.0_pr/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) 
+     !Dloc_support(:,1) = 1.0_pr*EXP((ABS(x(:,2))-y_pos )**2.0_pr/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) &
+     !                     *(2.0_pr*(ABS(x(:,2))-y_pos )/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) 
+     loc_support(:,2)  = loc_support(:,1)
+     Dloc_support(:,2) = Dloc_support(:,1)
 
-          u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**7.0_pr)
-          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid))*COS(8.0_pr*PI/L_x*(x(:,1)-x_mid))
+!     IF(par_rank == 0  ) PRINT *, 'omega_max:', mxyz(2)*2**(j_mx-5) 
 
-
-          u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*L_z/L_y*( COS(2.0_pr*PI*n/L_y*(x(:,2)-y_mid) )*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr) &
-               +SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*10.0_pr*(x(:,2)-y_mid)**4.0_pr*COS(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)  ) * SIN(2.0_pr*PI/L_z*(x(:,3)-z_mid))/n*COS(8.0_pr*PI/L_x*(x(:,1)-x_mid))
-
+     DO jy=2,mxyz(2)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+        DO jx=mxyz(1)*2**(j_mx-6) ,mxyz(1)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+           DO jz=4,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+!     DO jj=5,8,5 !a minor perturbations!Set maximum frequency here: Nyquist at j_mx-2
+          sprt = 1
+!          IF (jj.GE. 80) sprt = 2
+!          !generate random coefficient
+          call RANDOM_NUMBER(fourier_coeff1)
+          call RANDOM_NUMBER(fourier_coeff2)
+          call RANDOM_NUMBER(fourier_coeff3)
+          call parallel_global_sum(REAL=fourier_coeff1)
+          call parallel_global_sum(REAL=fourier_coeff2)
+          call parallel_global_sum(REAL=fourier_coeff3)
+          fourier_coeff1 = fourier_coeff1/REAL(par_size,pr)  !same coefficient across all processors
+          fourier_coeff2 = fourier_coeff2/REAL(par_size,pr)  !same coefficient across all processors
+          fourier_coeff3 = fourier_coeff3/REAL(par_size,pr)  !same coefficient across all processors
+!            !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
+          fourier_coeff1 = (0.02_pr+0.01_pr*fourier_coeff1)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff2 = (0.02_pr+0.01_pr*fourier_coeff2)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff3 = (0.04_pr+0.01_pr*fourier_coeff3)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+!          !IF(par_rank == 0 .AND. jj<100 ) PRINT *, 'a_n', jj,fourier_coeff 
+!          
+!          !Fourier series
+!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+!          !     *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+!          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+!          !     *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
+!          
+!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
+!          !     *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
+!          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
+!          !     *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))  
+!          !Calculate pseudo-random, x_variable multiplier
+!
+!          x_rndm = x_rndm + a_rndm*SIN(24.0_pr*PI/L_x*(x(:,1)-x_mid))*SIN(b_rndm/L_x*(x(:,1)-x_mid))*COS(c_rndm/L_x*(x(:,1)-x_mid))
+          x_rndm = 1.0_pr + 0.01_pr*SIN(2.0_pr*PI/L_x*(x(:,1)-x_mid))
+!
+!          !determine u,v,w noise
+!          !u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)
+     !     u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff/10.0_pr*SIN(2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid)) * loc_support(:,sprt)
+          u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff1*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
+                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) )*loc_support(:,1)
+  
+          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff2*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
+                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) ) 
+          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff3*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
+                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) )  
+!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/SQRT(REAL(n,pr))*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid))!*COS(24.0_pr*PI/L_x*(x(:,1)-x_mid))
+     !     u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*((1.0_pr)**REAL(jj,pr)) &
+              !   *SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt)* &
+              !             COS(2.0_pr*PI*REAL(jj,pr)/L_z*(x(:,3)-z_mid )) !
+!          !u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*L_z/L_y*(SQRT(REAL(n,pr))*COS(2.0_pr*PI*n/L_y*(x(:,2)-y_mid) )*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr) &
+!          !     +SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*10.0_pr*(x(:,2)-y_mid)**4.0_pr*COS(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)  ) * SIN(2.0_pr*PI/L_z*(x(:,3)-z_mid))/SQRT(REAL(n,pr))!*COS(24.0_pr*PI/L_x*(x(:,1)-x_mid))
+!
+     !     u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*(1.0_pr)**REAL(jj,pr)&
+     !           *L_z/(2.0_pr*PI*REAL(jj,pr))*SIN(2.0_pr*PI*REAL(jj,pr)/L_z*(x(:,3)-z_mid)) * (&
+     !              2.0_pr*PI*REAL(jj,pr)/L_y* COS( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt) &
+     !            +                            SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*4.0_pr*PI/L_y*(x(:,2)-y_mid)* SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt) &
+     !            +                            SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )                             * SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*Dloc_support(:,sprt) &
+     !          )
+     !        !IF(par_rank==0) PRINT *, 'jj',jj 
      END DO
+END DO
+END DO
+!     IF(par_rank ==0) PRINT *, 'j_lev', j_lev
+     !Diffsmooth
+     !CALL diffsmooth (x_rndm,nlocal,1,LOW_ORDER,11,1,0.5_pr,-5.0_pr*MINVAL(h(:,1)),6.0_pr,-2,j_lev,3,.TRUE.)
+!     x_rndm = 0.1_pr*x_rndm/MAXVAL(ABS(x_rndm))+1.0_pr
+     !u(:,nvel(2)) = SIGN(1.0_pr,u(:,nvel(2)))*SQRT(ABS(u(:,nvel(2)))) *x_rndm*loc_support(:,1)
+     !u(:,nvel(3)) = SIGN(1.0_pr,u(:,nvel(3)))*SQRT(ABS(u(:,nvel(3)))) *x_rndm*loc_support(:,1)!*(0.75_pr-0.25_pr*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid)))
 
+     u(:,nvel(2)) = u(:,nvel(2)) *x_rndm*loc_support(:,1)
+     u(:,nvel(3)) = u(:,nvel(3)) *x_rndm*loc_support(:,1)!*(0.75_pr-0.25_pr*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid)))
+     
+     u_max = MAXVAL(u(:,nvel(1)))
+     v_max = MAXVAL(u(:,nvel(2)))
+     w_max = MAXVAL(u(:,nvel(3)))
+     u_min = MINVAL(u(:,nvel(1)))
+     v_min = MINVAL(u(:,nvel(2)))
+     w_min = MINVAL(u(:,nvel(3)))
+     call parallel_global_sum(REALMAXVAL=u_max)
+     call parallel_global_sum(REALMAXVAL=v_max)
+     call parallel_global_sum(REALMAXVAL=w_max)
+     call parallel_global_sum(REALMINVAL=u_min)
+     call parallel_global_sum(REALMINVAL=v_min)
+     call parallel_global_sum(REALMINVAL=w_min)
+     IF (par_rank == 0) THEN
+        PRINT *, 'u max/min:', u_max,u_min 
+        PRINT *, 'v max/min:', v_max,v_min 
+        PRINT *, 'w max/min:', w_max,w_min
+     END IF 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
      !u(:,neng)              =
@@ -1959,6 +2055,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
 !!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
 
+     WHERE( &
+         ((x(:,1) .GE. 0.0_pr) .AND. (x(:,1) .LE. 0.5_pr) .AND. (x(:,2) .LE. -0.8_pr) .AND. (ABS(x(:,3)) .LE. 1.0_pr)) &
+          .OR. (  (x(:,1) .GE. 0.11_pr) .AND. (x(:,1) .LE. 0.61_pr) .AND. (x(:,2) .GE. 0.8_pr) .AND. (x(:,3) .LE. 0.9_pr) .AND. (x(:,3) .GE. -1.1_pr)  )  )
+          user_chi = 1.0_pr
+     ELSE WHERE
+          user_chi = 0.0_pr
+
+     END WHERE
 
   END FUNCTION user_chi
 
@@ -2232,11 +2336,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
           !IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. brinkman_penal) THEN  !add brinkman term to the continuity equation ERIC: Convection equation here?
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/(porosity)-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continuity set up  with brinkman
-          ELSE
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
-          END IF
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
@@ -2244,30 +2344,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END IF
     END DO
  
-    !Add Penalization
-    !circle - inward pointing normal
-!!$    DO i = 1,2
-!!$       obs_norm(:,i) =  -x(:,i)/((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr)
-!!$    END DO
-!!$    DO i = 1,ng
-!!$       IF (x(i,1) .EQ. x(i,2) .AND. x(i,2) .EQ. 0 ) THEN
-!!$          obs_norm(i,:) = 0.0_pr
-!!$       END IF
-!!$
-!!$    END DO
-
     
     IF (imask_obstacle) THEN
-       !CALL c_diff_fast(u_integrated, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth, 10, ne, 1, ne)
-       !int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
 
 
        !penalize energy for brinkman
        IF(brinkman_penal) THEN 
+          int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !brinkman on energy
           DO i = 1,dim  !penalize momentum for both brinkman/vp
              int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta_b  !we need velocity
           END DO
-          int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng) - penal/eta_b*(v(:,dim+1)-1.0_pr) !brinkman on energy
+          int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !brinkman on energy
        END IF
        !volume penalizations are done in separate subroutine
     END IF
@@ -2409,11 +2496,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        props_prev(:,2) = p_prev(:)*kk_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !kk0_Nspec
        props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
        !props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
-       props(:,1)      = p_prev(:)*mu_in(Nspec) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr !mu'_Nspec !ERIC: double check for accuracy
+       props(:,1)      = p_prev(:)*mu_in(Nspec) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr) !mu'_Nspec !ERIC: double check for accuracy
        !props(:,2)      = p(:)*kk_in(Nspec)  !kk'_Nspec
-       props(:,2)      = p(:)*kk_in(Nspec)   * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr !kk'_Nspec
+       props(:,2)      = p_prev(:)*kk_in(Nspec)   * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
+        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr) !kk'_Nspec
        props(:,3)      = p(:)*bD_in(Nspec)  !bD'_Nspec
        DO l=1,Nspecm
           props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu0
@@ -2519,14 +2606,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-!          IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
-          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. brinkman_penal) THEN  !add brinkman term to the continuity equation
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up with brinkman
-          ELSE
              int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j  !continutiy set up
-          END IF
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
@@ -2544,26 +2624,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !Add Brinkman Penalization Terms
 
-!!$    IF (obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$       DO i = 1,dim
-!!$          int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta_b*v_prev(:,vshift+i)-penal*(1.34_pr*t)/eta_b*v_prev(:,i)
-!!$       END DO
-!!$       int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal*(0.25_pr*t)**2.0_pr/eta_b*v_prev(:,vshift+dim+1)- penal*(1.34_pr*t)/eta_b*v_prev(:,dim+1)!check if temperature in subroutine is formed same as TT in brinkman
     IF (imask_obstacle == .TRUE.) THEN
-
-       !du = 0.0_pr
-       !d2u = 0.0_pr
-       !CALL c_diff_fast(u_p, du(1:ne, :, :), d2u(1:ne, :, :), j_lev, ng, meth, 10, ne, 1, ne)
-
-       !int_Drhs((nden-1)*ng+1:nden*ng) = int_Drhs((nden-1)*ng+1:nden*ng) - penal/porosity*0.5_pr*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr) * SUM(du(nden,:,1:2)*obs_norm(:,1:2),DIM=2)
-
-
        IF(brinkman_penal) THEN
+          int_Drhs((nden-1)*ng+1:nden*ng) = int_Drhs((nden-1)*ng+1:nden*ng) *(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) 
           DO i = 1,dim
              !internal rhs, not user_rhs
              int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta_b*v_prev(:,vshift+i)
           END DO
-          int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng)- penal/eta_b*(v_prev(:,vshift+dim+1))!/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
+          int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng) *(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
        END IF
     END IF
   END SUBROUTINE internal_Drhs
@@ -2582,7 +2650,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (MAX(Nspec,dim),ng,dim) :: du, d2u, duB, d2uB, duF, d2uF, du_upwind, d2u_upwind
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
+    REAL (pr), DIMENSION (ng, dim+1) :: T_prev  !temperature and velocity
+    REAL (pr), DIMENSION (ng, dim+1) :: T_p_diag    !momentum and energy
+    REAL (pr), DIMENSION (ng, dim+2) :: props_diag  !momentum and energy(x2)
     REAL (pr), DIMENSION (ng,6) :: props_prev
+    REAL (pr), DIMENSION (ng) :: p_prev
 
     REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: obs_norm
@@ -2607,12 +2679,37 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     DO l=1,Nspec
        props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
        props_prev(:,2) = props_prev(:,2) + v_prev(:,l)/MW_in(l)/Ma**2.0_pr  !R0
-       props_prev(:,4) = props_prev(:,1) + v_prev(:,l)*mu_in(l)  !mu0  ERIC: not set up for dynamic viscosity
+       props_prev(:,4) = props_prev(:,1) + v_prev(:,l)*mu_in(l)  !mu0  ERIC: not set up for dynamic viscosity, not modularized
        props_prev(:,5) = props_prev(:,2) + v_prev(:,l)*kk_in(l)  !kk0
        props_prev(:,6) = props_prev(:,3) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
    
+    IF(.TRUE.) THEN !overwrite props !ERIC: correct this because energy and momentum perturbation used to calculate temperature
+       p_prev(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))/(props_prev(:,1)/props_prev(:,2)-1.0_pr)  !pressure    
+       T_prev(:,1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
+       DO i=1,dim !momentum diag terms
+          T_p_diag(:,i) =    ( u_prev(:,nvel(i))/u_prev(:,nden)) /  &
+               (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  
+       END DO
+       T_p_diag(:,dim+1) =    1.0_pr / (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  !Energy diag term
+       !ERIC: develop props_p coefficient for energy and momentum
+       props_prev(:,4:5) = 0.0_pr
+       props_diag(:,:)   = 0.0_pr
+       DO l=1,Nspec
+          props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !mu0
+          props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !kk0
+          !diag terms from Temperature-varying props
+          DO i = 1,dim
+             props_diag(:,i) = props_diag(:,i) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,i))/(T_prev(:,1)+S1) &
+                  + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,i) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', velocity
+          END DO
+          props_diag(:,dim+1) = props_diag(:,dim+1) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
+               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', energy
+          props_diag(:,dim+2) = props_diag(:,dim+2) + v_prev(:,l)*kk_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
+               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !kk', energy
+       END DO
+    END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
@@ -2664,33 +2761,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     DO j = 1, dim
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-!!$          IF (imask_obstacle == .TRUE. .AND. i == nden .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal*(0.25_pr*t)**2.0_pr)*F(:,i,j)*du_diag(:,j)
-
-          IF (imask_obstacle == .TRUE. .AND. i == nden) THEN  !add brinkman term to the continuity equation
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (1.0_pr+(1.0_pr/porosity-1.0_pr)*penal)*F(:,i,j)*du_diag(:,j)
-          ELSE
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-          END IF
        END DO
     END DO
 
     
-!!$    IF (imask_obstacle == .TRUE. .AND. FLOOR(5.0_pr*t)<-LOG(porosity)) THEN  !not sure if these are correct, use krylov
-!!$       DO i = 1,dim
-!!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta_b))))/u_prev(1:ng,nden)
-!!$       END DO
-!!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/(10.0_pr**(-(5.0_pr*t+LOG(porosity/eta_b))))/u_prev(1:ng,nden)
-!!$    IF (imask_obstacle == .TRUE. .AND. t<4.0_pr .AND. IC_restart_mode .NE. 3) THEN  !add brinkman term to the continuity equation
-!!$       DO i = 1,dim
-!!$          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*(0.25_pr*t)**2.0_pr/eta_b/u_prev(1:ng,nden)
-!!$       END DO
-!!$       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal*(0.25_pr*t)**2.0_pr/eta_b/u_prev(1:ng,nden)
-    IF (imask_obstacle == .TRUE.) THEN  !not sure if these are correct, use krylov
+    IF (imask_obstacle == .TRUE. .AND. brinkman_penal) THEN  !not sure if these are correct, use krylov
+       int_diag((nden-1)*ng+1:nden*ng) = int_diag((nden-1)*ng+1:nden*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
        DO i = 1,dim
           int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta_b/u_prev(1:ng,nden)
        END DO
-       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)- props_prev(:,3)*(props_prev(:,3)-1.0_pr)*penal/eta_b/u_prev(1:ng,nden)
+       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
     END IF
         
   END SUBROUTINE internal_Drhs_diag
@@ -2706,7 +2787,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
+    !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
 
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
 
@@ -2724,7 +2805,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
+    !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
 
     IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
@@ -2750,7 +2831,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
+    !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
     IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
@@ -3223,7 +3304,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
      IF (NOT(ALLOCATED(rhoYtop))) ALLOCATE(rhoYtop(1:Nspecm))
      IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
 
-     pi=4.0_pr*ATAN(1.0_pr)
+     !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
@@ -3313,87 +3394,89 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
-
+    IF(flag .EQ. 1) THEN
     !Wall averaging:
     DO i = 1,dim
         v(:,i) = u(:,nvel(i))/u(:,nden)
     END DO
     CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
 
-    a_total = 0.0_pr
-    pts_total = 0
+    IF(MOD(it,21)==0   ) THEN
+       a_total = 0.0_pr
+       pts_total = 0
 
-    Re_tau = 0.0_pr
-    rho_w = 0.0_pr
-    DO j = 1, j_mn
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      !we have the necessary index for this point
-                      Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
-                      rho_w = rho_w + u(i_bnd,nden) 
-                      !PRINT *, u(i_bnd,nvel(2))
-                      !PRINT *, x(i_bnd,:)
-                      pts_total = pts_total+1
-                      !AREA CHECK
-                      a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
+       Re_tau = 0.0_pr
+       rho_w = 0.0_pr
+       DO j = 1, j_mn
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                         !we have the necessary index for this point
+                         !Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
+                         Re_tau = Re_tau + SQRT(ABS(u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*Re)) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
+                         rho_w = rho_w + u(i_bnd,nden) 
+                         !PRINT *, u(i_bnd,nvel(2))
+                         !PRINT *, x(i_bnd,:)
+                         pts_total = pts_total+1
+                         !AREA CHECK
+                         a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
+                      END DO
                    END DO
                 END DO
-             END DO
-          END IF
+             END IF
+          END DO
        END DO
-    END DO
 
-    !Bulk averaging
-    rho_m        = SUM(u(:,nden)*dA)
-    volume_total = SUM(dA)
-    vel_bulk     = SUM(u(:,nvel(1))*dA)
+       !Bulk averaging
+       rho_m        = SUM(u(:,nden)*dA)
+       volume_total = SUM(dA)
+       vel_bulk     = SUM(u(:,nvel(1))*dA)
    
-    !PRINT *, 'summing on proc', par_rank
-    !sum across processors
-    CALL parallel_global_sum(REAL=Re_tau)
-    CALL parallel_global_sum(REAL=rho_w)   
-    CALL parallel_global_sum(REAL=rho_m)   
-    CALL parallel_global_sum(REAL=volume_total)   
-    CALL parallel_global_sum(REAL=vel_bulk)   
-    CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
-    CALL parallel_global_sum(REAL=a_total)    !area_check
+       !PRINT *, 'summing on proc', par_rank
+       !sum across processors
+       CALL parallel_global_sum(REAL=Re_tau)
+       CALL parallel_global_sum(REAL=rho_w)   
+       CALL parallel_global_sum(REAL=rho_m)   
+       CALL parallel_global_sum(REAL=volume_total)   
+       CALL parallel_global_sum(REAL=vel_bulk)   
+       CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
+       CALL parallel_global_sum(REAL=a_total)    !area_check
 
-    !Temporal averaging
-    !wall
-    Re_tau_hist(MOD(it,1000)+1)     = Re_tau/pts_total
-    rho_w    = rho_w/pts_total
-    Re_tau   = Re_tau/pts_total
-    !bulk
-    Re_bulk_hist(MOD(it,1000)+1)    = vel_bulk/volume_total*Re 
-    rho_m    = rho_m/volume_total 
+        !Temporal averaging
+       !wall
+       Re_tau_hist(MOD(it,100)+1)     = Re_tau/REAL(pts_total,pr)
+       rho_w    = rho_w/REAL(pts_total,pr)
+       Re_tau   = Re_tau/REAL(pts_total,pr)
+       !bulk
+       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk/volume_total*Re 
+       rho_m    = rho_m/volume_total 
 
-    !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
-    grav_coeff_hist(MOD(it,1000)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
+       !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
+       grav_coeff_hist(MOD(it,100)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
   
-    Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
-    Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
-    grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
-    IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+       Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
+       grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
+       IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
 
-    IF(par_rank == 0) THEN 
-        PRINT *, '**********************************************'
-        PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
-        PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
-        PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
-        PRINT *, 'Grav_coeff', grav_coeff
-        PRINT *, '**********************************************'
+          IF(par_rank == 0) THEN 
+              PRINT *, '**********************************************'
+              PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
+              PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
+              PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
+              PRINT *, 'Grav_coeff', grav_coeff
+              PRINT *, '**********************************************'
+          END IF
+       END IF
     END IF
-
-
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
     IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
 
