@@ -18,6 +18,7 @@ MODULE user_case_vars
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
 
   REAL (pr) :: upwind_norm
+  REAL (pr) :: Ma
  ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
  ! INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
  ! REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
@@ -129,7 +130,9 @@ CONTAINS
           DST(:) = -1.0D+10
           DO isp = 1, Nsp
              IF(osc_sps) THEN
-                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
+                !DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
+                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.00_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
+                IF(t_local<0.5_pr/0.04255_pr)DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.01_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
              ELSE
                 DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr)
              END IF
@@ -203,7 +206,10 @@ CONTAINS
 
        END IF
        IF(dim >1 .AND. osc_sps) THEN
-          U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
+          !U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
+          U_TARGET(:,2) = -0.0_pr 
+          IF(t_local< 0.5_pr/0.04255_pr) U_TARGET(:,2) = -0.01_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
+          U_TARGET(:,1) = -Ma 
        END IF
     END IF
             !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
@@ -1317,7 +1323,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Rebnd, Pra, Sc, Fr, Ma, At
+  REAL (pr) :: Rebnd, Pra, Sc, Fr, At!, Ma
   REAL (pr) :: Re,S1!, Rebnd, Pra, Sc, Fr, Ma, At
   LOGICAL :: dyn_visc
   REAL (pr) :: FWHdt
@@ -3705,7 +3711,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
           !number of points in integration curve defined as a parameter
           DO i = 1,surf_pts  !calculate interpolation points
-             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
+             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i) -Ma*t
              x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
           END DO
           
