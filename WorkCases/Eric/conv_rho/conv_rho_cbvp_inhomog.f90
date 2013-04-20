@@ -70,7 +70,6 @@ MODULE Brinkman
   INTEGER :: delta_pts, IB_pts
 
   LOGICAL :: meth_vect_diff
-  LOGICAL :: osc_sps
 
   REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
   REAL (pr) :: xwall
@@ -105,13 +104,13 @@ CONTAINS
        !PRINT *, 'Distance function is calculated'
        !Find distance function
        !1D obstacle 
-       IF (dim ==1 .AND. osc_sps) THEN
+       IF (dim ==1 .AND. .NOT.(stationary_obstacle)) THEN
           !DST = 0.075_pr-ABS(    x(:,1) - 0.075_pr)  !closed obstacle centered at x = 0.075
 !          DST = x(:,1) - (- 0.001_pr*t_local)! - (-0.01_pr*SIN(5.0_pr*t_local+PI/2.0_pr)   )                           ! interface at origin
           
           DST = x(:,1) - (0.25_pr - 0.5_pr*t_local)
           !DST = x(:,1) - (-0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)   )                           ! interface at origin
-       ELSE IF (dim==1 .AND. .NOT.(osc_sps)) THEN
+       ELSE IF (dim==1 .AND. stationary_obstacle) THEN
           DST = x(:,1)
        ELSE   !multidimensional obstacle
           ! WEDGE ONLY:
@@ -129,7 +128,7 @@ CONTAINS
           ! Many spheres
           DST(:) = -1.0D+10
           DO isp = 1, Nsp
-             IF(osc_sps) THEN
+             IF(.NOT.(stationary_obstacle)) THEN
                 !DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
                 DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.00_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
                 IF(t_local<0.5_pr/0.04255_pr)DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.01_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
@@ -199,13 +198,13 @@ CONTAINS
        U_TARGET=0.0_pr
        !U_TARGET=-0.001_pr
        !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-       IF(dim==1 .AND. osc_sps) THEN
+       IF(dim==1 .AND. .NOT.(stationary_obstacle)) THEN
           !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
           U_TARGET=-0.5_pr
            !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
 
        END IF
-       IF(dim >1 .AND. osc_sps) THEN
+       IF(dim >1 .AND. .NOT.(stationary_obstacle)) THEN
           !U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
           U_TARGET(:,2) = -0.0_pr 
           IF(t_local< 0.5_pr/0.04255_pr) U_TARGET(:,2) = -0.01_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
@@ -673,10 +672,11 @@ CONTAINS
        brink_var(:,2) = u_prev(:,nden)  !reuse variable
        CALL c_diff_fast(brink_var(:,1:2), du_diff(1:2, :, :), d2u_diff(1:2, :, :), j_lev, ng, LOW_ORDER, 10, 2, 1, 2)  !density derivative for convecting
        !PRINT *, 'u_ndrho1:', MINVAL(u_diff(:,1)*penal), MAXVAL(u_diff(:,1)*penal)
-       
-       u_diff(:,ndrho)            = SUM(norm(:,:)*du_diff(1,:,:),DIM=2)*(1.0_pr-penal)+   ulc(:,ndrho)*penal  !normal density derivative
-       u_diff(:,ndrho+prev_shift) = SUM(norm(:,:)*du_diff(2,:,:),DIM=2)*(1.0_pr-penal)+u_prev(:,ndrho)*penal  !normal density derivative
-       
+      
+       IF (conv_drho) THEN 
+          u_diff(:,ndrho)            = SUM(norm(:,:)*du_diff(1,:,:),DIM=2)*(1.0_pr-penal)+   ulc(:,ndrho)*penal  !normal density derivative
+          u_diff(:,ndrho+prev_shift) = SUM(norm(:,:)*du_diff(2,:,:),DIM=2)*(1.0_pr-penal)+u_prev(:,ndrho)*penal  !normal density derivative
+       END IF
        
        DO i=1,dim
           brink_var(:,i)       = (Unorm(:,i)*u_prev(:,nden)-Unorm_prev(:,i)*ulc(:,nden))/u_prev(:,nden)**2.0_pr
@@ -1225,7 +1225,6 @@ END SUBROUTINE Brinkman_Drhs
        call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
        call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
        call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
-       call input_logical ('osc_sps',osc_sps,'default','osc_sps: use forced oscillating spheres')
 
        smooth_dist = .FALSE. ! default value
        call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
@@ -1799,7 +1798,7 @@ CONTAINS
 !        u(:,nvel(i)) = -1.0_pr
         u(:,nvel(i)) = 0.0_pr !- 0.001_pr*penal
      END DO
-     IF (osc_sps) u(:,nvel(1)) = -0.5_pr !- 0.001_pr*penal
+     IF (.NOT.(stationary_obstacle)) u(:,nvel(1)) = -0.5_pr !- 0.001_pr*penal
 
      !Set Energy
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u(:,nden)+u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
@@ -1823,7 +1822,7 @@ CONTAINS
      IF(IC_gauss) THEN
         IF (dim==1) THEN
            pulse_center = 0.0_pr
-           IF (.NOT.(osc_sps))           pulse_center = -0.25_pr
+           IF (stationary_obstacle)           pulse_center = -0.25_pr
            !u(:,nden) = 1.0_pr +1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))! gaussian centered on x = -0.25
            !u(:,nvel(1)) = 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))  
            !p = 1.0_pr/MW_in(Nspec) + 1.e-3_pr*EXP( -LOG(2.0_pr) * ((x(:,1)+ 0.25_pr)**2  / 0.004_pr ))
@@ -1859,7 +1858,7 @@ CONTAINS
   bndvals(:,:)                  = 0.0_pr 
   bndvals(nden,:)               =  1.0_pr
   bndvals(nvel(1):nvel(dim),:)  =  0.0_pr
-  IF(osc_sps) bndvals(nvel(1),:)   =  -0.5_pr
+  IF(.NOT.(stationary_obstacle)) bndvals(nvel(1),:)   =  -0.5_pr
   bndvals(neng,:)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),:)**2.0_pr,DIM=1)+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
 !  bndvals(neng,:)               =  0.5_pr+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
   
@@ -2491,6 +2490,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
 
        CALL user_dist (nlocal, t_local, DISTANCE=dist_loc)   !distance function from main code
+       !CALL user_dist (nlocal, t+dt, DISTANCE=dist_loc)   !distance function from main code
        !PRINT *, MAXVAL(dist_loc),MINVAL(dist_loc)
        WHERE (dist_loc .GE. 0 )
           user_chi = 1.0_pr
