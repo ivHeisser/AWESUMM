@@ -55,6 +55,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
+  USE lagrangian
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -105,7 +106,15 @@ PROGRAM wavelet_transform
 
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
-  
+
+!*******  
+  !--Langrangian variables
+  INTEGER :: num_particle
+
+  !REAL(KIND=8) :: tStart, tEnd, tStep, time !should be already present in main
+  REAL(KIND=8), ALLOCATABLE :: r_particle(:,:), v_particle(:,:), F_particle(:,:)
+  REAL(KIND=8), ALLOCATABLE :: rad_particle(:), w_particle(:,:), mass_particle(:)
+!*******
 
 #ifdef OLEG_CONV
   !OLEG: convergence test
@@ -594,6 +603,19 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
+!********
+ 	! Initialize particles -------------------------------------------
+        CALL init(num_particle,rad_particle,mass_particle)
+        ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim),F_particle(num_particle,dim))
+        F_particle(:,:) = 0.0_pr
+        !call output routine to write initial conditions
+        CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+        CALL psprint(t,iwrite)
+        CALL momentumOutput(t) 
+        CALL energyOutput(t)
+	! ----------------------------------------------------------------
+!********
+
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
@@ -662,6 +684,8 @@ PROGRAM wavelet_transform
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+
+
 
         CALL user_post_process
         !
@@ -784,6 +808,14 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+
+!**********
+        !Data output for lagragian module
+        CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+        CALL psprint(t,iwrite)
+        CALL momentumOutput(t) 
+        CALL energyOutput(t)
+!***********
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -996,6 +1028,15 @@ PROGRAM wavelet_transform
   
   IF (IC_restart_mode .eq. 2) THEN 
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+
+!**********
+     !Data output for lagragian module
+     CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+     CALL psprint(t,iwrite)
+     CALL momentumOutput(t) 
+     CALL energyOutput(t)
+!***********
+
      iwrite = iwrite + 1
   END IF
   
@@ -1064,6 +1105,13 @@ PROGRAM wavelet_transform
      END IF
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'eps = ', eps
      
+!**********
+!**********************************************************************************
+!Try moving to new temporary place (this is the new place)
+     !Advance particles to time t+dt
+     CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
+!********** 
+
      !
      ! Setup up any model filter masks needed 
      !
@@ -1203,7 +1251,15 @@ PROGRAM wavelet_transform
         CALL parallel_finalize; STOP
      END IF
      CALL timer_stop(4)
-     
+
+!**********
+!**********************************************************************************
+!Try moving to new temporary place (this is the original place)
+     !Advance particles to time t+dt
+!     CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
+!**********     
+
+
      CALL user_post_process
      
      !debug
@@ -1250,10 +1306,13 @@ PROGRAM wavelet_transform
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
 
+
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
      CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
           n_var_index(:),scl, scl_fltwt)
+
+
 
      IF ( BTEST(debug_level,0) ) THEN
         DO i=1,n_var
@@ -1276,6 +1335,8 @@ PROGRAM wavelet_transform
      !CALL resolved_stats(u, j_mn, 0)
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
+
+
 
 
      !************ Forward Wavelet Transform ****************
@@ -1319,11 +1380,28 @@ PROGRAM wavelet_transform
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
-     IF (t  >= twrite .OR. test_forcewrite ) THEN  
+
+
+
+!************
+!Check of condition is working correctly
+!     WRITE(*,*) "Check Print Conditon: 	t =", t, "twrite =", twrite, "t-twrite = ", t-twrite
+!************
+     IF (t  >= twrite-1E-12 .OR. test_forcewrite ) THEN   !RYAN - added -1E-12 
 
 
         !--Save the solution
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+
+
+!**********
+        !Data output for lagragian module
+        CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+        CALL psprint(t,iwrite)
+        CALL momentumOutput(t) 
+        CALL energyOutput(t)
+!***********
+
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
         !IF (wlog) WRITE (6,*) "Saving data ..."
@@ -1429,6 +1507,7 @@ PROGRAM wavelet_transform
      END IF
 
 
+
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -1474,6 +1553,8 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t)
      END IF
      
+
+
      !
      !--Calculate error
      !
