@@ -22,6 +22,42 @@ REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), w(:,:), accel(:,:)
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
 
+!**********************************************************************
+! Global Variables (private to this module)
+!
+! np:		Number of particles
+! dims:		Dimensiality of the system
+! epsN:		Coefficient of restitution
+! epsT:		Coefficient of friction
+! tol:		Small number to prevent numerical precison issues
+! radMax:	Stores the maximum radius of any particle (currently
+!		not used)
+! bdim:		dimensions of simulation area: must be rectangular
+!		bdim(1,:) stores minimum dimensions, bdim(2,:) stores
+!		maximum dimensions
+! rad(:)	Array storing the radii of the particles
+! mass(:)	Mass of the particles
+! inertia(:)	Moment of inertia of the particles
+! r(:,:)	Position vector of each particle relative to the origin
+!		of the domain. First index is the particle number, second
+!		is the component (x, y, z)
+! v(:,:)	velocities of the particles in vector components
+! w(:,:)	angular velocities of the particles (is size w(np,1) for 2D and 
+!		w(np,3) for 3D
+! accel(:,:)	acceleratoin experienced by the particles due to the 
+!		external force applied
+! cseq(:)	list of the collsions that will happen in each time step
+!		Varibles stored in this type:
+!		tstar		time of next collsion relative to beginning of time step
+!		i		index of the first particle involved
+!		j		index of other particle (if wall, indexes are defined as:
+!				j=-1: maximum x- wall
+!				j=-2: maximum y- wall
+!				j=-3: maximum z- wall
+!				j=-4: minimum x- wall
+!				j=-5: minimum y- wall
+!				j=-6: minimum z- wall
+
 
 CONTAINS
 
@@ -30,7 +66,7 @@ CONTAINS
 ! taking all collsions into account
 !
 ! Inputs:
-! Fext:		External forces passes into this subroutine (will be 
+! Fext:		External forces passed into this subroutine (will be 
 !		written to the variable F)
 ! dt:		amount of time to be simulated
 ! simTime:	current simulation time (not modified, only for output
@@ -41,9 +77,6 @@ CONTAINS
 ! vExt:		velocities of the particles at end of simulation time
 ! wExt:		angular velocities of the particles at end of 
 !		simulation time
-!
-! Also Uses:
-! (update once finished)
 !**********************************************************************
 
 SUBROUTINE timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)
@@ -111,8 +144,6 @@ END SUBROUTINE timeDrivenMDstep
 ! Outputs:
 ! OK:		tells if step was sucessful (system is updated if TRUE
 !		and return unchanged if FALSE)
-! ALSO USES:
-! r, v, w
 !**********************************************************************
 
 SUBROUTINE advanceMD(dt,simTime,OK)
@@ -265,12 +296,8 @@ END SUBROUTINE advanceMD
 !
 ! Outputs:
 ! overlap:	logical of weither or not particles overlap
+! numOverlaps:	number of overlaps detected
 !
-! Also Uses:
-! clist:	list of collsion partners (modified)
-! bdim(:):	dimensions of system
-! dims: 	dimensality of the simulation
-! np:		number of particles
 !**********************************************************************
 
 SUBROUTINE checkOverlap(r,overlap,numOverlaps)
@@ -330,21 +357,15 @@ END SUBROUTINE checkOverlap
 
 !**********************************************************************
 ! This function checks to see if particle ii overlaps with any other 
-! particles
+! particles.
 !
 ! Inputs:
 ! ii: 		index of particle to check
 ! rNew:		positions of all particles
 !
 ! Outputs:
-! overlapii:	logical of weither or not particles overlap
+! overlapii:	logical of whether or not particles overlap
 !
-! Also Uses:
-! clist:	list of collsion partners (modified)
-! r(:,:):	position of particles  (not modified)
-! bdim(:):	dimensions of system
-! dims: 	dimensality of the simulation
-! np:		number of particles
 !**********************************************************************
 
 SUBROUTINE checkOverlapI(ii,rNew,overlapii)
@@ -400,13 +421,11 @@ END SUBROUTINE checkOverlapI
 ! Inputs:
 ! ii:		Index of the particle to propogate 
 ! tprop:	time interval to propogate the particle
-! r(:), v(:):	position and velocity of particle
+! r(:), v(:):	position and velocity of particle (NOT THE GLOBAL VARIABLES)
 !
 ! Outputs:
 ! r(:), v(:):	new position and velocity of pariticle after time tstep
 !
-! Also Uses:
-! F(ii,:):	force on the paritcle (not modified)
 !**********************************************************************
 
 SUBROUTINE propgation(ii,r,v,tprop)
@@ -435,8 +454,8 @@ END SUBROUTINE propgation
 ! kk: 		index where collsion is stored in the cseq variable
 !
 ! Outputs:
-! collTime:	time of the collsion between the particles (time since
-!		last time step)
+! ppcollTime:	time of the collsion between the particles (time 
+!		relative to t1)
 !**********************************************************************
 
 FUNCTION ppcollTime(kk,t1,t2)
@@ -524,8 +543,8 @@ END FUNCTION ppcollTime
 ! kk: 		index where collsion is stored in the cseq variable
 !
 ! Outputs:
-! pwcollTime:	time of the collsion between the particles (time since
-!		last time step)
+! pwcollTime:	time of the collsion between the particles (time 
+!		relative to t1)
 !**********************************************************************
 
 FUNCTION pwcollTime(kk,t1,t2)
@@ -569,23 +588,18 @@ END FUNCTION pwcollTime
 
 !**********************************************************************
 ! This function calculates the new velocity of a particle after a wall
-! collsion. It first calculates which wall the paricle will collide 
-! with based on its current position, then computes the reflected 
-! velocity based on a perferctly elastic collsion law.
+! collsion. The velocity is computed based on a perferctly elastic 
+! collsion law.
 !
 ! Inputs:
 ! ii:		Index of the particle that collides with the wall
-! r(ii,:):	position of particle ii 
-! v(ii,:):	velocity of particle ii 
+! jj:		Index of the wall that the particle collided with
+! v(dims):	velocity of pariticle before collsion
 !
 ! Outputs:
-! v(ii,:):	velocity of particle ii (modified)
+! v(ii,:):	velocity of particle after collsion
 ! 
-! Also Uses:
-! rad(ii):	radius of particle ii (not modified)
-! bdim(:):	dimensions of the system's box (not modified)
-! 
-! NOTE: r, v are NOT the global variables (these remain unchanged)
+! NOTE: v is NOT the global variable 
 !**********************************************************************
 
 SUBROUTINE wcollsion(ii,jj,v)
@@ -617,7 +631,8 @@ END SUBROUTINE wcollsion
 !**********************************************************************
 ! This function calculates the new velocity of two particles after they
 ! collide. This function takes into account the exchange of linear and 
-! angular momentum.
+! angular momentum and loss of energy due to a coefficient of restitution
+! and friction.
 !
 ! Inputs:
 ! ii:		Index of the first particle involved in the collsion
@@ -635,10 +650,6 @@ END SUBROUTINE wcollsion
 ! wi(:):	angular velocity of particle ii (modified)
 ! wj(:):	angular velocity of particle jj (modified)
 !
-! Also Uses:
-! mass(:):	masses of the particles (not modified)
-! epsN:		coefficient of normal restitution
-! epsT:		coefficient of tangential restitution
 !**********************************************************************
 
 SUBROUTINE collsion(ii,jj,ri,rj,vi,vj,wi,wj)
@@ -772,10 +783,6 @@ END FUNCTION CROSSPRODUCTN
 ! Outputs:
 ! momentum(:):	the total linear momentum of the system
 !
-! Also Uses:
-! v(:,:):	velocities of the paritcles
-! mass(:):	masses of the paricles
-! dims:		how many dimensions are being modeled
 !**********************************************************************
 
 SUBROUTINE sumMomentum(momentum)
@@ -803,11 +810,6 @@ END SUBROUTINE sumMomentum
 ! Outputs:
 ! angmomentum(:):	the total angular momentum of the system
 !
-! Also Uses:
-! v(:,:):	velocities of the paritcles
-! w(:,:):	angular velocities of the paritcles
-! mass(:):	masses of the paricles
-! dims:		how many dimensions are being modeled
 !**********************************************************************
 
 SUBROUTINE sumAngMomentum(angMomentum)
@@ -865,7 +867,52 @@ END SUBROUTINE sumEnergy
 ! INPUT/OUTPUT SUBROUTINES
 !**********************************************************************
 
-SUBROUTINE init(npExt,radExt,massExt)
+!**********************************************************************
+! This subroutine is called by the main program and initializes the system
+! of particles. The parameters are read from a file titled init.dat that 
+! must be located in the lagrangian folder. The order of the parameters in
+! the input file cannot be changed. Listed below is the required order of 
+! parameters:
+!
+! *********Begin sample input file****************
+! This is the input file for the event driven molecular dynamics program
+! DO NOT CHANGE ORDER OF INPUT VARIABLES
+! 
+!        1500 			Number of particles
+!           2 			Dimensionality of system
+!   1.00000000000000           	Density of particles
+!   0.90000000000000      	Coefficient of Restitution
+!  0.10000000000000E+000 	Coefficient of Friction
+!  1.000000000000000E-010 	Small number to prevent numerical errors
+!  -12.77780000000000       -5.00000000000000      	Dimensions of box in vector format (box extends to + and - directions)
+!  0.000000000000000E+000  0.000000000000000E+000 	Gravity in system in vector  format
+! 
+! Start of positions and coordinates of particles
+! ParticleNum, Radius,  Position (x,y,z if applicable), Velocity (Vx,Vy,Vz if applicable), Angular Velocity (wx, wy, wz if applicable)
+!           1  0.500000000000000      -11.0		        0		       5.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!           2  0.100000000000000        1.84410149220739       -2.92709502204079       0.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!           3  0.100000000000000       0.691608166907150       -3.45488275523001       0.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!          4  0.100000000000000        4.47409389671025       -1.91310208394651       0.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!           5  0.100000000000000        3.86565408348625        4.07589850843544       0.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!           6  0.100000000000000      -0.445877097630888       -2.28313426993152       0.000000000000000E+000  0.000000000000000E+000  0.000000000000000E+000
+!  ... continue list of particles ...
+! *********End sample input file****************
+!
+! For a 3D simulation, it would require the changing of the length of the vecors (box dimensions and
+! gravity) to a 3 element vector. Also, the position, velocity, and anglular velocities become 3D vectors.
+!
+!
+! Inputs:
+! none
+!
+! Outputs:
+! npExt:	Number of particles to export to the main program
+! radExt:	Radii of particles for main program to read
+! massExt:	Masses of particles for main program
+! F:		Initial external forces on particles (currently is gravational acceleration)
+!**********************************************************************
+
+SUBROUTINE init(npExt,radExt,massExt,F)
 
 USE wlt_vars	!for access to dimensions and box size
 
@@ -873,7 +920,7 @@ IMPLICIT NONE
 
 INTEGER, INTENT(OUT) :: npExt
 
-REAL(pr), ALLOCATABLE :: F(:,:) !was INTENT OUT
+REAL(pr), ALLOCATABLE, INTENT(OUT) :: F(:,:) 
 REAL(pr), ALLOCATABLE :: radExt(:), massExt(:)
 
 INTEGER :: i, j, k, dummy, ind=1, wdims, num
@@ -950,6 +997,19 @@ npExt = np
 END SUBROUTINE init
 
 !**********************************************************************
+! This function outputs the informtion for the lagrangian module
+!
+! Inputs:
+! tStart:		Starting time
+! tEnd:			Ending time
+! simTime:		Current time of the simulation
+! psFrame:		Index of the current file number
+! printInterval:	how often the program is printing
+!
+! Outputs:
+! Writes information to the output files. 
+!
+!**********************************************************************
 
 SUBROUTINE output(tStart,tEnd,tStep,simTime,psFrame,printInterval)
 IMPLICIT NONE
@@ -1003,13 +1063,24 @@ WRITE(19,*) "ParticleNum, Position (x,y,z if applicable), Velocity &
 
 
 DO i=1,np
-	WRITE(19,*) i, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3)
+	WRITE(19,*) i, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3), accel(i,:)
 END DO
 
 CLOSE(unit=19)
 
 END SUBROUTINE output
 
+!**********************************************************************
+! This subroutine prints a postscript file showing the boundaries of the
+! domain and the particles.
+!
+! Inputs:
+! simTime: 		current simulation time
+! psFrame:		current file output number
+!
+! Outputs:
+! postscript file
+!
 !**********************************************************************
 
 SUBROUTINE psprint(simTime,psFrame)
@@ -1189,6 +1260,8 @@ RETURN
 END SUBROUTINE wCollListOutput
 
 !***********************************************************************
+! The two functions below are temporarily used to create the mask for the
+! particles. 
 
 SUBROUTINE posRadOutput(r_ext,rad_ext)
 IMPLICIT NONE
@@ -1208,6 +1281,20 @@ INTEGER, INTENT(OUT) :: np_ext
 np_ext = np
 
 END SUBROUTINE numParticlesOutput
+
+!********************************
+
+SUBROUTINE velOutput(v_ext)
+IMPLICIT NONE
+
+REAL(pr), INTENT(OUT) :: v_ext(np,dims)
+
+v_ext = v
+
+
+END SUBROUTINE velOutput
+!*****************************************
+
 
 END MODULE lagrangian
 

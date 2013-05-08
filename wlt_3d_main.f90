@@ -109,7 +109,7 @@ PROGRAM wavelet_transform
 
 !*******  
   !--Langrangian variables
-  INTEGER :: num_particle
+  INTEGER :: num_particle, iiii !iiii is used in initialization loop
 
   !REAL(KIND=8) :: tStart, tEnd, tStep, time !should be already present in main
   REAL(KIND=8), ALLOCATABLE :: r_particle(:,:), v_particle(:,:), F_particle(:,:)
@@ -605,9 +605,12 @@ PROGRAM wavelet_transform
 
 !********
  	! Initialize particles -------------------------------------------
-        CALL init(num_particle,rad_particle,mass_particle)
-        ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim),F_particle(num_particle,dim))
-        F_particle(:,:) = 0.0_pr
+        CALL init(num_particle,rad_particle,mass_particle,F_particle)
+        ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim))
+	!currently F_particle in init is the acceleration, therefore need to multiply by mass
+	DO iiii = 1, num_particle
+        	F_particle(iiii,:) = F_particle(iiii,:)*mass_particle(iiii)
+	END DO
         !call output routine to write initial conditions
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
         CALL psprint(t,iwrite)
@@ -1105,12 +1108,6 @@ PROGRAM wavelet_transform
      END IF
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'eps = ', eps
      
-!**********
-!**********************************************************************************
-!Try moving to new temporary place (this is the new place)
-     !Advance particles to time t+dt
-     CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
-!********** 
 
      !
      ! Setup up any model filter masks needed 
@@ -1217,6 +1214,30 @@ PROGRAM wavelet_transform
      
      CALL user_pre_process
      
+     !--Calculate cfl
+     CALL timer_reset(8); CALL timer_start(8)
+     CALL cal_cfl (u(:,1:n_integrated), cfl)
+     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
+     IF (cfl>cflmax) THEN !--Limit time step
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
+        ! we will come up with an input flag for this as soona s I can. D.G.
+        !IF( dt >= dtwrite ) THEN
+        !   dt = dtwrite !limit dt based on dtwrite
+        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+        !END IF
+        cfl = cflmax
+        dt_changed = .TRUE.
+     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+        dt_changed = .FALSE.
+        IF( dt < dt_original) dt_changed = .TRUE.
+     END IF
+     CALL timer_stop(8)
+
+
      !
      !  time advancement 
      !
@@ -1253,10 +1274,8 @@ PROGRAM wavelet_transform
      CALL timer_stop(4)
 
 !**********
-!**********************************************************************************
-!Try moving to new temporary place (this is the original place)
      !Advance particles to time t+dt
-!     CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
+         CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
 !**********     
 
 
@@ -1275,28 +1294,28 @@ PROGRAM wavelet_transform
      END IF
      !end debug  
 
-     !--Calculate cfl
-     CALL timer_reset(8); CALL timer_start(8)
-     CALL cal_cfl (u(:,1:n_integrated), cfl)
-     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-     IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
-        ! we will come up with an input flag for this as soona s I can. D.G.
-        !IF( dt >= dtwrite ) THEN
-        !   dt = dtwrite !limit dt based on dtwrite
-        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
-        !END IF
-        cfl = cflmax
-        dt_changed = .TRUE.
-     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
-        dt_changed = .FALSE.
-        IF( dt < dt_original) dt_changed = .TRUE.
-     END IF
-     CALL timer_stop(8)
+!!$     !--Calculate cfl
+!!$     CALL timer_reset(8); CALL timer_start(8)
+!!$     CALL cal_cfl (u(:,1:n_integrated), cfl)
+!!$     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
+!!$     IF (cfl>cflmax) THEN !--Limit time step
+!!$        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+!!$        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+!!$        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
+!!$        ! we will come up with an input flag for this as soona s I can. D.G.
+!!$        !IF( dt >= dtwrite ) THEN
+!!$        !   dt = dtwrite !limit dt based on dtwrite
+!!$        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+!!$        !END IF
+!!$        cfl = cflmax
+!!$        dt_changed = .TRUE.
+!!$     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+!!$        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+!!$        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+!!$        dt_changed = .FALSE.
+!!$        IF( dt < dt_original) dt_changed = .TRUE.
+!!$     END IF
+!!$     CALL timer_stop(8)
      
      
      !
@@ -1381,13 +1400,7 @@ PROGRAM wavelet_transform
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
 
-
-
-!************
-!Check of condition is working correctly
-!     WRITE(*,*) "Check Print Conditon: 	t =", t, "twrite =", twrite, "t-twrite = ", t-twrite
-!************
-     IF (t  >= twrite-1E-12 .OR. test_forcewrite ) THEN   !RYAN - added -1E-12 
+     IF (t  >= twrite .OR. test_forcewrite ) THEN   
 
 
         !--Save the solution
@@ -1460,6 +1473,9 @@ PROGRAM wavelet_transform
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
           adj_type, scl , new_grid)
+
+
+
      
      
      IF ( BTEST(verb_level,2) ) THEN

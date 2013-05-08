@@ -1,0 +1,242 @@
+\documentclass[10pt,letterpaper]{report}
+\usepackage[latin1]{inputenc}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{tabularx}
+\usepackage{epstopdf}
+\usepackage[strict]{changepage} %for adjusting column widths
+
+\title{Lagrangian Particle Tracking Module Documentation}
+\author{Ryan Goetsch}
+
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This Lagrangian particle tracking module is used to simulate a system of spherical particles, accounting for all collisions and any forces acting on the particles. This module can simulate both two, and three dimensional systems. A hard sphere model is used. This model assumes that the contact forces are impulses and the contact time is infinitesimally small. This simulation uses a time driven based algorithm that detects collisions after they occur. This module is intended to be used in conjunction with a CFD routine to simulate bi-phase fluid flows.
+\end{abstract}
+
+\section{Introduction}
+
+Add introduction
+
+\section{Instructions for Use}
+
+To implement this Lagrangian module into a main program, add the statement {\tt USE lagrangian} to the top of the main program. This will give it access to the subroutines used to simulate the particles. In addition, the variables defined in Table~\ref{table:main_vars} must be declared. 
+
+\begin{table} \centering
+\caption{Listing of the variables that must be declared in the main program that will be used by the {\tt lagrangian} module.}
+\begin{tabular}{p{1.1in} p{0.75in} p{2.25in}} \hline \hline
+Variable 	& Type 		& Meaning \\ \hline
+\tt{num\_particle}		& Integer	& Number of particles \\
+\tt{r\_particle(:,:)}	& Real, Alloc.	& Position vector for all particles \\
+\tt{v\_particle(:,:)}	& Real, Alloc.		& Velocity vector for all particles\\
+\tt{w\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+\tt{F\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+\tt{rad\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+\tt{mass\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+\tt{bdim(dims)} & Real, Alloc. & Size of box containing particles \\
+\tt{rad(np)}		& Real, Alloc. & Radii of particles \\
+\tt{mass(np)}		& Real, Alloc. & Masses of particles \\
+\tt{inertia(np)}		& Real, Alloc. & Moment of inertia of particles \\
+\tt{r(np,dims)}		& Real, Alloc. & Position vector of particles \\
+\tt{v(np,dims)}		& Real, Alloc. & Velocity vector of particles \\
+\tt{w(np,2*dims-3)}		& Real, Alloc. & Angular velocity vector of particles \\
+\tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
+\tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
+\end{tabular}
+\label{table:main_vars}
+\end{table}
+
+Discuss:
+\begin{itemize}
+\item structure of the input file
+\item initializing the module
+\item calling the module to advance a time step
+\item data output
+\end{itemize}
+
+\section{Theory}
+
+%This module simulates a system of spheres using a Lagrangian particle tracking approach. This module can simulate systems in 2 or 3 dimensions and uses a hard sphere model for the collisions. The collision model used accounts for energy losses by using a normal coefficient of restitution $e$ and a friction coefficient $f$. The post collisional linear and angular velocities ($\vec{v}$ and $\vec{\omega}$, respectively) are calculated based on the pre-collision velocities. The details of the collision law will be described below.
+
+%The algorithm used to advance the system of particles through time is a time-driven approach, as opposed to an event-driven method. Most simulations that use a hard sphere model where particles are dispersed, use an event-driven approach because of its accuracy and efficiency. An event-driven approach takes the current state of the system and calculates the time of the next collision. The system is then advanced forward to that time and the collision is properly handled. This method allows the simulation to skip over all time periods where no collisions occur. However, in order for this model to work efficiently, the collision time of each pair of particles must be computed efficiently. This is possible using an algebraic formula if all particles experience a uniform acceleration. However, in our application, the fluid interacts with each particle separately, therefore each particle will experience a different acceleration. This causes the collision time formula to become fourth order, and therefore computationally expensive to solve. 
+
+%\marginpar{\tiny cite books and articles that discuss this}
+
+%In addition to the complicated function for the collision time, the forces acting on each particle changes with each time step. Therefore, the $N^2$ operation of calculating all collision times must be completed at the beginning of each time step. These two complications mean that an event-driven approach loses its advantages over a much simpler time-driven approach. 
+
+%The approach that this module uses is a time-driven approach, where a fixed time step is sent to the module. The module advances all particles through that time step and then checks for overlaps between all pairs of particles and system boundaries. If no particles are overlapping, the time step is complete and the information is returned to the main program. If an overlap is detected, the particles involved are backed up to the beginning of the time step and the time of the collision is determined using a numerical algorithm described in section~\ref{sec:??} below. The particles are advanced to the collision time, the post collision velocities are computed, and they are advanced to the remainder of the time step. 
+
+%Note that this method must assume a constant force on the particles throughout the entirety of the time step. This assumption becomes inaccurate as the length of the step increases. In addition, if the relative velocities of the particles is high, and the time step becomes large, there is a small possibility of a pair of particles becoming overlapped and passing through each other between time steps. This collision would end up going undetected. 
+\subsection{Free-Flight of Particles}
+
+The theory used by this module assumes that the forces on the particles do not vary with time during the length of the time step. This simplifies the calculation of the trajectory of the particles during free-flight, and the calculation of the collision time, as discussed below. 
+
+The positions and velocities of all the particles are known at the beginning of each time step. For the $i^{\rm th}$ particle, the position and velocity at time $t=0$ (beginning of the time step) are
+\begin{equation}
+\vec{r}_i(t=0) = \vec{r}_{i0} \hspace{0.5 in} \vec{v}_i(t=0) = \vec{v}_{i0}.
+\end{equation}
+The $i^{\rm th}$ particle is acted on by a force $\vec{F}_i$. The resulting acceleration is $\vec{a}_i = \vec{F}_i/m_i$, where $m_i$ is the mass of the $i^{\rm th}$ particle. Therefore, in the absence of any collisions, the position and velocity of the particle are determined by
+\begin{align}
+\vec{r}_i(t) &= \vec{r}_{i0} + \vec{v}_{i0} t + \frac{1}{2} \vec{a}_i t^2 \label{eq:position} \\
+\vec{v}_i(t) &= \vec{v}_{i0} + \vec{a}_i t. 
+\label{eq:velocity}
+\end{align}
+
+\subsection{Collision Time Calculation}
+
+The above equations for the positions and velocities are only valid during periods of free-flight. However, in reality these particles will collide with each other or the boundaries of the system eventually. The equations below describe how to calculate the time that the particles will collide.
+
+\subsubsection{Particle-Particle Collisions}
+
+A pair of particles will collide at the time that they overlap. A formulation for the case where all particles experience the same acceleration is given in Ref.~\cite{Poschel2005}. We generalize their formulation to allow arbitrary acceleration on each particle. Using Eq.~\ref{eq:position} above, the time ($t^*$) that they just touch is determined using the equation
+\begin{align}
+|\vec{r}_i(t^*) - \vec{r}_j(t^*)| &= R_i + R_j \\
+\left|(\vec{r}_{i0} + \vec{v}_{i0} t^* + \frac{1}{2} \vec{a}_i {t^*}^2) - (\vec{r}_{j0} + \vec{v}_{j0} t^* + \frac{1}{2} \vec{a}_j {t^*}^2)\right| &= R_i + R_j,
+\label{eq:tstar_full}
+\end{align}
+where $R_i$ is the radius of the $i^{\rm th}$ particle.
+
+We define the following variables for notational convenience
+\begin{align}
+\vec{r}_{ij0} &= \vec{r}_{i0} - \vec{r}_{j0} \\
+\vec{v}_{ij0} &= \vec{v}_{i0} - \vec{v}_{j0} \\
+\vec{a}_{ij} &= \vec{a}_{i} - \vec{a}_{j} \\
+\vec{R}_{ij} &= \vec{R}_{i} + \vec{R}_{j}. 
+\end{align}
+Therefore, Eq.~\ref{eq:tstar_full} simplifies to
+\begin{equation}
+\left|\vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right| = R_{ij}.
+\end{equation}
+This is equivalent to
+\begin{equation}
+\left( \vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right) \cdot \left( \vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right) = {R_{ij}}^2.
+\end{equation}
+Expanding the above equation gives
+\begin{equation}
+\frac{1}{4} |\vec{a}_{ij}|^2 {t^*}^4 + (\vec{v}_{ij0}\cdot \vec{a}_{ij}) {t^*}^3 + (\vec{r}_{ij0} \cdot \vec{a}_{ij} + |\vec{v}_{ij0}|^2) {t^*}^2 + (2 \vec{r}_{ij0} \cdot \vec{v}_{ij0}) t^* + (|\vec{r}_{ij0}|^2 - {R_{ij}}^2) = 0.
+\end{equation}
+This equation is the one used to solve for $t^*$. Note that this is a fourth order polynomial, therefore there is not a simple algebraic solution. In this program, a numerical approach is taken to solve for $t^*$. Also note that for the case where $\vec{a}_{ij} = 0$, the equation simplifies to the same second order polynomial as derived in Ref.~\cite{Poschel2005}.
+
+In the computer program, this calculation of the collision time is handled differently than in \cite{Poschel2005}. In \cite{Poschel2005}, an event-driven algorithm was described, where the collision times of all pairs of particles are calculated before advancing the particles. Then, the system is advanced to the time of the first collision. While this is a very efficient means of simulating a system of particles, in our specific application the fourth order equation for the particle collision times makes it much more expensive to calculate the collision times. In addition, one must interpret the four roots obtained to determine which one corresponds to the first real collision. 
+
+Because of these complications, we approached the problem using a time-driven approach. With this method, the particles are advanced through a time $dt$ using Eqs.~\ref{eq:position} and \ref{eq:velocity} (which assume no collisions occur). Then, all pairs of particles are checked for overlaps. If an overlap is present, the particles involved are backed up to the previous time and the time they collided is calculated. This method means the fourth order polynomial must only be solved for collisions that actually occur. It also allows bracketing of the roots since we know the time before and after they collided. This allows for a much more stable numerical routine to calculate the exact time of collision. The downsides of this method are the expensive routine of checking for overlaps at each time step and the possibility of missing collisions due to two particles passing completely through each other during the time step. 
+
+\paragraph{Choosing $dt$ to avoid missing collisions}
+
+Describe derivation of $dt_{max}$.
+
+\subsubsection{Particle-Wall Collisions}
+
+The collision time of a particle with the boundary of the system is derived in a similar manner as above. This module assumes that the system is contained within a box with its center at the origin. The box extends to $\pm \vec{b}$, where $\vec{b}$ is a vector that stores the dimensions of the box in each dimension. For example, for a box with dimensions $6 \times 4$ in 2D, $\vec{b} = [3,2]$ because the box extends to $\pm 3$ in the $x$ direction and $\pm 2$ in the $y$. The collision time with the wall (on the positive side) is given by 
+\begin{equation}
+|\vec{r}_{i}(t^*) + R_i | = \vec{b},
+\end{equation}
+where the scalar $R_i$ is added to every component of the vector $\vec{r}_i$. By bringing $R_i$ to the right hand side and using Eq.~\ref{eq:position}, the equation becomes
+\begin{equation}
+\vec{r}_{i0} + \vec{v}_{i0} t^* + \frac{1}{2} \vec{a}_i {t^*}^2 = \pm(\vec{b} - R_i)
+\end{equation}
+The plus or minus on the right hand side takes care of the positive and negative side of the box. This is a vector equation, but by equating the components it becomes two or three (depending on 2D or 3D) second order scalar equations. These second order equations can be solved for algebraically using the quadratic formula. This results in four possible collision times for each of the pair of walls defining the $x$, $y$, and $z$ limits. The collision that will happen first is the smallest, real $t^*$.
+
+\subsection{Collision Laws}
+\subsubsection{Wall Collisions}
+\subsubsection{Particle-Particle Collisions}
+
+\section{Structure of the Module}
+
+This program is self-contained within a module. After properly initializing the module, a simple call statement from the main program will simulate the system of particles through a time {\tt dt}, successfully accounting for all collisions. The process is outlined in flow chart in Fig.~\ref{fig:??}. In addition, the module contains output routines that allow the main program to output information such as the current positions and velocities of the particles, along with the energy and momentum of the system of particles.
+
+\marginpar{\tiny insert flow chart of program}
+
+
+
+
+\section{Subroutines and Functions}
+
+This section describes the structure of each subroutine and module along with the formulas/methods used by each.
+
+\subsection{Global Parameters}
+In the section before the contains statement, all of the global variables used by the module are declared privately. The main program using this lagrangian module does not have access to these variables or declared types. The declared variable type {\tt clist} is created to store the collision list information for each time step. 
+\begin{lstlisting}
+TYPE clist								
+	REAL(pr) :: tstar
+	INTEGER :: i, j
+END TYPE clist
+\end{lstlisting}
+The {\tt clist} class allows the program to store the time of the collision ({\tt tstar}) relative to the current time, along with the indicies of the particles involved {\tt i}, and {\tt j}. Listed below is a list of the private global variables used by the module.
+
+\begin{tabular}{p{1in} p{0.75in} p{2.25in}} \hline \hline
+Variable 	& Type 		& Meaning \\ \hline
+\tt{np}		& Integer	& Number of particles \\
+\tt{dims}	& Integer	& Dimensions of the system (2 or 3 dimensions) \\
+\tt{epsN}	& Real		& Normal Coefficient of Restitution\\
+\tt{epsT}	& Real		& Coefficient of friction \\
+\tt{bdim(dims)} & Real, Alloc. & Size of box containing particles \\
+\tt{rad(np)}		& Real, Alloc. & Radii of particles \\
+\tt{mass(np)}		& Real, Alloc. & Masses of particles \\
+\tt{inertia(np)}		& Real, Alloc. & Moment of inertia of particles \\
+\tt{r(np,dims)}		& Real, Alloc. & Position vector of particles \\
+\tt{v(np,dims)}		& Real, Alloc. & Velocity vector of particles \\
+\tt{w(np,2*dims-3)}		& Real, Alloc. & Angular velocity vector of particles \\
+\tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
+\tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
+\end{tabular}
+
+\subsection{{\tt timeDrivenMDstep} Subroutine}
+
+This subroutine is the one that is actually called from the main program. The call statement is {\tt CALL timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)} where the meanings of the listed variables are described below. This subroutine acts as the driver of the rest of the module in the process of advancing one time step. 
+
+\begin{figure}
+\centering
+\includegraphics[width=3in]{Figures/TimeDrivenMDstep.eps}
+\caption{Insert Caption}
+\label{fig:timeDrivenMDstep_flowchart}
+\end{figure}
+
+\subsection{{\tt advanceMD} Subroutine}
+
+\begin{figure}
+\begin{adjustwidth}{-1in}{-1in}% adjust the L and R margins by 1 inch
+\vspace{-1.25in}
+\centering
+\includegraphics[width=6.25in]{Figures/advanceMD.eps}
+\end{adjustwidth}
+\caption{Insert Caption}
+\label{fig:advanceMD_flowchart}
+\end{figure}
+
+\section{Example}
+
+\section{Conclusion}
+
+\begin{thebibliography}{99}
+
+\bibitem{Poschel2005} P\"oschel, T., and Schwager, T., "Event-Driven Molecular Dynamics", {\it Computational Granular Dynamics}, Springer, New York, 2005, pp. 135--190.
+
+\end{thebibliography}
+
+\end{document}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

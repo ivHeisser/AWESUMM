@@ -1323,17 +1323,20 @@ end if
     USE sizes
     USE pde
     USE parallel
+    USE lagrangian
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
-    INTEGER                    :: i
+    INTEGER                    :: i,num_particles
     REAL (pr)                  :: floor
     REAL (pr), DIMENSION (dim) :: cfl
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(nwlt) :: c
     REAL (pr) :: cMax, cSum
+
+  REAL (pr), ALLOCATABLE :: vel(:,:)
 
     use_default = .FALSE.
 
@@ -1356,7 +1359,19 @@ end if
 !!$    cfl = MAXVAL((SUM(ABS(u(:,n_var_mom(1:dim))),DIM=2) + dim*c))*dt/h_arr(i,:)
 !!$    END DO
 !!$    cfl_out = MAX (cfl_out, MAXVAL(cfl))
+
+    ! ----------- Create particle cfl
+    CALL numParticlesOutput(num_particles)
+    ALLOCATE (vel(num_particles,dim))
+    CALL velOutput(vel)
+
+    cfl = 0.0_pr
+    DO i=1,dim
+       cfl(i) = MAXVAL( (ABS(vel(:,i)))) *dt/MINVAL(h_arr(i,:))
+    END DO
+    cfl_out = MAX (cfl_out, MAXVAL(cfl))
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
+
 
 
   END SUBROUTINE user_cal_cfl
