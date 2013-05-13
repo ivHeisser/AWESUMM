@@ -1457,18 +1457,18 @@ CONTAINS
        END IF
     END IF
     IF (imask_obstacle) THEN
-!!$       IF ( saveDIST) THEN 
-!!$          n_var_additional = n_var_additional + 1
-!!$          ndist = n_integrated + n_var_additional
-!!$       END IF
+       n_var_additional = n_var_additional + 1
+       nmsk = n_integrated + n_var_additional
+       IF ( saveDIST) THEN 
+          n_var_additional = n_var_additional + 1
+          ndist = n_integrated + n_var_additional
+       END IF
        IF (saveUn) THEN
           n_var_additional = n_var_additional + 1
           nUn = n_integrated + n_var_additional
           n_var_additional = n_var_additional + 1
           nUtan = n_integrated + n_var_additional
        END IF
-       n_var_additional = n_var_additional + 1
-       nmsk = n_integrated + n_var_additional
     END IF
     IF ( saveUcvt) THEN 
        n_var_additional = n_var_additional + 1
@@ -1479,7 +1479,6 @@ CONTAINS
 
     n_var_exact = 0
 
-    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -1592,7 +1591,7 @@ CONTAINS
     END IF
 
     IF (imask_obstacle) THEN
-!!$       IF (saveDST) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
+       IF (saveDST) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
        IF (saveUn) THEN
           WRITE (u_variable_names(nUn), u_variable_names_fmt) 'Unorm  '
           WRITE (u_variable_names(nUtan), u_variable_names_fmt) 'Utan  '

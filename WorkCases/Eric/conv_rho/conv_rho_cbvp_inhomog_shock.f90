@@ -1876,6 +1876,13 @@ CONTAINS
      bndvals(nvel(1),2)    = 0.0_pr
      bndvals(neng,1)              = bndvals(nden,1)*1.2_pr**2.0_pr/2.0_pr +1.0_pr/(MW_in(Nspec)-1.0_pr) 
      bndvals(neng,2)              = 0.201924_pr/(MW_in(Nspec)-1.0_pr)
+
+     bndvals(nden,3)               =  1.0_pr
+     bndvals(nvel(1),3)    = 1.2_pr
+     bndvals(neng,3)              = bndvals(nden,1)*1.2_pr**2.0_pr/2.0_pr +1.0_pr/(MW_in(Nspec)-1.0_pr) 
+     bndvals(nden,4)               =  1.0_pr
+     bndvals(nvel(1),4)    = 1.2_pr
+     bndvals(neng,4)              = bndvals(nden,1)*1.2_pr**2.0_pr/2.0_pr +1.0_pr/(MW_in(Nspec)-1.0_pr) 
   END IF
   
 !!$  IF(par_rank .EQ. 0) THEN
@@ -2178,17 +2185,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                 IF (BCver .EQ. 1) THEN
                    IF( face(1) == -1 ) THEN   !Full Left Face - Inflow  , overwrites bc's on inflow 
                       IF(ie == nden) THEN
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr
-                      ELSE IF(ie == nvel(1)) THEN
-                         IF(t<3.0_pr  .AND. init_perturb) THEN
-                            rhs(shift+iloc(1:nloc)) =  Ma + 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
-                         ELSE
-                            rhs(shift+iloc(1:nloc)) =  Ma 
-                         END IF
-                      ELSE IF(ie > nvel(1) .AND. ie <= nvel(dim)) THEN
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                         !rhs(shift+iloc(1:nloc)) = 1.0_pr
+                         rhs(shift+iloc(1:nloc)) = bndvals(nden,1)
+                      !ELSE IF(ie == nvel(1)) THEN
+                      !   IF(t<3.0_pr  .AND. init_perturb) THEN
+                      !      rhs(shift+iloc(1:nloc)) =  Ma + 0.05_pr * Ma * SIN(x( iloc(1:nloc),2 ) ) * (1.0_pr-t/3.0_pr) 
+                      !   ELSE
+                      !      rhs(shift+iloc(1:nloc)) =  Ma 
+                      !   END IF
+                      ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                         !rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                         rhs(shift+iloc(1:nloc)) = bndvals(ie,1) 
                       ELSE IF(ie == neng) THEN
-                         rhs(shift+iloc(1:nloc)) = Ma**2.0_pr/2.0_pr +  (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+                         !rhs(shift+iloc(1:nloc)) = Ma**2.0_pr/2.0_pr +  (cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+                         rhs(shift+iloc(1:nloc)) = bndvals(neng,1)
                       END IF
                    END IF
                 END IF

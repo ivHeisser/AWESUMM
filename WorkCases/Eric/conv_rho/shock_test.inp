@@ -24,8 +24,8 @@ results_dir = './results_shock/'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -7.0,-6.0,-7.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 6.0, 6.0, 7.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -5.5,-6.0,-7.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 4.0, 6.0, 7.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
@@ -41,7 +41,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 26,24,16	#  Mx, etc
+M_vector = 19,24,16	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -130,7 +130,7 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.0000e+01	#  tend  
-dt = 1.50000e-03      #  dt
+dt = 2.50000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.00000e-01	#  dtwrite 1.0000000e-02 
@@ -310,7 +310,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    ##IF TRUE: Buffer BC Zone##
    pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
    polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-   buffSig = 5.000e-01   # buffSig: scale for buff BC
+   buffSig = 1.000e-02   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 buff_thick = 2.0
@@ -385,7 +385,7 @@ buff_thick = 2.0
     #xsps = 0.9000, 0.9000, 0.9000, 0.9000, 0.9000, 0.9000, 1.0000, 1.0000, 1.0000, 1.1000, 1.1000, 1.1000, 1.1000, 1.1000, 1.1000
     #ysps = 0.0875, 0.2525, 0.4175, 0.5825, 0.7475, 0.9125, 0.1700, 0.5000, 0.8300, 0.0875, 0.2525, 0.4175, 0.5825, 0.7475, 0.9125
     #rsps = 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375
-    xsps = 0.0000, 0.8000, 1.0000, 1.3000, 1.2000
+    xsps = -2.0000, 0.8000, 1.0000, 1.3000, 1.2000
     ysps = 0.0, 0.75, 0.5, 0.3, 0.7
     rsps = 0.5, 0.1, 0.1, 0.1, 0.1
     stationary_obstacle = T        # osc_sps: forced oscillation of spheres

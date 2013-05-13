@@ -254,7 +254,7 @@ Re  = 3.0000000e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 1.5000000e+00          #  Ma: Mach Number
+Ma  = 1.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
