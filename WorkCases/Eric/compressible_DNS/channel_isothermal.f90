@@ -1404,7 +1404,7 @@ CONTAINS
      PI=4.0_pr*ATAN(1.0_pr)
      call RANDOM_SEED(SIZE=iseedsize)  
      ALLOCATE(seed(iseedsize))
-     seed(:)=100000
+     seed(:)=1234
      call RANDOM_SEED(PUT=seed)
      DEALLOCATE(seed)
 
@@ -1424,9 +1424,9 @@ CONTAINS
 
      !IF(par_rank==0) PRINT *, PI,'limits',L_y,y_mid,L_z,z_mid
      x_rndm = 0.0_pr  !x-variability of v and w, initialize
-     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid-0.7_pr*L_y/2.0_pr) ) )) &
+     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid-0.55_pr*L_y/2.0_pr) ) )) &
         - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid -0.85_pr*L_y/2.0_pr) ) )) &
-        + (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid+0.7_pr*L_y/2.0_pr) ) )) &
+        + (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid+0.55_pr*L_y/2.0_pr) ) )) &
         - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid +0.85_pr*L_y/2.0_pr) ) ))
 
      Dloc_support(:,1) = -0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid-0.7_pr*L_y/2.0_pr) ) )**2.0_pr) &
@@ -1445,9 +1445,12 @@ CONTAINS
 
 !     IF(par_rank == 0  ) PRINT *, 'omega_max:', mxyz(2)*2**(j_mx-5) 
 
-     DO jy=2,mxyz(2)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-        DO jx=mxyz(1)*2**(j_mx-6) ,mxyz(1)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-           DO jz=4,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+    ! DO jy=2,mxyz(2)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+    !    DO jx=mxyz(1)*2**(j_mx-6) ,mxyz(1)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+    !       DO jz=2,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+     DO jy=2,mxyz(2)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
+        DO jx=mxyz(1)*2**(j_mx-5) ,mxyz(1)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
+           DO jz=1,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
 !     DO jj=5,8,5 !a minor perturbations!Set maximum frequency here: Nyquist at j_mx-2
           sprt = 1
 !          IF (jj.GE. 80) sprt = 2
@@ -1462,9 +1465,9 @@ CONTAINS
           fourier_coeff2 = fourier_coeff2/REAL(par_size,pr)  !same coefficient across all processors
           fourier_coeff3 = fourier_coeff3/REAL(par_size,pr)  !same coefficient across all processors
 !            !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
-          fourier_coeff1 = (0.02_pr+0.01_pr*fourier_coeff1)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-          fourier_coeff2 = (0.02_pr+0.01_pr*fourier_coeff2)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-          fourier_coeff3 = (0.04_pr+0.01_pr*fourier_coeff3)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff1 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff1)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff2 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff2)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
+          fourier_coeff3 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff3)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
 !          !IF(par_rank == 0 .AND. jj<100 ) PRINT *, 'a_n', jj,fourier_coeff 
 !          
 !          !Fourier series
@@ -2423,7 +2426,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
            (u_p(:,neng)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden)**2*u_p(:,nden)-SUM(u_prev(:,nvel(1):nvel(dim))*u_p(:,nvel(1):nvel(dim)),DIM=2)/u_prev(:,nden)) /  &
              (props_prev(:,1)/props_prev(:,2)-1.0_pr) 
     v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
-    v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,nden)/u_prev(:,nden)))/props_prev(:,2)/u_prev(:,nden)  !Temperature
+    v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,nden)/u_prev(:,nden)))/props_prev(:,2)/u_prev(:,nden)  !Temperature 
+    
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
        v_prev(:,vshift+i) = u_p(:,nvel(i))/u_prev(:,nden) - u_prev(:,nvel(i))*u_p(:,nden)/u_prev(:,nden)**2  !u_i
@@ -3882,7 +3886,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
-    cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr))
+    IF(time_integration_method .NE. 1) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     !calculate current Re_tau
 
     IF (par_rank.EQ.0) THEN
