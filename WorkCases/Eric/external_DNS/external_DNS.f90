@@ -433,8 +433,8 @@ CONTAINS
         
         !add on Neumann/Robin condition targets
         user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-             + Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))/Ma**2.0_pr*cbvp_B/eta_c &
-             + Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))/Ma**2.0_pr*cbvp_B/eta_c 
+             + Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*cbvp_B/eta_c &
+             + Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*cbvp_B/eta_c 
         
         user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
              + Spenal  * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c &
@@ -800,8 +800,8 @@ CONTAINS
        
        !add on Neumann/Robin condition targets
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-            + Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))/Ma**2.0_pr*cbvp_B/eta_c &
-            + Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))/Ma**2.0_pr*cbvp_B/eta_c 
+            + Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*cbvp_B/eta_c &
+            + Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*cbvp_B/eta_c 
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
             + Spenal  * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c &
             + Spenal3 * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c
@@ -1766,8 +1766,10 @@ CONTAINS
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
-     u(:,nvel(1))    = 1.0_pr    !constant flow in x-direction
+     u(:,nvel(1))    = 1.0_pr!*(1.0_pr-penal)    !constant flow in x-direction
      u(:,nvel(2))    = 0.05_pr*penal   !slight perturbation to help trip vortex shedding
+     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+     !IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(2)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
@@ -1792,6 +1794,23 @@ CONTAINS
 
   END IF
 
+
+  IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
+  ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
+
+  bndvals(:,:)                  =  0.0_pr 
+  bndvals(nden,:)               =  1.0_pr
+  bndvals(nvel(1):nvel(dim),:)  =  0.0_pr
+  bndvals(nvel(1),:)            =  1.0_pr
+  bndvals(neng,:)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),:)**2.0_pr,DIM=1)+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+
+
+  !PRINT *, 'bndvals DEN', bndvals(nden,:)
+  !PRINT *, 'bndvals XMom', bndvals(nvel(1),:)
+  !PRINT *, 'bndvals YMom', bndvals(nvel(2),:)
+  !PRINT *, 'bndvals ENG', bndvals(neng,:)
+!  bndvals(neng,:)               =  0.5_pr+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
+  
   !variable thresholding
   IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
        CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
@@ -1924,12 +1943,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN  !Left  - Full
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
+                   IF(ie == nden) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
+                   ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - 0.5_pr - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
-                   ELSE IF(ie == nden) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - 0.5_pr*u(denshift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    END IF
                 END IF
              END IF
@@ -1980,13 +1999,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(1)) == -1  ) THEN 
+                IF( face(1) == -1  ) THEN 
                  
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                   IF(ie == nden) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == neng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == nden) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
@@ -2034,15 +2053,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(1)) == 1  ) THEN              
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                IF( face(1) == -1  ) THEN              
+                   IF(ie == nden) THEN
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr 
                    ELSE IF(ie == nvel(1)) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr !define temp in algebraic BC
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr 
+                   ELSE IF(ie > nvel(1) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == neng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !define temp in algebraic BC
-                   ELSE IF(ie == nden) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr !define temp in algebraic BC
+                     rhs(shift+iloc(1:nloc)) = 0.0_pr  !define temp in alg
+                     ! rhs(shift+iloc(1:nloc)) = 0.5_pr + (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr !ebraic BC
+                     !PRINT *, 0.5_pr + (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr !ebraic BC
                    END IF
                 END IF
              END IF
@@ -3554,82 +3575,82 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
     CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
 
-    IF(MOD(it,21)==0   ) THEN
-       a_total = 0.0_pr
-       pts_total = 0
-
-       Re_tau = 0.0_pr
-       rho_w = 0.0_pr
-       DO j = 1, j_mn
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                         !we have the necessary index for this point
-                         !Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
-                         Re_tau = Re_tau + SQRT(ABS(u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*Re)) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
-                         rho_w = rho_w + u(i_bnd,nden) 
-                         !PRINT *, u(i_bnd,nvel(2))
-                         !PRINT *, x(i_bnd,:)
-                         pts_total = pts_total+1
-                         !AREA CHECK
-                         a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
-                      END DO
-                   END DO
-                END DO
-             END IF
-          END DO
-       END DO
-
-       !Bulk averaging
-       rho_m        = SUM(u(:,nden)*dA)
-       volume_total = SUM(dA)
-       vel_bulk     = SUM(u(:,nvel(1))*dA)
-   
-       !PRINT *, 'summing on proc', par_rank
-       !sum across processors
-       CALL parallel_global_sum(REAL=Re_tau)
-       CALL parallel_global_sum(REAL=rho_w)   
-       CALL parallel_global_sum(REAL=rho_m)   
-       CALL parallel_global_sum(REAL=volume_total)   
-       CALL parallel_global_sum(REAL=vel_bulk)   
-       CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
-       CALL parallel_global_sum(REAL=a_total)    !area_check
-
-        !Temporal averaging
-       !wall
-       Re_tau_hist(MOD(it,100)+1)     = Re_tau/REAL(pts_total,pr)
-       rho_w    = rho_w/REAL(pts_total,pr)
-       Re_tau   = Re_tau/REAL(pts_total,pr)
-       !bulk
-       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk/volume_total*Re 
-       rho_m    = rho_m/volume_total 
-
-       !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
-       grav_coeff_hist(MOD(it,100)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
-  
-       Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
-       grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
-       IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-
-          IF(par_rank == 0) THEN 
-              PRINT *, '**********************************************'
-              PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
-              PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
-              PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
-              PRINT *, 'Grav_coeff', grav_coeff
-              PRINT *, '**********************************************'
-          END IF
-       END IF
-    END IF
+!   IF(MOD(it,21)==0   ) THEN
+!!    a_total = 0.0_pr
+!!    pts_total = 0
+!!
+!       Re_tau = 0.0_pr
+!       rho_w = 0.0_pr
+!       DO j = 1, j_mn
+!          i_p_face(0) = 1
+!          DO i=1,dim
+!             i_p_face(i) = i_p_face(i-1)*3
+!          END DO
+!          DO face_type = 0, 3**dim - 1
+!             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!             IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
+!                DO wlt_type = MIN(j-1,1),2**dim-1
+!                   DO j_df = j, j_lev
+!                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+!                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+!                         !we have the necessary index for this point
+!                         !Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
+!                         Re_tau = Re_tau + SQRT(ABS(u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*Re)) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
+!                         rho_w = rho_w + u(i_bnd,nden) 
+!                         !PRINT *, u(i_bnd,nvel(2))
+!                         !PRINT *, x(i_bnd,:)
+!                         pts_total = pts_total+1
+!                         !AREA CHECK
+!                         a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
+!                      END DO
+!                   END DO
+!                END DO
+!             END IF
+!          END DO
+!       END DO
+!
+!       !Bulk averaging
+!       rho_m        = SUM(u(:,nden)*dA)
+!       volume_total = SUM(dA)
+!       vel_bulk     = SUM(u(:,nvel(1))*dA)
+!   
+!       !PRINT *, 'summing on proc', par_rank
+!       !sum across processors
+!       CALL parallel_global_sum(REAL=Re_tau)
+!       CALL parallel_global_sum(REAL=rho_w)   
+!       CALL parallel_global_sum(REAL=rho_m)   
+!       CALL parallel_global_sum(REAL=volume_total)   
+!       CALL parallel_global_sum(REAL=vel_bulk)   
+!       CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
+!       CALL parallel_global_sum(REAL=a_total)    !area_check
+!
+!        !Temporal averaging
+!       !wall
+!       Re_tau_hist(MOD(it,100)+1)     = Re_tau/REAL(pts_total,pr)
+!       rho_w    = rho_w/REAL(pts_total,pr)
+!       Re_tau   = Re_tau/REAL(pts_total,pr)
+!       !bulk
+!       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk/volume_total*Re 
+!       rho_m    = rho_m/volume_total 
+!
+!       !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
+!       grav_coeff_hist(MOD(it,100)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
+!  
+!       Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
+!       Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
+!       grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
+!       IF (GRAV)  gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+!
+!          IF(par_rank == 0) THEN 
+!              PRINT *, '**********************************************'
+!              PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
+!              PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
+!              PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
+!              PRINT *, 'Grav_coeff', grav_coeff
+!              PRINT *, '**********************************************'
+!          END IF
+!       END IF
+!    END IF
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
     IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
 
