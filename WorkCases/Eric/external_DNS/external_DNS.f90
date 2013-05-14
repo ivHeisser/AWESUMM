@@ -1333,7 +1333,7 @@ MODULE user_case
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
   LOGICAL :: FWHstats,aero_stats
-  INTEGER :: surf_pts
+  INTEGER :: surf_pts,surf_pts_z
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -1766,10 +1766,10 @@ CONTAINS
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
-     u(:,nvel(1))    = 1.0_pr!*(1.0_pr-penal)    !constant flow in x-direction
+     u(:,nvel(1))    = 1.0_pr*(1.0_pr-penal)    !constant flow in x-direction
      u(:,nvel(2))    = 0.05_pr*penal   !slight perturbation to help trip vortex shedding
      IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
-     !IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(2)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(2)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
@@ -2567,19 +2567,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
  
     
-    IF (imask_obstacle) THEN
 
 
-       !penalize energy for brinkman
-       IF(brinkman_penal) THEN 
-          int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !brinkman on energy
-          DO i = 1,dim  !penalize momentum for both brinkman/vp
-             int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*v(1:ng,i)/eta_b  !we need velocity
-          END DO
-          int_rhs((neng-1)*ng+1:neng*ng) = int_rhs((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !brinkman on energy
-       END IF
-       !volume penalizations are done in separate subroutine
-    END IF
 
 
   END SUBROUTINE internal_rhs
@@ -2845,18 +2834,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
     
 
-    !Add Brinkman Penalization Terms
-
-    IF (imask_obstacle == .TRUE.) THEN
-       IF(brinkman_penal) THEN
-          int_Drhs((nden-1)*ng+1:nden*ng) = int_Drhs((nden-1)*ng+1:nden*ng) *(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) 
-          DO i = 1,dim
-             !internal rhs, not user_rhs
-             int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = int_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta_b*v_prev(:,vshift+i)
-          END DO
-          int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng) *(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
-       END IF
-    END IF
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
@@ -2989,13 +2966,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
 
     
-    IF (imask_obstacle == .TRUE. .AND. brinkman_penal) THEN  !not sure if these are correct, use krylov
-       int_diag((nden-1)*ng+1:nden*ng) = int_diag((nden-1)*ng+1:nden*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
-       DO i = 1,dim
-          int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = int_diag((nvel(i)-1)*ng+1:nvel(i)*ng) -penal/eta_b/u_prev(1:ng,nden)
-       END DO
-       int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
-    END IF
         
   END SUBROUTINE internal_Drhs_diag
 
@@ -3010,6 +2980,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
+    IF (imask_obstacle ) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
 
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
@@ -3027,6 +2998,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
+    IF (imask_obstacle) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
@@ -3053,6 +3025,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
+    IF (imask_obstacle) CALL Brinkman_Drhs_diag (user_Drhs_diag, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
@@ -3140,29 +3113,38 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
 
-    INTEGER :: i,n
-
+    INTEGER :: i,j,k,iz,n,idim
+    INTEGER :: shift,zshift
     REAL(pr) :: num_nodes_added
 
     REAL(pr),DIMENSION(nwlt,2+dim) :: u_FWH
 
+    REAL(pr), DIMENSION(nwlt,dim) :: v
+    REAL(pr), DIMENSION(dim,nwlt,dim) :: dv
+    REAL(pr), DIMENSION(nwlt) :: Temperature,visc
+    REAL(pr), DIMENSION (nwlt,dim*dim) :: u_intfield  !solutions to interpolate from
+    REAL(pr), DIMENSION (dim*dim,nwlt,dim) :: du_intfield,temp  !solutions to interpolate from
+
     !surface integration variables
     INTEGER, DIMENSION(1) :: int_var
-    INTEGER, DIMENSION(dim,surf_pts) :: nearest_ixyz
-    INTEGER, DIMENSION(surf_pts) :: cproc,i_x_interpolate
+    INTEGER, DIMENSION(dim,surf_pts*surf_pts_z) :: nearest_ixyz
+    INTEGER, DIMENSION(surf_pts*surf_pts_z) :: cproc,i_x_interpolate
+    REAL (pr), DIMENSION(dim,1) :: x_temp         
+    REAL(pr), DIMENSION(dim*dim,1) :: u_temp     !temporary placeholder for all processors to enter interpolation subroutine    
     
 
-    REAL(pr), DIMENSION(dim,surf_pts) :: x_interpolate, x_interp_local
-    REAL(pr), DIMENSION(1,surf_pts) :: u_interpolate,u_interp_local  !interpolated values
+    REAL(pr), DIMENSION(dim,surf_pts*surf_pts_z) :: x_interpolate, x_interp_local
+    REAL(pr), DIMENSION(1,surf_pts*surf_pts_z) :: u_interpolate,u_interp_local  !interpolated values
     REAL(pr) :: integral
-    REAL(pr), DIMENSION(n_var,nwlt,dim) :: du,temp
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL(pr) :: hhx, hhy, area_reconstruction,pi,circ_recon
+    REAL(pr) :: hhx, hhy, hhz, area_reconstruction,pi,circ_recon
     REAL(pr), DIMENSION(2) :: F_surf, F_chi
 
     CHARACTER (LEN=4) :: string,string2
     CHARACTER (LEN=60) :: sformat
 
+    REAL (pr) :: Fx, Fy
+ 
 
 !!$    IF(FWHstats) THEN  
 !!$       u_FWH(:,1) = u(:,nden)!density
@@ -3177,110 +3159,195 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !-------interpolate for aerodynamics------------
     
-     !only for 2D cylinder, testing phase.  Need to adjust right variables and processing for Cp, Cd, Cl, remove print statements
-       !points to interpolate on
-!!$       IF (aero_stats .AND. startup_flag .EQ. 1) THEN
-!!$          !initialize
-!!$          u_interpolate(:,:) = 0.0_pr
-!!$          pi = 2.0_pr*ASIN(1.0_pr)
-!!$
-!!$          !number of points in integration curve defined as a parameter
-!!$          DO i = 1,surf_pts  !calculate interpolation points
-!!$             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
-!!$             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
-!!$          END DO
-!!$          
-!!$          !filter out points not on local processor  ERIC:possibly use h vector
-!!$          CALL get_all_local_h (h_arr)
-!!$          hhx = MINVAL(h_arr(1,:))
-!!$          hhy = MINVAL(h_arr(2,:))
-!!$          CALL parallel_global_sum(REALMINVAL=hhx)
-!!$          CALL parallel_global_sum(REALMINVAL=hhy)
-!!$          
-!!$          nearest_ixyz(1,:) = CEILING((x_interpolate(1,:)-xyzlimits(1,1))/hhx)
-!!$          nearest_ixyz(2,:) = CEILING((x_interpolate(2,:)-xyzlimits(1,2))/hhy)
-!!$          
-!!$          !Determine locally held points
-!!$          n=0
-!!$          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-!!$             CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
-!!$             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-!!$                n=n+1
-!!$                x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
-!!$             END IF
-!!$          END DO
-!!$          !print *, par_rank,'loc interp pts:',n
-!!$          
-!!$          !Reconstruction check
-!!$          
-!!$          int_var(:) = nprs !interpolate and save pressure
-!!$          
-!!$          !interpolate function on points
-!!$          
-!!$          CALL c_diff_fast(u,du,temp,j_lev,nwlt,1,10,n_var,1,n_var)
-!!$          !PRINT *,  par_rank, 'interpolateing'
-!!$          
-!!$          IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
-!!$             CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
-!!$             ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-!!$          END IF
-!!$          !PRINT *, par_rank, 'interp complete'
-!!$
-!!$          !Reconstruct in u_interpolate for global vector sum to save using processor 0
-!!$          n=0
-!!$          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-!!$             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-!!$                n=n+1
-!!$                u_interpolate(1,i)=u_interp_local(1,n)
-!!$             END IF
-!!$          END DO
-!!$          !PRINT *, par_rank, 'ready for global sum'
-!!$          
-!!$          
-!!$          ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-!!$          
-!!$          !CALCULATE COMPONENT FORCES LOCALLY
-!!$          
-!!$          F_surf(1) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(1,:))
-!!$          F_surf(2) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(2,:))
-!!$          !circ_recon = 
-!!$
-!!$          F_chi(1)  = SUM(penal/eta_b*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
-!!$          F_chi(2)  = SUM(penal/eta_b*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
-!!$          area_reconstruction = SUM(penal*da)
-!!$          
-!!$          CALL parallel_global_sum(REAL=area_reconstruction)
-!!$          CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
-!!$          CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
-!!$          !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
-!!$          !PRINT *, par_rank, 'sum complete'
-!!$          
-!!$          IF(par_rank .EQ. 0) THEN
-!!$             !save forces
+       IF (aero_stats .AND. startup_flag .EQ. 1  .AND. t .GE. twrite  ) THEN
+          
+          !get normals
+          !CALL user_dist (ng, t, NORMAL=norm)
+      
+          !initialize
+          u_interpolate(:,:) = 0.0_pr
+          u_interp_local(:,:) = 0.0_pr
+          pi = 2.0_pr*ASIN(1.0_pr)
+
+          CALL get_all_local_h (h_arr)
+          hhx = MINVAL(h_arr(1,:))
+          hhy = MINVAL(h_arr(2,:))
+          IF(dim==3)hhz = MINVAL(h_arr(3,:))
+          CALL parallel_global_sum(REALMINVAL=hhx)
+          CALL parallel_global_sum(REALMINVAL=hhy)
+          CALL parallel_global_sum(REALMINVAL=hhz)
+
+          !number of points in integration curve defined as a parameter
+          DO iz = 1,surf_pts_z
+             zshift = surf_pts*(iz-1)
+             DO i = 1,surf_pts  !calculate interpolation points
+                x_interpolate(1,i+zshift) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i) -Ma*t
+                x_interpolate(2,i+zshift) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
+                IF(dim ==3) x_interpolate(3,i+zshift) = xyzlimits(1,3)+hhz*REAL(iz-1,pr)
+             END DO
+          END DO
+
+          
+    
+          nearest_ixyz(1,:) = CEILING((x_interpolate(1,:)-xyzlimits(1,1))/hhx)
+          nearest_ixyz(2,:) = CEILING((x_interpolate(2,:)-xyzlimits(1,2))/hhy)
+          IF(dim==3) nearest_ixyz(3,:) = CEILING((x_interpolate(3,:)-xyzlimits(1,3))/hhz)
+          
+          !Determine locally held points
+          n=0
+          DO i = 1,surf_pts*surf_pts_z  !same process backwards to reconstruct globally sized vectors with local values
+             CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
+             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
+                n=n+1
+                x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
+             END IF
+          END DO
+          !print *, par_rank,'loc interp pts:',n
+          
+          !Reconstruction check
+!!$       CALL get_indices_by_coordinate(n,nearest_ixyz(1:dim,1:n),j_lev,i_x_interpolate,0)
+!!$       print *, i_x_interpolate
+!!$       DO i = 1,n
+!!$          if(cproc(i).eq.par_rank)PRINT *, par_rank, x(i_x_interpolate(i),: )  !check proper dimension order
+!!$       END DO
+         
+          !calculate variables to interpolate from
+          DO idim = 1,dim
+             v(:,idim) = u(:,nvel(idim))/u(:,nden)
+          END DO
+
+          !Biased differencing to minimize impact of nonphysicical interior
+          !region
+          CALL c_diff_fast(v,dv,temp(1:dim,:,:),j_lev,nwlt,HIGH_ORDER,10,dim,1,dim)
+          !CALL c_diff_fast(v,dvF,temp(1:dim,:,:),j_lev,nwlt,HIGH_ORDER+BIASING_FORWARD,10,dim,1,dim)
+          
+          !DO i = 1,dim
+          !   DO j = 1,dim
+          !      dv(j,:,i) = dvB(j,:,i)*0.5_pr*(SIGN(1.0_pr,norm(:,i))+1.0_pr)+dvF(j,:,i)*0.5_pr*(SIGN(1.0_pr,norm(:,i))-1.0_pr) 
+          !   END DO
+          !END DO
+
+          Temperature = MW_in(Nspec)*u(:,nprs)/u(:,nden) 
+          !IF(dyn_visc) THEN
+          IF(.TRUE.) THEN
+             visc=mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
+          ELSE
+             visc=mu_in(Nspec) 
+          END IF
+          !FULL STRESS
+          u_intfield = 0.0_pr
+          DO i = 1,dim
+             DO j = 1,dim
+                shift = (j-1)*dim+i
+                u_intfield(:,shift) =visc* (dv(i,:,j) +dv(j,:,i))
+                IF (i==j) THEN   
+                   u_intfield(:,shift) =u_intfield(:,shift) - u(:,nprs)
+                   DO k = 1,dim
+                      u_intfield(:,shift) =u_intfield(:,shift)- visc*(2.0_pr/3.0_pr* dv(k,:,k))
+                   END DO
+                END IF
+             END DO
+          END DO
+           !interpolate function on points
+          
+          CALL c_diff_fast(u_intfield,du_intfield,temp,j_lev,nwlt,LOW_ORDER,10,dim*dim,1,dim*dim)
+         !IF(par_rank == 0) PRINT *, 'check symmetry of sigma:',MAXVAL(ABS(u_intfield(:,1)-u_intfield(:,4))),MAXVAL(ABS(u_intfield(:,2)-u_intfield(:,3)))  
+          !PRINT *,  par_rank, 'interpolateing'
+         DO i=1,dim*dim
+              int_var(i)=i
+         END DO 
+          IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
+             CALL interpolate(u_intfield,du_intfield,nwlt,dim*dim,n,x_interp_local(1:dim,1:n),3,dim*dim,int_var,u_interp_local(1:dim*dim,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
+             ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
+          ELSE IF (n .EQ. 0) THEN  !need to pass a local point to interpolate because of parallel operations
+             x_temp(:,1)=x(1,:)             !Seed x_tmp with a point that's on local processor
+             !CALL interpolate(int_fcn,d_int_fcn,nwlt,n_var_interpolate,1,x_temp(1:dim,1:n),3,1,interp_vars(1),v_surface_loc(1:n_var_interpolate,1:n))   
+             !CALL interpolate(u(:,1:dim+2),du(1:dim+2,:,:),nwlt,dim+2,1,x_surface_loc(1:dim,1:1),3,dim+2,interp_vars(1:dim+2),v_surface_loc(1:dim+2,1:1))
+             !CALL interpolate(v(:,1:dim),dv(1:dim,:,:),nwlt,dim,1,x_temp(1:dim,1:1),3,dim,interp_vars(1:dim),v_surface_loc(1:dim,1:1)) !ERIC: make interpolation order a compile-time parameter
+             CALL interpolate(u_intfield,du_intfield,nwlt,dim*dim,1,x_temp(1:dim,1:1),3,dim*dim,int_var,u_temp(1:dim*dim,1))!use better interpolating b/c of nonphysical spikes in obstacle
+          END IF
+          PRINT *, par_rank, 'interpolation complete'
+
+
+          !Reconstruct in u_interpolate for global vector sum to save using processor 0
+          n=0
+          DO i = 1,surf_pts*surf_pts_z  !same process backwards to reconstruct globally sized vectors with local values
+             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
+                n=n+1
+                u_interpolate(:,i)=u_interp_local(:,n)
+             ELSE
+                u_interpolate(:,i)=0.0_pr
+             END IF
+          END DO
+          !PRINT *, MINVAL(u_interpolate(3,:)),MAXVAL(u_interpolate(3,:))
+          !PRINT *, par_rank, 'ready for global sum'
+          DO i = 1,dim*dim
+               CALL parallel_vector_sum(REAL=u_interpolate(i,:),LENGTH=surf_pts*surf_pts_z) 
+          END DO
+          IF(par_rank==0)PRINT *, 'after sum', MINVAL(u_interpolate(3,:)),MAXVAL(u_interpolate(3,:))
+          ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
+          
+          !CALCULATE COMPONENT FORCES LOCALLY
+          
+          !F_surf(1) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(1,:))
+          !F_surf(2) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(2,:))
+          !circ_recon = 
+
+          !F_chi(1)  = SUM(penal/eta_b*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
+          !F_chi(2)  = SUM(penal/eta_b*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
+          !area_reconstruction = SUM(penal*da)
+          
+          !CALL parallel_global_sum(REAL=area_reconstruction)
+          !CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
+          !CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
+          !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
+          !PRINT *, par_rank, 'sum complete'
+          
+             !save forces
+             
+!!$          IF (par_rank .EQ. 0) THEN  !analyitical integration - development
+!!$             integral = 0.0_pr
+!!$             DO i = 1,surf_pts  
+!!$                integral = integral + 3.14159/REAL(surf_pts)*(u_interpolate(1,i)+u_interpolate(1,MOD(i,surf_pts)+1))
+!!$             END DO
 !!$             
+!!$             PRINT *, 'surface integration: Pi = ',integral
 !!$          END IF
-!!$          integral = 0.0_pr
-!!$          
-!!$!write stat files
-!!$          WRITE(string,'(I4)') surf_pts
-!!$
-!!$          WRITE(string2,'(I4)') surf_pts+1
-!!$          sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
-!!$          PRINT *, sformat
-!!$          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'_pressure_n'//TRIM(ADJUSTL(string))//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
-!!$          OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-!!$          OPEN(UNIT=332, FILE = TRIM(res_path)//TRIM(file_gen)//'_areacheck.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-!!$
-!!$
-!!$
-!!$          WRITE(330,sformat) t, u_interpolate(1,:)
-!!$
-!!$          WRITE(331,'(5(E20.12))') t, F_surf, F_chi
-!!$          WRITE(332,'(2(E20.12))') t, area_reconstruction
-!!$
-!!$
-!!$
-!!$       END IF
+          !integral = 0.0_pr
+          
+!write stat files
+           
+          IF(par_rank .EQ. 0) THEN
+               WRITE(string2,'(I4)') surf_pts*surf_pts_z+1
+               sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+               !PRINT *, sformat
+               OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'surface'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+               DO i = 1,dim*dim
+                  WRITE(330,sformat) t, u_interpolate(i,:)
+               END DO 
+               PRINT *, 'Aero stats (FULL STRESS)  written'   
+               !WRITE(331,'(5(E20.12))') t, F_surf, F_chi
+               !WRITE(332,'(2(E20.12))') t, area_reconstruction
+          END IF
+
+
+!volume integral
+          Fx = SUM(penal/eta_b*u(:,nvel(1))*dA)
+          Fy = SUM(penal/eta_b*u(:,nvel(2))*dA)
+          CALL parallel_global_sum(REAL=Fx)
+          CALL parallel_global_sum(REAL=Fy)
+          IF(par_rank .EQ. 0) THEN
+               WRITE(string2,'(I4)') 3
+               sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+               !PRINT *, sformat
+               OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'volume'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+               WRITE(330,sformat) t, Fx, Fy
+               PRINT *, 'Aero stats (Brinkman)  written'   
+               !WRITE(331,'(5(E20.12))') t, F_surf, F_chi
+               !WRITE(332,'(2(E20.12))') t, area_reconstruction
+          END IF
+
+       END IF
     
   END SUBROUTINE user_stats
 
@@ -3405,11 +3472,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     FWHstats = .FALSE.
     aero_stats = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
+    call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
+
+
     call input_logical ('aero_stats',aero_stats,'stop', 'calculate and save aerodynamic stats for Cp,Cd,Cl')
     surf_pts = 20
     call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
+    surf_pts_z = 1
+    IF(dim ==3) surf_pts_z =  mxyz(3)*2**(j_mx-1)
 
-    call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
+
 
   
 
@@ -3568,12 +3640,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
-    IF(flag .EQ. 1) THEN
+    !IF(flag .EQ. 1) THEN
     !Wall averaging:
-    DO i = 1,dim
-        v(:,i) = u(:,nvel(i))/u(:,nden)
-    END DO
-    CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
+    !DO i = 1,dim
+    !    v(:,i) = u(:,nvel(i))/u(:,nden)
+    !END DO
+    !CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
 
 !   IF(MOD(it,21)==0   ) THEN
 !!    a_total = 0.0_pr
