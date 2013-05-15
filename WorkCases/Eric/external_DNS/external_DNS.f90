@@ -3126,7 +3126,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL(pr), DIMENSION (dim*dim,nwlt,dim) :: du_intfield,temp  !solutions to interpolate from
 
     !surface integration variables
-    INTEGER, DIMENSION(1) :: int_var
+    INTEGER, DIMENSION(dim*dim) :: int_var
     INTEGER, DIMENSION(dim,surf_pts*surf_pts_z) :: nearest_ixyz
     INTEGER, DIMENSION(surf_pts*surf_pts_z) :: cproc,i_x_interpolate
     REAL (pr), DIMENSION(dim,1) :: x_temp         
@@ -3134,7 +3134,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     
 
     REAL(pr), DIMENSION(dim,surf_pts*surf_pts_z) :: x_interpolate, x_interp_local
-    REAL(pr), DIMENSION(1,surf_pts*surf_pts_z) :: u_interpolate,u_interp_local  !interpolated values
+    REAL(pr), DIMENSION(dim*dim,surf_pts*surf_pts_z) :: u_interpolate,u_interp_local  !interpolated values
     REAL(pr) :: integral
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
     REAL(pr) :: hhx, hhy, hhz, area_reconstruction,pi,circ_recon
@@ -3227,7 +3227,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !   END DO
           !END DO
 
-          Temperature = MW_in(Nspec)*u(:,nprs)/u(:,nden) 
+          Temperature = MW_in(Nspec)*Ma**2.0_pr*u(:,nprs)/u(:,nden) 
+          
+
+
           !IF(dyn_visc) THEN
           IF(.TRUE.) THEN
              visc=mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
@@ -3250,7 +3253,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END DO
            !interpolate function on points
           
+          !PRINT *, 'stress', MINVAL(u_intfield),MAXVAL(u_intfield)
           CALL c_diff_fast(u_intfield,du_intfield,temp,j_lev,nwlt,LOW_ORDER,10,dim*dim,1,dim*dim)
+          !PRINT *, 'dustress', MINVAL(du_intfield),MAXVAL(du_intfield)
          !IF(par_rank == 0) PRINT *, 'check symmetry of sigma:',MAXVAL(ABS(u_intfield(:,1)-u_intfield(:,4))),MAXVAL(ABS(u_intfield(:,2)-u_intfield(:,3)))  
           !PRINT *,  par_rank, 'interpolateing'
          DO i=1,dim*dim
@@ -3259,6 +3264,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
              CALL interpolate(u_intfield,du_intfield,nwlt,dim*dim,n,x_interp_local(1:dim,1:n),3,dim*dim,int_var,u_interp_local(1:dim*dim,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
              ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
+             !PRINT *, 'du_intfield', MINVAL(u_interp_local(1:dim*dim,1:n)),MAXVAL(u_interp_local(1:dim*dim,1:n))
           ELSE IF (n .EQ. 0) THEN  !need to pass a local point to interpolate because of parallel operations
              x_temp(:,1)=x(1,:)             !Seed x_tmp with a point that's on local processor
              !CALL interpolate(int_fcn,d_int_fcn,nwlt,n_var_interpolate,1,x_temp(1:dim,1:n),3,1,interp_vars(1),v_surface_loc(1:n_var_interpolate,1:n))   
@@ -3340,8 +3346,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                WRITE(string2,'(I4)') 3
                sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
                !PRINT *, sformat
-               OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'volume'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
-               WRITE(330,sformat) t, Fx, Fy
+               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'volume'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+               WRITE(331,sformat) t, Fx, Fy
                PRINT *, 'Aero stats (Brinkman)  written'   
                !WRITE(331,'(5(E20.12))') t, F_surf, F_chi
                !WRITE(332,'(2(E20.12))') t, area_reconstruction
