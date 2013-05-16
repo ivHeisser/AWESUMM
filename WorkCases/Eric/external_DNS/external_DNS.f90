@@ -1327,9 +1327,10 @@ MODULE user_case
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER :: nspc_lil, nspc_big
   LOGICAL :: GRAV, adaptAt
-  LOGICAL ::  buffBC, cnvtBC
+  LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   LOGICAL ::  polybuff,  polyconv,  pBrink
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
+  REAL (pr) :: buff_visc
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
   LOGICAL :: FWHstats,aero_stats
@@ -2077,9 +2078,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END SUBROUTINE user_algebraic_BC_rhs
 
-  
-
-
 
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -2091,27 +2089,89 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: ulc
 
     INTEGER :: ie, i, j, shift
-    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u  !derivatives of native variables
+    INTEGER :: mymeth_central, mymeth_backward, mymeth_forward
+    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, duF, duB, d2u  !derivatives of native variables
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
-    REAL (pr), DIMENSION (mynloc,myne_loc) :: myu_zer
-  
-    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+    !REAL (pr), DIMENSION (mynloc,myne_loc) :: myu_zer
+    REAL (pr), DIMENSION(mynloc, dim) :: v_back, v_for, vTemp
+    REAL (pr), DIMENSION(mynloc) :: buffzone
+    REAL (pr) :: delta_Jmx
 
-    IF(cnvtBC) THEN !add convection to bufferzone
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+     mymeth_central  = mymeth + BIASING_NONE     !to allow for constant flux testing
+     mymeth_backward = mymeth + BIASING_BACKWARD
+     mymeth_forward  = mymeth + BIASING_FORWARD
+
+    IF(cnvtBC .AND. .NOT.(upwind_cnvtBC))CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth_central, 10, myne_loc, 1, myne_loc) 
+    IF(diffBC .OR. upwind_cnvtBC) THEN
+       CALL c_diff_fast(ulc, duF, d2u, myjl, mynloc, mymeth_forward, 10, myne_loc, 1, myne_loc) 
+       CALL c_diff_fast(ulc, duB, d2u, myjl, mynloc, mymeth_backward, 10, myne_loc, 1, myne_loc) 
+    END IF
 !!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
-       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
-       DO j = 1,dim
-          DO ie=1,myne_loc
-             shift = (ie-1)*mynloc   
-!!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-             myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) &
-                  - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du(ie,:,j) 
-          END DO
-       END DO
+
+    IF(diffBC) THEN  
+        buffzone = SUM(bigU(:,:),DIM=2)   !ERIC: increased in the corners
+        delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
+        DO i=1,dim
+           vTemp(1:mynloc,i) = buffzone(1:mynloc) 
+        END DO
+     
+        CALL shift_by(vTemp, v_for, mynloc, 1)
+        v_for(1:mynloc,1:dim) = MAX(vTemp, v_for)
+        CALL shift_by(vTemp, v_back, mynloc, -1)
+        v_back(1:mynloc,1:dim) = MAX(vTemp, v_back)
     END IF
 
+       DO ie=1,myne_loc
+          shift = (ie-1)*mynloc   
 
+          !convective zone terms
+          IF(cnvtBC) THEN  !ERIC: adjust sign for upwinding inflow/outflow
+             IF(upwind_cnvtBC) THEN  !use upwinding in Freund Zone
+                DO j = 1,dim
+      !!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
+                   myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) &
+                        - ( - bigU(:,2*j-1)* 0.5_pr*(duF(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j-1))+1.0_pr )+duB(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j-1)) -1.0_pr )  ) &
+                        + bigU(:,2*j)      * 0.5_pr*(duF(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j))  -1.0_pr )+duB(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j))   +1.0_pr )  )     )*buffU0
+                END DO
+             ELSE   !use central differencing
+                DO j = 1,dim
+      !!$       myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
+                   myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) &
+                        - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du(ie,:,j) 
+                END DO
+             END IF
+          END IF
+          IF(diffBC) THEN !include diffusion in Freund Zone 
+             !--Go through all Boundary points that are specified
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   DO i = 1, dim
+                      myrhs_loc(shift+iloc(1:nloc)) = myrhs_loc(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) ))*buff_visc&
+                           *MAX(delta_Jmx/Ma,1.0_pr)*(v_for(iloc(1:nloc),i)*duF(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duB(ie,iloc(1:nloc),i) )  
+                   END DO
+                END IF
+             END DO
+          END IF
+       END DO
+
+
+  
+       
+        
+        
   END SUBROUTINE user_convectzone_BC_rhs 
 
   SUBROUTINE user_convectzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -2121,25 +2181,87 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: ulc, ulc_prev
 
     INTEGER :: ie, i, j, shift
-    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
+    INTEGER :: mymeth_central, mymeth_backward, mymeth_forward
+    REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, duF, duB, d2u
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
+    REAL (pr), DIMENSION(mynloc) :: buffzone
+    REAL (pr) :: delta_Jmx
+    REAL (pr), DIMENSION(mynloc, dim) :: v_back, v_for, vTemp
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
 
+     mymeth_central  = mymeth + BIASING_NONE     !to allow for constant flux testing
+     mymeth_backward = mymeth + BIASING_BACKWARD
+     mymeth_forward  = mymeth + BIASING_FORWARD
+
+    IF(cnvtBC .AND. .NOT.(upwind_cnvtBC))CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth_central, 10, myne_loc, 1, myne_loc) 
+    IF(diffBC .OR. upwind_cnvtBC) THEN
+       CALL c_diff_fast(ulc, duF, d2u, myjl, mynloc, mymeth_forward, 10, myne_loc, 1, myne_loc) 
+       CALL c_diff_fast(ulc, duB, d2u, myjl, mynloc, mymeth_backward, 10, myne_loc, 1, myne_loc) 
+    END IF
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+    CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
   
 
-    CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
+    IF(diffBC) THEN  
+        buffzone = SUM(bigU(:,:),DIM=2)   !ERIC: increased in the corners
+        delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
+       
+        DO i=1,dim
+           vTemp(1:mynloc,i) = buffzone(1:mynloc) 
+        END DO
+     
+        CALL shift_by(vTemp, v_for, mynloc, 1)
+        v_for(1:mynloc,1:dim) = MAX(vTemp, v_for)
+        CALL shift_by(vTemp, v_back, mynloc, -1)
+        v_back(1:mynloc,1:dim) = MAX(vTemp, v_back)
+    END IF
 
 
-!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
-       CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
-       DO j = 1,dim
-          DO ie=1,myne_loc
-             shift = (ie-1)*mynloc   
-!!$       Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
-             Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc)&
-                   - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du(ie,:,j)   
-          END DO
+       DO ie=1,myne_loc
+          shift = (ie-1)*mynloc   
+
+          !convective zone terms
+          IF(cnvtBC) THEN
+             IF(upwind_cnvtBC) THEN  !use upwinding in Freund Zone
+                DO j = 1,dim
+                   Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc)&
+                         - ( - bigU(:,2*j-1)* 0.5_pr*(duF(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j-1))+1.0_pr  )+duB(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j-1)) -1.0_pr )   )    &
+                         + bigU(:,2*j)*  0.5_pr*(duF(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j))-1.0_pr  )+duB(ie,:,j)*(SIGN(1.0_pr,buff_thick(2*j)) +1.0_pr )   )  )*buffU0 
+                END DO
+             ELSE
+                DO j = 1,dim
+!!$          Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
+                   Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc)&
+                         - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du(ie,:,j)   
+                END DO
+             END IF 
+          END IF  
+
+          IF(diffBC) THEN !include diffusion in Freund Zone 
+             !--Go through all Boundary points that are specified
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   DO i = 1, dim
+                      Dmyrhs_loc(shift+iloc(1:nloc)) = Dmyrhs_loc(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *buff_visc&
+                           *MAX(delta_Jmx/Ma,1.0_pr)*(v_for(iloc(1:nloc),i)*duF(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duB(ie,iloc(1:nloc),i) )
+                   END DO
+                END IF
+             END DO
+          END IF
        END DO
+
+
   END SUBROUTINE user_convectzone_BC_Drhs 
 
 
@@ -2150,23 +2272,83 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Drhs_diag_local
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: ulc_prev
 
-    REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
+    REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, du_diag_localF, du_diag_localB, d2u_diag_local
     INTEGER :: ie, i,j, shift
+    INTEGER :: mymeth_central, mymeth_backward, mymeth_forward
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
+    REAL (pr), DIMENSION(mynloc) :: buffzone
+    REAL (pr) :: delta_Jmx
+    REAL (pr), DIMENSION(mynloc, dim) :: v_back, v_for, vTemp
 
-  
-    CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
-!!$    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+     mymeth_central  = mymeth + BIASING_NONE     !to allow for constant flux testing
+     mymeth_backward = mymeth + BIASING_BACKWARD
+     mymeth_forward  = mymeth + BIASING_FORWARD
+
+    IF(cnvtBC .AND. .NOT.(upwind_cnvtBC)) CALL c_diff_diag(du_diag_local, d2u_diag_local, myjl, mynloc, mymeth_central, mymeth, 10)
+    IF(diffBC .OR. upwind_cnvtBC) THEN
+       CALL c_diff_diag(du_diag_localF, d2u_diag_local, myjl, mynloc, mymeth_forward, mymeth_forward, 10)
+       CALL c_diff_diag(du_diag_localB, d2u_diag_local, myjl, mynloc, mymeth_backward, mymeth_backward, 10)
+    END IF
+!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     CALL user_bufferfunc_eric(bigU, mynloc, buffcvd, polyconv)
 
+  
+    IF(diffBC) THEN  
+        buffzone = SUM(bigU(:,:),DIM=2)   !ERIC: increased in the corners
+        delta_Jmx = MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
+        DO i=1,dim
+           vTemp(1:mynloc,i) = buffzone(1:mynloc)
+        END DO
+     
+        CALL shift_by(vTemp, v_for, mynloc, 1)
+        v_for(1:mynloc,1:dim) = MAX(vTemp, v_for)
+        CALL shift_by(vTemp, v_back, mynloc, -1)
+        v_back(1:mynloc,1:dim) = MAX(vTemp, v_back)
+    END IF
 
-    DO j = 1,dim
-       DO ie=1,myne_loc
-          shift = (ie-1)*mynloc   
-!!$          Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du_diag_local(:,1)
-          Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) &
-                - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
-       END DO
+
+
+
+    DO ie=1,myne_loc
+       shift = (ie-1)*mynloc   
+       !convective zone terms
+       IF(cnvtBC) THEN
+          IF(upwind_cnvtBC) THEN  !use upwinding in Freund Zone
+             DO j = 1,dim
+                Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) &
+                   - ( - bigU(:,2*j-1)* 0.5_pr*(du_diag_localF(:,j)*(SIGN(1.0_pr,buff_thick(2*j-1))+1.0_pr )+du_diag_localB(:,j)*(SIGN(1.0_pr,buff_thick(2*j-1)) -1.0_pr )   ) &
+                   + bigU(:,2*j)      * 0.5_pr*(du_diag_localF(:,j)*(SIGN(1.0_pr,buff_thick(2*j))  -1.0_pr )+du_diag_localB(:,j)*(SIGN(1.0_pr,buff_thick(2*j))   +1.0_pr )   )   )*buffU0
+             END DO
+          ELSE
+             DO j = 1,dim
+!!$                Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du_diag_local(:,1)
+                Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) &
+                      - ( - SIGN(1.0_pr,buff_thick(2*j-1))*bigU(:,2*j-1) + SIGN(1.0_pr,buff_thick(2*j))*bigU(:,2*j) )*buffU0*du_diag_local(:,j) 
+             END DO
+          END IF
+       END IF
+       IF(diffBC) THEN
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO i = 1, dim
+                   Drhs_diag_local(shift+iloc(1:nloc)) = Drhs_diag_local(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) )) *buff_visc &
+                        *MAX(delta_Jmx/Ma,1.0_pr)*(v_for(iloc(1:nloc),i)*du_diag_localF(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*du_diag_localB(iloc(1:nloc),i) )
+                END DO
+             END IF
+          END DO
+       END IF
     END DO
   END SUBROUTINE user_convectzone_BC_Drhs_diag 
 
@@ -2977,7 +3159,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, PARAMETER :: meth=1
        CALL internal_rhs(user_rhs,u_integrated,0,0)
 
-    IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
     IF (imask_obstacle ) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER)
@@ -2996,7 +3178,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
-    IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (imask_obstacle) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
@@ -3023,7 +3205,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
  
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
 
-    IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (imask_obstacle) CALL Brinkman_Drhs_diag (user_Drhs_diag, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
@@ -3443,6 +3625,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('polybuff',polybuff,'stop', 'polybuff: T to use polynomials for buff zone BCs,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
+    call input_logical ('upwind_cnvtBC',upwind_cnvtBC,'stop', 'upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central')
+    call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use diffusive zone damping BCs, F to use algebraic BCs')
+    call input_real ('buff_visc',buff_visc,'stop', 'buff_visc: coefficient for diffusion in buffer zone')
     call input_logical ('polyconv',polyconv,'stop', 'polyconv: T to use polynomials for conv zone BCs,  F to use tanh')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
