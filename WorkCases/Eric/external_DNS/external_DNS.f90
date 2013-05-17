@@ -1333,7 +1333,7 @@ MODULE user_case
   REAL (pr) :: buff_visc
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
-  LOGICAL :: FWHstats,aero_stats
+  LOGICAL :: FWHstats,object_forces_volume, object_forces_surface
   INTEGER :: surf_pts,surf_pts_z
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
@@ -3159,10 +3159,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, PARAMETER :: meth=1
        CALL internal_rhs(user_rhs,u_integrated,0,0)
 
+    IF (imask_obstacle ) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER)
     IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle ) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
 
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
@@ -3178,9 +3178,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
+    IF (imask_obstacle) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)
     IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (imask_obstacle) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
@@ -3205,9 +3205,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
  
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
 
+    IF (imask_obstacle) CALL Brinkman_Drhs_diag (user_Drhs_diag, u_prev, LOW_ORDER)
     IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-    IF (imask_obstacle) CALL Brinkman_Drhs_diag (user_Drhs_diag, u_prev, LOW_ORDER)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
 
@@ -3341,7 +3341,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !-------interpolate for aerodynamics------------
     
-       IF (aero_stats .AND. startup_flag .EQ. 1  .AND. t .GE. twrite  ) THEN
+       IF (object_forces_surface .AND. startup_flag .EQ. 1  .AND. t .GE. twrite  ) THEN
           
           !get normals
           !CALL user_dist (ng, t, NORMAL=norm)
@@ -3363,7 +3363,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           DO iz = 1,surf_pts_z
              zshift = surf_pts*(iz-1)
              DO i = 1,surf_pts  !calculate interpolation points
-                x_interpolate(1,i+zshift) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i) -Ma*t
+                x_interpolate(1,i+zshift) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i) 
                 x_interpolate(2,i+zshift) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
                 IF(dim ==3) x_interpolate(3,i+zshift) = xyzlimits(1,3)+hhz*REAL(iz-1,pr)
              END DO
@@ -3517,8 +3517,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                !WRITE(331,'(5(E20.12))') t, F_surf, F_chi
                !WRITE(332,'(2(E20.12))') t, area_reconstruction
           END IF
+       END IF
 
-
+       IF (object_forces_volume .AND. startup_flag .EQ. 1  .AND. t .GE. twrite  ) THEN
 !volume integral
           Fx = SUM(penal/eta_b*u(:,nvel(1))*dA)
           Fy = SUM(penal/eta_b*u(:,nvel(2))*dA)
@@ -3661,12 +3662,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('saveUcvt',saveUcvt,'stop', 'saveUcvt: save U and damping support for Freund NRBCs to debug')
    
     FWHstats = .FALSE.
-    aero_stats = .FALSE.
+    object_forces_surface = .FALSE.
+    object_forces_volume = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
 
-    call input_logical ('aero_stats',aero_stats,'stop', 'calculate and save aerodynamic stats for Cp,Cd,Cl')
+    call input_logical ('object_forces_volume',object_forces_volume,'stop', 'calculate and save aerodynamic forces using brinkman volume integration')
+    call input_logical ('object_forces_surface',object_forces_surface,'stop', 'calculate and save aerodynamic forces from interpolated surface points')
     surf_pts = 20
     call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
     surf_pts_z = 1
