@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'external_DNS_test.'
-results_dir = './results_test/'
+results_dir = './results/'
 #results_dir = '/work/erbr9570/channel_DNS/R3000_Rt200_M1p5/'
 ###############################################################################################################################################################
 
@@ -269,6 +269,7 @@ BCver = 0     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;
 ICver = 0      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
  
 cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+   upwind_cnvtBC = F     # upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central differencing
    ##IF TRUE: Convection BC Zone##
    polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
    buffU0  = 3.5   # buffU0: scale for convect BC above c0
@@ -281,6 +282,8 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    buffSig = 1.000e-01   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
+diffBC = T     # diffBC: T to use buff zone diffusion
+   buff_visc = 1.000e-01   # buff_visc: buffer zone diffusion coefficient
 buff_thick = -1.0, 1.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #########################################
 
@@ -362,8 +365,10 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Fre
     smooth_dist = F # T smoothes distance function prior finding the normal
     deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
 
-    aero_stats = F              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
-    surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
+    object_forces_volume = F     # object_forces_volume:  calculate aerodynamic forces via volume integral (brinkman)
+    object_forces_surface = F    # object_forces_surface:  calculate aerodynamic forces via surface integral over interpolated points
+    surf_pts  = 800              # number of surface points to use for calculating aerodynamics of obstacle
+    surf_pts_z  = 1              # number of surface points in z direction to use for calculating aerodynamics of obstacle
 
 
     no_slip = T                 #  use no slip condition for CBVP (NS only)

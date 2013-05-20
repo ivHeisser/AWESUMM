@@ -924,7 +924,8 @@ END SUBROUTINE Brinkman_Drhs
     REAL (pr), DIMENSION (ng,dim) :: du_diagF, d2u_diagF
     REAL (pr), DIMENSION (ng,dim) :: du_diagB, d2u_diagB
     REAL (pr), DIMENSION (ng,dim) :: du_diagC, d2u_diagC
-    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u, duF, d2uF,duB, d2uB
+    !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ne,ng,dim) :: duF, d2uF,duB, d2uB
     REAL (pr), DIMENSION (ne,ng) :: dudn, d2udn_new
 !
 ! User defined variables
@@ -985,7 +986,7 @@ END SUBROUTINE Brinkman_Drhs
        CALL c_diff_diag(du_diagB, d2u_diagB, j_lev, ng, meth_backward, meth_backward, 10)
        CALL c_diff_diag(du_diagC, d2u_diagC, j_lev, ng, meth_central,  meth_central, 01)
        
-       CALL    c_diff_fast(u_prev, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
+    !   CALL    c_diff_fast(u_prev, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
        CALL    c_diff_fast(u_prev, duF, d2uF, j_lev, ng, meth_forward, 10, ne, 1, ne)
        CALL    c_diff_fast(u_prev, duB, d2uB, j_lev, ng, meth_backward, 10, ne, 1, ne)
        
@@ -1077,9 +1078,10 @@ END SUBROUTINE Brinkman_Drhs
        !Momentum Equation
        DO ie = 1,dim  !ERIC: note, not valid for Euler 
           user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-               - Spenal * (dudn_diag(:)-0.0_pr)/eta_c  & !tangential :Euler  !ERIC:does d(1-n_x)/dn = 1 or 0?
-               - Spenal3* (dudn_diag(:)-0.0_pr)/eta_c  & !tangential: Euler
-               + penal*nu_n *(2.0_pr/u_prev(:,nden)**3.0_pr*SUM(du(nden, :, :)**2.0_pr,DIM=2)-u_prev(:,nden)**-2.0_pr*SUM(d2u(nden, :, :),DIM=2)) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
+               !- Spenal * (dudn_diag(:)-0.0_pr)/eta_c  & !tangential :Euler  !ERIC:does d(1-n_x)/dn = 1 or 0?
+               !- Spenal3* (dudn_diag(:)-0.0_pr)/eta_c  & !tangential: Euler
+               !+ penal*nu_n *(2.0_pr/u_prev(:,nden)**3.0_pr*SUM(du(nden, :, :)**2.0_pr,DIM=2)-u_prev(:,nden)**-2.0_pr*SUM(d2u(nden, :, :),DIM=2)) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
+               + penal*nu_n * SUM(d2u_diagC(:,:),DIM=2) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
           user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
                - penal*(Unorm_prev(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
           user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
@@ -1356,6 +1358,7 @@ MODULE user_case
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
+     USE hyperbolic_solver
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, l   !4extra
@@ -1372,7 +1375,8 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim + 1 + Nspec      
+    n_integrated = dim + 1 + Nspec     
+    IF(conv_drho) n_integrated = n_integrated +1 !extra one to convect drho/dn     
 
 
 
@@ -1464,7 +1468,6 @@ CONTAINS
 
     n_var_exact = 0
 
-    n_var_pressure  = n_integrated + 1 !pressure
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
@@ -1482,8 +1485,15 @@ CONTAINS
           nspc(i) = dim+2+i
        END DO
     END IF
-    nprs = dim+2+Nspec
+    nprs = dim+2+Nspec   !to move pressure after all integrated variables
 
+    IF(conv_drho) THEN
+       ndrho = nprs
+       nprs = ndrho +1
+    END IF
+    
+    n_var_pressure  = nprs !pressure
+    n_var_mom = nvel
 
 
 
@@ -1527,6 +1537,7 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
+    IF(conv_drho)WRITE (u_variable_names(ndrho), u_variable_names_fmt) 'Drho/dn  '
 !    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
 
 
@@ -1611,6 +1622,7 @@ CONTAINS
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:nprs,:) = .TRUE.  
+    IF(conv_drho)   n_var_interpolate(ndrho,:) = .TRUE.  
     IF(imask_obstacle) n_var_interpolate(nmsk,:) = .TRUE.
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
@@ -3626,8 +3638,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('polybuff',polybuff,'stop', 'polybuff: T to use polynomials for buff zone BCs,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
-    call input_logical ('upwind_cnvtBC',upwind_cnvtBC,'stop', 'upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central')
-    call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use diffusive zone damping BCs, F to use algebraic BCs')
+    upwind_cnvtBC = .FALSE.
+    IF(cnvtBC) call input_logical ('upwind_cnvtBC',upwind_cnvtBC,'stop', 'upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central')
+    diffBC = .FALSE.
+    IF(buffBC .OR. cnvtBC) call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use diffusive zone damping BCs, F to use algebraic BCs')
     call input_real ('buff_visc',buff_visc,'stop', 'buff_visc: coefficient for diffusion in buffer zone')
     call input_logical ('polyconv',polyconv,'stop', 'polyconv: T to use polynomials for conv zone BCs,  F to use tanh')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
