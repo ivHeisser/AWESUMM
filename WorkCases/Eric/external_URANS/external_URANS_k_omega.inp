@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'URANS_k_omga_testing.'
+file_gen = 'URANS_k_omga_testing_IC.'
 results_dir = './results_testing/'
 #results_dir = '/work/erbr9570/channel_DNS/R3000_Rt200_M1p5/'
 ###############################################################################################################################################################
@@ -24,8 +24,8 @@ results_dir = './results_testing/'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -2.0,-2.5,-1.57	#  XMIN, YMIN, ZMIN, etc
-coord_max =  2.0, 2.5, 1.57	#  XMAX, YMAX, ZMAX, etc
+coord_min = -2.5,-2.5,-1.57	#  XMIN, YMIN, ZMIN, etc
+coord_max =  2.5, 2.5, 1.57	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
@@ -40,21 +40,21 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 4,5,2	#  Mx, etc
+M_vector = 10,10,2	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 000000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_init = 5.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 5.0000000e-3  	#  EPS used in run  
 eps_adapt_steps = 1000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -125,17 +125,17 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 4  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e-00   	#  tbeg  
-t_end = 1.00000e+00	#  tend  
+t_end = 2.00000e+00	#  tend  
 dt = 1.000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
-dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtmin = 1.0000000e-10 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 4.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.0000000e+03 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 6.0000000e-01 	#  cflmax
+cflmax = 5.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -150,7 +150,7 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 #IC_filename = './results_benchmark_DNS_2d_R100_M0p2/benchmark_DNS_2d_R100_M0p2_convcflIC.0059.com.res'
-IC_filename = './results_Freundtest/Freund_test_cvt.0021.com.res'
+IC_filename = './results_testing/URANS_k_omga_testing_IC.0001.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -165,7 +165,7 @@ IC_filename = './results_Freundtest/Freund_test_cvt.0021.com.res'
 domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -246,7 +246,7 @@ Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
-convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
@@ -255,7 +255,7 @@ Re  = 1.0000000e+05          #  Re: Reynolds Number
 Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 2.0000000e-01          #  Ma: Mach Number
+Ma  = 5.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.4122000e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
@@ -263,7 +263,8 @@ S1  = 0.4122000e-00          #  S1: Sutherland constant S_1/T_0 for variable vis
 Pra_T         = 9.0000000e-01          #  Pra_T: Turbulent Prandtl Number
 sigRANS       = 5.0000000e-01          #  sigRANS: sigma coefficient for RANS equations (Wilcox 1888)  
 sig_starRANS  = 5.0000000e-01          #  sig_starRANS: sigma* coefficient for RANS equations (Wilcox 1888)  
-betaRANS      = 7.5000000e-02          #  betaRANS: beta coefficient for RANS equations (Wilcox 1888)  
+betaRANS      = 7.5000000e-05          #  betaRANS: beta coefficient for RANS equations (Wilcox 1888)  
+#betaRANS      = 7.5000000e-02          #  betaRANS: beta coefficient for RANS equations (Wilcox 1888)  
 beta_starRANS = 9.0000000e-02          #  beta_starRANS: beta* coefficient for RANS equations (Wilcox 1888)  
 alphaRANS     = 5.5555555e-01          #  alphaRANS: alpha coefficient for RANS equations (Wilcox 1888)  
 
@@ -274,26 +275,26 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 
 
 ########## BOUNDARY CONDITIONS ##########    
-BCver = 0     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
+BCver = 1     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
 ICver = 0      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
  
 cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
    ##IF TRUE: Convection BC Zone##
-   upwind_cnvtBC = F     # upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central differencing
+   upwind_cnvtBC = T     # upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central differencing
    polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-   buffU0  = 5.5   # buffU0: scale for convect BC above c0
+   buffU0  = 1.1   # buffU0: scale for convect BC above c0
    buffcvd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffcvd(1:5): convect zone distances
    buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
 buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
    ##IF TRUE: Buffer BC Zone##
    pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
    polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-   buffSig = 3.500e-00   # buffSig: scale for buff BC
+   buffSig = 2.000e-00   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 diffBC = F     # buffBC: T to use buff zone diffusion
    buff_visc = 1.000e-00   # diff_visc: diffusion coefficient for Freund zone
-buff_thick = -0.5, 0.5, 0.5, 0.5, 0.5, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
+buff_thick = -0.5, 0.5, 0.5, 0.5, 0.0, 0.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #########################################
 
 ########## COORDZONE ##########
@@ -312,8 +313,8 @@ buff_thick = -0.5, 0.5, 0.5, 0.5, 0.5, 1.0       # buff_thick:  thickness of Fre
     adaptden = T  # adapt on density
     adaptvel = T  # adapt on momentum
     adapteng = T  # adapt on energy
-    adapttke = F  # adapt on turbulent KE 
-    adaptomga = F  # adapt on specific dissipation
+    adapttke = T  # adapt on turbulent KE 
+    adaptomga = T  # adapt on specific dissipation
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
@@ -385,9 +386,9 @@ buff_thick = -0.5, 0.5, 0.5, 0.5, 0.5, 1.0       # buff_thick:  thickness of Fre
     no_slip = T                 #  use no slip condition for CBVP (NS only)
 
     #PENALIZATION TYPE
-    eta_b      	= 5.000000e-03     # penalization parameter
+    eta_b      	= 1.000000e-00     # penalization parameter
     eta_c  	= 1.000000e-01     # penalization parameter for no-slip (VP)
-    porosity 	= 1.000000e-01     # Brinkman porosity
+    porosity 	= 1.000000e-00     # Brinkman porosity
 #Eric's penalization zone parameters
     delta_pts	= 1   		#number of pts (Jmin) to transition from convection to diffusion
     IB_pts	= 3   		#number of pts (Jmin) for convection zone near boundary
