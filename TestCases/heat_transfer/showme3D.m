@@ -1,21 +1,30 @@
+%function out = showme3D(fileName, figType, plotType, varName, time)
+
+function showme3D(fileName,varName,st_num,fig_type)
+global RYB
+global Umn
+Umn = 1.0;
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
+else
+    RYB=logical(0);
+end
 local_dir = pwd
 if isunix
     pl = '/'
 else
-    pl = '\';
+    pl = '\'
 end
 global POSTPROCESS_DIR
-%cd('C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs_alpha2\TestCases\EllipticTest1')
-POSTPROCESS_DIR = 'C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-%POSTPROCESS_DIR = [pwd pl 'post_process'];
+POSTPROCESS_DIR = '/Users/vasilyev/Desktop/wlt_trunk/trunk/post_process'
+%POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
+%POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
-
-global mrkcl mrksz
-mrkcl = 'b'
-mrksz = 2
 
 % plot output from poisson_3d.out
 %
@@ -42,18 +51,20 @@ mrksz = 2
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'conduction.' ... %file,
+ fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, 0 ...% bounds,
-, 'solution' ...% fig_type,
+, [-2 5 -2 2] ...% bounds,
+, fig_type ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'T' ...% plot_comp,
-, 0 ...% station_num,
-, 1 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 0 1]' [0 0 -1]'] ) % n0 
+, varName ...% plot_comp,
+, st_num ...% station_num,
+, 0 ...% fignum,
+, [0 0 0 1]...% x0,
+, [[1 0 0]' [0 1 0]'] ) % n0 
+set(gca,'View',[0 90])
+
