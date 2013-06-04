@@ -302,8 +302,8 @@ CONTAINS
        n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
     IF( saveVort ) THEN       ! added by Giuliano
-       n_var_additional = n_var_additional +3
-       n_var_vorticity    = n_integrated + n_var_additional -2 ! vorticity components
+       n_var_additional = n_var_additional + 3 - MOD(dim,3)
+       n_var_vorticity    = n_integrated + 1 ! vorticity components
     END IF
 
 
@@ -336,9 +336,13 @@ CONTAINS
     IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
     IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
     IF( saveVort) THEN     ! by Giuliano
-       WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
-       WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
-       WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z'
+       IF(dim == 2) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_z'
+       ELSE IF(dim == 3) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
+          WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
+          WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z' 
+       END IF
     END IF
 
     !
@@ -372,7 +376,7 @@ CONTAINS
 
     IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
     IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
-    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2,:) = .TRUE.      !by Giuliano
+    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2-MOD(dim,3),:) = .TRUE.      !by Giuliano
  
     !
     ! setup which components we have an exact solution for
@@ -396,7 +400,7 @@ CONTAINS
 
     IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
-    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2)  = .TRUE.     !by Giuliano
+    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2-MOD(dim,3))  = .TRUE.     !by Giuliano
     
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -2083,9 +2087,9 @@ END SUBROUTINE user_read_command_line_input
           ELSE
              IF (saveMagVort) u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
              IF (saveVort) THEN
-                u(:,n_var_vorticity    ) = tmp(:,1)     !by Giuliano 
-                u(:,n_var_vorticity + 1) = tmp(:,2)     !by Giuliano
-                u(:,n_var_vorticity + 2) = tmp(:,3)     !by Giuliano
+                DO i =1,3-MOD(dim,3)
+                   u(:,n_var_vorticity + i-1) = tmp(:,i)     !by Giuliano 
+                END DO
              END IF
           END IF
        END IF

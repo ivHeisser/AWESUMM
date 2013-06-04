@@ -3937,6 +3937,11 @@ CONTAINS
     END DO
     IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
 
+    elliptic_project = .FALSE.
+    call input_logical ('elliptic_project',elliptic_project,'default', &
+         ' if T, perform additional zero-mean projection every iteration ad on every level')
+
+
     GS_ACTIVE = .FALSE.
     call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
          ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
@@ -3948,6 +3953,13 @@ CONTAINS
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
          ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+    display_Vcycle = .FALSE.
+    call input_logical ('display_Vcycle',display_Vcycle,'default', &
+         ' if T displays residual information within V-cycle')
+
+
+
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')

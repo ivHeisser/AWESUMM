@@ -822,8 +822,6 @@ CONTAINS
        END DO
     END IF
 
-    PRINT *, 'HERE 1'
-
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
