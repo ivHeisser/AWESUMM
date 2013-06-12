@@ -2433,7 +2433,7 @@ END SUBROUTINE user_read_command_line_input
                0.5_pr * ( tanh( ( x(:,idim)-sponge_zone(0,idim))/del_sponge(0,idim) )    &
                          -tanh( ( x(:,idim)-sponge_zone(1,idim))/del_sponge(1,idim) ) ) 
        END DO
-       chi_sponge = 1.0_pr - chi_sponge
+       !chi_sponge = 1.0_pr - chi_sponge
     END IF
     
   END SUBROUTINE user_pre_process

@@ -40,32 +40,31 @@ dtmin = 1.0000000e-05 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 0.7500000e-00 	#  cflmax   0.75
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -6.0, -6.0, -4.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  = 18.0,  6.0,  4.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -10.0, -10.0, -4.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  = 22.0,  10.0,  4.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outside of the zone the mesh is uniform at level j_zn
-coord_zone_min =  -5.5, -5.5, -1.0e+05  # XMINzone, etc
-coord_zone_max =  17.5,  5.5,  1.0e+05  # XMAXzone, etc
+coord_zone_min =  -9.0, -9.0, -1.0e+05  # XMINzone, etc
+coord_zone_max =  21.0,  9.0,  1.0e+05  # XMAXzone, etc
 
 #-------------- Parameters related to sponge zone settings:
-sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
-sponge_zone_min =  -5.0, -5.0, -1.0e+05  # sponge zone, etc
-sponge_zone_max =  17.0,  5.0,  1.0e+05  # sponge zone, etc
-del_sponge    = 1.0E-01     # del_sponge: widths of sponge layer at sponge_zone(0:1,1;dim) locations
-eta_sponge    = 1.0E-01     # eta_sponge: characteristic dumping time of sponge layer
+sponge_active = T           # if .TRUE. adds sponge layer to dump velocity fluctuations
+sponge_zone_min =  18.0, -8.0, -1.0e+05  # sponge zone, etc
+sponge_zone_max =  20.0,  8.0,  1.0e+05  # sponge zone, etc
+del_sponge_min =  0.5, 0.2, 0.1         # del_sponge: widths of sponge layer at sponge_zone_min(0,1;dim) locations
+del_sponge_max =  0.5, 0.2, 0.1         # del_sponge: widths of sponge layer at sponge_zone_max(0,1;dim) locations
+eta_sponge     =  0.25                   # eta_sponge: characteristic dumping time of sponge layer
 
 
-
-
-M_vector 	 = 6, 3, 2	#  Mx, My, Mz
-j_mn_init  = 4             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4                  #  4 force j_lev == j_lev_init when initializing
-J_MN 	   = 4         		#  4 J_MN
+M_vector 	 = 8, 5, 2	#  Mx, My, Mz
+j_mn_init  = 3             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3                  #  4 force j_lev == j_lev_init when initializing
+J_MN 	   = 3         		#  4 J_MN
 J_MX 	   = 7        		#  7 J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20        	        #  J_FILT
-j_zn       = 6                  #  5 
-j_tree_root= 4 
+j_zn       = 5                  #  5 
+j_tree_root= 3 
 periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -117,10 +116,10 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 display_Vcycle = F   		# if T displays residual information within V-cycle
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
-elliptic_project = T            #  if T, perform additional zero-mean projection every iteration ad on every level
+elliptic_project = T            #  if T, perform additional zero-mean projection every iteration on every level
 
-Jacoby_correction = F           # Jacoby_correction
-multigrid_correction = F        # multigrid_correction
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
 kry_p = 0			#  kry_p
 kry_perturb = 0			#  kry_perturb
@@ -269,6 +268,7 @@ set_to_zero_if_diverged = F # if T - set the solution of elliptic problem to zer
 zero_flux_correction    = F # if T - corrects mean velocity based on net mass flux trhough boundary to ensure no mass accumulation inside of the domain
 two_step_pressure       = F # if T - implements 2 step solution, with prediction for pressure using Derichlet BC
 doassym 		= F # if T - change assymetry of wavelet transform and derivatives in user_setup_pde
+assym_symmetric         = F # if T - set the first derivative stencil symmetrically around mid-plane
 
 #-------------- Parameters for parallel version
 domain_split = 0,0,1

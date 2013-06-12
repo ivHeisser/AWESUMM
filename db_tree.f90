@@ -427,7 +427,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN), OPTIONAL :: RESET               ! n_updt/n_prdct has been changed
     INTEGER  :: i, i1, j, jj, ipm 
-    INTEGER  :: meth, order
+    INTEGER  :: meth, order, left, right
     INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
     INTEGER, DIMENSION(2*dim)::  ibch
     INTEGER, DIMENSION(0:n_df) :: nDD ,ii_l, ii_h, ZERO, ONE
@@ -575,6 +575,12 @@ CONTAINS
           DO j=1,j_mx
              step_j = 2**(j_mx-j)
              DO i = 0,nxyz_DB(idim)-prd_DB(idim),step_j
+                IF(assym_symmetric) THEN
+                   left = (1-SIGN(1,i-nxyz_DB(idim)/2))/2
+                ELSE
+                   left = 1
+                END IF
+                right = 1 - left
                 DO jj = j,j_mx
                    step_jj = 2**(j_mx-jj)
                    !---------------------- 1-st derivative in idim-direction ---------------
@@ -583,27 +589,29 @@ CONTAINS
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
-                   ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
-                      ii_l = ii_l+forward_bias
-                      ii_h = ii_h-backward_bias
+                      ii_l = ii_l+left*forward_bias+right*backward_bias
+                      ii_h = ii_h-left*backward_bias-right*forward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
 !OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
 !OLD                      ii_h = ii_h-forward_bias
-                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
-                      ii_h = ii_h-backward_bias
+!!$                      ii_l = ii_l+left*forward_bias+right*backward_bias
+!!$                      ii_h = ii_h-left*backward_bias-right*forward_bias
+!!$                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
+!!$                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
                       ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
-                      ii_l = ii_l+forward_bias
-                      ii_h = ii_h-backward_bias
+!!$                      ii_l = ii_l+forward_bias
+!!$                      ii_h = ii_h-backward_bias
+!!$                      ii_l = ii_l+left*forward_bias+right*backward_bias
+!!$                      ii_h = ii_h-left*backward_bias-right*forward_bias
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
-                   
                    IF(ANY(ii_l >= ii_h)) THEN
                       PRINT *, 'ii_l >= ii_h'
                    END IF
