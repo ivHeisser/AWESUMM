@@ -27,6 +27,7 @@ MODULE SGS_incompressible
 
 
   INTEGER   :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
+  INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 
   INTEGER   :: mdl_form
   INTEGER   :: Ceps_model                        ! 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano-like scaling
   REAL (pr) :: nu                                ! kinematic viscosity (1/Re) - need this in this module for clipping 
@@ -261,6 +262,8 @@ CONTAINS
    print_SGS_stats = .FALSE.
    call input_logical ('print_SGS_stats', print_SGS_stats, 'default', &
        ' !if true SGS statisitics will be printed')
+
+   call input_integer ('SGS_Homogeneity', SGS_Homogeneity, 'stop', ' SGS_Homogeneity (SGS problem type):  0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow')
 
    call input_integer ('SGS_mdl_form',mdl_form,'stop', &
        ' SGS_mdl_form,  only relevant to sgsmodel > 3')
@@ -3157,10 +3160,23 @@ CONTAINS
        CALL parallel_finalize; STOP
     END IF
 
-!    nu_t(:) = 0.060_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !HT case
-!    nu_t(:) = 0.070_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !EF case
-    nu_t(:) = 0.085_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  !EF case (Sohankar Re=22000)
     
+    ! SGS_Homogeneity ( SGS Problem Type )
+    SELECT CASE (SGS_Homogeneity)        
+    CASE (0)                                                                ! Incompressible Homogeneous Isotropic Turbulence         
+        nu_t(:) = 0.060_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))       ! HT case
+        
+    CASE (1)                                                                ! Incompressible External Flow       
+        !    nu_t(:) = 0.070_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))  ! EF case    
+        nu_t(:) = 0.085_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))       ! EF case (Sohankar Re=22000)
+        
+    CASE DEFAULT
+       IF (par_rank.EQ.0) PRINT *, 'Error, Unknown SGS_Homogeneity (SGS problem type) in sgs_LKM_model(), SGS_Homogeneity = ', SGS_Homogeneity
+       IF (par_rank.EQ.0) PRINT *,' Exiting ...'
+       CALL parallel_finalize; STOP
+    END SELECT
+
+        
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL(  nu_t(:) )
        tmp2 = MAXVAL(  nu_t(:) )
