@@ -482,6 +482,8 @@ CONTAINS
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                            
+#else                                                                                                          
        IF(diagnostics_elliptic .OR. wlog) THEN
           nlocal_global = nlocal
           tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
@@ -496,6 +498,7 @@ CONTAINS
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
                SQRT( tmp3/sumdA_global )
        END IF
+#endif                                                                                                         
        
 
        IF(diagnostics_elliptic) THEN
@@ -1114,6 +1117,8 @@ CONTAINS
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
 
+#ifdef NO_wlog_diagnostics_elliptic                                                                            
+#else                                                                                                          
        IF(diagnostics_elliptic .OR. wlog) THEN
           nlocal_global = nlocal
           tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
@@ -1128,6 +1133,7 @@ CONTAINS
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
                SQRT( tmp3/sumdA_global )
        END IF
+#endif                                                                                                         
        
 
        IF(diagnostics_elliptic) THEN
