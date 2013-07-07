@@ -350,35 +350,58 @@ CONTAINS
     USE user_case_db         ! n_var_db
     USE parallel             ! par_rank
     IMPLICIT NONE
-    INTEGER chk_n_var_db, i
+    INTEGER chk_n_var_db, i, ii
 
+    !Find the maximum index of the variable for which the code adaptes: n_var_adapt_max
+    n_var_adapt_max = 0
+    DO i = 1,n_var
+       IF( COUNT( n_var_adapt(i,0:1) ) > 0 ) THEN
+          n_var_adapt_max = n_var_adapt_max +1 
+       END IF
+    END DO
+
+    ! Set the variable that is not used for adaptation, and is not interpolated, but is lower than n_var_adapt_max to be interpolated variable to avoid logical conflicts
+    ! in significant_wlt
+    DO ii=0,1
+     DO i = 1,n_var_adapt_max
+        IF( .NOT.(n_var_adapt(i,ii) .OR. n_var_interpolate(i,ii)) ) THEN
+           n_var_interpolate(i,ii) = .TRUE.
+           PRINT *, '********************************************************************************'
+           IF(ii == 0) PRINT *, ' WARNING: non-optimal placement of the variable for initial condition.          '
+           IF(ii == 1) PRINT *, ' WARNING: non-optimal placement of the variable for time integration.           '
+           PRINT *, ' variable ', i, ' is not used for adaptation                       '
+           PRINT *, ' For optimal placemnt non-adaptive additional variables should be indexed       '
+           PRINT *, ' after ALL additional variables used for grid adaptation.                       '
+           PRINT *, '********************************************************************************'
+        END IF
+     END DO
+    END DO
 
     !
     ! CHeck that the user case module set n_var_db =
-    !  Count( Union (n_var_adapt, n_var_interpolate))
+    !  Count( Union (n_var_adapt, n_var_interpolate, n_var_save))
     !
     chk_n_var_db = 0
     DO i = 1,n_var
-       IF( COUNT( n_var_adapt(i,0:1) ) + COUNT( n_var_interpolate(i,0:1) ) > 0 ) THEN
+       IF( ANY( n_var_adapt(i,0:1) ) .OR. ANY( n_var_interpolate(i,0:1) ) .OR. n_var_save(i)   ) THEN
           chk_n_var_db = chk_n_var_db +1 
        END IF
     END DO
 
-    IF( .false.)then 
-       IF( chk_n_var_db /= n_var_db ) THEN
-          PRINT *, ''
-          PRINT *, '*******************************************************************************'
-          PRINT *, ' ERROR: n_var_db  /= COUNT( Union( n_var_adapt, n_var_interpolate))'
-          PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
-          PRINT *, ' the u array in the db node can be statically allocated to the right length.'
-          PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db == ', chk_n_var_db
-          PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
-          PRINT *, ' case in user_setup_pde (). Exiting now...'
-          PRINT *, '*******************************************************************************'
-          PRINT *, ''
-          Stop
-       END IF
+    IF( chk_n_var_db < n_var_db ) THEN
+       PRINT *, ''
+       PRINT *, '*******************************************************************************'
+       PRINT *, ' ERROR: n_var_db  < COUNT( Union( n_var_adapt, n_var_interpolate))'
+       PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
+       PRINT *, ' the u array in the db node can be statically allocated to the right length.'
+       PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db >= ', chk_n_var_db
+       PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
+       PRINT *, ' case in user_setup_pde (). Exiting now...'
+       PRINT *, '*******************************************************************************'
+       PRINT *, ''
+       CALL parallel_finalize; STOP
     END IF
+
     
     !
     ! Here we must check that n_var <= n_var_db

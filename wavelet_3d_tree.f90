@@ -21,23 +21,29 @@
 ! tree
 MODULE wlt_trns_mod
   USE wlt_trns_vars
-  
+
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
 
   IMPLICIT NONE
+
   PRIVATE
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
   INTEGER :: n_var_to_transfer ! maximum number of variables to transfer in parallel mode
 
+  INTEGER :: n_var_trns_mask ! used by c_wlt_trns_mask and adapt_grid
+  INTEGER, DIMENSION(:), ALLOCATABLE :: i_var_trns_mask
+
+
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
 !!$#define INTEGER8_DEBUG_AR   
+
 
   !==========================================================================================================================
 
@@ -115,39 +121,39 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
-    INTEGER :: i, n_var_trns
-    INTEGER, DIMENSION(ie) :: i_var_trns
+    INTEGER :: i
     LOGICAL :: var_mask(n_var)
 
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
 
-    n_var_trns = 0
+    IF(.NOT.ALLOCATED(i_var_trns_mask)) ALLOCATE(i_var_trns_mask(n_var))
+    n_var_trns_mask = 0
     DO i = 1,ie
        IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          n_var_trns = n_var_trns + 1
-          i_var_trns(n_var_trns) = n_var_index(i)
+          n_var_trns_mask = n_var_trns_mask + 1
+          i_var_trns_mask(n_var_trns_mask) = n_var_index(i)
        END IF
     END DO
-    IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns(1:n_var_trns)), nwlt_in, 1, n_var_trns, j_lev_in)
+    IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns_mask(1:n_var_trns_mask)), nwlt_in, 1, n_var_trns_mask, j_lev_in)
     
     
 #ifdef MULTIPROC
-    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list() anyway
+    !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
     var_mask(1:n_var_trns) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
-    CALL request_known_list (var_mask, n_var_trns, list_sig, j_mx)
+    CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
     
     ! make the transform inside the DB, using type-level list of DB,
     ! then copy the transform result into U_TMP from the DB
-    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag)
-    DO i=1,n_var_trns
-       u_out(:,i_var_trns(i)) = u_tmp(:,i)
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
+    DO i=1,n_var_trns_mask
+       u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
     END DO
 
     
@@ -676,7 +682,7 @@ CONTAINS
   !     1 implies single call after init_DB for a simple (or IC) restart
   !                 or single call during each timestep
   !***********************************************************
-  SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
+  SUBROUTINE adapt_grid( flag , leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
     USE precision
     USE share_consts
@@ -699,7 +705,8 @@ CONTAINS
     
     REAL(pr) :: tmp1, tmp2               ! for min/max value parallel synchronization
     LOGICAL :: mask(1:n_var), &
-         domain_change                   ! T if domain is repartitioned or initialy partitioned
+               domain_change                   ! T if domain is repartitioned or initialy partitioned
+
     INTEGER :: i, ii, j, ie, k, &
          nwlt_new, wlt_fmly, &
          trnsf_type, wlt_type, &
@@ -719,6 +726,10 @@ CONTAINS
          REPARTITION = 1, &     ! Zoltan partitioning input parameter
          REFINE = 2             !
     
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_tmp
+
+
+
 !!$    INTEGER, SAVE :: called = 0
 !!$    called = called + 1
     
@@ -768,11 +779,11 @@ CONTAINS
     
     IF( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
-       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+       CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .TRUE., nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
     ELSE
-       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+       CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .FALSE., nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
@@ -1227,10 +1238,6 @@ CONTAINS
 !!$  CALL count_DB
 
 
-    !************ Inverse Wavelet Transform ****************
-    ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
-    mask = n_var_interpolate(:,flag)
-
 !!$    IF (par_rank.EQ.1) THEN
 !!$       PRINT *, '------------------------------ #1 terminated --------------------------------'
 !!$       CALL parallel_finalize; STOP
@@ -1259,14 +1266,14 @@ CONTAINS
     
 
 #ifdef ADAPT_GRIDDEBUG
-    WRITE (DU,*) 'before transform: j_lev=',j_lev,'mask',mask
+    WRITE (DU,*) 'before transform: j_lev=',j_lev,'i_var_trns_mask',i_var_trns_mask(1:n_var_trns_mask)
     DO i=1,n_var
        WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
        CALL read_DB (u, nwlt, 1, n_var, j_lev)
-       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: before transform: j_lev=',j_lev,'mask',mask
+       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: before transform: j_lev=',j_lev,'i_var_trns_mask',i_var_trns_mask(1:n_var_trns_mask)
        DO i=1,n_var
           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
           CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -1281,13 +1288,22 @@ CONTAINS
        CALL readwrite_i_in (-1) ! reads i_in
     END IF
 
-    DO i = 1,n_var !modify later with flag write_DB ....
-       IF( mask(i) ) THEN
-          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
-       END IF
-    END DO
-    
 
+    !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
+    !!!!OLD WRONG WAY
+!!S    mask = n_var_interpolate(:,flag)
+!!$    DO i = 1,n_var !modify later with flag write_DB ....
+!!$       IF( mask(i) ) THEN
+!!$          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+!!$       END IF
+!!$    END DO
+    !!! NEW WAY
+    ALLOCATE(u_tmp(nwlt,n_var_trns_mask))
+    CALL wlt_trns_DB (u_tmp, nwlt, 1, n_var_trns_mask, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+    DO i=1,n_var_trns_mask
+       u(:,i_var_trns_mask(i)) = u_tmp(:,i)
+    END DO
+    DEALLOCATE(u_tmp)
 
 #ifdef ADAPT_GRIDDEBUG
     DO i=1,n_var
@@ -1670,6 +1686,7 @@ CONTAINS
           !  and may belong to other processors)
           mask = n_var_interpolate(:,flag)
 
+          !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
                 CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)

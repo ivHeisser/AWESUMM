@@ -108,8 +108,6 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
-  LOGICAL :: assym_symmetric
-
 CONTAINS
   !--------------------------------------------------------------------------------------------
   ! Predefine maximum assymetry allowed

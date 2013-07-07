@@ -1721,7 +1721,7 @@ END SUBROUTINE user_read_command_line_input
              IF(nloc > 0 ) THEN 
                 DO ie = 1, ne
                    shift = ng*(ie-1)
-                   user_Drhs_diag(shift+iloc(1:nloc)) = - face(ie)*MAX(0.0_pr,SIGN(1.0_pr,face(ie)*(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,:,ie)
+                   user_Drhs_diag(shift+iloc(1:nloc)) = - face(ie)*MAX(0.0_pr,SIGN(1.0_pr,face(ie)*(u_prev_timestep(shift+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,iloc(1:nloc),ie)
                    DO ie1 = 1,dim !convection with the mean
 !!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
 !                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)

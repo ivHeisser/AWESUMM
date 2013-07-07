@@ -15,9 +15,9 @@
 
 file_gen   = 'square_tst.'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/square_sponge.0081.res'
-IC_restart_station 	= 81    #  it_start, restart file number to use (NOT iteration!)
+IC_restart_mode 	= 2    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/square_tst.0298.res'
+IC_restart_station 	= 299    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -264,11 +264,10 @@ drag_max   = 1.5E+00   # if for t>t-decision drag>drag_max the codes stops with 
 div_grad                = T # if F - div(grad) is approximated analitically as Laplacian
 pressure_high_order     = T
 divergence_correction   = T # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
-set_to_zero_if_diverged = F # if T - set the solution of elliptic problem to zero if diverged, F - do not do anything
+set_to_zero_if_diverged = T # if T - set the solution of elliptic problem to zero if diverged, F - do not do anything
 zero_flux_correction    = F # if T - corrects mean velocity based on net mass flux trhough boundary to ensure no mass accumulation inside of the domain
 two_step_pressure       = F # if T - implements 2 step solution, with prediction for pressure using Derichlet BC
 doassym 		= F # if T - change assymetry of wavelet transform and derivatives in user_setup_pde
-assym_symmetric         = F # if T - set the first derivative stencil symmetrically around mid-plane
 
 #-------------- Parameters for parallel version
 domain_split = 0,0,1
