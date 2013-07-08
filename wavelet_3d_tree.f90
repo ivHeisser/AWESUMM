@@ -141,7 +141,7 @@ CONTAINS
     
 #ifdef MULTIPROC
     !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
-    var_mask(1:n_var_trns) = .TRUE.
+    var_mask(1:n_var_trns_mask) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
     CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
