@@ -10,7 +10,6 @@ MODULE wlt_FWH
   USE pde
   USE parallel
 
-!  REAL (pr) :: gamma !this variable is used by user_case module
 
 CONTAINS
 
@@ -63,8 +62,6 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,1:n_limited_var), INTENT (IN) :: u_limited
     REAL (pr), INTENT(IN) :: FWH_dtwrite
 
-    !REAL (pr), DIMENSION (nlocal,1:n_limited_var) :: u_limited_prev
-
     INTEGER, DIMENSION(n_additional_nodes) :: i_patches
     INTEGER :: numpts,filesize,npts_total
     INTEGER :: j,i, k, l ,m , ipatch, unit,idim
@@ -99,11 +96,6 @@ CONTAINS
           !Determine if stats should be passed to proc0 (for interpolation or writing)
           IF(t .GE. t_adapt .OR. t .GE. FWH_twrite) THEN  !adaptive timestep (need for interpolation) or ready to write
           
-          
-             !Prepare grid and flow variables
-             !Vectors formed for x,u progressing counterclockwise around patches
-             !Will need to be separated
-             
              !------------------------------------
              !Arrange indices for points on process
              ixyz_dum(:) = 0
@@ -146,7 +138,6 @@ CONTAINS
                 x_FWH(i,:) = x(i_FWH_local(i),:)
                 u_FWH(i,:) = u_limited(i_FWH_local(i),:)      
              END DO
-             !PRINT *, 'x_FWH sample, local', x_FWH(1:3,:)
              
              !zero out nonlocal values for global sum
              DO i=1,dim
@@ -174,8 +165,8 @@ CONTAINS
              DO i = 1,n_limited_var
                 CALL parallel_vector_sum(REAL=u_FWH(:,i),LENGTH=n_additional_nodes)
              END DO
-                         !PRINT *, 'x_FWH sample_global', x_FWH(1:3,:)
- 
+
+!Use standard parallel calls 
 !!$             DO i=1,dim
 !!$                CALL parallel_gather(x_FWH(:,i),x_FWH_long(:,i),n_additional_nodes)
 !!$                x_FWH_wide=RESHAPE(x_FWH_long(:,i),(/n_additional_nodes,par_size/))
@@ -198,13 +189,11 @@ CONTAINS
                 IF(NOT(ALLOCATED(u_FWH_prev))) THEN
                    ALLOCATE(u_FWH_prev(n_additional_nodes,n_limited_var))
                    u_FWH_prev(:,:) = u_FWH(:,:)
-                   !PRINT *, par_rank, 'u_FWH_prev initialized and allocated'
                    
                 ELSE IF ( ( SIZE(u_FWH_prev,1).NE. n_additional_nodes ) .OR. ( SIZE(u_FWH_prev,2).NE. n_limited_var ) ) THEN !verify proper allocation
                    DEALLOCATE(u_FWH_prev)  !reallocate with proper dimensions
                    ALLOCATE(u_FWH_prev(n_additional_nodes,n_limited_var))
                    u_FWH_prev(:,:) = u_FWH(:,:)
-                   !PRINT *, par_rank, 'u_FWH_prev reallocated'
                 END IF
                 
                 IF (t .GE. FWH_twrite ) THEN !Interpolate and write stats

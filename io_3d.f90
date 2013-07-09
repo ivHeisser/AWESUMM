@@ -313,6 +313,11 @@ CONTAINS
        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='new', IOSTAT=io_status)
        IF( io_status /= 0 ) CALL error_opening(file_name_log)
        CLOSE (UNIT_LOG)
+    ELSE IF ( ADJUSTL(FILE).EQ.'user_statz' ) THEN     !by Giuliano Nov 2012
+       OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS=TRIM(STATUS), IOSTAT=io_status)
+       IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='new', IOSTAT=io_status)
+       IF( io_status /= 0 ) CALL error_opening(file_name_user_statz)
+       CLOSE (UNIT_USER_STATZ)
     ELSE
        CALL error ( 'open_single_file: illegal FILE argument', IW=ignore_warnings )
        
@@ -1777,9 +1782,9 @@ CONTAINS
        PRINT *, 'Mxyz from input file  :' ,mxyz
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -1791,8 +1796,8 @@ CONTAINS
        PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
        PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2616,12 +2621,12 @@ CONTAINS
     
     ! this is pure restart
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
-       PRINT *, 'Mxyz from input file  :' ,mxyz
-       PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -2630,11 +2635,11 @@ CONTAINS
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
     IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
-       PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from input   file:', j_mn,      j_mx
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from restart file:', j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2651,9 +2656,9 @@ CONTAINS
     !
     ! it is restart as IC
     IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
-       WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       IF (par_rank.EQ.0) WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        CALL error ( &
-            'not supported: j_mx (from .inp) < j_lev (from .res)' )
+            'Not Supported: j_mx (from .inp) < j_lev (from .res)' )
     END IF
     !
     ! In non-restart cases that the IC file is read from a restart file
@@ -3463,6 +3468,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
     INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
+    INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
@@ -3710,6 +3716,44 @@ CONTAINS
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
          
+    !***********************************************************
+    !* Add additional planes
+    !***********************************************************
+    additional_planes_active = .FALSE.
+    call input_logical ('additional_planes_active',additional_planes_active,'default', &
+         ' additional_planes_active: if T adds nodes for additional user specified planes and activates the module')
+
+    IF(additional_planes_active) THEN
+
+       call input_integer ('j_additional_planes',j_additional_planes,'stop', &
+         ' j_additional_planes - level at which points on the planes are added')
+       j_additional_planes = MIN(j_additional_planes,j_mx)
+       
+       call input_integer ('n_additional_planes',n_additional_planes,'stop', &
+         ' n_additional_planes - number of additional planes to be added')
+
+       ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+
+       call input_real_vector ('x_planes',xyz_planes(1,:), n_additional_planes,'stop', &
+         '  x-coordinates for additional planes')
+
+       IF(dim>1) call input_real_vector ('y_planes',xyz_planes(2,:), n_additional_planes,'stop', &
+         '  y-coordinates for additional planes')
+
+       IF(dim>2) call input_real_vector ('z_planes',xyz_planes(3,:), n_additional_planes,'stop', &
+         '  z-coordinates for additional planes')
+       
+       call input_integer_vector ('dir_planes',dir_planes,n_additional_planes,'stop', &
+         '  directions of additional planes')
+
+       DO i=1,n_additional_planes
+          IF(dir_planes(i) > dim) THEN
+             IF (par_rank.EQ.0) WRITE(*,'("ERROR: dir_planes > dim")')
+             STOP
+          END IF
+       END DO
+    END IF
+
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
 
@@ -3848,6 +3892,10 @@ CONTAINS
     call input_real ('W3',w3 ,'stop', &
          ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
+    w_GS = w2
+    call input_real ('W_GS',w_GS ,'default', &
+         ' w_GS !underrelaxation factor for the Gauss-Sidel irerative algorithm')
+
     w_penal = w2
     call input_real ('W_penal',w_penal ,'default', &
          ' w_pena !underrelaxation factor for weighted Jacoby (for penalized points)')
@@ -3877,6 +3925,27 @@ CONTAINS
     call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
 
+    ALLOCATE(elliptic_zone(2,dim))
+    elliptic_zone = 0
+    elliptic_zone_active = .FALSE.
+    call input_integer_vector ('elliptic_zone_min',elliptic_zone(1,:),dim,'default', &
+         '  elliptic_zone thickness on MIN boundaries')
+    call input_integer_vector ('elliptic_zone_max',elliptic_zone(2,:),dim,'default', &
+         '  elliptic_zone thickness on MAX boundaries')
+    DO i = 1,2
+       elliptic_zone(i,1:dim) = elliptic_zone(i,1:dim)*(1-prd(1:dim))
+    END DO
+    IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
+
+    elliptic_project = .FALSE.
+    call input_logical ('elliptic_project',elliptic_project,'default', &
+         ' if T, perform additional zero-mean projection every iteration ad on every level')
+
+
+    GS_ACTIVE = .FALSE.
+    call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
+         ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
+
     set_to_zero_if_diverged = .FALSE.
     call input_logical ('set_to_zero_if_diverged',set_to_zero_if_diverged,'default', &
          'set_to_zero_if_diverged: T - set the solution of elliptic problem to zero if diverged, F - do not do anything')
@@ -3884,6 +3953,10 @@ CONTAINS
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
          ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+    display_Vcycle = .FALSE.
+    call input_logical ('display_Vcycle',display_Vcycle,'default', &
+         ' if T displays residual information within V-cycle')
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')
@@ -3930,25 +4003,13 @@ CONTAINS
        call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
        call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
        
-       IF (dim==2) THEN
-          ALLOCATE(x_additional_vec(n_additional_patches,1:dim), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', n_additional_patches*dim )
-          
-          call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
-               ' x-coordinates for additioanl patches')
-          call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
-               ' y-coordinates for additioanl patches')
-       ELSE IF (dim ==3) THEN
-          ALLOCATE(x_additional_vec(n_additional_patches+2,1:dim), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', (n_additional_patches+2)*dim )
-          
-          call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches+2,'stop',&
-               ' x-coordinates for additioanl patches')
-          call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches+2,'stop',&
-               ' y-coordinates for additioanl patches')
-          call input_real_vector ('z_patches', x_additional_vec(:,3),n_additional_patches+2,'stop',&
-               ' z-coordinates for additioanl patches')
-       END IF
+       ALLOCATE(x_additional_vec(n_additional_patches,1:dim), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', n_additional_patches*dim )
+
+       call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
+            ' x-coordinates for additioanl patches')
+       call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
+            ' y-coordinates for additioanl patches')
     ELSE
        j_additional_nodes = 1
     END IF
@@ -4018,6 +4079,9 @@ CONTAINS
        savevisc = .FALSE.
        call input_logical ('savevisc',savevisc,'default', &
        ' savevisc! TRUE - save numerical vicosity')
+       J_hyper = J_mx
+       call input_integer ('J_hyper',J_hyper,'default', &
+         'j_hyper: level at which the viscosity is added')
     END IF
 
     imask_obstacle = .FALSE.
@@ -4250,6 +4314,7 @@ CONTAINS
 
     IF (LEN_TRIM(par_rank_str).GT.2) THEN
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_user_statz = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_statz'    !by Giuliano
        file_name_log = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
     ELSE
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//'_user_stats'

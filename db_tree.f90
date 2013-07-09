@@ -120,7 +120,8 @@ MODULE db_tree
        request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
        make_list_and_inform,   & ! make list of the nodes and send them to other processors
        make_lists_for_communications, &         ! the first part of make_list_and_request()
-       diagnostics_list_id       ! used to check IDs on a given list
+       diagnostics_list_id,     &  ! used to check IDs on a given list
+       add_plane_DB              ! adds plane
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
@@ -582,7 +583,6 @@ CONTAINS
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
-                   ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias
                       ii_h = ii_h-backward_bias
@@ -591,18 +591,17 @@ CONTAINS
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
 !OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
 !OLD                      ii_h = ii_h-forward_bias
-                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
-                      ii_h = ii_h-backward_bias
+!!$                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
+!!$                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
                       ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
-                      ii_l = ii_l+forward_bias
-                      ii_h = ii_h-backward_bias
+!!$                      ii_l = ii_l+forward_bias
+!!$                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
-                   
                    IF(ANY(ii_l >= ii_h)) THEN
                       PRINT *, 'ii_l >= ii_h'
                    END IF
@@ -1135,6 +1134,7 @@ CONTAINS
        eps_SpatialSpace, var_adapt_eps, &
        proc_l, proc_h, in_adapt_grid)
     USE precision
+    USE user_case_db
     USE wlt_vars
     USE db_tree_vars        ! pointer
     USE wlt_trns_util_mod   ! set xx
@@ -1173,6 +1173,18 @@ CONTAINS
     !  So we need to add it as an argument to   SUBROUTINE significant_wlt_DB
     !  IS this Ok ?
     !  OR is there any way in Fortran to just have access to one variable of another MODULE
+
+    IF(ihigh > n_var_db) THEN
+       PRINT *, ''
+       PRINT *, '*******************************************************************************'
+       PRINT *, ' ERROR (significant_wlt_DB): ihigh  > n_var_db'
+       PRINT *, ' n_var_db is set  as a parameter in [user_case].PARAMS.f90 so that'
+       PRINT *, ' the u array in the db node can be statically allocated to the right length.'
+       PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db >= ', ihigh
+       PRINT *, '*******************************************************************************'
+       PRINT *, ''
+       CALL parallel_finalize; STOP
+    END IF
 
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
@@ -1465,6 +1477,11 @@ CONTAINS
     j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
+    END IF
+    IF(additional_planes_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_planes) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_planes, j_mx, j_mx_adj))
+       END IF
     END IF
 
     IF ( BTEST(debug_level,3) ) &
@@ -1940,6 +1957,48 @@ CONTAINS
     
   END SUBROUTINE zone_wlt_DB
   
+
+  SUBROUTINE add_plane_DB (xyz_plane,dir_plane,j_plane)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(dim), INTENT(IN) :: xyz_plane
+    INTEGER, INTENT (IN) :: dir_plane, j_plane
+    INTEGER :: j_plane_loc
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    INTEGER :: proc
+    INTEGER  :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_plane_DB'
+    j_plane_loc = MIN(j_plane,j_lev)
+    step = MAX(1,2**(j_mx-j_plane_loc))
+    DO idim = 1, dim
+       ixyz_plane(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_plane(idim)), DIM = 1  ) - 1 )*step
+    END DO
+
+    !---------- include all points on the plane for  j <= j_plane ------------------
+    i_p(0) = 1
+    i_p(1:dim) = INT(nxyz_DB(1:dim)/step) + 1 - prd(1:dim)
+    i_p(dir_plane) = 1
+    DO i =1, dim
+       i_p(i) = i_p(i-1)*i_p(i)
+    END DO
+    DO i = 1,i_p(dim)
+       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       ixyz(dir_plane) = ixyz_plane(dir_plane)
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       IF (proc.EQ.par_rank) THEN
+          CALL set_id(ixyz,j_mx,pos_adj,end_list)
+       END IF
+    END DO
+
+  END SUBROUTINE add_plane_DB
+
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
     USE precision
     USE wlt_vars

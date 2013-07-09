@@ -47,10 +47,12 @@ MODULE io_3D_vars
   !                                                        ! file units and names:
   INTEGER, PARAMETER :: UNIT_USER_STATS             = 11   ! ..._user_stats
   INTEGER, PARAMETER :: UNIT_LOG                    = 12   ! ..._log
+  INTEGER, PARAMETER :: UNIT_USER_STATZ             = 13   ! ..._user_statz     !by Giuliano
   INTEGER, PARAMETER :: UNIT_SEQUENTIAL_RUN         = 17   ! sequentialrun.log
   INTEGER, PARAMETER :: UNIT_const_SGS_dissipation  = 18   ! const_SGS_dissipation.log
   CHARACTER (LEN=FLEN) :: file_name_user_stats
   CHARACTER (LEN=FLEN) :: file_name_log
+  CHARACTER (LEN=FLEN) :: file_name_user_statz            !by Giuliano
 
 
   ! miscelaneous shared variables, like filenames

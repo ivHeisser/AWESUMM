@@ -486,6 +486,7 @@ CONTAINS
 
     MPIALLTOALL_counter(:) = 0
     
+    
     CALL timer_start(6)
     
     
@@ -576,6 +577,7 @@ CONTAINS
 #ifdef COMM_ONE2ONE_RKL_1
     scount = 0
     rcount = 0
+    
     DO shift=1,par_size-1
        proc1 = MOD(par_rank+shift,par_size)
        IF ( pbr(proc1).NE.0 ) THEN
@@ -590,8 +592,10 @@ CONTAINS
                proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
        END IF
     END DO
+
     CALL MPI_WAITALL( scount, sreq, sstat, ierror)
     CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+
 #elif defined COMM_ONE2ONE_RKL
     scount = 0
     rcount = 0
@@ -610,9 +614,12 @@ CONTAINS
                proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
        END IF
     END DO
+
     CALL MPI_WAITALL( scount, sreq, sstat, ierror)
     CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+    
 #else !COMM_ONE2ONE_RKL
+
     CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
          pbs,                          &
          rdispl,                       &
@@ -626,6 +633,7 @@ CONTAINS
 #endif !COMM_ONE2ONE_RKL
 
     
+
 
 #ifdef COMMDEBUG_comm_rkl
     !WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv

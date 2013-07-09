@@ -760,7 +760,10 @@ CONTAINS
     lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
     
-     
+
+
+    
+    
 #ifdef MULTIPROC
     ! 1) test if it is enough storage in the DB to keep there the data required for the interpolation
     CALL DB_GET_PARAMETER (n_var_of_DB)
@@ -798,20 +801,16 @@ CONTAINS
     END IF
     var_mask(1:var_size+var_size_du) = .TRUE.
     ! 3) synchronize U for all the required variables
-
-
     CALL request_known_list (var_mask, n_var_DB, list_sig, j_lev)
-
     ! 4) allocate U/DU for the boundary zone
     nwlt_extra = SIZE(nodebuffer_to_recv)
     ALLOCATE (u_extra(nwlt+1:nwlt+nwlt_extra,1:var_size))
     IF (interpolation_order.EQ.3) THEN
-
        ALLOCATE (du_extra(1:var_size,nwlt+1:nwlt+nwlt_extra,1:dim))
     END IF
 #endif
     
-
+    
     ! fill tree at j_mn level (by sig/adj nodes of the current processor)
     DO j = 1, j_mn
        DO ftc = 0, 3**dim - 1
@@ -839,7 +838,6 @@ CONTAINS
 #ifdef MULTIPROC
     ! 4) fill tree at j_mn level (by sig/adj nodes of the boundary zone of the current processor)
     !    write nwlt_extra values for j_mn
-
     iwlt_extra = nwlt+1
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
@@ -877,6 +875,7 @@ CONTAINS
        END IF
     END DO
 #endif
+    
     
     ! For a periodic case add nonperiodic nodes at j_mn
     ! (the space has been already allocated for regular grid array at j_mn)
@@ -1030,6 +1029,8 @@ CONTAINS
        WRITE (*,'(A, I6, A, I12)')   'interpolate  par_rank=', par_rank, ' ii=', ii
     !ENDIF
 #endif  
+
+
        
 #ifdef MULTIPROC
 #ifdef INTERP_DEBUG
