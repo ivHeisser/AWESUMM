@@ -32,7 +32,7 @@
 /*   Define "SIMPLE_AMR" in order to ignore incomplete cells                  */
 /*   during AMR output. In this case it is not necessary to call              */
 /*   DB_make_amr before printing the output files with                        */
-/*   DB_amr_vtk_write or DB_amr_plot3d_write subroutines                      */
+/*   DB_amr_vtk_write, DB_amr_ensght_write, or DB_amr_plot3d_write subroutines                      */
 /* -------------------------------------------------------------------------- */
 #define SIMPLE_AMR
 
@@ -94,6 +94,7 @@ class AMR {
   AMR (Forest*, const Global_variables*);
   ~AMR ();
   void write_amr (const char*, const char*);           // 2,3D VTK
+  void write_amr_ensght (const char*, const char*);    // 2,3D ENSIGHT
   void write_amr_plot3d (const char*, const char*);    // 2,3D PLOT3D
   void write_amr_cgns (const char*);                   // 2,3D CGNS
  private:
@@ -144,11 +145,16 @@ class AMR {
 
   void set_points (FILE*, const bool,        // write points and set their vID's
 		   const int val_index=-1);
+  void set_points_ensght (FILE*, const bool,        // write points and set their vID's
+			  const int val_index=-1, int=0);
   void set_cells (FILE*, const bool, const int format=0);          // write cells, VTK by default
   void vtk_print_point (Node*, FILE*, const bool);
+  void ensght_print_point (Node*, FILE*, const bool, int);
   void create_box_tree (const bool flag=0);
   void set_point_data (FILE*, const bool);                         // write point data
+  void set_point_data_ensght (FILE*, const bool, int);                         // write point data
   void vtk_print_point_data (Node*, FILE*, const bool, const int);
+  void ensght_print_point_data (Node*, FILE*, const bool, const int);
   inline float FloatSwap( const float& );
 #ifndef NETINET_PRESENT_AMR // netinet/in.h has not been included
   inline int htonl( int );

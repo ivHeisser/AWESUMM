@@ -15,9 +15,9 @@ include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define list of all object files to be made
 OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
-		io_3d_vars.o autoCAD_geometry.o additional_nodes.o wavelet_3d.o \
-		 wavelet_3d_wrk.o user_case_stubs.o elliptic_solve_3d_vars.o \
-		parallel.o input_files_reader.o \
+		io_3d_vars.o autoCAD_geometry.o parallel.o additional_nodes.o wavelet_3d.o \
+		wavelet_3d_wrk.o user_case_stubs.o elliptic_solve_3d_vars.o \
+		input_files_reader.o \
 		io.cc.o io_3d.o 
 
 # Set DB_WRK 32b-Integer related flag for  "SUBROUTINE read_solution_aux_2(...) [io_3d.f90]"

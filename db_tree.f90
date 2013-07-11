@@ -1157,7 +1157,7 @@ CONTAINS
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: j, inum, inum1, inum2,  ii
-    INTEGER  :: id, proc
+    INTEGER  :: id, id_in, proc
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
 
@@ -1257,7 +1257,10 @@ CONTAINS
                       IF( leps_Decision) THEN                                        
                          
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(idp(pos_sig),pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in) !ERIC
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old) !ERIC
                             ELSE
                                id = idp(pos_sig)
                             END IF
@@ -1268,7 +1271,16 @@ CONTAINS
                       ELSE
                          
                             IF(BTEST(id,pos_old)) THEN
+
+
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
+
                                id=IBSET(0,pos_old)
+
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)    !ERIC
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)    !ERIC
+
+
                             ELSE
                                id = 0
                             END IF
@@ -1361,7 +1373,12 @@ CONTAINS
                       IF (j > j_mx_adj) leps_Decision = .FALSE.
                       IF( leps_Decision) THEN                     
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(idp(pos_sig),pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)   !ERIC
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)   !ERIC
+
+
                             ELSE
                                id = idp(pos_sig)
                             END IF
@@ -1370,7 +1387,11 @@ CONTAINS
                             j_lev = MAX(j,j_lev)
                       ELSE
                             IF(BTEST(id,pos_old)) THEN
+                               id_in=id  !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(0,pos_old)
+                               id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)  !ERIC
+                               id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)   !ERIC
+
                             ELSE
                                id = 0
                             END IF
@@ -1873,7 +1894,7 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                          ixyz = ixyz / 2**(j_mx-j_out)
                          DO idim = 1, dim
-                            check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
+                            check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
                          IF (check) THEN
                             num1p = num1p + 1
@@ -3525,7 +3546,7 @@ CONTAINS
   END SUBROUTINE test_DB_values
 
 
-  SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id)
+  SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id, meth_vect)
     USE precision
     USE wlt_vars
     USE parallel
@@ -3542,8 +3563,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
     LOGICAL :: var_mask(ihigh-ilow+1)
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
-    
-    
+
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
 
 #ifdef MULTIPROC
     ! The nodes have been already added in init_DB or in adapt_grid
@@ -3564,7 +3585,8 @@ CONTAINS
 !!$    IF(INT(ID/10) /= 1 ) du = 0.0_pr
 !!$    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
-    wlt_fmly = MOD(meth,2) 
+
+    wlt_fmly = MOD(meth,2)   !ERIC: what to do about the transform type for vector methods?
     trnsf_type = 0
     
 
@@ -3577,13 +3599,19 @@ CONTAINS
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
 
-    
-    DO j = 1,MIN(j_in,j_lev)
-       IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
-       IF(INT(ID/10) == 1 ) CALL wlt_diff_aux_DB (du , j, j_in, nlocal, ilow, ihigh, meth, 1) ! 1-st order derivative
-       IF(MOD(ID,10) == 1 ) CALL wlt_diff_aux_DB (d2u, j, j_in, nlocal, ilow, ihigh, meth, 2) ! 2-nd order derivative
-    END DO
-
+    IF( PRESENT(meth_vect) ) THEN
+       DO j = 1,MIN(j_in,j_lev)
+          IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
+          IF(INT(ID/10) == 1 ) CALL wlt_diff_aux_DB (du , j, j_in, nlocal, ilow, ihigh, meth, 1, METH_VECT=meth_vect) ! 1-st order derivative
+          IF(MOD(ID,10) == 1 ) CALL wlt_diff_aux_DB (d2u, j, j_in, nlocal, ilow, ihigh, meth, 2, METH_VECT=meth_vect) ! 2-nd order derivative
+       END DO
+    ELSE
+       DO j = 1,MIN(j_in,j_lev)
+          IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
+          IF(INT(ID/10) == 1 ) CALL wlt_diff_aux_DB (du , j, j_in, nlocal, ilow, ihigh, meth, 1) ! 1-st order derivative
+          IF(MOD(ID,10) == 1 ) CALL wlt_diff_aux_DB (d2u, j, j_in, nlocal, ilow, ihigh, meth, 2) ! 2-nd order derivative
+       END DO
+    END IF
 !!$    PRINT *, 'at the end of  wlt_diff_DB'
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     
@@ -3591,7 +3619,7 @@ CONTAINS
     
   END SUBROUTINE wlt_diff_DB
 
-  SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order)
+  SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order, meth_vect)
     USE precision
     USE wlt_vars          ! dim
     USE wlt_trns_vars     ! indx_DB
@@ -3599,14 +3627,31 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
-    REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff, dc_diff
+    REAL (pr), DIMENSION (ihigh-ilow+1) :: dc_diff
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: c_diff
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
-    INTEGER  :: iloc, ii, ipm
+    INTEGER  :: iloc, ii, ipm, imeth
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
     INTEGER :: idim, step, step_lev, id, cproc
 
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
+    INTEGER :: meth_lim
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: meth_temp
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
+    IF(ALLOCATED(c_diff)) DEALLOCATE(c_diff)
+    IF(ALLOCATED(meth_temp)) DEALLOCATE(meth_temp)
+    IF( PRESENT(meth_vect) ) THEN
+       ALLOCATE(c_diff(ihigh-ilow+1,size(meth_vect)))
+       ALLOCATE(meth_temp(size(meth_vect)))
+       meth_temp = meth_vect
+       meth_lim = size(meth_vect)
+    ELSE
+       ALLOCATE(c_diff(ihigh-ilow+1,1))
+       ALLOCATE(meth_temp(1))
+       meth_temp = meth
+       meth_lim = 1
+    END IF
     
     step_lev  = 2**(j_mx-j_lev)
     step  = 2**(j_mx-jj)
@@ -3631,9 +3676,14 @@ CONTAINS
 
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                   DO idim = 1,dim
-                      i_l(idim)  = lh_diff(meth, order, low_limit,  jj, ixyz_DB(idim), idim)
-                      i_h(idim)  = lh_diff(meth, order, high_limit, jj, ixyz_DB(idim), idim)
+                   DO idim = 1,dim  
+                      !determine the stencil limits
+                      i_l(idim)  = lh_diff(meth_temp(1), order, low_limit,  jj, ixyz_DB(idim), idim)  !ERIC: does this interfere with other parts of the code?
+                      i_h(idim)  = lh_diff(meth_temp(1), order, high_limit, jj, ixyz_DB(idim), idim)
+                      DO imeth = 2,meth_lim
+                         i_l(idim)  = MIN(i_l(idim),lh_diff(meth_temp(imeth), order, low_limit,  jj, ixyz_DB(idim), idim))  !ERIC: does this interfere with other parts of the code?
+                         i_h(idim)  = MAX(i_h(idim),lh_diff(meth_temp(imeth), order, high_limit, jj, ixyz_DB(idim), idim))
+                      END DO
                       c_diff = 0.0_pr
                       ixyz1_DB = ixyz_DB
                       DO ipm = i_l(idim),i_h(idim)
@@ -3646,12 +3696,16 @@ CONTAINS
 !!$                         END IF
 !!$                         CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                           !here pointer can be ZERO
 !!$                         CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )   !here pointer can be ZERO
-                         CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_diff)
-
-                         c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
+                         CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_diff)  !retreive point
+                         DO imeth = 1,meth_lim
+                            c_diff(:,imeth) = c_diff(:,imeth) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth_temp(imeth),order,idim) * dc_diff(:) !multiply times weight, outside the stencil, are weights zero?
+                         END DO
+                            !IF(meth_lim>1)PRINT *, wgh_df_DB(ipm,ixyz_DB(idim),jj,meth_temp(1),order,idim),wgh_df_DB(ipm,ixyz_DB(idim),jj,meth_temp(2),order,idim) 
 !!$                         PRINT *, 'dc_diff=', ixyz1_DB,ilow, ihigh, dc_diff !'wgh_df_DB=',wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim)
                        END DO
-                      du(:,iloc,idim) = c_diff(:)
+                       DO imeth = 1,meth_lim
+                          du(:,iloc+nlocal/meth_lim*(imeth-1),idim) = c_diff(:,imeth)
+                       END DO
                    END DO
                 END DO
              END DO
@@ -4327,9 +4381,9 @@ CONTAINS
     ! number of active variables
     anvar = COUNT( var(1:var_size) )
 
-    
     ! transfer the data
     CALL parallel_comm_rkl ( var, var_size, maxlev )
+
     tpbr(0:par_size-1) = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1), DIM=1 )*anvar !var_size
     valuebuffer_to_recv_ptr => valuebuffer_to_recv
     
@@ -4374,7 +4428,6 @@ CONTAINS
           startnum = startnum + tpbr(proc) !*var_size
        END IF
     END DO
-
     !WRITE (*, '("request_known_list at #",I3,":",I8)') par_rank, num
 
   END SUBROUTINE request_known_list
