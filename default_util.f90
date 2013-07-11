@@ -388,7 +388,7 @@ CONTAINS
        END IF
     END DO
 
-    IF( chk_n_var_db < n_var_db ) THEN
+    IF( chk_n_var_db > n_var_db ) THEN
        PRINT *, ''
        PRINT *, '*******************************************************************************'
        PRINT *, ' ERROR: n_var_db  < COUNT( Union( n_var_adapt, n_var_interpolate))'
