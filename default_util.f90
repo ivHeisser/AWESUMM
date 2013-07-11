@@ -408,15 +408,15 @@ CONTAINS
     ! n_var_db is set as a parameter in user_case_db_defs.f90
     ! so that the u array in the db node can be statically allocated to the right length
     !
-    IF( n_var > n_var_db ) THEN
+    IF( n_var_adapt_max > n_var_db ) THEN
        IF ( par_rank.EQ.0 ) THEN
           PRINT *, ''
           PRINT *, '*******************************************************************************'
-          PRINT *, 'ERROR: n_var > n_var_db'
+          PRINT *, 'ERROR: n_var_adapt_max > n_var_db'
           PRINT *, 'n_var_db is set as a parameter in user_case.PARAMS.f90 so that'
           PRINT *, 'the u array in the db node can be statically allocated to the right length.'
           PRINT *, 'Edit [user_case].PARAMS.f90 so n_var_db matches the value setup in the current'
-          PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
+          PRINT *, 'case in user_setup_pde (). Currently n_var_adapt_max = ', n_var_adapt_max
           PRINT *, 'n_var_db = ', n_var_db
           PRINT *, 'We will Exit now...'
           PRINT *, '*******************************************************************************'
