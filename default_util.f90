@@ -356,7 +356,7 @@ CONTAINS
     n_var_adapt_max = 0
     DO i = 1,n_var
        IF( COUNT( n_var_adapt(i,0:1) ) > 0 ) THEN
-          n_var_adapt_max = n_var_adapt_max +1 
+          n_var_adapt_max = i 
        END IF
     END DO
 
