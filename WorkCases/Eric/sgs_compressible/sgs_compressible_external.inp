@@ -223,7 +223,10 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 #  C o m p r e s s i b l e  S C A L E S
 #
 compressible_SCALES    = T          # use sgs compressible model
-SGS_compressible_model = 2          # SGS_compressible_model: 0 - none, 1 - Constant Smagorinsky, 2 - GDM Smagorinsky
+SGS_compressible_model = 3          # SGS_compressible_model: 0 - none, 
+                                    #                         1 - Constant Smagorinsky, 
+                                    #                         2 - GDM Global Dynamic Smagorinsky
+                                    #                         3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
 SGS_model_coef1        = 0.00       # for Constant Smagorinsky: model coefficients
 SGS_model_coef2        = 0.00       #       For GDM, /= 0.0 is used as a damping term
 SGS_model_coef3        = 0.00       #
@@ -339,6 +342,8 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Fre
     adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
+    adaptK = F    # adaptK: T to adapt on K_sgs equation (only valid with Compressible SCALES)
+
     savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
      adaptbuoy = F  # adaptbuoy: T to adapt on buoy term
     savepardom = F  # savepardom: T to save parallel domain as additional var
@@ -355,6 +360,7 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Fre
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveQcrit    = F  # saveQcrit: save Q criterion
 #####################################
 
 ############Obstacle############    ERIC: not used for channel flow
@@ -394,6 +400,7 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Fre
 
     object_forces_volume = F     # object_forces_volume:  calculate aerodynamic forces via volume integral (brinkman)
     object_forces_surface = F    # object_forces_surface:  calculate aerodynamic forces via surface integral over interpolated points
+    object_forces_divstress = F  # object_forces_divstress: calculate aerodynamic forces via the divergence of the full stress (Divergence Theorem)
     surf_pts  = 800              # number of surface points to use for calculating aerodynamics of obstacle
     surf_pts_z  = 1              # number of surface points in z direction to use for calculating aerodynamics of obstacle
 
