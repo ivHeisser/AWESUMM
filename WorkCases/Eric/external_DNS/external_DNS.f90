@@ -1321,7 +1321,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) ::  Re, S1, Pra, Sc, Fr, At!, Ma
   REAL (pr) :: FWHdt
-  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU, nQcrit
   INTEGER :: methpd
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -1334,8 +1334,8 @@ MODULE user_case
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
   REAL (pr) :: buff_visc
   LOGICAL :: adaptbuoy, savebuoys
-  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
-  LOGICAL :: FWHstats,object_forces_volume, object_forces_surface
+  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt, saveQcrit  !4extra - this whole line
+  LOGICAL :: FWHstats,object_forces_volume, object_forces_surface, object_forces_divstress
   INTEGER :: surf_pts,surf_pts_z
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
@@ -1462,6 +1462,10 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        ncvtU = n_integrated + n_var_additional
     END IF
+    IF ( saveQcrit) THEN 
+       n_var_additional = n_var_additional + 1
+       nQcrit = n_integrated + n_var_additional
+    END IF
 
 
     n_var = n_integrated + n_var_additional !--Total number of variables
@@ -1580,6 +1584,7 @@ CONTAINS
 
     IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
     IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone  '
+    IF ( saveQcrit) WRITE (u_variable_names(nQcrit), u_variable_names_fmt) 'Q_criterion  '
 
 
 
@@ -1640,6 +1645,7 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
     IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
     IF( saveUcvt    ) n_var_interpolate(ncvtU,:)    = .TRUE.
+    IF( saveQcrit    ) n_var_interpolate(nQcrit,:)    = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -1666,6 +1672,7 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
+    IF( saveQcrit    ) n_var_save(nQcrit)    = .TRUE.
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     
@@ -3315,6 +3322,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL(pr), DIMENSION(nwlt,dim) :: v
     REAL(pr), DIMENSION(dim,nwlt,dim) :: dv
+    REAL(pr), DIMENSION(dim*2,nwlt,dim) :: du
+
     REAL(pr), DIMENSION(nwlt) :: Temperature,visc
     REAL(pr), DIMENSION (nwlt,dim*dim) :: u_intfield  !solutions to interpolate from
     REAL(pr), DIMENSION (dim*dim,nwlt,dim) :: du_intfield,temp  !solutions to interpolate from
@@ -3338,6 +3347,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CHARACTER (LEN=60) :: sformat
 
     REAL (pr) :: Fx, Fy
+    REAL (pr), DIMENSION(dim) ::F_i
+    REAL (pr), DIMENSION(1:nwlt,dim*(dim+1)/2) :: S_ij, sigma_ij
+    REAL (pr), DIMENSION(nwlt)                 :: Smod
  
 
 !!$    IF(FWHstats) THEN  
@@ -3549,7 +3561,70 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END IF
 
        END IF
-    
+IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
+          !Velocity Derivatives  !ERIC: for robustness, can replace this with
+          !Sij subroutine
+          DO idim = 1,dim
+             v(:,idim) = u(:,nvel(idim))/u(:,nden)
+          END DO
+          CALL Sij( v, nwlt, S_ij, Smod, .TRUE.)
+
+          !VISCOSITY
+          Temperature = MW_in(Nspec)*Ma**2.0_pr*u(:,nprs)/u(:,nden)
+
+          !IF(dyn_visc) THEN
+          IF(.TRUE.) THEN
+             visc=mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
+          ELSE
+             visc=mu_in(Nspec)
+          END IF
+
+          !FULL Stress
+          DO j = 1,dim*(dim+1)/2
+             sigma_ij(:,j) = visc*S_ij(:,j)
+          END DO
+
+          DO j = 1,dim
+             sigma_ij(:,j) = visc*S_ij(:,j) - u(:,nprs)
+          END DO
+
+          CALL c_diff_fast(sigma_ij(:,1:dim*(dim+1)/2),du(1:dim*(dim+1)/2,:,:),temp(1:dim,:,:),j_lev,nwlt,HIGH_ORDER,10,dim*(dim+1)/2,1,dim*(dim+1)/2)
+
+          !Calculate forces from div
+          DO i = 1,dim
+             F_i(i) = SUM(du(i,:,i)*dA*penal,DIM=1)     !d/dx_i (sigma_ii)
+          END DO
+          IF(dim == 2) THEN
+             F_i(1) = F_i(1) + SUM(du(3,:,2)*dA*penal,DIM=1)
+             F_i(2) = F_i(2) + SUM(du(3,:,1)*dA*penal,DIM=1)
+          ELSE IF(dim ==3) THEN
+             F_i(1) = F_i(1) + SUM(du(4,:,2)*dA*penal,DIM=1) + SUM(du(5,:,3)*dA*penal,DIM=1)
+             F_i(2) = F_i(2) + SUM(du(4,:,1)*dA*penal,DIM=1) + SUM(du(6,:,3)*dA*penal,DIM=1)
+             F_i(3) = F_i(3) + SUM(du(5,:,1)*dA*penal,DIM=1) + SUM(du(6,:,2)*dA*penal,DIM=1)
+          END IF
+          DO i = 1,dim
+              CALL parallel_global_sum(REAL=F_i(i))
+          END DO   
+
+          !F_i(:) = 2.0_pr*F_i(:)/Ma**2.0_pr
+          F_i(:) = 2.0_pr*F_i(:)
+          !PRINT Cd, Cf
+          IF(par_rank ==0) THEN
+             PRINT *,  'DIVSTRESS'
+             PRINT *,  'C_d:', F_i(1)
+             PRINT *,  'C_l:', F_i(2)
+          END IF
+          IF(par_rank .EQ. 0) THEN
+               WRITE(string2,'(I4)') 3
+               sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+               IF(dim == 2) WRITE(331,sformat) t, F_i(1), F_i(2)
+               IF(dim == 3)  WRITE(331,sformat) t, F_i(1), F_i(2), F_i(3)
+               PRINT *, 'Aero stats (Brinkman)  written'
+          END IF
+
+       END IF
+ 
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -3674,15 +3749,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     call input_logical ('saveUcvt',saveUcvt,'stop', 'saveUcvt: save U and damping support for Freund NRBCs to debug')
+    call input_logical ('saveQcrit',saveQcrit,'stop', 'saveQcrit: save Q criterion for visualization')
    
     FWHstats = .FALSE.
     object_forces_surface = .FALSE.
+    object_forces_divstress = .FALSE.
     object_forces_volume = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
 
     call input_logical ('object_forces_volume',object_forces_volume,'stop', 'calculate and save aerodynamic forces using brinkman volume integration')
+    call input_logical ('object_forces_divstress',object_forces_divstress,'stop', 'calculate and save aerodynamic forces using the divergence theorum to integrate the stress over volume') 
     call input_logical ('object_forces_surface',object_forces_surface,'stop', 'calculate and save aerodynamic forces from interpolated surface points')
     surf_pts = 20
     call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
@@ -3848,6 +3926,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
+
     !IF(flag .EQ. 1) THEN
     !Wall averaging:
     !DO i = 1,dim
@@ -3979,7 +4058,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
        IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS .OR. saveQcrit) THEN
        DO i=1,dim
           du(1,:,i) = u(:,nvel(i))/u(:,nden)
        END DO
@@ -4062,6 +4141,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
     INTEGER :: i
+    REAL (pr), DIMENSION(nwlt,2*dim) :: tmp_array
+    REAL (pr), DIMENSION(nwlt,1:2) :: tmp_array2
 
     IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
        tmp = 0.0_pr
@@ -4086,6 +4167,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        IF( adaptNormS .OR. saveNormS) THEN
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,nnms), .TRUE. )
        END IF
+
+       IF (saveQcrit) THEN !save Q criterion (Hunt, Wray, Moin 1988)
+          CALL Sij( velvec ,nwlt, tmp_array(:,1:2*dim), tmp_array2(:,1), .TRUE. ) !Traceless
+          CALL Wij( velvec, nwlt, tmp_array(:,1:dim), tmp_array2(:,2)) 
+          u(:,nQcrit) = 0.5_pr*(tmp_array2(:,2)**2.0_pr - tmp_array2(:,1)**2.0_pr) !Q = 1/2(|Omga|^2-|S|^2)
+       END IF
+
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .OR. saveMagVel) THEN
           u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
@@ -4354,6 +4442,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'j_lev  = ', j_lev,          '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        !PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'nwlt_g = ', mynwlt_global,  'n_all     = ', fullnwlt
        !PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        !PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
