@@ -21,6 +21,7 @@ MODULE SGS_compressible
   USE wavelet_filters_mod
   USE spectra_module
   USE penalization
+  USE parallel
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force_loc
 
   !ERIC: cull the variable listing once GDM routine is written
@@ -46,7 +47,11 @@ MODULE SGS_compressible
   REAL (pr) :: Ciso                              ! Smagorinsky model coefficient, isotropic part
   !REAL (pr) :: one_Pra_t                                ! Smagorinsky model coefficient
   REAL (PR) :: sgsmodel_coef1,sgsmodel_coef2,sgsmodel_coef3                    ! first model coefficient for model set by sgsmodel (see above)
+  REAL (PR) :: Cs_in, Pra_t_in, C_f_in, C_diss_sgs_in     !Model coefficients for set coefficients, or upper limits for dynamic
+  REAL (pr) :: C_diss_star_in, C_diss_dilat_in, C_pi_in  
+  LOGICAL   ::  limit_C                                   ! Enforce upper limit on the magnitude of model coefficients 
   LOGICAL   ::  deltaMij
+  LOGICAL   ::  ksgs_initialize 
   REAL (pr) ::  delta_L2weight
   !REAL (pr) :: LDMtheta                          ! time constant for Langrangian model
   !REAL (pr) :: CI                                ! CI, langrangian model diffusion scale coefficient
@@ -138,10 +143,10 @@ CONTAINS
        IF(sgsmodel_compressible == sgsmodel_compressible_LDKMG) THEN
           n_var_compressible_K  = n_integrated       ! location of Ksgs  in u array
 
-          WRITE (u_variable_names(n_var_compressible_K), u_variable_names_fmt)   'Ksgs           '
+          WRITE (u_variable_names(n_var_compressible_K), u_variable_names_fmt)   'Ksgs  '
           IF(adaptK) n_var_adapt(n_var_compressible_K ,1)  = .TRUE. !adapt on k too
           n_var_interpolate(n_var_compressible_K,:) = .TRUE. 
-          IF(IC_restart ) THEN
+          IF(IC_restart_mode .LE. 1 ) THEN
               n_var_req_restart(n_var_compressible_K) = .TRUE. 
           ELSE
               n_var_req_restart(n_var_compressible_K) = .FALSE. 
@@ -249,11 +254,39 @@ CONTAINS
    call input_real ('SGS_model_coef3',sgsmodel_coef3,'stop', &
         ' sgsmodel_coef3 ! third model coefficient for model set by sgsmodel (see above)')
 
+   !K-Equation coefficients (and upper limits) ERIC: replace SGS_model_coeff
+   !with below
+
+   call input_real ('Cs_in',Cs_in,'stop', &
+        ' Cs_in ! Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('Pra_t_in',Pra_t_in,'stop', &
+        ' Pra_t_in ! Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('C_f_in',C_f_in,'stop', &
+        ' C_f_in ! SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('C_diss_sgs_in',C_diss_sgs_in,'stop', &
+        ' C_diss_sgs_in ! SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('C_diss_star_in',C_diss_star_in,'stop', &
+        ' C_diss_star_in ! SGS second dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('C_diss_dilat_in',C_diss_dilat_in,'stop', &
+        ' C_diss_dilat_in ! SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('C_pi_in',C_pi_in,'stop', &
+        ' C_pi_in ! SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_logical ('limit_C', limit_C, 'stop', &
+        ' limit_C ! Enforce upper limit on the magnitude of model coefficients')
+
+
    call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
         ' clip_nu_nut ! clip nu+ nu_t if true')
    
    call input_logical ('clip_Cs', clip_Cs, 'stop', &
-        ' clip_Cs ! clip Cs if true')
+        ' clip_Cs ! clip Cs (non-negative) if true')
 
    call input_logical ('deltaMij',deltaMij,'stop', &
         '  deltaMij, Mij definition including delta^2')
@@ -272,6 +305,8 @@ CONTAINS
    IF(sgsmodel_compressible == sgsmodel_compressible_LDKMG) THEN
       call input_logical ('adaptK',adaptK,'stop', &
            '  adaptK, Adapt on sgs kinetic energy k')
+      call input_logical ('ksgs_initialize',ksgs_initialize,'stop', &
+           '  ksgs_initialize: initialize K_sgs at a background state')
    END IF
 
 
@@ -290,6 +325,7 @@ CONTAINS
 
 
   SUBROUTINE SGS_compressible_initial_conditions (u_in, nlocal, ne_local, t_local, scl, scl_fltwt)
+    USE parallel
     IMPLICIT NONE
     INTEGER,                                INTENT (IN)    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u_in
@@ -298,9 +334,10 @@ CONTAINS
 
    !Initial conditions are conserved variables in user case
     ! Initialize scalars if we are starting from a file, but this is not a restart from a restart file.
-    IF( ( sgsmodel_compressible == sgsmodel_compressible_LDKMG ) .AND. (IC_restart_mode .EQ. 0)) THEN
-       ksgs_bc_ic = 1.0e-4_pr
-       u_in(:,n_var_compressible_K) = ksgs_bc_ic    !ensure same as BC's
+    ksgs_bc_ic = 1.0e-5_pr
+    IF( ( sgsmodel_compressible == sgsmodel_compressible_LDKMG ) .AND. ((IC_restart_mode .EQ. 0) .OR. (ksgs_initialize))) THEN
+       IF(par_rank .EQ. 0 ) PRINT *, 'Ksgs initialized' 
+       u_in(:,n_var_compressible_K) = u_in(:,1)*ksgs_bc_ic    !ensure same as BC's
     END IF
 
   END SUBROUTINE SGS_compressible_initial_conditions
@@ -748,8 +785,8 @@ CONTAINS
 	                        ! and to .FALSE. during initial condition or restart,
 
     IF( nlocal /= nlocal_last) THEN 
-       IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
-            PRINT * ,''; PRINT *,' Reallocating sgs_mdl_force_loc(1:nlocal, n_integrated) ', nlocal,n_integrated
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT * ,'' 
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *,' Reallocating sgs_mdl_force_loc(1:nlocal, n_integrated) ', nlocal,n_integrated
 
        IF( ALLOCATED(sgs_mdl_force_loc) )  DEALLOCATE( sgs_mdl_force_loc )
                                        ALLOCATE(   sgs_mdl_force_loc(1:nlocal, n_integrated) )
@@ -791,7 +828,8 @@ CONTAINS
        tmp2 = MAXVAL( delta(:) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0)             PRINT * ,''; PRINT *,'MINMAX delta  = ', tmp1, tmp2
+       IF (par_rank.EQ.0)             PRINT *, '' 
+       IF(par_rank .EQ.0)             PRINT *,'MINMAX delta  = ', tmp1, tmp2
     END IF
     
     nlocal_last = nlocal
@@ -837,7 +875,6 @@ CONTAINS
     !LOGICAL,   SAVE                      :: init_flag = .TRUE. !true if we are initializing the model
     ! Spatial Adaptive Epsilon
     REAL (pr), DIMENSION (nlocal)        :: Local_Resolved_Dissipation
-
 
     
     !debug
@@ -915,10 +952,11 @@ CONTAINS
           ! Dimensions on u_in listed explicitly to account for possible
           ! usage of characteristic-based volume penalization
           CALL sgs_compressible_GDM_model( u_in(1:nlocal,1:(dim+2)), tau_ij, q_k , nu_t, mu_loc, cv_loc ,nlocal )   
+          q_k = q_k*cv_loc  !used by Moin
        ELSE IF(sgsmodel_compressible == sgsmodel_compressible_LDKMG) THEN
           CALL sgs_compressible_LDKMG_model( u_in(1:nlocal,1:(dim+3)), tau_ij, q_k , nu_t, mu_loc, cv_loc ,nlocal )   !ERIC: verify cp_loc is proper 
+          q_k = q_k*cv_loc*gamma_in  !q_k = q_k*c_p is of the form used by Chai 2010, maintains consistency for k eqn
        END IF
-       q_k = q_k*cv_loc*gamma_in  !q_k = q_k*c_p is of the form used by Chai 2010
 
 
        ! output: tau_ij <- tau_ij, 
@@ -957,6 +995,21 @@ CONTAINS
     
     !-----------------------------------------------------------
 
+    !IF (verb_level .GT. 0) THEN
+    IF (.TRUE.) THEN
+       IF (par_rank .EQ. 0) PRINT *, ''
+       IF (par_rank .EQ. 0) PRINT *, 'before LDKMG terms'
+       DO i = 1,6
+          tmp1 = MAXVAL(sgs_mdl_force_loc(:,i))
+          tmp2 = MINVAL(sgs_mdl_force_loc(:,i))
+          CALL parallel_global_sum(REALMAXVAL=tmp1)
+          CALL parallel_global_sum(REALMINVAL=tmp2)
+          IF (par_rank .EQ. 0) THEN
+             PRINT *, 'sgs_mdl_force_loc', i, 'MAX/MIN', tmp1, tmp2
+          END IF
+       END DO
+    END IF
+
     IF(sgsmodel_compressible == sgsmodel_compressible_LDKMG) THEN
        !call residual terms and add onto to sgs_mdl_force_loc, be sure that nu_t is accurately returned from sgs_model subroutine
        CALL sgs_compressible_LDKMG_residual_terms( u_in, f_transport, diss_sgs, diss_star, diss_dilat, p_dilatation, nu_t, mu_loc, a0_in, nlocal) 
@@ -965,7 +1018,7 @@ CONTAINS
        !ERIC: double check that all terms are accounted for, and only once
 
        !ERIC: optimize derivative calls once method verified
-       CALL c_diff_fast(q_k(:,1:3), du(1:3,:,:), d2u(1:3,:,:), j_lev, nlocal, deriv_meth_sgs, 10, 3, 1, 3)  ! d tau_23/dx_i
+       CALL c_diff_fast(q_k(:,1:3), du(1:3,:,:), d2u(1:3,:,:), j_lev, nlocal, deriv_meth_sgs, 10, 3, 1, 3)  ! d tau_23/dx_i !ERIC: redundant?
        sgs_mdl_force_loc(:,6) = 0.0_pr
        DO j = 1,3
           sgs_mdl_force_loc(:,6) = sgs_mdl_force_loc(:,6) + R_nondim*du(j,:,j)  !KSGS: R dq_dx   !ERIC: double check the sign with the q_k term in the energy equation
@@ -996,13 +1049,27 @@ CONTAINS
 
        CALL c_diff_fast(f_transport(:,1:3), du(1:3,:,:), d2u(1:3,:,:), j_lev, nlocal, deriv_meth_sgs, 10, 3, 1, 3)  ! d f/dx
 
+    IF (verb_level.GT.0) THEN
+       tmp1 = minval(du)
+       tmp2 = maxval(du)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'min/max( d/dx (f_transport) ) = ', tmp1, tmp2
+       END IF
+    END IF
+
+
        DO j = 1,dim
           sgs_mdl_force_loc(:,5) = sgs_mdl_force_loc(:,5) - du(j,:,j)! ENERGY:  -df_j/dx_j
           sgs_mdl_force_loc(:,6) = sgs_mdl_force_loc(:,6) - du(j,:,j)! K_SGS:   -df_j/dx_j
        END DO
        sgs_mdl_force_loc(:,5) = sgs_mdl_force_loc(:,5) + diss_star(:) + 3.0_pr*diss_dilat(:)                !ENERGY:  + eps_star + 3*eps_C   !Chai's (2010) notation
+
        sgs_mdl_force_loc(:,6) = sgs_mdl_force_loc(:,6) - p_dilatation(:) + diss_sgs(:) + diss_dilat(:)         !K_SGS:  -PI + eps_s + eps_C
-                 
+       !sgs_mdl_force_loc(:,6) = sgs_mdl_force_loc(:,6) + diss_sgs(:) + diss_dilat(:)        !ERIC: OMIT PRESSURE DILATATION TERM 
+       !IF(par_rank ==0) PRINT *, 'pressure dilatation term omitted from sgs_mdl_force_loc'          
 
     END IF
  
@@ -1011,7 +1078,23 @@ CONTAINS
 !!$    END DO
         
     !init_flag = .FALSE.
-    
+   
+
+!    IF (verb_level .GT. 0) THEN
+    IF (.TRUE.) THEN
+       IF (par_rank .EQ. 0) PRINT *, ''
+       DO i = 1,6
+          tmp1 = MAXVAL(sgs_mdl_force_loc(:,i))
+          tmp2 = MINVAL(sgs_mdl_force_loc(:,i))
+          CALL parallel_global_sum(REALMAXVAL=tmp1)
+          CALL parallel_global_sum(REALMINVAL=tmp2)
+          IF (par_rank .EQ. 0) THEN
+             PRINT *, 'sgs_mdl_force_loc', i, 'MAX/MIN', tmp1, tmp2
+          END IF
+       END DO
+    END IF
+
+ 
   END  SUBROUTINE sgs_compressible_force
 
 
@@ -1522,7 +1605,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6) :: L,M 
     REAL (pr), DIMENSION (1:nlocal,3) :: N,K 
     REAL (pr), DIMENSION (1:nlocal,6) :: filt_in 
-    REAL (pr), DIMENSION (1:nlocal)   :: rho2, ksts, T, T2 
+    REAL (pr), DIMENSION (1:nlocal)   :: rho2, ksts, Tmptr, Tmptr2 
     REAL (pr), DIMENSION (2,1:nlocal,3)   :: dT, d2T 
     REAL (pr)                         :: tmp1, tmp2, tmp3, tmp4
     INTEGER                           :: i, j, ie, itmp1, nS
@@ -1599,7 +1682,6 @@ CONTAINS
     filt_in(:,4) = u_in(:,2)*u_in(:,3)/u_in(:,1)  !rho*u*v 
     filt_in(:,5) = u_in(:,2)*u_in(:,4)/u_in(:,1)  !rho*u*w 
     filt_in(:,6) = u_in(:,3)*u_in(:,4)/u_in(:,1)  !rho*v*w 
-
     CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
 
     DO j = 1,6
@@ -1647,10 +1729,10 @@ CONTAINS
 
     !Ksts   
     !Define Ksts based on the Leonard stress
-    filt_in(:,1) = u_in(:,n_var_compressible_K)  !ERIC: possibly move to first filtering operation to reduce filter calls
+    filt_in(:,1) = MAX(u_in(:,n_var_compressible_K),0.0_pr)   !clipping for realizability  !ERIC: possibly move to first filtering operation to reduce filter calls
     CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
     ksts = (0.5_pr*SUM( L(:,1:3), DIM=2 ) + filt_in(:,1))/rho2
-
+    ksts = MAX(ksts,0.0_pr)  !clipping for realizability
       !--------------------------------------END Calculate Lij and Sij and Ksts-------------------------------------------------
 
 
@@ -1676,7 +1758,7 @@ CONTAINS
        END DO
     END IF
 
-    CALL mdl_filt_by_type(filt_in(:,6),6,TESTfilter)
+    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
      
     IF (deltaMij) THEN
        DO i=1,6
@@ -1720,7 +1802,6 @@ CONTAINS
           PRINT *, 'maxval(ABS(  2*Mij*Mij        )) = ', tmp4
        END IF
     END IF
-       
     !Calculate Cs !    
     !ERIC: need to adjust method for use with penalization, or does eddy viscosity extend into penalized region?
     !ERIC: is this a reuse of nu_t?, should this be replaced with Cs for clarity?
@@ -1731,26 +1812,16 @@ CONTAINS
        Cs(:) = 0.5_pr*(filt_in(:,1)-filt_in(:,3)/3.0_pr)/filt_in(:,2)  !local value
     END WHERE
 
+    !Limiting
+    IF (limit_C) THEN
+       Cs(:) = MAX(Cs,-Cs_in)
+       Cs(:) = MIN(Cs, Cs_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coeficients'
+    END IF
 
     !verb level outputs
-    IF (verb_level.GT.0) THEN
-       tmp1 = MINVAL(Cs) 
-       tmp2 = MAXVAL(Cs)
-       CALL parallel_global_sum(REALMINVAL=tmp1)
-       CALL parallel_global_sum(REALMAXVAL=tmp2)
-       IF (par_rank.EQ.0) THEN
-          PRINT *, ''
-          PRINT *, 'LDKMG MIN/MAX Cs=', tmp1, tmp2
-          !WRITE(*,'(A,1x,e15.7)') "MIN/MAX Smagorinski Coeff = ", tmp1/tmp2
-       END IF
-       !backscatter fraction
-       itmp1 = COUNT(nu_t < 0.0_pr)
-       CALL parallel_global_sum(INTEGER=itmp1)
-       backscatter_frac = REAL(itmp1,pr)/REAL(nwlt_global,pr)
-       IF (par_rank == 0) PRINT *, 'LDKMG backscatter_frac', backscatter_frac
-    END IF
     
-
     !
     ! here we need |S_(on adaptive grid)|
     ! if we need |S| with Sij based on u_in
@@ -1764,6 +1835,31 @@ CONTAINS
     !  Cs  * sqrt(k) [delta]
      nu_t(:) = Cs(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1)   ))   !nu_t = Cs*sqrt(k) 
      IF (deltaMij) nu_t(:) = nu_t(:)*delta(:)
+
+    IF (verb_level.GT.0) THEN
+       tmp1 = MINVAL(Cs) 
+       tmp2 = MAXVAL(Cs)
+       CALL parallel_global_sum(REALMINVAL=tmp1)
+       CALL parallel_global_sum(REALMAXVAL=tmp2)
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'LDKMG MIN/MAX Cs=', tmp1, tmp2
+          !WRITE(*,'(A,1x,e15.7)') "MIN/MAX Smagorinski Coeff = ", tmp1/tmp2
+       END IF
+       tmp1 = MINVAL(nu_t) 
+       tmp2 = MAXVAL(nu_t)
+       CALL parallel_global_sum(REALMINVAL=tmp1)
+       CALL parallel_global_sum(REALMAXVAL=tmp2)
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'LDKMG MIN/MAX nu_t=', tmp1, tmp2
+       END IF
+       !backscatter fraction
+       itmp1 = COUNT(nu_t < 0.0_pr)
+       CALL parallel_global_sum(INTEGER=itmp1)
+       backscatter_frac = REAL(itmp1,pr)/REAL(nwlt_global,pr)
+       IF (par_rank == 0) PRINT *, 'LDKMG backscatter_frac', backscatter_frac
+    END IF
+
     !
     ! clip nu + nu_t(:) if called for
     !
@@ -1795,7 +1891,7 @@ CONTAINS
     DO ie = 1, 3  !additional terms, i=j
        tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr * u_in(:,1)*nu_t(:) * ( S_ij(:,1)+S_ij(:,2)+S_ij(:,3) ) ! -2*nu_t*rho*(-1/3*S_kk)
        !ERIC: this term has been neglected by some authors to limited success (Erlebacher 1988, Moin 1991), omit if necessary for debugging
-       tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr *u_in(:,n_var_compressible_K)  
+       tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr *MAX(u_in(:,n_var_compressible_K),0.0_pr)  !clipping for realizability  
     END DO
       !--------------------------------------END Calculate tau_ij (modeled)------------------------------- 
 
@@ -1804,27 +1900,28 @@ CONTAINS
     !Cs determined above, so just calculate 1/Pr
 
       !Temperature: filtered and test filtered
-      T = (u_in(:,5) - 0.5_pr*SUM(u_in(:,2:4)**2.0_pr,DIM=2 )/u_in(:,1))/cv_loc/u_in(:,1)     !Temperature
-      filt_in(:,1) = T 
+      Tmptr = (u_in(:,5) - 0.5_pr*SUM(u_in(:,2:4)**2.0_pr,DIM=2 )/u_in(:,1))/cv_loc/u_in(:,1)     !Temperature
+      filt_in(:,1) = Tmptr 
       CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
-      T2 = filt_in(:,1)
+      Tmptr2 = filt_in(:,1)
       IF (verb_level.GT.0) THEN
-         tmp1 = MINVAL(T)
-         tmp2 = MAXVAL(T)
+         tmp1 = MINVAL(Tmptr)
+         tmp2 = MAXVAL(Tmptr)
          CALL parallel_global_sum(REALMINVAL=tmp1)
          CALL parallel_global_sum(REALMAXVAL=tmp2)
-         IF(par_rank ==0) PRINT *, ''; PRINT *, 'Temperature calculated in LDKMG subroutine:', tmp1,tmp2
+         IF(par_rank ==0) PRINT *, ''
+         IF(par_rank ==0) PRINT *, 'Temperature calculated in LDKMG subroutine:', tmp1,tmp2
       END IF  
 
       !Temperature derivatives
-      filt_in(:,2) = T 
+      filt_in(:,2) = Tmptr 
       CALL c_diff_fast(filt_in(:,1:2), dT(1:2,:,:), d2T(1:2,:,:), j_lev, nlocal, HIGH_ORDER, 10, 2, 1, 2)
 
       !Filtering for N_k and K_k
       !K_k term
-      filt_in(:,1) = u_in(:,2)*T(:) !rho*u*T
-      filt_in(:,2) = u_in(:,3)*T(:) !rho*v*T
-      filt_in(:,3) = u_in(:,4)*T(:) !rho*w*T
+      filt_in(:,1) = u_in(:,2)*Tmptr(:) !rho*u*T
+      filt_in(:,2) = u_in(:,3)*Tmptr(:) !rho*v*T
+      filt_in(:,3) = u_in(:,4)*Tmptr(:) !rho*w*T
       !N_k term: staggering to reduce filtering calls
       filt_in(:,4) = u_in(:,1) * SQRT(MAX(0.0_pr, u_in(:,n_var_compressible_K)/u_in(:,1)  )) * dT(2,:,1)    !rho*sqrt(k)* dT/dx_1
       filt_in(:,5) = u_in(:,1) * SQRT(MAX(0.0_pr, u_in(:,n_var_compressible_K)/u_in(:,1)  )) * dT(2,:,2)    !rho*sqrt(k)* dT/dx_2
@@ -1853,15 +1950,34 @@ CONTAINS
       END IF
 
       !final terms for K_k
-      filt_in(:,1) = u_in(:,2)       !rho*u
-      filt_in(:,2) = u_in(:,3)       !rho*v
-      filt_in(:,3) = u_in(:,4)       !rho*w
-      filt_in(:,4) = u_in(:,1)*T(:)  !rho*T
+      filt_in(:,1) = u_in(:,2)           !rho*u
+      filt_in(:,2) = u_in(:,3)           !rho*v
+      filt_in(:,3) = u_in(:,4)           !rho*w
+      filt_in(:,4) = u_in(:,1)*Tmptr(:)  !rho*T
       CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
       K(:,1) = K(:,1) - filt_in(:,1)*filt_in(:,4)/rho2(:)  !(rho*u)(rho*T)/(rho2)
       K(:,2) = K(:,2) - filt_in(:,2)*filt_in(:,4)/rho2(:)  !(rho*v)(rho*T)/(rho2)
       K(:,3) = K(:,3) - filt_in(:,3)*filt_in(:,4)/rho2(:)  !(rho*w)(rho*T)/(rho2)
       !N_k and K_k are complete
+
+      IF (verb_level.GT.0) THEN
+         tmp1 = MAXVAL(K)
+         tmp2 = MINVAL(K)
+         tmp3 = MAXVAL(N)
+         tmp4 = MINVAL(N)
+         CALL parallel_global_sum( REALMAXVAL=tmp1 )
+         CALL parallel_global_sum( REALMINVAL=tmp2 )
+         CALL parallel_global_sum( REALMAXVAL=tmp3 )
+         CALL parallel_global_sum( REALMINVAL=tmp4 )
+         IF (par_rank.EQ.0) THEN
+            PRINT *, ''
+            PRINT *, '1/Pra_t'
+            PRINT *, 'maxval(K_j)     = ', tmp1
+            PRINT *, 'minval(K_j)     = ', tmp2
+            PRINT *, 'maxval(N_j)     = ', tmp3
+            PRINT *, 'minval(N_j)     = ', tmp4
+         END IF
+      END IF
 
       !ERIC: double check summations
       ! least square error reduction 
@@ -1872,6 +1988,26 @@ CONTAINS
       filt_in(:,2) = Cs * SUM( N(:,1:3)**2.0_pr,DIM=2 ) !denominator Cs*delta calculated from nu (for some reason, Cs not used in this subroutine)
       IF(deltaMij) filt_in(:,2) = filt_in(:,2)/delta(:)        !Cs calculated from nu  
 
+      IF (verb_level.GT.0) THEN
+         tmp1 = MAXVAL(filt_in(:,1))
+         tmp2 = MINVAL(filt_in(:,1))
+         tmp3 = MAXVAL(filt_in(:,2))
+         tmp4 = MINVAL(filt_in(:,2))
+         CALL parallel_global_sum( REALMAXVAL=tmp1 )
+         CALL parallel_global_sum( REALMINVAL=tmp2 )
+         CALL parallel_global_sum( REALMAXVAL=tmp3 )
+         CALL parallel_global_sum( REALMINVAL=tmp4 )
+         IF (par_rank.EQ.0) THEN
+            PRINT *, 'maxval(K_j * N_j)     = ', tmp1
+            PRINT *, 'minval(K_j * N_j)     = ', tmp2
+            PRINT *, 'maxval(N_j * N_j)     = ', tmp3
+            PRINT *, 'minval(N_j * N_j)     = ', tmp4
+         END IF 
+         tmp1 = SUM(filt_in(:,2))
+         CALL parallel_global_sum( REAL=tmp1 )
+         tmp1 = tmp1/REAL(nwlt_global,pr)
+         IF(par_rank .EQ. 0) PRINT *, 'wavelet avg N_j * N_j (denominator)', tmp1
+      END IF
       !Calculate 1/Pr_T
       WHERE (filt_in(:,2) .EQ. 0.0_pr)  !clip to avoid NaN
          one_pra_t_arr(:) = 0.0_pr
@@ -1879,6 +2015,14 @@ CONTAINS
          one_pra_t_arr(:) = -filt_in(:,1)/filt_in(:,2) 
       END WHERE
 
+
+       !Limiting
+       IF (limit_C) THEN
+          !one_pra_t_arr(:) = 1.0_pr/MAX(1.0_pr/one_pra_t_arr,-Pra_t_in)   ! LOWER LIMIT ERIC: should this be limited to positive values?
+          !one_pra_t_arr(:) = 1.0_pr/MIN(1.0_pr/one_pra_t_arr, Pra_t_in)   ! UPPER LIMIT
+          IF(par_rank ==0 ) PRINT *, ''
+          IF(par_rank ==0 ) PRINT *, 'Turbulent Prandtl number not limited or clipped'
+       END IF
 
        IF (verb_level.GT.0) THEN
 
@@ -1903,6 +2047,17 @@ CONTAINS
      END DO
       !----------------------------------END Calculate q_j (modeled)-------------------------------------- 
 
+       IF (verb_level.GT.0) THEN
+          tmp1 = minval(q_k)
+          tmp2 = maxval(q_k)
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) THEN
+             PRINT *, ''
+             PRINT *, 'q_k '
+             PRINT *, 'min/max( q_k ) = ', tmp1, tmp2
+          END IF
+       END IF
 
 
   END SUBROUTINE sgs_compressible_LDKMG_model
@@ -1928,6 +2083,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (1:nlocal,dim)         :: G, W, L
     REAL (pr), DIMENSION (1:nlocal)             :: E_c, F_c  !For Germano approach to calculate C_diss_dilat
+    REAL (pr), DIMENSION (1:nlocal)             :: E_s, F_s, E_star, F_star  !For Germano approach to calculate C_diss_sgs and C_diss_star
     REAL (pr), DIMENSION (1:nlocal)             :: P_LHS, P_RHS  !For Chai (2010) modeling approximation for pressure dilatation term
     REAL (pr), DIMENSION (1:nlocal)             :: C_f, C_diss_sgs, C_diss_star, C_diss_dilat, C_pi  !check shape optimization for singular dimensional arrrays
 
@@ -1974,7 +2130,26 @@ CONTAINS
     
     IF (verb_level.GT.0 .AND. par_rank.EQ.0)  PRINT *,'In sgs_compressible_LDKMG_model() '
     
-
+    !verify inputs
+    IF (verb_level.GT.0) THEN
+       tmp1 = minval(nu_t)
+       tmp2 = maxval(nu_t)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'residual terms, verify inputs '
+          PRINT *, 'min/max( nu_t ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(mu_loc)
+       tmp2 = maxval(mu_loc)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( mu_loc ) = ', tmp1, tmp2
+          PRINT *, 'a0_in             = ', a0_in 
+       END IF
+    END IF
 
     !ERIC: make sure that this is the same as calculated in sgs_compressible_model, possibly make ksts a global
 
@@ -2013,16 +2188,36 @@ CONTAINS
     !L_ij is determined 
 
     !Ksts   
-    !Define Ksts based on the Leonard stress
+    !Define Ksts based on the Leonard stress, ERIC: verify
     krts = 0.5_pr*SUM( L(:,1:3), DIM=2 )/rho2
-    filt_in(:,1) = u_in(:,n_var_compressible_K)  !ERIC: possibly move to first filtering operation to reduce filter calls
+    filt_in(:,1) = MAX(u_in(:,n_var_compressible_K),0.0_pr)  !ERIC: possibly move to first filtering operation to reduce filter calls
     CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
-    ksts = (0.5_pr*SUM( L(:,1:3), DIM=2 ) + filt_in(:,2))/rho2
-
+    ksts = (0.5_pr*SUM( L(:,1:3), DIM=2 ) + filt_in(:,1))/rho2
+    
+    IF (verb_level.GT.0) THEN
+       tmp1 = minval(krts)
+       tmp2 = maxval(krts)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'min/max( krts ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(ksts)
+       tmp2 = maxval(ksts)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( ksts ) = ', tmp1, tmp2
+          PRINT *, ' clipping krts, ksts'
+       END IF
+    END IF
+    krts = MAX(krts, 0.0_pr)
+    ksts = MAX(ksts, 0.0_pr)
     !-------------------------------- Calculate f_transport -------------------------------
     
     !Calculate W_j
-    filt_in(:,1) = u_in(:,n_var_compressible_K)/u_in(:,1)   !ksgs
+    filt_in(:,1) = MAX(u_in(:,n_var_compressible_K),0.0_pr)/u_in(:,1)   !ksgs -clipped for realizability
     filt_in(:,2) = ksts                                     !ksts
     CALL c_diff_fast(filt_in(:,1:2), du(1:2,:,:), d2u(1:2,:,:), j_lev, nlocal, HIGH_ORDER, 10, 2, 1, 2)  !dk/dx
     f_transport(:,1:3) = du(1,:,1:3)  !use of variable to save memory
@@ -2050,7 +2245,7 @@ CONTAINS
     END IF
 
     !Calculate G_j
-    uu_tilde = 2.0_pr*u_in(:,n_var_compressible_K)/u_in(:,1) 
+    uu_tilde = 2.0_pr*MAX(u_in(:,n_var_compressible_K),0.0_pr)/u_in(:,1) 
     DO j = 1,3
        uu_tilde = uu_tilde + (u_in(:,j)/u_in(:,1))**2.0_pr
     END DO
@@ -2091,6 +2286,16 @@ CONTAINS
     !Calculate model coefficient (C_f*delta if .NOT. deltaMij)
     C_f = SUM(W(:,1:3)*G(:,1:3),DIM=2)/SUM(W(:,1:3)*W(:,1:3),DIM=2)  
 
+
+    !Limiting
+    IF (limit_C) THEN
+       C_f(:) = MAX(C_f,-C_f_in)
+       C_f(:) = MIN(C_f, C_f_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coeficients'
+    END IF
+
+
     IF (verb_level.GT.0) THEN
        tmp1 = minval(C_f)
        tmp2 = maxval(C_f)
@@ -2116,78 +2321,260 @@ CONTAINS
     !--------------------------------- END f_transport ------------------------------------
 
     !-------------------------------- Calculate diss_sgs ----------------------------------
-    !(Menon 1996, Chai 2010 )
-    filt_in(:,1) = 0.0_pr 
+!    !(Menon 1996, Chai 2010 )
+!    filt_in(:,1) = 0.0_pr 
+!    DO i = 1,3
+!       DO j = 1,3
+!          filt_in(:,1) = filt_in(:,1) + model_visc_loc*du(i,:,j) * du(i,:,j)   !du_j/dx_k *du_j/dx_k , grid filtered
+!       END DO
+!    END DO
+!    CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+!    DO i = 1,3
+!       DO j=1,3
+!          filt_in(:,1) = filt_in(:,1) - model_visc_loc*du(i+dim,:,j)*du(i+dim,:,j)
+!       END DO
+!    END DO
+!    
+!    !Model Coefficient:
+!    !use total viscosity per Menon 2010
+!    !deltaMij not applicable to Menon's method
+!    !C_diss_sgs = model_visc_loc*filt_in(:,1) *Mcoeff*delta/rho2/(krts**1.5_pr) 
+!    !C_diss_sgs = model_visc_loc*filt_in(:,1) *Mcoeff*delta/rho2/(MAX(krts,0.0_pr)**1.5_pr) !ERIC: to avoid NaN 
+!    !C_diss_sgs = filt_in(:,1) *Mcoeff*delta/rho2/(MAX(krts,0.0_pr)**1.5_pr) !ERIC: to avoid NaN 
+!    C_diss_sgs = filt_in(:,1) *Mcoeff*delta/rho2/(MAX(krts,0.0_pr)**1.5_pr) !ERIC: to avoid NaN 
+!
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = minval(C_diss_sgs)
+!       tmp2 = maxval(C_diss_sgs)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, ''
+!          PRINT *, 'C_diss_sgs '
+!          PRINT *, 'min/max( C_diss_sgs ) = ', tmp1, tmp2
+!       END IF
+!    END IF
+!
+!
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = minval(krts)
+!       tmp2 = maxval(krts)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, ''
+!          PRINT *, 'min/max( krts ) = ', tmp1, tmp2
+!       END IF
+!       tmp1 = minval(ksts)
+!       tmp2 = maxval(ksts)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, 'min/max( ksts ) = ', tmp1, tmp2
+!       END IF
+!       tmp1 = minval(u_in(:,n_var_compressible_K)/u_in(:,1))
+!       tmp2 = maxval(u_in(:,n_var_compressible_K)/u_in(:,1))
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, 'min/max( ksgs ) = ', tmp1, tmp2
+!       END IF
+!       tmp1 = minval(u_in(:,n_var_compressible_K)/u_in(:,1)/krts)
+!       tmp2 = maxval(u_in(:,n_var_compressible_K)/u_in(:,1)/krts)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, 'min/max( ksgs/krts ) = ', tmp1, tmp2
+!       END IF
+!       tmp1 = minval(u_in(:,n_var_compressible_K)/u_in(:,1)/ksts)
+!       tmp2 = maxval(u_in(:,n_var_compressible_K)/u_in(:,1)/ksts)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, 'min/max( ksgs/ksts ) = ', tmp1, tmp2
+!       END IF
+!    END IF
+!
+!
+!    !Calculate diss_sgs
+!    diss_sgs(:) = C_diss_sgs(:) * MAX(u_in(:,n_var_compressible_K),0.0_pr)**1.5_pr/u_in(:,1)**0.5_pr/delta(:)
+!    !PRINT *, 'test delta allocation within computation environment: diss_sgs, C_diss_sgs, delta', SIZE(diss_sgs), SIZE(C_diss_sgs), SIZE(delta)
+    
+    !Germano method
+    filt_in(:,1) = 0.0_pr  !ERIC: combine filter calls with calculation of diss_sgs
     DO i = 1,3
-       DO j = 1,3
-          filt_in(:,1) = filt_in(:,1) + du(i,:,j) * du(i,:,j)    
-       END DO
+        DO j = 1,3
+            filt_in(:,1) = filt_in(:,1) + du(i,:,j) * du(i,:,j)   !assuming that here as well, mu is independent of filtering
+        END DO  
     END DO
     CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
     DO i = 1,3
-       DO j=1,3
+       DO j = 1,3
           filt_in(:,1) = filt_in(:,1) - du(i+dim,:,j)*du(i+dim,:,j)
        END DO
     END DO
+    E_s = model_visc_loc*filt_in(:,1)
+
+    IF (par_rank ==0) PRINT *, 'clipping eps_rts'
+    E_s = MAX(E_s, 0.0_pr)
+
+    filt_in(:,1) = u_in(:,1) * MAX(u_in(:,n_var_compressible_K)/u_in(:,1),0.0_pr)**1.5_pr  !rho * ksgs^1.5
+    IF(deltaMij) filt_in(:,1) = filt_in(:,1)/delta
+    CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+    F_s          = rho2      * MAX(ksts,0.0_pr)**1.5_pr/Mcoeff
+    IF(deltaMij) F_s = F_s/delta
+    F_s = F_s - filt_in(:,1)  
     
     !Model Coefficient:
-    !use total viscosity per Menon 2010
-    !deltaMij not applicable to Menon's method
-    C_diss_sgs = model_visc_loc*filt_in(:,1) *Mcoeff*delta/rho2/(krts**1.5_pr) 
+    WHERE (F_s .EQ. 0.0_pr)  !Clipping to avoid NaN
+       C_diss_sgs = 0.0_pr
+    ELSEWHERE
+       C_diss_sgs = E_s/F_s  !closed equation, since E_s and F_s are scalars
+    END WHERE
+
+    !Limiting
+    IF (limit_C) THEN
+       C_diss_sgs(:) = MAX(C_diss_sgs,-C_diss_sgs_in)
+       C_diss_sgs(:) = MIN(C_diss_sgs, C_diss_sgs_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coeficients'
+    END IF
 
     IF (verb_level.GT.0) THEN
+       tmp1 = minval(E_s)
+       tmp2 = maxval(E_s)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'C_diss_sgs: GERMANO '
+          PRINT *, 'min/max( eps_rts ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(F_s)
+       tmp2 = maxval(F_s)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( C_diss_sgs - DENOMINATOR ) = ', tmp1, tmp2
+       END IF
        tmp1 = minval(C_diss_sgs)
        tmp2 = maxval(C_diss_sgs)
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        IF (par_rank.EQ.0) THEN
-          PRINT *, ''
-          PRINT *, 'C_diss_sgs '
-          PRINT *, 'min/max( C_diss_sgs ) = ', tmp1, tmp2
+          PRINT *, 'min/max( C_diss_sgs) = ', tmp1, tmp2
        END IF
     END IF
 
     !Calculate diss_sgs
-    diss_sgs(:) = C_diss_sgs(:) * u_in(:,n_var_compressible_K)**1.5_pr/u_in(:,1)**0.5_pr/delta(:)
-    PRINT *, 'test delta allocation within computation environment: diss_sgs, C_diss_sgs, delta', SIZE(diss_sgs), SIZE(C_diss_sgs), SIZE(delta)
-    
+    diss_sgs(:) = C_diss_sgs(:) * u_in(:,1) * MAX(u(:,n_var_compressible_K)/u_in(:,1),0.0_pr)**1.5_pr  !C_diss  * rho * k^2.5/delta
+    IF(deltaMij) diss_sgs(:) = diss_sgs(:)/delta(:)
     !--------------------------------- END diss_sgs ---------------------------------------
 
     !-------------------------------- Calculate diss_star ---------------------------------
-    !(Menon 1996, Chai 2010 )
+!    !(Menon 1996, Chai 2010 )
+!    filt_in(:,1) = 0.0_pr  !ERIC: combine filter calls with calculation of diss_sgs
+!    DO i = 1,3
+!       DO j = 1,3
+!          filt_in(:,1) = filt_in(:,1) + du(i,:,j) * du(j,:,i)    
+!       END DO
+!    END DO
+!    CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+!    DO i = 1,3
+!       DO j=1,3
+!          filt_in(:,1) = filt_in(:,1) - du(i+dim,:,j)*du(j+dim,:,i)
+!       END DO
+!    END DO
+!    
+!    !Model Coefficient:
+!    !use total viscosity per Menon 2010
+!    !deltaMij not applicable to Menon's method
+!    C_diss_star = model_visc_loc*filt_in(:,1) *Mcoeff*delta/rho2/(MAX(krts,0.0_pr)**1.5_pr) 
+!
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = minval(C_diss_star)
+!       tmp2 = maxval(C_diss_star)
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) THEN
+!          PRINT *, ''
+!          PRINT *, 'C_diss_star '
+!          PRINT *, 'min/max( C_diss_star ) = ', tmp1, tmp2
+!       END IF
+!    END IF
+!
+!    !Calculate diss_star
+!    diss_star(:) = C_diss_star(:) * MAX(u_in(:,n_var_compressible_K),0.0_pr)**1.5_pr/u_in(:,1)**0.5_pr/delta(:)
+    
+    !Germano method
     filt_in(:,1) = 0.0_pr  !ERIC: combine filter calls with calculation of diss_sgs
     DO i = 1,3
-       DO j = 1,3
-          filt_in(:,1) = filt_in(:,1) + du(i,:,j) * du(j,:,i)    
-       END DO
+        DO j = 1,3
+            filt_in(:,1) = filt_in(:,1) + du(i,:,j) * du(j,:,i)   !assuming that here as well, mu is independent of filtering
+        END DO  
     END DO
     CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
     DO i = 1,3
-       DO j=1,3
+       DO j = 1,3
           filt_in(:,1) = filt_in(:,1) - du(i+dim,:,j)*du(j+dim,:,i)
        END DO
     END DO
-    
+    E_star = model_visc_loc*filt_in(:,1)
+    IF (par_rank ==0) PRINT *, ''
+    IF (par_rank ==0) PRINT *, 'clipping eps_star numerator'
+    E_star = MAX(E_star, 0.0_pr)
+
+    filt_in(:,1) = u_in(:,1) * MAX(u_in(:,n_var_compressible_K)/u_in(:,1),0.0_pr)**1.5_pr  !rho * ksgs^1.5
+    IF(deltaMij) filt_in(:,1) = filt_in(:,1)/delta
+    CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+    F_star       = rho2      * MAX(ksts,0.0_pr)**1.5_pr/Mcoeff
+    IF(deltaMij) F_star = F_star/delta
+    F_star = F_star - filt_in(:,1)  
+
     !Model Coefficient:
-    !use total viscosity per Menon 2010
-    !deltaMij not applicable to Menon's method
-    C_diss_star = model_visc_loc*filt_in(:,1) *Mcoeff*delta/rho2/(krts**1.5_pr) 
+    WHERE (F_star .EQ. 0.0_pr)  !Clipping to avoid NaN
+       C_diss_star = 0.0_pr
+    ELSEWHERE
+       C_diss_star = E_star/F_star  !closed equation, since E_star and F_star are scalars
+    END WHERE
+
+    !Limiting
+    IF (limit_C) THEN
+       C_diss_star(:) = MAX(C_diss_star,-C_diss_star_in)
+       C_diss_star(:) = MIN(C_diss_star, C_diss_star_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coeficients'
+    END IF
 
     IF (verb_level.GT.0) THEN
+       tmp1 = minval(E_star)
+       tmp2 = maxval(E_star)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'C_diss_star: GERMANO '
+          PRINT *, 'min/max( C_diss_star - NUMERATOR ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(F_star)
+       tmp2 = maxval(F_star)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( C_diss_star - DENOMINATOR ) = ', tmp1, tmp2
+       END IF
        tmp1 = minval(C_diss_star)
        tmp2 = maxval(C_diss_star)
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        IF (par_rank.EQ.0) THEN
-          PRINT *, ''
-          PRINT *, 'C_diss_star '
-          PRINT *, 'min/max( C_diss_star ) = ', tmp1, tmp2
+          PRINT *, 'min/max( C_diss_star) = ', tmp1, tmp2
        END IF
     END IF
 
-    !Calculate diss_star
-    diss_star(:) = C_diss_star(:) * u_in(:,n_var_compressible_K)**1.5_pr/u_in(:,1)**0.5_pr/delta(:)
-    
+    !Calculate diss_sgs
+    diss_star(:) = C_diss_star(:) * u_in(:,1) * MAX(u(:,n_var_compressible_K)/u_in(:,1),0.0_pr)**1.5_pr  !C_diss  * rho * k^2.5/delta
+    IF(deltaMij) diss_star(:) = diss_star(:)/delta(:)
     !---------------------------------- END diss_star -------------------------------------
 
     !-------------------------------- Calculate diss_dilat --------------------------------
@@ -2202,10 +2589,10 @@ CONTAINS
     END DO
     E_c = model_visc_loc/3.0_pr*filt_in(:,1)
 
-    filt_in(:,1) = u_in(:,n_var_compressible_K)**2.5_pr/u_in(:,1)**1.5_pr
+    filt_in(:,1) = MAX(u_in(:,n_var_compressible_K),0.0_pr)**2.5_pr/u_in(:,1)**1.5_pr
     IF(deltaMij) filt_in(:,1) = filt_in(:,1)/delta
     CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
-    F_c = rho2*ksts**2.5_pr/Mcoeff
+    F_c = rho2*MAX(ksts,0.0_pr)**2.5_pr/Mcoeff
     IF(deltaMij) F_c = F_c/delta
     F_c = 2.0_pr/a0_in**2.0_pr*(F_c - filt_in(:,1))   
 
@@ -2215,6 +2602,14 @@ CONTAINS
     ELSEWHERE
        C_diss_dilat = E_c/F_c  !closed equation, since E_c and F_c are scalars
     END WHERE
+
+    !Limiting
+    IF (limit_C) THEN
+       C_diss_dilat(:) = MAX(C_diss_dilat,-C_diss_dilat_in)
+       C_diss_dilat(:) = MIN(C_diss_dilat, C_diss_dilat_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coeficients'
+    END IF
 
     IF (verb_level.GT.0) THEN
        tmp1 = minval(E_c)
@@ -2243,7 +2638,7 @@ CONTAINS
     END IF
 
     !Calculate diss_dilat
-    diss_dilat(:) = C_diss_dilat(:) * 2.0_pr/a0_in**2.0_pr*u(:,n_var_compressible_K)**2.5_pr/u_in(:,1)**1.5_pr  !C_diss * 2/a^2.0_pr * rho * k^2.5/delta
+    diss_dilat(:) = C_diss_dilat(:) * 2.0_pr/a0_in**2.0_pr*MAX(u(:,n_var_compressible_K),0.0_pr)**2.5_pr/u_in(:,1)**1.5_pr  !C_diss * 2/a^2.0_pr * rho * k^2.5/delta
     IF(deltaMij) diss_dilat(:) = diss_dilat(:)/delta(:)
     !---------------------------------- END diss_dilat ------------------------------------
 
@@ -2252,12 +2647,13 @@ CONTAINS
     !NOTE: this approach assumes an isotropic, uniform filter at the grid level (Bedford and Yao, 1993)
     
     !ERIC: sanity check on pressure
-    IF (verb_level.GT.1 ) THEN
+    IF (verb_level.GT.0 ) THEN
        tmp1 = SUM(dA*u(:,n_integrated+1))
        tmp2 = SUM(dA)
        CALL parallel_global_sum(REAL=tmp1)
        CALL parallel_global_sum(REAL=tmp2)
-       IF (par_rank .EQ. 0)  PRINT *, ''; PRINT *, 'SANITY CHECK: nondimensional, volume-averaged pressure:', tmp1/tmp2
+       IF (par_rank .EQ. 0)  PRINT *, ''
+       IF (par_rank .EQ. 0)  PRINT *, 'SANITY CHECK: nondimensional, volume-averaged pressure:', tmp1/tmp2
     END IF
 
     filt_in(:,1) = u(:,n_integrated+1) ! p 
@@ -2291,7 +2687,7 @@ CONTAINS
     filt_in(:,2) = 0.0_pr      !not filtered, used to minimize loops
     DO j = 1,3
        filt_in(:,1) = filt_in(:,1) + du(3,:,j)*du(4,:,j)   !dp/dx_j * d/dx_j( du_k/dx_k )
-       filt_in(:,2) = filt_in(:,2) + Mcoeff*du(1,:,j)*du(2,:,j)   !dp/dx_j * d/dx_j( du_k/dx_k )
+       filt_in(:,2) = filt_in(:,2) + Mcoeff**2.0_pr*du(1,:,j)*du(2,:,j)   !dp/dx_j * d/dx_j( du_k/dx_k )  !ERIC: Mcoeff ^2?
     END DO
     IF(deltaMij) THEN
        filt_in(:,1) = filt_in(:,1)*delta**2.0_pr
@@ -2307,6 +2703,14 @@ CONTAINS
     ELSEWHERE
        C_pi = P_LHS/P_RHS
     END WHERE
+
+    !Limiting
+    IF (limit_C) THEN
+       C_pi(:) = MAX(C_pi,-C_pi_in)
+       C_pi(:) = MIN(C_pi, C_pi_in)
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, ''
+       IF(verb_level .GT.0 .AND. par_rank == 0) PRINT *, 'Enforcing upper limit on model coefficients'
+    END IF
 
     IF (verb_level.GT.0) THEN
        tmp1 = minval(P_LHS)
@@ -2332,6 +2736,13 @@ CONTAINS
        IF (par_rank.EQ.0) THEN
           PRINT *, 'min/max( C_pi ) = ', tmp1, tmp2
        END IF
+       
+       tmp1 = MINVAL(ABS(P_RHS))
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       IF(tmp1 == MINVAL(ABS(P_RHS))) THEN
+           PRINT *, 'C_pi at min(abs(DENOMINATOR))', (C_pi( MINLOC(ABS(P_RHS))  ))
+       END IF 
+
     END IF
 
     !Calculate p_dilatation
@@ -2347,6 +2758,44 @@ CONTAINS
 
     !--------------------------------- END p_dilatation -----------------------------------
 
+    IF (verb_level.GT.0) THEN
+       tmp1 = minval(f_transport)
+       tmp2 = maxval(f_transport)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, 'min/max( f_transport ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(diss_sgs)
+       tmp2 = maxval(diss_sgs)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( diss_sgs ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(diss_star)
+       tmp2 = maxval(diss_star)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( diss_star ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(diss_dilat)
+       tmp2 = maxval(diss_dilat)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( diss_dilat ) = ', tmp1, tmp2
+       END IF
+       tmp1 = minval(p_dilatation)
+       tmp2 = maxval(p_dilatation)
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) THEN
+          PRINT *, 'min/max( p_dilatation ) = ', tmp1, tmp2
+       END IF
+    END IF
 
   END SUBROUTINE sgs_compressible_LDKMG_residual_terms
 
