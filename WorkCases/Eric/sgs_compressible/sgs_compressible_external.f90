@@ -44,10 +44,9 @@ MODULE SGS_compressible
   !REAL (pr) :: nu                                ! kinematic viscosity (1/Re) - replaced global with local, dynamic mu passed from user_case 
   !REAL (pr) :: Cs                                ! Smagorinsky model coefficient   !ERIC: made local
   REAL (pr) :: ksgs_bc_ic                      !IC/BC scalar value for ksgs
-  REAL (pr) :: Ciso                              ! Smagorinsky model coefficient, isotropic part
   !REAL (pr) :: one_Pra_t                                ! Smagorinsky model coefficient
-  REAL (PR) :: sgsmodel_coef1,sgsmodel_coef2,sgsmodel_coef3                    ! first model coefficient for model set by sgsmodel (see above)
-  REAL (PR) :: Cs_in, Pra_t_in, C_f_in, C_diss_sgs_in     !Model coefficients for set coefficients, or upper limits for dynamic
+  REAL (pr) :: Cs_in, Pra_t_in, C_f_in, C_diss_sgs_in     !Model coefficients for set coefficients, or upper limits for dynamic
+  REAL (pr) :: Ciso_in                                    ! Smagorinsky model coefficient, isotropic part
   REAL (pr) :: C_diss_star_in, C_diss_dilat_in, C_pi_in  
   LOGICAL   ::  limit_C                                   ! Enforce upper limit on the magnitude of model coefficients 
   LOGICAL   ::  deltaMij
@@ -244,21 +243,15 @@ CONTAINS
    !call input_logical ('do_const_k',do_const_k,'default', &
    !    ' Adjust eps for constant k_SGS')
 
-   !Retain constant coefficient Smagorinsky
-   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
-        ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
-   
-   call input_real ('SGS_model_coef2',sgsmodel_coef2,'stop', &
-        ' sgsmodel_coef2 ! second model coefficient for model set by sgsmodel (see above)')
-
-   call input_real ('SGS_model_coef3',sgsmodel_coef3,'stop', &
-        ' sgsmodel_coef3 ! third model coefficient for model set by sgsmodel (see above)')
 
    !K-Equation coefficients (and upper limits) ERIC: replace SGS_model_coeff
    !with below
 
    call input_real ('Cs_in',Cs_in,'stop', &
         ' Cs_in ! Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
+
+   call input_real ('Ciso_in',Ciso_in,'stop', &
+        ' Ciso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient) or upper limit (for dynamic)')
 
    call input_real ('Pra_t_in',Pra_t_in,'stop', &
         ' Pra_t_in ! Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
@@ -1139,7 +1132,7 @@ CONTAINS
     REAL (pr),                             INTENT (IN)    :: cv_loc    ! specific heat to compute temperature
     REAL (pr), DIMENSION (1:nlocal),       INTENT (IN)    :: mu_loc    ! dynamic viscosity (nondimensional)
 
-    REAL (pr)  :: Cs, one_pra_t
+    REAL (pr)  :: Cs, pra_t, Ciso
     !ERIC: where is one_pra_t?
 
     
@@ -1189,7 +1182,7 @@ CONTAINS
     
     IF (verb_level.GT.0 .AND. par_rank.EQ.0)  PRINT *,'In sgs_GDM_model() '
     
-
+    IF(par_rank == 0 ) PRINT *, 'WARNING: clipping to avoid NaN and other options not included for GDM'
 
 
 
@@ -1198,7 +1191,7 @@ CONTAINS
       !---------------------------------Calculate Ciso for tau_ii (modeled)------------------------------------ 
     !determine coefficient
     IF(sgsmodel_compressible == sgsmodel_compressible_fixSM ) THEN !constant coefficient Smagorinski
-       Ciso = sgsmodel_coef2
+       Ciso = Ciso_in 
     ELSE IF( sgsmodel_compressible == sgsmodel_compressible_GDM) THEN
        !ERIC: check all sign conventions       
 
@@ -1316,7 +1309,7 @@ CONTAINS
 
     !CALL sgs_Smagorinsky_model(u_in(1:nlocal,1:dim), tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal)
     IF(sgsmodel_compressible == sgsmodel_compressible_fixSM ) THEN !constant coefficient Smagorinski
-       Cs = sgsmodel_coef1
+       Cs = Cs_in 
     !ELSE IF(sgsmodel == sgsmodel_dynSM .OR. sgsmodel == sgsmodel_GDM) THEN
     ELSE IF( sgsmodel_compressible == sgsmodel_compressible_GDM) THEN
        !
@@ -1393,14 +1386,6 @@ CONTAINS
           WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
        END IF
 
-       IF( sgsmodel_coef1 /= 0.0_pr ) THEN 
-          Cs =  Cs * sgsmodel_coef1 !damping of global dynamic coefficient
-          IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-              WRITE(*,'(A)')       "sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 "
-              WRITE(*,'(A,f15.7)') "sgs_GDM_model()  sgsmodel_coef1 =", sgsmodel_coef1
-              WRITE(*,'(A,f15.7)') "sgs_GDM_model()  new Cs  =", Cs  
-          END IF
-       END IF
        IF( clip_Cs ) THEN
           Cs =  MAX(Cs , 0.0_pr )
           IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *, 'Cs =  MAX(Cs , 0.0_pr ) '
@@ -1468,7 +1453,7 @@ CONTAINS
       !---------------------------------------Calculate q_j (modeled)------------------------------------- 
     !Cs determined above, so just calculate 1/Pr
     IF(sgsmodel_compressible == sgsmodel_compressible_fixSM ) THEN !constant coefficient Smagorinski
-       one_Pra_t = sgsmodel_coef3
+       Pra_t = Pra_t_in 
     ELSE IF( sgsmodel_compressible == sgsmodel_compressible_GDM) THEN
 
       !Temperature: filtered and test filtered
@@ -1491,14 +1476,26 @@ CONTAINS
       filt_in(:,5) = u_in(:,1) * Smod * dT(2,:,2)    !rho*|S|* dT/dx_2
       filt_in(:,6) = u_in(:,1) * Smod * dT(2,:,3)    !rho*|S|* dT/dx_3
 
+      IF(deltaMij) THEN
+         DO i=4,6
+            filt_in(:,i) = delta(:)**2*filt_in(:,i)
+         END DO
+      END IF
+
       CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
 
       K(:,1) =  filt_in(:,1)  !(rho*u*T)
       K(:,2) =  filt_in(:,2)  !(rho*v*T)
       K(:,3) =  filt_in(:,3)  !(rho*w*T)
-      N(:,1) = Mcoeff*rho2*Smod2*dT(1,:,1) - filt_in(:,4)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-      N(:,2) = Mcoeff*rho2*Smod2*dT(1,:,2) - filt_in(:,5)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-      N(:,3) = Mcoeff*rho2*Smod2*dT(1,:,3) - filt_in(:,6)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+      IF (deltaMij) THEN
+         N(:,1) = Mcoeff*delta**2*rho2*Smod2*dT(1,:,1) - filt_in(:,4)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,2) = Mcoeff*delta**2*rho2*Smod2*dT(1,:,2) - filt_in(:,5)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,3) = Mcoeff*delta**2*rho2*Smod2*dT(1,:,3) - filt_in(:,6)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+      ELSE 
+         N(:,1) = Mcoeff         *rho2*Smod2*dT(1,:,1) - filt_in(:,4)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,2) = Mcoeff         *rho2*Smod2*dT(1,:,2) - filt_in(:,5)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,3) = Mcoeff         *rho2*Smod2*dT(1,:,3) - filt_in(:,6)  !2^a * (rho2) * |(S)|*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+      END IF
 
       !final terms for K_k
       filt_in(:,1) = u_in(:,2)       !rho*u
@@ -1513,10 +1510,6 @@ CONTAINS
  
       filt_in(:,1) = SUM(K(:,1:3)*N(:,1:3), DIM=2   )   !numerator
       filt_in(:,2) = Cs * SUM( N(:,1:3)**2.0_pr,DIM=2 ) !denominator
-      IF(deltaMij) THEN  !use local filter width
-          filt_in(:,1) = filt_in(:,1)*delta**2
-          filt_in(:,2) = filt_in(:,2)*delta**4
-      END IF
 
        !Calculate 1/Pr_T
        ! volume averaging
@@ -1529,7 +1522,7 @@ CONTAINS
        END IF
        CALL parallel_global_sum( REAL=tmp1 )
        CALL parallel_global_sum( REAL=tmp2 )
-       one_Pra_t = -tmp1/tmp2  !global value
+       pra_t = -tmp2/tmp1  !global value
 
        IF (verb_level.GT.0) THEN
 
@@ -1542,14 +1535,14 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp3 )
           CALL parallel_global_sum( REALMAXVAL=tmp4 )
           IF (par_rank.EQ.0) THEN
-             PRINT *, '1/Pra num/denom'
-             PRINT *, 'min/max(    K_k*N_k )) = ', tmp1, tmp3
+             PRINT *, 'Pra num/denom'
              PRINT *, 'min/max( Cs*N_k*N_k )) = ', tmp2, tmp4
+             PRINT *, 'min/max(    K_k*N_k )) = ', tmp1, tmp3
           END IF
        END IF
        IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-          PRINT *, '1/Pra_t=', one_pra_t
-          WRITE(*,'(A,1x,e15.7)') "Dynamic Turbulent Prandtl number (1/Pra_t) = ", one_pra_t
+          PRINT *, 'Pra_t=', pra_t
+          WRITE(*,'(A,1x,e15.7)') "Dynamic Turbulent Prandtl number (Pra_t) = ", pra_t
        END IF
     END IF
 
@@ -1557,7 +1550,7 @@ CONTAINS
 
     !calculate q_k
      DO i = 1,3
-        q_k(:,i) = -u_in(:,1)*nu_t(:)*one_pra_t*dT(2,:,i) !ERIC: is nu_t -> mu_t properly accounted for (presence of density)? also, double check nu_t is properly formed 
+        q_k(:,i) = -u_in(:,1)*nu_t(:)/pra_t*dT(2,:,i) !ERIC: is nu_t -> mu_t properly accounted for (presence of density)? also, double check nu_t is properly formed 
      END DO
       !----------------------------------END Calculate q_j (modeled)-------------------------------------- 
 
@@ -1599,7 +1592,7 @@ CONTAINS
     REAL (pr),                             INTENT (IN)  :: cv_loc    ! specific heat, to compute temperature
     REAL (pr), DIMENSION (1:nlocal),       INTENT (IN)  :: mu_loc    ! dynamic viscosity (nondimensional)
     
-    REAL (pr), DIMENSION (1:nlocal)                     :: Cs, one_pra_t_arr     ! dynamic smagorinski coeffient
+    REAL (pr), DIMENSION (1:nlocal)                     :: Cs, pra_t     ! dynamic smagorinski coeffient
     REAL (pr), DIMENSION (1:nlocal,6) :: S_ij, S2_ij
     REAL (pr), DIMENSION (1:nlocal)   :: Smod, Smod2
     REAL (pr), DIMENSION (1:nlocal,6) :: L,M 
@@ -1687,7 +1680,7 @@ CONTAINS
     DO j = 1,6
        L(:,j) = L(:,j) + filt_in(:,j)
     END DO
-    !L_ij is determined 
+    !L_ij is determined, Verified 8/18/13 
 
     !Calculate Stress tensor: Grid level (Favre)
     !determine and filter S_ij  (Grid filter level)
@@ -1695,8 +1688,8 @@ CONTAINS
     filt_in(:,2) = u_in(:,3)/u_in(:,1)    !v
     filt_in(:,3) = u_in(:,4)/u_in(:,1)    !w
     ! calculate both Sij and |S|
-    ! NOT traceless, but -S_kk * delta_ij/3 is explicitly computed later
-    CALL Sij( filt_in(:,1:3),nlocal, S_ij, Smod, .FALSE. ) 
+    ! use traceless form ERIC: verify that this computation is in agreement with Chai 2010 
+    CALL Sij( filt_in(:,1:3),nlocal, S_ij, Smod, .TRUE. ) 
        
     !Simply test-filter grid filterd (Favre) stress tensor
     !filt_in(:,1:6) = S_ij(:,1:6)
@@ -1712,11 +1705,11 @@ CONTAINS
        filt_in(:,i) = u_in(:,i)
     END DO
     CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
-    !Favre-filtered quantities
+    !Favre-filtered quantities at the test filter level
     DO i=2,4
        filt_in(:,i) = filt_in(:,i)/filt_in(:,1)
     END DO
-    CALL Sij( filt_in(:,2:4),nlocal, S2_ij, Smod2, .FALSE. ) !calculate both Sij and |S|, assume correct
+    CALL Sij( filt_in(:,2:4),nlocal, S2_ij, Smod2, .TRUE. ) !calculate both Sij and |S|, assume correct
 
     !Ksts:  !ERIC: ensure is harmonized with ksts calculation in SGS_compressible_LDKMG_residual_terms
     ! ignore Favre-filtering order of operations at test level
@@ -1749,9 +1742,9 @@ CONTAINS
     DO j = 1,6
        filt_in(:,j) = u_in(:,1)*SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1)))*(S_ij(:,j)  ) !rho sqrt(k) S_ij   
     END DO
-    DO j = 1,3  !i=j; -1/3*S_kk*delta_ij
-       filt_in(:,j) = filt_in(:,j) + u_in(:,1)*SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1)))*( - (S_ij(:,1) + S_ij(:,2) + S_ij(:,3))/3.0_pr  ) !rho sqrt(k) (-S_kk/3)   
-    END DO
+    !DO j = 1,3  !i=j; -1/3*S_kk*delta_ij commented out since S_ij is computed traceless
+    !   filt_in(:,j) = filt_in(:,j) + u_in(:,1)*SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1)))*( - (S_ij(:,1) + S_ij(:,2) + S_ij(:,3))/3.0_pr  ) !rho sqrt(k) (-S_kk/3)   
+    !END DO
     IF(deltaMij)  THEN  !Mirrored off of Guliano's code
        DO j=1,6
           filt_in(:,j) = delta(:)*filt_in(:,j)
@@ -1762,21 +1755,20 @@ CONTAINS
      
     IF (deltaMij) THEN
        DO i=1,6
-          M(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
+          M(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
        END DO
-       DO i = 1,3 !i=j
-          M(:,i) = M(:,i) - Mcoeff*delta(:)*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(  -(S2_ij(:,1) + S2_ij(:,2)+ S2_ij(:,3) )/3.0_pr  )  !M_ij  (delta_ij terms for i=j)
-       END DO
+       !DO i = 1,3 !i=j !commented out since S_ij computed traceless
+       !   M(:,i) = M(:,i) - Mcoeff*delta(:)*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(  -(S2_ij(:,1) + S2_ij(:,2)+ S2_ij(:,3) )/3.0_pr  )  !M_ij  (delta_ij terms for i=j)
+       !END DO
     ELSE
        DO i=1,6
           M(:,i) = filt_in(:,i) - Mcoeff*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
        END DO
-       DO i = 1,3 !i=j
-          M(:,i) = M(:,i) - Mcoeff*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(  -(S2_ij(:,1) + S2_ij(:,2)+ S2_ij(:,3) )/3.0_pr  )  !M_ij  (delta_ij terms for i=j)
-       END DO
+       !DO i = 1,3 !i=j !commented out since Sij computed traceless
+       !   M(:,i) = M(:,i) - Mcoeff*rho2(:)*SQRT( MAX(0.0_pr,ksts) )*(  -(S2_ij(:,1) + S2_ij(:,2)+ S2_ij(:,3) )/3.0_pr  )  !M_ij  (delta_ij terms for i=j)
+       !END DO
     END IF
 
-  
     !use filt_in temporarily to store     
     filt_in(:,1) = L(:,1)*M(:,1) + L(:,2)*M(:,2) + L(:,3)*M(:,3) + 2.0_pr*L(:,4)*M(:,4)   +2.0_pr*L(:,5)*M(:,5)   +2.0_pr*L(:,6)*M(:,6)   ! L_ij*M_ij    
     filt_in(:,2) = M(:,1)*M(:,1) + M(:,2)*M(:,2) + M(:,3)*M(:,3) + 2.0_pr*M(:,4)*M(:,4)   +2.0_pr*M(:,5)*M(:,5)   +2.0_pr*M(:,6)*M(:,6)   ! M_ij*M_ij   
@@ -1834,7 +1826,7 @@ CONTAINS
     ! Now calculate nu_t
     !  Cs  * sqrt(k) [delta]
      nu_t(:) = Cs(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1)   ))   !nu_t = Cs*sqrt(k) 
-     IF (deltaMij) nu_t(:) = nu_t(:)*delta(:)
+     IF (deltaMij) nu_t(:) = nu_t(:)*delta(:)                                      !nu_t = Cs*delta*sqrt(k)
 
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL(Cs) 
@@ -1885,12 +1877,12 @@ CONTAINS
 
     !calculate stress from nu_t and Ciso
     DO ie = 1, 6
-       tau_ij(:,ie) = - 2.0_pr *u_in(:,1)* nu_t(:) * S_ij(:,ie) !SGS stress
+       tau_ij(:,ie) = - 2.0_pr *u_in(:,1)* nu_t(:) * S_ij(:,ie) 
     END DO
 
     DO ie = 1, 3  !additional terms, i=j
-       tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr * u_in(:,1)*nu_t(:) * ( S_ij(:,1)+S_ij(:,2)+S_ij(:,3) ) ! -2*nu_t*rho*(-1/3*S_kk)
-       !ERIC: this term has been neglected by some authors to limited success (Erlebacher 1988, Moin 1991), omit if necessary for debugging
+    !   tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr * u_in(:,1)*nu_t(:) * ( S_ij(:,1)+S_ij(:,2)+S_ij(:,3) ) ! -2*nu_t*rho*(-1/3*S_kk)
+    !   !ERIC: this term has been neglected by some authors to limited success (Erlebacher 1988, Moin 1991), omit if necessary for debugging
        tau_ij(:,ie) =  tau_ij(:,ie) + 2.0_pr/3.0_pr *MAX(u_in(:,n_var_compressible_K),0.0_pr)  !clipping for realizability  
     END DO
       !--------------------------------------END Calculate tau_ij (modeled)------------------------------- 
@@ -1900,10 +1892,11 @@ CONTAINS
     !Cs determined above, so just calculate 1/Pr
 
       !Temperature: filtered and test filtered
-      Tmptr = (u_in(:,5) - 0.5_pr*SUM(u_in(:,2:4)**2.0_pr,DIM=2 )/u_in(:,1))/cv_loc/u_in(:,1)     !Temperature
-      filt_in(:,1) = Tmptr 
+      filt_in(:,1) = (u_in(:,5) - 0.5_pr*SUM(u_in(:,2:4)**2.0_pr,DIM=2 )/u_in(:,1))/cv_loc     !rho*Temperature
+      Tmptr = filt_in(:,1)/u_in(:,1)
       CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
-      Tmptr2 = filt_in(:,1)
+      Tmptr2 = filt_in(:,1)/rho2    !Favre averaged at the test filter level 
+
       IF (verb_level.GT.0) THEN
          tmp1 = MINVAL(Tmptr)
          tmp2 = MAXVAL(Tmptr)
@@ -1914,6 +1907,7 @@ CONTAINS
       END IF  
 
       !Temperature derivatives
+      filt_in(:,1) = Tmptr2 
       filt_in(:,2) = Tmptr 
       CALL c_diff_fast(filt_in(:,1:2), dT(1:2,:,:), d2T(1:2,:,:), j_lev, nlocal, HIGH_ORDER, 10, 2, 1, 2)
 
@@ -1940,13 +1934,13 @@ CONTAINS
       K(:,2) =  filt_in(:,2)  !(rho*v*T)
       K(:,3) =  filt_in(:,3)  !(rho*w*T)
       IF(deltaMij) THEN
-         N(:,1) = Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) - filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-         N(:,2) = Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) - filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-         N(:,3) = Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) - filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,1) = -Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,2) = -Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_2)-(rho*|S|*dT/dx_2) 
+         N(:,3) = -Mcoeff*delta(:)*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_3)-(rho*|S|*dT/dx_3) 
       ELSE
-         N(:,1) = Mcoeff*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) - filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-         N(:,2) = Mcoeff*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) - filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-         N(:,3) = Mcoeff*rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) - filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,1) = -Mcoeff         *rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,2) = -Mcoeff         *rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+         N(:,3) = -Mcoeff         *rho2*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
       END IF
 
       !final terms for K_k
@@ -1955,9 +1949,9 @@ CONTAINS
       filt_in(:,3) = u_in(:,4)           !rho*w
       filt_in(:,4) = u_in(:,1)*Tmptr(:)  !rho*T
       CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
-      K(:,1) = K(:,1) - filt_in(:,1)*filt_in(:,4)/rho2(:)  !(rho*u)(rho*T)/(rho2)
-      K(:,2) = K(:,2) - filt_in(:,2)*filt_in(:,4)/rho2(:)  !(rho*v)(rho*T)/(rho2)
-      K(:,3) = K(:,3) - filt_in(:,3)*filt_in(:,4)/rho2(:)  !(rho*w)(rho*T)/(rho2)
+      K(:,1) = K(:,1) - filt_in(:,1)*Tmptr2(:)  !(rho*u)(rho*T)/(rho2)
+      K(:,2) = K(:,2) - filt_in(:,2)*Tmptr2(:)  !(rho*v)(rho*T)/(rho2)
+      K(:,3) = K(:,3) - filt_in(:,3)*Tmptr2(:)  !(rho*w)(rho*T)/(rho2)
       !N_k and K_k are complete
 
       IF (verb_level.GT.0) THEN
@@ -1986,7 +1980,7 @@ CONTAINS
 
       !filt_in(:,2) = nu_t(:)/SQRT(MAX(0.0_pr,u_in(:,n_var_compressible_K)/u_in(:,1) )) * SUM( N(:,1:3)**2.0_pr,DIM=2 ) !denominator Cs*delta calculated from nu (for some reason, Cs not used in this subroutine)
       filt_in(:,2) = Cs * SUM( N(:,1:3)**2.0_pr,DIM=2 ) !denominator Cs*delta calculated from nu (for some reason, Cs not used in this subroutine)
-      IF(deltaMij) filt_in(:,2) = filt_in(:,2)/delta(:)        !Cs calculated from nu  
+      !IF(deltaMij) filt_in(:,2) = filt_in(:,2)/delta(:)      
 
       IF (verb_level.GT.0) THEN
          tmp1 = MAXVAL(filt_in(:,1))
@@ -2003,37 +1997,39 @@ CONTAINS
             PRINT *, 'maxval(N_j * N_j)     = ', tmp3
             PRINT *, 'minval(N_j * N_j)     = ', tmp4
          END IF 
-         tmp1 = SUM(filt_in(:,2))
+         tmp1 = SUM(filt_in(:,1))
          CALL parallel_global_sum( REAL=tmp1 )
          tmp1 = tmp1/REAL(nwlt_global,pr)
-         IF(par_rank .EQ. 0) PRINT *, 'wavelet avg N_j * N_j (denominator)', tmp1
+         IF(par_rank .EQ. 0) PRINT *, 'wavelet avg K_j * N_j (denominator)', tmp1
       END IF
-      !Calculate 1/Pr_T
-      WHERE (filt_in(:,2) .EQ. 0.0_pr)  !clip to avoid NaN
-         one_pra_t_arr(:) = 0.0_pr
+
+      !check alternative formulation 
+
+      WHERE (filt_in(:,1) .EQ. 0.0_pr)  !clip to avoid NaN
+         pra_t(:) = 0.0_pr
       ELSEWHERE
-         one_pra_t_arr(:) = -filt_in(:,1)/filt_in(:,2) 
+         pra_t = filt_in(:,2)/filt_in(:,1)   !Pr_t 
       END WHERE
 
 
        !Limiting
        IF (limit_C) THEN
-          !one_pra_t_arr(:) = 1.0_pr/MAX(1.0_pr/one_pra_t_arr,-Pra_t_in)   ! LOWER LIMIT ERIC: should this be limited to positive values?
-          !one_pra_t_arr(:) = 1.0_pr/MIN(1.0_pr/one_pra_t_arr, Pra_t_in)   ! UPPER LIMIT
+          !pra_t(:) = MAX(pra_t,-pra_t_in)
+          !pra_t(:) = MIN(pra_t, pra_t_in)
           IF(par_rank ==0 ) PRINT *, ''
           IF(par_rank ==0 ) PRINT *, 'Turbulent Prandtl number not limited or clipped'
        END IF
 
        IF (verb_level.GT.0) THEN
 
-          tmp1 = minval(one_pra_t_arr)
-          tmp2 = maxval(one_pra_t_arr)
+          tmp1 = minval(pra_t)
+          tmp2 = maxval(pra_t)
           CALL parallel_global_sum( REALMINVAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           IF (par_rank.EQ.0) THEN
              PRINT *, ''
-             PRINT *, '1/Pra_t '
-             PRINT *, 'min/max( 1/Pr_t ) = ', tmp1, tmp2
+             PRINT *, 'Pra_t '
+             PRINT *, 'min/max( Pr_t ) = ', tmp1, tmp2
           END IF
 
           !ERIC: is there a similar check to backscatter?
@@ -2042,8 +2038,12 @@ CONTAINS
 
 
     !calculate q_k
-     DO i = 1,3
-        q_k(:,i) = -u_in(:,1)*nu_t(:)*one_pra_t_arr*dT(2,:,i) 
+     DO i = 1,3 
+        WHERE (pra_t .EQ. 0.0_pr)
+           q_k(:,i) = 0.0_pr
+        ELSEWHERE
+           q_k(:,i) = -u_in(:,1)*nu_t(:)/pra_t*dT(2,:,i) 
+        END WHERE
      END DO
       !----------------------------------END Calculate q_j (modeled)-------------------------------------- 
 
@@ -2128,7 +2128,7 @@ CONTAINS
        CALL parallel_finalize; STOP
     END IF
     
-    IF (verb_level.GT.0 .AND. par_rank.EQ.0)  PRINT *,'In sgs_compressible_LDKMG_model() '
+    IF (verb_level.GT.0 .AND. par_rank.EQ.0)  PRINT *,'In sgs_compressible_LDKMG_residual_terms() '
     
     !verify inputs
     IF (verb_level.GT.0) THEN

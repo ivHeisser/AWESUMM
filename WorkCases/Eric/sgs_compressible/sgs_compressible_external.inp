@@ -227,12 +227,19 @@ SGS_compressible_model = 3          # SGS_compressible_model: 0 - none,
                                     #                         1 - Constant Smagorinsky, 
                                     #                         2 - GDM Global Dynamic Smagorinsky
                                     #                         3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
-SGS_model_coef1        = 0.00       # for Constant Smagorinsky: model coefficients
-SGS_model_coef2        = 0.00       #       For GDM, /= 0.0 is used as a damping term
-SGS_model_coef3        = 0.00       #
+Cs_in                  = 500.00     # Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
+Ciso_in                = 500.00     # Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
+Pra_t_in               = 500.00     # Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
+C_f_in                 = 500.00     # C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_sgs_in          = 500.00     # C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_star_in         = 500.00     # C_diss_star_in:  SGS second dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_dilat_in        = 500.00     # C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_pi_in                = 500.00     # C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
+limit_C                = T          # limit_c:         Enforce upper limit on the magnitude of model coefficients')
 clip_nu_nut            = F          # clip_nu_nut:  clipping for turbulent viscosity
 clip_Cs                = F          # clip_Cs:      clipping for Smagorinsky constant
 delta_L2weight         = 1.0        # delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
+ksgs_initialize        = T          # ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
