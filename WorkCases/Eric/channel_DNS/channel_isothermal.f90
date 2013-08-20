@@ -954,8 +954,8 @@ MODULE user_case
   REAL (pr) :: buff_thick  !thickness of buffer region
   REAL (pr) :: upwind_norm
   REAL (pr) :: grav_coeff
-  REAL (pr), DIMENSION(1000) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk                                                !spatio-temporal averaged values
+  REAL (pr), DIMENSION(100) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
 
 CONTAINS
 
@@ -1352,9 +1352,10 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1) :: forcing
     !REAL (pr), DIMENSION(nlocal) :: p
     REAL (pr), DIMENSION(nlocal) :: x_rndm
+    REAL (pr), DIMENSION(nlocal) :: rand_array
     REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
 
-    REAL (pr) :: Re_tau, r_max, PI,nwlt_total,v_mean
+    REAL (pr) :: r_max, PI,nwlt_total,v_mean
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width
@@ -1372,22 +1373,21 @@ CONTAINS
         u(:,nvel(i)) = 0.0_pr
      END DO
 
-     Re_tau = 200.0_pr  !target stress Reynolds number
      k = 0
      r_max = 1.0_pr
      DO WHILE (r_max > 1.0e-8_pr) !convergence threshold
           !Spalding's law of the wall ERIC: check that xyzlimits(MAXMIN,DIR)
           WHERE (x(:,2)  < (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)
-               u_r(:) = Re/Re_tau*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1))) &
-                    -(0.4_pr*Re/Re_tau*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1)))**3.0_pr/6.0_pr) &
-                    -Re_tau*(x(:,2)-xyzlimits(1,2))
+               u_r(:) = Re/Re_tau_target*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1))) &
+                    -(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**3.0_pr/6.0_pr) &
+                    -Re_tau_target*(x(:,2)-xyzlimits(1,2))
           ELSEWHERE
-               u_r(:) = Re/Re_tau*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1))) &
-                    -(0.4_pr*Re/Re_tau*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau*u(:,nvel(1)))**3.0_pr/6.0_pr) &
-                    -Re_tau*(-x(:,2)+xyzlimits(2,2))
+               u_r(:) = Re/Re_tau_target*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1))) &
+                    -(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**3.0_pr/6.0_pr) &
+                    -Re_tau_target*(-x(:,2)+xyzlimits(2,2))
           END WHERE
           !use maximum residual to determine convergence
-          u(:,nvel(1))=u(:,nvel(1))-u_r*0.025_pr*Re_tau/Re  !update guess
+          u(:,nvel(1))=u(:,nvel(1))-u_r*0.025_pr*Re_tau_target/Re  !update guess
           r_max = MAXVAL(ABS(u_r))
           CALL parallel_global_sum(REALMAXVAL=r_max)
           k = k+1
@@ -1448,6 +1448,7 @@ CONTAINS
     ! DO jy=2,mxyz(2)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
     !    DO jx=mxyz(1)*2**(j_mx-6) ,mxyz(1)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
     !       DO jz=2,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
+     IF(.FALSE.) THEN  !fourier series for initial noise
      DO jy=2,mxyz(2)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
         DO jx=mxyz(1)*2**(j_mx-5) ,mxyz(1)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
            DO jz=1,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
@@ -1521,7 +1522,27 @@ END DO
 
      u(:,nvel(2)) = u(:,nvel(2)) *x_rndm*loc_support(:,1)
      u(:,nvel(3)) = u(:,nvel(3)) *x_rndm*loc_support(:,1)!*(0.75_pr-0.25_pr*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid)))
-     
+     END IF
+
+   IF(.TRUE.) THEN  !random noise
+
+     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(100.0_pr*(x(:,2)- (y_mid+0.97_pr*L_y/2.0_pr) ) )) &
+        - (0.5_pr - 0.5_pr* TANH(100.0_pr*(x(:,2)- (y_mid -0.97_pr*L_y/2.0_pr) ) )) 
+
+      call RANDOM_NUMBER(rand_array)
+      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
+      u(:,nvel(1)) = u(:,nvel(1)) + rand_array
+
+      call RANDOM_NUMBER(rand_array)
+      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
+      u(:,nvel(2)) = u(:,nvel(2)) + rand_array
+
+      call RANDOM_NUMBER(rand_array)
+      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
+      u(:,nvel(3)) = u(:,nvel(3)) + rand_array
+
+   END IF 
+
      u_max = MAXVAL(u(:,nvel(1)))
      v_max = MAXVAL(u(:,nvel(2)))
      w_max = MAXVAL(u(:,nvel(3)))
@@ -3101,6 +3122,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
     call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
+    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
@@ -3272,7 +3294,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
     grav_coeff_hist = grav_coeff
     Re_bulk_hist = Re
-    Re_tau_hist = 200.0_pr
+    Re_tau_hist = Re_tau_target 
 
 
 !    MW_in(:) = 1.0_pr
@@ -3390,48 +3412,67 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr), DIMENSION(nwlt) :: a_wall
     INTEGER :: face_type, nloc, wlt_type, k, j_df
-    INTEGER :: ie, i_bnd,pts_total
+    INTEGER :: ie, i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr) :: a_total, rho_w, rho_m, volume_total, vel_bulk
+    INTEGER, DIMENSION(dim)   :: face
+    INTEGER, DIMENSION(nwlt)  :: iloc
+    REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
+    REAL (pr), DIMENSION(2) :: tau_wall
+    INTEGER,   DIMENSION(2) :: pts_total
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
+    INTEGER :: j_wall    !minimum j_level at the wall
+
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
+    REAL (pr), DIMENSION(nwlt)               :: smod
 
     IF(flag .EQ. 1) THEN
     !Wall averaging:
+
+    j_wall = j_mn
+    IF(additional_planes_active) j_wall = j_additional_planes
+
     DO i = 1,dim
-        v(:,i) = u(:,nvel(i))/u(:,nden)
+       v(:,i) = u(:,nvel(i))/u(:,nden)
     END DO
-    CALL c_diff_fast(v(:,1:dim), dv(1:dim,:,:), d2v(1:dim,:,:), j_lev, nwlt,meth, 10, dim, 1, dim)  !dv/dx
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    !IF(MOD(it,21)==0   ) THEN
+    IF(.TRUE.   ) THEN
+       tau_wall(:)     = 0.0_pr
+       a_total         = 0.0_pr
+       pts_total(:)    = 0
+       rho_wav         = 0.0_pr
 
-    IF(MOD(it,21)==0   ) THEN
-       a_total = 0.0_pr
-       pts_total = 0
-
-       Re_tau = 0.0_pr
-       rho_w = 0.0_pr
-       DO j = 1, j_mn
+       DO j = 1, j_wall
           i_p_face(0) = 1
           DO i=1,dim
              i_p_face(i) = i_p_face(i-1)*3
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ABS(face(2)) == 1  ) THEN  !only count full top and bottom points
+             IF( face(2) == -1  ) THEN                                    !bottom wall
                 DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, j_lev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                         !we have the necessary index for this point
-                         !Re_tau = Re_tau + SQRT(-u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*SIGN(1.0_pr,x(i_bnd,2))*Re) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
-                         Re_tau = Re_tau + SQRT(ABS(u(i_bnd,nden)*(dv(1,i_bnd,2)+dv(2,i_bnd,1))*Re)) ! sqrt(rho_w*tau_12_w*Re) SIGN accounts for wall normal                    
-                         rho_w = rho_w + u(i_bnd,nden) 
-                         !PRINT *, u(i_bnd,nvel(2))
-                         !PRINT *, x(i_bnd,:)
-                         pts_total = pts_total+1
-                         !AREA CHECK
-                         a_total = a_total + h(j_mn,1)*h(j_mn,3)   !y-norm area based on j_mn    
+
+                         tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
+                         rho_wav      = rho_wav + u(i_bnd,nden) 
+                         pts_total(1) = pts_total(1) + 1
+                         a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
+                      END DO
+                   END DO
+                END DO
+             ELSE IF( face(2) == 1  ) THEN                                 !top wall
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                         tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
+                         rho_wav      = rho_wav + u(i_bnd,nden) 
+                         pts_total(2) = pts_total(2) + 1
+                         a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
                       END DO
                    END DO
                 END DO
@@ -3439,47 +3480,61 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END DO
        END DO
 
-       !Bulk averaging
+       !Bulk averaged values
        rho_m        = SUM(u(:,nden)*dA)
        volume_total = SUM(dA)
-       vel_bulk     = SUM(u(:,nvel(1))*dA)
+       !vel_bulk     = SUM(SQRT(SUM( u(:,nvel(1:dim))**2.0_pr, DIM=2)/u(:,nden)**2.0_pr)*dA)
+       vel_bulk     =  SUM(u(:,nvel(1))/u(:,nden)*dA) 
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
-       CALL parallel_global_sum(REAL=Re_tau)
-       CALL parallel_global_sum(REAL=rho_w)   
-       CALL parallel_global_sum(REAL=rho_m)   
-       CALL parallel_global_sum(REAL=volume_total)   
-       CALL parallel_global_sum(REAL=vel_bulk)   
-       CALL parallel_global_sum(INTEGER=pts_total)  !equal sized area samples
-       CALL parallel_global_sum(REAL=a_total)    !area_check
+       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
+       CALL parallel_global_sum(REAL    = rho_wav                    )   
+       CALL parallel_global_sum(REAL    = rho_m                      )   
+       CALL parallel_global_sum(REAL    = volume_total               )   
+       CALL parallel_global_sum(REAL    = vel_bulk                   )   
+       CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
+       CALL parallel_global_sum(REAL    = a_total                    )    !area_check
 
+       !SANITY CHECK
+       IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
+          PRINT *, 'WARNING: Total points on top and bottom walls do not agree', pts_total(1), pts_total(2)
+       END IF
+
+       !Wall averaging
+       tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
+       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+       Re_tau        = SQRT(rho_wav * (tau_wall(2)-tau_wall(1))/2.0_pr * Re)
+
+       !Bulk Averaging
+       rho_m    = rho_m/volume_total
+       vel_bulk = vel_bulk/volume_total
+
+ 
         !Temporal averaging
        !wall
-       Re_tau_hist(MOD(it,100)+1)     = Re_tau/REAL(pts_total,pr)
-       rho_w    = rho_w/REAL(pts_total,pr)
-       Re_tau   = Re_tau/REAL(pts_total,pr)
+       Re_tau_hist(MOD(it,100)+1)     = Re_tau
        !bulk
-       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk/volume_total*Re 
-       rho_m    = rho_m/volume_total 
-
-       !grav_coeff_hist(MOD(it,1000)+1) = Re_tau**2.0_pr/Re**2.0_pr/rho_m/rho_w 
-       grav_coeff_hist(MOD(it,100)+1) = 200.0_pr**2.0_pr/Re**2.0_pr/rho_m/rho_w !with target of Re_tau = 200
+       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk*Re 
+       Re_bulk                        = vel_bulk*Re 
+       grav_coeff_hist(MOD(it,100)+1) = Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
+       grav_coeff = SUM(grav_coeff_hist)/100.0_pr
   
-       Re_bulk    = SUM(Re_bulk_hist   )/1000.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/1000.0_pr
-       grav_coeff = SUM(grav_coeff_hist)/1000.0_pr
        IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-
           IF(par_rank == 0) THEN 
-              PRINT *, '**********************************************'
-              PRINT *, 'WALL PTS', pts_total,'WALL AREA', a_total
-              PRINT *, 'VOLUME', volume_total, 'RHO_M', rho_m
-              PRINT *, 'Re', Re_bulk, 'Re_tau', Re_tau
-              PRINT *, 'Grav_coeff', grav_coeff
-              PRINT *, '**********************************************'
+              PRINT *, '*********************************************************'
+              PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
+              PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
+              PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
+              PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
+              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/100.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/100.0_pr
+              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
+              PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
+              PRINT *,'**********************************************************'
           END IF
        END IF
+       Re_bulk    = SUM(Re_bulk_hist   )/100.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/100.0_pr
     END IF
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
     IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
