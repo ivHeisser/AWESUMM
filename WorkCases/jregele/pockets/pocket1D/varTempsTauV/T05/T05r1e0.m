@@ -6,6 +6,7 @@ format long
 runName={'T05.r1e0.'};
 dirName={'results/'};
 gamma=1.2;
+q=42;
 T0 = 5;
 c0 = sqrt(gamma*T0);
 dt =4E-2;
@@ -14,6 +15,8 @@ xmax = 10;
 Lp = 2.0;
 ta = Lp/c0;
 tau = 0.83;
+p0=T0;
+pV=p0+(gamma-1)*q*1; % Constant volume final pressure
 mx = 40;
 jmax = 7;
 prd = 1;
@@ -29,6 +32,8 @@ runObj.runName = runName;
 runObj.dirName = dirName;
 runObj.gamma = gamma;
 runObj.Lp = Lp;
+runObj.p0 = p0;
+runObj.pV = pV;
 
 % Time information
 nStart = 0;

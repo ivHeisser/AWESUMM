@@ -8,6 +8,7 @@ tmin = dataObj.tmin;
 tmax = dataObj.tmax;
 rho = dataObj.rho;
 p = dataObj.p;
+Pi = dataObj.Pi;
 u = dataObj.u;
 Y = dataObj.Y;
 temp = dataObj.temp;
@@ -15,15 +16,13 @@ mach = dataObj.mach;
 rhoYt = dataObj.rhoYt;
 Yt = dataObj.Yt;
 
+
 [xx, tt]=meshgrid(x,t);
 figNum=1;
 %y=10.*(sign(x+0.5)-sign(x-0.5))-1;
-nc=64;
+nc=20;
 
 cmap = 'default';
-
-% Normalize the pressure
-Pp=min(min(p));
 
 
 % Pressure
@@ -39,6 +38,23 @@ ylabel('$t/\tau_v$','Interpreter','Latex')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
+
+
+% Normalized Pressure Pi
+nFig.Pi = figNum;
+figure(figNum)
+figNum=figNum+1;
+contourf(xx,tt,Pi,nc,'LineColor','none')
+ylim([tmin, tmax])
+set(gca,'fontsize',20)
+xlabel('$x/L$','Interpreter','Latex')
+ylabel('$t/\tau_v$','Interpreter','Latex')
+%title('Normalized Pressure \Pi')
+h1=colorbar;
+caxis([0 1])
+set(h1, 'YTickLabel', num2str(get(h1, 'YTick')', '%.1f'));
+set(h1,'fontsize',20)
+
 
 
 % 

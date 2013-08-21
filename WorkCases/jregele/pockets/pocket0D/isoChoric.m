@@ -14,7 +14,7 @@ gamma=1.2;
 q=42;
 B=10;
 Eact=17;
-t_end = 1;
+t_end = 20;
 
 % Solve ode
 options = odeset('RelTol',1e-5','AbsTol',[1e-5]);
@@ -45,8 +45,10 @@ ylabel('Fuel Fraction Y')
 
 % Save data to file
 M = [T, Y];
-fileName = sprintf('isoChoric_T%03d.csv',To)
-csvwrite(fileName,M);
+fileName = sprintf('isoChoric_T%03d.csv',To);
+dlmwrite(fileName,M,'precision','%.10e');
+
+%reaction_time = tauReact(fileName)
 
 end
 

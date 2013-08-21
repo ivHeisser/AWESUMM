@@ -10,7 +10,7 @@ for i=1:nt
 
 % Create filename to read
 itime=sprintf('%04d',it(i));
-filename = ['results/' casename itime '.dat']
+filename = [casename itime '.dat']
 
 % import data
 obj = importdata(filename);

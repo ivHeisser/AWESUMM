@@ -68,7 +68,7 @@ mach = u./c;
 x = x./Lp;
 
 % Normalize pressure
-p = (p-p0)./(pV-p0);
+Pi = (p-p0)./(pV-p0);
 
 % Locate burnt-unburnt gas interface
 % Assumes unburnt pocket is in center of domain
@@ -96,6 +96,7 @@ dataObj.tmin = tmin;
 dataObj.tmax = tmax;
 dataObj.rho = rho;
 dataObj.p = p;
+dataObj.Pi = Pi;
 dataObj.u = u;
 dataObj.Y = Y;
 dataObj.Yt = Yt;

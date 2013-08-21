@@ -1,22 +1,24 @@
 % Create x-t diagram
 clear all
-
-% Run directory
-dirName = {'results/'};
 format long
 
+path(path,'..')
+
 % Run information
-runName={'case2_3.pocket1D.'};
+runName={'T20.r1e+1.'};
 dirName={'results/'};
 gamma=1.2;
-T0 = 5;
+q=42;
+T0 = 20;
 c0 = sqrt(gamma*T0);
-dt =4E-3;
+dt =1E-2;
 xmin = 0;
-xmax = 10;
-Lp = 2.0;
+xmax = 36;
+Lp = 7.29;
 ta = Lp/c0;
-tau = 0.83;
+tau = 0.14882;
+p0=T0;
+pV=p0+(gamma-1)*q*1; % Constant volume final pressure
 mx = 40;
 jmax = 7;
 prd = 1;
@@ -32,13 +34,16 @@ runObj.runName = runName;
 runObj.dirName = dirName;
 runObj.gamma = gamma;
 runObj.Lp = Lp;
+runObj.p0 = p0;
+runObj.pV = pV;
 
 % Time information
 nStart = 0;
-nStop = 750;
+nStop = 223;
 nStep = 1;
 iTime = nStart:nStep:nStop;
 t = iTime.*dt;
+t = t./tau;
 nt = length(iTime);
 timeObj.iTime = iTime;
 timeObj.nt = nt;
@@ -58,19 +63,34 @@ xHalf = dataObj.xHalf;
 % Customize figures
 x=x./Lp;
 y=(2*sign(x-1)-1)*1000;
-yTau=x.*0+tau;
-yta =x.*0+ta;
+%yTau=x.*0+tau;
+%yta =x.*0+ta;
+yTau=x.*0+tau/tau;
+yta =x.*0+ta/tau;
+
 
 % Pressure
 figure(figNum.p)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-xlabel('x/L')
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+ylim([0 15])
 hold off
-%set(gca, 'yscale', 'log')
+
+
+% Normalized Pressure Pi
+h=figure(figNum.Pi)
+hold on
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+plot(x,yTau,'-w','LineWidth',2)
+plot(xHalf,t,'-w','LineWidth',2)
+ylim([0 15])
+hold off
+
+
+
 
 % Velocity
 figure(figNum.u)
@@ -81,6 +101,7 @@ plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
+ylim([0 15])
 
 % Fuel Fraction
 figure(figNum.Y)
@@ -91,6 +112,7 @@ plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
+ylim([0 15])
 
 % Density
 figure(figNum.rho)
@@ -101,6 +123,7 @@ plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
+ylim([0 15])
 
 % Mach
 figure(figNum.mach)
@@ -110,7 +133,10 @@ hold on
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
+h=colorbar;
+set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.2f'));
 hold off
+ylim([0 15])
 
 % Temperature
 figure(figNum.temp)
@@ -121,6 +147,7 @@ plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 xlabel('x/L')
 hold off
+ylim([0 15])
 
 
 % Export figures
