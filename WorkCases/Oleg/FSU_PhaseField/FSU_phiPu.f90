@@ -25,7 +25,7 @@ MODULE user_case
   USE PARALLEL
   !
   ! case specific variables
-  !
+  !
   INTEGER n_var_phi       ! 
   INTEGER n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_Strain, n_var_StrainRate, n_var_Stress

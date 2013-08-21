@@ -929,6 +929,8 @@ END SUBROUTINE user_read_command_line_input
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
+
+    PRINT * , 'HERE 0'
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
 

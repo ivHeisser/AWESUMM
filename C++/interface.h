@@ -82,6 +82,17 @@ extern "C"
     u_t   - use tetrahedra if (u_t) is 1, use blocks if it is 0. */
   void DB_AMR_VTK_WRITE (const char* c, const int* const clen, const char* ft, const int* u_t);
   /*----------------------------------------------------------------------
+    Write the AMR grid into a file in Ensight Gold format
+    (readable by Ensight Gold) for 2 or 3 dimensional case,
+    and into a simple text file (readable by XMGR) for 1D.
+    DB_MAKE_AMR() assumed to be called before that function
+    unless SIMPLE_AMR has been defined in amr.h
+    c     - file name
+    clen  - length of the file name
+    ft    - file type, 'b' or 'a' for binary and ASCI respectively
+    u_t   - use tetrahedra if (u_t) is 1, use blocks if it is 0. */
+  void DB_AMR_ENSGHT_WRITE (const char* c, const int* const clen, const char* ft, const int* u_t);
+  /*----------------------------------------------------------------------
     Write the comment line for AMR output file (less than 256 characters).
     May be called once or any number of times.
     c    - comment

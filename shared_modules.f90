@@ -72,6 +72,7 @@ MODULE pde
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
   INTEGER :: n_var !-- total number of component variables
+  INTEGER :: n_var_adapt_max !-- number of last component variables for which the code adapts.
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
@@ -120,6 +121,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  INTEGER :: J_hyper ! level above which the numerical viscosity for hyperbolic module is interduced., default value J_hyper=J_mx
   LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()

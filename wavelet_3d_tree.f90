@@ -21,23 +21,29 @@
 ! tree
 MODULE wlt_trns_mod
   USE wlt_trns_vars
-  
+
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
 
   IMPLICIT NONE
+
   PRIVATE
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
   INTEGER :: n_var_to_transfer ! maximum number of variables to transfer in parallel mode
 
+  INTEGER :: n_var_trns_mask ! used by c_wlt_trns_mask and adapt_grid
+  INTEGER, DIMENSION(:), ALLOCATABLE :: i_var_trns_mask
+
+
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
 !!$#define INTEGER8_DEBUG_AR   
+
 
   !==========================================================================================================================
 
@@ -46,6 +52,7 @@ MODULE wlt_trns_mod
        !c_diff_diag_bnd, &
        c_diff_fast,  &
        c_diff_fast_db, &
+       c_diff_fast_vector, &    !ERIC: wrapper to use a vectr of methods for c_diff_fast
        c_wlt_trns, &
        c_wlt_trns_interp, &
        c_wlt_trns_interp_free, & 
@@ -115,39 +122,39 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
-    INTEGER :: i, n_var_trns
-    INTEGER, DIMENSION(ie) :: i_var_trns
+    INTEGER :: i
     LOGICAL :: var_mask(n_var)
 
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
 
-    n_var_trns = 0
+    IF(.NOT.ALLOCATED(i_var_trns_mask)) ALLOCATE(i_var_trns_mask(n_var))
+    n_var_trns_mask = 0
     DO i = 1,ie
        IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          n_var_trns = n_var_trns + 1
-          i_var_trns(n_var_trns) = n_var_index(i)
+          n_var_trns_mask = n_var_trns_mask + 1
+          i_var_trns_mask(n_var_trns_mask) = n_var_index(i)
        END IF
     END DO
-    IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns(1:n_var_trns)), nwlt_in, 1, n_var_trns, j_lev_in)
+    IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns_mask(1:n_var_trns_mask)), nwlt_in, 1, n_var_trns_mask, j_lev_in)
     
     
 #ifdef MULTIPROC
-    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list() anyway
-    var_mask(1:n_var_trns) = .TRUE.
+    !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
+    var_mask(1:n_var_trns_mask) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
-    CALL request_known_list (var_mask, n_var_trns, list_sig, j_mx)
+    CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
     
     ! make the transform inside the DB, using type-level list of DB,
     ! then copy the transform result into U_TMP from the DB
-    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag)
-    DO i=1,n_var_trns
-       u_out(:,i_var_trns(i)) = u_tmp(:,i)
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
+    DO i=1,n_var_trns_mask
+       u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
     END DO
 
     
@@ -386,7 +393,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, meth_vect )
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -404,7 +411,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-    
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
     
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
@@ -438,7 +445,11 @@ CONTAINS
           PAUSE 'before wlt_diff_DB'
        END IF
        
-       CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
+       IF( PRESENT(meth_vect) ) THEN
+          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id, METH_VECT=meth_vect)          
+       ELSE
+          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
+       END IF
     
     END DO DERIVATIVE_LOOP
 
@@ -471,8 +482,65 @@ CONTAINS
     END IF
     
   END SUBROUTINE c_diff_fast
-  
 
+
+  !
+  ! 
+  !**************************************************************************
+  !
+  ! Wrapper for spacial derivatives with multiple methods for backwards compatibility
+  ! Calls the old c_diff_fast for each value in second arg of u
+  !
+  !
+  ! Arguments
+  !u, du, d2u, j_in, nlocal, meth, meth1, 
+  ! ID Sets which derivative is done 
+  !    10 - do first derivative
+  !    11 - do first and secont derivative
+  !    01 - do second derivative
+  !    if ID > 0 then the second derivative is central difference D_central
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
+  ! meth  - order of the method, high/low: vector for multiple methods
+  ! nlocal = nwlt*size(meth_vector)
+  !
+  !  dimensions of u are u(1:nlocal,1:ie) 
+  !  derivative is done on  u(1:nlocal,mn_var:mx_var)
+  !  
+  !PUBLIC
+  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var )
+    !ERIC: which modules to use?
+    USE precision
+    USE sizes
+    USE wlt_vars    ! dim
+    USE user_case_db      ! max_dim, n_var_db
+    USE db_tree 
+    USE debug_vars
+    !USE parallel
+    !ERIC: remove unused integers for memory efficiency
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: j_in, nlocal, nmeth, id
+    INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+    INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+    !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
+    INTEGER, DIMENSION(nmeth), INTENT(IN) :: meth
+    INTEGER :: i, idim, ii
+    INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
+    REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u                           
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u          
+    LOGICAL :: var_mask(ie)
+
+    INTEGER, DIMENSION(nmeth) :: order_check
+    DO i =1,nmeth
+       order_check(i) = MOD(meth(i),2)
+    END DO
+    IF( MOD(SUM(order_check),nmeth) .NE. 0) THEN
+       PRINT *, 'c_diff_fast_vector methods not of the same order'
+       STOP
+    END IF
+       
+    CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
+
+  END SUBROUTINE c_diff_fast_vector
 
 
   !
@@ -676,7 +744,7 @@ CONTAINS
   !     1 implies single call after init_DB for a simple (or IC) restart
   !                 or single call during each timestep
   !***********************************************************
-  SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
+  SUBROUTINE adapt_grid( flag , leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
     USE precision
     USE share_consts
@@ -699,7 +767,8 @@ CONTAINS
     
     REAL(pr) :: tmp1, tmp2               ! for min/max value parallel synchronization
     LOGICAL :: mask(1:n_var), &
-         domain_change                   ! T if domain is repartitioned or initialy partitioned
+               domain_change                   ! T if domain is repartitioned or initialy partitioned
+
     INTEGER :: i, ii, j, ie, k, &
          nwlt_new, wlt_fmly, &
          trnsf_type, wlt_type, &
@@ -719,6 +788,10 @@ CONTAINS
          REPARTITION = 1, &     ! Zoltan partitioning input parameter
          REFINE = 2             !
     
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_tmp
+
+
+
 !!$    INTEGER, SAVE :: called = 0
 !!$    called = called + 1
     
@@ -768,11 +841,11 @@ CONTAINS
     
     IF( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
-       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+       CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .TRUE., nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
     ELSE
-       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+       CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .FALSE., nwlt, proc_l=par_rank, proc_h=par_rank)
     END IF
     
@@ -813,6 +886,15 @@ CONTAINS
 
     CALL add_nodes_DB (j_lev)   !Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
     
+    !***********************************************************
+    !* Add additional planes
+    !***********************************************************
+    IF(additional_planes_active) THEN
+       DO i = 1, n_additional_planes
+          CALL add_plane_DB(xyz_planes(:,i),dir_planes(i),j_additional_planes)
+       END DO
+    END IF
+
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -907,7 +989,7 @@ CONTAINS
     !***********************************************************
     !* Special Grid adaptation criteria within zone
     !***********************************************************
-    CALL zone_wlt_DB (j_lev,j_zn)
+    CALL zone_wlt_DB (j_lev,j_zn)   
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -1218,10 +1300,6 @@ CONTAINS
 !!$  CALL count_DB
 
 
-    !************ Inverse Wavelet Transform ****************
-    ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
-    mask = n_var_interpolate(:,flag)
-
 !!$    IF (par_rank.EQ.1) THEN
 !!$       PRINT *, '------------------------------ #1 terminated --------------------------------'
 !!$       CALL parallel_finalize; STOP
@@ -1250,14 +1328,14 @@ CONTAINS
     
 
 #ifdef ADAPT_GRIDDEBUG
-    WRITE (DU,*) 'before transform: j_lev=',j_lev,'mask',mask
+    WRITE (DU,*) 'before transform: j_lev=',j_lev,'i_var_trns_mask',i_var_trns_mask(1:n_var_trns_mask)
     DO i=1,n_var
        WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
        CALL read_DB (u, nwlt, 1, n_var, j_lev)
-       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: before transform: j_lev=',j_lev,'mask',mask
+       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: before transform: j_lev=',j_lev,'i_var_trns_mask',i_var_trns_mask(1:n_var_trns_mask)
        DO i=1,n_var
           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
           CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -1272,13 +1350,22 @@ CONTAINS
        CALL readwrite_i_in (-1) ! reads i_in
     END IF
 
-    DO i = 1,n_var !modify later with flag write_DB ....
-       IF( mask(i) ) THEN
-          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
-       END IF
-    END DO
-    
 
+    !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
+    !!!!OLD WRONG WAY
+!!S    mask = n_var_interpolate(:,flag)
+!!$    DO i = 1,n_var !modify later with flag write_DB ....
+!!$       IF( mask(i) ) THEN
+!!$          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+!!$       END IF
+!!$    END DO
+    !!! NEW WAY
+    ALLOCATE(u_tmp(nwlt,n_var_trns_mask))
+    CALL wlt_trns_DB (u_tmp, nwlt, 1, n_var_trns_mask, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+    DO i=1,n_var_trns_mask
+       u(:,i_var_trns_mask(i)) = u_tmp(:,i)
+    END DO
+    DEALLOCATE(u_tmp)
 
 #ifdef ADAPT_GRIDDEBUG
     DO i=1,n_var
@@ -1661,6 +1748,7 @@ CONTAINS
           !  and may belong to other processors)
           mask = n_var_interpolate(:,flag)
 
+          !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
                 CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
@@ -2348,6 +2436,7 @@ CONTAINS
           IF(ALLOCATED(i_in)) DEALLOCATE(i_in)
           ALLOCATE(i_in(2,nwlt))
        END IF
+       i_in = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1

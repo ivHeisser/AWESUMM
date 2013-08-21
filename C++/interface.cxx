@@ -337,6 +337,26 @@ void DB_AMR_VTK_WRITE (const char* c, const int* const clen,  const char* ft, co
   delete [] name;
 }
 /*----------------------------------------------------------------------
+  Write the AMR grid into a file in EnSight Gold format
+  (readable by Ensight) for 2 or 3 dimensional case,
+  and into a simple text file (readable by XMGR) for 1D.
+  DB_MAKE_AMR () assumed to be called before that function.
+  File type (ft) is 'b' or 'a' for binary and ASCI respectively.
+  Use tetrahedra if (u_t) is 1, use blocks if it is 0.
+  ----------------------------------------------------------------------*/
+void DB_AMR_ENSGHT_WRITE (const char* c, const int* const clen,  const char* ft, const int* u_t)
+{
+  // ft  - assumed to be a single character
+  // c - string from FORTRAN c(1:clen)
+  char* name=new char[*clen+1];
+  strncpy ( name, c, *clen );
+  name[*clen]='\0';
+  
+  amr->set_param (*u_t);
+  amr->write_amr_ensght (name, ft);
+  delete [] name;
+}
+/*----------------------------------------------------------------------
   Write the AMR grid into a file in plot3d format
   (readable by Tecplot) for 2 or 3 dimensional case,
   and into a simple text file (readable by XMGR) for 1D.

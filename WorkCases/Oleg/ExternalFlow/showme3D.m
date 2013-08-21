@@ -14,11 +14,11 @@ local_dir = pwd
 if isunix
     pl = '/'
 else
-    pl = '\';
+    pl = '\'
 end
 global POSTPROCESS_DIR
-%POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
-POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
+POSTPROCESS_DIR = '/Users/vasilyev/Desktop/wlt_trunk/trunk/post_process'
+%POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
 %POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
@@ -56,7 +56,7 @@ c_wlt_3d( ...
 , 0.0 ...% eps,
 , [-2 5 -2 2] ...% bounds,
 , fig_type ...% fig_type,
-, 'surf' ...% plot_type,
+, 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
@@ -64,7 +64,7 @@ c_wlt_3d( ...
 , varName ...% plot_comp,
 , st_num ...% station_num,
 , 0 ...% fignum,
-, [0 0 0 1000]...% x0,
-, [[0 1 0]' [1 0 0]'] ) % n0 
+, [0 0 0 1]...% x0,
+, [[1 0 0]' [0 1 0]'] ) % n0 
 set(gca,'View',[0 90])
 

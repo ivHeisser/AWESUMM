@@ -208,6 +208,8 @@ MODULE user_case
   USE fft_module
   USE SGS_incompressible
   USE parallel                         !added on 20 jul 2011
+  USE VT                      ! Spatial Adaptive Epsilon
+
   !
   ! case specific variables
   !
@@ -227,7 +229,8 @@ MODULE user_case
   REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
   REAL(pr) :: length, height, angle
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
-  REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
+  REAL (pr) :: eta_sponge
+  REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:)
   LOGICAL :: sponge_active
   LOGICAL :: divergence_correction
   LOGICAL :: div_grad, pressure_high_order, zero_flux_correction, two_step_pressure
@@ -236,6 +239,7 @@ MODULE user_case
   REAL(pr), DIMENSION(:), ALLOCATABLE :: grad_P                   ! by Giuliano 
   REAL(pr) :: expl_filt_diss                                      ! by Giuliano
   LOGICAL :: doassym
+  INTEGER :: iter_stat = 0
 CONTAINS
 
   !
@@ -270,6 +274,12 @@ CONTAINS
 
     n_integrated = dim ! uvw - # of equations to solve without SGS model
  
+    ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_EpsilonEvol  = n_integrated  +  1
+        n_integrated       = n_integrated  +  1
+    END IF
+
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
     n_var_additional = 2 !--1 pressure at one time level, 1 mask function
@@ -292,9 +302,16 @@ CONTAINS
        n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
     IF( saveVort ) THEN       ! added by Giuliano
-       n_var_additional = n_var_additional +3
-       n_var_vorticity    = n_integrated + n_var_additional -2 ! vorticity components
+       n_var_additional = n_var_additional + 3 - MOD(dim,3)
+       n_var_vorticity    = n_integrated + 1 ! vorticity components
     END IF
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
+    END IF
+
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -319,9 +336,13 @@ CONTAINS
     IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
     IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
     IF( saveVort) THEN     ! by Giuliano
-       WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
-       WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
-       WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z'
+       IF(dim == 2) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_z'
+       ELSE IF(dim == 3) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
+          WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
+          WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z' 
+       END IF
     END IF
 
     !
@@ -355,7 +376,7 @@ CONTAINS
 
     IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
     IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
-    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2,:) = .TRUE.      !by Giuliano
+    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2-MOD(dim,3),:) = .TRUE.      !by Giuliano
  
     !
     ! setup which components we have an exact solution for
@@ -379,7 +400,7 @@ CONTAINS
 
     IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
-    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2)  = .TRUE.     !by Giuliano
+    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2-MOD(dim,3))  = .TRUE.     !by Giuliano
     
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -414,10 +435,10 @@ CONTAINS
        !**************** Predefine maximum assymetry allowed ***********************************
        !CALL set_max_assymetry   ! from wlt_vars module
     
-       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
-       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
-       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_high        = 2 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 3 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 4 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
        nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
        nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
        nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
@@ -430,12 +451,15 @@ CONTAINS
        nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
        DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_setup_pde__VT
 
   END SUBROUTINE  user_setup_pde
 
@@ -450,7 +474,7 @@ CONTAINS
     !***************************************************************
 
     file_name = TRIM(input_name_array(1))
-	CMA_active = .TRUE.
+    CMA_active = .TRUE.
 
 
 END SUBROUTINE user_read_command_line_input
@@ -531,16 +555,21 @@ END SUBROUTINE user_read_command_line_input
 
   IF(sponge_active) THEN
 
-     x_sponge = 1.0E+14_pr
-     call input_real_vector('x_sponge', x_sponge, 2, 'default',&
-                 ' x_sponge: (xmin,xmax) location of sponge layer to dump velocity fluctuations')
-     
-     del_sponge = 1.0_pr
-     call input_real_vector ('del_sponge', del_sponge, 2, 'default', &
-          ' del_sponge: width of sponge layers at xsponge(0:1) locations')
+     ALLOCATE(sponge_zone(0:1,dim),del_sponge(0:1,dim))
 
-     eta_sponge = 1.0_pr
-     call input_real ('eta_sponge',eta_sponge,'default', &
+     call input_real_vector('sponge_zone_min', sponge_zone(0,:), dim, 'stop',&
+                 ' sponge_zone_min: min locations of sponge zone')
+
+     call input_real_vector('sponge_zone_max', sponge_zone(1,:), dim, 'stop',&
+                 ' sponge_zone_max: max locations of sponge zone')
+     
+     call input_real_vector('del_sponge_min', del_sponge(0,:), dim, 'stop',&
+          ' del_sponge: width of sponge layers at sponge_zone_min(0:1,:) locations')
+
+     call input_real_vector('del_sponge_max', del_sponge(1,:), dim, 'stop',&
+          ' del_sponge: width of sponge layers at sponge_zone_max(0:1,:) locations')
+
+     call input_real ('eta_sponge',eta_sponge,'stop', &
           ' eta_sponge: characteristic dumping time of sponge layer')
 
   END IF
@@ -586,6 +615,8 @@ END SUBROUTINE user_read_command_line_input
      END IF
 
   END IF
+
+   CALL user_read_input__VT
 
   END SUBROUTINE  user_read_input
 
@@ -683,6 +714,9 @@ END SUBROUTINE user_read_command_line_input
 
     END IF
 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
+
   END SUBROUTINE user_initial_conditions
 
   ! Arguments
@@ -779,6 +813,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END IF
 
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth) 
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -861,6 +898,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END IF
 
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC_diag (Lu_diag, du, nlocal, ne_local, jlev, meth) 
+
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -933,6 +973,9 @@ END SUBROUTINE user_read_command_line_input
           END DO
        END IF
     END IF
+
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
   
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1000,25 +1043,25 @@ END SUBROUTINE user_read_command_line_input
     !--Make u  divergence free
     dp = 0.0_pr 
     dp0 = 0.0_pr
-    f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
+    f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth_p)
     clip = 0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
 
     IF(two_step_pressure) THEN
-       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 0
        clip = 0
        CALL Linsolve (dp0, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-       PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
        pressure_BC_type = 1
        clip = 1
        f = 0.0_pr
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        dp = dp + dp0
     ELSE
-       PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
+       IF (par_rank.EQ.0) PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 1
        clip = 1
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
@@ -1320,6 +1363,15 @@ END SUBROUTINE user_read_command_line_input
 
     IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
+    !--Add convection by mean-velocity at right hand side of k-equation (Giuliano 2012)
+    IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (-Uav(ie1)+Umn(ie1))*du(ie,:,ie1)
+       END DO
+    END IF
+
     IF(imask_obstacle) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
@@ -1334,7 +1386,7 @@ END SUBROUTINE user_read_command_line_input
 !            n_var_K = n_integrated
             ie = n_var_K
             shift=(n_var_K-1)*ng
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*u_integrated(:,ie) !penalizing k_sgs = 0
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 2.0_pr*penal/eta_chi*u_integrated(:,ie) !penalizing 2k_sgs = 0 (2012)
          END IF
       END IF
     END IF
@@ -1390,6 +1442,9 @@ END SUBROUTINE user_read_command_line_input
 
 !!$    !--Set operator on boundaries
 !!$    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
+    
   END FUNCTION user_rhs
 
 
@@ -1458,13 +1513,21 @@ END SUBROUTINE user_read_command_line_input
 !          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)+Umn(ie1))*du(ie,:,ie1) & 
 !                                                                    - u(:,ie1)*du(ne+ie,:,ie1) 
          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) &
-                                                                    - (u(:,ie1)-Uav(ie1))*du(ne+ie,:,ie1)      !!! by Giuliano
+                                                                   - (u(:,ie1)-Uav(ie1))*du(ne+ie,:,ie1)      !!! by Giuliano
        END DO
     END DO
        
 
     IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
+    !--Add convection by mean-velocity at right hand side of k-equation (Giuliano 2012)
+    IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) - (-Uav(ie1))*du(ne+ie,:,ie1)
+       END DO
+    END IF
 
     IF(imask_obstacle) THEN
        DO ie = 1, dim
@@ -1480,7 +1543,7 @@ END SUBROUTINE user_read_command_line_input
 !            n_var_K = n_integrated
             ie = n_var_K
             shift=(n_var_K-1)*ng
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi*u(:,ie) !penalizing k_sgs = 0
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * 2.0_pr*penal/eta_chi*u(:,ie) !penalizing 2k_sgs = 0 (2012)
          END IF
       END IF
     END IF
@@ -1541,6 +1604,9 @@ END SUBROUTINE user_read_command_line_input
        END IF
     END DO
 
+    IF( do_Adp_Eps_Spatial_Evol ) & 
+    CALL user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)
+    
   END FUNCTION user_Drhs
 
 
@@ -1606,6 +1672,15 @@ END SUBROUTINE user_read_command_line_input
     
     IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
+    !--Add convection by mean-velocity at right hand side of k-equation (Giuliano 2012)
+    IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
+       END DO
+    END IF
+
     IF(imask_obstacle) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
@@ -1619,7 +1694,7 @@ END SUBROUTINE user_read_command_line_input
 !            n_var_K = n_integrated
             ie = n_var_K
             shift=(n_var_K-1)*ng
-            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * 2.0_pr*penal/eta_chi !penalizing 2k_sgs = 0 (2012)
          END IF
       END IF
 
@@ -1646,7 +1721,7 @@ END SUBROUTINE user_read_command_line_input
              IF(nloc > 0 ) THEN 
                 DO ie = 1, ne
                    shift = ng*(ie-1)
-                   user_Drhs_diag(shift+iloc(1:nloc)) = - face(ie)*MAX(0.0_pr,SIGN(1.0_pr,face(ie)*(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,:,ie)
+                   user_Drhs_diag(shift+iloc(1:nloc)) = - face(ie)*MAX(0.0_pr,SIGN(1.0_pr,face(ie)*(u_prev_timestep(shift+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,iloc(1:nloc),ie)
                    DO ie1 = 1,dim !convection with the mean
 !!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
 !                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
@@ -1676,6 +1751,9 @@ END SUBROUTINE user_read_command_line_input
           END IF
        END IF
     END DO
+
+    IF( do_Adp_Eps_Spatial_Evol ) &
+    CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
   END FUNCTION user_Drhs_diag
 
@@ -1713,15 +1791,17 @@ END SUBROUTINE user_read_command_line_input
   !
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
+    USE precision
 !    USE fft_module
 !    USE spectra_module
+    USE db_tree
     USE wlt_vars
     USE vector_util_mod
     USE CMA_input
-!    USE parallel
+    USE parallel            ! par_size
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn
     INTEGER , INTENT (IN) :: startup_flag
     CHARACTER (LEN=256)  :: filename
 
@@ -1731,8 +1811,20 @@ END SUBROUTINE user_read_command_line_input
     REAL (pr), DIMENSION (dim)  :: force
     INTEGER, SAVE               :: N_av
     !==============================================
-    
-    !USER may define additional statistics ouutput here.
+
+    !================= PLANE STATS ====================
+    REAL (pr), DIMENSION(:,:,:,:), ALLOCATABLE :: momU
+    REAL (pr), DIMENSION(:,:), ALLOCATABLE :: momX, momS12, momKsgs, momUV
+    REAL (pr) TMPij(nwlt,2*dim), tmp(nwlt)  !tmp for Sij
+
+    INTEGER, DIMENSION(:), ALLOCATABLE :: momN, momSHIFT, dir_line
+    INTEGER :: dir_homog, mom, inwlt(1)
+    INTEGER :: i_plane, j_plane, i_line, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    LOGICAL , SAVE :: start = .TRUE.
+    !==============================================
+
+    !USER may define additional statistics output here.
 
     IF(startup_flag /= -1) THEN !statistics accumulation
        IF (par_rank.EQ.0) THEN
@@ -1740,7 +1832,7 @@ END SUBROUTINE user_read_command_line_input
           WRITE(*,'("****************** Statistics on the Fly *******************")')
           WRITE(*,'(" ")')
        END IF
-       
+
        IF (imask_obstacle) THEN !--Calculate force
           CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
           !--- calculating time averaged quantities ---------
@@ -1761,7 +1853,7 @@ END SUBROUTINE user_read_command_line_input
           IF (par_rank.EQ.0) THEN
              WRITE (6,'(" Drag = ", es9.2, 1x, "Drag_av = ", es9.2, 1x, "Drag_exp_av = ", es9.2)') drag, drag_av, drag_exp_av
              WRITE (6,'(" Lift = ", es9.2, 1x, "Lift_av = ", es9.2, 1x, "Lift_exp_av = ", es9.2)') lift, lift_av, lift_exp_av
-             
+
              OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
              IF( startup_flag == 0 ) THEN
                 WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
@@ -1798,6 +1890,119 @@ END SUBROUTINE user_read_command_line_input
        CLOSE(2)
        STOP
     END IF
+
+    !--Calculate statistics on the additional planes
+    IF (par_rank.EQ.0) WRITE(*,'("ITER_STAT = ",I4)')  iter_stat
+    IF (additional_planes_active .AND. SUM(prd(1:dim)) == 1 .AND. iter_stat > 0) THEN
+       IF (par_rank.EQ.0) WRITE(*,'("STATISTICS ON THE ADDITIONAL PLANES")')
+
+       j_plane = MIN(j_additional_planes,j_lev)
+       step = MAX(1,2**(j_lev-j_plane))
+       ALLOCATE(  momU(MAXVAL(nxyz(:)/step+1-prd(:)),1:2,1:dim,n_additional_planes))
+       ALLOCATE(  momX(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(momS12(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE( momUV(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(momKsgs(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes))
+
+       momU = 0.0_pr
+       momS12 = 0.0_pr
+       momUV = 0.0_pr
+       momKsgs = 0.0_pr
+
+       ! Calculate s_12=s(:,4)
+       CALL Sij( u(:,1:dim) ,nwlt, TMPij(:,1:2*dim), tmp(:), .TRUE. )
+
+       HOMOG_LOOP: DO idim=1,dim
+          IF(prd(idim) == 1) THEN
+             dir_homog = idim
+             EXIT HOMOG_LOOP
+          END IF
+       END DO HOMOG_LOOP
+
+       DO i_plane = 1,n_additional_planes
+
+          IF(prd(dir_planes(i_plane)) /= 1) THEN
+             DO idim=1,dim
+                IF(idim /= dir_homog .AND. idim /= dir_planes(i_plane)) dir_line(i_plane)=idim
+             END DO
+             i=0
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) <= xyzzone(1,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) < xyzlimits(2,dir_line(i_plane)) )
+                i=i+1
+             END DO
+             momSHIFT(i_plane)=i-1
+             i=nxyz(dir_line(i_plane))/STEP
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) >= xyzzone(2,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) > xyzlimits(1,dir_line(i_plane)) )
+                i=i-1
+             END DO
+             momN(i_plane)=i-momSHIFT(i_plane)
+             DO i=1,momN(i_plane)
+                momX(i,i_plane) = xx((momSHIFT(i_plane)+i)*STEP,dir_line(i_plane))
+             END DO
+
+             DO idim = 1, dim
+                ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+             END DO
+             !---------- go through all points on the plane for  j <= j_plane ------------------
+             ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+             DO i_line = 1 ,momN(i_plane)
+                ixyz(dir_line(i_plane)) = (momSHIFT(i_plane)+i_line)*STEP
+                DO i=0,nxyz(dir_homog)-prd(dir_homog),STEP
+                   ixyz(dir_homog) = i
+                   CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+                   IF (proc.EQ.par_rank) THEN
+                      CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+                      DO idim=1,dim
+                         DO mom = 1,2
+                            momU(i_line,mom,idim,i_plane) = momU(i_line,mom,idim,i_plane) + u(inwlt(1),idim)**mom
+                         END DO
+                      END DO
+                      momS12(i_line,i_plane) = momS12(i_line,i_plane) + TMPij(inwlt(1),4)
+                      momKsgs(i_line,i_plane) = momKsgs(i_line,i_plane) + u(inwlt(1),n_var_K)
+                      momUV(i_line,i_plane) = momUV(i_line,i_plane) + u(inwlt(1),1)*u(inwlt(1),2)
+                   END IF
+                END DO
+             END DO
+             DO  i = 1,momN(i_plane)
+                DO idim=1,dim
+                   DO mom = 1,2
+                      CALL parallel_global_sum( REAL = momU(i,mom,idim,i_plane)  )
+                   END DO
+                END DO
+                CALL parallel_global_sum( REAL = momS12(i,i_plane)  )
+                CALL parallel_global_sum( REAL = momKsgs(i,i_plane)  )
+                CALL parallel_global_sum( REAL = momUV(i,i_plane)  )
+             END DO
+             momU = momU/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momUV = momUV/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momS12 = momS12/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momKsgs = momKsgs/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             IF (par_rank.EQ.0)  THEN
+                WRITE(*,'("i_plane=",I4," dir_line=",I2)') i_plane, dir_line(i_plane)
+                WRITE(*,'("x",13X,"u",13x,"u2",12x,"v",13x,"v2",12x,"w",13x,"w2",12x,"S12",12x,"Ksgs",13x,"uv")')
+                DO  i = 1,momN(i_plane)
+                   WRITE(*,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
+                END DO
+                !---------- write output file for time-average ------------------
+                OPEN (UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='old', POSITION='append')
+                 WRITE(UNIT_USER_STATZ,ADVANCE='YES', FMT='( a )' ) '%Time         Number      Plane'
+                 WRITE(UNIT_USER_STATZ,'(E12.5,2X,I6,2X,I6)') t, momN(i_plane), i_plane
+                 WRITE(UNIT_USER_STATZ,ADVANCE='YES', FMT='( a )' ) &
+                   '%Abscissa      u             u^2           v            v^2            w            w^2            S12          Ksgs        uv'
+                 DO  i = 1,momN(i_plane)
+                  WRITE(UNIT_USER_STATZ,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
+                 END DO
+                CLOSE (UNIT_USER_STATZ)
+             END IF
+
+          END IF
+
+       END DO
+
+    END IF
+
+    IF (additional_planes_active .AND. SUM(prd(1:dim)) == 1 ) iter_stat = iter_stat + 1
+    IF (par_rank.EQ.0) WRITE(*,'("ITER_STAT after = ",I4)')  iter_stat
 
   END SUBROUTINE user_stats
 
@@ -1882,9 +2087,9 @@ END SUBROUTINE user_read_command_line_input
           ELSE
              IF (saveMagVort) u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
              IF (saveVort) THEN
-                u(:,n_var_vorticity    ) = tmp(:,1)     !by Giuliano 
-                u(:,n_var_vorticity + 1) = tmp(:,2)     !by Giuliano
-                u(:,n_var_vorticity + 2) = tmp(:,3)     !by Giuliano
+                DO i =1,3-MOD(dim,3)
+                   u(:,n_var_vorticity + i-1) = tmp(:,i)     !by Giuliano 
+                END DO
              END IF
           END IF
        END IF
@@ -2115,9 +2320,9 @@ END SUBROUTINE user_read_command_line_input
     REAL (pr), DIMENSION (nwlt,ne_local) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
-    REAL (pr), DIMENSION(dim) :: Uav                   !!! by Giuliano
-    REAL (pr) :: tmp1, tmp2                                  !!! by Giuliano
-    INTEGER :: ie                                      !!! by Giuliano
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1, tmp2
+    INTEGER :: ie, idim
     REAL (pr), DIMENSION(dim) :: du, dS
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -2187,23 +2392,23 @@ END SUBROUTINE user_read_command_line_input
        dp = 0.0_pr 
        dp0 = 0.0_pr
        
-       f = Laplace_rhs (u(:,1:dim), nwlt, dim, HIGH_ORDER)
+       f = Laplace_rhs (u(:,1:dim), nwlt, dim, meth_p)
        clip = MINVAL(prd(1:dim))
        
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
        IF(two_step_pressure) THEN
-          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
           pressure_BC_type = 0
           clip = 0
           CALL Linsolve (dp0, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling  
-          PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
           clip = 1
           f = 0.0_pr
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           dp = dp + dp0
        ELSE
-          PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
+          IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
           clip = 1
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
@@ -2222,12 +2427,13 @@ END SUBROUTINE user_read_command_line_input
     IF(sponge_active) THEN
        IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
        ALLOCATE(chi_sponge(nwlt))
-       chi_sponge = 0.0_pr
-       DO i = -prd(1), prd(1)
-          chi_sponge = chi_sponge + &
-               0.5_pr * ( tanh( ( x(:,1)-x_sponge(0)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(0) )    &
-               -tanh( ( x(:,1)-x_sponge(1)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(1) ) ) 
+       chi_sponge = 1.0_pr
+       DO idim = 1,dim
+          chi_sponge = chi_sponge * &
+               0.5_pr * ( tanh( ( x(:,idim)-sponge_zone(0,idim))/del_sponge(0,idim) )    &
+                         -tanh( ( x(:,idim)-sponge_zone(1,idim))/del_sponge(1,idim) ) ) 
        END DO
+       !chi_sponge = 1.0_pr - chi_sponge
     END IF
     
   END SUBROUTINE user_pre_process
@@ -2252,6 +2458,9 @@ END SUBROUTINE user_read_command_line_input
     END IF
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    
   END SUBROUTINE user_post_process
 
 

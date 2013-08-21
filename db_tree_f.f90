@@ -39,6 +39,7 @@ MODULE tree_database_f
        db_amr_set_coordinates, &               !                          !
        db_write_amr_comment, &                 !                          !
        db_amr_vtk_write, &                     !   AMR related functions  !
+       db_amr_ensght_write, &                  !                          !
        db_amr_plot3d_write, &                  !                          !
        db_amr_cgns_write, &                    !--------------------------!
        db_interpolate, &   ! old C++ db_tree style interpolation
@@ -174,6 +175,15 @@ CONTAINS
     PRINT *, 'not ready for that database'
     STOP 'db_tree_f.90: db_amr_vtk_write'
   END SUBROUTINE db_amr_vtk_write
+  SUBROUTINE db_amr_ensght_write (filename, filename_len, asci_or_binary, make_tetrahedra)
+    INTEGER, INTENT(IN) :: filename_len
+    CHARACTER*(*), INTENT(IN) :: filename
+    CHARACTER, INTENT(IN) :: asci_or_binary  ! 'a' for ASCII, 'b' for binary
+    INTEGER, INTENT(IN) :: make_tetrahedra   ! 1 for tetrahedra, 0 for blocks
+    
+    PRINT *, 'not ready for that database'
+    STOP 'db_tree_f.90: db_amr_ensght_write'
+  END SUBROUTINE db_amr_ensght_write
   SUBROUTINE db_amr_plot3d_write (filename, filename_len, asci_or_binary, make_tetrahedra)
     INTEGER, INTENT(IN) :: filename_len
     CHARACTER*(*), INTENT(IN) :: filename

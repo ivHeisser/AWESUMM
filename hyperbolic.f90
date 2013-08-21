@@ -17,6 +17,7 @@ MODULE hyperbolic_solver
   USE field
   USE input_file_reader
   USE wavelet_filters_mod
+  USE penalization
   IMPLICIT NONE
   PRIVATE
 
@@ -33,7 +34,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag, visc
+       hyperbolic, hyperbolic_diag, shift_by, visc
   
 CONTAINS
   
@@ -203,8 +204,8 @@ CONTAINS
     DO idim=1,dim
        DO ieq=1,neq
           ! Don't base flux limiter on momentum equations
-!          if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
-          print*, 'diffuse var ', ieq
+          if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
+!          print*, 'diffuse var ', ieq
           ! Calculate r values
           CALL calc_r (u(1:n,ieq), n, r_back, r_for)
           
@@ -250,7 +251,6 @@ CONTAINS
     v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
     CALL shift_by(vMask, phiTemp, n, -1)
     v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
-
 
   END SUBROUTINE set_diffusion2
 
@@ -391,7 +391,7 @@ CONTAINS
           visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
        END IF
        
-       visc = vMask_loc*tmp1
+       visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
@@ -410,11 +410,10 @@ CONTAINS
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
           visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+!!$          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
     END IF
-
-!    visc = 0.0_pr !abs(u(1:n,2)/u(1:n,1))+c
 
     DO i=1,dim
        vMask(1:nwlt,i) = visc(1:nwlt)
@@ -568,10 +567,19 @@ CONTAINS
 
     INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
-    INTEGER :: j_df, wlt_type, face_type
+    INTEGER :: j_df, wlt_type, face_type, step, jj
+!!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
+!!$    INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_nbhd
+!!$    REAL(pr), DIMENSION(:), ALLOCATABLE :: v_tmp
+    
     INTEGER, DIMENSION(1:3**dim) :: i_nbhd
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
+
+    
+!!$    IF (.NOT. ALLOCATED(ixyz_nbhd)) ALLOCATE(ixyz_nbhd(1:dim,1:(2**(j_in-j_hyper+1)+1)**dim))
+!!$    IF (.NOT. ALLOCATED(i_nbhd)) ALLOCATE(i_nbhd(1:(2**(j_in-j_hyper+1)+1)**dim))
+!!$    IF (.NOT. ALLOCATED(v_tmp)) ALLOCATE(v_tmp(1:(2**(j_in-j_hyper+1)+1)**dim))
 
     u = ABS(u)
 
@@ -690,7 +698,6 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     
-
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -716,7 +723,7 @@ CONTAINS
                 IF(n_var_hyper_active(ieq)) THEN
                    shift=(ieq-1)*ng
                    DO idim=1,dim
-                      rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + & !(1.0_pr-face_wall_type(face_type,idim)) * &
+                      rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
                                             ( - 0.5_pr*v_back(iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
                                               + 0.5_pr*v_for(iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
                    END DO

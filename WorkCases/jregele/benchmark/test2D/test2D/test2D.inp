@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test2D.vanLeer.ti6.test.'
+file_gen = 'testCase.'
 dimension = 2		#  dim (1,2,3), # of dimensions
 
 
