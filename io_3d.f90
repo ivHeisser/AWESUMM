@@ -1182,13 +1182,13 @@ CONTAINS
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
-
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+    !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -2815,7 +2815,7 @@ CONTAINS
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
-
+    NULLIFY(scl_rst_file) 
     ! set default values:
     do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
