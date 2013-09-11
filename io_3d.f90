@@ -3959,12 +3959,6 @@ CONTAINS
     call input_logical ('display_Vcycle',display_Vcycle,'default', &
          ' if T displays residual information within V-cycle')
 
-
-    assym_symmetric = .FALSE.
-    call input_logical ('assym_symmetric', assym_symmetric, 'default', &
-         'if T - set the first derivative stencil symmetrically around mid-plane')
-
-
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')
 
