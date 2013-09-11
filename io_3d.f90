@@ -1183,12 +1183,13 @@ CONTAINS
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+       !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -3957,6 +3958,12 @@ CONTAINS
     display_Vcycle = .FALSE.
     call input_logical ('display_Vcycle',display_Vcycle,'default', &
          ' if T displays residual information within V-cycle')
+
+
+    assym_symmetric = .FALSE.
+    call input_logical ('assym_symmetric', assym_symmetric, 'default', &
+         'if T - set the first derivative stencil symmetrically around mid-plane')
+
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')

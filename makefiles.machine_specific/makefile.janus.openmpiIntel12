@@ -25,6 +25,10 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
+# ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/Intel12__O1/lib/ -lzoltan
+# ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/Intel12__O1/include/
+# ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/Intel12__debug/lib/ -lzoltan
+# ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/Intel12__debug/include/
 ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/Intel12/lib/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/Intel12/include/
 
@@ -34,7 +38,7 @@ FC      =   mpif90
 FC77    =   $(FC)
 CC      =   mpicc  
 LINK    =   $(FC)
-LINKLIB =   -lstdc++ -limf -lm 
+LINKLIB =   -lstdc++ -shared-intel # -limf -lm 
 
 
 
@@ -50,8 +54,8 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8  -warn usage
-  F77FLAGS =	-O1 -fpp  -warn usage
+  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8  -warn usage -heap-arrays 
+  F77FLAGS =	-O1 -fpp  -warn usage -heap-arrays 
   CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else

@@ -314,6 +314,7 @@ MODULE user_case
   LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
+  REAL (pr) :: scaleCoef_NormS
   REAL (pr) :: expl_filt_diss
 
 CONTAINS
@@ -496,6 +497,7 @@ CONTAINS
 	!
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
+    IF( adaptNormS )   scaleCoeff(n_var_modSij )  = scaleCoef_NormS
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
     
@@ -549,6 +551,8 @@ CONTAINS
    saveNormS = .FALSE.
    call input_logical ('saveNormS',saveNormS,'default', &
        '  if .TRUE. adds and saves magnitude of strain rate')
+   scaleCoef_NormS = 1.0_pr
+   IF( adaptNormS )      call input_real ('scaleCoef_NormS', scaleCoef_NormS, 'default', ' scaleCoef_NormS: scaleCoef for L2 of Sij')
 
    Cf = 0.0_pr
    call input_real ('Cf',Cf,'default', &
