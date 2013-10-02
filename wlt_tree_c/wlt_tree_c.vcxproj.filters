@@ -1,0 +1,206 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{ea1d74ba-bee1-47da-8f80-623656836b0d}</UniqueIdentifier>
+      <Extensions>cpp;c;cxx;rc;def;r;odl;idl;hpj;bat;f90;for;f;fpp</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{bf4b43a6-f8e5-4ada-9127-3746b511a407}</UniqueIdentifier>
+      <Extensions>h;hpp;hxx;hm;inl;fi;fd</Extensions>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{7f4c660e-319c-4706-9b50-35cf552fa4b0}</UniqueIdentifier>
+      <Extensions>ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe</Extensions>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\C++\amr.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\interface.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\io.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\tree.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\C++\amr.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\interface.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\io.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\tree.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="..\additional_nodes.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\autoCAD_geometry.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\ch_resolution_fs.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\d1mach.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\db_tree.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\db_tree_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\debug_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\default_util.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\derf.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\derfc.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dgamma.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dgeev.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dgels.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\domain_zoltan_empty.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dqag.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dqage.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\dtrsm.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\elliptic_solve_3d.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\elliptic_solve_3d_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\fft.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\fft.interface.temperton.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\fft_util.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\fftpacktvms.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\gaussq.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\hyperbolic.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\input_files_reader.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\io_3d.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\io_3d_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\needblas.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\parallel.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\r1mach.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\read_data_wray.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\read_init.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\read_netcdf.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\sgs_incompressible.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\shared_modules.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\fft\spectra.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\..\..\..\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\..\..\..\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.PARAMS.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\time_int_cn.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\time_int_krylov_3d.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\util_3d.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\vector_util.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_3d.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_3d_tree.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_3d_tree_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_3d_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_filters.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wavelet_filters_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wlt_3d_main.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\wlt_3d_main_vars.f90">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\zgetrf.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="..\zgetri.f">
+      <Filter>Source Files</Filter>
+    </CustomBuild>
+  </ItemGroup>
+</Project>

@@ -1183,12 +1183,13 @@ CONTAINS
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+       !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -3937,6 +3938,11 @@ CONTAINS
     END DO
     IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
 
+    elliptic_project = .FALSE.
+    call input_logical ('elliptic_project',elliptic_project,'default', &
+         ' if T, perform additional zero-mean projection every iteration ad on every level')
+
+
     GS_ACTIVE = .FALSE.
     call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
          ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
@@ -3948,6 +3954,10 @@ CONTAINS
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
          ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+    display_Vcycle = .FALSE.
+    call input_logical ('display_Vcycle',display_Vcycle,'default', &
+         ' if T displays residual information within V-cycle')
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')

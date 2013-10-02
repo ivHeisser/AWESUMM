@@ -70,6 +70,7 @@ MODULE pde
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
   INTEGER :: n_var !-- total number of component variables
+  INTEGER :: n_var_adapt_max !-- number of last component variables for which the code adapts.
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step

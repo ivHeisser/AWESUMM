@@ -810,8 +810,9 @@ CONTAINS
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
        WRITE (*,'("  -c                     CGNS file")')
+       WRITE (*,'("  -E                     Ensight Gold file set (in development)")')
        WRITE (*,'("Additional output formats:")')
-       WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
+       WRITE (*,'("  -a                     VTK, plot3D, Ensight(in development): the output file is ASCII (binary by default)")')
        WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
        WRITE (*,'("Additional filtering, before the transform:")')
        WRITE (*,'("  -e  <threshold_value> <number_of_variable_for_threshold>")')
@@ -935,7 +936,7 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
-       rand_domain_limit)
+       rand_domain_limit, ENSGHT_OUTPUT)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -943,7 +944,7 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
@@ -961,6 +962,7 @@ CONTAINS
     VTK_OUTPUT = .FALSE.              ! VTK output
     PLOT_3D_OUTPUT = .FALSE.          ! PLOT3D output
     CGNS_OUTPUT = .FALSE.             ! CGNS output
+    ENSGHT_OUTPUT = .FALSE.              ! Ensight Gold output
     IS_BINARY = .TRUE.                ! binary output
     SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level
@@ -989,6 +991,7 @@ CONTAINS
              IF ( tmp(j:j).EQ.'v' ) VTK_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'p' ) PLOT_3D_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'c' ) CGNS_OUTPUT = .TRUE.
+             IF ( tmp(j:j).EQ.'E' ) ENSGHT_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.
              IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
              IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
@@ -1058,7 +1061,7 @@ CONTAINS
     END IF
 
     ! default values -------
-    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT)) &
+    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT).AND.(.NOT.ENSGHT_OUTPUT)) &
          VTK_OUTPUT = .TRUE.
     ! default values -------
 
