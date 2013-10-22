@@ -2816,6 +2816,7 @@ CONTAINS
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
+    NULLIFY(scl_rst_file) 
 
     ! set default values:
     do_part_read    = 0        ! read all the file
