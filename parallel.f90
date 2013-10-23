@@ -840,6 +840,23 @@ CONTAINS
 
   END SUBROUTINE parallel_broadcast_char
 
+!*************** 
+! This was added for the Lagrangian module to broadcast particle positions and velocities (Ryan)
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (values of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast_2D_array ( ARRAY_INOUT, LENGTH )
+    USE precision
+    REAL(pr), INTENT(INOUT) :: ARRAY_INOUT(:,:)
+    INTEGER, INTENT(IN)    :: LENGTH
+    INTEGER                :: ierror
+    
+    CALL MPI_BCAST (ARRAY_INOUT, LENGTH, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierror)
+
+  END SUBROUTINE parallel_broadcast_2D_array
+!***************
+
+
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
   ! INTEGER, REAL             - global summation

@@ -1278,7 +1278,6 @@ end if
     !
     use_default = .FALSE. 
 
-
   floor = 1.0e-12
 !!$  DO ie=1,ieq
 !!$     IF(norm == 1) THEN

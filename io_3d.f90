@@ -263,8 +263,9 @@ CONTAINS
     DO tnum=1,NUMBER_OF_TIMERS
        timers_all_proc(tnum) = timer_val(tnum)
     END DO
+
     CALL parallel_gather( timers_all_proc, timers_all_proc, NUMBER_OF_TIMERS )
-    
+
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
     num_array(3) = 1.0_pr* n_transfer_send
@@ -4146,6 +4147,19 @@ CONTAINS
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
     
+!****************
+    
+! read in variables for the lagrangian module (flag and input file name) (Ryan)
+use_lagrangian = .FALSE. !set default value to false in case is not in the input file
+call input_logical ('use_lagrangian',use_lagrangian,'default', &
+     'T/F, choose to use lagrangian particle tracking')
+IF (use_lagrangian) THEN
+    call input_string ('lagrangian_file',lagrangian_file,'stop', &
+         'relative path and name of initilization file for the lagrangian module')
+    lagrangian_file = TRIM(ADJUSTL(lagrangian_file))
+END IF
+!****************
+
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)
     ! (nonzero - allow, 0 - do not split that direction)

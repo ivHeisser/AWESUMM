@@ -157,6 +157,11 @@ limiter_type = 2	# limiter_type: min bee - 1, van Leer - 2, Super Bee - 3
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
+# Lagrangian particle tracking module variables
+use_lagrangian = T		# T/F, choose to use lagrangian particle tracking
+lagrangian_file = 'init.dat'	# relative path and name of initization file for the lagrangian module
+
+
 
 
 ###############################################################################################################################################################

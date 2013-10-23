@@ -67,4 +67,10 @@ MODULE io_3D_vars
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
   INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
 
+!**************
+  ! variables for the lagrangian module
+  CHARACTER (LEN=FLEN) :: lagrangian_file 	!name of input file that the lagrangian module uses
+  LOGICAL :: use_lagrangian 			!flag to determine if the lagrangian module should be used
+!**************
+
 END MODULE io_3D_vars 

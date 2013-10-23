@@ -1,6 +1,9 @@
 MODULE lagrangian
 
 USE precision
+USE parallel
+USE io_3d_vars
+USE wlt_vars !for prd variable (periodic boundary conditions)
 
 
 IMPLICIT NONE
@@ -12,13 +15,14 @@ TYPE clist								!Define a class to store the collsion list information
 END TYPE clist
 
 
-INTEGER, PRIVATE :: np, dims						!Declare private variables used only in this module
+INTEGER, PRIVATE :: np, dims, n_ghost						!Declare private variables used only in this module
 
 REAL(pr), PRIVATE :: epsN, tol, rho, epsT, radMax
 
 REAL(pr), ALLOCATABLE, PRIVATE :: bdim(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: rad(:), mass(:), inertia(:)
 REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), w(:,:), accel(:,:)
+REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), w_ghost(:,:),rad_ghost(:)
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
 
@@ -105,10 +109,24 @@ LASTOK = .TRUE.
 IF (OK) THEN
 	!If last step was handeled sucessfully
 	IF (LASTOK) THEN
+                IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
+                   CALL addGhostParticles() !add in any ghost particles if periodic boundary conditions are used
+                END IF
 		rExt(:,:) = r(:,:)							!Writes current positions and velcoities to be passed back to main program
 		vExt(:,:) = v(:,:)
 		wExt(:,:) = w(:,:)
-		RETURN
+
+#ifdef MULTIPROC !if running in parallel
+                !Send particle information to all processors
+!                IF (par_rank.EQ.0) THEN  !This if statement doesnt need to be there according to the bcast documentation
+                   CALL parallel_broadcast_2D_array(rExt,SIZE(rExt))
+                   CALL parallel_broadcast_2D_array(vExt,SIZE(vExt))
+                   CALL parallel_broadcast_2D_array(wExt,SIZE(wExt))
+!                END IF
+#endif
+
+
+		RETURN !return to main program
 	ELSE
 	T1 = T2 !set starting time to end of last sucessful step
 	T2 = dt !try rest of time step
@@ -125,6 +143,8 @@ ELSE
 		GOTO 1001 !call advanceMD again
 	END IF
 END IF
+
+
 
 
 END SUBROUTINE timeDrivenMDstep
@@ -172,7 +192,7 @@ DO i=1,np
 	CALL propgation(i,rNew(i,:),vNew(i,:),dt)
 END DO
 
-CALL checkOverlap(rNew,overlap,numOverlaps)
+CALL checkOverlap(rNew,overlap,numOverlaps,prd)
 
 IF (overlap) THEN
 	!Calculate collsion time of all overlaps
@@ -237,7 +257,7 @@ IF (overlap) THEN
 			rNew(ii,:) = r(ii,:)
 			vNew(ii,:) = v(ii,:)
 			CALL propgation(ii,rNew(ii,:),vNew(ii,:),cSeq(i)%tstar)
-			CALL wcollsion(ii,cSeq(i)%j,vNew(ii,:))
+			CALL wcollsion(ii,cSeq(i)%j,vNew(ii,:),rNew(ii,:))
 			CALL propgation(ii,rNew(ii,:),vNew(ii,:),dt-cSeq(i)%tstar)	
 			CALL checkOverlapI(ii,rNew(:,:),overlapii)
 			IF (overlapii) GOTO 1002
@@ -300,12 +320,13 @@ END SUBROUTINE advanceMD
 !
 !**********************************************************************
 
-SUBROUTINE checkOverlap(r,overlap,numOverlaps)
+SUBROUTINE checkOverlap(r,overlap,numOverlaps,periodic_temp)
 IMPLICIT NONE
 
 LOGICAL, INTENT(OUT) :: overlap
 INTEGER, INTENT(OUT) :: numOverlaps
 REAL(pr), INTENT(IN) :: r(np,dims)
+INTEGER, INTENT(IN) :: periodic_temp(dims)
 
 REAL(pr) :: rimrj(dims), dist, RRAD
 INTEGER :: i, j
@@ -317,36 +338,55 @@ cseq(:)%j = 0
 cseq(:)%tstar = 0
 
 DO i=1, np
-	DO j = 1, i-1
-		rimrj(:) = r(i,:)-r(j,:)
-		RRAD = rad(i) + rad(j)
-		dist = DOT_PRODUCT(rimrj(:),rimrj(:)) - RRAD*RRAD
-		IF (dist<0.0_pr) THEN
-			overlap = .TRUE.
-			numOverlaps = numOverlaps + 1
-			cseq(numOverlaps)%i = i
-			cseq(numOverlaps)%j = j
-		END IF
-	END DO
+   DO j = 1, i-1
+      rimrj(:) = r(i,:)-r(j,:)
+      !The next line uses the minimum image criteria to find the closest particle when using periodic boundary conditions
+      rimrj(:) = rimrj(:) - periodic_temp(:)*nint(rimrj(:)/(bdim(2,:)-bdim(1,:)))*(bdim(2,:)-bdim(1,:))
+      RRAD = rad(i) + rad(j)
+      dist = DOT_PRODUCT(rimrj(:),rimrj(:)) - RRAD*RRAD
+      IF (dist<0.0_pr) THEN
+         overlap = .TRUE.
+         numOverlaps = numOverlaps + 1
+         cseq(numOverlaps)%i = i
+         cseq(numOverlaps)%j = j
+      END IF
+   END DO
 END DO
 
 DO i=1,np
-	DO j=1,dims
-		!check maximum dimensions of boundary
-	        IF (r(i,j) + rad(i) > bdim(2,j)) THEN
-			overlap = .TRUE.
-			numOverlaps = numOverlaps + 1
-			cseq(numOverlaps)%i = i
-			cseq(numOverlaps)%j = -j
-		END IF
-		!check minimum dimension of boundary
-	        IF (r(i,j) - rad(i) < bdim(1,j)) THEN
-			overlap = .TRUE.
-			numOverlaps = numOverlaps + 1
-			cseq(numOverlaps)%i = i
-			cseq(numOverlaps)%j = -j-3
-		END IF
-	END DO
+   DO j=1,dims
+      IF (periodic_temp(j)==1) THEN !if periodic boundary conditions, check for particles leaving boundary
+         !check maximum dimensions of boundary
+         IF (r(i,j) > bdim(2,j)) THEN
+            overlap = .TRUE.
+            numOverlaps = numOverlaps + 1
+            cseq(numOverlaps)%i = i
+            cseq(numOverlaps)%j = -j
+         END IF
+         !check minimum dimension of boundary
+         IF (r(i,j) < bdim(1,j)) THEN
+            overlap = .TRUE.
+            numOverlaps = numOverlaps + 1
+            cseq(numOverlaps)%i = i
+            cseq(numOverlaps)%j = -j-3
+         END IF
+      ELSE !use non-periodic rules for checking overlap with walls
+         !check maximum dimensions of boundary
+         IF (r(i,j) + rad(i) > bdim(2,j)) THEN
+            overlap = .TRUE.
+            numOverlaps = numOverlaps + 1
+            cseq(numOverlaps)%i = i
+            cseq(numOverlaps)%j = -j
+         END IF
+         !check minimum dimension of boundary
+         IF (r(i,j) - rad(i) < bdim(1,j)) THEN
+            overlap = .TRUE.
+            numOverlaps = numOverlaps + 1
+            cseq(numOverlaps)%i = i
+            cseq(numOverlaps)%j = -j-3
+         END IF
+      END IF
+   END DO
 END DO	
 			
 
@@ -383,6 +423,8 @@ overlapii = .FALSE.
 !check for any particle-particle overlaps (skip j=i)
 DO j = 1, ii-1
 	rimrj(:) = rNew(ii,:)-rNew(j,:)
+      !The next line uses the minimum image criteria to find the closest particle when using periodic boundary conditions
+      rimrj(:) = rimrj(:) - prd(:)*nint(rimrj(:)/(bdim(2,:)-bdim(1,:)))*(bdim(2,:)-bdim(1,:))
 	RRAD = rad(ii) + rad(j)
 	dist = DOT_PRODUCT(rimrj(:),rimrj(:)) - RRAD*RRAD
 	IF (dist< 0.0_pr) THEN
@@ -391,6 +433,8 @@ DO j = 1, ii-1
 END DO
 DO j = ii+1, np
 	rimrj(:) = rNew(ii,:)-rNew(j,:)
+      !The next line uses the minimum image criteria to find the closest particle when using periodic boundary conditions
+      rimrj(:) = rimrj(:) - prd(:)*nint(rimrj(:)/(bdim(2,:)-bdim(1,:)))*(bdim(2,:)-bdim(1,:))
 	RRAD = rad(ii) + rad(j)
 	dist = DOT_PRODUCT(rimrj(:),rimrj(:)) - RRAD*RRAD
 	IF (dist< 0.0_pr) THEN
@@ -401,14 +445,25 @@ END DO
 
 !check for any wall overlaps
 DO j=1,dims
-		!check maximum dimensions of boundary
-	        IF (rNew(ii,j) + rad(ii) > bdim(2,j)) THEN
-			overlapii = .TRUE.
-		END IF
-		!check minimum dimension of boundary
-	        IF (rNew(ii,j) - rad(ii) < bdim(1,j)) THEN
-			overlapii = .TRUE.
-		END IF
+   IF (prd(j)==1) THEN !if periodic boundary conditions, check for particles leaving boundary
+      !check maximum dimensions of boundary
+      IF (rNew(ii,j) > bdim(2,j)) THEN
+         overlapii = .TRUE.
+      END IF
+      !check minimum dimension of boundary
+      IF (rNew(ii,j) < bdim(1,j)) THEN
+         overlapii = .TRUE.
+      END IF
+   ELSE !non-periodic boundary conditions
+      !check maximum dimensions of boundary
+      IF (rNew(ii,j) + rad(ii) > bdim(2,j)) THEN
+         overlapii = .TRUE.
+      END IF
+      !check minimum dimension of boundary
+      IF (rNew(ii,j) - rad(ii) < bdim(1,j)) THEN
+         overlapii = .TRUE.
+      END IF
+   END IF
 END DO
 
 END SUBROUTINE checkOverlapI
@@ -476,6 +531,8 @@ ii = cseq(kk)%i
 jj = cseq(kk)%j
 
 dr(:) = r(ii,:) - r(jj,:)
+!The next line uses the minimum image criteria to find the closest particle when using periodic boundary conditions
+dr(:) = dr(:) - prd(:)*nint(dr(:)/(bdim(2,:)-bdim(1,:)))*(bdim(2,:)-bdim(1,:))
 dv(:) = v(ii,:) - v(jj,:)
 daccel(:) = accel(ii,:) - accel(jj,:)
 RRAD = rad(ii) + rad(jj)
@@ -561,15 +618,22 @@ ii = cseq(kk)%i
 !get index of wall involved
 jj = -cseq(kk)%j
 
-
 !Set correct minimized wall dimensions due to radius of particles
 !IF contacted maximum wall
-IF (jj <= 3) THEN 
-	bMr = bdim(2,jj) - rad(ii)
+IF (jj <= 3) THEN
+   IF (prd(jj)==1) THEN
+      bMr = bdim(2,jj)  !if periodic, then looking for time when center hits wall
+   ELSE
+      bMr = bdim(2,jj) - rad(ii) !if not periodic find time when the outer sphere hits wall
+   END IF
 !Else contacted minimum wall
 ELSE 
-jj = jj - 3 	!subtract 3 to get dimension of wall
-	bMr = bdim(1,jj) + rad(ii)
+   jj = jj - 3 	!subtract 3 to get dimension of wall
+   IF (prd(jj)==1) THEN
+      bMr = bdim(1,jj)
+   ELSE
+      bMr = bdim(1,jj) + rad(ii)
+   END IF
 END IF
 
 
@@ -602,11 +666,11 @@ END FUNCTION pwcollTime
 ! NOTE: v is NOT the global variable 
 !**********************************************************************
 
-SUBROUTINE wcollsion(ii,jj,v)
+SUBROUTINE wcollsion(ii,jj,v,r)
 IMPLICIT NONE
 
 INTEGER, INTENT(IN) :: ii, jj
-REAL(pr), INTENT(INOUT) :: v(dims)
+REAL(pr), INTENT(INOUT) :: v(dims), r(dims)
 
 INTEGER :: dimc, j
 
@@ -621,8 +685,17 @@ ELSE
 	dimc = j-3
 END IF
 
-!reflect velocity
-v(dimc) = -v(dimc)
+IF (prd(dimc)==1) THEN
+   !Need to move particle to the opposite side of the domain
+   IF (j <= 3) THEN !contacted maximum wall
+      r(dimc) = r(dimc) - (bdim(2,dimc)-bdim(1,dimc))
+   ELSE !Else contacted minimum wall
+      r(dimc) = r(dimc) + (bdim(2,dimc)-bdim(1,dimc))
+   END IF
+ELSE !non-periodic boundary condition
+   !reflect velocity
+   v(dimc) = -v(dimc)
+END IF
 
 END SUBROUTINE wcollsion
 
@@ -665,6 +738,8 @@ REAL(pr) :: Gct0(dims), t(dims), n(dims), nDotG0, nCrosst(dims)
 REAL(pr) :: twoBy7
 
 dr(:) = rj(:) - ri(:)
+!The next line uses the minimum image criteria to find the closest particle when using periodic boundary conditions
+dr(:) = dr(:) - prd(:)*nint(dr(:)/(bdim(2,:)-bdim(1,:)))*(bdim(2,:)-bdim(1,:))
 dist = DSQRT(DOT_PRODUCT(dr(:),dr(:)))
 n(:) = dr(:)/dist
 
@@ -861,6 +936,105 @@ END DO
 
 END SUBROUTINE sumEnergy
 
+!**********************************************************************
+! This subroutine adds in ghost particles to the rad, r, v, omega vector
+! for periodic boundary conditions so that they appear in any output and 
+! are passed back to the main program
+!
+! Be sure to only call this after a sucessful compeltion of a timeDrivenMDstep
+! because this routine assumes that no particles are overlapping with other 
+! particles or the walls 
+!
+! Inputs/Outputs:
+! modifies global rad, r, v, omega arrays and np_temp
+!**********************************************************************
+
+SUBROUTINE addGhostParticles()
+IMPLICIT NONE
+
+LOGICAL :: overlap
+INTEGER :: i, numOverlaps, jj, ii, j, jjj, k, jjjj, periodic_temp(dims)
+
+!Set all periodic_temp values to .FALSE.
+!Now, when check overlap is called, it will return all particles that are overlapping the edge of the domain
+!because no other particles are overlapping if timeDrivenMDstep was sucessfully completed
+DO i=1,dims
+   periodic_temp(i) = 0
+END DO
+
+CALL checkOverlap(r,overlap,numOverlaps,periodic_temp)
+!Now all particles that need ghost particles added are stored in cseq(:)
+
+n_ghost = 0 !stores the number of ghost particles found
+DO i=1,numOverlaps
+   IF (cseq(i)%j>0) THEN
+      WRITE(*,*) "ERROR IN addGhostParticles, NON-WALL COLLISION DETECTED" !should not find any pp-collisions at this time
+   END IF
+   ii = cseq(i)%i !index of the particle involved
+   jj = -cseq(i)%j
+   n_ghost = n_ghost+1
+
+   !add a ghost particle
+   r_ghost(n_ghost,:) = r(ii,:)
+   v_ghost(n_ghost,:) = v(ii,:)
+   w_ghost(n_ghost,:) = w(ii,:)
+   rad_ghost(n_ghost) = rad(ii)
+
+   !move ghost particle to other side of domain
+   IF (jj>3) THEN !contacted the negative boundary
+      jj = jj-3
+      r_ghost(n_ghost,jj) = r_ghost(n_ghost,jj)+bdim(2,jj)-bdim(1,jj) !add a positive domain length
+   ELSE !contacted the positive boundary
+      r_ghost(n_ghost,jj) = r_ghost(n_ghost,jj)-bdim(2,jj)+bdim(1,jj) !subtract a box length off ghost particle r
+   END IF
+
+   !Check if current particle has overlapped with other walls (need to add additional ghost particles)
+   DO j = 1, i-1
+      IF (ii == cseq(j)%i) THEN
+         n_ghost = n_ghost+1
+
+         !add a ghost particle
+         r_ghost(n_ghost,:) = r(ii,:)
+         v_ghost(n_ghost,:) = v(ii,:)
+         w_ghost(n_ghost,:) = w(ii,:)
+         rad_ghost(n_ghost) = rad(ii)
+
+         jjj = -cseq(j)%j !jjj is index of second wall
+         r_ghost(n_ghost,:) = r_ghost(n_ghost-1,:) !sets coordinates to that of the previous ghost particle
+         IF (jjj>3) THEN !contacted the negative boundary
+            jjj = jjj-3
+            r_ghost(n_ghost,jjj) = r_ghost(n_ghost,jjj)+bdim(2,jjj)-bdim(1,jjj) !add a positive domain length
+         ELSE !contacted the positive boundary
+            r_ghost(n_ghost,jjj) = r_ghost(n_ghost,jjj)-bdim(2,jjj)+bdim(1,jjj) !subtract a box length off ghost particle r
+         END IF
+         !In 3d, if particle is on corner of the domain (contacting 3-walls at the same time) need to add the 6th particle on the opposite corner.
+         !The current loop would only add 7 of the 8 necessary ghost particles
+         DO k = 1, j-1
+            IF (ii==cseq(k)%i) THEN
+               n_ghost = n_ghost+1
+               
+               !add a ghost particle
+               r_ghost(n_ghost,:) = r(ii,:)
+               v_ghost(n_ghost,:) = v(ii,:)
+               w_ghost(n_ghost,:) = w(ii,:)
+               rad_ghost(n_ghost) = rad(ii)
+               
+               jjjj = -cseq(k)%j !jjjj is the index of the third wall
+               r_ghost(n_ghost,:) = r_ghost(n_ghost-1,:) ! set the coordinates to that of the previous ghost particle
+               IF (jjjj>3) THEN !contacted the negative boundary
+                  jjjj = jjjj-3
+                  r_ghost(n_ghost,jjjj) = r_ghost(n_ghost,jjjj) - bdim(2,jjjj)+bdim(1,jjjj) !subtract a positive domain length in the jjjj dimension
+               ELSE
+                  r_ghost(n_ghost,jjjj) = r_ghost(n_ghost,jjjj) + bdim(2,jjjj)-bdim(1,jjjj) !add a domain length
+               END IF
+            END IF
+         END DO
+      END IF
+   END DO
+END DO
+
+
+END SUBROUTINE addGhostParticles
 
 
 !**********************************************************************
@@ -869,8 +1043,8 @@ END SUBROUTINE sumEnergy
 
 !**********************************************************************
 ! This subroutine is called by the main program and initializes the system
-! of particles. The parameters are read from a file titled init.dat that 
-! must be located in the lagrangian folder. The order of the parameters in
+! of particles. The parameters are read from a file specified in the wlt_3d
+! input file. The order of the parameters in
 ! the input file cannot be changed. Listed below is the required order of 
 ! parameters:
 !
@@ -915,6 +1089,7 @@ END SUBROUTINE sumEnergy
 SUBROUTINE init(npExt,radExt,massExt,F)
 
 USE wlt_vars	!for access to dimensions and box size
+USE io_3d_vars  !for access to the name of the lagrangian input file
 
 IMPLICIT NONE
 
@@ -923,13 +1098,21 @@ INTEGER, INTENT(OUT) :: npExt
 REAL(pr), ALLOCATABLE, INTENT(OUT) :: F(:,:) 
 REAL(pr), ALLOCATABLE :: radExt(:), massExt(:)
 
-INTEGER :: i, j, k, dummy, ind=1, wdims, num
-LOGICAL :: init_overlap
+INTEGER :: i, j, k, dummy, ind=1, wdims, num, ghost_allocate
+LOGICAL :: init_overlap, file_exists
 
 REAL(pr) :: fourpiOthree
 
-OPEN(unit=11,file="lagrangian/init.dat")
 
+INQUIRE(FILE=TRIM(lagrangian_file), EXIST=file_exists)
+
+IF (file_exists) THEN
+   OPEN(unit=11,file=TRIM(lagrangian_file))
+ELSE
+   WRITE(*,*) " " 
+   WRITE (*,*) "ERROR: Input file ", TRIM(lagrangian_file), "does not exist. Exiting program."
+   STOP
+END IF
 
 
 READ(11,*) !This is the input file for the event driven molecular dynamics program
@@ -970,17 +1153,31 @@ wdims = 2*dims-3
 !cseq is allocated to np+np*(np-1) because that is the maximum number of overlap pairs possible
 ALLOCATE(rad(np),mass(np),r(np,dims), v(np,dims), w(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
 ALLOCATE(massExt(np),inertia(np),radExt(np))
+IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
+   ghost_allocate = np*(4*dims-4)
+   ALLOCATE(rad_ghost(ghost_allocate),r_ghost(ghost_allocate,dims),v_ghost(ghost_allocate,dims),w_ghost(ghost_allocate,dims))
+END IF
+
 
 DO i=1,np
 	READ(11,*) dummy, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3)
 END DO
 
 !Check that there are no overlapping particles or partiles outside system
-CALL checkoverlap(r,init_overlap,num)
+CALL checkoverlap(r,init_overlap,num,prd)
 IF (init_overlap) THEN
-	WRITE(*,*) "ERROR: Particle coordinates in init.dat cause overlap (with other particle or wall), Exiting"
+	WRITE(*,*) "ERROR: Particle coordinates in", TRIM(lagrangian_file), "cause overlap (with other particle or wall), Exiting"
 	STOP
 END IF
+
+!Check to make sure that the box size is at least 4Rmax in each periodic
+!direction so that the minimum image criteria holds.
+DO i=1,dims
+   IF(prd(i) .AND. bdim(2,i)-bdim(1,i) < 4_pr*MAXVAL(rad(:))) THEN
+      WRITE(*,*) "ERROR: Domain size in the ", i,"direction needs to be at least ", 4_pr*MAXVAL(rad(:)), "for periodic boundary conditions."
+      STOP
+   END IF
+END DO
 
 !Calculate properties of the particles and store in variables to output
 fourpiOthree = 16.0_pr*DATAN(1.0_pr)/3.0_pr
@@ -993,6 +1190,11 @@ radMax = MAXVAL(rad(:))
 
 npExt = np
 
+IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
+   CALL addGhostParticles
+END IF
+
+CLOSE(UNIT=11)
 
 END SUBROUTINE init
 
@@ -1026,7 +1228,7 @@ CHARACTER(len=4) :: number
 !if not, open the file and write the information
 inquire(unit=12,opened=lopen)
 IF (.NOT. lopen) THEN
-	OPEN(unit=12,file="lagrangian/output/information.dat",RECL=10000)
+	OPEN(unit=12,file="lagrangian/output/"//TRIM(file_gen)//"information.dat",RECL=10000)
 
 WRITE(12,*) "Simulation information for the molecular dynamics routine."
 WRITE(12,*)
@@ -1053,7 +1255,7 @@ WRITE(number,100) psFrame
 100 FORMAT(I4.4)
 
 
-OPEN(unit=19,file="lagrangian/output/output_"//number//".dat",RECL=10000)
+OPEN(unit=19,file="lagrangian/output/"//TRIM(file_gen)//"output_"//number//".dat",RECL=10000)
 WRITE(19,*) "Positions and velocities for current time step."
 WRITE(19,*)
 WRITE(19,*) simTime, "	current system time"
@@ -1065,6 +1267,7 @@ WRITE(19,*) "ParticleNum, Position (x,y,z if applicable), Velocity &
 DO i=1,np
 	WRITE(19,*) i, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3), accel(i,:)
 END DO
+
 
 CLOSE(unit=19)
 
@@ -1100,7 +1303,7 @@ WRITE(number,100) psFrame
 100 FORMAT(I4.4)
 
 
-OPEN(unit=14, file="lagrangian/frames/frame_"//number//".ps",&
+OPEN(unit=14, file="lagrangian/frames/"//TRIM(file_gen)//"frame_"//number//".ps",&
 	& RECL = 1000)
 
 !set the width and height of the resulting postscript file
@@ -1137,6 +1340,10 @@ DO i=1,np
 	!WRITE(14,*) "(", i, ") show newpath"
 	!WRITE(14,*) r(i,1)+rad*0.01, " ", r(i,2)+rad*0.01, " moveto (", i, ") show newpath"
 END DO
+!display ghost particles
+DO i=1,n_ghost
+	WRITE(14,*) r_ghost(i,1)-bdim(1,1)," ",r_ghost(i,2)-bdim(1,2)," ",rad_ghost(i)," c"
+END DO
 
 WRITE(14,*) "stroke showpage "
 
@@ -1144,6 +1351,138 @@ CLOSE(unit=14)
 
 END SUBROUTINE psprint
 
+!**********************************************************************
+
+SUBROUTINE vtk_print(vtk_frame)
+IMPLICIT NONE
+
+INTEGER, INTENT(IN) :: vtk_frame
+
+INTEGER :: i,j
+CHARACTER(len=4) :: number
+
+
+WRITE(number,100) vtk_frame
+100 FORMAT(I4.4)
+
+
+IF (vtk_frame == 0) THEN   !create file to draw the system boundaries
+   OPEN(unit=22, file="lagrangian/vtk_frames/"//TRIM(file_gen)//"box.vtk",&
+	& RECL = 1000)
+!   OPEN(unit=22, file="lagrangian/vtk_frames/box.vtk")
+   
+   !Create file for the box dimensions
+   WRITE(22,'(A)') "# vtk DataFile Version 2.0"
+   WRITE(22,'(A)') "Unstructured grid legacy vtk file with point scalar data"
+   WRITE(22,'(A)') "ASCII"
+   WRITE(22,*)
+   WRITE(22,'(A)') "DATASET POLYDATA"
+   WRITE(22,'(A)') "POINTS 8 float"
+   IF (dims == 3) THEN !use all three dimensions of the box
+      WRITE(22,*) bdim(1,1), bdim(1,2), bdim(1,3)
+      WRITE(22,*) bdim(2,1), bdim(1,2), bdim(1,3)
+      WRITE(22,*) bdim(2,1), bdim(2,2), bdim(1,3)
+      WRITE(22,*) bdim(1,1), bdim(2,2), bdim(1,3)
+      WRITE(22,*) bdim(1,1), bdim(1,2), bdim(2,3)
+      WRITE(22,*) bdim(2,1), bdim(1,2), bdim(2,3)
+      WRITE(22,*) bdim(2,1), bdim(2,2), bdim(2,3)
+      WRITE(22,*) bdim(1,1), bdim(2,2), bdim(2,3)
+   ELSE
+      WRITE(22,*) bdim(1,1), bdim(1,2), 0
+      WRITE(22,*) bdim(2,1), bdim(1,2), 0
+      WRITE(22,*) bdim(2,1), bdim(2,2), 0
+      WRITE(22,*) bdim(1,1), bdim(2,2), 0
+      WRITE(22,*) bdim(1,1), bdim(1,2), 0
+      WRITE(22,*) bdim(2,1), bdim(1,2), 0
+      WRITE(22,*) bdim(2,1), bdim(2,2), 0
+      WRITE(22,*) bdim(1,1), bdim(2,2), 0
+   END IF
+   WRITE(22,'(A)') "POLYGONS 6 30"
+   WRITE(22,'(A)') "4 0 1 2 3"
+   WRITE(22,'(A)') "4 4 5 6 7"
+   WRITE(22,'(A)') "4 0 1 5 4"
+   WRITE(22,'(A)') "4 2 3 7 6"
+   WRITE(22,'(A)') "4 0 4 7 3"
+   WRITE(22,'(A)') "4 1 2 6 5"
+   
+   CLOSE(unit=22)
+   
+END IF
+
+OPEN(unit=21, file="lagrangian/vtk_frames/"//TRIM(file_gen)//"frame_"//number//".vtk",&
+     & RECL = 1000)
+!OPEN(unit=21, file="lagrangian/vtk_frames/frame_"//number//".vtk",&
+!	& RECL = 1000)
+
+!create file for particle information
+WRITE(21,'(A)') "# vtk DataFile Version 2.0"
+WRITE(21,'(A)') "Unstructured grid legacy vtk file with point scalar data"
+WRITE(21,'(A)') "ASCII"
+WRITE(21,*)
+WRITE(21,'(A)') "DATASET UNSTRUCTURED_GRID"
+WRITE(21,'(A,I,A)') "POINTS", np+n_ghost," double"
+DO i=1,np
+   IF (dims==3) THEN
+      WRITE(21,*) (r(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (r(i,j),j=1,dims), 0
+   END IF
+END DO
+DO i=1,n_ghost
+   IF (dims==3) THEN
+      WRITE(21,*) (r_ghost(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (r_ghost(i,j),j=1,dims), 0
+   END IF
+END DO  
+WRITE(21,*)
+WRITE(21,'(A,I)') "POINT_DATA", np+n_ghost
+WRITE(21,'(A)') "SCALARS radii double"
+WRITE(21,'(A)') "LOOKUP_TABLE default"
+DO i=1,np
+   WRITE(21,*) rad(i)
+END DO
+DO i=1,n_ghost
+   WRITE(21,*) rad_ghost(i)
+END DO  
+WRITE(21,*) 
+WRITE(21,'(A)') "VECTORS velocity double"
+DO i=1,np
+   IF (dims==3) THEN
+      WRITE(21,*) (v(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (v(i,j),j=1,dims), 0
+   END IF
+END DO
+DO i=1,n_ghost
+   IF (dims==3) THEN
+      WRITE(21,*) (v_ghost(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (v_ghost(i,j),j=1,dims), 0
+   END IF
+END DO
+WRITE(21,*) 
+WRITE(21,'(A)') "VECTORS angular_velocity double"
+DO i=1,np
+   IF (dims==3) THEN
+      WRITE(21,*) (w(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (w(i,j),j=1,dims), 0
+   END IF
+END DO
+DO i=1,n_ghost
+   IF (dims==3) THEN
+      WRITE(21,*) (w_ghost(i,j),j=1,dims)
+   ELSE
+      WRITE(21,*) (w_ghost(i,j),j=1,dims), 0
+   END IF
+END DO
+WRITE(21,*) 
+
+CLOSE(unit=21)
+
+
+END SUBROUTINE vtk_print
 
 !**********************************************************************
 

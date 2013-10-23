@@ -603,6 +603,7 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
+IF (use_lagrangian) THEN
 !********
  	! Initialize particles -------------------------------------------
         CALL init(num_particle,rad_particle,mass_particle,F_particle)
@@ -614,10 +615,13 @@ PROGRAM wavelet_transform
         !call output routine to write initial conditions
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
         CALL psprint(t,iwrite)
+	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
+!        use_lagrangian = .FALSE.
 	! ----------------------------------------------------------------
 !********
+END IF
 
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
@@ -812,13 +816,16 @@ PROGRAM wavelet_transform
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
+IF (use_lagrangian) THEN
 !**********
         !Data output for lagragian module
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
         CALL psprint(t,iwrite)
+	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
 !***********
+END IF
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -1032,13 +1039,16 @@ PROGRAM wavelet_transform
   IF (IC_restart_mode .eq. 2) THEN 
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
+IF (use_lagrangian) THEN
 !**********
      !Data output for lagragian module
      CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
      CALL psprint(t,iwrite)
+     CALL vtk_print(iwrite)
      CALL momentumOutput(t) 
      CALL energyOutput(t)
 !***********
+END IF
 
      iwrite = iwrite + 1
   END IF
@@ -1273,11 +1283,12 @@ PROGRAM wavelet_transform
      END IF
      CALL timer_stop(4)
 
+IF(use_lagrangian) THEN
 !**********
      !Advance particles to time t+dt
          CALL timeDrivenMDstep(dt,F_particle,t-dt,r_particle,v_particle,w_particle)
 !**********     
-
+END IF
 
      CALL user_post_process
      
@@ -1406,14 +1417,16 @@ PROGRAM wavelet_transform
         !--Save the solution
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
-
+IF(use_lagrangian) THEN
 !**********
         !Data output for lagragian module
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
         CALL psprint(t,iwrite)
+	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
 !***********
+END IF
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
@@ -1611,7 +1624,7 @@ PROGRAM wavelet_transform
      call release_cache()
 #endif 
      
-     
+
   END DO
   !*************************************************************
   !  END TIME INTEGRATION LOOP
