@@ -150,7 +150,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, verb_level )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, verb_level, do_pre_init_DB )
     USE precision
     USE share_consts
     USE pde
@@ -165,9 +165,12 @@ CONTAINS
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
+    LOGICAL, INTENT(IN), OPTIONAL :: do_pre_init_DB
     INTEGER   :: i, do_verb_level
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
+
+    
     
     ! set pre-init parameters
     j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
@@ -179,8 +182,8 @@ CONTAINS
 
     
     IF (.NOT.TRANSFORM_TO_REAL) THEN
-       SAVE_TREE = .FALSE.               ! the tree has not been saved
-       RETURN
+        SAVE_TREE = .FALSE.               ! the tree has not been saved
+        RETURN
     END IF
 
     do_verb_level = 0
@@ -191,10 +194,13 @@ CONTAINS
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
     n_diff = 1
-    DO i=1,dim
-       xyzlimits(1,i) = xx(0,i)
-       xyzlimits(2,i) = xx(nxyz(i),i)
-    END DO
+
+    !In Parallel, for do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
+    !That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
+    !DO i=1,dim
+    !   xyzlimits(1,i) = xx(0,i)
+    !   xyzlimits(2,i) = xx(nxyz(i),i)
+    !END DO
 
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
@@ -214,28 +220,28 @@ CONTAINS
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
     IF(prd(1) == 1) THEN
-       ibc(1)=0
-       ibc(2)=0
-       grid(1)=0
+        ibc(1)=0
+        ibc(2)=0
+        grid(1)=0
     END IF
     IF(prd(2) == 1) THEN
-       ibc(3)=0
-       ibc(4)=0
-       grid(2)=0
+        ibc(3)=0
+        ibc(4)=0
+        grid(2)=0
     END IF
     IF(prd(3) == 1) THEN
-       ibc(5)=0
-       ibc(6)=0
-       grid(3)=0
+        ibc(5)=0
+        ibc(6)=0
+        grid(3)=0
     END IF
     
     !-----------------------------------------------------------
     ! CALL check_inputs(...)
     jd = 1
     IF(dim==2) THEN
-       mxyz(3) = 1
-       prd(3) = 1
-       jd = 0 
+        mxyz(3) = 1
+        prd(3) = 1
+        jd = 0 
     END IF
     !-----------------------------------------------------------
     !-----------------------------------------------------------
@@ -247,22 +253,44 @@ CONTAINS
     n_var_adapt(:,0) = .TRUE.
     n_var_interpolate(:,0) = .TRUE.
     DO i=1,n_var        
-       n_var_index(i) = i        
+        n_var_index(i) = i        
+    END DO
+
+
+    IF (par_rank.EQ.0)   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
+    IF (do_pre_init_DB==.TRUE.) THEN        
+        !-----------------------------------------------------------
+        ! Initialize tree; compute the domain decomposition; initialize transform related things
+        ! pre-init called from main in parallel
+    !!$    IF (par_size.EQ.1) 
+        CALL pre_init_DB
+        
+#ifdef MULTIPROC
+        RETURN
+#endif     
+    END IF
+    
+    
+
+
+    DO i=1,dim
+        xyzlimits(1,i) = xx(0,i)
+        xyzlimits(2,i) = xx(nxyz(i),i)
+        IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
     END DO
     
-    !-----------------------------------------------------------
-    ! Initialize tree; compute the domain decomposition; initialize transform related things
-    ! pre-init called from main in parallel
-!!$    IF (par_size.EQ.1) 
-    CALL pre_init_DB
-    CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-         j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+        
     
+    CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+    
+    WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
+
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
-         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+            CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+            nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
     
     ! make sure the tree used for the transform does not interfere 
     !  with the tree which will be used for visualization
@@ -274,12 +302,13 @@ CONTAINS
     DEALLOCATE (n_var_index)
     
     IF (par_rank.EQ.0.AND.do_verb_level.GT.0) THEN
-       IF (SAVE_TREE) THEN
-          PRINT *, 'aux_0: transform to real - done, the database still exists'
-       ELSE
-          PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
-       END IF
+        IF (SAVE_TREE) THEN
+            PRINT *, 'aux_0: transform to real - done, the database still exists'
+        ELSE
+            PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
+        END IF
     END IF
+    
 
   END SUBROUTINE aux_0
   !------------------------------------------------------------------------------------------------
