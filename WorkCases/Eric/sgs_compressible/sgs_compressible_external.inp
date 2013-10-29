@@ -1,6 +1,6 @@
 #------------------------------------------------------------------#
 # General input file format                                        #
-#                                                                  #
+                                                                  #
 # comments start with # till the end of the line                   #
 # string constant are quoted by "..." or '...'                     #
 # boolean can be (T F 1 0 on off) in or without ' or " quotes      #
@@ -15,15 +15,17 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'sgs_compressible'
-results_dir = 'results'
+#file_gen = 'benchmark_LDKMG_3d_R2000_M0p3_aspect2L2L2.'
+file_gen = 'sgs_compressible_external.'
+#results_dir = '/usr/var/tmp/erbr9570/cylinder_LDKMG/results_benchmark_LDKMG_3d_R3900_M0p3/aspect2L2L2/'
+results_dir = './results_test/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 3		#  dim (2,3), # of dimensions
-coord_min = -11.0,-9.0,-3.0	#  XMIN, YMIN, ZMIN, etc
+coord_min = -11.0,-9.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  27.0, 9.0, 3.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
@@ -31,7 +33,7 @@ j_lev_init = 2          	#  starts adapting IC by having all the points on this 
 #j_IC = 6                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3         	#  J_MN
 #J_MX = 6            	#  J_MX
-J_MX = 8            	#  J_MX- debugging
+J_MX = 4            	#  J_MX- debugging
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -40,7 +42,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 76,36,2	#  Mx, etc
+M_vector = 10,5,2	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -53,9 +55,9 @@ i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 3.0000000e-1  	#  EPS used to adapt initial grid  
-eps_run  = 3.0000000e-1  	#  EPS used in run  
-eps_adapt_steps = 1000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_adapt_steps = 0200             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -125,16 +127,16 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.00000e+00   	#  tbeg  
 t_end = 3.00000e+02	#  tend  
-dt = 5.00000e-04      #  dt
+dt = 7.50000e-04      #  dt
 #dt = 1.00000e-05      #  dt
 dtmax = 2.0000000e-03 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
-t_adapt = 1.0000000e-10 #0.0    # when t > t_adapt use an adaptive time step if possible
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 9.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -184,7 +186,7 @@ domain_imbalance_tol = 0.85,0.93,0.98
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
 debug_level               = 0      #  debug
-verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
@@ -233,23 +235,34 @@ Cs_in                  = 500.00     # Cs_in:           Eddy viscosity coefficien
 Ciso_in                = 500.00     # Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
 Pra_t_in               = 500.00     # Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
 C_f_in                 = 500.00     # C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_sgs_in          = 500.00     # C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_star_in         = 500.00     # C_diss_star_in:  SGS second dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_sol_in          = 500.00     # C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
 C_diss_dilat_in        = 500.00     # C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_pi_in                = 500.00     # C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
-limit_C                = T          # limit_c:         Enforce upper limit on the magnitude of model coefficients')
-Cs_in                  = 500.00     # Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
-Pra_t_in               = 500.00     # Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
-C_f_in                 = 500.00     # C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_sgs_in          = 500.00     # C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_star_in         = 500.00     # C_diss_star_in:  SGS second dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_dilat_in        = 500.00     # C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_pi_in                = 500.00     # C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
-limit_C                = T          # limit_c:         Enforce upper limit on the magnitude of model coefficients')
-clip_nu_nut            = F          # clip_nu_nut:  clipping for turbulent viscosity
-clip_Cs                = F          # clip_Cs:      clipping for Smagorinsky constant
-delta_L2weight         = 1.0        # delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        = T          # ksgs_initialize: initialize k_sgs to a background state
+C_pi_in                = 1.00       # C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
+mdl_int_type	       = 1          # Model integration type:   1 - fully explicit
+				    #				2 - hybrid: dissipation terms implicit
+				    #				3 - fully implicit
+                                    # Model coefficient types:	0 - turn off model term
+                                    #  				1 - constant coefficient
+                                    #  				2 - dynamic coefficient, clipped
+                                    #  				3 - dynamic coefficient
+Cs_type			= 2
+Pra_t_type		= 2
+C_f_type		= 2
+C_diss_sol_type		= 2
+C_diss_dilat_type	= 2
+C_pi_type 		= 0
+q_coeff_type		= 3   	# q_coeff_type:  type of Germano coefficeint for q_k:  1 - Pra_t, 2 - 1/Pra_t, 3 - Cs/Pra_t
+filt_C               	= F   	# filt_c:        use lowpass pilter as pseudo-volume averaging on coefficients 
+lagrangian_avg          = F   	# lagrangian_avg: use lagrangian path averaging for Cs and Pra_t 
+	rlx_coeff       	= 1.0   # rlx_coeff: relaxation timescale coefficient for lagrangian averaging
+	diff_coeff      	= 1.0   # diff_coeff: lengthscale coefficient for diffusive term in lagrangian path-tube averaging
+	lagrange_initialize	= T     # lagrange_initialize:  initialize lagrangian averaged variables to zero 
+
+clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
+postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
+clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
+delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
+ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -268,7 +281,7 @@ mdl_filt_type_test = 6        	# dyn mdl test filter, 0 - 6
 lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
 lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
 lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
-lowpassfilt_support = 1 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support = 4 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
 lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
 lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
 
@@ -377,6 +390,7 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     saveQcrit    = T  # saveQcrit: save Q criterion
+    saveQ_k      = F  # saveQ_k:  save q_k
 #####################################
 
 ############Obstacle############    ERIC: not used for channel flow
@@ -424,7 +438,7 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
     no_slip = T                 #  use no slip condition for CBVP (NS only)
 
     #PENALIZATION TYPE
-    eta_b      	= 5.000000e-03     # penalization parameter
+    eta_b      	= 1.000000e-02     # penalization parameter
     eta_c  	= 1.000000e-01     # penalization parameter for no-slip (VP)
     porosity 	= 1.000000e-01     # Brinkman porosity
 #Eric's penalization zone parameters
