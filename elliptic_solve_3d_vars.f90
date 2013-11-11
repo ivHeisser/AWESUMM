@@ -11,9 +11,10 @@ MODULE elliptic_vars
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: i_gmres_zone
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_gmres_zone
   INTEGER :: thickness_elliptic_zone
+  LOGICAL :: elliptic_project ! if T, perform additional zero-mean projection every iteration ad on every level
   LOGICAL :: elliptic_zone_active
   LOGICAL :: BC_zone
-  LOGICAL :: GMRESflag, BiCGSTABflag, IterMeth, diagnostics_elliptic
+  LOGICAL :: GMRESflag, BiCGSTABflag, IterMeth, diagnostics_elliptic, display_Vcycle
   LOGICAL :: Jacoby_correction, multigrid_correction, GMRES_correction
   LOGICAL :: zero_mean ! T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
   LOGICAL :: set_to_zero_if_diverged ! T - set the solution of elliptic problem to zero if diverged, F - do not do anything

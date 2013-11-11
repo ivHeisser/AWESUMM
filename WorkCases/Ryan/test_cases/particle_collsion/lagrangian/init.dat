@@ -7,7 +7,6 @@
    0.90000000000000      	Coefficient of Restitution
   0.10000000000000E+000 	Coefficient of Friction
   1.000000000000000E-010 	Small number to prevent numerical errors
-  -12.77780000000000       -5.00000000000000      	Dimensions of box in vector format (box extends to + and - directions)
   0.000000000000000E+000  0.000000000000000E+000 	Gravity in system in vector  format
  
  Start of positions and coordinates of particles

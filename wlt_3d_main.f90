@@ -106,7 +106,7 @@ PROGRAM wavelet_transform
 
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
-
+  
 !*******  
   !--Langrangian variables
   INTEGER :: num_particle, iiii !iiii is used in initialization loop
@@ -606,15 +606,16 @@ PROGRAM wavelet_transform
 IF (use_lagrangian) THEN
 !********
  	! Initialize particles -------------------------------------------
-        CALL init(num_particle,rad_particle,mass_particle,F_particle)
+        CALL init(num_particle,rad_particle,mass_particle)
         ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim))
-	!currently F_particle in init is the acceleration, therefore need to multiply by mass
+        ALLOCATE(F_particle(num_particle,dim))
+	!set the fluid force on all particles to zero
 	DO iiii = 1, num_particle
-        	F_particle(iiii,:) = F_particle(iiii,:)*mass_particle(iiii)
+        	F_particle(iiii,:) = 0.0_pr
 	END DO
         !call output routine to write initial conditions
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
-        CALL psprint(t,iwrite)
+!        CALL psprint(t,iwrite)
 	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
@@ -691,8 +692,6 @@ END IF
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
-
-
 
         CALL user_post_process
         !
@@ -820,7 +819,7 @@ IF (use_lagrangian) THEN
 !**********
         !Data output for lagragian module
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
-        CALL psprint(t,iwrite)
+!        CALL psprint(t,iwrite)
 	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
@@ -1043,7 +1042,7 @@ IF (use_lagrangian) THEN
 !**********
      !Data output for lagragian module
      CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
-     CALL psprint(t,iwrite)
+!     CALL psprint(t,iwrite)
      CALL vtk_print(iwrite)
      CALL momentumOutput(t) 
      CALL energyOutput(t)
@@ -1118,7 +1117,6 @@ END IF
      END IF
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'eps = ', eps
      
-
      !
      ! Setup up any model filter masks needed 
      !
@@ -1224,30 +1222,6 @@ END IF
      
      CALL user_pre_process
      
-     !--Calculate cfl
-     CALL timer_reset(8); CALL timer_start(8)
-     CALL cal_cfl (u(:,1:n_integrated), cfl)
-     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-     IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
-        ! we will come up with an input flag for this as soona s I can. D.G.
-        !IF( dt >= dtwrite ) THEN
-        !   dt = dtwrite !limit dt based on dtwrite
-        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
-        !END IF
-        cfl = cflmax
-        dt_changed = .TRUE.
-     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
-        dt_changed = .FALSE.
-        IF( dt < dt_original) dt_changed = .TRUE.
-     END IF
-     CALL timer_stop(8)
-
-
      !
      !  time advancement 
      !
@@ -1282,7 +1256,7 @@ END IF
         CALL parallel_finalize; STOP
      END IF
      CALL timer_stop(4)
-
+     
 IF(use_lagrangian) THEN
 !**********
      !Advance particles to time t+dt
@@ -1305,28 +1279,28 @@ END IF
      END IF
      !end debug  
 
-!!$     !--Calculate cfl
-!!$     CALL timer_reset(8); CALL timer_start(8)
-!!$     CALL cal_cfl (u(:,1:n_integrated), cfl)
-!!$     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-!!$     IF (cfl>cflmax) THEN !--Limit time step
-!!$        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-!!$        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-!!$        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
-!!$        ! we will come up with an input flag for this as soona s I can. D.G.
-!!$        !IF( dt >= dtwrite ) THEN
-!!$        !   dt = dtwrite !limit dt based on dtwrite
-!!$        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
-!!$        !END IF
-!!$        cfl = cflmax
-!!$        dt_changed = .TRUE.
-!!$     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-!!$        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-!!$        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
-!!$        dt_changed = .FALSE.
-!!$        IF( dt < dt_original) dt_changed = .TRUE.
-!!$     END IF
-!!$     CALL timer_stop(8)
+     !--Calculate cfl
+     CALL timer_reset(8); CALL timer_start(8)
+     CALL cal_cfl (u(:,1:n_integrated), cfl)
+     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
+     IF (cfl>cflmax) THEN !--Limit time step
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
+        ! we will come up with an input flag for this as soona s I can. D.G.
+        !IF( dt >= dtwrite ) THEN
+        !   dt = dtwrite !limit dt based on dtwrite
+        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+        !END IF
+        cfl = cflmax
+        dt_changed = .TRUE.
+     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
+        dt_changed = .FALSE.
+        IF( dt < dt_original) dt_changed = .TRUE.
+     END IF
+     CALL timer_stop(8)
      
      
      !
@@ -1336,13 +1310,10 @@ END IF
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
 
-
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
      CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
           n_var_index(:),scl, scl_fltwt)
-
-
 
      IF ( BTEST(debug_level,0) ) THEN
         DO i=1,n_var
@@ -1365,8 +1336,6 @@ END IF
      !CALL resolved_stats(u, j_mn, 0)
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
-
-
 
 
      !************ Forward Wavelet Transform ****************
@@ -1410,8 +1379,7 @@ END IF
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
-
-     IF (t  >= twrite .OR. test_forcewrite ) THEN   
+     IF (t  >= twrite .OR. test_forcewrite ) THEN  
 
 
         !--Save the solution
@@ -1421,7 +1389,7 @@ IF(use_lagrangian) THEN
 !**********
         !Data output for lagragian module
         CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
-        CALL psprint(t,iwrite)
+!        CALL psprint(t,iwrite)
 	CALL vtk_print(iwrite)
         CALL momentumOutput(t) 
         CALL energyOutput(t)
@@ -1486,9 +1454,6 @@ END IF
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
           adj_type, scl , new_grid)
-
-
-
      
      
      IF ( BTEST(verb_level,2) ) THEN
@@ -1536,7 +1501,6 @@ END IF
      END IF
 
 
-
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -1582,8 +1546,6 @@ END IF
         penal = user_chi(nwlt,t)
      END IF
      
-
-
      !
      !--Calculate error
      !
@@ -1624,7 +1586,7 @@ END IF
      call release_cache()
 #endif 
      
-
+     
   END DO
   !*************************************************************
   !  END TIME INTEGRATION LOOP

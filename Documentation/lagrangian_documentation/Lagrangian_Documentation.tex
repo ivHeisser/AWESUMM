@@ -1,4 +1,4 @@
-\documentclass[10pt,letterpaper]{report}
+\documentclass[10pt,letterpaper]{article}
 \usepackage[latin1]{inputenc}
 \usepackage{amsmath}
 \usepackage{amsfonts}
@@ -8,6 +8,10 @@
 \usepackage{tabularx}
 \usepackage{epstopdf}
 \usepackage[strict]{changepage} %for adjusting column widths
+\usepackage{lscape}
+\usepackage{multirow}
+\usepackage{color}
+\usepackage[margin=1in]{geometry}
 
 \title{Lagrangian Particle Tracking Module Documentation}
 \author{Ryan Goetsch}
@@ -17,50 +21,202 @@
 \maketitle
 
 \begin{abstract}
-This Lagrangian particle tracking module is used to simulate a system of spherical particles, accounting for all collisions and any forces acting on the particles. This module can simulate both two, and three dimensional systems. A hard sphere model is used. This model assumes that the contact forces are impulses and the contact time is infinitesimally small. This simulation uses a time driven based algorithm that detects collisions after they occur. This module is intended to be used in conjunction with a CFD routine to simulate bi-phase fluid flows.
+This Lagrangian particle tracking module is used to simulate a system of spherical particles, accounting for all collisions and any forces acting on the particles. This module can simulate both two, and three dimensional systems with all translational and rotational degrees of freedom. In addition, the module can handle a unique external force on each particle. A hard sphere model is used. This model assumes that the contact forces are impulses and the contact time is infinitesimally small. The effects of a coefficient restitution and friction are accounted for. This simulation uses a time driven based algorithm that detects collisions after they occur by looking for overlaps. This module is intended to be used in conjunction with a CFD routine to simulate bi-phase fluid flows.
 \end{abstract}
 
-\section{Introduction}
+%\section{Introduction}
 
-Add introduction
+%(Add introduction)
 
-\section{Instructions for Use}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Instructions for Use/Tutorial}
 
-To implement this Lagrangian module into a main program, add the statement {\tt USE lagrangian} to the top of the main program. This will give it access to the subroutines used to simulate the particles. In addition, the variables defined in Table~\ref{table:main_vars} must be declared. 
+In this section, a brief overview of how to use the Lagrangian module will be presented. We will walk through the step by step set-up and use of a typical case. Various example cases can be found in the following location:\\
+\verb$WorkCases/Ryan/test_cases/$
+\begin{itemize}
+\item {\tt 10particles} - Simple 2D case
+\item {\tt 10particles\_gravity} - Simple 2D case with a gravitational force
+\item {\tt test3D} - Simple 3D case
+\end{itemize}
+Below are the steps needed to set up and run a case:
+
+\begin{enumerate}
+\item {\bf Set up the necessary input/output directories for this module. }
+
+The Lagrangian module requires some directories to be created before use. These are used for storage of input and output information. We designate the path to the work case (where the wavelet case and input files are contained) by {\tt <work>}. These directories must exist for the code to run:
+\begin{itemize}
+\item \verb$<work>/lagrangian$ - All information specific to the Lagrangian module.
+\item \verb$<work>/lagrangian/monitor$ - Monitor information such as the system of particles' total momentum and energy.
+\item \verb$<work>/lagrangian/output$ - Raw output data from the module.
+\item \verb$<work>/lagrangian/vtk_frames$ - Stores particle information in .vtk file format to open in Paraview.
+\end{itemize}
+
+\item {\bf Edit the case's .inp file to tell the wavelet code to use the Lagrangian module.}
+
+The following variables are added to the .inp file:
+\begin{itemize}
+\item \verb&use_lagrangian& - logical flag specifying if Lagrangian module should be used (default - F)
+\item \verb&lagrangian_file& - string specifying path to, and name of, Lagrangian input file. For example, \verb$'lagrangian/init.dat'$. The program will exit if \verb$use_lagrangian$=T and this variable does not exist.
+\end{itemize}
+
+\item {\bf Create the Lagrangian input file.}
+
+This is the file that specifies the properties about the system of particles and gives the initial conditions. \emph{The structure of the input file must be exactly as specified or the program will not run correctly.} An example input file can be found in the appendix or in: \\
+{\tt lagrangian/init.dat} \\
+in any of the example cases that are mentioned at the beginning of this tutorial. 
+
+The structure of the input file is as follows:
+\begin{itemize}
+\item Lines 1--3: Ignored by program - information for the user.
+\item Line 4: (integer) Number of particles in the system.
+\item Line 5: (integer) Dimensionality of the system (2 or 3 for 2D or 3D, respectively). This is checked against the input in the .inp file to ensure they are the same.
+\item Line 6: (real) Density of the particles (constant for all particles).
+\item Line 7: (real) Coefficient of restitution for the collisions. Must be between 0 and 1 (1 - perfectly elastic, 0 - perfectly inelastic).
+\item Line 8: (real) Coefficient of kinetic friction between particles. (0 indicates no friction)
+\item Line 9: (real) Tolerance for numerical calculations (overlap detection, collision time calculation, minimum time substep within the Lagrangian module, etc.). Recommended to leave at $1\times10^{-10}$. A discussion on its use can be found in Section~\ref{sec:theory}.
+\item Line 10: (real, array) Vector specifying gravitational acceleration on all particles. Must be two components for 2D simulations and 3 for 3D. Components are separated by spaces.
+\item Lines 11--13: Ignored by program - information for the user.
+\item Lines 14--end: Lines containing particle information. There should be the same number of lines as the number of particles. The columns of information are separated by spaces. The meaning of each column is indicated in the following chart:
+\begin{center}
+\begin{tabular}{c c l l}
+\hline \hline
+Col.\# (2D) & Col.\# (3D) & Type & Meaning \\
+\hline 
+1 & 1 & integer & Particle Number \\
+2 & 2 & real & Radius \\
+3--4 & 3--5 & real & Initial Position Vector \\
+5--6 & 6--8 & real & Initial Velocity Vector \\
+7 & 9--11 & real & Angular Velocity Vector \\
+\hline \hline
+\end{tabular}
+\end{center}
+Note that the angular velocity is always a single component out of the plane for a 2D simulation, therefore it is stored as a 1D array indicating the magnitude. However, in 3D the angular velocity has 3 components.
+
+Note that there are additional inputs used by the Lagrangian module that are read from the wavelet code's .inp file. These include the boundary condition (periodic/non-periodic), domain size, and the time stepping information. Also note that for non-periodic boundary conditions, smooth, elastic walls are used. 
+\end{itemize}
+
+\item {\bf Running the program}
+
+The compilation and execution of the wavelet code is not changed with the addition of the Lagrangian module. 
+
+In the example case files provided in \\
+\verb$WorkCases/Ryan/test_cases$,\\
+a mask is set up for the ``Reaction'' variable that sets it to zero outside the particles and one inside them. This allows the grid to adapt to the surface of the particles for visualization purposes. 
+
+\item {\bf Viewing Particle Results}
+There are two ways to obtain the particle information after a simulation is complete. 
+\begin{enumerate}
+\item \verb$<work>/lagrangian/output$
+
+This is the location that stores ascii files of the particle information at each time step. All particle information is written in the same format as the input file (see above).  This allows the user to copy the information from any given time step into the input file to continue a simulation. There are three additional columns that store the total acceleration of each particle due to gravity and fluid forces. These extra columns do not affect the ability to use the output as a new input because these extra columns will be ignored. There is also a file titled {\tt <case\_name>.information.dat} that contains the information about the system such as the friction and restitution coefficients.
+
+\item \verb$<work>/lagrangian/vtk_frames$
+
+This directory stores legacy format ascii .vtk files with the particle information. These files can be opened in ParaView for visualization of the particles. To display the particles in Paraview, create a sphere glyph of the information and scale it by the radii. 
+\end{enumerate}
+
+
+This ends the tutorial on using the Lagrangian module. For code development purposes, we will now give a brief overview of the information available to the wavelet code from the Lagrangian module, and how the Lagrangian module interacts with the wavelet code.
+\item {\bf Particle Information Passed to {\tt wlt\_3d\_main.f90}}
+
+Within {\tt wlt\_3d\_main.f90}, the following information about the particle system is stored in the following variables:
+\begin{itemize}
+\item {\tt num\_particle} (int) Number of particles.
+\item {\tt r\_particle(:,:)} (real) Position vector, {\tt r\_particle(i,j)} stores the $j$th component of the position of the $i$th particle.
+\item {\tt v\_particle(:,:)} (real) Velocity vector, {\tt v\_particle(i,j)} stores the $j$th component of the velocity of the $i$th particle.
+\item {\tt w\_particle(:,:)} (real) Angular velocity vector, {\tt w\_particle(i,j)} stores the $j$th component of the angular velocity of the $i$th particle.
+\item {\tt rad\_particle(:)} (real) Radius, {\tt rad\_particle(i)} stores radius of the $i$th particle.
+\item {\tt mass\_particle(:)} (real) Mass, {\tt mass\_particle(i)} stores mass of the $i$th particle.
+\end{itemize}
+The variable {\tt F\_particle(:,:)} will be used to pass the fluid forces to the Lagrangian module. {\tt F\_particle(i,j)} stores the $j$th component of the force on the $i$th particle. This does not include any gravitational forces as these are added to  the fluid forces within the Lagrangian module.
+
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Updates to the Wavelet Code}
+
+To implement this Lagrangian module into the main program the following steps were taken:
+
+\begin{itemize}
+\item First, the following file was added to the source code directory for the wavelet code (the directory where {\tt wlt\_3d\_main.f90} is found):
+
+\begin{enumerate}
+\item  {\tt lagrangian.f90}: This is the source code for the module. This file must be present in the same directory as the main program.
+\end{enumerate}
+
+\item In addition the following directories and files must be added to the case directory:
+\begin{enumerate}
+\item {\tt lagrangian} directory: This is the directory that is used to store the initialization file and results. This must be in the same directory as the case files.
+\item {\tt lagrangian/output} directory: This subdirectory is where the output files from the lagrangian module are stored. This includes the positions and velocities of the particles.
+\item {\tt lagrangian/monitor} directory: This subdirectory is where quantities such as the system's momentum and energy are stored in order to monitor the system. In addition, the list of collision times are stored. 
+\item {\tt lagrangian/vtk\_frames} directory: This subdirectory is where vtk format data about the particles are written to be viewed in Paraview.
+\item {\tt lagrangian/init.dat}: This file is used to initialize the system of particles. It must contain the information about the system of particles in the exact order so that items are read in correctly. This is discussed in Section \ref{init} below.
+\end{enumerate}
+
+
+\item Next, the following were added to {\tt wlt\_3d\_main.f90}.
+\begin{enumerate}
+\item The statement {\tt USE lagrangian} was added to the top of {\tt wlt\_3d\_main.f90}. This will give it access to the subroutines used to simulate the particles. 
+
+\item The variables defined in Table~\ref{table:main_vars} are declared in the main program. These give the main program access to the information calculated by the lagrangian module such as the positions and velocities of the particles.
 
 \begin{table} \centering
-\caption{Listing of the variables that must be declared in the main program that will be used by the {\tt lagrangian} module.}
-\begin{tabular}{p{1.1in} p{0.75in} p{2.25in}} \hline \hline
-Variable 	& Type 		& Meaning \\ \hline
+\caption{Listing of the variables that are declared in the main program and used by the {\tt lagrangian} module.}
+\begin{tabular}{p{1.2in} p{0.75in} p{2.25in}} \hline 
+Variable 	& Type 		& Meaning \\ \hline \hline
 \tt{num\_particle}		& Integer	& Number of particles \\
 \tt{r\_particle(:,:)}	& Real, Alloc.	& Position vector for all particles \\
 \tt{v\_particle(:,:)}	& Real, Alloc.		& Velocity vector for all particles\\
 \tt{w\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
-\tt{F\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
-\tt{rad\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
-\tt{mass\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
-\tt{bdim(dims)} & Real, Alloc. & Size of box containing particles \\
-\tt{rad(np)}		& Real, Alloc. & Radii of particles \\
-\tt{mass(np)}		& Real, Alloc. & Masses of particles \\
-\tt{inertia(np)}		& Real, Alloc. & Moment of inertia of particles \\
-\tt{r(np,dims)}		& Real, Alloc. & Position vector of particles \\
-\tt{v(np,dims)}		& Real, Alloc. & Velocity vector of particles \\
-\tt{w(np,2*dims-3)}		& Real, Alloc. & Angular velocity vector of particles \\
-\tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
-\tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
+\tt{F\_particle(:,:)}	& Real, Alloc.		& Fluid forces acting on the particles \\
+\tt{rad\_particle(:,:)}	& Real, Alloc.		& Radii of the particles \\
+\tt{mass\_particle(:,:)}	& Real, Alloc.		& Mass of the particles \\
+\hline
 \end{tabular}
 \label{table:main_vars}
 \end{table}
 
-Discuss:
-\begin{itemize}
-\item structure of the input file
-\item initializing the module
-\item calling the module to advance a time step
-\item data output
+
+\item The module must then be initialized before it can be used. This is done by issuing the following lines of code:
+\begin{lstlisting}
+CALL init(num_particle,rad_particle,mass_particle,&
+	& F_particle)   
+ALLOCATE(r_particle(num_particle,dim), &
+	& v_particle(num_particle,dim), &
+	& w_particle(num_particle,dim))
+DO iiii = 1, num_particle
+	F_particle(iiii,:) = 0.0_pr
+END DO
+\end{lstlisting}
+The call to the {\tt init} routine initializes the variables privately stored in the lagrangian module. These variables are kept private to the module to prevent naming conflicts in the main program. They include the initial positions, velocities, and angular velocities, as well as information about the particles like their coefficients of restitution and friction. 
+
+The module is initialized by reading the data from the initialization file titled {\tt init.dat}. Then, the forces on the particles are set to zero. Eventually, these will be determined from the fluid pressures acting on the particles.
+
+\item Next, the particles need to be advanced in time. This is done within the time advancement loop of the main program. The particles are advanced through the following command
+\begin{lstlisting}
+CALL timeDrivenMDstep(dt,F_particle,t, &
+	& r_particle,v_particle,w_particle)
+\end{lstlisting}
+The quantities {\tt dt} and {\tt F\_particle} are the only intent in quantities that affect the advancement of the particles. The quantity {\tt t} is the current simulation time used to output the collision times. The rest of the quantities are intent out. These are passed back to the main program after the call with the updated positions and velocities of the particles. 
+
+\item Finally, after each advancement, the data must be written to output files. This is done through the commands
+\begin{lstlisting}
+CALL output(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+CALL momentumOutput(t) 
+CALL energyOutput(t)
+\end{lstlisting}
+The {\tt output} module outputs the positions and velocities. The first {\tt 0.0\_pr} is the starting time of the simulation which is written to the output file (this is not used for the program execution in any other way). The other variables {\tt t\_end}, {\tt dt}, {\tt t}, and {\tt dtwrite} are used to output the system set-up information (only done once per run). The integer variable {\tt iwrite} is used to keep track of the file number to write to. The other commands are used to print the current momentum and energy of the system of particles. In addition, if one wants to output vtk files to visualize the particles in ParaView, one can create the {\tt lagrangian/vtk\_frames} directory and call the {\tt vtk\_print module}
+\begin{lstlisting}
+CALL vtk_print(t,iwrite)
+\end{lstlisting}
+
+
+\end{enumerate}
+
 \end{itemize}
 
-\section{Theory}
+
+\section{Theory} \label{sec:theory}
 
 %This module simulates a system of spheres using a Lagrangian particle tracking approach. This module can simulate systems in 2 or 3 dimensions and uses a hard sphere model for the collisions. The collision model used accounts for energy losses by using a normal coefficient of restitution $e$ and a friction coefficient $f$. The post collisional linear and angular velocities ($\vec{v}$ and $\vec{\omega}$, respectively) are calculated based on the pre-collision velocities. The details of the collision law will be described below.
 
@@ -129,7 +285,11 @@ Because of these complications, we approached the problem using a time-driven ap
 
 \paragraph{Choosing $dt$ to avoid missing collisions}
 
-Describe derivation of $dt_{max}$.
+Because the collision detection algorithm relies on finding overlaps between particles at each time step, there is a distinct possibility that two particles could pass through each other between time steps. Since this is to be avoided, we define a ``CFL'' for the particles $CFL_p$ as
+\begin{equation}
+CFL_p = \frac{|u_{max}|\Delta t}{\Delta x} \leq 1.
+\end{equation}
+This is enforced in the case file to make sure that the time step size is small enough to not miss any collisions (except extremely glancing ones).
 
 \subsubsection{Particle-Wall Collisions}
 
@@ -145,23 +305,25 @@ The plus or minus on the right hand side takes care of the positive and negative
 
 \subsection{Collision Laws}
 \subsubsection{Wall Collisions}
+The current implementation of this code uses elastic and friction-free collisions with the wall boundaries if periodic boundary conditions are not used. This means that the velocity normal to the wall is simply reflected and the component tangent to the wall is left unchanged.
+
 \subsubsection{Particle-Particle Collisions}
+The particle-particle collision law used in the Lagrangian module calculates the post-collision velocities and angular velocities given the conditions immediately before the collision. A detailed development of the collision laws can be found in Ref.~\cite{Crowe2012}.
 
-\section{Structure of the Module}
+%DELETE THIS SECTION
+% \section{Structure of the Module}
 
-This program is self-contained within a module. After properly initializing the module, a simple call statement from the main program will simulate the system of particles through a time {\tt dt}, successfully accounting for all collisions. The process is outlined in flow chart in Fig.~\ref{fig:??}. In addition, the module contains output routines that allow the main program to output information such as the current positions and velocities of the particles, along with the energy and momentum of the system of particles.
-
-\marginpar{\tiny insert flow chart of program}
-
-
+% This program is self-contained within a module. After properly initializing the module, a simple call statement from the main program will simulate the system of particles through a time {\tt dt}, successfully accounting for all collisions. The process is outlined in flow chart in Fig.~\ref{fig:??}. In addition, the module contains output routines that allow the main program to output information such as the current positions and velocities of the particles, along with the energy and momentum of the system of particles.
 
 
 \section{Subroutines and Functions}
 
-This section describes the structure of each subroutine and module along with the formulas/methods used by each.
+This section describes the structure of the main subroutines and functions, along with the formulas/methods used by each.
 
 \subsection{Global Parameters}
-In the section before the contains statement, all of the global variables used by the module are declared privately. The main program using this lagrangian module does not have access to these variables or declared types. The declared variable type {\tt clist} is created to store the collision list information for each time step. 
+In the section before the contains statement, all of the global variables used by the module are declared privately. The main program using this lagrangian module does not have access to these variables or declared types. The list of these private, global variables are presented in Table~\ref{table:global}.
+
+The declared variable type {\tt clist} is created to store the collision list information for each time step. 
 \begin{lstlisting}
 TYPE clist								
 	REAL(pr) :: tstar
@@ -170,8 +332,12 @@ END TYPE clist
 \end{lstlisting}
 The {\tt clist} class allows the program to store the time of the collision ({\tt tstar}) relative to the current time, along with the indicies of the particles involved {\tt i}, and {\tt j}. Listed below is a list of the private global variables used by the module.
 
-\begin{tabular}{p{1in} p{0.75in} p{2.25in}} \hline \hline
-Variable 	& Type 		& Meaning \\ \hline
+\begin{table}
+\centering
+\caption{List of the variables that are declared as private, global variables within the lagrangian module.}
+\label{table:global}
+\begin{tabular}{p{1in} p{0.75in} p{2.25in}} \hline 
+Variable 	& Type 		& Meaning \\ \hline \hline
 \tt{np}		& Integer	& Number of particles \\
 \tt{dims}	& Integer	& Dimensions of the system (2 or 3 dimensions) \\
 \tt{epsN}	& Real		& Normal Coefficient of Restitution\\
@@ -186,41 +352,382 @@ Variable 	& Type 		& Meaning \\ \hline
 \tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
 \tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
 \end{tabular}
+\end{table}
 
-\subsection{{\tt timeDrivenMDstep} Subroutine}
-
-This subroutine is the one that is actually called from the main program. The call statement is {\tt CALL timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)} where the meanings of the listed variables are described below. This subroutine acts as the driver of the rest of the module in the process of advancing one time step. 
+\subsection{\label{timeDrivenMDstep} {\tt timeDrivenMDstep} Subroutine}
 
 \begin{figure}
 \centering
-\includegraphics[width=3in]{Figures/TimeDrivenMDstep.eps}
-\caption{Insert Caption}
+\includegraphics[width=3.5in]{Figures/TimeDrivenMDstep.eps}
+\caption{Flow chart illustrating the algorithm used in the {\tt timeDrivenMDstep} module.}
 \label{fig:timeDrivenMDstep_flowchart}
 \end{figure}
+
+This subroutine is the one that is actually called from the main program and advances the system of particles through the specified amount of time. The call statement is \\
+{\tt CALL timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)}. \\
+The variable {\tt dt} is the length of the time step, {\tt Fext} is an {\tt np} by {\tt dim} array storing the external force vectors on the particles. {\tt simTime} is the current simulation time used to output the list of collision time and {\tt rExt}, {\tt vExt}, and {\tt wExt} are the position, velocity, and angular velocity vectors that are output to the main program. This subroutine acts as the driver of the rest of the module in the process of advancing one time step. 
+
+The algorithm used here was described previously to be used for arbitrarily shaped objects \cite{Update}. Although this program only uses spherical particles, this method was necessary in this code because of the potentially non-equal forces on each particle. The flow chart describing the algorithm is shown in Fig.~\ref{fig:timeDrivenMDstep_flowchart}. As shown, the routine first tries to advance the system of particles in one step. This will only fail if particles are still overlapping after a collision (usually occurs when particles are involved in collisions that are dependent on other collisions). If this is successful, the routine returns the new positions and velocities to the main program. Otherwise, the time step is reduced by half and attempted again. This continues until the time step is fully completed unless the time step becomes less than the tolerance specified by {\tt tol}. 
+
+As stated in Ref.~\cite{Update}, this method becomes inefficient when studying large systems of closely packed particles. If these types of systems need to be studied, one would have need to create a more efficient algorithm. 
+
 
 \subsection{{\tt advanceMD} Subroutine}
 
 \begin{figure}
 \begin{adjustwidth}{-1in}{-1in}% adjust the L and R margins by 1 inch
-\vspace{-1.25in}
+%\vspace{-1.25in}
 \centering
 \includegraphics[width=6.25in]{Figures/advanceMD.eps}
 \end{adjustwidth}
-\caption{Insert Caption}
+\caption{Algorithm used by the {\tt advanceMD} module.}
 \label{fig:advanceMD_flowchart}
 \end{figure}
 
-\section{Example}
+This module is called by the {\tt timeDrivenMDstep} subroutine and is the one that actually attempts to advance the particles by time {\tt dt}. The flowchart of the algorithm used is shown in Fig.~\ref{fig:advanceMD_flowchart}. As shown, the module first stores the current particle information in order to restore them if the advancement fails. The reasons for a failed time step are described below. Next, the particles are advanced through the time step assuming that no collisions occur. Then, all particles and walls are checked for overlaps. These overlaps indicate that the particles have collided at some point during the time step. The list of overlap pairs are stored in the {\tt clist} variable. 
 
-\section{Conclusion}
+The next step is to remove any secondary collisions. A secondary collision is a collision that involves a particle that is previously involved in an earlier collision. These must be removed because after the earlier collision is handled, the secondary collision may not occur. After those collisions are removed from the list, the collision time is determined using numerical methods. The collisions are sorted into the order they occur. Then each one is handled by rewinding the involved particles to the time of the collision then calculating their post-collision velocities and advancing them back to the end of the time step. After each collision is handled, the involved particles are checked for any overlaps with any other particles in the system. 
+
+If any overlaps are detected with the particle that was just involved in the collision, this indicates that the collision sequence is complicated. For example, this can happen if the same particle is involved in multiple collisions in the same time step due to a closely packed system of particles. In these cases, the time step is marked as failed, and the original particle positions and velocities are returned to {\tt timeDrivenMDstep} so that the time step size can be reduced. 
+
+If all collisions are sucessfully handled, then the updated particle positions and velocities are returned to the {\tt timeDrivenMDstep} module with the logical flag indicating the the time step was successful. 
+
+\subsection{\label{init} {\tt init} Subroutine}
+
+A sample of an initialization file is shown in the appendix below. This is a sample for a two-dimensional system. The changes that need to be made for  a three-dimensional system will be discussed. The order of this file must remain unchanged otherwise the information will not be read in correctly. Each number is described to the right of it. Quantities that are vectors require a number for each component. For a three dimensional system, these would require three components. This would require adding the third component to the dimensions and gravity of the system. In addition, a third component would be added to the position and velocity. The angular velocity requires adding two additional components since a 2D case only has a z-component of angular velocity. Therefore, the lines the give the initial particle positions and velocities would be 11 columns long rather than the 7 columns that the 2D case has. 
+
+Note that some quantities are already set up in the main program. For example, the dimensionality of the system is previously defined in the main program. Therefore, the {\tt init} routine does not use the dimensionality specified in the initialization file other than to check to be sure they are consistent. 
+
+
+% \begin{table}
+% \centering
+% \caption{Example initialization file to show the correct order of parameters. This must be stored in an ASCII file titled {\tt init.dat} in the {\tt lagrangian} directory as described in the instructions for use above. The quantities are separated by spaces.}
+% \label{table:init}
+% \begin{tabular}{l l l l l l l} \hline \hline
+% \multicolumn{7}{l}{This is the input file for the time driven molecular dynamics program }\\
+%  \multicolumn{7}{l}{DO NOT CHANGE ORDER OF INPUT VARIABLES} \\
+%   \\
+%           10 	&	&	Number of particles \\
+%            2 	&	&	Dimension of system \\
+%    1.00000000000000  &     &    	Density of particles \\
+%    1.00000000000000  &   & 	Coefficient of Restitution \\
+%   0.000000000000000E+000 &	Coefficient of Friction \\
+%   1.000000000000000E-010 &	Small number to prevent numerical errors \\
+%   -2.00000000000000  &     -2.00000000000000    &  	Dimensions of box in vector format (box extends to + and - directions) \\
+%   0.000000000000000E+000 & -1.000000000000000E+000 &	Gravity in system in vector  format \\
+%  
+%  \multicolumn{7}{l}{Start of positions and coordinates of particles} \\
+%  \multicolumn{7}{l}{ParticleNum, Radius,  Position (x,y,z if applicable), Velocity (Vx,Vy,Vz if applicable), Angular Velocity (wx, wy, wz if applicable)} \\
+%            1  & 0.339835352630357   &     -0.688143260519412    &     0.902702846170713   &      0.831290057236164    &     1.790614478384018E-002  &  0.000000000000000E+000 \\
+%            2  &  0.399657972469426       0.635300648707210       -1.18629818033473       0.924366271016711      -0.181936987798963       0.000000000000000E+000 \\
+%            3   & 0.390974151684345      -0.767821217984160      -0.394738761264882       0.605424108291530      -0.169400202668748       0.000000000000000E+000 \\
+%            4  &  0.431660259906725       -1.12039749483977       -1.52276786997649       0.764981463469293      -8.378767162652546E-002  0.000000000000000E+000 \\
+%            5  &  0.323859616591626      -9.084945198130916E-002   1.29868200451975      -0.135367747725110       -1.19761955728646       0.000000000000000E+000 \\
+%            6  &  0.339110972534135       0.916148296508782       0.640639601236022       0.868986585300346       -1.00756094923368       0.000000000000000E+000 \\
+%            7  &  0.441654070299396       -1.44234448203326       0.561142916124963        1.15139559240482      -0.632908986786970       0.000000000000000E+000 \\
+%            8  &  0.430883448908614       0.849788673252003      -0.310644135396796       -1.02591900658008       0.952799839055155       0.000000000000000E+000 \\
+%            9  &  0.447593514572572       6.954103505767245E-002  0.401482836539116       0.978965289710108      -0.475249399615546       0.000000000000000E+000 \\
+%           10 &   0.365804940901426        1.46977009963096       -1.31089517846446       0.295200600424802      -0.765632324981852       0.000000000000000E+000\\ \hline \hline
+% \end{tabular}
+% \end{table}
+
+
+
+%\section{Example}
+
+%\section{Conclusion}
+
+\newpage
+\begin{landscape}
+\appendix
+
+
+\section*{Example Input File}
+
+
+\scriptsize
+\begin{lstlisting}
+ This is the input file for the event-driven molecular dynamics program
+ DO NOT CHANGE ORDER OF INPUT VARIABLES
+ 
+     10 				Number of particles
+      2 				Dimension of system
+1.00000000000000        Density of particles
+1.00000000000000      	Coefficient of Restitution
+0.000000000000000E+000 	Coefficient of Friction
+1.000000000000000E-010 	Small number to prevent numerical errors
+0.000000000000000E+000  -1.000000000000000E+000 	Gravity in system in vector  format
+ 
+Start of positions and coordinates of particles
+ParticleNum, Radius,  Position (x,y,z if applicable), Velocity (Vx,Vy,Vz if applicable), Angular Velocity (wx, wy, wz if applicable)
+1  0.339835352630357    -0.688143260519412       0.902702846170713  0.831290057236164  1.790614478384018E-002 0.000000000000000E+000
+2  0.399657972469426  	 0.635300648707210      -1.18629818033473   0.924366271016711 -0.181936987798963      0.000000000000000E+000
+3  0.390974151684345    -0.767821217984160      -0.394738761264882  0.605424108291530 -0.169400202668748      0.000000000000000E+000
+4  0.431660259906725    -1.12039749483977      	-1.52276786997649   0.764981463469293 -8.378767162652546E-002 0.000000000000000E+000
+5  0.323859616591626    -9.084945198130916E-002	 1.29868200451975  -0.135367747725110 -1.19761955728646       0.000000000000000E+000
+6  0.339110972534135  	 0.916148296508782       0.640639601236022  0.868986585300346 -1.00756094923368       0.000000000000000E+000
+7  0.441654070299396    -1.44234448203326        0.561142916124963  1.15139559240482  -0.632908986786970      0.000000000000000E+000
+8  0.430883448908614   	 0.849788673252003      -0.310644135396796 -1.02591900658008   0.952799839055155      0.000000000000000E+000
+9  0.447593514572572   	 6.954103505767245E-002  0.401482836539116  0.978965289710108 -0.475249399615546      0.000000000000000E+000
+10 0.365804940901426  	 1.46977009963096       -1.31089517846446   0.295200600424802 -0.765632324981852      0.000000000000000E+000
+\end{lstlisting}
+\end{landscape}
+
+
 
 \begin{thebibliography}{99}
 
-\bibitem{Poschel2005} P\"oschel, T., and Schwager, T., "Event-Driven Molecular Dynamics", {\it Computational Granular Dynamics}, Springer, New York, 2005, pp. 135--190.
+\bibitem{Poschel2005} P\"oschel, T., and Schwager, T., ``Event-Driven Molecular Dynamics", {\it Computational Granular Dynamics}, Springer, New York, 2005, pp. 135--190.
+\bibitem{Crowe2012} Crowe, C. T., Schwarzkopf, J. D., Sommerfeld, M., and Tsuji, Y., ``Particle-Particle Interaction", {\it Multiphase Flows with Droplets and Particles}, 2nd Ed., CRC Press, Boca Raton, 2012, pp. 120--123.
+\bibitem{Update} M.P. Allen, D. Frenkel, J. Talbot, ``Molecular dynamics simulation using hard particles'', {\it Computer Physics Reports}, Volume 9, Issue 6, Pages 301--353.
 
 \end{thebibliography}
 
 \end{document}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%% \documentclass[10pt,letterpaper]{report}
+%% \usepackage[latin1]{inputenc}
+%% \usepackage{amsmath}
+%% \usepackage{amsfonts}
+%% \usepackage{amssymb}
+%% \usepackage{graphicx}
+%% \usepackage{listings}
+%% \usepackage{tabularx}
+%% \usepackage{epstopdf}
+%% \usepackage[strict]{changepage} %for adjusting column widths
+
+%% \title{Lagrangian Particle Tracking Module Documentation}
+%% \author{Ryan Goetsch}
+
+
+%% \begin{document}
+%% \maketitle
+
+%% \begin{abstract}
+%% This Lagrangian particle tracking module is used to simulate a system of spherical particles, accounting for all collisions and any forces acting on the particles. This module can simulate both two, and three dimensional systems. A hard sphere model is used. This model assumes that the contact forces are impulses and the contact time is infinitesimally small. This simulation uses a time driven based algorithm that detects collisions after they occur. This module is intended to be used in conjunction with a CFD routine to simulate bi-phase fluid flows.
+%% \end{abstract}
+
+%% \section{Introduction}
+
+%% Add introduction
+
+%% \section{Instructions for Use}
+
+%% To implement this Lagrangian module into a main program, add the statement {\tt USE lagrangian} to the top of the main program. This will give it access to the subroutines used to simulate the particles. In addition, the variables defined in Table~\ref{table:main_vars} must be declared. 
+
+%% \begin{table} \centering
+%% \caption{Listing of the variables that must be declared in the main program that will be used by the {\tt lagrangian} module.}
+%% \begin{tabular}{p{1.1in} p{0.75in} p{2.25in}} \hline \hline
+%% Variable 	& Type 		& Meaning \\ \hline
+%% \tt{num\_particle}		& Integer	& Number of particles \\
+%% \tt{r\_particle(:,:)}	& Real, Alloc.	& Position vector for all particles \\
+%% \tt{v\_particle(:,:)}	& Real, Alloc.		& Velocity vector for all particles\\
+%% \tt{w\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+%% \tt{F\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+%% \tt{rad\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+%% \tt{mass\_particle(:,:)}	& Real, Alloc.		& Angular velocity vector for all particles \\
+%% \tt{bdim(dims)} & Real, Alloc. & Size of box containing particles \\
+%% \tt{rad(np)}		& Real, Alloc. & Radii of particles \\
+%% \tt{mass(np)}		& Real, Alloc. & Masses of particles \\
+%% \tt{inertia(np)}		& Real, Alloc. & Moment of inertia of particles \\
+%% \tt{r(np,dims)}		& Real, Alloc. & Position vector of particles \\
+%% \tt{v(np,dims)}		& Real, Alloc. & Velocity vector of particles \\
+%% \tt{w(np,2*dims-3)}		& Real, Alloc. & Angular velocity vector of particles \\
+%% \tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
+%% \tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
+%% \end{tabular}
+%% \label{table:main_vars}
+%% \end{table}
+
+%% Discuss:
+%% \begin{itemize}
+%% \item structure of the input file
+%% \item initializing the module
+%% \item calling the module to advance a time step
+%% \item data output
+%% \end{itemize}
+
+%% \section{Theory}
+
+%% %This module simulates a system of spheres using a Lagrangian particle tracking approach. This module can simulate systems in 2 or 3 dimensions and uses a hard sphere model for the collisions. The collision model used accounts for energy losses by using a normal coefficient of restitution $e$ and a friction coefficient $f$. The post collisional linear and angular velocities ($\vec{v}$ and $\vec{\omega}$, respectively) are calculated based on the pre-collision velocities. The details of the collision law will be described below.
+
+%% %The algorithm used to advance the system of particles through time is a time-driven approach, as opposed to an event-driven method. Most simulations that use a hard sphere model where particles are dispersed, use an event-driven approach because of its accuracy and efficiency. An event-driven approach takes the current state of the system and calculates the time of the next collision. The system is then advanced forward to that time and the collision is properly handled. This method allows the simulation to skip over all time periods where no collisions occur. However, in order for this model to work efficiently, the collision time of each pair of particles must be computed efficiently. This is possible using an algebraic formula if all particles experience a uniform acceleration. However, in our application, the fluid interacts with each particle separately, therefore each particle will experience a different acceleration. This causes the collision time formula to become fourth order, and therefore computationally expensive to solve. 
+
+%% %\marginpar{\tiny cite books and articles that discuss this}
+
+%% %In addition to the complicated function for the collision time, the forces acting on each particle changes with each time step. Therefore, the $N^2$ operation of calculating all collision times must be completed at the beginning of each time step. These two complications mean that an event-driven approach loses its advantages over a much simpler time-driven approach. 
+
+%% %The approach that this module uses is a time-driven approach, where a fixed time step is sent to the module. The module advances all particles through that time step and then checks for overlaps between all pairs of particles and system boundaries. If no particles are overlapping, the time step is complete and the information is returned to the main program. If an overlap is detected, the particles involved are backed up to the beginning of the time step and the time of the collision is determined using a numerical algorithm described in section~\ref{sec:??} below. The particles are advanced to the collision time, the post collision velocities are computed, and they are advanced to the remainder of the time step. 
+
+%% %Note that this method must assume a constant force on the particles throughout the entirety of the time step. This assumption becomes inaccurate as the length of the step increases. In addition, if the relative velocities of the particles is high, and the time step becomes large, there is a small possibility of a pair of particles becoming overlapped and passing through each other between time steps. This collision would end up going undetected. 
+%% \subsection{Free-Flight of Particles}
+
+%% The theory used by this module assumes that the forces on the particles do not vary with time during the length of the time step. This simplifies the calculation of the trajectory of the particles during free-flight, and the calculation of the collision time, as discussed below. 
+
+%% The positions and velocities of all the particles are known at the beginning of each time step. For the $i^{\rm th}$ particle, the position and velocity at time $t=0$ (beginning of the time step) are
+%% \begin{equation}
+%% \vec{r}_i(t=0) = \vec{r}_{i0} \hspace{0.5 in} \vec{v}_i(t=0) = \vec{v}_{i0}.
+%% \end{equation}
+%% The $i^{\rm th}$ particle is acted on by a force $\vec{F}_i$. The resulting acceleration is $\vec{a}_i = \vec{F}_i/m_i$, where $m_i$ is the mass of the $i^{\rm th}$ particle. Therefore, in the absence of any collisions, the position and velocity of the particle are determined by
+%% \begin{align}
+%% \vec{r}_i(t) &= \vec{r}_{i0} + \vec{v}_{i0} t + \frac{1}{2} \vec{a}_i t^2 \label{eq:position} \\
+%% \vec{v}_i(t) &= \vec{v}_{i0} + \vec{a}_i t. 
+%% \label{eq:velocity}
+%% \end{align}
+
+%% \subsection{Collision Time Calculation}
+
+%% The above equations for the positions and velocities are only valid during periods of free-flight. However, in reality these particles will collide with each other or the boundaries of the system eventually. The equations below describe how to calculate the time that the particles will collide.
+
+%% \subsubsection{Particle-Particle Collisions}
+
+%% A pair of particles will collide at the time that they overlap. A formulation for the case where all particles experience the same acceleration is given in Ref.~\cite{Poschel2005}. We generalize their formulation to allow arbitrary acceleration on each particle. Using Eq.~\ref{eq:position} above, the time ($t^*$) that they just touch is determined using the equation
+%% \begin{align}
+%% |\vec{r}_i(t^*) - \vec{r}_j(t^*)| &= R_i + R_j \\
+%% \left|(\vec{r}_{i0} + \vec{v}_{i0} t^* + \frac{1}{2} \vec{a}_i {t^*}^2) - (\vec{r}_{j0} + \vec{v}_{j0} t^* + \frac{1}{2} \vec{a}_j {t^*}^2)\right| &= R_i + R_j,
+%% \label{eq:tstar_full}
+%% \end{align}
+%% where $R_i$ is the radius of the $i^{\rm th}$ particle.
+
+%% We define the following variables for notational convenience
+%% \begin{align}
+%% \vec{r}_{ij0} &= \vec{r}_{i0} - \vec{r}_{j0} \\
+%% \vec{v}_{ij0} &= \vec{v}_{i0} - \vec{v}_{j0} \\
+%% \vec{a}_{ij} &= \vec{a}_{i} - \vec{a}_{j} \\
+%% \vec{R}_{ij} &= \vec{R}_{i} + \vec{R}_{j}. 
+%% \end{align}
+%% Therefore, Eq.~\ref{eq:tstar_full} simplifies to
+%% \begin{equation}
+%% \left|\vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right| = R_{ij}.
+%% \end{equation}
+%% This is equivalent to
+%% \begin{equation}
+%% \left( \vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right) \cdot \left( \vec{r}_{ij0} + \vec{v}_{ij0} t^* + \frac{1}{2} \vec{a}_{ij} {t^*}^2 \right) = {R_{ij}}^2.
+%% \end{equation}
+%% Expanding the above equation gives
+%% \begin{equation}
+%% \frac{1}{4} |\vec{a}_{ij}|^2 {t^*}^4 + (\vec{v}_{ij0}\cdot \vec{a}_{ij}) {t^*}^3 + (\vec{r}_{ij0} \cdot \vec{a}_{ij} + |\vec{v}_{ij0}|^2) {t^*}^2 + (2 \vec{r}_{ij0} \cdot \vec{v}_{ij0}) t^* + (|\vec{r}_{ij0}|^2 - {R_{ij}}^2) = 0.
+%% \end{equation}
+%% This equation is the one used to solve for $t^*$. Note that this is a fourth order polynomial, therefore there is not a simple algebraic solution. In this program, a numerical approach is taken to solve for $t^*$. Also note that for the case where $\vec{a}_{ij} = 0$, the equation simplifies to the same second order polynomial as derived in Ref.~\cite{Poschel2005}.
+
+%% In the computer program, this calculation of the collision time is handled differently than in \cite{Poschel2005}. In \cite{Poschel2005}, an event-driven algorithm was described, where the collision times of all pairs of particles are calculated before advancing the particles. Then, the system is advanced to the time of the first collision. While this is a very efficient means of simulating a system of particles, in our specific application the fourth order equation for the particle collision times makes it much more expensive to calculate the collision times. In addition, one must interpret the four roots obtained to determine which one corresponds to the first real collision. 
+
+%% Because of these complications, we approached the problem using a time-driven approach. With this method, the particles are advanced through a time $dt$ using Eqs.~\ref{eq:position} and \ref{eq:velocity} (which assume no collisions occur). Then, all pairs of particles are checked for overlaps. If an overlap is present, the particles involved are backed up to the previous time and the time they collided is calculated. This method means the fourth order polynomial must only be solved for collisions that actually occur. It also allows bracketing of the roots since we know the time before and after they collided. This allows for a much more stable numerical routine to calculate the exact time of collision. The downsides of this method are the expensive routine of checking for overlaps at each time step and the possibility of missing collisions due to two particles passing completely through each other during the time step. 
+
+%% \paragraph{Choosing $dt$ to avoid missing collisions}
+
+%% Describe derivation of $dt_{max}$.
+
+%% \subsubsection{Particle-Wall Collisions}
+
+%% The collision time of a particle with the boundary of the system is derived in a similar manner as above. This module assumes that the system is contained within a box with its center at the origin. The box extends to $\pm \vec{b}$, where $\vec{b}$ is a vector that stores the dimensions of the box in each dimension. For example, for a box with dimensions $6 \times 4$ in 2D, $\vec{b} = [3,2]$ because the box extends to $\pm 3$ in the $x$ direction and $\pm 2$ in the $y$. The collision time with the wall (on the positive side) is given by 
+%% \begin{equation}
+%% |\vec{r}_{i}(t^*) + R_i | = \vec{b},
+%% \end{equation}
+%% where the scalar $R_i$ is added to every component of the vector $\vec{r}_i$. By bringing $R_i$ to the right hand side and using Eq.~\ref{eq:position}, the equation becomes
+%% \begin{equation}
+%% \vec{r}_{i0} + \vec{v}_{i0} t^* + \frac{1}{2} \vec{a}_i {t^*}^2 = \pm(\vec{b} - R_i)
+%% \end{equation}
+%% The plus or minus on the right hand side takes care of the positive and negative side of the box. This is a vector equation, but by equating the components it becomes two or three (depending on 2D or 3D) second order scalar equations. These second order equations can be solved for algebraically using the quadratic formula. This results in four possible collision times for each of the pair of walls defining the $x$, $y$, and $z$ limits. The collision that will happen first is the smallest, real $t^*$.
+
+%% \subsection{Collision Laws}
+%% \subsubsection{Wall Collisions}
+%% \subsubsection{Particle-Particle Collisions}
+
+%% \section{Structure of the Module}
+
+%% This program is self-contained within a module. After properly initializing the module, a simple call statement from the main program will simulate the system of particles through a time {\tt dt}, successfully accounting for all collisions. The process is outlined in flow chart in Fig.~\ref{fig:??}. In addition, the module contains output routines that allow the main program to output information such as the current positions and velocities of the particles, along with the energy and momentum of the system of particles.
+
+%% \marginpar{\tiny insert flow chart of program}
+
+
+
+
+%% \section{Subroutines and Functions}
+
+%% This section describes the structure of each subroutine and module along with the formulas/methods used by each.
+
+%% \subsection{Global Parameters}
+%% In the section before the contains statement, all of the global variables used by the module are declared privately. The main program using this lagrangian module does not have access to these variables or declared types. The declared variable type {\tt clist} is created to store the collision list information for each time step. 
+%% \begin{lstlisting}
+%% TYPE clist								
+%% 	REAL(pr) :: tstar
+%% 	INTEGER :: i, j
+%% END TYPE clist
+%% \end{lstlisting}
+%% The {\tt clist} class allows the program to store the time of the collision ({\tt tstar}) relative to the current time, along with the indicies of the particles involved {\tt i}, and {\tt j}. Listed below is a list of the private global variables used by the module.
+
+%% \begin{tabular}{p{1in} p{0.75in} p{2.25in}} \hline \hline
+%% Variable 	& Type 		& Meaning \\ \hline
+%% \tt{np}		& Integer	& Number of particles \\
+%% \tt{dims}	& Integer	& Dimensions of the system (2 or 3 dimensions) \\
+%% \tt{epsN}	& Real		& Normal Coefficient of Restitution\\
+%% \tt{epsT}	& Real		& Coefficient of friction \\
+%% \tt{bdim(dims)} & Real, Alloc. & Size of box containing particles \\
+%% \tt{rad(np)}		& Real, Alloc. & Radii of particles \\
+%% \tt{mass(np)}		& Real, Alloc. & Masses of particles \\
+%% \tt{inertia(np)}		& Real, Alloc. & Moment of inertia of particles \\
+%% \tt{r(np,dims)}		& Real, Alloc. & Position vector of particles \\
+%% \tt{v(np,dims)}		& Real, Alloc. & Velocity vector of particles \\
+%% \tt{w(np,2*dims-3)}		& Real, Alloc. & Angular velocity vector of particles \\
+%% \tt{accel(np,dims)}		& Real, Alloc. & Acceleration due to external forces on particles \\
+%% \tt{cseq(:)}		& clist, Aloc.	& Sequence of collisions occurring in time step \\\hline
+%% \end{tabular}
+
+%% \subsection{{\tt timeDrivenMDstep} Subroutine}
+
+%% This subroutine is the one that is actually called from the main program. The call statement is {\tt CALL timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)} where the meanings of the listed variables are described below. This subroutine acts as the driver of the rest of the module in the process of advancing one time step. 
+
+%% \begin{figure}
+%% \centering
+%% \includegraphics[width=3in]{Figures/TimeDrivenMDstep.eps}
+%% \caption{Insert Caption}
+%% \label{fig:timeDrivenMDstep_flowchart}
+%% \end{figure}
+
+%% \subsection{{\tt advanceMD} Subroutine}
+
+%% \begin{figure}
+%% \begin{adjustwidth}{-1in}{-1in}% adjust the L and R margins by 1 inch
+%% \vspace{-1.25in}
+%% \centering
+%% \includegraphics[width=6.25in]{Figures/advanceMD.eps}
+%% \end{adjustwidth}
+%% \caption{Insert Caption}
+%% \label{fig:advanceMD_flowchart}
+%% \end{figure}
+
+%% \section{Example}
+
+%% \section{Conclusion}
+
+%% \begin{thebibliography}{99}
+
+%% \bibitem{Poschel2005} P\"oschel, T., and Schwager, T., "Event-Driven Molecular Dynamics", {\it Computational Granular Dynamics}, Springer, New York, 2005, pp. 135--190.
+
+%% \end{thebibliography}
+
+%% \end{document}
 
 
 

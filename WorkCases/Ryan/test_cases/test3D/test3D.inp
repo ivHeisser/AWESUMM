@@ -159,7 +159,7 @@ max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
 # Lagrangian particle tracking module variables
 use_lagrangian = T		# T/F, choose to use lagrangian particle tracking
-lagrangian_file = 'init.dat'	# relative path and name of initization file for the lagrangian module
+lagrangian_file = 'lagrangian/init.dat'	# relative path and name of initization file for the lagrangian module
 
 
 
@@ -190,3 +190,6 @@ IC_processors = 1
 #domain_imbalance_tol = 0,0.15,0.2
 
 ###############################################################################################################################################################
+# Lagrangian Module Variables
+use_lagrangian = T
+lagrangian_file = 'lagrangian/init.dat'

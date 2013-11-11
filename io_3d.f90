@@ -263,9 +263,8 @@ CONTAINS
     DO tnum=1,NUMBER_OF_TIMERS
        timers_all_proc(tnum) = timer_val(tnum)
     END DO
-
     CALL parallel_gather( timers_all_proc, timers_all_proc, NUMBER_OF_TIMERS )
-
+    
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
     num_array(3) = 1.0_pr* n_transfer_send
@@ -1184,12 +1183,13 @@ CONTAINS
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
 
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+       !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -2215,7 +2215,7 @@ CONTAINS
     USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
-    REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
+    REAL (pr), DIMENSION(:), POINTER              :: scl
     LOGICAL,                 INTENT(IN)           :: do_read_all_vars     ! if true read all vars
     INTEGER,                 INTENT(INOUT)        :: len_uvars
     INTEGER,                 INTENT(OUT)          :: ierr                 ! number of errors
@@ -2326,11 +2326,11 @@ CONTAINS
     ! mxyz and prd from .res file
     IF (.NOT.ASSOCIATED(mxyz_tmp)) THEN
        ALLOCATE(mxyz_tmp(dim), STAT=alloc_stat )
-       CALL test_alloc( alloc_stat, 'mxyz_tmp in read_solution_aux_1', dim )
+       CALL test_alloc( alloc_stat, 'mxyz_tmp in read_solution_aux_2common', dim )
     END IF
     IF (.NOT.ASSOCIATED(prd_tmp)) THEN
        ALLOCATE(prd_tmp(dim), STAT=alloc_stat )
-       CALL test_alloc( alloc_stat, 'prd_tmp in read_solution_aux_1', dim )
+       CALL test_alloc( alloc_stat, 'prd_tmp in read_solution_aux_2common', dim )
     END IF
     
     ! read number of processors
@@ -2354,7 +2354,7 @@ CONTAINS
        END IF
        IF (.NOT.ALLOCATED(IC_par_proc_tree)) THEN
           ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
+          CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_2common', num_4 )
        END IF
 
        IF (par_rank.EQ.0) &
@@ -2366,7 +2366,7 @@ CONTAINS
        END IF
        IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
           ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+          CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_2common', num_4 )
        END IF
    
        IF (par_rank.EQ.0) &
@@ -2614,7 +2614,7 @@ CONTAINS
        n_var = n_var_rst_file
        IF (.NOT.ALLOCATED(u_variable_names)) THEN
           ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
+          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_2common', len_uvars )
           u_variable_names = ''
        END IF
     END IF
@@ -2809,13 +2809,12 @@ CONTAINS
                do_zero_update, &
                isfirst                                            ! true if reading the very first .res file
     INTEGER           :: alloc_stat                               ! allocation status
-    INTEGER, POINTER  :: mxyz_tmp(:), prd_tmp(:)
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
     
 
-    NULLIFY(mxyz_tmp, prd_tmp)
+    NULLIFY(scl_rst_file) 
 
     ! set default values:
     do_part_read    = 0        ! read all the file
@@ -2932,7 +2931,7 @@ CONTAINS
     ! read grid coordinates
     IF (.NOT.ALLOCATED(xx)) THEN
        ALLOCATE (xx(0:MAXVAL(nxyz(1:dim)),1:dim), STAT=alloc_stat)
-       CALL test_alloc( alloc_stat, 'xx in read_solution_aux_1', (MAXVAL(nxyz(1:dim))+1)*dim )
+       CALL test_alloc( alloc_stat, 'xx in read_solution_aux_2', (MAXVAL(nxyz(1:dim))+1)*dim )
     END IF
     DO idim = 1,dim
        num_4 = nxyz(idim) + 1                          ! xx(0:nxyz(idim),1:dim)
@@ -2996,19 +2995,19 @@ CONTAINS
     !read the scl array for this time step
     IF( .NOT. ASSOCIATED(scl_rst_file)   ) THEN
        ALLOCATE ( scl_rst_file(1:n_var_rst_file), STAT=alloc_stat)                  ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'scl_rst_file in read_solution_aux_1', n_var_rst_file)
+       CALL test_alloc( alloc_stat, 'scl_rst_file in read_solution_aux_2', n_var_rst_file)
     END IF
     IF( .NOT. ASSOCIATED(scl)            ) THEN
        ALLOCATE ( scl(1:n_var), STAT=alloc_stat)                                    ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'scl in read_solution_aux_1', n_var )
+       CALL test_alloc( alloc_stat, 'scl in read_solution_aux_2', n_var )
     END IF
     IF( .NOT. ASSOCIATED(scl_global)     ) THEN
        ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)                             ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
+       CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_2', n_var )
     END IF
     IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
        ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )               ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_2', n_var_rst_file )
     END IF
     
     scl = 1.0_pr
@@ -3938,6 +3937,11 @@ CONTAINS
     END DO
     IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
 
+    elliptic_project = .FALSE.
+    call input_logical ('elliptic_project',elliptic_project,'default', &
+         ' if T, perform additional zero-mean projection every iteration ad on every level')
+
+
     GS_ACTIVE = .FALSE.
     call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
          ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
@@ -3949,6 +3953,10 @@ CONTAINS
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
          ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+    display_Vcycle = .FALSE.
+    call input_logical ('display_Vcycle',display_Vcycle,'default', &
+         ' if T displays residual information within V-cycle')
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')

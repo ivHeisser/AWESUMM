@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = '10particles_gravity_test.'
+file_gen = '10particles_gravity.'
 dimension = 2		#  dim (1,2,3), # of dimensions
 
 
@@ -185,3 +185,6 @@ IC_processors = 1
 #domain_imbalance_tol = 0,0.15,0.2
 
 ###############################################################################################################################################################
+# Lagrangian Module Variables
+use_lagrangian = T
+lagrangian_file = 'lagrangian/init.dat'

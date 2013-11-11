@@ -21,7 +21,7 @@ REAL(pr), PRIVATE :: epsN, tol, rho, epsT, radMax
 
 REAL(pr), ALLOCATABLE, PRIVATE :: bdim(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: rad(:), mass(:), inertia(:)
-REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), w(:,:), accel(:,:)
+REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), w(:,:), accel(:,:), grav_accel(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), w_ghost(:,:),rad_ghost(:)
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
@@ -94,9 +94,11 @@ INTEGER :: i
 REAL(pr) :: t0, t1, t2
 LOGICAL :: OK, LASTOK
 
+
 DO i=1,np
-	accel(i,:) = Fext(i,:)/mass(i)	
-END DO											!Place external forces from main program into the private variable F
+	accel(i,:) = Fext(i,:)/mass(i) + grav_accel(i,:)
+END DO	 !total acceleration is fluid force + gravity
+!Place external forces from main program into the private variable F
 
 t0 = 0.0_pr
 t1 = t0
@@ -1086,7 +1088,7 @@ END SUBROUTINE addGhostParticles
 ! F:		Initial external forces on particles (currently is gravational acceleration)
 !**********************************************************************
 
-SUBROUTINE init(npExt,radExt,massExt,F)
+SUBROUTINE init(npExt,radExt,massExt)
 
 USE wlt_vars	!for access to dimensions and box size
 USE io_3d_vars  !for access to the name of the lagrangian input file
@@ -1095,8 +1097,8 @@ IMPLICIT NONE
 
 INTEGER, INTENT(OUT) :: npExt
 
-REAL(pr), ALLOCATABLE, INTENT(OUT) :: F(:,:) 
-REAL(pr), ALLOCATABLE :: radExt(:), massExt(:)
+!REAL(pr), ALLOCATABLE, INTENT(OUT) :: F(:,:) 
+REAL(pr), ALLOCATABLE, INTENT(OUT) :: radExt(:), massExt(:)
 
 INTEGER :: i, j, k, dummy, ind=1, wdims, num, ghost_allocate
 LOGICAL :: init_overlap, file_exists
@@ -1129,22 +1131,22 @@ END IF
 dims = dim
 
 !Allocate forces on particles and dimensions of box
-ALLOCATE(F(np,dims),bdim(2,dims))
+ALLOCATE(grav_accel(np,dims),bdim(2,dims))
 
 READ(11,*) rho
 READ(11,*) epsN
 READ(11,*) epsT
 READ(11,*) tol
-READ(11,*) (bdim(2,i),i=1,dims)
+!READ(11,*) (bdim(2,i),i=1,dims)
 bdim(:,:) = xyzlimits(:,1:dims) 
-READ(11,*) (F(1,i),i=1,dims)
+READ(11,*) (grav_accel(1,i),i=1,dims)
 READ(11,*) 
 READ(11,*) !Start of initial positions and coordinates of particles
 READ(11,*) !ParNum	Pos				Vel	
 
-!Temporarily set all forces on particles equal
+!Set gravatational acceleration on all particles equal to zero.
 DO i=1,dims
-	F(:,i) = F(1,i)
+	grav_accel(:,i) = grav_accel(1,i)
 END DO
 
 
@@ -1157,6 +1159,8 @@ IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
    ghost_allocate = np*(4*dims-4)
    ALLOCATE(rad_ghost(ghost_allocate),r_ghost(ghost_allocate,dims),v_ghost(ghost_allocate,dims),w_ghost(ghost_allocate,dims))
 END IF
+
+accel = grav_accel !so that accel is displayed in the output for the initialization step
 
 
 DO i=1,np
@@ -1245,7 +1249,7 @@ WRITE(12,*) tStep, "	time step size"
 WRITE(12,*) printInterval, "		print interval"
 WRITE(12,*) (bdim(1,i),i=1,dims), "	Minimum box dimensions"
 WRITE(12,*) (bdim(2,i),i=1,dims), "	Maximum box dimensions"
-WRITE(12,*) (accel(1,i),i=1,dims), " 	Gravity of system in vector format"
+WRITE(12,*) (grav_accel(1,i),i=1,dims), " 	Gravity of system in vector format"
 WRITE(12,*) 
 
 END IF

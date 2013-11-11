@@ -74,17 +74,15 @@ CONTAINS
     END IF
 
     n_integrated = 1 ! dim
-    n_time_levels = 1  !--# time levels
 
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 0 !only doing elliptic solver !
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 1 ! 0 <--> No exact solution
 
 
-    n_var_pressure  = n_var_time_levels ! ! no pressure
+    n_var_pressure  = n_integrated ! ! no pressure
 
     !
     !--Allocate logical arrays 
@@ -147,14 +145,6 @@ CONTAINS
     n_var_req_restart = .FALSE.
     n_var_req_restart(1:n_integrated) = .TRUE.
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -170,8 +160,6 @@ CONTAINS
 
     IF (do_verb) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -1038,7 +1026,7 @@ CONTAINS
     ! This shoild be changed eventually DG
     !
 !!$    IF (flag == 1 .AND. t  > twrite ) THEN 
-!!$       CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
+!!$       CALL cal_vort (u(:,1:dim), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
 !!$    END IF
 !!$    PRINT * ,'Calc Vort '
 
