@@ -14,6 +14,7 @@ extern "C" void ZOLTAN_DOMAIN_PARTITIONING
  int           *FromFortran__Number_Vertices_OnEachProcess,   // IN [number of vertices on each processor]
  int           *FromFortran__Vertices_Global_ID,              // IN [ID starting from 1 of all vertices in the order or processor rank]
  int           *FromFortran__Edges_Vertices_ID,               // IN [ID of neighbours for each vertex]
+ int           *FromFortran__Edges_Vertices_Nwlt,             // IN [Nwlt of edges for each vertex]
  int           *FromFortran__nwlt_Vertices,                   // IN [nwlt per vertex] 
  int           *FromFortran__N_Predict,                       // IN [n_prdct]
  int           *FromFortran__N_Update,                        // IN [n_updt]
@@ -33,6 +34,7 @@ extern int          *Number_Vertices_Neighbors;
 extern int          *Number_Vertices_OnEachProcess;
 extern int          *Vertices_Global_ID;
 extern int          *Edges_Vertices_ID;
+extern int          *Edges_Vertices_Nwlt;
 extern int          *nwlt_Vertices;
 extern int           N_Predict;
 extern int           N_Update;

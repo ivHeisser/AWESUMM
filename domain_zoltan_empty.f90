@@ -9,7 +9,7 @@ MODULE domain_zoltan
 CONTAINS
 
   SUBROUTINE zoltan_domain_decomp( dim_loc, Number_Vertices, Mxyz_Vertices, nproc, &
-       Nwlt_Vertices, N_Update, N_Predict, &
+       Nwlt_Vertices, Nwlt_Surface_Vertices, N_Update, N_Predict, &
        proc_to_tree, task, Partitioning_Method, EdgeWeight_Global_SafetyFactor, &
        Vertices_Coordinates, verb_level, error_out, myrank )
 
@@ -21,6 +21,7 @@ CONTAINS
          Mxyz_Vertices(dim_loc), &                  ! number of vertices in each direction
          nproc, &                                   ! total number of processors
          Nwlt_Vertices(Number_Vertices), &          ! nwlt per vertex
+         Nwlt_Surface_Vertices(dim_loc,Number_Vertices), &      ! nwlt on min surfaces of vertex
          N_Update, N_Predict, &                     ! n_update, n_predict
          task, &                                    ! 0-partition, 1-repartition, 2-refine
          Partitioning_Method, &                     ! 1-Geometric, 2-Graph, 3-HyperGraph

@@ -63,7 +63,7 @@ MODULE Brinkman
   REAL (pr) :: xw, wa ! Wedge
   REAL (pr) :: xsp, ysp, rsp ! Sphere
   ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, zsps, rsps
   INTEGER :: Nsp
 
   REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
@@ -132,7 +132,7 @@ CONTAINS
                 DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.00_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
                 IF(t_local<0.5_pr/0.04255_pr)DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.01_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
              ELSE
-                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr)
+                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr  + (x(:, 3) - zsps(isp))**2.0_pr   )
              END IF
              DST = MAX(DST, DSTS)
           END DO
@@ -1223,9 +1223,11 @@ END SUBROUTINE Brinkman_Drhs
        call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
        IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
        IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
+       IF (.NOT. ALLOCATED(zsps)) ALLOCATE(zsps(Nsp))
        IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
        call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
        call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
+       call input_real_vector ('zsps',zsps(1:Nsp),Nsp,'stop', 'sphere centers z')
        call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
 
        smooth_dist = .FALSE. ! default value

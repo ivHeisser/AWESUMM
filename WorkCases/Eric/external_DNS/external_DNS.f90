@@ -3654,7 +3654,7 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
                IF(dim ==2) WRITE(string2,'(I4)') 3
                IF(dim ==3) WRITE(string2,'(I4)') 4
                sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
-               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
                IF(dim == 2) WRITE(331,sformat) t, F_i(1), F_i(2)
                IF(dim == 3)  WRITE(331,sformat) t, F_i(1), F_i(2), F_i(3)
                PRINT *, 'Aero stats (Brinkman)  written'
@@ -3758,7 +3758,6 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
        IF(SUM(prd) .NE. 1) THEN
           IF(par_rank .EQ. 0 ) THEN
              PRINT *, 'Wrong periodicity for additional planes'
-             EXIT
           END IF
        END IF
 

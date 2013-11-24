@@ -9,22 +9,23 @@ MODULE domain_zoltan
 CONTAINS
   
   SUBROUTINE zoltan_domain_decomp( dim_loc, Number_Vertices, Mxyz_Vertices, nproc, &
-       Nwlt_Vertices, N_Update, N_Predict, &
+       Nwlt_Vertices, Nwlt_Surface_Vertices, N_Update, N_Predict, &
        proc_to_tree, task, Partitioning_Method, EdgeWeight_Global_SafetyFactor, &
        Vertices_Coordinates, verb_level, error_out, myrank )
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  &
-         dim_loc, &                                 ! problem geometric dimension
-         Number_Vertices, &                         ! total number of vertices
-         Mxyz_Vertices(dim_loc), &                  ! number of vertices in each direction
-         nproc, &                                   ! total number of processors
-         Nwlt_Vertices(Number_Vertices), &          ! nwlt per vertex
-         N_Update, N_Predict, &                     ! n_update, n_predict
-         task, &                                    ! 0-partition, 1-repartition, 2-refine
-         Partitioning_Method, &                     ! 1-Geometric, 3-HyperGraph
-         verb_level, &                              ! Zoltan debug level (0-10)
-         myrank                                     ! processor's rank
+         dim_loc, &                                         ! problem geometric dimension
+         Number_Vertices, &                                 ! total number of vertices
+         Mxyz_Vertices(dim_loc), &                          ! number of vertices in each direction
+         nproc, &                                           ! total number of processors
+         Nwlt_Vertices(Number_Vertices), &                  ! nwlt per vertex
+         Nwlt_Surface_Vertices(dim_loc,Number_Vertices), &      ! nwlt on min surfaces of vertex
+         N_Update, N_Predict, &                             ! n_update, n_predict
+         task, &                                            ! 0-partition, 1-repartition, 2-refine
+         Partitioning_Method, &                             ! 1-Geometric, 3-HyperGraph
+         verb_level, &                                      ! Zoltan debug level (0-10)
+         myrank                                             ! processor's rank
     REAL(pr), INTENT(IN) :: &
          EdgeWeight_Global_SafetyFactor, &             ! 0.1 <-> 10% of nodes in boundary zone
          Vertices_Coordinates(Number_Vertices*dim_loc) ! (useg for geometric partitioning)
@@ -37,6 +38,7 @@ CONTAINS
          Number_Vertices_Neighbors(Number_Vertices), &       ! number of neighbours for each vertice
          Vertices_Global_ID(Number_Vertices), &              ! ID starting from 1 of all vertices in the order or processor rank
          Edges_Vertices_ID(Number_Vertices*2*dim_loc), &     ! ID of neighbours for each vertice
+         Edges_Vertices_Nwlt(Number_Vertices*2*dim_loc), &   ! Nwlt on edges for each vertice
          Number_Vertices_OnEachProcess(nproc), &             ! number of vertices on each processor
          tmp_OnEachProcess(0:nproc), &                       ! per processor counter
          Global_Processor_Flag(Number_Vertices), &           ! Zoltan OUTPUT
@@ -58,7 +60,8 @@ CONTAINS
     
     
     ! check available partitioning methods
-    IF (Partitioning_Method.NE.1.AND.Partitioning_Method.NE.3) THEN
+    !IF (Partitioning_Method.NE.1.AND.Partitioning_Method.NE.3.AND.Partitioning_Method.NE.4) THEN
+    IF (.NOT.(Partitioning_Method.GE.1.AND.Partitioning_Method.LE.5)) THEN
        PRINT *, 'ERROR: this partitioning method is not currently supported'
        error_out = 1
        RETURN
@@ -136,8 +139,8 @@ CONTAINS
     END DO
     num_of_ones = 1                ! running index in Edges_Vertices_ID(:)
     Number_Vertices_Neighbors = 0
-    Edges_Vertices_ID = 0
-    
+    Edges_Vertices_ID   = 0
+    Edges_Vertices_Nwlt = 0
 
     DO ii=1,Number_Vertices
        ! changing to processor rank order, similar to Vertices_Global_ID
@@ -149,25 +152,38 @@ CONTAINS
 !!$            + MIN(1,MOD(ixyz(1:dim_loc),Mxyz_Vertices(1:dim_loc)))
 !!$       num_of_ones = SUM(ABS(face(1:dim_loc)))
 !!$       Number_Vertices_Neighbors(i) = dim_loc*2 - num_of_ones
-       DO j=1,dim_loc
+       DO j=1,dim_loc   !need check for periodicity
           ixyz_t = ixyz
-          ixyz_t(j) = ixyz_t(j) + 1
+          ixyz_t(j) = ixyz_t(j) + 1     ! tree on upper boundary
           IF (ixyz_t(j).LT.Mxyz_Vertices(j)) THEN
              i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
              Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
-             Edges_Vertices_ID(num_of_ones) = i_t
+             Edges_Vertices_ID(num_of_ones) = i_t           ! Global ID on max face
+             Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t)
+             !IF(Nwlt_Surface_Vertices(j,i_t).EQ.0 .AND. (ixyz_t(j)+1).LT.Mxyz_Vertices(j)) THEN  !if edge is empty and successive tree exists (for case of j_tree > j_mn), change this entire part into a recursive subroutine, for robustness and j_tree - j_mn > 1
+             !   ixyz_t(j) = ixyz_t(j) + 1     ! tree on upper boundary
+             !   i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
+             !   Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t)
+             !   ixyz_t(j) = ixyz_t(j) - 1     ! move back to original position 
+             !END IF
              num_of_ones = num_of_ones + 1
           END IF
           ixyz_t(j) = ixyz_t(j) - 2
-          IF (ixyz_t(j).GE.0) THEN
+          IF (ixyz_t(j).GE.0) THEN      ! tree on lower boundary
              i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
              Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
-             Edges_Vertices_ID(num_of_ones) = i_t
+             Edges_Vertices_ID(num_of_ones) = i_t ! Global ID on min face
+             Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i)  
+             !IF(Nwlt_Surface_Vertices(j,i).EQ.0) THEN  !if edge is empty and successive tree exists (for case of j_tree > j_mn), change this entire part into a recursive subroutine, for robustness and j_tree - j_mn > 1
+             !   Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t) !for connectivity, we've already varified that next lower tree exists
+             !END IF
              num_of_ones = num_of_ones + 1
           END IF
        END DO
     END DO
-    
+
+    Global_Processor_Flag(:) = proc_to_tree(:) !input in global ID order for querey subroutines
+
     IF (myrank.EQ.0.AND.verb_level.GT.2) THEN
        PRINT *, '=============================================================='
        PRINT *, 'DEBUG: zoltan_domain_decomp, before ZOLTAN_DOMAIN_PARTITIONING'
@@ -193,12 +209,13 @@ CONTAINS
          Number_Vertices_OnEachProcess, &     ! number of vertices on each processor
          Vertices_Global_ID, &                ! ID starting from 1 of all vertices in the order of processor rank
          Edges_Vertices_ID, &                 ! ID of neighbours for each vertex
+         Edges_Vertices_Nwlt, &               ! Nwlt on each edge
          Nwlt_Vertices, &                     ! nwlt per vertex
          N_Predict, &
          N_Update, &
          dim_loc, &
          Vertices_Coordinates, &
-         Partitioning_Method, &               ! 1-Geometric, 2-Graph, 3-HyperGraph
+         Partitioning_Method, &               ! 1-Geometric, 2-Graph, 3-HyperGraph, 4-HSFC
          EdgeWeight_Global_SafetyFactor, &    ! 0.1 <-> 10% of nodes in boundary zone
          task, &                              ! 0-partition, 1-repartition, 2-refine
          verb_level, &                        ! Zoltan debug level (0-10)
@@ -210,7 +227,6 @@ CONTAINS
        WRITE (*,'(A,I4)') 'ERROR: internal Zoltan library error at proc ', myrank
        RETURN
     END IF
-    
     
     ! assign new proc_to_tree(:)
     ! Global_Processor_Flag is in processor rank order, like Vertices_Global_ID
