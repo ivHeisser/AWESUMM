@@ -582,9 +582,10 @@ CONTAINS
                    !---------------------- 1-st derivative in idim-direction ---------------
                    ii_l =-MIN(ONE*i/step_jj,nDD)
                    ii_h = ii_l+2*nDD
-                   ii_h = (1-prd_DB(idim))*MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)+ prd_DB(idim)*(nDD) 
+                   ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
+                   ii_h = (1-prd_DB(idim))*MIN(ii_h,ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias
                       ii_h = ii_h-backward_bias
