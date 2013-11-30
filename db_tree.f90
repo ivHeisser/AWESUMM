@@ -182,7 +182,7 @@ CONTAINS
                              ! wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim)
     INTEGER :: step
     REAL(pr) :: wgh_df_DB
-    
+
     step = 2**(j_mx-j)
 
     wgh_df_DB = diff_wgh (ipm, i, &
@@ -582,7 +582,7 @@ CONTAINS
                    !---------------------- 1-st derivative in idim-direction ---------------
                    ii_l =-MIN(ONE*i/step_jj,nDD)
                    ii_h = ii_l+2*nDD
-                   ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
+                   ii_h = (1-prd_DB(idim))*MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)+ prd_DB(idim)*(nDD) 
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
@@ -3690,7 +3690,7 @@ CONTAINS
                       ixyz1_DB = ixyz_DB
                       DO ipm = i_l(idim),i_h(idim)
                          ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step) &
-                              + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))
+                              + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))    
                          
 !!$                         CALL DB_get_proc_by_coordinates( ixyz1_DB, j_mx, cproc )
 !!$                         IF (cproc.NE.par_rank) THEN
