@@ -898,6 +898,23 @@ CONTAINS
           CALL add_plane_DB(xyz_planes(:,i),dir_planes(i),j_additional_planes)
        END DO
     END IF
+    !***********************************************************
+    !* Add additional lines
+    !***********************************************************
+    IF(additional_lines_active) THEN
+       DO i = 1, n_additional_lines
+          CALL add_line_DB(xyz_lines(:,i),dir_lines(i),j_additional_lines)
+       END DO
+    END IF
+
+    !***********************************************************
+    !* Add additional points
+    !***********************************************************
+    IF(additional_points_active) THEN
+       DO i = 1, n_additional_points
+          CALL add_point_DB(xyz_points(:,i),j_additional_points)
+       END DO
+    END IF
 
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN

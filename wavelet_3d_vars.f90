@@ -67,7 +67,16 @@ MODULE wlt_vars
   INTEGER :: j_additional_planes, n_additional_planes
   INTEGER, DIMENSION(:), ALLOCATABLE :: dir_planes
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_planes
+
+  LOGICAL :: additional_lines_active
+  INTEGER :: j_additional_lines, n_additional_lines
+  INTEGER, DIMENSION(:), ALLOCATABLE :: dir_lines
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_lines
   
+  LOGICAL :: additional_points_active
+  INTEGER :: j_additional_points, n_additional_points
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_points
+
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)

@@ -120,8 +120,10 @@ MODULE db_tree
        request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
        make_list_and_inform,   & ! make list of the nodes and send them to other processors
        make_lists_for_communications, &         ! the first part of make_list_and_request()
-       diagnostics_list_id,     &  ! used to check IDs on a given list
-       add_plane_DB              ! adds plane
+       diagnostics_list_id,    & ! used to check IDs on a given list
+       add_plane_DB,           & ! adds plane
+       add_line_DB,            & ! adds line
+       add_point_DB              ! adds point
      
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
@@ -1486,6 +1488,16 @@ CONTAINS
           j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_planes, j_mx, j_mx_adj))
        END IF
     END IF
+    IF(additional_lines_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_lines) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_lines, j_mx, j_mx_adj))
+       END IF
+    END IF
+    IF(additional_points_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_points) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_points, j_mx, j_mx_adj))
+       END IF
+    END IF
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
@@ -2001,6 +2013,80 @@ CONTAINS
     END DO
 
   END SUBROUTINE add_plane_DB
+
+  SUBROUTINE add_line_DB (xyz_line,dir_line,j_line)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(dim), INTENT(IN) :: xyz_line
+    INTEGER, INTENT (IN) :: dir_line, j_line
+    INTEGER :: j_line_loc
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    INTEGER :: proc
+    INTEGER  :: i, idim, step, ixyz(1:dim), ixyz_line(1:dim) 
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_line_DB'
+    j_line_loc = MIN(j_line,j_lev)
+    step = MAX(1,2**(j_mx-j_line_loc))
+    DO idim = 1, dim
+       ixyz_line(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_line(idim)), DIM = 1  ) - 1 )*step
+    END DO
+
+    !---------- include all points on the plane for  j <= j_plane ------------------
+    i_p(0) = 1
+    i_p(1:dim) = 1
+    i_p(dir_line) = INT(nxyz_DB(dir_line)/step) + 1 - prd(dir_line)
+    DO i =1, dim
+       i_p(i) = i_p(i-1)*i_p(i)
+    END DO
+    DO i = 1,i_p(dim)
+       ixyz = ixyz_line
+       ixyz(dir_line) = INT(MOD(i-1,i_p(dir_line))/i_p(dir_line-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       IF (proc.EQ.par_rank) THEN
+          CALL set_id(ixyz,j_mx,pos_adj,end_list)
+       END IF
+    END DO
+
+  END SUBROUTINE add_line_DB
+
+  SUBROUTINE add_point_DB (xyz_point,j_point)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(dim), INTENT(IN) :: xyz_point
+    INTEGER, INTENT (IN) :: j_point
+    INTEGER :: j_point_loc
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    INTEGER :: proc
+    INTEGER  :: i, idim, step, ixyz_point(1:dim) 
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_point_DB'
+
+    ! Locate ixyz coordinate
+    j_point_loc = MIN(j_point,j_lev)
+    step = MAX(1,2**(j_mx-j_point_loc))
+    DO idim = 1, dim
+       ixyz_point(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_point(idim)), DIM = 1  ) - 1 )*step
+    END DO
+
+    !Add point
+    CALL DB_get_proc_by_coordinates (ixyz_point, j_mx, proc)
+    IF (proc.EQ.par_rank) THEN
+       CALL set_id(ixyz_point,j_mx,pos_adj,end_list)
+    END IF
+
+  END SUBROUTINE add_point_DB
 
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
     USE precision
