@@ -179,10 +179,9 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   Zoltan_Set_Param(zz, "OBJ_WEIGHT_DIM",  "1");       // dimension of a vertex weight
       
       
-  if (Partitioning_Method == 3 || Partitioning_Method == 2 ) { // ------ PHG HYPERGRAPH/GRAPH -------
+  if (Partitioning_Method == 3 ) { // ------ PHG HYPERGRAPH -------
 
-    if (Partitioning_Method == 3) Zoltan_Set_Param(zz, "LB_METHOD",       "HYPERGRAPH");
-    if (Partitioning_Method == 2) Zoltan_Set_Param(zz, "LB_METHOD",       "GRAPH");
+    Zoltan_Set_Param(zz, "LB_METHOD",       "HYPERGRAPH");
     Zoltan_Set_Param(zz, "HYPERGRAPH_PACKAGE",          "PHG");     // version of method
     Zoltan_Set_Param(zz, "LB_APPROACH", task[*FromFortran__task] ); // 0-partition, 1-repartition, 2-refine
     //Zoltan_Set_Param(zz, "CHECK_HYPERGRAPH", "1");
@@ -225,17 +224,12 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     // General Query Functions 
     Zoltan_Set_Num_Obj_Fn(          zz, Get_Number_of_Objects,   &hg_data);  // ZOLTAN_NUM_OBJ_FN   ::   Number of items on processor
     Zoltan_Set_Obj_List_Fn(         zz, Get_Object_List,         &hg_data);  // ZOLTAN_OBJ_LIST_FN  ::   List of item IDs and weights
-    // HyperGraph/Graph Query Functions
+    // HyperGraph
     Zoltan_Set_Obj_Size_Fn(         zz, Get_Object_Size,         &hg_data);  // ZOLTAN_OBJ_SIZE_FN         :: Return migration volume
-    if (Partitioning_Method == 3){ 
-      Zoltan_Set_HG_Size_CS_Fn(       zz, Get_HG_Size,             &hg_data);  // ZOLTAN_HG_SIZE_CS_FN       :: Number of hyperedge pins
-      Zoltan_Set_HG_CS_Fn(            zz, Get_HG,                  &hg_data);  // ZOLTAN_HG_CS_FN            :: List of hyperedge pins
-      Zoltan_Set_HG_Size_Edge_Wts_Fn( zz, Get_HG_Num_Edge_Weights, &hg_data);  // ZOLTAN_HG_SIZE_EDGE_WTS_FN :: Number of hyperedge weights
-      Zoltan_Set_HG_Edge_Wts_Fn(      zz, Get_HyperEdge_Weights,   &hg_data);  // ZOLTAN_HG_EDGE_WTS_FN      :: List of hyperedge weights
-    } else if (Partitioning_Method == 2){ 
-      Zoltan_Set_Num_Edges_Multi_Fn( zz, Get_Num_Edges, &hg_data);  // ZOLTAN_NUM_EDGES_MULTI_FN :: Number of edges
-      Zoltan_Set_Edge_List_Multi_Fn( zz, Get_Edge_List, &hg_data);  // ZOLTAN_EDGE_LIST_MULTI_FN :: List of edges and weights
-    }    
+    Zoltan_Set_HG_Size_CS_Fn(       zz, Get_HG_Size,             &hg_data);  // ZOLTAN_HG_SIZE_CS_FN       :: Number of hyperedge pins
+    Zoltan_Set_HG_CS_Fn(            zz, Get_HG,                  &hg_data);  // ZOLTAN_HG_CS_FN            :: List of hyperedge pins
+    Zoltan_Set_HG_Size_Edge_Wts_Fn( zz, Get_HG_Num_Edge_Weights, &hg_data);  // ZOLTAN_HG_SIZE_EDGE_WTS_FN :: Number of hyperedge weights
+    Zoltan_Set_HG_Edge_Wts_Fn(      zz, Get_HyperEdge_Weights,   &hg_data);  // ZOLTAN_HG_EDGE_WTS_FN      :: List of hyperedge weights
 
   } else if ( Partitioning_Method == 1 ) { // ------ RCB -------
     
@@ -298,24 +292,6 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     // Geometric Query Functions
     Zoltan_Set_Num_Geom_Fn(         zz, Get_Num_Geometry,        NULL);  // ZOLTAN_NUM_GEOM_FN  ::   Dimensionality of domain
     Zoltan_Set_Geom_Multi_Fn(       zz, Get_Geometry_List,       NULL);  // ZOLTAN_GEOM_FN      ::   Coordinates of items
-
-    
-
-  } else if ( Partitioning_Method == 5 ) { // ------ REFTREE -------
-
-    Zoltan_Set_Param(zz, "LB_METHOD", "REFTREE");           // Refinement Tree-Based Partitioning 
-    Zoltan_Set_Param(zz, "REFTREE_INITPATH", "CONNECTED");           // Refinement Tree-Based Partitioning 
-
-    /* Query Functions - defined in wlt3D_Partitioning__Queries.h */
-    // REFTREE Query Functions 
-    Zoltan_Set_Num_Coarse_Obj_Fn(         zz, Get_REFTREE_Num_Coarse_Objects,        NULL);  // ZOLTAN_NUM_COARSE_OBJ_FN  :: Number ofCoarse Objects on the grid 
-    Zoltan_Set_Coarse_Obj_List_Fn(         zz, Get_REFTREE_Coarse_Object_List,        NULL);  // ZOLTAN_COARSE_OBJ_LIST_FN  :: Object lists (processor, vertices, etc.) 
-    Zoltan_Set_Num_Child_Fn(         zz, Get_REFTREE_Num_Child,        NULL);  // ZOLTAN_NUM_CHILD_FN  :: Number of Children 
-    Zoltan_Set_Child_List_Fn(         zz, Get_REFTREE_Child_List,        NULL);  // ZOLTAN_CHILD_LIST_FN  ::  Children lists
-    Zoltan_Set_Child_Weight_Fn(         zz, Get_REFTREE_Object_Weight,        NULL);  // ZOLTAN_CHILD_WEIGHT_FN  :: Object weight  
-    // Geometric Query Functions
-    Zoltan_Set_Num_Geom_Fn(         zz, Get_Num_Geometry,        NULL);  // ZOLTAN_NUM_GEOM_FN  ::   Dimensionality of domain
-    Zoltan_Set_Geom_Multi_Fn(       zz, Get_Geometry_List,       NULL);  // ZOLTAN_GEOM_FN      ::   Coordinates of items
   } else {
     
     *FromFortran__error_out = 1;
@@ -350,7 +326,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 			   &exportToPart);           /* Partition  to which          each        vertex  will belong */
 
   if (rc != ZOLTAN_OK){
-    if (rc == ZOLTAN_WARN && Partitioning_Method == 4){    // Warning potentially with HSFC violating domain imbalance
+    if (rc == ZOLTAN_WARN && Partitioning_Method == 4){    // Warning potentially with HSFC violating domain imbalance, not fatal
       *FromFortran__error_out = 0; 
     } else {
       *FromFortran__error_out = 1;
