@@ -1749,8 +1749,6 @@ CONTAINS
          REFINE = 2
 
     INTEGER, ALLOCATABLE :: Nwlt_per_edge(:,:)
-    INTEGER :: Nwlt_per_edge_min
-    INTEGER :: Nwlt_per_tree_min
 
   !============================= Handling Empty Processor (Avoiding zero trees error)
   TYPE Map_Empty_Proc                                                                    ! TYPE structure for Map_Empty_Proc 
@@ -1861,12 +1859,11 @@ CONTAINS
        task = PARTITION    ! Partition (later, if meth=-1 in postprocessing it will copy
        !                   ! the existing one. Otherwise, it will partition the domain.)
 
-       !ERIC: Since Nwlt_per_Edge is a local, it must be accounted for here, 
+       ! Since Nwlt_per_Edge is local, it must be accounted for here, 
        ! though this is not the most robust, since we are using a saved partitioning and restart
        ! we ought to at least provide an estimation (used in some restarts - overwritten when information becomes available)
        IF(ALLOCATED(Nwlt_per_Edge)) DEALLOCATE(Nwlt_per_Edge)  !use additional array for manipulation of weights before calling partition
        ALLOCATE(Nwlt_per_Edge(1:dim,1:number_of_trees))
-       !ERIC: check if tree_stats would be available
        DO i = 1,dim
           Nwlt_per_Edge(i,1:number_of_trees) = FLOOR(REAL(Nwlt_per_Tree(1:number_of_trees)**(dim-1/dim),pr)* 2.0_pr * 0.1_pr); !power-law estimation 
        END DO
@@ -1889,39 +1886,12 @@ CONTAINS
        !END IF
 
        Nwlt_per_Tree = TREE_STATS(0,1:number_of_trees)
+       Nwlt_per_Tree = MAX(1,Nwlt_per_Tree)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
 
        IF(ALLOCATED(Nwlt_per_Edge)) DEALLOCATE(Nwlt_per_Edge)  !use additional array for manipulation of weights before calling partition
        ALLOCATE(Nwlt_per_Edge(1:dim,1:number_of_trees))
        Nwlt_per_Edge(1:dim,1:number_of_trees) = TREE_STATS(1:dim,1:number_of_trees)
-       !IF(par_rank == 0) PRINT *, 'empty trees', COUNT(nwlt_per_tree ==0)
-       !IF(par_rank == 0) PRINT *, 'nonempty trees', number_of_trees - COUNT(nwlt_per_tree ==0)
-       !IF(par_rank == 0) PRINT *, 'total nwlt_per_edge', SUM(nwlt_per_edge)
-       !IF(par_rank == 0) PRINT *, 'MIN(nwlt_per_edge)', MINVAL(Nwlt_per_edge)
-       !IF(par_rank == 0) PRINT *, 'MAX(nwlt_per_edge)', MAXVAL(Nwlt_per_edge)
-
-
-       !Determine a minimum value for better topology:
-       nwlt_per_edge_min = 1  !No minimum for nwlt_per_edge, this is calculated on an edge by edge basis to "see through" empty trees
-       !IF(j_tree_root > j_mn) THEN
-       !   !IF(par_rank == 0) PRINT *, 'nwlt_per_edge_avg', SUM(Nwlt_per_Edge)/(number_of_trees-COUNT(Nwlt_per_tree == 0))/dim
-       !   nwlt_per_edge_min = MAX(SUM(Nwlt_per_Edge)/((number_of_trees-COUNT(Nwlt_per_tree == 0))*dim),1)
-       !   !IF(par_rank == 0) PRINT *, 'nwlt_per_edge_min', nwlt_per_edge_min
-       !END IF  
-       Nwlt_per_Edge = MAX(nwlt_per_edge_min,Nwlt_per_Edge)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
-
-       nwlt_per_tree_min = 1
-       !IF(j_tree_root > j_mn) THEN
-       !   !IF(par_rank == 0) PRINT *, 'nwlt_per_edge_avg', SUM(Nwlt_per_Edge)/(number_of_trees-COUNT(Nwlt_per_tree == 0))/dim
-       !   IF(par_rank == 0) PRINT *, 'MIN(nwlt_per_tree)', MINVAL(nwlt_per_tree) 
-       !   nwlt_per_tree_min = MAX(SUM(Nwlt_per_Tree)/(number_of_trees-COUNT(Nwlt_per_tree == 0)),1)
-       !   IF(par_rank == 0) PRINT *, 'nwlt_per_tree_min', nwlt_per_tree_min
-       !END IF  
-       Nwlt_per_Tree = MAX(nwlt_per_tree_min,Nwlt_per_Tree)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
-
-       IF(par_rank == 0) PRINT *, 'MIN(nwlt_per_edge)', MINVAL(Nwlt_per_edge)
-       !IF(par_rank == 0) PRINT *, 'MAX(nwlt_per_edge)', MAXVAL(Nwlt_per_edge)
-       IF(par_rank ==0) PRINT *, 'nwlt_per_edge allocated'
-
+       Nwlt_per_Edge = MAX(1,Nwlt_per_Edge)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
        
        ! store previous partition to use it in data migration
        IF (ALLOCATED(par_proc_tree_old)) THEN
@@ -3116,10 +3086,8 @@ CONTAINS
          REPARTITION = 1, &
          REFINE = 2,      &
          GEOMETRIC = 1,   &
-         GRAPH = 2,       &
          HYPERGRAPH = 3,  &
-         HSFC = 4,        &
-         REFTREE = 5
+         HSFC = 4        
     LOGICAL, INTENT(IN) :: verb
     
     
@@ -3130,8 +3098,6 @@ CONTAINS
     IF (domain_meth.EQ.2) domain_zoltan_meth = GEOMETRIC
     IF (domain_meth.EQ.3) domain_zoltan_meth = HYPERGRAPH
     IF (domain_meth.EQ.4) domain_zoltan_meth = HSFC
-    IF (domain_meth.EQ.5) domain_zoltan_meth = REFTREE
-    IF (domain_meth.EQ.6) domain_zoltan_meth = GRAPH
     
     
     ! check available partitioning methods

@@ -12,6 +12,7 @@ CONTAINS
        Nwlt_Vertices, Nwlt_Surface_Vertices, N_Update, N_Predict, &
        proc_to_tree, task, Partitioning_Method, EdgeWeight_Global_SafetyFactor, &
        Vertices_Coordinates, verb_level, error_out, myrank )
+    USE wlt_vars 
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  &
@@ -34,7 +35,7 @@ CONTAINS
          error_out                                     ! should be zero if everything is OK
     
     
-    INTEGER :: ii, i, j, i_t, &
+    INTEGER :: ii, i, j, i_t, iter_count, &
          Number_Vertices_Neighbors(Number_Vertices), &       ! number of neighbours for each vertice
          Vertices_Global_ID(Number_Vertices), &              ! ID starting from 1 of all vertices in the order or processor rank
          Edges_Vertices_ID(Number_Vertices*2*dim_loc), &     ! ID of neighbours for each vertice
@@ -60,8 +61,7 @@ CONTAINS
     
     
     ! check available partitioning methods
-    !IF (Partitioning_Method.NE.1.AND.Partitioning_Method.NE.3.AND.Partitioning_Method.NE.4) THEN
-    IF (.NOT.(Partitioning_Method.GE.1.AND.Partitioning_Method.LE.5)) THEN
+    IF (Partitioning_Method.NE.1.AND.Partitioning_Method.NE.3.AND.Partitioning_Method.NE.4) THEN
        PRINT *, 'ERROR: this partitioning method is not currently supported'
        error_out = 1
        RETURN
@@ -160,23 +160,23 @@ CONTAINS
              Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
              Edges_Vertices_ID(num_of_ones) = i_t           ! Global ID on max face
              Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t)
-             !IF(Nwlt_Surface_Vertices(j,i_t).EQ.0 .AND. (ixyz_t(j)+1).LT.Mxyz_Vertices(j)) THEN  !if edge is empty and successive tree exists (for case of j_tree > j_mn), change this entire part into a recursive subroutine, for robustness and j_tree - j_mn > 1
-             !   ixyz_t(j) = ixyz_t(j) + 1     ! tree on upper boundary
-             !   i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
-             !   Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t)
-             !   ixyz_t(j) = ixyz_t(j) - 1     ! move back to original position 
-             !END IF
+             !if edge is empty and successive tree exists (for case of j_tree > j_mn)
+             iter_count = 0  !WHILE loop limiter
+             DO WHILE (Nwlt_Surface_Vertices(j,i_t).EQ.0 .AND. ixyz_t(j)+1.LT.Mxyz_Vertices(j).AND. iter_count < (2**(j_tree_root-j_mn)-1)) 
+                ixyz_t(j) = ixyz_t(j) + 1     ! tree on upper boundary
+                i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
+                Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t)
+                iter_count = iter_count + 1
+             END DO
              num_of_ones = num_of_ones + 1
           END IF
-          ixyz_t(j) = ixyz_t(j) - 2
-          IF (ixyz_t(j).GE.0) THEN      ! tree on lower boundary
+          ! tree on lower boundary
+          ixyz_t(j) = ixyz(j) - 1
+          IF (ixyz_t(j).GE.0) THEN      
              i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
              Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
              Edges_Vertices_ID(num_of_ones) = i_t ! Global ID on min face
-             Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i)  
-             !IF(Nwlt_Surface_Vertices(j,i).EQ.0) THEN  !if edge is empty and successive tree exists (for case of j_tree > j_mn), change this entire part into a recursive subroutine, for robustness and j_tree - j_mn > 1
-             !   Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i_t) !for connectivity, we've already varified that next lower tree exists
-             !END IF
+             Edges_Vertices_Nwlt(num_of_ones) = Nwlt_Surface_Vertices(j,i) !Empty edges are accounted for by hypergraph partitioner by neighboring tree 
              num_of_ones = num_of_ones + 1
           END IF
        END DO
