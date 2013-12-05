@@ -32,7 +32,7 @@
 ! (1) DO irecv; DO isend; waitall; waitall
 !#define COMM_ONE2ONE_RKL
 ! (2) circular isend-irecv; waitall; waitall
-#define COMM_ONE2ONE_RKL_1
+!#define COMM_ONE2ONE_RKL_1
 !-------------------------------------------------------!
 
 
@@ -1609,8 +1609,8 @@ CONTAINS
          ONE(dim), i_pt(0:dim), IC_i_pt(0:dim), i,  &
          t_coord(1:dim), IC_i, IC_j_tree_root
     LOGICAL :: domain_change    ! parallel domain decompose() output parameter
-
-    
+   
+ 
     ! IC_mxyz and IC_prd are not allocated in older versions;
     ! for such versions we do not know the original domain
     ! decomposition and therefore we will read all the files
@@ -1673,7 +1673,6 @@ CONTAINS
 
 
 
-  
     IF (j_tree_root.GT.IC_j_tree_root) THEN
        DO i=1,number_of_trees
           IF (par_rank.EQ.par_proc_tree(i)) THEN
@@ -1706,6 +1705,9 @@ CONTAINS
     
   END SUBROUTINE parallel_set_files_to_read
   
+
+
+
   !-----------------------------------------------------------
   ! Distribute trees between processors
   ! (several methods available, see the code manual)
@@ -1713,7 +1715,7 @@ CONTAINS
   ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
   ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
   !
-  SUBROUTINE parallel_domain_decompose( changes, VERBLEVEL, METH, FIRSTCALL, USESAVEDPARTITIONING )
+  SUBROUTINE parallel_domain_decompose( changes, VERBLEVEL, METH, FIRSTCALL, USESAVEDPARTITIONING, TREE_STATS)
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
     USE domain_geometric                           ! geom_domain_decomp
@@ -1722,6 +1724,7 @@ CONTAINS
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL                ! first call from init_db_tree_aux
     LOGICAL, INTENT(IN), OPTIONAL :: USESAVEDPARTITIONING     ! if TRUE, the same but uses Nwlt_per_Tree from RES file
+    INTEGER, DIMENSION(0:dim,*), INTENT(IN), OPTIONAL :: TREE_STATS
     INTEGER :: number_of_trees, ONE(dim), &
          i, number_of_fat_trees, do_task, &
          ierr, i_pt(0:dim), wfield, &
@@ -1745,6 +1748,7 @@ CONTAINS
          REPARTITION = 1, &
          REFINE = 2
 
+    INTEGER, ALLOCATABLE :: Nwlt_per_edge(:,:)
 
   !============================= Handling Empty Processor (Avoiding zero trees error)
   TYPE Map_Empty_Proc                                                                    ! TYPE structure for Map_Empty_Proc 
@@ -1763,7 +1767,6 @@ CONTAINS
 
   REAL(pr) :: wnum_stats(1:4)             ! (min,max,mean,stdev)[NWLT]
   !=================================================================================
-
 
 
     
@@ -1799,12 +1802,10 @@ CONTAINS
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
-    
 #ifdef INTEGER8_DEBUG_AR
     IF (par_rank.EQ.0) &
     WRITE (*,'(A, I6, A, I12, A, I12)') 'parallel_domain_decompose  par_rank=', par_rank, ' number_of_trees=', number_of_trees, ' number_of_fat_trees=', number_of_fat_trees 
 #endif    
-
 
     
     ! debugging the domain decomposition
@@ -1846,6 +1847,7 @@ CONTAINS
           IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree) ! active wavelets per tree
           ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
           Nwlt_per_Tree = 1   ! equal geometric weight, regular grid
+
        ELSE
           IF (SIZE(par_proc_tree).NE.number_of_trees) THEN
              WRITE(*,'("ERROR: wrong value for the number_of_trees")') 
@@ -1856,6 +1858,15 @@ CONTAINS
        par_proc_tree = -1  ! error value (to check unassigned trees)
        task = PARTITION    ! Partition (later, if meth=-1 in postprocessing it will copy
        !                   ! the existing one. Otherwise, it will partition the domain.)
+
+       ! Since Nwlt_per_Edge is local, it must be accounted for here, 
+       ! though this is not the most robust, since we are using a saved partitioning and restart
+       ! we ought to at least provide an estimation (used in some restarts - overwritten when information becomes available)
+       IF(ALLOCATED(Nwlt_per_Edge)) DEALLOCATE(Nwlt_per_Edge)  !use additional array for manipulation of weights before calling partition
+       ALLOCATE(Nwlt_per_Edge(1:dim,1:number_of_trees))
+       DO i = 1,dim
+          Nwlt_per_Edge(i,1:number_of_trees) = FLOOR(REAL(Nwlt_per_Tree(1:number_of_trees)**(dim-1/dim),pr)* 2.0_pr * 0.1_pr); !power-law estimation 
+       END DO
     ELSE
        ! Called from adapt_grid after synchronizing all the adjacent.
        ! Assign Nwlt_per_Tree
@@ -1865,12 +1876,22 @@ CONTAINS
        !  the outside of the domain nodes to the current processor DB with their original IDs.
        !  These extra sig nodes will be in current list_gho despite their IDs and are not used
        !  afterwards. We can safely keep the correspondent Nwlt_per_Tree nonzero.)
-       CALL DB_set_nwlt_per_tree (Nwlt_per_Tree, number_of_trees, ierr)
-       CALL parallel_global_sum( INTEGER=ierr )
-       IF (ierr.NE.0) THEN
-          PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
-          CALL parallel_finalize; STOP
-       END IF
+
+       ! Old
+       !CALL DB_set_nwlt_per_tree (Nwlt_per_Tree, number_of_trees, ierr)   !Old, incorrect
+       !CALL parallel_global_sum( INTEGER=ierr )
+       !IF (ierr.NE.0) THEN
+       !   PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
+       !   CALL parallel_finalize; STOP
+       !END IF
+
+       Nwlt_per_Tree = TREE_STATS(0,1:number_of_trees)
+       Nwlt_per_Tree = MAX(1,Nwlt_per_Tree)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
+
+       IF(ALLOCATED(Nwlt_per_Edge)) DEALLOCATE(Nwlt_per_Edge)  !use additional array for manipulation of weights before calling partition
+       ALLOCATE(Nwlt_per_Edge(1:dim,1:number_of_trees))
+       Nwlt_per_Edge(1:dim,1:number_of_trees) = TREE_STATS(1:dim,1:number_of_trees)
+       Nwlt_per_Edge = MAX(1,Nwlt_per_Edge)    ! Minimum value, for better partition topology with empty trees when j_tree > j_mn 
        
        ! store previous partition to use it in data migration
        IF (ALLOCATED(par_proc_tree_old)) THEN
@@ -1881,7 +1902,7 @@ CONTAINS
        
        ! for statistics below ( #trees(#wavelets) ) we want global Nwlt_per_Tree,
        ! therefore we make it global here.
-       CALL sync_arr_per_tree (Nwlt_per_Tree, par_proc_tree, number_of_trees)
+       !CALL sync_arr_per_tree (Nwlt_per_Tree, par_proc_tree, number_of_trees)
        
        ! set task value based on the method and repartition tolerances
        CALL parallel_domain_imbalanced (task, (do_verb.GT.0), number_of_trees)
@@ -1918,9 +1939,9 @@ CONTAINS
     ELSE IF (do_meth.EQ.1) THEN
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb.GT.1 )
-    ELSE IF (do_meth.EQ.2.OR.do_meth.EQ.3) THEN
+    ELSE IF (do_meth.GE.2 .OR. do_meth.LE.6) THEN
        ! Zoltan library based decomposition
-       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, task, do_verb.GT.1 )
+       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, Nwlt_per_edge, task, do_verb.GT.1 )
     ELSE IF (do_meth.EQ.10) THEN
        ! simple based on tree number only
        CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
@@ -2604,7 +2625,7 @@ CONTAINS
     INTEGER, INTENT(OUT) :: out_task
     LOGICAL, INTENT(IN) :: verb
     INTEGER, INTENT(IN) :: number_of_trees
-    REAL(pr) :: vmin, vmax, res
+    REAL(pr) :: vmin, vmax, vavg, res
     INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
          DO_NOTHING = -1, &
          PARTITION = 0,   &
@@ -2622,7 +2643,9 @@ CONTAINS
     
     vmin = REAL( MINVAL(buff), pr )
     vmax = REAL( MAXVAL(buff) + 0.001_pr, pr )
-    res = vmin / vmax
+    vavg = REAL(SUM(buff(1:par_size)),pr)/REAL(par_size,pr)
+    !res = vmin / vmax
+    res = vavg / vmax
     
     
     !                                                               !
@@ -3033,7 +3056,7 @@ CONTAINS
   
   !-----------------------------------------------------------
   ! Zoltan library based decomposition
-  SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees, task, verb )
+  SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees, Nwlt_per_edge, task, verb )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE wlt_trns_util_mod                          ! set xx
     USE domain_zoltan                              ! zoltan_domain_decomp
@@ -3042,6 +3065,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: number_of_trees                  ! number of vertices to (re)partition
     INTEGER, INTENT(INOUT) :: proc_to_tree(number_of_trees) ! vertex-to-tree map
     INTEGER, INTENT(IN) :: task                             ! 0-partition, 1-repartition, 2-refine
+    INTEGER, DIMENSION(1:dim,1:number_of_trees), INTENT(IN) :: Nwlt_per_edge                             !number of wavelets on a tree edge
     
     INTEGER :: mxyz_grid(dim), &                   ! number of trees in each direction
          max_n_prdct_updt(2), &                    ! n_updt, n_prdct
@@ -3055,14 +3079,15 @@ CONTAINS
          xx_tmp((number_of_trees+1)*dim)           ! 1D analog of xx(maxnxyz,dim) array
     
     REAL(pr), PARAMETER :: &
-         EdgeWeight_Global_SafetyFactor = 0.1_pr   !0.1 or so (read the manual)
+         EdgeWeight_Global_SafetyFactor = 0.5_pr   !0.1 or so (read the manual)
     
     INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
          PARTITION = 0,   &
          REPARTITION = 1, &
          REFINE = 2,      &
          GEOMETRIC = 1,   &
-         HYPERGRAPH = 3
+         HYPERGRAPH = 3,  &
+         HSFC = 4        
     LOGICAL, INTENT(IN) :: verb
     
     
@@ -3072,13 +3097,14 @@ CONTAINS
     domain_zoltan_meth = 0
     IF (domain_meth.EQ.2) domain_zoltan_meth = GEOMETRIC
     IF (domain_meth.EQ.3) domain_zoltan_meth = HYPERGRAPH
+    IF (domain_meth.EQ.4) domain_zoltan_meth = HSFC
     
     
     ! check available partitioning methods
     ! (same check as inside zoltan_domain_decomp)
     IF (domain_zoltan_meth.EQ.0) THEN
        IF (par_rank.EQ.0) PRINT *, 'ERROR: this partitioning method is not currently supported.'
-       IF (par_rank.EQ.0) PRINT *, '       Set domain_meth=2 or 3 for Geometric or HyperGraph.'
+       IF (par_rank.EQ.0) PRINT *, '       Set domain_meth=2, 3 or 4 for Geometric, HyperGraph, or Space-Filling Curve.'
        CALL parallel_finalize; STOP
     END IF
     
@@ -3150,6 +3176,7 @@ CONTAINS
          mxyz_grid, &
          par_size, &
          Nwlt_per_Tree, &
+         Nwlt_per_Edge, &
          max_n_prdct_updt(1), &
          max_n_prdct_updt(2), &
          proc_to_tree, &
@@ -3345,6 +3372,9 @@ CONTAINS
     STOP
   END SUBROUTINE test_error
   
+
+
+
 END MODULE parallel
 
 
