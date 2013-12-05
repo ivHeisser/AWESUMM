@@ -124,8 +124,6 @@ MODULE pde
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 
-
-
   ! Spatial Adaptive Epsilon
   LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
   INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array 
@@ -139,8 +137,6 @@ MODULE pde
   ! Spatial Adaptive Epsilon   Evolution
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
   INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
-
-
 
 END MODULE pde
 

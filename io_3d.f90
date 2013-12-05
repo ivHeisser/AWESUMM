@@ -1186,7 +1186,7 @@ CONTAINS
        NULLIFY (utmp)
        NULLIFY (uold)
 
-    !!verb_level_local = 3   !For Debugging
+       !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
@@ -1206,11 +1206,7 @@ CONTAINS
        END IF
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
- 
     END IF
-    
-
-
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -4220,6 +4216,19 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
+
+!**************** Lagrangian Module input
+    ! read in variables for the lagrangian module (flag and input file name) (Ryan)
+    use_lagrangian = .FALSE. !set default value to false in case is not in the input file
+    CALL input_logical ('use_lagrangian',use_lagrangian,'default', &
+         'T/F, choose to use lagrangian particle tracking')
+    IF (use_lagrangian) THEN
+       call input_string ('lagrangian_file',lagrangian_file,'stop', &
+            'relative path and name of initilization file for the lagrangian module')
+       lagrangian_file = TRIM(ADJUSTL(lagrangian_file))
+    END IF
+!****************
+
     
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)
