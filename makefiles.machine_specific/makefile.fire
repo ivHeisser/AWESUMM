@@ -31,9 +31,9 @@ ZOLTANINC= -I/opt/zoltan/include/
 
 
 ############################
-FC      =   ifort #/opt/mpich2/bin/mpif90 #ifort 
-FC77    =   ifort #/opt/mpich2/bin/mpif77 #$(FC)
-CC      =   icc # /opt/mpich2/bin/mpicc  #icc
+FC      =   /opt/mpich2/bin/mpif90 #ifort 
+FC77    =   /opt/mpich2/bin/mpif77 #$(FC)
+CC      =   /opt/mpich2/bin/mpicc  #icc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 

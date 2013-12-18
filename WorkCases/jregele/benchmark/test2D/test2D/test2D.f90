@@ -1315,7 +1315,7 @@ end if
          ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
-    
+     
 
     cSum = 0.0_pr
     DO i=1,dim
