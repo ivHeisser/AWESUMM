@@ -1319,7 +1319,7 @@ end if
 
     cSum = 0.0_pr
     DO i=1,dim
-       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))) + c) *dt/h_arr(i,:) )
+       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,n_var_den)) + c) *dt/h_arr(i,:) )
     END DO
     cfl_out = MAX (cfl_out, cSum)
 !!$    DO i = 1, dim

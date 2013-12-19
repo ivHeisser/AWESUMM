@@ -1163,7 +1163,6 @@ CONTAINS
     REAL (pr), POINTER :: utmp(:,:), uold(:,:)         ! buffers for u array rearranging
     INTEGER, POINTER :: olen(:,:,:,:)        ! old length buffer for index_DB
     
-    
     !============== GENERAL SECTION BEGIN =========================================================
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
@@ -1182,13 +1181,13 @@ CONTAINS
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
-
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+       !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -1205,13 +1204,9 @@ CONTAINS
                'do_read_all_vars=T and IC_restart=T', &
                'Both arguments may not be set to true while calling read_solution()' )
        END IF
-    
-    
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
-
-
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -2815,7 +2810,7 @@ CONTAINS
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
-
+    NULLIFY(scl_rst_file) 
     ! set default values:
     do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
@@ -3754,6 +3749,73 @@ CONTAINS
        END DO
     END IF
 
+    !***********************************************************
+    !* Add additional lines
+    !***********************************************************
+    additional_lines_active = .FALSE.
+    call input_logical ('additional_lines_active',additional_lines_active,'default', &
+         ' additional_lines_active: if T adds nodes for additional user specified line and activates the module')
+
+    IF(additional_lines_active) THEN
+
+       call input_integer ('j_additional_lines',j_additional_lines,'stop', &
+         ' j_additional_lines - level at which points on the lines are added')
+       j_additional_lines = MIN(j_additional_lines,j_mx)
+       
+       call input_integer ('n_additional_lines',n_additional_lines,'stop', &
+         ' n_additional_lines - number of additional lines to be added')
+
+       ALLOCATE(xyz_lines(1:dim,1:n_additional_lines),dir_lines(1:n_additional_lines))
+
+       call input_real_vector ('x_lines',xyz_lines(1,:), n_additional_lines,'stop', &
+         '  x-coordinates (intersect) for additional lines')
+
+       IF(dim>1) call input_real_vector ('y_lines',xyz_lines(2,:), n_additional_lines,'stop', &
+         '  y-coordinates (intersect) for additional lines')
+
+       IF(dim>2) call input_real_vector ('z_lines',xyz_lines(3,:), n_additional_lines,'stop', &
+         '  z-coordinates (intersect) for additional lines')
+       
+       call input_integer_vector ('dir_lines',dir_lines,n_additional_lines,'stop', &
+         '  directions of additional lines')
+
+       DO i=1,n_additional_lines
+          IF(dir_lines(i) > dim) THEN
+             IF (par_rank.EQ.0) WRITE(*,'("ERROR: dir_lines > dim")')
+             STOP
+          END IF
+       END DO
+    END IF
+
+    !***********************************************************
+    !* Add additional points
+    !***********************************************************
+    additional_points_active = .FALSE.
+    call input_logical ('additional_points_active',additional_points_active,'default', &
+         ' additional_points_active: if T adds nodes for additional user specified points and activates the module')
+
+    IF(additional_points_active) THEN
+
+       call input_integer ('j_additional_points',j_additional_points,'stop', &
+         ' j_additional_points - level at which points are added')
+       j_additional_lines = MIN(j_additional_lines,j_mx)
+       
+       call input_integer ('n_additional_points',n_additional_points,'stop', &
+         ' n_additional_points - number of additional points to be added')
+
+       ALLOCATE(xyz_points(1:dim,1:n_additional_points))
+
+       call input_real_vector ('x_points',xyz_points(1,:), n_additional_points,'stop', &
+         '  x-coordinates (intersect) for additional points')
+
+       IF(dim>1) call input_real_vector ('y_points',xyz_points(2,:), n_additional_points,'stop', &
+         '  y-coordinates (intersect) for additional points')
+
+       IF(dim>2) call input_real_vector ('z_points',xyz_points(3,:), n_additional_points,'stop', &
+         '  z-coordinates (intersect) for additional points')
+       
+    END IF
+
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
 
@@ -4154,6 +4216,19 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
+
+!**************** Lagrangian Module input
+    ! read in variables for the lagrangian module (flag and input file name) (Ryan)
+    use_lagrangian = .FALSE. !set default value to false in case is not in the input file
+    CALL input_logical ('use_lagrangian',use_lagrangian,'default', &
+         'T/F, choose to use lagrangian particle tracking')
+    IF (use_lagrangian) THEN
+       call input_string ('lagrangian_file',lagrangian_file,'stop', &
+            'relative path and name of initilization file for the lagrangian module')
+       lagrangian_file = TRIM(ADJUSTL(lagrangian_file))
+    END IF
+!****************
+
     
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)

@@ -454,11 +454,17 @@ void Get_HyperEdge_Weights(void           *data,
       
       *edge_GID++    =  HGE_GID;                                                   /* HyperEdge Global ID */        
       
-      *edge_weight++ =                                                             /* HyperEdge Weight    */
-	pow( nwlt_Vertices[ Vertices_Global_ID[shift+i]-1 ],
-	     (Problem_Dimension-1)/(1.0*Problem_Dimension)
-	     )
-	* max_N	* EdgeWeight_Global_SafetyFactor;
+     //     *edge_weight++ =                                                             /* HyperEdge Weight: Power Law Estimation    */
+     // 	pow( nwlt_Vertices[ Vertices_Global_ID[shift+i]-1 ],
+     //      (Problem_Dimension-1)/(1.0*Problem_Dimension)
+     //      )
+     // * max_N	* EdgeWeight_Global_SafetyFactor;  
+
+      /* Edges_vertices_Nwlt is supplied from the fortran level,
+	 it is the number of points on each tree face (or an estimation
+	 thereof). */
+      *edge_weight++ =                                                             /* HyperEdge Weight: From surface point counts    */
+	Edges_Vertices_Nwlt[HGE_GID] * max_N	* EdgeWeight_Global_SafetyFactor;
       
       HGE_GID++;
     }

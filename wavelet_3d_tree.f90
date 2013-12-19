@@ -393,7 +393,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, meth_vect )
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, meth_vect)
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -450,7 +450,6 @@ CONTAINS
        ELSE
           CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
        END IF
-    
     END DO DERIVATIVE_LOOP
 
     IF( debug_c_diff_fast>=1) THEN
@@ -537,7 +536,8 @@ CONTAINS
        PRINT *, 'c_diff_fast_vector methods not of the same order'
        STOP
     END IF
-       
+    
+
     CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
 
   END SUBROUTINE c_diff_fast_vector
@@ -790,6 +790,10 @@ CONTAINS
     
     REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_tmp
 
+    !ERIC: for updated domain partitioning methods
+    INTEGER :: number_of_trees
+    INTEGER, ALLOCATABLE :: tree_stats(:,:)
+    INTEGER  :: ONE(1:dim)
 
 
 !!$    INTEGER, SAVE :: called = 0
@@ -894,6 +898,23 @@ CONTAINS
           CALL add_plane_DB(xyz_planes(:,i),dir_planes(i),j_additional_planes)
        END DO
     END IF
+    !***********************************************************
+    !* Add additional lines
+    !***********************************************************
+    IF(additional_lines_active) THEN
+       DO i = 1, n_additional_lines
+          CALL add_line_DB(xyz_lines(:,i),dir_lines(i),j_additional_lines)
+       END DO
+    END IF
+
+    !***********************************************************
+    !* Add additional points
+    !***********************************************************
+    IF(additional_points_active) THEN
+       DO i = 1, n_additional_points
+          CALL add_point_DB(xyz_points(:,i),j_additional_points)
+       END DO
+    END IF
 
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -905,58 +926,68 @@ CONTAINS
     END IF
 #endif       
        
-#ifdef MULTIPROC
-    !***********************************************************
-    !* START Repartitioning the domain
-    !*  (in timestep; while adapting to IC 
-    !*   the domain partitioning is unchanged,
-    !*   unless allowed by IC_repartition (default=T))
-    !***********************************************************
-    IF (flag.NE.0.OR.IC_repartition) THEN
-       CALL timer_start(5)
-       !
-       ! First, synchronize sig/adj list: all current processor nodes marked as
-       ! from other processors will be added to other processors as adjacent (coord+ID)
-       ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
-       ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
-       CALL make_list_and_inform (1, list_sig, pos_adj)
-       !
-       !
-       ! Second, repartition.
-       ! This is the second call of domain partitioning,
-       ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
-       ! (sig+adj nodes with their function values will be moved to the correct procesors
-       i = 0
-       IF (par_rank.EQ.0) i=verb_level
-       !O+A 04.05.2011 - Need to count sig + adj + old 
-       CALL parallel_domain_decompose (domain_change, &
-            VERBLEVEL=i, &
-            METH=domain_meth)
-       
-       IF (domain_change) THEN
-          !
-          ! Delete nodes marked as from other processors from link lists and db
-          ! (to clean the trees passed to other processors)
-
-          CALL DB_clean_other_proc_nodes
-
-          !O+A 04.05.2011 - Need to count sig + adj + old and compare with the umber before decompose, should be idetical 
-
-          
-          !  The cleaning above might unnecessary clean some of the adjacent nodes
-          !  laying close to the current processor domain. Therefore,
-          !  we may need to re-mark adjacent nodes from the other processors:
-          !  It seems to be redundant.
-!O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-!O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
-          !
-       END IF
-       CALL timer_stop(5)
-    END IF
-    !***********************************************************
-    !* END Repartitioning the domain
-    !***********************************************************
-#endif
+!#ifdef MULTIPROC
+!    !***********************************************************
+!    !* START Repartitioning the domain
+!    !*  (in timestep; while adapting to IC 
+!    !*   the domain partitioning is unchanged,
+!    !*   unless allowed by IC_repartition (default=T))
+!    !***********************************************************
+!    IF (flag.NE.0.OR.IC_repartition) THEN
+!       CALL timer_start(5)
+!       !
+!       ! First, synchronize sig/adj list: all current processor nodes marked as
+!       ! from other processors will be added to other processors as adjacent (coord+ID)
+!       ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+!       ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
+!       CALL make_list_and_inform (1, list_sig, pos_adj)
+!       !
+!       !
+!       ! Second, repartition.
+!       ! This is the second call of domain partitioning,
+!       ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+!       ! (sig+adj nodes with their function values will be moved to the correct procesors
+!       i = 0
+!       IF (par_rank.EQ.0) i=verb_level
+!
+!       !-------------------
+!       ONE(1:dim) = 1
+!       number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
+!       IF(ALLOCATED(tree_stats)) DEALLOCATE(tree_stats)
+!       ALLOCATE(tree_stats(0:dim,number_of_trees))
+!       !ERIC: to get tree statistics for domain decompose; called here because of compilation order
+!       CALL check_active_nodes_per_tree_DB(number_of_trees,tree_stats(0:dim,1:number_of_trees)) 
+!       !O+A 04.05.2011 - Need to count sig + adj + old 
+!
+!       !----------------------------------
+!       CALL parallel_domain_decompose (domain_change, &
+!            VERBLEVEL=i, &
+!            METH=domain_meth, TREE_STATS=tree_stats)
+!       
+!       IF (domain_change) THEN
+!          !
+!          ! Delete nodes marked as from other processors from link lists and db
+!          ! (to clean the trees passed to other processors)
+!
+!          CALL DB_clean_other_proc_nodes
+!
+!          !O+A 04.05.2011 - Need to count sig + adj + old and compare with the umber before decompose, should be idetical 
+!
+!          
+!          !  The cleaning above might unnecessary clean some of the adjacent nodes
+!          !  laying close to the current processor domain. Therefore,
+!         !  we may need to re-mark adjacent nodes from the other processors:
+!         !  It seems to be redundant.
+! !O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+! !O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
+!          !
+!       END IF
+!       CALL timer_stop(5)
+!    END IF
+!    !***********************************************************
+!    !* END Repartitioning the domain
+!    !***********************************************************
+!#endif
     
     
 #ifdef ADAPT_GRIDDEBUG
@@ -989,7 +1020,7 @@ CONTAINS
     !***********************************************************
     !* Special Grid adaptation criteria within zone
     !***********************************************************
-    CALL zone_wlt_DB (j_lev,j_zn)   
+    CALL zone_wlt_DB (j_lev,j_zn)   !ERIC: copy and edit this supbroutine from db_tree.f90 for J_mx_fluid, also modify for reverse zone control (adaptive outside)
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
@@ -1029,6 +1060,75 @@ CONTAINS
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (1, list_sig, pos_adj)
     
+
+    !Oleg+Eric 10.08.2013 ??????? it appears that it is better to move domain_decompose here, after all grid is adapted on and zones are incorporated.
+
+!#ifdef MULTIPROC
+    !***********************************************************
+    !* START Repartitioning the domain
+    !*  (in timestep; while adapting to IC 
+    !*   the domain partitioning is unchanged,
+    !*   unless allowed by IC_repartition (default=T))
+    !***********************************************************
+    IF (flag.NE.0.OR.IC_repartition) THEN
+       CALL timer_start(5)
+       !
+       ! First, synchronize sig/adj list: all current processor nodes marked as
+       ! from other processors will be added to other processors as adjacent (coord+ID)
+       ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+       ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
+
+       !ERIC: this subroutine just called
+!       CALL make_list_and_inform (1, list_sig, pos_adj)
+       !
+       !
+       ! Second, repartition.
+       ! This is the second call of domain partitioning,
+       ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+       ! (sig+adj nodes with their function values will be moved to the correct procesors
+       i = 0
+       IF (par_rank.EQ.0) i=verb_level
+
+       !-------------------
+       ONE(1:dim) = 1
+       number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
+       IF(ALLOCATED(tree_stats)) DEALLOCATE(tree_stats)
+       ALLOCATE(tree_stats(0:dim,number_of_trees))
+       !ERIC: to get tree statistics for domain decompose; called here because of compilation order
+       CALL check_active_nodes_per_tree_DB(number_of_trees,tree_stats(0:dim,1:number_of_trees)) 
+       !O+A 04.05.2011 - Need to count sig + adj + old 
+
+       !----------------------------------
+       CALL parallel_domain_decompose (domain_change, &
+            VERBLEVEL=i, &
+            METH=domain_meth, TREE_STATS=tree_stats)
+       
+       IF (domain_change) THEN
+          !
+          ! Delete nodes marked as from other processors from link lists and db
+          ! (to clean the trees passed to other processors)
+
+          !ERIC: this subroutine called immediately afterwards, regardless of domain change
+!          CALL DB_clean_other_proc_nodes
+
+          !O+A 04.05.2011 - Need to count sig + adj + old and compare with the umber before decompose, should be idetical 
+
+          
+          !  The cleaning above might unnecessary clean some of the adjacent nodes
+          !  laying close to the current processor domain. Therefore,
+          !  we may need to re-mark adjacent nodes from the other processors:
+          !  It seems to be redundant.
+!O&A!          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+!O&A!          CALL add_nodes_DB (j_lev)                                       Oleg&Alireza changes :: Oleg needs to check for Acoustic Analogy
+          !
+       END IF
+       CALL timer_stop(5)
+    END IF
+    !***********************************************************
+    !* END Repartitioning the domain
+    !***********************************************************
+!#endif
+
     !O+A 04.05.2011 - clean adjacent other processr nodes to elliminate adjacent points that are not required for the current processor
     CALL DB_clean_other_proc_nodes !O+A 04.05.2011
 
@@ -2437,6 +2537,7 @@ CONTAINS
           ALLOCATE(i_in(2,nwlt))
        END IF
        i_in = 0
+
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1

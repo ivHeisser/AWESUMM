@@ -120,12 +120,16 @@ MODULE db_tree
        request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
        make_list_and_inform,   & ! make list of the nodes and send them to other processors
        make_lists_for_communications, &         ! the first part of make_list_and_request()
-       diagnostics_list_id,     &  ! used to check IDs on a given list
-       add_plane_DB              ! adds plane
+       diagnostics_list_id,    & ! used to check IDs on a given list
+       add_plane_DB,           & ! adds plane
+       add_line_DB,            & ! adds line
+       add_point_DB              ! adds point
+     
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
-       request_known_list                    ! and the second part of it
+       request_known_list,               &     ! and the second part of it
+       check_active_nodes_per_tree_DB
 #endif
 
 !!!!!!!!!!!!!!!! once interface functions are written, these need to be replaced by interface functions
@@ -180,7 +184,7 @@ CONTAINS
                              ! wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim)
     INTEGER :: step
     REAL(pr) :: wgh_df_DB
-    
+
     step = 2**(j_mx-j)
 
     wgh_df_DB = diff_wgh (ipm, i, &
@@ -583,6 +587,7 @@ CONTAINS
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
+                   ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias
                       ii_h = ii_h-backward_bias
@@ -1483,6 +1488,16 @@ CONTAINS
           j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_planes, j_mx, j_mx_adj))
        END IF
     END IF
+    IF(additional_lines_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_lines) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_lines, j_mx, j_mx_adj))
+       END IF
+    END IF
+    IF(additional_points_active) THEN
+       IF (j_lev <= j_lev_old .AND. j_lev < j_additional_points) THEN
+          j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_points, j_mx, j_mx_adj))
+       END IF
+    END IF
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
@@ -1998,6 +2013,80 @@ CONTAINS
     END DO
 
   END SUBROUTINE add_plane_DB
+
+  SUBROUTINE add_line_DB (xyz_line,dir_line,j_line)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(dim), INTENT(IN) :: xyz_line
+    INTEGER, INTENT (IN) :: dir_line, j_line
+    INTEGER :: j_line_loc
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    INTEGER :: proc
+    INTEGER  :: i, idim, step, ixyz(1:dim), ixyz_line(1:dim) 
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_line_DB'
+    j_line_loc = MIN(j_line,j_lev)
+    step = MAX(1,2**(j_mx-j_line_loc))
+    DO idim = 1, dim
+       ixyz_line(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_line(idim)), DIM = 1  ) - 1 )*step
+    END DO
+
+    !---------- include all points on the plane for  j <= j_plane ------------------
+    i_p(0) = 1
+    i_p(1:dim) = 1
+    i_p(dir_line) = INT(nxyz_DB(dir_line)/step) + 1 - prd(dir_line)
+    DO i =1, dim
+       i_p(i) = i_p(i-1)*i_p(i)
+    END DO
+    DO i = 1,i_p(dim)
+       ixyz = ixyz_line
+       ixyz(dir_line) = INT(MOD(i-1,i_p(dir_line))/i_p(dir_line-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       IF (proc.EQ.par_rank) THEN
+          CALL set_id(ixyz,j_mx,pos_adj,end_list)
+       END IF
+    END DO
+
+  END SUBROUTINE add_line_DB
+
+  SUBROUTINE add_point_DB (xyz_point,j_point)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(dim), INTENT(IN) :: xyz_point
+    INTEGER, INTENT (IN) :: j_point
+    INTEGER :: j_point_loc
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    INTEGER :: proc
+    INTEGER  :: i, idim, step, ixyz_point(1:dim) 
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_point_DB'
+
+    ! Locate ixyz coordinate
+    j_point_loc = MIN(j_point,j_lev)
+    step = MAX(1,2**(j_mx-j_point_loc))
+    DO idim = 1, dim
+       ixyz_point(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_point(idim)), DIM = 1  ) - 1 )*step
+    END DO
+
+    !Add point
+    CALL DB_get_proc_by_coordinates (ixyz_point, j_mx, proc)
+    IF (proc.EQ.par_rank) THEN
+       CALL set_id(ixyz_point,j_mx,pos_adj,end_list)
+    END IF
+
+  END SUBROUTINE add_point_DB
 
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
     USE precision
@@ -3545,7 +3634,6 @@ CONTAINS
     END DO
   END SUBROUTINE test_DB_values
 
-
   SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id, meth_vect)
     USE precision
     USE wlt_vars
@@ -3586,9 +3674,8 @@ CONTAINS
 !!$    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
 
-    wlt_fmly = MOD(meth,2)   !ERIC: what to do about the transform type for vector methods?
+    wlt_fmly = MOD(meth,2)  
     trnsf_type = 0
-    
 
     DO j = j_in,2,-1
        !PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
@@ -3598,7 +3685,7 @@ CONTAINS
        !CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
-
+    
     IF( PRESENT(meth_vect) ) THEN
        DO j = 1,MIN(j_in,j_lev)
           IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
@@ -3612,12 +3699,14 @@ CONTAINS
           IF(MOD(ID,10) == 1 ) CALL wlt_diff_aux_DB (d2u, j, j_in, nlocal, ilow, ihigh, meth, 2) ! 2-nd order derivative
        END DO
     END IF
+
 !!$    PRINT *, 'at the end of  wlt_diff_DB'
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     
     CALL clean_DB(list_gho,.TRUE.,.FALSE.)
     
   END SUBROUTINE wlt_diff_DB
+
 
   SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order, meth_vect)
     USE precision
@@ -3688,7 +3777,7 @@ CONTAINS
                       ixyz1_DB = ixyz_DB
                       DO ipm = i_l(idim),i_h(idim)
                          ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step) &
-                              + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))
+                              + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))    
                          
 !!$                         CALL DB_get_proc_by_coordinates( ixyz1_DB, j_mx, cproc )
 !!$                         IF (cproc.NE.par_rank) THEN
@@ -4013,6 +4102,60 @@ CONTAINS
 
   END SUBROUTINE check_active_nodes_DB
 
+  SUBROUTINE check_active_nodes_per_tree_DB(number_of_trees, tree_stats)
+    USE precision
+    USE util_vars
+    USE share_consts
+    USE wlt_vars            ! j_mx, dim
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: number_of_trees
+    INTEGER, DIMENSION(0:dim,1:number_of_trees), INTENT(OUT) :: tree_stats
+    INTEGER :: j, wlt_type, face_type, i, ii, it, id, ixyz(dim), txyz(dim), proc, i_pt(0:dim), t_max_coord(dim), step
+    INTEGER :: tmp
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+
+    step = 2**(j_mx-j_tree_root)
+    tree_stats = 0
+
+    i_pt(0) = 1                                                             ! 1D tree coordinate transform
+    DO i=1,dim
+       i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+       t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
+    END DO
+
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (par_rank, wlt_type, j, face_type, ii, c_pointer, list_sig)
+             !CALL DB_get_initial_type_level_node (par_rank, wlt_type, j, face_type, ii, c_pointer, list_all)
+             IF(ii > 0) THEN           
+                DO WHILE (is_ok(c_pointer))
+                   CALL DB_get_id_by_pointer (c_pointer,id)
+                   !IF(.NOT.BTEST(id,pos_old)) THEN
+                   IF(.TRUE.) THEN
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      txyz = INT(ixyz/step)
+                      it = 1+SUM(txyz(1:dim)*i_pt(0:dim-1))
+                      tree_stats(0,it) = tree_stats(0,it) +1 
+                      DO i = 1,dim
+                         tree_stats(i,it) = tree_stats(i,it) + 1 - MIN(1,MOD(ixyz(i),step))
+                      END DO
+                   END IF
+                   CALL DB_get_next_type_level_node (par_rank, wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   !CALL DB_get_next_type_level_node (par_rank, wlt_type,j,face_type,c_pointer,c_pointer1,list_all)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+   
+    CALL parallel_vector_sum(INTEGER=tree_stats, LENGTH=(dim+1)*number_of_trees)
+
+  END SUBROUTINE check_active_nodes_per_tree_DB
+
   SUBROUTINE add_nodes_DB (j_out)
     USE precision
     USE additional_nodes
@@ -4224,7 +4367,6 @@ CONTAINS
           END IF
        END DO
     END IF
-
     
     ! transfer 1D index for sig and gho nodes
     ! (nodebuffer/valuebuffer _to_send(_gho) as well
