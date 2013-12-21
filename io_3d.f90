@@ -511,6 +511,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -769,6 +771,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux_common (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -941,6 +945,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -3465,6 +3471,7 @@ CONTAINS
     INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
     INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
+    REAL (pr) :: IMEXgamma, IMEXdelta, xhi, xlo, xnu, fhi, flo, fnu, curerr
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -3545,7 +3552,7 @@ CONTAINS
     IC_adapt_grid = .TRUE.
     IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
-    IC_restart_station = 0
+    IC_restart_station = -1
     IF (IC_restart.OR.IC_from_file) THEN
        ! IC_restart and IC_from_file are multually exclusive
        IF (IC_restart.AND.IC_from_file) CALL error ('IC_restart and IC_from_file are multually exclusive')
@@ -3867,11 +3874,200 @@ CONTAINS
     call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
          '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
 
+    dosymm(:) = 0 
+    call input_integer_vector ('dosymm',dosymm(1:3),3,'default', &
+         '  dosymm(1:3) => set to 1 to enforce symmetric grid in each direction')
+
     call input_logical ('BNDzone',BNDzone,'stop', &
          ' BNDzone')
 
     call input_integer ('time_integration_method',time_integration_method, 'stop', &
-         '  0- meth2, 1 -krylov, 2 - Crank Nicolson ')
+         '  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX ')
+
+    RKtype = 3
+    IMEXtype = 7
+    call input_integer ('RKtype',RKtype, 'default', '  1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4 ')
+    call input_integer ('IMEXtype',IMEXtype, 'default', &
+         '  1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD')
+            ! (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+            ! A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0)
+            ! TVD = explicit scheme is TVD
+    IF (IMEXtype == 1) THEN
+       imsteps = 1
+       exsteps = 1
+       aim(1,1) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       bim(1)   = aim(1,1)
+       bex(1)   = aex(1,1)
+    ELSEIF (IMEXtype == 2) THEN
+       imsteps = 1
+       exsteps = 2
+       aim(1,1) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       bim(1)   = aim(1,1)
+       bex(1)   = 0.0_pr
+       bex(2)   = bim(1)
+    ELSEIF (IMEXtype == 3) THEN
+       imsteps = 1
+       exsteps = 2
+       aim(1,1) = 1.0_pr/2.0_pr
+       aex(1,1) = 1.0_pr/2.0_pr
+       bim(1)   = 1.0_pr
+       bex(1)   = 0.0_pr
+       bex(2)   = bim(1)
+    ELSEIF (IMEXtype == 4) THEN
+       IMEXgamma = (3.0_pr+SQRT(3.0_pr))/6.0_pr
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-2.0_pr*IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXgamma-1.0_pr
+       aex(2,2) = 2.0_pr*(1.0_pr-IMEXgamma)
+       bim(1:2) = 1.0_pr/2.0_pr
+       bex(1)   = 0.0_pr
+       bex(2:3) = bim(1:2)
+    ELSEIF (IMEXtype == 5) THEN
+       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
+       IMEXdelta = -2.0_pr*SQRT(2.0_pr)/3.0_pr
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXdelta
+       aex(2,2) = 1.0_pr-IMEXdelta
+       bim(1:2) = aim(2,1:2)
+       bex(1)   = 0.0_pr
+       bex(2:3) = bim(1:2)
+    ELSEIF (IMEXtype == 6) THEN
+       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
+       IMEXdelta = 1.0_pr-1.0_pr/2.0_pr/IMEXgamma
+       imsteps = 2
+       exsteps = 2
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXdelta
+       aex(2,2) = 1.0_pr-IMEXdelta
+       bim(1:2) = aim(2,1:2)
+       bex(1:2) = aex(2,1:2)
+    ELSEIF (IMEXtype == 7) THEN
+       xlo = 1.0_pr-SQRT(2.0_pr)/2.0_pr
+       xhi = 1.0_pr+SQRT(2.0_pr)/2.0_pr
+       flo = 6.0_pr*xlo**3.0_pr-18.0_pr*xlo**2.0_pr+9.0_pr*xlo-1.0_pr
+       fhi = 6.0_pr*xhi**3.0_pr-18.0_pr*xhi**2.0_pr+9.0_pr*xhi-1.0_pr
+       curerr=1.0_pr
+       DO WHILE (curerr>1.0e-12_pr)
+          xnu=xlo-flo*(xhi-xlo)/(fhi-flo);
+          fnu = 6.0_pr*xnu**3.0_pr-18.0_pr*xnu**2.0_pr+9.0_pr*xnu-1.0_pr
+          IF (fnu>0.0_pr) THEN
+             curerr=ABS(xnu-xlo) 
+             xlo=xnu
+             flo=fnu
+          ELSE
+             curerr=ABS(xnu-xhi) 
+             xhi=xnu
+             fhi=fnu
+          END IF
+       END DO
+       IMEXgamma = xnu 
+       imsteps = 3
+       exsteps = 4
+       aim(1,1) = IMEXgamma
+       aim(2,1) = (1.0_pr-IMEXgamma)/2.0_pr
+       aim(2,2) = IMEXgamma
+       aim(3,1) = -3.0_pr/2.0_pr*IMEXgamma**2.0_pr+4.0_pr*IMEXgamma-1.0_pr/4.0_pr
+       aim(3,2) =  3.0_pr/2.0_pr*IMEXgamma**2.0_pr-5.0_pr*IMEXgamma+5.0_pr/4.0_pr
+       aim(3,3) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(3,2) = 1.0_pr/2.0_pr
+       aex(3,3) = 1.0_pr/2.0_pr
+       aex(3,1) = 1.0_pr - aex(3,2) - aex(3,3) 
+       aex(2,1) = (1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2.0_pr)*aex(3,2) + &
+                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) - &
+                  7.0_pr/2.0_pr + 13.0_pr*IMEXgamma-9.0_pr/2.0_pr*IMEXgamma**2.0_pr
+       aex(2,2) = -(1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2)*aex(3,2) - &
+                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) + &
+                  4.0_pr-25.0_pr/2.0_pr*IMEXgamma+9.0_pr/2.0_pr*IMEXgamma**2
+       bim(1:3) = aim(3,1:3)
+       bex(1)   = 0.0_pr
+       bex(2:4) = bim(1:3)
+    ELSEIF (IMEXtype == 8) THEN
+       imsteps = 4
+       exsteps = 4
+       aim(1,1) = 1.0_pr/2.0_pr
+       aim(2,1) = 1.0_pr/6.0_pr
+       aim(2,2) = 1.0_pr/2.0_pr
+       aim(3,1) =-1.0_pr/2.0_pr
+       aim(3,2) = 1.0_pr/2.0_pr
+       aim(3,3) = 1.0_pr/2.0_pr
+       aim(4,1) = 3.0_pr/2.0_pr
+       aim(4,2) =-3.0_pr/2.0_pr
+       aim(4,3) = 1.0_pr/2.0_pr
+       aim(4,4) = 1.0_pr/2.0_pr
+       aex(1,1) = 1.0_pr/2.0_pr
+       aex(2,1) =11.0_pr/18.0_pr
+       aex(2,2) = 1.0_pr/18.0_pr
+       aex(3,1) = 5.0_pr/6.0_pr
+       aex(3,2) =-5.0_pr/6.0_pr
+       aex(3,3) = 1.0_pr/2.0_pr
+       aex(4,1) = 1.0_pr/4.0_pr
+       aex(4,2) = 7.0_pr/4.0_pr
+       aex(4,3) = 3.0_pr/4.0_pr
+       aex(4,4) =-7.0_pr/4.0_pr
+       bim(1:4) = aim(4,1:4)
+       bex(1:4) = aex(4,1:4)
+    ELSEIF (IMEXtype == 9) THEN
+       imsteps = 2
+       exsteps = 2
+       aim(1,1) = 0.0_pr
+       aim(2,1) = 1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr/2.0_pr
+       aex(1,1) = 0.0_pr
+       aex(2,1) = 0.0_pr
+       aex(2,2) = 1.0_pr
+       bim(1:2) = aim(2,1:2)
+       bex(1:2) = aex(2,1:2)
+    ELSEIF (IMEXtype == 10) THEN
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = 1.0_pr
+       aim(2,1) = -1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       aex(2,1) = 1.0_pr/4.0_pr
+       aex(2,2) = 1.0_pr/4.0_pr
+       bim(1)   = 0.0_pr
+       bim(2)   = 1.0_pr
+       bex(1:2) = 1.0_pr/6.0_pr
+       bex(3)   = 2.0_pr/3.0_pr 
+    ELSEIF (IMEXtype == 11) THEN
+       imsteps = 3
+       exsteps = 3
+       aim(1,1) = 1.0_pr
+       aim(2,1) = -1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr
+       aim(3,1) = -1.0_pr
+       aim(3,2) = 1.0_pr
+       aim(3,3) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       aex(2,1) = 1.0_pr/4.0_pr
+       aex(2,2) = 1.0_pr/4.0_pr
+       aex(3,1) = 1.0_pr/6.0_pr
+       aex(3,2) = 1.0_pr/6.0_pr
+       aex(3,3) = 2.0_pr/3.0_pr
+       bim(1:3) = aim(3,1:3)
+       bex(1:3) = aex(3,1:3)
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'INVALID IMEXtype:', IMEXtype
+       IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
+       CALL parallel_finalize; STOP                 
+    END IF
+
 
     call input_real ('t_begin',t_begin,'stop', &
          ' tbeg')

@@ -315,21 +315,8 @@ diff -r --exclude='*.svn*' scott/io_3d.f90 trunk/io_3d.f90
 diff -r --exclude='*.svn*' scott/io_3d_vars.f90 trunk/io_3d_vars.f90
 34d33
 <   LOGICAL   :: saved_one = .FALSE.
-36c35
-<   INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
----
->   INTEGER, PARAMETER, PRIVATE:: FLEN = 256    ! local length of file names
-50a50
->   INTEGER, PARAMETER :: UNIT_USER_STATZ             = 13   ! ..._user_statz     !by Giuliano
-54a55
->   CHARACTER (LEN=FLEN) :: file_name_user_statz            !by Giuliano
 61d61
 <        cur_file_wlt, &                   ! current .res filename as defined in io_3d.f90
-69a70,73
->   ! variables for the lagrangian module
->   LOGICAL :: use_lagrangian 			!flag to determine if the lagrangian module should be used
->   CHARACTER (LEN=FLEN) :: lagrangian_file 	!name of input file that the lagrangian module uses
-> 
 Only in trunk/: lagrangian.f90
 Only in scott/lib/partitioning: Config.conejo
 Only in scott/lib/partitioning: Config.mapache

@@ -60,6 +60,12 @@ MODULE wlt_vars
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
   REAL (pr)  :: eps      ! threshold epsilon   
   REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
+  REAL (pr) ::  eps_init
+  REAL (pr) ::  eps_run
+  INTEGER   :: eps_adapt_steps 
+  REAL (pr) :: cfl, cflmax, cflmin
+  INTEGER, DIMENSION(1:3) :: dosymm
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
 
@@ -142,15 +148,15 @@ CONTAINS
           n_assym_updt_bnd(:,trnsf_type)  = MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF
-    
-    nd_assym_high        = 2*n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 2*n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 2*n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2*n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+
+    nd_assym_high        = 0!2*n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = 2!2*n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = 0!2*n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = 2!2*n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 2!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
     
     nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
