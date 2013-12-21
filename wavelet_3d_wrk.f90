@@ -4011,7 +4011,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nwlt,  j_in, j_out, wlt_fmly, nxyz_out(1:3)
     REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: c
-    REAL (pr), DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
+    REAL (pr), DIMENSION (0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
     REAL (pr), INTENT (IN) :: leps
     REAL (pr) :: c_predict
     INTEGER :: i,j,inum,idenom
@@ -4217,6 +4217,7 @@ CONTAINS
           END DO
        END DO
     END DO
+
 
     IF( prd(1) == 1 ) u_out(nxyz_out(1),:,:)=u_out(0,:,:);
     IF( prd(2) == 1 ) u_out(:,nxyz_out(2),:)=u_out(:,0,:); 
@@ -4497,6 +4498,8 @@ CONTAINS
     
     DO ie = 1, n_var 
        IF(n_var_adapt(ie,flag)) THEN
+
+          PRINT * , 'here: ie=',ie
           IF (wlog) WRITE (6,'("Calling significant_wlt for eqn ", I4,", ", I12," active wlts" )')ie, COUNT(i_c)
           CALL significant_wlt (u_old(1:nwlt,n_var_index(ie)), &
                scl(ie)*leps, nwlt, &

@@ -47,7 +47,6 @@ PROGRAM wavelet_transform
   USE wlt_trns_util_mod
   USE kry_mod
   USE rk_mod
-  USE imex_mod
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
@@ -56,6 +55,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
+  USE lagrangian
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -74,6 +74,8 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
   REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
+  REAL (pr) ::  area, eps_init, eps_run
+  INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
   INTEGER, DIMENSION(3) :: nxyz_a
@@ -89,7 +91,8 @@ PROGRAM wavelet_transform
 
 
   !--Time integration variables
-  REAL (pr) :: dl,dl1, ddt, dtwrite
+  REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
+  LOGICAL   :: dt_changed=.FALSE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -104,7 +107,6 @@ PROGRAM wavelet_transform
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
   
-
 #ifdef OLEG_CONV
   !OLEG: convergence test
   INTEGER :: iwrite_init
@@ -592,6 +594,8 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
+     IF (use_lagrangian) CALL initialize_lagrangian_particles(0.0_pr,t_end,dt,t,iwrite,dtwrite)
+
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
@@ -783,6 +787,7 @@ PROGRAM wavelet_transform
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
+        IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -995,23 +1000,10 @@ PROGRAM wavelet_transform
   
   IF (IC_restart_mode .eq. 2) THEN 
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+
+     IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
+
      iwrite = iwrite + 1
-  
-        !
-        !do_Sequential_run
-        !
-        IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
-           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
-           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
-                                                     'This is the last station number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
-                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
-                                                     ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
-           CLOSE (UNIT_SEQUENTIAL_RUN)
-        END IF
-
-
   END IF
   
   !*********** Initial Conditions ************
@@ -1027,21 +1019,6 @@ PROGRAM wavelet_transform
      first_loop_after_restart = .FALSE.
      iwrite = iwrite + 1
   END IF
-  
-        !
-        !do_Sequential_run
-        !
-        IF (do_Sequential_run .AND. par_rank.EQ.0) THEN
-           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
-           OPEN  (UNIT=UNIT_SEQUENTIAL_RUN, FILE = TRIM(file_gen)//'sequentialrun.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
-           WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
-                                                     'This is the last station number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
-                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
-                                                     ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
-           CLOSE (UNIT_SEQUENTIAL_RUN)
-        END IF
-
   
   
   first_time_integration_iter = .TRUE.
@@ -1204,25 +1181,29 @@ PROGRAM wavelet_transform
      !
      CALL timer_reset(4); CALL timer_start(4)
      IF( time_integration_method == TIME_INT_Krylov ) THEN
+
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
+        
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
-     ELSE IF( time_integration_method == TIME_INT_RK ) THEN   
-        IF (RKtype == 3) THEN 
-           CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        ELSE IF (RKtype == 2) THEN 
-           CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        ELSE IF (RKtype == 4) THEN 
-           CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        ELSE IF (RKtype == 1) THEN 
-           CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        ELSE
-           PRINT *,' Unsupported RK Type = ', RKtype
-           PRINT *,' Exiting ...'
-           CALL parallel_finalize; STOP
-        END IF
-     ELSE IF( time_integration_method == TIME_INT_IMEX ) THEN   
-        CALL time_adv_imex (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK2 ) THEN
+        
+        CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK4 ) THEN
+        
+        CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK2TVD ) THEN
+        
+        CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
+     ELSE IF( time_integration_method == TIME_INT_RK3TVD ) THEN
+        
+        CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method
         PRINT *,' Exiting ...'
@@ -1230,6 +1211,8 @@ PROGRAM wavelet_transform
      END IF
      CALL timer_stop(4)
      
+     IF(use_lagrangian) CALL advance_lagrangian_partilces(t,dt)
+
      CALL user_post_process
      
      !debug
@@ -1266,6 +1249,7 @@ PROGRAM wavelet_transform
         dt_changed = .FALSE.
         IF( dt < dt_original) dt_changed = .TRUE.
      END IF
+     CALL timer_stop(8)
      
      
      !
@@ -1301,7 +1285,6 @@ PROGRAM wavelet_transform
      !CALL resolved_stats(u, j_mn, 0)
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
-     CALL timer_stop(8)
 
 
      !************ Forward Wavelet Transform ****************
@@ -1350,6 +1333,9 @@ PROGRAM wavelet_transform
 
         !--Save the solution
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+
+        IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
+
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
         !IF (wlog) WRITE (6,*) "Saving data ..."

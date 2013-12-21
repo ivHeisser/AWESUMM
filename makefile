@@ -10,7 +10,9 @@
 # Example call:
 #   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
 #   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
-#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
+#   gmake DB=db_trqee CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
+
+
 # With Debuging turned on:
 #   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
@@ -231,17 +233,18 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
+		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o \
 		wavelet_3d.o coord_mapping.o \
-		$(DOMAIN_DECOMPOSITION) parallel.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
-		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		lagrangian.o \
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o time_int_rk.o time_int_imex.o
+		time_int_krylov_3d.o time_int_rk.o
 WLT3D_OBJ = wlt_3d_main.o
 
 ifndef LIB_LAPACK
@@ -386,8 +389,8 @@ tar:
 		./wavelet_3d_lines.f90 ./default_util.f90 \
 		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
-		./time_int_krylov_3d.f90 ./time_int_rk.f90 ./time_int_imex.f90 ./wavelet_3d_wrk.f90 \
-		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./hyperbolic.f90 \
+		./time_int_krylov_3d.f90 ./time_int_rk.f90 ./wavelet_3d_wrk.f90 \
+		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./sgs_compressible.f90 ./hyperbolic.f90 \
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \
 		./case_sphere.f90 ./case_vortex_timeint_cn.f90 ./case_isoturb_timeint_cn.f90 \

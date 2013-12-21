@@ -32,6 +32,7 @@ int          *Number_Vertices_Neighbors;
 int          *Number_Vertices_OnEachProcess;
 int          *Vertices_Global_ID;
 int          *Edges_Vertices_ID;
+int          *Edges_Vertices_Nwlt;
 int          *nwlt_Vertices;
 int           N_Predict;
 int           N_Update;
@@ -56,6 +57,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 				int           *FromFortran__Number_Vertices_OnEachProcess,   //[]
 				int           *FromFortran__Vertices_Global_ID,              //[]
 				int           *FromFortran__Edges_Vertices_ID,               //[]
+				int           *FromFortran__Edges_Vertices_Nwlt,             //[]
 				int           *FromFortran__nwlt_Vertices,                   //[] 
 				int           *FromFortran__N_Predict,                       //[] 
 				int           *FromFortran__N_Update,                        //[] 
@@ -133,6 +135,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   Number_Vertices_OnEachProcess  =   FromFortran__Number_Vertices_OnEachProcess;   
   Vertices_Global_ID             =   FromFortran__Vertices_Global_ID;              
   Edges_Vertices_ID              =   FromFortran__Edges_Vertices_ID;               
+  Edges_Vertices_Nwlt            =   FromFortran__Edges_Vertices_Nwlt;               
   nwlt_Vertices                  =   FromFortran__nwlt_Vertices;                   
   Vertices_Coordinates           =   FromFortran__Vertices_Coordinates; 
   Global_Processor_Flag          =   FromFortran__Global_Processor_Flag;
@@ -176,7 +179,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   Zoltan_Set_Param(zz, "OBJ_WEIGHT_DIM",  "1");       // dimension of a vertex weight
       
       
-  if (Partitioning_Method == 3 ) { // ------ HYPERGRAPH -------
+  if (Partitioning_Method == 3 ) { // ------ PHG HYPERGRAPH -------
 
     Zoltan_Set_Param(zz, "LB_METHOD",       "HYPERGRAPH");
     Zoltan_Set_Param(zz, "HYPERGRAPH_PACKAGE",          "PHG");     // version of method
@@ -186,7 +189,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 
     Zoltan_Set_Param(zz, "ADD_OBJ_WEIGHT",              "NONE");
     Zoltan_Set_Param(zz, "EDGE_WEIGHT_DIM",             "1");      // dimension of edge weight
-    Zoltan_Set_Param(zz, "PHG_EDGE_WEIGHT_OPERATION",   "ADD");
+    Zoltan_Set_Param(zz, "PHG_EDGE_WEIGHT_OPERATION",   "MAX");
     Zoltan_Set_Param(zz, "PHG_EDGE_SIZE_THRESHOLD",     ".7");
     Zoltan_Set_Param(zz, "PHG_COARSENING_METHOD",       "ipm");
     Zoltan_Set_Param(zz, "PHG_COARSEPARTITION_METHOD",  "greedy");
@@ -221,14 +224,13 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     // General Query Functions 
     Zoltan_Set_Num_Obj_Fn(          zz, Get_Number_of_Objects,   &hg_data);  // ZOLTAN_NUM_OBJ_FN   ::   Number of items on processor
     Zoltan_Set_Obj_List_Fn(         zz, Get_Object_List,         &hg_data);  // ZOLTAN_OBJ_LIST_FN  ::   List of item IDs and weights
-    // HyperGraph Query Functions
+    // HyperGraph
     Zoltan_Set_Obj_Size_Fn(         zz, Get_Object_Size,         &hg_data);  // ZOLTAN_OBJ_SIZE_FN         :: Return migration volume
     Zoltan_Set_HG_Size_CS_Fn(       zz, Get_HG_Size,             &hg_data);  // ZOLTAN_HG_SIZE_CS_FN       :: Number of hyperedge pins
     Zoltan_Set_HG_CS_Fn(            zz, Get_HG,                  &hg_data);  // ZOLTAN_HG_CS_FN            :: List of hyperedge pins
     Zoltan_Set_HG_Size_Edge_Wts_Fn( zz, Get_HG_Num_Edge_Weights, &hg_data);  // ZOLTAN_HG_SIZE_EDGE_WTS_FN :: Number of hyperedge weights
     Zoltan_Set_HG_Edge_Wts_Fn(      zz, Get_HyperEdge_Weights,   &hg_data);  // ZOLTAN_HG_EDGE_WTS_FN      :: List of hyperedge weights
-    
-    
+
   } else if ( Partitioning_Method == 1 ) { // ------ RCB -------
     
     Zoltan_Set_Param(zz, "LB_METHOD", "RCB");            // recursive coordinate bisection
@@ -268,7 +270,28 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     Zoltan_Set_Geom_Multi_Fn(       zz, Get_Geometry_List,       NULL);  // ZOLTAN_GEOM_FN      ::   Coordinates of items
 
 
+  } else if ( Partitioning_Method == 4 ) { // ------ Hilbert Space Filling Curve (Geometric - HSFC) -------
     
+    Zoltan_Set_Param(zz, "LB_METHOD", "HSFC");           // Hilbert Space Filling Curve 
+
+    //Zoltan_Set_Param(zz, "KEEP_CUTS", "1");              // save decomposition
+    Zoltan_Set_Param(zz, "REDUCE_DIMENSIONS", "1");      // reduce dimensionality of partition 
+    Zoltan_Set_Param(zz, "DEGENERATE_RATIO", "20");      // determines aspect ratio to consider "flat" if REDUCE_DIMENSIONS 
+
+    /* Default Values: 
+       KEEP_CUTS                 =  0
+       REDUCE_DIMENSIONS         =  0
+       DEGENERATE_RATIO          =  10 
+    */
+
+
+    /* Query Functions - defined in wlt3D_Partitioning__Queries.h */
+    // General Query Functions 
+    Zoltan_Set_Num_Obj_Fn(          zz, Get_Number_of_Objects,   NULL);  // ZOLTAN_NUM_OBJ_FN   ::   Number of items on processor
+    Zoltan_Set_Obj_List_Fn(         zz, Get_Object_List,         NULL);  // ZOLTAN_OBJ_LIST_FN  ::   List of item IDs and weights
+    // Geometric Query Functions
+    Zoltan_Set_Num_Geom_Fn(         zz, Get_Num_Geometry,        NULL);  // ZOLTAN_NUM_GEOM_FN  ::   Dimensionality of domain
+    Zoltan_Set_Geom_Multi_Fn(       zz, Get_Geometry_List,       NULL);  // ZOLTAN_GEOM_FN      ::   Coordinates of items
   } else {
     
     *FromFortran__error_out = 1;
@@ -303,9 +326,12 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 			   &exportToPart);           /* Partition  to which          each        vertex  will belong */
 
   if (rc != ZOLTAN_OK){
-    *FromFortran__error_out = 1;
-    return;
-  }
+    if (rc == ZOLTAN_WARN && Partitioning_Method == 4){    // Warning potentially with HSFC violating domain imbalance, not fatal
+      *FromFortran__error_out = 0; 
+    } else {
+      *FromFortran__error_out = 1;
+      return;
+  }}
 
   if (*FromFortran__verb_level)
     for (int j=0; j<numProcs; ++j){

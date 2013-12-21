@@ -1,0 +1,196 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Template|Win32">
+      <Configuration>Template</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <SccProjectName />
+    <SccLocalPath />
+    <ProjectGuid>{D275EFE0-4F20-4A9F-9013-1D088FE62FF5}</ProjectGuid>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Template|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v110</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v110</PlatformToolset>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v110</PlatformToolset>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Template|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.Cpp.UpgradeFromVC60.props" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.Cpp.UpgradeFromVC60.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <OutDir>.\Debug\</OutDir>
+    <IntDir>.\Debug\</IntDir>
+    <LinkIncremental>true</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <OutDir>.\Release\</OutDir>
+    <IntDir>.\Release\</IntDir>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <InlineFunctionExpansion>Default</InlineFunctionExpansion>
+      <FunctionLevelLinking>false</FunctionLevelLinking>
+      <Optimization>Disabled</Optimization>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+      <WarningLevel>Level3</WarningLevel>
+      <MinimalRebuild>true</MinimalRebuild>
+      <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AssemblerListingLocation>.\Debug\</AssemblerListingLocation>
+      <BrowseInformation>true</BrowseInformation>
+      <PrecompiledHeaderOutputFile>.\Debug\wlt_3d_dblines.pch</PrecompiledHeaderOutputFile>
+      <ObjectFileName>.\Debug\</ObjectFileName>
+      <ProgramDataBaseFileName>.\Debug\</ProgramDataBaseFileName>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+    </ClCompile>
+    <Midl>
+      <TypeLibraryName>.\Debug\wlt_3d_dblines.tlb</TypeLibraryName>
+    </Midl>
+    <ResourceCompile>
+      <Culture>0x0409</Culture>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+    <Bscmake>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+      <OutputFile>.\Debug\wlt_3d_dblines.bsc</OutputFile>
+    </Bscmake>
+    <Link>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OutputFile>.\Debug\wlt_3d_dblines.exe</OutputFile>
+      <AdditionalLibraryDirectories>c:\dan\research\netcdf\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>netcdf.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <StackReserveSize>300000000</StackReserveSize>
+      <StackCommitSize>300000000</StackCommitSize>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <InlineFunctionExpansion>Default</InlineFunctionExpansion>
+      <FunctionLevelLinking>false</FunctionLevelLinking>
+      <Optimization>Disabled</Optimization>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+      <WarningLevel>Level3</WarningLevel>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AssemblerListingLocation>.\Release\</AssemblerListingLocation>
+      <BrowseInformation>true</BrowseInformation>
+      <PrecompiledHeaderOutputFile>.\Release\wlt_3d_dblines.pch</PrecompiledHeaderOutputFile>
+      <ObjectFileName>.\Release\</ObjectFileName>
+      <ProgramDataBaseFileName>.\Release\</ProgramDataBaseFileName>
+    </ClCompile>
+    <Midl>
+      <TypeLibraryName>.\Release\wlt_3d_dblines.tlb</TypeLibraryName>
+    </Midl>
+    <ResourceCompile>
+      <Culture>0x0409</Culture>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+    <Bscmake>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+      <OutputFile>.\Release\wlt_3d_dblines.bsc</OutputFile>
+    </Bscmake>
+    <Link>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OutputFile>.\Release\wlt_3d_dblines.exe</OutputFile>
+      <AdditionalDependencies>..\netcdf.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <StackReserveSize>1000000000</StackReserveSize>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CustomBuild Include="..\additional_nodes.f90" />
+    <CustomBuild Include="..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90" />
+    <CustomBuild Include="..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90" />
+    <CustomBuild Include="..\fft\ch_resolution_fs.f90" />
+    <CustomBuild Include="..\coord_mapping.f90" />
+    <CustomBuild Include="..\d1mach.f" />
+    <CustomBuild Include="..\db_lines_V2_backend.f90" />
+    <CustomBuild Include="..\db_lines_V2_frontend.f90" />
+    <CustomBuild Include="..\db_lines_vars.f90" />
+    <CustomBuild Include="..\debug_vars.f90" />
+    <CustomBuild Include="..\default_util.f90" />
+    <CustomBuild Include="..\derf.f" />
+    <CustomBuild Include="..\derfc.f" />
+    <CustomBuild Include="..\dgamma.f" />
+    <CustomBuild Include="..\dgeev.f" />
+    <CustomBuild Include="..\dgels.f" />
+    <CustomBuild Include="..\dqag.f" />
+    <CustomBuild Include="..\dqage.f" />
+    <CustomBuild Include="..\dtrsm.f" />
+    <CustomBuild Include="..\elliptic_solve_3d.f90" />
+    <CustomBuild Include="..\elliptic_solve_3d_vars.f90" />
+    <CustomBuild Include="..\endienness_small.f90" />
+    <CustomBuild Include="..\fft\fft.f90" />
+    <CustomBuild Include="..\fft\fft.interface.temperton.f90" />
+    <CustomBuild Include="..\fft\fft_util.f90" />
+    <CustomBuild Include="..\fft\fftpacktvms.f" />
+    <CustomBuild Include="..\gaussq.f" />
+    <CustomBuild Include="..\input_files_reader.f90" />
+    <CustomBuild Include="..\io_3d.f90" />
+    <CustomBuild Include="..\io_3d_vars.f90" />
+    <CustomBuild Include="..\needblas.f" />
+    <CustomBuild Include="..\r1mach.f" />
+    <CustomBuild Include="..\read_data_wray.f90" />
+    <CustomBuild Include="..\read_init.f90" />
+    <CustomBuild Include="..\read_netcdf.f90" />
+    <CustomBuild Include="..\reverse_endian.f" />
+    <CustomBuild Include="..\sgs_incompressible.f90" />
+    <CustomBuild Include="..\shared_modules.f90" />
+    <CustomBuild Include="..\fft\spectra.f90" />
+    <CustomBuild Include="..\time_int_cn.f90" />
+    <CustomBuild Include="..\time_int_krylov_3d.f90" />
+    <CustomBuild Include="..\util_3d.f90" />
+    <CustomBuild Include="..\vector_util.f90" />
+    <CustomBuild Include="..\wavelet_3d.f90" />
+    <CustomBuild Include="..\wavelet_3d_lines.f90" />
+    <CustomBuild Include="..\wavelet_3d_lines_vars.f90" />
+    <CustomBuild Include="..\wavelet_3d_vars.f90" />
+    <CustomBuild Include="..\wavelet_filters.f90" />
+    <CustomBuild Include="..\wavelet_filters_vars.f90" />
+    <CustomBuild Include="..\wlt_3d_main.f90" />
+    <CustomBuild Include="..\wlt_3d_main_vars.f90" />
+    <CustomBuild Include="..\zgetrf.f" />
+    <CustomBuild Include="..\zgetri.f" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

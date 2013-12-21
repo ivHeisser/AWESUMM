@@ -313,6 +313,11 @@ CONTAINS
        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='new', IOSTAT=io_status)
        IF( io_status /= 0 ) CALL error_opening(file_name_log)
        CLOSE (UNIT_LOG)
+    ELSE IF ( ADJUSTL(FILE).EQ.'user_statz' ) THEN     !by Giuliano Nov 2012
+       OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS=TRIM(STATUS), IOSTAT=io_status)
+       IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='new', IOSTAT=io_status)
+       IF( io_status /= 0 ) CALL error_opening(file_name_user_statz)
+       CLOSE (UNIT_USER_STATZ)
     ELSE
        CALL error ( 'open_single_file: illegal FILE argument', IW=ignore_warnings )
        
@@ -506,8 +511,6 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
-    cur_file_wlt = res_file_out 
-    saved_one = .TRUE. 
     
     
     
@@ -766,8 +769,6 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux_common (file_wlt, it_local, res_file_out)
     END IF
-    cur_file_wlt = res_file_out 
-    saved_one = .TRUE. 
     
     
     
@@ -940,8 +941,7 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
-    cur_file_wlt = res_file_out 
-    saved_one = .TRUE. 
+    
     
     
     ! generate no output for verb=0,
@@ -1163,7 +1163,6 @@ CONTAINS
     REAL (pr), POINTER :: utmp(:,:), uold(:,:)         ! buffers for u array rearranging
     INTEGER, POINTER :: olen(:,:,:,:)        ! old length buffer for index_DB
     
-    
     !============== GENERAL SECTION BEGIN =========================================================
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
@@ -1182,13 +1181,13 @@ CONTAINS
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
-
-    !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
        NULLIFY (fntr)
        NULLIFY (olen)
        NULLIFY (utmp)
        NULLIFY (uold)
+
+       !!verb_level_local = 3   !For Debugging
+    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -1205,13 +1204,9 @@ CONTAINS
                'do_read_all_vars=T and IC_restart=T', &
                'Both arguments may not be set to true while calling read_solution()' )
        END IF
-    
-    
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
-
-
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -1782,9 +1777,9 @@ CONTAINS
        PRINT *, 'Mxyz from input file  :' ,mxyz
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -1796,8 +1791,8 @@ CONTAINS
        PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
        PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2621,12 +2616,12 @@ CONTAINS
     
     ! this is pure restart
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
-       PRINT *, 'Mxyz from input file  :' ,mxyz
-       PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
+       IF (par_rank.EQ.0) PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        CALL error ( &
-            'Not supported: pure restart with different Mxyz.', &
-            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
-            'and inclease maximum level of resolution J_MX.')
+            'Not Supported: Pure restart with different Mxyz.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
+            'and increase maximum level of resolution J_MX.')
     END IF
     
     
@@ -2635,11 +2630,11 @@ CONTAINS
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
     IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
-       PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from input   file:', j_mn,      j_mx
+       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from restart file:', j_mn_read, j_mx_read
        CALL error ( &
-            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
             'in you input parameter file.')
     END IF
     
@@ -2656,9 +2651,9 @@ CONTAINS
     !
     ! it is restart as IC
     IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
-       WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       IF (par_rank.EQ.0) WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        CALL error ( &
-            'not supported: j_mx (from .inp) < j_lev (from .res)' )
+            'Not Supported: j_mx (from .inp) < j_lev (from .res)' )
     END IF
     !
     ! In non-restart cases that the IC file is read from a restart file
@@ -2815,7 +2810,7 @@ CONTAINS
     
 
     NULLIFY(mxyz_tmp, prd_tmp)
-
+    NULLIFY(scl_rst_file) 
     ! set default values:
     do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
@@ -3468,8 +3463,8 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_, allow_dir_creation
     INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
+    INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
-    REAL (pr) :: IMEXgamma, IMEXdelta, xhi, xlo, xnu, fhi, flo, fnu, curerr
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -3550,7 +3545,7 @@ CONTAINS
     IC_adapt_grid = .TRUE.
     IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
-    IC_restart_station = -1
+    IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
        ! IC_restart and IC_from_file are multually exclusive
        IF (IC_restart.AND.IC_from_file) CALL error ('IC_restart and IC_from_file are multually exclusive')
@@ -3701,19 +3696,126 @@ CONTAINS
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
     
     IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
-       WRITE(*,'(" ***************************************************************************")')
-       WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
-       IF(3*j_mn <= j_mx) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(" ***************************************************************************")')
+          WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+          IF(3*j_mn <= j_mx) THEN
 !!$          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
 !!$               j_mn, INT(j_mx/3)
 !!$          WRITE(*,'(" ***************************************************************************")')
 !!$          CALL parallel_finalize; STOP
-       ELSE
-          WRITE(*,'(" ***************************************************************************")')
+          ELSE
+             WRITE(*,'(" ***************************************************************************")')
+          END IF
        END IF
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
          
+    !***********************************************************
+    !* Add additional planes
+    !***********************************************************
+    additional_planes_active = .FALSE.
+    call input_logical ('additional_planes_active',additional_planes_active,'default', &
+         ' additional_planes_active: if T adds nodes for additional user specified planes and activates the module')
+
+    IF(additional_planes_active) THEN
+
+       call input_integer ('j_additional_planes',j_additional_planes,'stop', &
+         ' j_additional_planes - level at which points on the planes are added')
+       j_additional_planes = MIN(j_additional_planes,j_mx)
+       
+       call input_integer ('n_additional_planes',n_additional_planes,'stop', &
+         ' n_additional_planes - number of additional planes to be added')
+
+       ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+
+       call input_real_vector ('x_planes',xyz_planes(1,:), n_additional_planes,'stop', &
+         '  x-coordinates for additional planes')
+
+       IF(dim>1) call input_real_vector ('y_planes',xyz_planes(2,:), n_additional_planes,'stop', &
+         '  y-coordinates for additional planes')
+
+       IF(dim>2) call input_real_vector ('z_planes',xyz_planes(3,:), n_additional_planes,'stop', &
+         '  z-coordinates for additional planes')
+       
+       call input_integer_vector ('dir_planes',dir_planes,n_additional_planes,'stop', &
+         '  directions of additional planes')
+
+       DO i=1,n_additional_planes
+          IF(dir_planes(i) > dim) THEN
+             IF (par_rank.EQ.0) WRITE(*,'("ERROR: dir_planes > dim")')
+             STOP
+          END IF
+       END DO
+    END IF
+
+    !***********************************************************
+    !* Add additional lines
+    !***********************************************************
+    additional_lines_active = .FALSE.
+    call input_logical ('additional_lines_active',additional_lines_active,'default', &
+         ' additional_lines_active: if T adds nodes for additional user specified line and activates the module')
+
+    IF(additional_lines_active) THEN
+
+       call input_integer ('j_additional_lines',j_additional_lines,'stop', &
+         ' j_additional_lines - level at which points on the lines are added')
+       j_additional_lines = MIN(j_additional_lines,j_mx)
+       
+       call input_integer ('n_additional_lines',n_additional_lines,'stop', &
+         ' n_additional_lines - number of additional lines to be added')
+
+       ALLOCATE(xyz_lines(1:dim,1:n_additional_lines),dir_lines(1:n_additional_lines))
+
+       call input_real_vector ('x_lines',xyz_lines(1,:), n_additional_lines,'stop', &
+         '  x-coordinates (intersect) for additional lines')
+
+       IF(dim>1) call input_real_vector ('y_lines',xyz_lines(2,:), n_additional_lines,'stop', &
+         '  y-coordinates (intersect) for additional lines')
+
+       IF(dim>2) call input_real_vector ('z_lines',xyz_lines(3,:), n_additional_lines,'stop', &
+         '  z-coordinates (intersect) for additional lines')
+       
+       call input_integer_vector ('dir_lines',dir_lines,n_additional_lines,'stop', &
+         '  directions of additional lines')
+
+       DO i=1,n_additional_lines
+          IF(dir_lines(i) > dim) THEN
+             IF (par_rank.EQ.0) WRITE(*,'("ERROR: dir_lines > dim")')
+             STOP
+          END IF
+       END DO
+    END IF
+
+    !***********************************************************
+    !* Add additional points
+    !***********************************************************
+    additional_points_active = .FALSE.
+    call input_logical ('additional_points_active',additional_points_active,'default', &
+         ' additional_points_active: if T adds nodes for additional user specified points and activates the module')
+
+    IF(additional_points_active) THEN
+
+       call input_integer ('j_additional_points',j_additional_points,'stop', &
+         ' j_additional_points - level at which points are added')
+       j_additional_lines = MIN(j_additional_lines,j_mx)
+       
+       call input_integer ('n_additional_points',n_additional_points,'stop', &
+         ' n_additional_points - number of additional points to be added')
+
+       ALLOCATE(xyz_points(1:dim,1:n_additional_points))
+
+       call input_real_vector ('x_points',xyz_points(1,:), n_additional_points,'stop', &
+         '  x-coordinates (intersect) for additional points')
+
+       IF(dim>1) call input_real_vector ('y_points',xyz_points(2,:), n_additional_points,'stop', &
+         '  y-coordinates (intersect) for additional points')
+
+       IF(dim>2) call input_real_vector ('z_points',xyz_points(3,:), n_additional_points,'stop', &
+         '  z-coordinates (intersect) for additional points')
+       
+    END IF
+
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
 
@@ -3765,199 +3867,11 @@ CONTAINS
     call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
          '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
 
-    dosymm(:) = 0 
-    call input_integer_vector ('dosymm',dosymm(1:3),3,'default', &
-         '  dosymm(1:3) => set to 1 to enforce symmetric grid in each direction')
-
     call input_logical ('BNDzone',BNDzone,'stop', &
          ' BNDzone')
 
     call input_integer ('time_integration_method',time_integration_method, 'stop', &
-         '  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX ')
-
-    RKtype = 3
-    IMEXtype = 7
-    call input_integer ('RKtype',RKtype, 'default', '  1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4 ')
-    call input_integer ('IMEXtype',IMEXtype, 'default', &
-         '  1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD')
-            ! (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
-            ! A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0)
-            ! TVD = explicit scheme is TVD
-    IF (IMEXtype == 1) THEN
-       imsteps = 1
-       exsteps = 1
-       aim(1,1) = 1.0_pr
-       aex(1,1) = 1.0_pr
-       bim(1)   = aim(1,1)
-       bex(1)   = aex(1,1)
-    ELSEIF (IMEXtype == 2) THEN
-       imsteps = 1
-       exsteps = 2
-       aim(1,1) = 1.0_pr
-       aex(1,1) = 1.0_pr
-       bim(1)   = aim(1,1)
-       bex(1)   = 0.0_pr
-       bex(2)   = bim(1)
-    ELSEIF (IMEXtype == 3) THEN
-       imsteps = 1
-       exsteps = 2
-       aim(1,1) = 1.0_pr/2.0_pr
-       aex(1,1) = 1.0_pr/2.0_pr
-       bim(1)   = 1.0_pr
-       bex(1)   = 0.0_pr
-       bex(2)   = bim(1)
-    ELSEIF (IMEXtype == 4) THEN
-       IMEXgamma = (3.0_pr+SQRT(3.0_pr))/6.0_pr
-       imsteps = 2
-       exsteps = 3
-       aim(1,1) = IMEXgamma
-       aim(2,1) = 1.0_pr-2.0_pr*IMEXgamma
-       aim(2,2) = IMEXgamma
-       aex(1,1) = IMEXgamma
-       aex(2,1) = IMEXgamma-1.0_pr
-       aex(2,2) = 2.0_pr*(1.0_pr-IMEXgamma)
-       bim(1:2) = 1.0_pr/2.0_pr
-       bex(1)   = 0.0_pr
-       bex(2:3) = bim(1:2)
-    ELSEIF (IMEXtype == 5) THEN
-       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
-       IMEXdelta = -2.0_pr*SQRT(2.0_pr)/3.0_pr
-       imsteps = 2
-       exsteps = 3
-       aim(1,1) = IMEXgamma
-       aim(2,1) = 1.0_pr-IMEXgamma
-       aim(2,2) = IMEXgamma
-       aex(1,1) = IMEXgamma
-       aex(2,1) = IMEXdelta
-       aex(2,2) = 1.0_pr-IMEXdelta
-       bim(1:2) = aim(2,1:2)
-       bex(1)   = 0.0_pr
-       bex(2:3) = bim(1:2)
-    ELSEIF (IMEXtype == 6) THEN
-       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
-       IMEXdelta = 1.0_pr-1.0_pr/2.0_pr/IMEXgamma
-       imsteps = 2
-       exsteps = 2
-       aim(1,1) = IMEXgamma
-       aim(2,1) = 1.0_pr-IMEXgamma
-       aim(2,2) = IMEXgamma
-       aex(1,1) = IMEXgamma
-       aex(2,1) = IMEXdelta
-       aex(2,2) = 1.0_pr-IMEXdelta
-       bim(1:2) = aim(2,1:2)
-       bex(1:2) = aex(2,1:2)
-    ELSEIF (IMEXtype == 7) THEN
-       xlo = 1.0_pr-SQRT(2.0_pr)/2.0_pr
-       xhi = 1.0_pr+SQRT(2.0_pr)/2.0_pr
-       flo = 6.0_pr*xlo**3.0_pr-18.0_pr*xlo**2.0_pr+9.0_pr*xlo-1.0_pr
-       fhi = 6.0_pr*xhi**3.0_pr-18.0_pr*xhi**2.0_pr+9.0_pr*xhi-1.0_pr
-       curerr=1.0_pr
-       DO WHILE (curerr>1.0e-12_pr)
-          xnu=xlo-flo*(xhi-xlo)/(fhi-flo);
-          fnu = 6.0_pr*xnu**3.0_pr-18.0_pr*xnu**2.0_pr+9.0_pr*xnu-1.0_pr
-          IF (fnu>0.0_pr) THEN
-             curerr=ABS(xnu-xlo) 
-             xlo=xnu
-             flo=fnu
-          ELSE
-             curerr=ABS(xnu-xhi) 
-             xhi=xnu
-             fhi=fnu
-          END IF
-       END DO
-       IMEXgamma = xnu 
-       imsteps = 3
-       exsteps = 4
-       aim(1,1) = IMEXgamma
-       aim(2,1) = (1.0_pr-IMEXgamma)/2.0_pr
-       aim(2,2) = IMEXgamma
-       aim(3,1) = -3.0_pr/2.0_pr*IMEXgamma**2.0_pr+4.0_pr*IMEXgamma-1.0_pr/4.0_pr
-       aim(3,2) =  3.0_pr/2.0_pr*IMEXgamma**2.0_pr-5.0_pr*IMEXgamma+5.0_pr/4.0_pr
-       aim(3,3) = IMEXgamma
-       aex(1,1) = IMEXgamma
-       aex(3,2) = 1.0_pr/2.0_pr
-       aex(3,3) = 1.0_pr/2.0_pr
-       aex(3,1) = 1.0_pr - aex(3,2) - aex(3,3) 
-       aex(2,1) = (1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2.0_pr)*aex(3,2) + &
-                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) - &
-                  7.0_pr/2.0_pr + 13.0_pr*IMEXgamma-9.0_pr/2.0_pr*IMEXgamma**2.0_pr
-       aex(2,2) = -(1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2)*aex(3,2) - &
-                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) + &
-                  4.0_pr-25.0_pr/2.0_pr*IMEXgamma+9.0_pr/2.0_pr*IMEXgamma**2
-       bim(1:3) = aim(3,1:3)
-       bex(1)   = 0.0_pr
-       bex(2:4) = bim(1:3)
-    ELSEIF (IMEXtype == 8) THEN
-       imsteps = 4
-       exsteps = 4
-       aim(1,1) = 1.0_pr/2.0_pr
-       aim(2,1) = 1.0_pr/6.0_pr
-       aim(2,2) = 1.0_pr/2.0_pr
-       aim(3,1) =-1.0_pr/2.0_pr
-       aim(3,2) = 1.0_pr/2.0_pr
-       aim(3,3) = 1.0_pr/2.0_pr
-       aim(4,1) = 3.0_pr/2.0_pr
-       aim(4,2) =-3.0_pr/2.0_pr
-       aim(4,3) = 1.0_pr/2.0_pr
-       aim(4,4) = 1.0_pr/2.0_pr
-       aex(1,1) = 1.0_pr/2.0_pr
-       aex(2,1) =11.0_pr/18.0_pr
-       aex(2,2) = 1.0_pr/18.0_pr
-       aex(3,1) = 5.0_pr/6.0_pr
-       aex(3,2) =-5.0_pr/6.0_pr
-       aex(3,3) = 1.0_pr/2.0_pr
-       aex(4,1) = 1.0_pr/4.0_pr
-       aex(4,2) = 7.0_pr/4.0_pr
-       aex(4,3) = 3.0_pr/4.0_pr
-       aex(4,4) =-7.0_pr/4.0_pr
-       bim(1:4) = aim(4,1:4)
-       bex(1:4) = aex(4,1:4)
-    ELSEIF (IMEXtype == 9) THEN
-       imsteps = 2
-       exsteps = 2
-       aim(1,1) = 0.0_pr
-       aim(2,1) = 1.0_pr/2.0_pr
-       aim(2,2) = 1.0_pr/2.0_pr
-       aex(1,1) = 0.0_pr
-       aex(2,1) = 0.0_pr
-       aex(2,2) = 1.0_pr
-       bim(1:2) = aim(2,1:2)
-       bex(1:2) = aex(2,1:2)
-    ELSEIF (IMEXtype == 10) THEN
-       imsteps = 2
-       exsteps = 3
-       aim(1,1) = 1.0_pr
-       aim(2,1) = -1.0_pr/2.0_pr
-       aim(2,2) = 1.0_pr
-       aex(1,1) = 1.0_pr
-       aex(2,1) = 1.0_pr/4.0_pr
-       aex(2,2) = 1.0_pr/4.0_pr
-       bim(1)   = 0.0_pr
-       bim(2)   = 1.0_pr
-       bex(1:2) = 1.0_pr/6.0_pr
-       bex(3)   = 2.0_pr/3.0_pr 
-    ELSEIF (IMEXtype == 11) THEN
-       imsteps = 3
-       exsteps = 3
-       aim(1,1) = 1.0_pr
-       aim(2,1) = -1.0_pr/2.0_pr
-       aim(2,2) = 1.0_pr
-       aim(3,1) = -1.0_pr
-       aim(3,2) = 1.0_pr
-       aim(3,3) = 1.0_pr
-       aex(1,1) = 1.0_pr
-       aex(2,1) = 1.0_pr/4.0_pr
-       aex(2,2) = 1.0_pr/4.0_pr
-       aex(3,1) = 1.0_pr/6.0_pr
-       aex(3,2) = 1.0_pr/6.0_pr
-       aex(3,3) = 2.0_pr/3.0_pr
-       bim(1:3) = aim(3,1:3)
-       bex(1:3) = aex(3,1:3)
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'INVALID IMEXtype:', IMEXtype
-       IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
-       CALL parallel_finalize; STOP                 
-    END IF
+         '  0- meth2, 1 -krylov, 2 - Crank Nicolson ')
 
     call input_real ('t_begin',t_begin,'stop', &
          ' tbeg')
@@ -4040,6 +3954,10 @@ CONTAINS
     call input_real ('W3',w3 ,'stop', &
          ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
+    w_GS = w2
+    call input_real ('W_GS',w_GS ,'default', &
+         ' w_GS !underrelaxation factor for the Gauss-Sidel irerative algorithm')
+
     w_penal = w2
     call input_real ('W_penal',w_penal ,'default', &
          ' w_pena !underrelaxation factor for weighted Jacoby (for penalized points)')
@@ -4069,6 +3987,27 @@ CONTAINS
     call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
 
+    ALLOCATE(elliptic_zone(2,dim))
+    elliptic_zone = 0
+    elliptic_zone_active = .FALSE.
+    call input_integer_vector ('elliptic_zone_min',elliptic_zone(1,:),dim,'default', &
+         '  elliptic_zone thickness on MIN boundaries')
+    call input_integer_vector ('elliptic_zone_max',elliptic_zone(2,:),dim,'default', &
+         '  elliptic_zone thickness on MAX boundaries')
+    DO i = 1,2
+       elliptic_zone(i,1:dim) = elliptic_zone(i,1:dim)*(1-prd(1:dim))
+    END DO
+    IF(ANY(MAXVAL(elliptic_zone,DIM=2) > 0)) elliptic_zone_active = .TRUE.
+
+    elliptic_project = .FALSE.
+    call input_logical ('elliptic_project',elliptic_project,'default', &
+         ' if T, perform additional zero-mean projection every iteration ad on every level')
+
+
+    GS_ACTIVE = .FALSE.
+    call input_logical ('GS_ACTIVE',GS_ACTIVE,'default', &
+         ' if T, use Gauss-Siedel iterations based on level of resolution instead of Jacoby iterations')
+
     set_to_zero_if_diverged = .FALSE.
     call input_logical ('set_to_zero_if_diverged',set_to_zero_if_diverged,'default', &
          'set_to_zero_if_diverged: T - set the solution of elliptic problem to zero if diverged, F - do not do anything')
@@ -4076,6 +4015,10 @@ CONTAINS
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
          ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+    display_Vcycle = .FALSE.
+    call input_logical ('display_Vcycle',display_Vcycle,'default', &
+         ' if T displays residual information within V-cycle')
 
     call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
          ' Jacoby_correction')
@@ -4198,6 +4141,9 @@ CONTAINS
        savevisc = .FALSE.
        call input_logical ('savevisc',savevisc,'default', &
        ' savevisc! TRUE - save numerical vicosity')
+       J_hyper = J_mx
+       call input_integer ('J_hyper',J_hyper,'default', &
+         'j_hyper: level at which the viscosity is added')
     END IF
 
     imask_obstacle = .FALSE.
@@ -4270,6 +4216,19 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
+
+!**************** Lagrangian Module input
+    ! read in variables for the lagrangian module (flag and input file name) (Ryan)
+    use_lagrangian = .FALSE. !set default value to false in case is not in the input file
+    CALL input_logical ('use_lagrangian',use_lagrangian,'default', &
+         'T/F, choose to use lagrangian particle tracking')
+    IF (use_lagrangian) THEN
+       call input_string ('lagrangian_file',lagrangian_file,'stop', &
+            'relative path and name of initilization file for the lagrangian module')
+       lagrangian_file = TRIM(ADJUSTL(lagrangian_file))
+    END IF
+!****************
+
     
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)
@@ -4430,6 +4389,7 @@ CONTAINS
 
     IF (LEN_TRIM(par_rank_str).GT.2) THEN
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_user_statz = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_statz'    !by Giuliano
        file_name_log = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
     ELSE
        file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//'_user_stats'

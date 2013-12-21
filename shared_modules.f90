@@ -46,8 +46,10 @@ MODULE pde
   ! Supported time integration methods
   INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
                            TIME_INT_Crank_Nicholson = 2, & !
-                           TIME_INT_RK              = 3, & !
-                           TIME_INT_IMEX            = 4    !
+                           TIME_INT_RK2             = 3, & !
+                           TIME_INT_RK4             = 4, & !
+                           TIME_INT_RK2TVD          = 5, & !
+                           TIME_INT_RK3TVD          = 6    !
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -68,6 +70,7 @@ MODULE pde
   INTEGER :: n_integrated !--number of equations integrated in time
   INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
   INTEGER :: n_var !-- total number of component variables
+  INTEGER :: n_var_adapt_max !-- number of last component variables for which the code adapts.
   INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
@@ -116,11 +119,10 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
+  INTEGER :: J_hyper ! level above which the numerical viscosity for hyperbolic module is interduced., default value J_hyper=J_mx
   LOGICAL :: savevisc   ! T numerical viscosity is saved
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
-
-
 
   ! Spatial Adaptive Epsilon
   LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
@@ -135,8 +137,6 @@ MODULE pde
   ! Spatial Adaptive Epsilon   Evolution
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
   INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
-
-
 
 END MODULE pde
 
@@ -174,13 +174,8 @@ MODULE share_kry
   INTEGER, PARAMETER :: kry_l = 8, kry_m = 2, n_grid = 2, j_it = 2
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep 
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_for_BCs 
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
   REAL (pr) :: t_adapt  ! up to this time the delta t is non-adaptive
-  INTEGER :: IMEXswitch = 0 ! during IMEX, this switch will represent IM (=1) or EX (=-1)
-  INTEGER :: RKtype, IMEXtype, imsteps, exsteps
-  REAL (pr), DIMENSION (4,4) :: aim, aex
-  REAL (pr), DIMENSION (4) :: bim, bex
 END MODULE share_kry
 
 !*********************************************************************************

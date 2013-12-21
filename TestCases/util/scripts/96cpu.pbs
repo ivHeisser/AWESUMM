@@ -7,15 +7,17 @@
 
 
 #PBS -l walltime=24:00:00
-#PBS -q janus-normal 
+#PBS -q janus-small 
 
-# janus-debug  - Jobs up to 512   cores for up to  1  hour.
-# janus-short  -      up to 1024  cores for up to  2  hours.
-# janus-normal -      up to 1024  cores for up to  24 hours.
-# janus-wide   - from 1024-5120   cores for up to  24 hours.
-# janus-long   -      up to 512   cores for up to  7 days.
+# janus-debug  -   1-480  Nodes  :   1-5760  cores    for up to   1 hour.
+# janus-short  -   1-480  Nodes  :   1-5760  cores    for up to   4 hours.
+# janus-small  -   1-20   Nodes  :  12-240   cores    for up to  24 hours.
+# janus-normal -  21-180  Nodes  : 252-960   cores    for up to  24 hours.
+# janus-wide   -  81-480  Nodes  : 972-5760  cores    for up to  24 hours.
+# janus-jumbo  -    >481  Nodes  :    >5761  cores    for up to  24 hours.
+# janus-long   -   1-80   Nodes  :   1-960   cores    for up to   7 days.
 # janus-admin  - administrator's queue for testing.
-# himem        - One Intel node with 32 cores and 512GB of RAM. 120 hour walltime limit.
+# himem        -  1x512GB/32cores  AND  2x1TB/40 core nodes   -   40 cores   -   7 days walltime limit.
 
 
 
@@ -49,7 +51,8 @@
 #
 # First we "reuse" to make sure nothing from the submitting environment confuses things.
 # reuse .openmpi-1.4.3_intel-12.0_ib
-reuse .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.7_ib
+# reuse .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.7_ib
+reuse .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib
 
 cd $PBS_O_WORKDIR
 

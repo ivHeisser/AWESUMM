@@ -60,14 +60,23 @@ MODULE wlt_vars
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
   REAL (pr)  :: eps      ! threshold epsilon   
   REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
-  REAL (pr) ::  eps_init
-  REAL (pr) ::  eps_run
-  INTEGER   :: eps_adapt_steps 
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
-  REAL (pr) :: cfl, cflmax, cflmin
-  INTEGER, DIMENSION(1:3) :: dosymm
-  LOGICAL   :: dt_changed=.TRUE.
+
+  LOGICAL :: additional_planes_active
+  INTEGER :: j_additional_planes, n_additional_planes
+  INTEGER, DIMENSION(:), ALLOCATABLE :: dir_planes
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_planes
+
+  LOGICAL :: additional_lines_active
+  INTEGER :: j_additional_lines, n_additional_lines
+  INTEGER, DIMENSION(:), ALLOCATABLE :: dir_lines
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_lines
+  
+  LOGICAL :: additional_points_active
+  INTEGER :: j_additional_points, n_additional_points
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_points
+
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
@@ -108,7 +117,6 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
-
 CONTAINS
   !--------------------------------------------------------------------------------------------
   ! Predefine maximum assymetry allowed
@@ -135,14 +143,14 @@ CONTAINS
        END DO
     END IF
     
-    nd_assym_high        = 0!2*n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 2!2*n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 0!2*n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2!2*n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 2!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    nd_assym_high        = 2*n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = 2*n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = 2*n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = 2*n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2*n_diff +3 !  Nd2_assym_bnd_low                                 %
     
     nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
