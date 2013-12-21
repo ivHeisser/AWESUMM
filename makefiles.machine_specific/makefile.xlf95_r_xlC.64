@@ -1,0 +1,160 @@
+######################################################################################
+#
+### AIX on IBM Power 3/4
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf-4.1.2/lib
+HDFINC    = /usr/local/hdf-4.1.2/include
+
+# CGNS library has been compiled with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
+SUPPORT_CGNS=YES
+CGNSLIBDIR = $(HOME)/local/cgnslib-64/lib/
+CGNSINC = $(HOME)/local/cgnslib-64/include/
+
+
+
+
+############################
+#Add a few flags specific to the power 4 (regatta machine at MSI)
+
+FFLAGSP4 =  -qtune=pwr4 -qarch=pwr4
+
+F77FLAGSP4 =  -qtune=pwr4 -qarch=pwr4
+
+
+
+# Set compiler flags FFLAGS
+# IBM sp 
+
+##FIX_LFCR = YES
+#set the compiler name
+##FC	=	xlf95
+##FC77     =       f77
+# for open_mp
+FC	=	xlf95_r
+FC77	=	xlf_r
+CC	=	xlC
+LINK	=	xlC
+LINKLIB	=	-lxlf90
+#
+#optimized with debugging
+
+#Compiler flags for  f90 compiler
+
+#-qflag=e:u
+#-O3 optimization
+#-qhot more optimizations
+# -O3 -qhot 
+#-qsmp=noauto
+#-bmaxstack:9000000000
+# power4: -qtune=pwr4 -qarch=pwr4
+# profileing -g -pg
+# 	  -qipa=noinline
+
+#note oct13 after upgrades optimization -qhot does not work
+# -qalias=intptr Needed to fix pointers in xlf90 so they work with optimization
+#-qalias=nopteovrlp tell compiler no overlapping array assignments so it can optimize (try it)
+# (-qnoopt). no optimization
+# -qalias=nostd Tell compiler that 2 pointers can point to same object
+#-qinit=f90ptr \ # pointers intialized to dissassociated
+FFLAGS = $(DEBUG_FLAGS)    \
+	  $(CCP_FLAGS)    \
+	  $(FFLAGSP4) \
+	  -qsuffix=f=f90:cpp=f90 \
+	  -qsource  \
+	  -qhalt=w  \
+	  -q64 -WF,-DPTR_INTEGER8  \
+	   -O3  \
+	  -qstrict   \
+	  -qalias=intptr \
+	  -qalias=nostd  \
+	  -qmaxmem=-1  \
+	  -bmaxstack:2000000000
+
+F77FLAGS =  $(DEBUG_FLAGS_F77)     \
+	  $(CCP_FLAGS)     \
+	  $(F77FLAGSP4) \
+	   -qsource   \
+	  -qhalt=w      \
+	  -q64 \
+	   -O3   \
+	  -qstrict \
+	  -qmaxmem=-1   \
+	  -bmaxstack:2000000000 
+
+CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q64 -DDATABASE_INTERFACE_LOWERCASE #-DEBUG -DEBUG_READ
+
+#DEbug stuff
+# -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
+#use: -g -C -qflttrap=ov:und:zero:inv:enable  -qsigtrap -qfullpath 
+# to use totalview debugger memory debugger add:  –L ${TVROOT}/lib ${TVROOT}/lib/aix_malloctype64_5.o
+###DEBUG_FLAGS = -g  -C -qextchk -qflttrap=ov:zero:inv:enable -qinitauto=FF   -qsigtrap -qfullpath 
+# flags for f77 files, Can't include underflow check because dgels.f will crash with underflow
+###DEBUG_FLAGS_F77  = -g  -C -qextchk -qflttrap=ov:zero:inv:enable  -qinitauto=FF -qsigtrap -qfullpath 
+#
+ifeq ($(DEBUG),YES)
+   FFLAGS    :=   -g  ${FFLAGS}
+   F77FLAGS  :=   -g  ${F77FLAGS}
+   CCFLAG    :=   -g  ${CCFLAG}
+endif
+
+# parallel openMP
+ifeq ($(OPENMP),YES)
+   FFLAGS    := -qsmp -qreport=smplist -qsmp=noauto   ${FFLAGS}
+   F77FLAGS  := -qsmp -qreport=smplist -qsmp=noauto -qnosave   ${F77FLAGS}
+endif
+
+#parallization:  -qsmp=noauto -qreport=smplist
+#OMPFFLAGS = -qsmp -qreport=smplist
+#OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
+#FFLAGS =  $(DEBUG_FLAGS) \
+#	  $(CCP_FLAGS)    \
+#	  $(FFLAGSP4) \
+#	  $(OMPFFLAGS)  \
+#	  -qsuffix=f=f90:cpp=f90 \
+#	  -qsource  \
+#	  -qhalt=w  \
+#	  -q64   \
+#	  -O  \
+#	  -qstrict   \
+#	  -qmaxmem=-1  \
+#	  -bmaxstack:2000000000
+
+
+#F77FLAGS =  $(DEBUG_FLAGS_F77)    \
+#	  $(CCP_FLAGS)    \
+#	  $(F77FLAGSP4) \
+#	  $(OMPF77FLAGS)  \
+#	  -qsource  \
+#	  -qhalt=w  \
+#	  -q64   \
+#	  -O  \
+#	  -qstrict   \
+#	  -qmaxmem=-1  \
+#	  -bmaxstack:2000000000
+#endif
+
+
+#profiling
+ifeq ($(PROFILE),YES)
+FFLAGS    :=   -g -pg ${FFLAGS}
+F77FLAGS  :=   -g -pg ${F77FLAGS}
+CCFLAG    :=   -g -pg ${CCFLAG}
+endif
+
+# compiler flag to force real size  8 bytes
+RSIZE8 = -qrealsize=8
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
+
+#tar flags
+FTAR = cvf 
