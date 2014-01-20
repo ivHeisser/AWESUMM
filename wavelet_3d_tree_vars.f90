@@ -37,5 +37,34 @@ MODULE wlt_trns_vars
   INTEGER ,PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_TREE_F
 #endif
 
-  
+
+  !============================= TYPE structure for working_lines ==========================================
+
+  ! data for each point on the line
+  TYPE, PUBLIC :: point_data   
+     INTEGER :: ixyz_line             ! 1D point along line [ixyz_DB(dim)]
+     INTEGER :: i                     ! 1...nwlt index 
+     INTEGER :: j_df                  ! wavelet level of derivative
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+     INTEGER(pointer_pr) :: nptr      ! C/C++ pointer
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+     TYPE(node), POINTER :: nptr      ! FORTRAN native pointer
+#endif
+  END TYPE point_data
+
+  ! data for the line
+  TYPE, PUBLIC :: line_data
+     TYPE (point_data ), POINTER :: p(:) 
+     INTEGER  :: length
+     INTEGER  :: counter 
+  END TYPE line_data
+
+  !Working line index 
+  TYPE (line_data), ALLOCATABLE, DIMENSION(:,:,:,:), TARGET, PUBLIC :: indx_wrklines 
+  ! indx_wrklines(j_lev,list,proc,line)%p(ii)%data
+  ! all data for a specific queried point is local
+
+
+  INTEGER, ALLOCATABLE, DIMENSION(:) :: num_wrk_lines
+
 END MODULE wlt_trns_vars

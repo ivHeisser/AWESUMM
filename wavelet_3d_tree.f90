@@ -1445,7 +1445,10 @@ CONTAINS
     END IF
 #endif
 
-    
+#if defined USE_WRK_LINES
+    CALL setup_face_lines
+# endif
+   
     IF(read_geometry) THEN
        CALL readwrite_i_in (-1) ! reads i_in
     END IF
@@ -1801,7 +1804,11 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif    
-    
+   
+#if defined USE_WRK_LINES
+    CALL setup_face_lines
+#endif
+
     !
     ! make inverse transform in case of restart
     IF (IC_from_restart_file) THEN
@@ -1842,6 +1849,9 @@ CONTAINS
           END IF
 !!$       CALL debug_print_u (u, nwlt_local, n_var)
           
+#if defined USE_WRK_LINES
+          CALL setup_face_lines
+#endif
           !************ Inverse Wavelet Transform ****************
           ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
           ! (use nodes of all the processors (since some were added during the reconstruction
