@@ -554,8 +554,8 @@ c
       if (x.lt.0.0d0) dint = -dint
       return
 c
- 50   call seteru (68hdint    dabs(x) may be too big to be represented a
-     1s an exact integer, 68, 1, 1)
+ 50   call seteru (47hdint dabs(x) may be to big for an exact integer, 
+     +47, 1, 1)
       dint = x
       return
 c
