@@ -653,7 +653,7 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
    
   std::string filename_root = filename.substr(i_position + 1,filename.length()-i_position-6);
   std::string results_directory = filename.substr(0,i_position + 1);
-  mkdir((results_directory + filename_root).c_str(),S_IRWXU);    
+  //mkdir((results_directory + filename_root).c_str(),S_IRWXU);    
 
   const bool
     is_binary = ( file_type[0] == 'b' );
