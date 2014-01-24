@@ -13,9 +13,9 @@
 				<Tool Name="VFPreBuildEventTool"/>
 				<Tool Name="VFPostBuildEventTool"/>
 				<Tool Name="VFManifestTool" SuppressStartupBanner="true"/></Configuration>
-		<Configuration Name="Debug|Win32" OutputDirectory="Debug" IntermediateDirectory="Debug" DeleteExtensionsOnClean="*.obj;*.mod;*.pdb;*.asm;*.map;*.dyn;*.dpi;*.tmp;*.log;*.ilk;*.exe;$(TargetPath)">
-				<Tool Name="VFFortranCompilerTool" SuppressStartupBanner="true" DebugInformationFormat="debugEnabled" Optimization="optimizeDisabled" Preprocess="preprocessYes" AdditionalIncludeDirectories="Debug/" PreprocessorDefinitions="_USE_USER_CLI;_MSC_VER;_PTR_INTEGER8" FPPDefinesOnly="true" FixedFormLineLength="fixedLength132" OpenMP="OpenMPParallelCode" F77RuntimeCompatibility="true" FPS4IOFormat="true" FPS4General="true" WarnUnalignedData="false" SuppressUsageMessages="true" LocalVariableStorage="localStorageSave" ExternalNameInterpretation="extNameUpperCase" ModulePath="Debug/" ObjectFile="Debug/" PdbFile="Debug/\vc110.pdb" AssemblerListingLocation="$(INTDIR)/" SourceListingFile="Debug/\$(InputName).lst" BuildDependenciesFile="Debug/\$(TargetName).dep" ProfileDirectory="Debug/" Traceback="true" BoundsCheck="true" DescriptorDataTypeCheck="true" DescriptorDataSizeCheck="true" RuntimeLibrary="rtMultiThreadedDebug"/>
-				<Tool Name="VFLinkerTool" AdditionalOptions="/MACHINE:I386" OutputFile="$(OUTDIR)/wlt_3d.exe" LinkIncremental="linkIncrementalNo" SuppressStartupBanner="true" AdditionalLibraryDirectories="D:\wlt_3d\trunk\trunk\lib\netcdf-3.6.1-beta1-win32dll" GenerateDebugInformation="true" ProgramDatabaseFile="$(OUTDIR)/wlt_3d.pdb" SubSystem="subSystemConsole" StackReserveSize="1000000000" ImportLibrary="" AdditionalDependencies="kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib"/>
+		<Configuration Name="Debug|Win32" OutputDirectory="./Debug" IntermediateDirectory="./Debug" DeleteExtensionsOnClean="*.obj;*.mod;*.pdb;*.asm;*.map;*.dyn;*.dpi;*.tmp;*.log;*.ilk;*.exe;$(TargetPath)">
+				<Tool Name="VFFortranCompilerTool" SuppressStartupBanner="true" DebugInformationFormat="debugEnabled" Optimization="optimizeDisabled" Preprocess="preprocessYes" AdditionalIncludeDirectories="./Debug/" PreprocessorDefinitions="_USE_USER_CLI;_MSC_VER;_PTR_INTEGER8" FPPDefinesOnly="true" FixedFormLineLength="fixedLength132" OpenMP="OpenMPParallelCode" F77RuntimeCompatibility="true" FPS4IOFormat="true" FPS4General="true" WarnUnalignedData="false" SuppressUsageMessages="true" LocalVariableStorage="localStorageSave" ExternalNameInterpretation="extNameUpperCase" ModulePath="./Debug/" ObjectFile="./Debug/" PdbFile="./Debug/\vc110.pdb" AssemblerListingLocation="$(INTDIR)/" SourceListingFile="./Debug/\$(InputName).lst" BuildDependenciesFile="./Debug/\$(TargetName).dep" ProfileDirectory="./Debug/" Traceback="true" BoundsCheck="true" DescriptorDataTypeCheck="true" DescriptorDataSizeCheck="true" RuntimeLibrary="rtMultiThreadedDebug"/>
+				<Tool Name="VFLinkerTool" AdditionalOptions="/MACHINE:I386" OutputFile="$(OUTDIR)/wlt_3d.exe" LinkIncremental="linkIncrementalNo" SuppressStartupBanner="true" AdditionalLibraryDirectories="D:\wlt_3d\trunk\trunk\lib\netcdf-3.6.1-beta1-win32dll" GenerateDebugInformation="true" ProgramDatabaseFile="$(OUTDIR)/wlt_3d.pdb" SubSystem="subSystemConsole" StackReserveSize="1000000000" ImportLibrary="" AdditionalDependencies="kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib"/>
 				<Tool Name="VFResourceCompilerTool" PreprocessorDefinitions="_DEBUG" Culture="rcEnglishUS" ResourceOutputFileName="$(INTDIR)/$(InputName).res"/>
 				<Tool Name="VFMidlTool" SuppressStartupBanner="true" HeaderFileName="" DLLDataFileName="" TypeLibraryName="$(OUTDIR)/wlt_3d.tlb"/>
 				<Tool Name="VFCustomBuildTool"/>
@@ -28,135 +28,73 @@
 		<Filter Name="Resource Files" Filter="ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe"/>
 		<Filter Name="Source Files" Filter="cpp;c;cxx;rc;def;r;odl;idl;hpj;bat;f90;for;f;fpp">
 		<Filter Name="database">
-		<File RelativePath=".\db_tree.f90"/>
-		<File RelativePath=".\db_tree_vars.f90"/>
-		<File RelativePath=".\wavelet_3d_tree.f90"/>
-		<File RelativePath=".\wavelet_3d_tree_vars.f90"/></Filter>
+		<File RelativePath="..\db_tree.f90"/>
+		<File RelativePath="..\db_tree_vars.f90"/>
+		<File RelativePath="..\wavelet_3d_tree.f90"/>
+		<File RelativePath="..\wavelet_3d_tree_vars.f90"/></Filter>
 		<Filter Name="Debug_Shared_Util_AutoCAD">
-		<File RelativePath=".\autoCAD_geometry.f90"/>
-		<File RelativePath=".\debug_vars.f90"/>
-		<File RelativePath=".\default_util.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\shared_modules.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\util_3d.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\vector_util.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File></Filter>
+		<File RelativePath="..\autoCAD_geometry.f90"/>
+		<File RelativePath="..\debug_vars.f90"/>
+		<File RelativePath="..\default_util.f90"/>
+		<File RelativePath="..\shared_modules.f90"/>
+		<File RelativePath="..\util_3d.f90"/>
+		<File RelativePath="..\vector_util.f90"/></Filter>
 		<Filter Name="domain">
-		<File RelativePath=".\domain_geometric.f90"/>
-		<File RelativePath=".\domain_zoltan_empty.f90"/></Filter>
+		<File RelativePath="..\domain_geometric.f90"/>
+		<File RelativePath="..\domain_zoltan_empty.f90"/></Filter>
 		<Filter Name="Elliptic_Solver">
-		<File RelativePath=".\elliptic_solve_3d.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\elliptic_solve_3d_vars.f90"/></Filter>
+		<File RelativePath="..\elliptic_solve_3d.f90"/>
+		<File RelativePath="..\elliptic_solve_3d_vars.f90"/></Filter>
 		<Filter Name="fft">
-		<File RelativePath=".\fft\ch_resolution_fs.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\fft\fft.f90"/>
-		<File RelativePath=".\fft\fft.interface.temperton.f90"/>
-		<File RelativePath=".\fft\fftpacktvms.f"/>
-		<File RelativePath=".\fft\spectra.f90"/></Filter>
+		<File RelativePath="..\fft\ch_resolution_fs.f90"/>
+		<File RelativePath="..\fft\fft.f90"/>
+		<File RelativePath="..\fft\fft.interface.temperton.f90"/>
+		<File RelativePath="..\fft\fftpacktvms.f"/>
+		<File RelativePath="..\fft\spectra.f90"/></Filter>
 		<Filter Name="Filter">
-		<File RelativePath=".\wavelet_filters.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" StandardWarnings="standardWarningsNone" WarnUnusedVariables="false"/></FileConfiguration></File>
-		<File RelativePath=".\wavelet_filters_vars.f90"/></Filter>
+		<File RelativePath="..\wavelet_filters.f90"/>
+		<File RelativePath="..\wavelet_filters_vars.f90"/></Filter>
 		<Filter Name="io">
-		<File RelativePath=".\input_files_reader.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\io_3d.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\io_3d_vars.f90"/>
-		<File RelativePath=".\read_data_wray.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\read_init.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\read_netcdf.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" CallingConvention="callConventionCVF" StringLengthArgPassing="strLenArgsAfterAll"/></FileConfiguration>
-			<FileConfiguration Name="Release|Win32">
-				<Tool Name="VFFortranCompilerTool" CallingConvention="callConventionCVF"/></FileConfiguration></File></Filter>
+		<File RelativePath="..\input_files_reader.f90"/>
+		<File RelativePath="..\io_3d.f90"/>
+		<File RelativePath="..\io_3d_vars.f90"/>
+		<File RelativePath="..\read_data_wray.f90"/>
+		<File RelativePath="..\read_init.f90"/>
+		<File RelativePath="..\read_netcdf_empty.f90"/></Filter>
 		<Filter Name="Lapack">
-		<File RelativePath=".\d1mach.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\derf.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\derfc.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\dgamma.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" FixedFormLineLength="fixedLength72" StandardWarnings="standardWarningsNone" WarnDeclarations="false" WarnUncalled="true" SuppressUsageMessages="true"/></FileConfiguration></File>
-		<File RelativePath=".\dgeev.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\dgels.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\dqag.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\dqage.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\dtrsm.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\gaussq.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone" WarnDeclarations="false" WarnUncalled="false" SuppressUsageMessages="true"/></FileConfiguration></File>
-		<File RelativePath=".\math.f90"/>
-		<File RelativePath=".\needblas.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\r1mach.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone" WarnDeclarations="false" WarnUncalled="false" SuppressUsageMessages="true"/></FileConfiguration></File>
-		<File RelativePath=".\zgetrf.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\zgetri.f">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File></Filter>
+		<File RelativePath="..\d1mach.f"/>
+		<File RelativePath="..\derf.f"/>
+		<File RelativePath="..\derfc.f"/>
+		<File RelativePath="..\dgamma.f"/>
+		<File RelativePath="..\dgeev.f"/>
+		<File RelativePath="..\dgels.f"/>
+		<File RelativePath="..\dqag.f"/>
+		<File RelativePath="..\dqage.f"/>
+		<File RelativePath="..\dtrsm.f"/>
+		<File RelativePath="..\gaussq.f"/>
+		<File RelativePath="..\math.f90"/>
+		<File RelativePath="..\needblas.f"/>
+		<File RelativePath="..\r1mach.f"/>
+		<File RelativePath="..\zgetrf.f"/>
+		<File RelativePath="..\zgetri.f"/></Filter>
 		<Filter Name="Main">
-		<File RelativePath=".\additional_nodes.f90"/>
-		<File RelativePath=".\hyperbolic.f90"/>
-		<File RelativePath=".\lagrangian.f90"/>
-		<File RelativePath=".\parallel.f90"/>
-		<File RelativePath=".\variable_thresholding.f90"/>
-		<File RelativePath=".\wavelet_3d.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" StandardWarnings="standardWarningsNone"/></FileConfiguration></File>
-		<File RelativePath=".\wavelet_3d_vars.f90"/>
-		<File RelativePath=".\wlt_3d_main_vars.f90"/></Filter>
+		<File RelativePath="..\additional_nodes.f90"/>
+		<File RelativePath="..\hyperbolic.f90"/>
+		<File RelativePath="..\lagrangian.f90"/>
+		<File RelativePath="..\parallel.f90"/>
+		<File RelativePath="..\variable_thresholding.f90"/>
+		<File RelativePath="..\wavelet_3d.f90"/>
+		<File RelativePath="..\wavelet_3d_vars.f90"/>
+		<File RelativePath="..\wlt_3d_main_vars.f90"/></Filter>
 		<Filter Name="SGS">
-		<File RelativePath=".\sgs_compressible.f90"/>
-		<File RelativePath=".\sgs_incompressible.f90"/></Filter>
+		<File RelativePath="..\sgs_compressible.f90"/>
+		<File RelativePath="..\sgs_incompressible.f90"/></Filter>
 		<Filter Name="Time">
-		<File RelativePath=".\time_int_cn.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\time_int_krylov_3d.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled"/></FileConfiguration></File>
-		<File RelativePath=".\time_int_rk.f90"/></Filter>
+		<File RelativePath="..\time_int_cn.f90"/>
+		<File RelativePath="..\time_int_krylov_3d.f90"/>
+		<File RelativePath="..\time_int_rk.f90"/></Filter>
 		<Filter Name="UserCase">
-		<File RelativePath=".\TestCases\heat_transfer\heat_transfer.f90"/>
-		<File RelativePath=".\TestCases\heat_transfer\heat_transfer.PARAMS.f90"/></Filter>
-		<File RelativePath=".\wlt_3d_main.f90">
-			<FileConfiguration Name="Debug|Win32">
-				<Tool Name="VFFortranCompilerTool" Optimization="optimizeDisabled" PreprocessorDefinitions="_USE_USER_CLI _OLEG_CONV _MSC_VER"/></FileConfiguration></File></Filter></Files>
+		<File RelativePath="..\TestCases\heat_transfer\heat_transfer.f90"/>
+		<File RelativePath="..\TestCases\heat_transfer\heat_transfer.PARAMS.f90"/></Filter>
+		<File RelativePath="..\wlt_3d_main.f90"/></Filter></Files>
 	<Globals/></VisualStudioProject>
