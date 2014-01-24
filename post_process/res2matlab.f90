@@ -46,7 +46,7 @@ PROGRAM res2matlab
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
   READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num, do_par_read
-  READ (1,*) plot_component
+  READ (1,'(A)') plot_component
   CLOSE(1)
   
 !!$  PRINT *, 'file_gen=',TRIM(file_gen)
@@ -168,16 +168,14 @@ PROGRAM res2matlab
         END DO
      END DO
      
-
      !
      !--------------- Unformatted output to be read from matlab
      !
-     OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
+     OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED',ACCESS='STREAM')
      WRITE (1) dim, IC_par_size, nxyz(dim), num
      WRITE (1) bounds(1:dim*2), t
-
      DO i=1,4
-        CALL clean_write (num, xyz_stm(1,i), ZERO)
+        !CALL clean_write (num, xyz_stm(1,i), ZERO)
         WRITE (1) xyz_stm(1:num,i)                           ! xyz coordinates
      END DO
 

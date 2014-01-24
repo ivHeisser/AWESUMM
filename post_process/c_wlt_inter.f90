@@ -60,7 +60,7 @@ PROGRAM wavelet_interpolation
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
   READ (1,*) leps, bounds, j_min_in, j_max_in, begin_station_num, end_station_num, output_mode, do_par_read
-  READ (1,*) plot_component
+  READ (1,'(A)') plot_component
   CLOSE(1)
   
 
@@ -198,7 +198,7 @@ PROGRAM wavelet_interpolation
      !
      !--------------- Unformatted output of real space data 
      !
-     OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
+     OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED',ACCESS='STREAM')
      DO idim = 1,dim
         CALL clean_write (nxyz_out(idim)+1, xx_out(0,idim), 1.0e-12_pr)
      END DO

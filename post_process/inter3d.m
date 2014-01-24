@@ -6,7 +6,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      if isunix
        WLT_INTERPOLATION = 'c_wlt_inter.out';
      else
-       WLT_INTERPOLATION = ['c_wlt_inter' slsh 'Debug' slsh 'c_wlt_inter.exe'];
+       WLT_INTERPOLATION = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'wlt_inter.exe'];
      end
      if size(bounds,2) ~= 6
        bounds = [-10.^5 10.^5 -10.^5 10.^5  -10.^5 10.^5];
@@ -41,9 +41,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      % 
      ffl=  'wrk.dat';
      fid = fopen(ffl,'rb','n'); % Original line
-     dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning 
      dim = fread(fid,1,'int32')  %read dim (plus begin/end record)
-     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      arr = fread(fid,3,'int32'); %read nx,ny,nz (plus begin/end record)
      nx=arr(1);
      ny=arr(2);
@@ -53,24 +51,20 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
          nz = 1;
      end
      disp(['nxyz=[' num2str(nx) ',' num2str(ny) ',' num2str(nz) ']']);
-     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      %read x 
      x = fread(fid,nx,'double');
      
-     %read y 
-     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+     %read y  
      y = fread(fid,ny,'double');
      
      if( dim == 3 )
        %read z 
-       dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
        z = fread(fid,nz,'double');
      else
        nz = 1;    
      end
      
      %read u (plus begin/end record)
-     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      arr = fread(fid,nx*ny*nz,'double');
      u=reshape(arr,nx,ny,nz);
      for i = 1:nz
@@ -78,9 +72,8 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      end
      u=v;
      
-     % read time
-     dummyInteger = fread(fid,2,'int32');     
-     time = fread(fid,1,'double');
+     % read time  
+     time = fread(fid,1,'double')
      
      status = fclose(fid);
      fid=fopen('vorticity3','w');

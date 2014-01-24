@@ -5,7 +5,7 @@ global POSTPROCESS_DIR
 if isunix
   res2matlab_processor = 'res2matlab.out';
 else
-  res2matlab_processor = ['res2matlab' slsh 'Debug' slsh 'res2matlab.exe'];
+  res2matlab_processor = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'res2matlab.exe'];
 end
 if size(bounds,2) ~= 6
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
@@ -30,24 +30,20 @@ status = fclose(fid);
 
 eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
 
-
 if isunix
   !\rm inp.dat
 else
   delete('inp.dat')
 end
 
-
 %------------------- reading unformated file written by res2matlab.f90
 ffl = 'wrk.dat';
 fid = fopen(ffl,'rb','n');
-dummyInteger = fread(fid,1,'int32');
 arr = fread(fid,4,'int32');           % dim,np,num,nxyz(dim)
 dim = arr(1);
-np = arr(2)
+np = arr(2);
 nz = arr(3);
 stm_num = arr(4);
-dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,dim*2+1,'double');           % bounds(1:dim*2), time
 xmin = arr(1);
 xmax = arr(2);
@@ -64,36 +60,30 @@ else
   time = arr(5);
 end
 
-dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,1)
 xstm = transpose(arr);
 
-dummyInteger = fread(fid,2,'int32');
-arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,2)
+arr = fread(fid,stm_num,'double');        % xyz_stm(1:num,2)
 ystm = transpose(arr);
 
-dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,3)
 zstm = transpose(arr);
 
-dummyInteger = fread(fid,2,'int32');
 arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,4)
 cstm = transpose(arr);
 
 %if dim == 3
   stm_indx(1:stm_num,1:dim) = 0.0;
   
-  dummyInteger = fread(fid,2,'int32');
   arr = fread(fid,stm_num,'int32');       % index_stm(1:num,1)
   stm_indx(1:stm_num,1) = arr(1:stm_num);
   
-  dummyInteger = fread(fid,2,'int32');
   arr = fread(fid,stm_num,'int32'); % index_stm(1:num,2)
   stm_indx(1:stm_num,2) = arr(1:stm_num);
-  
-  dummyInteger = fread(fid,2,'int32');
+
   arr = fread(fid,stm_num,'int32'); % index_stm(1:num,3)
   stm_indx(1:stm_num,3) = arr(1:stm_num);
+  
 %end
 
 clear arr
