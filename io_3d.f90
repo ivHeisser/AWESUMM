@@ -1186,7 +1186,7 @@ CONTAINS
        NULLIFY (utmp)
        NULLIFY (uold)
 
-    !!verb_level_local = 3   !For Debugging
+       !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
@@ -1206,11 +1206,7 @@ CONTAINS
        END IF
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
- 
     END IF
-    
-
-
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -2256,7 +2252,9 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
-    
+
+    IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
+    IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
 
     NULLIFY(mxyz_tmp, prd_tmp)
     NULLIFY(IC_mxyz_global)
@@ -4220,6 +4218,7 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
+
     
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)
@@ -5506,7 +5505,7 @@ CONTAINS
     IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE( IC_Nwlt_per_Tree ) 
-    IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )
+    !IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )   
     
   END SUBROUTINE read_solution_free
   

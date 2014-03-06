@@ -150,7 +150,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, verb_level )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, do_pre_init_DB )
     USE precision
     USE share_consts
     USE pde
@@ -162,25 +162,28 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB
     USE wlt_trns_util_mod  ! imp6
     USE parallel           ! par_rank
-    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
+    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL, RE_PARTITION
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
+    LOGICAL, INTENT(IN), OPTIONAL :: do_pre_init_DB
     INTEGER   :: i, do_verb_level
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
+
+    
     
     ! set pre-init parameters
     j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
 #ifdef MULTIPROC
-    domain_meth_old = domain_meth         ! original domain decomposition
-    domain_meth = -1                      !
+    domain_meth_old = domain_meth            ! original domain decomposition
+    IF(.NOT.RE_PARTITION)domain_meth = -1    ! use original partition if no repartitioning set
 #endif
 
     
     IF (.NOT.TRANSFORM_TO_REAL) THEN
-       SAVE_TREE = .FALSE.               ! the tree has not been saved
-       RETURN
+        SAVE_TREE = .FALSE.               ! the tree has not been saved
+        RETURN
     END IF
 
     do_verb_level = 0
@@ -191,10 +194,13 @@ CONTAINS
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
     n_diff = 1
-    DO i=1,dim
-       xyzlimits(1,i) = xx(0,i)
-       xyzlimits(2,i) = xx(nxyz(i),i)
-    END DO
+
+    !In Parallel, for do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
+    !That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
+    !DO i=1,dim
+    !   xyzlimits(1,i) = xx(0,i)
+    !   xyzlimits(2,i) = xx(nxyz(i),i)
+    !END DO
 
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
@@ -214,28 +220,28 @@ CONTAINS
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
     IF(prd(1) == 1) THEN
-       ibc(1)=0
-       ibc(2)=0
-       grid(1)=0
+        ibc(1)=0
+        ibc(2)=0
+        grid(1)=0
     END IF
     IF(prd(2) == 1) THEN
-       ibc(3)=0
-       ibc(4)=0
-       grid(2)=0
+        ibc(3)=0
+        ibc(4)=0
+        grid(2)=0
     END IF
     IF(prd(3) == 1) THEN
-       ibc(5)=0
-       ibc(6)=0
-       grid(3)=0
+        ibc(5)=0
+        ibc(6)=0
+        grid(3)=0
     END IF
     
     !-----------------------------------------------------------
     ! CALL check_inputs(...)
     jd = 1
     IF(dim==2) THEN
-       mxyz(3) = 1
-       prd(3) = 1
-       jd = 0 
+        mxyz(3) = 1
+        prd(3) = 1
+        jd = 0 
     END IF
     !-----------------------------------------------------------
     !-----------------------------------------------------------
@@ -247,22 +253,44 @@ CONTAINS
     n_var_adapt(:,0) = .TRUE.
     n_var_interpolate(:,0) = .TRUE.
     DO i=1,n_var        
-       n_var_index(i) = i        
+        n_var_index(i) = i        
+    END DO
+
+
+    IF (par_rank.EQ.0)   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
+    IF (do_pre_init_DB==.TRUE.) THEN        
+        !-----------------------------------------------------------
+        ! Initialize tree; compute the domain decomposition; initialize transform related things
+        ! pre-init called from main in parallel
+    !!$    IF (par_size.EQ.1) 
+        CALL pre_init_DB
+        
+#ifdef MULTIPROC
+        RETURN
+#endif     
+    END IF
+    
+    
+
+
+    DO i=1,dim
+        xyzlimits(1,i) = xx(0,i)
+        xyzlimits(2,i) = xx(nxyz(i),i)
+        IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
     END DO
     
-    !-----------------------------------------------------------
-    ! Initialize tree; compute the domain decomposition; initialize transform related things
-    ! pre-init called from main in parallel
-!!$    IF (par_size.EQ.1) 
-    CALL pre_init_DB
-    CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-         j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+        
     
+    CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+    
+    WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
+
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
-         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+            CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+            nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
     
     ! make sure the tree used for the transform does not interfere 
     !  with the tree which will be used for visualization
@@ -274,12 +302,13 @@ CONTAINS
     DEALLOCATE (n_var_index)
     
     IF (par_rank.EQ.0.AND.do_verb_level.GT.0) THEN
-       IF (SAVE_TREE) THEN
-          PRINT *, 'aux_0: transform to real - done, the database still exists'
-       ELSE
-          PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
-       END IF
+        IF (SAVE_TREE) THEN
+            PRINT *, 'aux_0: transform to real - done, the database still exists'
+        ELSE
+            PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
+        END IF
     END IF
+    
 
   END SUBROUTINE aux_0
   !------------------------------------------------------------------------------------------------
@@ -349,6 +378,7 @@ CONTAINS
     INTEGER, ALLOCATABLE :: node_to_recv(:)
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
+    
     
     ! set integer variable numbers
     i_level = 0
@@ -665,6 +695,8 @@ CONTAINS
     IF (ASSOCIATED(add_coord)) DEALLOCATE( add_coord )
     IF (ASSOCIATED(add_u)) DEALLOCATE( add_u )
     
+    
+    
     ! statistics
     IF (i_level.GT.0) THEN
        ii = j_lev
@@ -800,9 +832,9 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-!!$       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
-!!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
-!!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
+       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
+       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
+       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
@@ -853,10 +885,10 @@ CONTAINS
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
-       WRITE (*,'("Warnings:")')
-       WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
-       WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
-       WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+       !WRITE (*,'("Warnings:")')
+       !WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
+       !WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
+       !WRITE (*,'("    Each processor expects one input file during a parallel run.")')
 
     END IF
     CALL parallel_finalize
@@ -933,7 +965,7 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
-       rand_domain_limit, ENSGHT_OUTPUT)
+       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -941,7 +973,7 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
@@ -973,6 +1005,7 @@ CONTAINS
     debug_level = 0                   ! debug_level to be passed to the transform etc.
     PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
     rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
+    RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     ! default values -------
 
     i = 1
@@ -995,6 +1028,13 @@ CONTAINS
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
+             IF ( tmp(j:j).EQ.'m' ) THEN
+                RE_PARTITION = .TRUE. 
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
+                print *, 'domain repartitioning'
+             END IF
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -1077,6 +1117,10 @@ CONTAINS
        ELSE
           par_name = TRIM(par_rank_str)
        END IF
+    END IF
+    IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION .AND. par_rank .EQ. 0) THEN
+       PRINT *, 'WARNING: Cannot re-partition the domain AND preserve the original decomposition.'
+       PRINT *, 'WARNING: Re-partitioning...' 
     END IF
     ! --- WARNING ---
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)

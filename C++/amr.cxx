@@ -679,7 +679,7 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
     fprintf (f,  "%-79s\n","C BINARY");                             // Denote binary file
       
   fprintf (f, "%-79s\n","Ensight Gold: DATASET UNSTRUCTURED GRID");               // Ensight header
-  fprintf (f, "%-79s\n","GEOMETRY FILE: Beta");                                   // ...
+  fprintf (f, "%-79s\n","GEOMETRY FILE");                                         // ...
   
   fprintf (f, "%-79s\n","node id off");                             // ...
   fprintf (f, "%-79s\n","element id off");                          // ...
@@ -835,11 +835,11 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   k=1;
   for (int i = istation_start; i <= istation_number; i = i+istation_step) 
   {
+    fprintf (f, "\t%4d", i);
     if (k % 8 == 0)  
     {
     fprintf (f, "\n");
     }
-    fprintf (f, "\t%4d", i);
     k++;
   }
 
@@ -855,11 +855,11 @@ void AMR::write_amr_ensght (const char* c, const char* file_type) {
   k=1;
   for (int i = istation_start; i <= istation_number; i = i+istation_step) 
   {
+    fprintf (f, "\t%5.1f", (float) i);
     if (k % 8 == 0)  
     {
     fprintf (f, "\n");
     }
-    fprintf (f, "\t%5.1f", (float) i);
     k++;
   }
 

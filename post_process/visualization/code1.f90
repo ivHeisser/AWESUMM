@@ -48,7 +48,8 @@ PROGRAM res2vis
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
        DO_APPEND, &                                     ! read all relevant .res files and append the data
-       PRESERVE_DECOMPOSITION                           ! preserve domain data even if read at single processor
+       PRESERVE_DECOMPOSITION, &                        ! preserve domain data even if read at single processor
+       RE_PARTITION                                     ! re-partition the domain 
 
   INTEGER :: RAND_DOMAIN_LIMIT, &                       ! max of random domain numbers (for better visualization)  
        itmp, &                                          ! temporal variable
@@ -75,12 +76,13 @@ PROGRAM res2vis
           SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT)
+          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT, RE_PARTITION)
   END IF
 
 
 
   ! Loop through each data file
+
   DO station_num = begin_station_num, end_station_num, step_station_num
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
           PRINT *, 'Process station_num ',station_num
@@ -97,13 +99,27 @@ PROGRAM res2vis
      
      
 
+     CALL read_solution_version( IC_filename )
+     IF (par_rank.EQ.0)   PRINT *, 'IC_RES_VERSION=', IC_RES_VERSION
+     
+     
      !!CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
      !!     EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
-     CALL read_solution_version( IC_filename )
-     PRINT *, 'IC_RES_VERSION=', IC_RES_VERSION
-     IF ( IC_RES_VERSION .EQ. 5 ) &
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_TRUE,  VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
+     IF ( IC_RES_VERSION .EQ. 5 ) THEN         
+         CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_TRUE,  VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
+     ELSE
+#ifdef MULTIPROC     
+         IF (par_rank.EQ.0) PRINT *, 'Error :: Only  IC_RES_VERSION=5  can be read in Parallel'
+         IF (par_rank.EQ.0) PRINT *, 'Exiting...'
+         CALL parallel_finalize; STOP
+#else
+#endif     
+     END IF
+
+#ifdef MULTIPROC     
+#else
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
+#endif     
 
      
      
@@ -167,8 +183,10 @@ PROGRAM res2vis
      SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
 
      
+     ! IN SERIAL   :   The Only Call  (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  ) + (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
+     ! IN PARALLEL :   First Call     (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.TRUE. )
      
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, debug_level )
      
      IF (par_rank.EQ.0.AND.debug_level.GT.0) THEN
         WRITE (*,'("------------------------------------ proc #", I5)') par_rank
@@ -194,7 +212,43 @@ PROGRAM res2vis
      ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
+     IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
      CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
+
+     
+
+
+#ifdef MULTIPROC
+     DO_APPEND = .TRUE.                            !AR 10/22/2013!     !!!!!!!! NOT SURE   ---  .TRUE.  or  .FALSE.    In AdaptiveSpectrum  .TRUE. is working!
+     CALL read_solution( scl, &
+                         IC_filename, &
+                         DO_READ_ALL_VARS_TRUE, &
+                         DO_READ_COMMONFILE_FALSE,&! Not read .com.res
+                         VERBLEVEL=verb_read, &    ! verbouse reading (0, 1, 2)
+                         EXACT=.TRUE., &           ! get data without any assumptions
+                                                   !    read_solution from a stand-alone application to read exactly what is inside .res file,
+                                                   !    without making assumptions if it is a restart or initial condition.
+                                                   !    In a stand alone application we don't care, we need exact data.
+                         IGNOREINIT = .TRUE., &    ! ingore .inp values
+                         APPEND=DO_APPEND, &       ! append data from multiple .res files
+                         CLEAN_IC_DD=(domain_meth .NE. -1) )     ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+                                                                 !    and set a new repartitioning, except for called with
+                                                                 !    domain_meth=-1 res2vis and n2m  ; updated with re-partitioning, domain set by command line flag
+                                                   
+
+     WRITE(*,'(A, 2I6, 2F)') '   par_rank  nwlt   MINVAL/MAXVAL(u(:,1)) : ', par_rank, nwlt,  MINVAL(u(:,1)), MAXVAL(u(:,2))
+                                                   
+     ! Second Call   (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.FALSE. )
+
+     u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)   
+
+#else
+#endif     
+
+     
+     WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
+     
      
      ! set variable names and real coordinates inside visualization tree;
      ! wlt tree has 2 integer values (by NvecI_DB in db_tree.f90) which may be

@@ -222,7 +222,7 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nlocal,dim) , INTENT (OUT):: W
+  REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3)) , INTENT (OUT):: W 
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: Wmod
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
@@ -235,7 +235,7 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
   w= -0.5_pr*w
 
 
-  Wmod =  2.0_pr * SQRT( SUM( w(:,1:dim)**2, DIM=2) ) 
+  Wmod =  2.0_pr * SQRT( SUM( w(:,1:3-MOD(dim,3))**2, DIM=2) ) 
  
   !debug
   IF( BTEST(debug_level,1) ) THEN
