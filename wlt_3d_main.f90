@@ -47,6 +47,7 @@ PROGRAM wavelet_transform
   USE wlt_trns_util_mod
   USE kry_mod
   USE rk_mod
+  USE imex_mod
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
@@ -74,8 +75,7 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
   REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
-  REAL (pr) ::  area, eps_init, eps_run
-  INTEGER   :: eps_adapt_steps 
+  REAL (pr) ::  area
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
   INTEGER, DIMENSION(3) :: nxyz_a
@@ -91,8 +91,7 @@ PROGRAM wavelet_transform
 
 
   !--Time integration variables
-  REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.FALSE.
+  REAL (pr) :: dl,dl1, ddt, dtwrite
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -1188,21 +1187,25 @@ PROGRAM wavelet_transform
         
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
         
-     ELSE IF( time_integration_method == TIME_INT_RK2 ) THEN
+     ELSE IF( time_integration_method == TIME_INT_RK ) THEN   
+
+        IF (RKtype == 3) THEN 
+           CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 2) THEN 
+           CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 4) THEN 
+           CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 1) THEN 
+           CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE
+           PRINT *,' Unsupported RK Type = ', RKtype
+           PRINT *,' Exiting ...'
+           CALL parallel_finalize; STOP
+        END IF
+     
+     ELSE IF( time_integration_method == TIME_INT_IMEX ) THEN   
         
-        CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK4 ) THEN
-        
-        CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK2TVD ) THEN
-        
-        CALL time_adv_rk2tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
-        
-     ELSE IF( time_integration_method == TIME_INT_RK3TVD ) THEN
-        
-        CALL time_adv_rk3tvd (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+         CALL time_adv_imex (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
         
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method

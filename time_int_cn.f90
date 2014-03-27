@@ -80,7 +80,7 @@ CONTAINS
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
             PRINT *,'------------------------------Adaptive time step ----------------------------'
        DO WHILE (err>tol3)
-          !--Calculate solution with time step 2*dt
+          !--Calculate solution with time step dt anf dt/2
           IF (k==1) THEN
              du = 0.0_pr
              p_b = p
@@ -146,7 +146,6 @@ CONTAINS
              IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Using Relative Error '
           END IF
 
-
           IF (verb_level.GT.0.AND.par_rank.EQ.0) &
                WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
           k = k+1
@@ -156,7 +155,7 @@ CONTAINS
        ELSE
           u = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
        END IF
-       t_local = t_local + 2.0_pr*dt
+       t_local = t_local + dt
        IF(err<tol3/2.0_pr) THEN
           dt = MIN(dtmax,1.25_pr*dt)
           IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
