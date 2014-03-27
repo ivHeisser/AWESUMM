@@ -928,6 +928,7 @@ MODULE user_case
   REAL (pr) ::  Pra, Sc, Fr, Ma, At
   REAL (pr) :: FWHdt
   INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+  LOGICAL :: BC_perturb, IC_blasius, perturb_forcing 
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   !LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: brinkman_penal, vp  !penalization type flags
@@ -954,7 +955,7 @@ MODULE user_case
   REAL (pr) :: buff_thick  !thickness of buffer region
   REAL (pr) :: upwind_norm
   REAL (pr) :: grav_coeff
-  REAL (pr), DIMENSION(100) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
 
 CONTAINS
@@ -1274,7 +1275,8 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
- 
+
+    IF( adaptMagVort ) scaleCoeff(nmvt) = 5.0_pr 
    
     
     IF(hypermodel .NE. 0) THEN
@@ -1335,6 +1337,7 @@ CONTAINS
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
     USE penalization
+    USE parallel 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
@@ -1362,6 +1365,14 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: u_r
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
 
+    REAL (pr) :: nwlt_max
+    REAL (pr) :: d_thick, delta_trans 
+
+    REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag 
+    REAL (pr), DIMENSION(nlocal) :: u_pert
+    INTEGER, DIMENSION(nlocal) :: iy_loc 
+    REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u 
+
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
@@ -1373,175 +1384,30 @@ CONTAINS
         u(:,nvel(i)) = 0.0_pr
      END DO
 
-     k = 0
-     r_max = 1.0_pr
-     DO WHILE (r_max > 1.0e-8_pr) !convergence threshold
-          !Spalding's law of the wall ERIC: check that xyzlimits(MAXMIN,DIR)
-          WHERE (x(:,2)  < (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)
-               u_r(:) = Re/Re_tau_target*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1))) &
-                    -(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**3.0_pr/6.0_pr) &
-                    -Re_tau_target*(x(:,2)-xyzlimits(1,2))
-          ELSEWHERE
-               u_r(:) = Re/Re_tau_target*u(:,nvel(1)) + 0.1108_pr*(EXP(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))-1.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1))) &
-                    -(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**2.0_pr/2.0_pr-(0.4_pr*Re/Re_tau_target*u(:,nvel(1)))**3.0_pr/6.0_pr) &
-                    -Re_tau_target*(-x(:,2)+xyzlimits(2,2))
-          END WHERE
-          !use maximum residual to determine convergence
-          u(:,nvel(1))=u(:,nvel(1))-u_r*0.025_pr*Re_tau_target/Re  !update guess
-          r_max = MAXVAL(ABS(u_r))
-          CALL parallel_global_sum(REALMAXVAL=r_max)
-          k = k+1
-          IF(k .GE. 5000) THEN  !iteration control
-               PRINT *, 'WARNING: ICs did not converge' 
-               EXIT
-          END IF
-     END DO
-     IF(par_rank ==0) PRINT *, 'IC', k,r_max 
-     !set momentum perturbations: divergence free
 
-     !Random coefficients, but seeded so consistent across processors and
-     !adaptation iterations
-     PI=4.0_pr*ATAN(1.0_pr)
-     call RANDOM_SEED(SIZE=iseedsize)  
-     ALLOCATE(seed(iseedsize))
-     seed(:)=1234
-     call RANDOM_SEED(PUT=seed)
-     DEALLOCATE(seed)
-
-     L_x   = (xyzlimits(2,1)-xyzlimits(1,1))/1.0_pr
-     x_mid = (xyzlimits(2,1)+xyzlimits(1,1))/2.0_pr
-     L_y   = (xyzlimits(2,2)-xyzlimits(1,2))/1.0_pr
-     y_mid = (xyzlimits(2,2)+xyzlimits(1,2))/2.0_pr
-     L_z   = (xyzlimits(2,3)-xyzlimits(1,3))/1.0_pr
-     z_mid = (xyzlimits(2,3)+xyzlimits(1,3))/2.0_pr
-     !IF(par_rank==0) THEN
-     !   PRINT *, 'x', L_x, x_mid
-     !   PRINT *, 'y', L_y, y_mid
-     !   PRINT *, 'z', L_z, z_mid
-     !   PRINT *, 'PI', PI
-     !END IF
+          !parameters
+        u(:,nvel(1)) = 1.5_pr*(1.0_pr-x(:,2)**2) !background flow
 
 
-     !IF(par_rank==0) PRINT *, PI,'limits',L_y,y_mid,L_z,z_mid
-     x_rndm = 0.0_pr  !x-variability of v and w, initialize
-     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid-0.55_pr*L_y/2.0_pr) ) )) &
-        - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid -0.85_pr*L_y/2.0_pr) ) )) &
-        + (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid+0.55_pr*L_y/2.0_pr) ) )) &
-        - (0.5_pr - 0.5_pr* TANH(60.0_pr*(x(:,2)- (y_mid +0.85_pr*L_y/2.0_pr) ) ))
+        OPEN (20, FILE='OS_eigenfunction_Rc4500_2_N2049.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
 
-     Dloc_support(:,1) = -0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid-0.7_pr*L_y/2.0_pr) ) )**2.0_pr) &
-        +0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid+0.7_pr*L_y/2.0_pr) ) )**2.0_pr)
-     !loc_support(:,2) = (0.5_pr - 0.5_pr* TANH(15.0_pr*(x(:,2)- (y_mid-0.75_pr*L_y/2.0_pr) ) )) &
-     !   + (0.5_pr + 0.5_pr* TANH(15.0_pr*(x(:,2)- (y_mid +0.75_pr*L_y/2.0_pr) ) ))
-     !Dloc_support(:,2) = -0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid-0.75_pr*L_y/2.0_pr) ) )**2.0_pr) &
-     !   +0.5_pr*15.0_pr * (1.0_pr-TANH(15.0_pr*(x(:,2)- (y_mid+0.75_pr*L_y/2.0_pr) ) )**2.0_pr)
-     !width = 0.15_pr
-     !y_pos = 0.7_pr
-     !loc_support(:,1) = 1.0_pr*EXP((ABS(x(:,2))-y_pos )**2.0_pr/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) 
-     !Dloc_support(:,1) = 1.0_pr*EXP((ABS(x(:,2))-y_pos )**2.0_pr/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) &
-     !                     *(2.0_pr*(ABS(x(:,2))-y_pos )/-(2.0_pr*(width/2.0_pr)**2.0_pr  )) 
-     loc_support(:,2)  = loc_support(:,1)
-     Dloc_support(:,2) = Dloc_support(:,1)
+        DO k = 1,2049
+           READ(20,'(E12.5)') eigenfcn_real(k) 
+        END DO
+        DO k = 1,2049
+           READ(20,'(E12.5)') eigenfcn_imag(k) 
+        END DO
 
-!     IF(par_rank == 0  ) PRINT *, 'omega_max:', mxyz(2)*2**(j_mx-5) 
+        CLOSE(20)
 
-    ! DO jy=2,mxyz(2)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-    !    DO jx=mxyz(1)*2**(j_mx-6) ,mxyz(1)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-    !       DO jz=2,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-     IF(.FALSE.) THEN  !fourier series for initial noise
-     DO jy=2,mxyz(2)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
-        DO jx=mxyz(1)*2**(j_mx-5) ,mxyz(1)*2**(j_mx-4) !Set maximum frequency here: Nyquist at j_mx-2
-           DO jz=1,mxyz(3)*2**(j_mx-5) !Set maximum frequency here: Nyquist at j_mx-2
-!     DO jj=5,8,5 !a minor perturbations!Set maximum frequency here: Nyquist at j_mx-2
-          sprt = 1
-!          IF (jj.GE. 80) sprt = 2
-!          !generate random coefficient
-          call RANDOM_NUMBER(fourier_coeff1)
-          call RANDOM_NUMBER(fourier_coeff2)
-          call RANDOM_NUMBER(fourier_coeff3)
-          call parallel_global_sum(REAL=fourier_coeff1)
-          call parallel_global_sum(REAL=fourier_coeff2)
-          call parallel_global_sum(REAL=fourier_coeff3)
-          fourier_coeff1 = fourier_coeff1/REAL(par_size,pr)  !same coefficient across all processors
-          fourier_coeff2 = fourier_coeff2/REAL(par_size,pr)  !same coefficient across all processors
-          fourier_coeff3 = fourier_coeff3/REAL(par_size,pr)  !same coefficient across all processors
-!            !IF(par_rank == 0) PRINT *, 'PRE', n,fourier_coeff 
-          fourier_coeff1 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff1)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-          fourier_coeff2 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff2)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-          fourier_coeff3 = (-1.0_pr)**(REAL(jx,pr)+REAL(jy,pr)+REAL(jz,pr))*(0.10_pr+0.01_pr*fourier_coeff3)   !scale fourier_coeff 0.01-0.06 with alternating sign for zero mean
-!          !IF(par_rank == 0 .AND. jj<100 ) PRINT *, 'a_n', jj,fourier_coeff 
-!          
-!          !Fourier series
-!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*(COS(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-!          !     *COS(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-!          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*SIN(PI*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-!          !     *SIN(PI*n*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))    
-!          
-!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/n*(COS(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr))+1.0_pr) &
-!          !     *COS(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))     
-!          !u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff*L_z/L_y*SIN(PI/L_y*n*(x(:,2)+  (xyzlimits(1,2)+xyzlimits(2,2))/2.0_pr)) &
-!          !     *SIN(PI/L_z*(x(:,3)+ (xyzlimits(1,3)+xyzlimits(2,3))/2.0_pr ))  
-!          !Calculate pseudo-random, x_variable multiplier
-!
-!          x_rndm = x_rndm + a_rndm*SIN(24.0_pr*PI/L_x*(x(:,1)-x_mid))*SIN(b_rndm/L_x*(x(:,1)-x_mid))*COS(c_rndm/L_x*(x(:,1)-x_mid))
-          x_rndm = 1.0_pr + 0.01_pr*SIN(2.0_pr*PI/L_x*(x(:,1)-x_mid))
-!
-!          !determine u,v,w noise
-!          !u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)
-     !     u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff/10.0_pr*SIN(2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid)) * loc_support(:,sprt)
-          u(:,nvel(1)) = u(:,nvel(1)) + fourier_coeff1*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
-                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) )*loc_support(:,1)
-  
-          u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff2*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
-                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) ) 
-          u(:,nvel(3)) = u(:,nvel(3)) + fourier_coeff3*(COS(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) &
-                  *SIN(2.0_pr*PI*(REAL(jx,pr)/L_x*(x(:,1)-x_mid)+REAL(jy,pr)/L_y*(x(:,2)-y_mid)  + REAL(jz,pr)/L_z*(x(:,3)-z_mid)   )) )  
-!          !u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff/SQRT(REAL(n,pr))*SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid))!*COS(24.0_pr*PI/L_x*(x(:,1)-x_mid))
-     !     u(:,nvel(2)) = u(:,nvel(2)) + fourier_coeff*((1.0_pr)**REAL(jj,pr)) &
-              !   *SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt)* &
-              !             COS(2.0_pr*PI*REAL(jj,pr)/L_z*(x(:,3)-z_mid )) !
-!          !u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*L_z/L_y*(SQRT(REAL(n,pr))*COS(2.0_pr*PI*n/L_y*(x(:,2)-y_mid) )*SIN(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr) &
-!          !     +SIN(2.0_pr*PI*n/L_y*(x(:,2)-y_mid))*10.0_pr*(x(:,2)-y_mid)**4.0_pr*COS(4.0_pr*PI/L_y*(x(:,2)-y_mid)**5.0_pr)  ) * SIN(2.0_pr*PI/L_z*(x(:,3)-z_mid))/SQRT(REAL(n,pr))!*COS(24.0_pr*PI/L_x*(x(:,1)-x_mid))
-!
-     !     u(:,nvel(3)) = u(:,nvel(3)) - fourier_coeff*(1.0_pr)**REAL(jj,pr)&
-     !           *L_z/(2.0_pr*PI*REAL(jj,pr))*SIN(2.0_pr*PI*REAL(jj,pr)/L_z*(x(:,3)-z_mid)) * (&
-     !              2.0_pr*PI*REAL(jj,pr)/L_y* COS( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt) &
-     !            +                            SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )*4.0_pr*PI/L_y*(x(:,2)-y_mid)* SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*loc_support(:,sprt) &
-     !            +                            SIN( 2.0_pr*PI*REAL(jj,pr)/L_y*(x(:,2)-y_mid) )                             * SIN(2.0_pr*PI/L_y*(x(:,2)-y_mid)**2.0_pr )*Dloc_support(:,sprt) &
-     !          )
-     !        !IF(par_rank==0) PRINT *, 'jj',jj 
-     END DO
-END DO
-END DO
-!     IF(par_rank ==0) PRINT *, 'j_lev', j_lev
-     !Diffsmooth
-     !CALL diffsmooth (x_rndm,nlocal,1,LOW_ORDER,11,1,0.5_pr,-5.0_pr*MINVAL(h(:,1)),6.0_pr,-2,j_lev,3,.TRUE.)
-!     x_rndm = 0.1_pr*x_rndm/MAXVAL(ABS(x_rndm))+1.0_pr
-     !u(:,nvel(2)) = SIGN(1.0_pr,u(:,nvel(2)))*SQRT(ABS(u(:,nvel(2)))) *x_rndm*loc_support(:,1)
-     !u(:,nvel(3)) = SIGN(1.0_pr,u(:,nvel(3)))*SQRT(ABS(u(:,nvel(3)))) *x_rndm*loc_support(:,1)!*(0.75_pr-0.25_pr*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid)))
+         ! eigenfunction indice, valid on all j_level <= j_mx (where ny = 2049 at j_mx)
+        iy_loc = INT((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2))*2048.0_pr) + 1  
 
-     u(:,nvel(2)) = u(:,nvel(2)) *x_rndm*loc_support(:,1)
-     u(:,nvel(3)) = u(:,nvel(3)) *x_rndm*loc_support(:,1)!*(0.75_pr-0.25_pr*COS(2.0_pr*PI/L_z*(x(:,3)-z_mid)))
-     END IF
 
-   IF(.TRUE.) THEN  !random noise
-
-     loc_support(:,1) = (0.5_pr - 0.5_pr* TANH(100.0_pr*(x(:,2)- (y_mid+0.97_pr*L_y/2.0_pr) ) )) &
-        - (0.5_pr - 0.5_pr* TANH(100.0_pr*(x(:,2)- (y_mid -0.97_pr*L_y/2.0_pr) ) )) 
-
-      call RANDOM_NUMBER(rand_array)
-      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
-      u(:,nvel(1)) = u(:,nvel(1)) + rand_array
-
-      call RANDOM_NUMBER(rand_array)
-      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
-      u(:,nvel(2)) = u(:,nvel(2)) + rand_array
-
-      call RANDOM_NUMBER(rand_array)
-      rand_array = 0.2_pr*(2.0_pr*rand_array-1.0_pr)*loc_support(:,1) !scale and support
-      u(:,nvel(3)) = u(:,nvel(3)) + rand_array
-
-   END IF 
+        u_pert(:) = eigenfcn_real(iy_loc)*COS(-x(:,1)) - eigenfcn_imag(iy_loc)*SIN(-x(:,1))
+        CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
+        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
+        u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.05_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
 
      u_max = MAXVAL(u(:,nvel(1)))
      v_max = MAXVAL(u(:,nvel(2)))
@@ -1561,7 +1427,7 @@ END DO
         PRINT *, 'w max/min:', w_max,w_min
      END IF 
      !Set Energy for constant temperature
-     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
      !u(:,neng)              =
      !u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*((1.5_pr-1.0_pr)/(xyzlimits(1,2)-xyzlimits(2,2))*(x(:,2)-xyzlimits(1,2))+1.5_pr    )  ! temperature differential
      !u(:,neng)              = 0.5_pr*u(:,nvel(1))**2.0_pr/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst  !couette flow
@@ -1604,6 +1470,10 @@ END DO
      END DO
      
 
+
+     nwlt_max = nwlt
+     CALL parallel_global_sum(REALMAXVAL=nwlt_max)
+     IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
 
   END IF
@@ -1803,7 +1673,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(1)) == 1  ) THEN 
+                IF( ABS(face(2)) == 1  ) THEN 
                  
                    IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
@@ -1855,8 +1725,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(1)) == 1  ) THEN              
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                IF( ABS(face(2)) == 1  ) THEN              
+                   IF(ie == nvel(1)) THEN
+                      IF(BC_perturb) THEN
+                         rhs(shift+iloc(1:nloc)) =  (0.25_pr+ 0.1_pr*SIN(t))*EXP( -x(iloc(1:nloc),1)**2.0_pr/(4.0_pr/36.0_pr) - x(iloc(1:nloc),3)**2.0_pr/(4.0_pr/36.0_pr) ) 
+                      ELSE
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      END IF  
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == neng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
@@ -2079,13 +1955,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
 !!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
 
-     WHERE( &
-         ((x(:,1) .GE. 0.0_pr) .AND. (x(:,1) .LE. 0.5_pr) .AND. (x(:,2) .LE. -0.8_pr) .AND. (ABS(x(:,3)) .LE. 1.0_pr)) &
-          .OR. (  (x(:,1) .GE. 0.11_pr) .AND. (x(:,1) .LE. 0.61_pr) .AND. (x(:,2) .GE. 0.8_pr) .AND. (x(:,3) .LE. 0.9_pr) .AND. (x(:,3) .GE. -1.1_pr)  )  )
-          user_chi = 1.0_pr
-     ELSE WHERE
-          user_chi = 0.0_pr
+     !WHERE( &
+     !    ((x(:,1) .GE. 0.0_pr) .AND. (x(:,1) .LE. 0.5_pr) .AND. (x(:,2) .LE. -0.8_pr) .AND. (ABS(x(:,3)) .LE. 1.0_pr)) &
+     !     .OR. (  (x(:,1) .GE. 0.11_pr) .AND. (x(:,1) .LE. 0.61_pr) .AND. (x(:,2) .GE. 0.8_pr) .AND. (x(:,3) .LE. 0.9_pr) .AND. (x(:,3) .GE. -1.1_pr)  )  )
+     !     user_chi = 1.0_pr
+     !ELSE WHERE
+     !     user_chi = 0.0_pr
+     !END WHERE
 
+     WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
+        user_chi = 1.0_pr
+     ELSEWHERE
+        user_chi = 0.0_pr
      END WHERE
 
   END FUNCTION user_chi
@@ -2325,7 +2206,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (GRAV) THEN    
       shift = (neng-1)*ng   
       DO j=1,dim
-            int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,nvel(j))*gr_in(Nspec*j)
+         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,nvel(j))*gr_in(Nspec*j)
       END DO
     END IF
     tempintd=ne*dim
@@ -2364,13 +2245,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_integrated(:,nden)
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_integrated(:,nden)
        END IF
     END DO
  
     
     IF (imask_obstacle) THEN
-
+       IF(perturb_forcing) THEN
+             int_rhs((nvel(2)-1)*ng+1:nvel(2)*ng) = int_rhs((nvel(2)-1)*ng+1:nvel(2)*ng) + penal*0.25_pr*SIN(2.0_pr/3.0_pr*t)  !ERIC: assuming alpha = 5/3 and c = 0.4 for blasius
+       END IF
 
        !penalize energy for brinkman
        IF(brinkman_penal) THEN 
@@ -3128,6 +3011,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
     call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
 
+    call input_logical ('BC_perturb',BC_perturb,'stop', 'Boundary perturbation to aid transition')
+    call input_logical ('IC_blasius',IC_blasius,'stop', 'pseudo-blasius BL IC')
+    call input_logical ('perturb_forcing',perturb_forcing,'stop', 'volume forcing at unstable frequency')
 
  
     Nspec=MAX(Nspec,1)
@@ -3426,6 +3312,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
 
+    LOGICAL, SAVE :: header_flag = .TRUE.
+
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
@@ -3436,6 +3324,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        v(:,i) = u(:,nvel(i))/u(:,nden)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
        tau_wall(:)     = 0.0_pr
@@ -3504,7 +3394,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !Wall averaging
        tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
        rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
-       Re_tau        = SQRT(rho_wav * (tau_wall(2)-tau_wall(1))/2.0_pr * Re)
+       Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
 
        !Bulk Averaging
        rho_m    = rho_m/volume_total
@@ -3513,28 +3403,49 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
  
         !Temporal averaging
        !wall
-       Re_tau_hist(MOD(it,100)+1)     = Re_tau
+       Re_tau_hist(MOD(it,20)+1)     = Re_tau
        !bulk
-       Re_bulk_hist(MOD(it,100)+1)    = vel_bulk*Re 
+       Re_bulk_hist(MOD(it,20)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
-       grav_coeff_hist(MOD(it,100)+1) = Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       grav_coeff = SUM(grav_coeff_hist)/100.0_pr
+       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
+       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
+       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
+       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
+       
+       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
+       grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.02_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
+       grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+
+       grav_coeff_hist(MOD(it,20)+1) = grav_coeff 
+
   
-       IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-          IF(par_rank == 0) THEN 
-              PRINT *, '*********************************************************'
-              PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
-              PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
-              PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
-              PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
-              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/100.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/100.0_pr
-              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-              PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
-              PRINT *,'**********************************************************'
+         IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+         !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
+
+         IF(par_rank == 0) THEN 
+             PRINT *, '*********************************************************'
+             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
+            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
+            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
+             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
+             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
+             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
+             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
+             PRINT *,'**********************************************************'
+            
+             IF(header_flag) THEN
+                OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+                  '%t      Re_bulk             Re_tau           vel_bulk'
+                header_flag = .FALSE.
+             END IF 
+
+             OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
+             WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
           END IF
        END IF
-       Re_bulk    = SUM(Re_bulk_hist   )/100.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/100.0_pr
+       Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/20.0_pr
     END IF
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
     IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
@@ -3884,6 +3795,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr)                  :: min_h
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
+    REAL (pr) :: min_w, max_w
 
     IF (it>0) dt_original = mydt_orig
 
@@ -3941,8 +3853,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
-    IF(time_integration_method .NE. 1) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
+    IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     !calculate current Re_tau
+
+    IF(dim .EQ. 3) THEN
+       min_w = MINVAL(ulocal(:,nvel(3))/ulocal(:,nden))
+       max_w = MAXVAL(ulocal(:,nvel(3))/ulocal(:,nden))
+       CALL parallel_global_sum(REALMINVAL=min_w)
+       CALL parallel_global_sum(REALMAXVAL=max_w)
+    END IF
 
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
@@ -3963,6 +3882,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
+       IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
        PRINT *, '**********************************************************'
        
     END IF
@@ -3995,17 +3915,28 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    INTEGER :: i, l
-    IF (boundY) THEN
-       DO i=1,nwlt
-          IF (Nspec>1) u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
-       END DO
-       DO l=2,Nspecm
-          DO i=1,nwlt
-             u(i,nspc(l)) = MIN(MAX(u(i,nspc(l)),0.0_pr),u(i,nden)-SUM(u(i,nspc(1):nspc(l-1))))
-          END DO
-       END DO
-    END IF
+    INTEGER :: iseedsize
+    REAL (pr), DIMENSION(nwlt) :: rand_array
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    INTEGER, SAVE :: add_noise=.TRUE.
+
+!    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
+!    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
+!        call RANDOM_SEED(SIZE=iseedsize)  
+!        ALLOCATE(seed(iseedsize))
+!        seed(:)=1234
+!        call RANDOM_SEED(PUT=seed)
+!        DEALLOCATE(seed)
+!        !generate random coefficient
+!        call RANDOM_NUMBER(rand_array)
+
+
+!        IF(par_rank ==0) PRINT *, 'Random noise added to z-momentum'
+!        u(:,nvel(3)) = 0.01_pr*(rand_array - 0.5_pr)
+    
+!        add_noise = .FALSE.
+!     END IF
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process

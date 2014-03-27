@@ -30,6 +30,8 @@ MODULE wavelet_filters_vars
  INTEGER, PARAMETER:: MDL_FILT_EPSexplplus  = 8  ! u > eps_explicit filter + adjecent zone 
  INTEGER, PARAMETER:: MDL_FILT_2EPSexpl     = 9  ! u > 2eps_explicit filter  
  INTEGER, PARAMETER:: MDL_FILT_2EPSexplplus = 10 ! u > 2eps_explicit filter + adjecent zone 
+ INTEGER, PARAMETER:: MDL_FILT_EPS_sptl     = 11 ! u > eps spatial
+ INTEGER, PARAMETER:: MDL_FILT_2EPS_sptl    = 12 ! u > 2eps spatial
 
 END MODULE wavelet_filters_vars
 

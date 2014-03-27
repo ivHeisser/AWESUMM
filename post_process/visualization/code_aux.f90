@@ -378,7 +378,10 @@ CONTAINS
     INTEGER, ALLOCATABLE :: node_to_recv(:)
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
-    
+   
+    NULLIFY(add_coord)
+    NULLIFY(add_u)
+ 
     
     ! set integer variable numbers
     i_level = 0

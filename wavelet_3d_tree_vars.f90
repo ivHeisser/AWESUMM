@@ -59,8 +59,20 @@ MODULE wlt_trns_vars
      INTEGER  :: counter 
   END TYPE line_data
 
+  ! data array
+  INTEGER, PARAMETER :: INDX_IXYZLINE = 1
+  INTEGER, PARAMETER :: INDX_ILOC     = 2
+  INTEGER, PARAMETER :: INDX_JDF      = 3
+  INTEGER, PARAMETER :: INDX_NPTR     = 4
+
+  TYPE, PUBLIC :: line_data_array
+     INTEGER, ALLOCATABLE, DIMENSION (:,:) :: p
+     INTEGER  :: length
+     INTEGER  :: counter 
+  END type line_data_array
+
   !Working line index 
-  TYPE (line_data), ALLOCATABLE, DIMENSION(:,:,:,:), TARGET, PUBLIC :: indx_wrklines 
+  TYPE (line_data_array), ALLOCATABLE, DIMENSION(:,:,:,:), TARGET, PUBLIC :: indx_wrklines 
   ! indx_wrklines(j_lev,list,proc,line)%p(ii)%data
   ! all data for a specific queried point is local
 

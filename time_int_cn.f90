@@ -156,7 +156,7 @@ CONTAINS
        ELSE
           u = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
        END IF
-       t_local = t_local + 2.0_pr*dt
+       t_local = t_local + dt
        IF(err<tol3/2.0_pr) THEN
           dt = MIN(dtmax,1.25_pr*dt)
           IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Increasing dt by 25%'

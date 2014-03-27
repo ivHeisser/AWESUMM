@@ -15,39 +15,39 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'incomp_2D_J11_52_12_autoBL_vt_a3_fast.'
-#results_dir = '/lustre/janus_scratch/erbr9570/eric/WorkCases/Eric/cmp_flow/results/'
-results_dir = './results_incomp2d/'
+file_gen = 'cylinder_URANS_BSL_omgargn11_R1000_M0p3.'
+results_dir = './results_BSL/'
+#results_dir = '/work/erbr9570/channel_DNS/R3000_Rt200_M1p5/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -5.0,-4.5,-7.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  10.0, 4.5, 7.0	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -5.0,-5.0,-1.57	#  XMIN, YMIN, ZMIN, etc
+coord_max =  10.0, 5.0, 1.57	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3         	#  J_MN
-J_MX = 11            	#  J_MX
+J_MN = 2         	#  J_MN
+J_MX = 9           	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 15,9,16	#  Mx, etc
+M_vector = 15,10,2	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 000000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -55,7 +55,7 @@ i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-3  	#  EPS used in run  
-eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 1000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -63,8 +63,8 @@ N_update = 0           	#  N_update
 N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
-Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.2           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -74,7 +74,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 #---------- Spatial Adaptive Epsilon ---------
 #
 
-do_Adp_Eps_Spatial        = T              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
+do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
 do_Adp_Eps_Spatial_Evol   = F              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
 
 #IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
@@ -125,17 +125,17 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
-t_begin = 0.0000e+00   	#  tbeg  
-t_end = 5.00000e+00	#  tend  
-dt = 1.60000000e-03      #  dt
-dtmax = 1.0000000e-00 	#  dtmax
-dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+t_begin = 0.0000e-01   	#  tbeg  
+t_end = 1.00000e+02	#  tend  
+dt = 1.000000e-04      #  dt
+dtmax = 5.0000000e-04 	#  dtmax
+dtmin = 1.0000000e-10 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 1.000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 9.0000000e-01 	#  cflmax
+cflmax = 8.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -147,9 +147,10 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0009      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/janus_scratch/erbr9570/visc/vortex_R150/benchmark_R150_J9.0500.p0.res'
+#IC_filename = './results_benchmark_DNS_2d_R100_M0p2/benchmark_DNS_2d_R100_M0p2_convcflIC.0059.com.res'
+IC_filename = './results_Wko/cylinder_URANS_2norm_Wko_R1000_M0p3.0009.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -174,7 +175,7 @@ domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 2
-domain_imbalance_tol = 0.6,0.7,0.9
+domain_imbalance_tol = 0.3,0.7,0.9
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -234,12 +235,31 @@ mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
 ###############################################################################################################################################################
 
+###############################################################################################################################################################
+#  U R A N S
+#
+compressible_URANS = T			# use compressible URANS model
+Pra_T         = 9.0000000e-01          #  Pra_T: Turbulent Prandtl Number
+#sigRANS       = 5.0000000e-01          #  sigRANS: sigma coefficient for RANS equations (Wilcox 1888)  
+#sig_starRANS  = 5.0000000e-01          #  sig_starRANS: sigma* coefficient for RANS equations (Wilcox 1888)  
+#betaRANS      = 7.5000000e-05          #  betaRANS: beta coefficient for RANS equations (Wilcox 1888)  
+#betaRANS      = 7.5000000e-02          #  betaRANS: beta coefficient for RANS equations (Wilcox 1888)  
+#beta_starRANS = 9.0000000e-02          #  beta_starRANS: beta* coefficient for RANS equations (Wilcox 1888)  
+#alphaRANS     = 5.5555555e-01          #  alphaRANS: alpha coefficient for RANS equations (Wilcox 1888)  
+
+#k_rans_background 	= 5.70e-06	# k_rans_background: Boundary/Initial value for URANS k equation
+k_rans_background 	= 5.0e-06	# k_rans_background: Boundary/Initial value for URANS k equation
+#omega_background 	= 5.70e-03	# omega_background: Boundary/Initial value for URANS omega equation
+omega_background 	= 5.00e-01	# omega_background: Boundary/Initial value for URANS omega equation
+
+###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s
 #
 
 ########## CASE SETUP ##########
+grav_coeff  = 0.0044      # grav_coeff: coefficient for gravity forcing
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -249,67 +269,41 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 1.3333333e+03          #  Re: Reynolds Number
-Pra = 1.0000000e+00          #  Pra: Prandtl Number
+Re  = 1.0000000e+03          #  Re: Reynolds Number
+Pra = 7.2000000e-01          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 3.0000000e-02          #  Ma: Mach Number
+Ma  = 3.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
+S1  = 0.4122000e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
-########## VISCOUS BUFFER LAYER ##########
-buffRe      = F            # buffRe: T to change Reynolds number near boundaries
-Rebnd       = 1.00000e+00  # Rebnd: Reynolds Number on boundaries
-adaptbuffRe = F            # adaptbuffRe: T to adapt on buffer layer - sets obstacle to T
-maskscl     = 1.0          # maskscl: scale for mask, set < 0 for default
-buffRewait  = F            # buffRewait: T to wait until acoustic waves reach boundaries to do buffRe
-waitrat = 1.00000e-01      # waitrat: fraction to wait beyond acoustic speed travel time
-polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use tanh
-buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
-buffOff     = 1.00    # buffOff: x-offset used in tanh for buff BC
-buffFac     = 5.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  0.50,  0.30,  0.30,  0.10,  0.05     # buffRed(1:5): buffRe distances
-buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
-###########################################
 
-########## BOUNDARY CONDITIONS ##########
-doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 1     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
-ICver = 1      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
-IC_gauss = F      # IC_gauss: T/F - Impose gaussian in density
-init_perturb = F 	# init_perturb: initial perturbation on inflow velocity
-
-evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
-   ##IF TRUE: Evolutionary BCS##
-   LODIit = 2       # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp, 5 for liu, 6 for LODIaddon
-   LODIset = F      # LODIset: T to set characteristics u+/-c only, F to check all characteristics
-   LODIslipeasy = T # LODIslipeasy: T to simple LODIslip, where dp/dx=0 set in eqns')
-   dozeroFlux = T   # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
-   globFlux = 1     # globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only
-   dervFlux = 0     # dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only
-   pertchar = T     # pertchar: t to do characteristics on perturbed p and rho
-   usedP0 = T       # usedP0: T to use dP0 for X2 perthcar, F to use -rhoYg
-   PLpinf = 1       # PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing
-      ##IF TRUE(.ne. 0): Pressure Difference Forcing Term## 
-      pBsig = 2.500e-01  # pBsig: sigma used in coefficient for pressure Brinkman term, 0 is no reflection
+########## BOUNDARY CONDITIONS ##########    
+BCver = 0     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
+ICver = 0      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
+ 
 cnvtBC = T     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
    ##IF TRUE: Convection BC Zone##
+   upwind_cnvtBC = T     # upwind_cnvtBC: T to use upwind differencing for convection zone BCs (Freund), F to use central differencing
    polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-   buffU0  = 1.15   # buffU0: scale for convect BC above c0
+   buffU0  = 1.1   # buffU0: scale for convect BC above c0
    buffcvd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffcvd(1:5): convect zone distances
    buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
 buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
    ##IF TRUE: Buffer BC Zone##
    pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
    polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
-   buffSig = 1.000e-01   # buffSig: scale for buff BC
+   buffSig = 2.000e-00   # buffSig: scale for buff BC
    buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
-buff_thick = 0.5
+diffBC = F     # buffBC: T to use buff zone diffusion
+   buff_visc = 1.000e-00   # diff_visc: diffusion coefficient for Freund zone
+buff_thick = -1.0, 1.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #########################################
 
 ########## COORDZONE ##########
@@ -325,13 +319,15 @@ buff_thick = 0.5
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adaptden = T  # adapt on density
+    adaptden = F  # adapt on density
     adaptvel = T  # adapt on momentum
-    adapteng = T  # adapt on energy
+    adapteng = F  # adapt on energy
+    adapttke = T  # adapt on turbulent KE 
+    adaptomga = F  # adapt on specific dissipation
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
-    adapttmp = T  # adapttmponly: T to adapt on temperature
+    adapttmp = F  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
     adaptvelonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
@@ -352,13 +348,18 @@ buff_thick = 0.5
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
-    saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveUcvt     = T  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveQcrit    = F  # saveQcrit: save Q criterion 
+    saveQ_k      = F 
 #####################################
 
-############Obstacle############
+############Obstacle############    ERIC: not used for channel flow
     obstacle = T                # T to use  penalization  
     brinkman_penal = F   		# use Brinkman penalization
     vp       = T		# use Volume penalization
+    stationary_obstacle = T     # obstacle is stationary
+    conv_drho = T
+    meth_vect_diff = F          # use vector to take derivatives using multiple methods
  
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
     file_geom = 'cylinder.IGS'  # geometry file name in local directory ./geometry
@@ -387,35 +388,35 @@ buff_thick = 0.5
     smooth_dist = F # T smoothes distance function prior finding the normal
     deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
 
-    aero_stats = F              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
-    surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
+
+    object_forces_volume = F     # object_forces_volume:  calculate aerodynamic forces via volume integral (brinkman)
+    object_forces_divstress = F  # object_forces_divstress:  calculate aerodynamic forces via volume integral of stress divergence
+    object_forces_surface = F    # object_forces_surface:  calculate aerodynamic forces via surface integral over interpolated points
+    surf_pts  = 800              # number of surface points to use for calculating aerodynamics of obstacle
+    surf_pts_z  = 1              # number of surface points in z direction to use for calculating aerodynamics of obstacle
+
+    no_slip = T                 #  use no slip condition for CBVP (NS only)
 
     #PENALIZATION TYPE
-    eta_b      	= 5.000000e-02     # penalization parameter
+    eta_b      	= 1.000000e-02     # penalization parameter
     eta_c  	= 1.000000e-02     # penalization parameter for no-slip (VP)
-    porosity 	= 1.000000e+00     # Brinkman porosity
+    porosity 	= 1.000000e-01     # Brinkman porosity
 #Eric's penalization zone parameters
     delta_pts	= 1   		#number of pts (Jmin) to transition from convection to diffusion
-    IB_pts	= 1   		#number of pts (Jmin) for convection zone near boundary
-#Nurlybeck's penalization zone parameters
-    delta_conv = -2.0		# (<0.0 to use old formulation) transition thickness of the convective penalization zone
-    delta_diff = -2.0		# transition thickness of the diffusion penalization zone
-    shift_conv = -2.0		#thickness when convection is off
-    shift_diff = -2.0		#thickness when diffusion is on
+    IB_pts	= 3   		#number of pts (Jmin) for convection zone near boundary
     
     doCURV = F			# T to use curvature adjustment to penalization for slip condition
     doNORM = 1.0		# Multiplier on nonconvective terms for energy 
 
     upwind_norm = -1.0          #Normal-averaged upwind differencing thickness outside of interface. <0.0 to turn off
 
-    vpcfl = F                   # Use volume penalization CFL  
+    cbvp_A = 0.0                # temperature boundary condition of the form q = AT + B
+    cbvp_B = 0.0                # temperature boundary condition of the form q = AT + B
+    brinkman_temp = 1.0         #nondimensional temperature for brinkman penalization
+
 
     visc_factor_n = 1.0          #based on cellular reynolds number
-    visc_factor_d = 3.0          #to resolve internal boundary layer
-    
-    visc_width  = 0.0
-
-    bias_diff = F
+    visc_factor_d = 1.0          #to resolve internal boundary layer
  
 #########################################
 

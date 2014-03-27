@@ -3293,13 +3293,14 @@ CONTAINS
        DO j = j_in,2,-1
 #if defined USE_WRK_LINES
           CALL wlt_trns_aux_DB_LINE (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          !CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
 #else
           CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
 #endif
        END DO
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO j = 2,j_in
-          !ERIC: error when calling working lines here
+          !ERIC: error when calling working lines here with update
           CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
        END DO
     END IF
@@ -3316,6 +3317,7 @@ CONTAINS
     USE db_tree_vars        ! pointer
     USE parallel            ! par_size
     USE wlt_trns_vars       ! indx_wrk_lines
+    USE debug_vars 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
@@ -3330,9 +3332,10 @@ CONTAINS
     INTEGER :: n_buff
     INTEGER :: ext_proc, i_list, i_list_l, i_list_h, i_line, iloc
     INTEGER :: ixyzline_trns, ixyzline_stncl_j  !global ixyz component in direction of line 
-    INTEGER :: i_h_loc, i_l_loc
+    INTEGER :: i_h_loc, i_l_loc, itmp
     INTEGER :: j_df  !ERIC: possibly remove
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: line_fcn 
+    CALL timer_start(10)
 
     ! WORKING LINES: will need to test and verify:
     ! 1) parallel, serial, all values of n_update and n_predict and related parameters
@@ -3373,21 +3376,23 @@ CONTAINS
    ! PRINT *, 'nxyz_j', nxyz_j
 
     IF (flag > 0) THEN       ! forward transform
+       ALLOCATE(line_fcn( -(2*n_buff-1)*MAXVAL(prd_DB(:)):MAXVAL(nxyz_j(:) - prd_DB(:) +(2*n_buff-1)*prd_DB(:)) ,1:ihigh-ilow+1) ) ! buffer matrix to explicitly account for periodicity
        DO idim = 1,dim ! transform along idim direction
-          ALLOCATE(line_fcn( -(2*n_buff-1)*prd_DB(idim):nxyz_j(idim) - prd_DB(idim) +(2*n_buff-1)*prd_DB(idim) ,1:ihigh-ilow+1) ) ! buffer matrix to explicitly account for periodicity
+          !ALLOCATE(line_fcn( -(2*n_buff-1)*prd_DB(idim):nxyz_j(idim) - prd_DB(idim) +(2*n_buff-1)*prd_DB(idim) ,1:ihigh-ilow+1) ) ! buffer matrix to explicitly account for periodicity
+
           !ALLOCATE(line_fcn( 0:nxyz_j(idim) - prd_DB(idim)  ,1:ihigh-ilow+1) ) !ERIC: check with Oleg to make sure there is no reason these buffer zones are mis-sized
-          line_fcn = 0.0_pr
           DO i_line = SUM(num_wrk_lines(0:idim-1)) + 1, SUM(num_wrk_lines(0:idim))  !go through all lines on that face 
-             
+             IF (ANY(n_updt(0:n_wlt_fmly).NE.0))  line_fcn = 0.0_pr  ! needed for update; compile-time flag?
+
              ! POPULATE LINE WITH FCN 
              DO ext_proc = 0,1 ! internal/external points
                 DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util, [or are the only valid options list_sig and list_all?]
                    DO jj = 1, j     ! only up to j (level of transformation) level,  ERIC: don't need full population if we don't update, especially if we call by pointer later, it's redundant
                       DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length       !ERIC:index start from 0 or 1?
-                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr 
-                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line 
+                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE) 
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, dc_predict )   !here pointer can be ZERO, reuse of variable dc_diff
-                         line_fcn(ixyzline_trns/2**(j_mx-j),:) = dc_predict(:)                                
+                         line_fcn(ixyzline_trns/2**(j_mx-j),:) = dc_predict(:)    
                       END DO
                    END DO
                 END DO
@@ -3402,72 +3407,52 @@ CONTAINS
              !****** PREDICT STAGE ****** 
              jj = j                          ! for consistancy
              predict : DO ext_proc = 0,1  ! ERIC: or just interior points since update not used in parallel?
-                   DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
-                      DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
-                   
-                         ! iloc          = indx_wrk_lines(jj,j_df,i_list,ext_proc,i_line)%i(ii)
-                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line  !j_mx level,
-                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr      
-                         IF(MOD(ixyzline_trns/2**(j_mx-j),2)==1) THEN  !only do odd points in the idim direction, ERIC: is there a way we can save this info for better access?
-                            i_l_loc  = lh_wlt(low_limit,  predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim)   
-                            i_h_loc  = lh_wlt(high_limit, predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim) 
-                            c_predict(:)  = line_fcn(ixyzline_trns/2**(j_mx-j),:)
-                            !CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )    !ERIC: replace with direct queary from working line
-!!$                               PRINT *, 'trns odd  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict                        
-                            DO ixpm = i_l_loc,i_h_loc
-                               ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
-                               !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim) - prd_DB(idim) +1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?
-!!$                               IF (par_rank.EQ.0) PRINT *, '  $$1', ixyz1_DB, dc_predict(1)
-!!$                                  PRINT *, '  GET ',ixyz1_DB/2**(j_mx-j_lev), dc_predict
-                               c_predict(:) = c_predict(:) &
-                                    - wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:)    
-                            END DO
-                            IF(i_l_loc ==0 .AND. i_h_loc ==0) PAUSE   !ERIC: diagnostic
-                            
-                            c_predict(:) = 0.5_pr*c_predict(:)
-                            CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )     !update database
-                            line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)                     !update working line
-                         END IF
-!!$                            IF (par_rank.EQ.0) PRINT *, '  $$1', 'set to',c_predict
-!!$                               PRINT *, 'trns odd aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
-!!$                               PRINT *, ' '
-                      
-                      END DO
-
-!#ifdef TREE_NODE_POINTER_STYLE_C
-!                   CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
-!                               c_pointer = c_pointer1
-!#elif defined TREE_NODE_POINTER_STYLE_F
-!                               CALL DB_get_next_type_level_node (c_pointer)
-!#endif
+                DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
+                   DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
+                      ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+                      c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR)      
+                      IF(MOD(ixyzline_trns/2**(j_mx-j),2)==1) THEN  !only do odd points in the idim direction, ERIC: is there a way we can save this info for better access?
+                         i_l_loc  = lh_wlt(low_limit,  predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim)   
+                         i_h_loc  = lh_wlt(high_limit, predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim) 
+                         c_predict(:)  = line_fcn(ixyzline_trns/2**(j_mx-j),:)
+                         !CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )    !ERIC: replace with direct queary from working line
+                         DO ixpm = i_l_loc,i_h_loc
+                            ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
+                            !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim) - prd_DB(idim) +1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity
+                            c_predict(:) = c_predict(:) &
+                                 - wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:)   
+                         END DO
+                         IF(i_l_loc ==0 .AND. i_h_loc ==0) PAUSE   !ERIC: diagnostic
+                         
+                         c_predict(:) = 0.5_pr*c_predict(:)
+                         CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )     !update database; done in final loop to minimize cache misses
+                         line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)                     !update working line
+                      END IF
                    END DO
+                END DO
              END DO predict
-
-            ! PRINT *, 'line_fcn after predict', line_fcn
-
+             
              !#ifndef MULTIPROC
              IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
                 !explicitly account for periodicity : refresh buffer regions after predict
                 line_fcn(- (2*n_buff-1)*prd_DB(idim):-1 ,:)  = line_fcn( nxyz_j(idim) - prd_DB(idim) + 1 -  (2*n_buff-1)*prd_DB(idim) : nxyz_j(idim) - prd_DB(idim)  ,:)
                 line_fcn( nxyz_j(idim) - prd_DB(idim) +1 : nxyz_j(idim) - prd_DB(idim) + (2*n_buff-1)*prd_DB(idim),:) = line_fcn( 0 : -1 + (2*n_buff-1)*prd_DB(idim) ,:)
+                
                 !****** UPDATE STAGE ****** 
-                update: DO jj = 1,j ! ERIC: j-1? or is multidimension an exception?
+                update: DO jj = 1,j ! since some points might be at higher j_levels due do other dimensions
                    DO ext_proc = 0,1   !ERIC: not needed since update not used in parallel
                       DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
                          DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
-                            ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line  !j_mx level,
-                            c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr 
-                            IF(MOD(ixyzline_trns/2**(j_mx-j),2)==0 & !only do even points in the idim direction, ERIC: is there a way we can save this info for better access?
+                            ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+                            c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+                           IF( MOD(ixyzline_trns/2**(j_mx-j),2) ==0 & !only do even points in the idim direction, ERIC: is there a way we can save this info for better access?
                                  .AND. .NOT.((ixyzline_trns .EQ. 0 .AND. ibch(2*idim-1).EQ.1 ) &
                                  .OR. ( ixyzline_trns .EQ. nxyz_DB(idim)-prd_DB(idim) .AND. ibch(2*idim).EQ.1 )) ) THEN  !exclude faces
-!PRINT *, 'ERIC: what does this do for periodic boundaries at ixyz==0'
                                i_l_loc  = lh_wlt(low_limit,  update_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim)   
                                i_h_loc  = lh_wlt(high_limit, update_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim) 
-                                  
                                !CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )    !ERIC: replace with direct queary from working line
                                c_predict(:)  = line_fcn(ixyzline_trns/2**(j_mx-j),:)
 !!$                               PRINT *, 'trns even  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict
-
                                DO ixpm = i_l_loc,i_h_loc
                                   ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
                                   !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim)-prd_DB(idim)+1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?
@@ -3475,43 +3460,59 @@ CONTAINS
                                        + wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:) 
                                END DO
                                CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-                               line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)                     !update working line ERIC: necessary here?
-
-!!$                               IF (par_rank.EQ.0) PRINT *,'     $2', 'set to',c_predict(1)
-                                  
-!#ifdef TREE_NODE_POINTER_STYLE_C
-!                                  CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
-!                                  c_pointer = c_pointer1
-!#elif defined TREE_NODE_POINTER_STYLE_F
-!                                  CALL DB_get_next_type_level_node (c_pointer)
-!#endif
-!!$                               PRINT *, 'trns even aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
-!!$                               PRINT *, ' '
-                            END IF
-                         END DO
-                      END DO      
-                   END DO
+                               line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)                     !update working line 
+                            END IF   !odd points
+                         END DO    ! points on line
+                      END DO    ! list
+                   END DO   !proc
                 END DO update
+                
                 !#endif
-             END IF
-             line_fcn = 0.0_pr
-          END DO
-          DEALLOCATE(line_fcn)
-          
-       END DO
+             END IF  ! if n_update .NE. 0
+             !line_fcn = 0.0_pr
+             
+             !************* SET DATABASE  *************
+!!$             itmp = 1
+!!$             IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) itmp = j    !only need j level if update not used
+!!$             set_DB: DO jj = itmp,j ! since some points might be at higher j_levels due do other dimensions
+!!$                DO ext_proc = 0,1   !ERIC: not needed since update not used in parallel
+!!$                   DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
+!!$                      DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
+!!$                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+!!$                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+!!$                         IF( (MOD(ixyzline_trns/2**(j_mx-j),2) == 0 & !only do even points in the idim direction, ERIC: is there a way we can save this info for better access?
+!!$                              .AND. .NOT.((ixyzline_trns .EQ. 0 .AND. ibch(2*idim-1).EQ.1 ) &                    ! end points
+!!$                              .OR. ( ixyzline_trns .EQ. nxyz_DB(idim)-prd_DB(idim) .AND. ibch(2*idim).EQ.1 )) &
+!!$                              .AND. (ANY(n_updt(0:n_wlt_fmly).NE.0)) )  &                                           ! if update required
+!!$                              .OR. &
+!!$                              (  MOD(ixyzline_trns/2**(j_mx-j),2) == 1) .AND. jj .EQ. j) THEN  
+!!$                            CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, line_fcn(ixyzline_trns/2**(j_mx-j),:) )
+!!$                         END IF   !odd points
+!!$                      END DO    ! points on line
+!!$                   END DO    ! list
+!!$                END DO   !proc
+!!$             END DO set_DB
+             !************* END SET DATABASE ************
+
+          END DO   ! all lines in that direction
+          !DEALLOCATE(line_fcn)
+       END DO    ! each direction
+       DEALLOCATE(line_fcn)
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO idim = dim,1,-1 ! transform along idim direction
           ALLOCATE(line_fcn( -(2*n_buff-1)*prd_DB(idim):nxyz_j(idim) - prd_DB(idim) +(2*n_buff-1)*prd_DB(idim) ,1:ihigh-ilow+1) ) ! buffer matrix to explicitly account for periodicity
           !ALLOCATE(line_fcn( 0:nxyz_j(idim) - prd_DB(idim)  ,1:ihigh-ilow+1) ) !ERIC: check with Oleg to make sure there is no reason these buffer zones are mis-sized
-          line_fcn = 0.0_pr
+          !line_fcn = 0.0_pr
           DO i_line = SUM(num_wrk_lines(0:idim-1)) + 1, SUM(num_wrk_lines(0:idim))  !go through all lines on that face 
+             IF (ANY(n_updt(0:n_wlt_fmly).NE.0))  line_fcn = 0.0_pr  ! needed for update at least in forward transform; skipping for parallel greatly increases speed
+
              ! POPULATE LINE WITH FCN 
              DO ext_proc = 0,1 ! internal/external points
                 DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util, [or are the only valid options list_sig and list_all?]
                    DO jj = 1, j    ! only up to j (level of transformation) level
                       DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length       !ERIC:index start from 0 or 1?
-                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr 
-                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line 
+                         c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+                         ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE) 
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, dc_predict )   !here pointer can be ZERO, reuse of variable dc_diff
                          line_fcn(ixyzline_trns/2**(j_mx-j),:) = dc_predict(:)                                
                          !END IF
@@ -3519,11 +3520,12 @@ CONTAINS
                    END DO
                 END DO
              END DO
+    !CALL timer_stop(11)
 
 
              !#ifndef MULTIPROC
              IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
-                !explicitly account for periodicity 
+                !explicitly account for periodicity
                 line_fcn(- (2*n_buff-1)*prd_DB(idim):-1 ,:)  = line_fcn( nxyz_j(idim) - prd_DB(idim) + 1 -  (2*n_buff-1)*prd_DB(idim) : nxyz_j(idim) - prd_DB(idim)  ,:)
                 line_fcn( nxyz_j(idim) - prd_DB(idim) +1 : nxyz_j(idim) - prd_DB(idim) + (2*n_buff-1)*prd_DB(idim),:) = line_fcn( 0 : -1 + (2*n_buff-1)*prd_DB(idim) ,:)
                 !****** UPDATE STAGE ****** 
@@ -3531,9 +3533,9 @@ CONTAINS
                    DO ext_proc = 0,1   !ERIC: not needed since update not used 
                       DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
                          DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
-                            ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line  !j_mx level,
-                            c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr 
-                            IF(MOD(ixyzline_trns/2**(j_mx-j),2)==0 & !only do even points in the idim direction, ERIC: is there a way we can save this info for better access?
+                            ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+                            c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR)
+                            IF(MOD(ixyzline_trns/2**(j_mx-j),2)==0 & !only do even points in the idim direction
                                  .AND. .NOT.((ixyzline_trns .EQ. 0 .AND. ibch(2*idim-1).EQ.1 ) &
                                  .OR. ( ixyzline_trns .EQ. nxyz_DB(idim)-prd_DB(idim) .AND. ibch(2*idim).EQ.1 )) ) THEN  !exclude faces
 
@@ -3548,78 +3550,83 @@ CONTAINS
                                 !  i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                                 DO ixpm = i_l_loc,i_h_loc
                                    ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
-                                   !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim)-prd_DB(idim)+1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?
-!!$
-!!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_pointer1) !@@@
-!!$                               IF (is_ok(c_pointer)) THEN
-!!$                                  CALL DB_get_id_by_pointer (c_pointer1,id)
-!!$                                  IF (id.EQ.123) STOP 'id is 123'
-!!$                               END IF !@@@
-                                    ! CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
-                                     
+                                   !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim)-prd_DB(idim)+1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?                                     
                                      c_predict(:) = c_predict(:) &
                                           - wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:) 
                                   END DO
                                   CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict(:) )  !update database
                                   line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)                     !update working line
-!#ifdef TREE_NODE_POINTER_STYLE_C
-!                                  CALL DB_get_next_type_level_node (proc,wlt_type,jj,face_type,c_pointer,c_pointer1,list)
-!                                  c_pointer = c_pointer1
-!#elif defined TREE_NODE_POINTER_STYLE_F
-!                                  CALL DB_get_next_type_level_node (c_pointer)
-!#endif
                                END IF
                             END DO
                          END DO
                       END DO
-                   END DO update_inv
-                   !#endif
-                END IF
-             
-             !****** PREDICT STAGE ****** 
+                   END DO update_inv                 
+                 
+              END IF
+              
+              !****** PREDICT STAGE ****** 
 !!$          IF (list.NE.list_sig) PRINT *, 'predict_inv, jj=',j,'idim=',idim,'-----------------------'
-                !explicitly account for periodicity : refresh buffer regions after update
-                line_fcn(- (2*n_buff-1)*prd_DB(idim):-1 ,:)  = line_fcn( nxyz_j(idim) - prd_DB(idim) + 1 -  (2*n_buff-1)*prd_DB(idim) : nxyz_j(idim) - prd_DB(idim)  ,:)
-                line_fcn( nxyz_j(idim) - prd_DB(idim) +1 : nxyz_j(idim) - prd_DB(idim) + (2*n_buff-1)*prd_DB(idim),:) = line_fcn( 0 : -1 + (2*n_buff-1)*prd_DB(idim) ,:)
-             jj = j
-             predict_inv: DO ext_proc = 0,1
-                DO i_list = i_list_l, i_list_h
-                   DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
-                      ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%ixyz_line  !j_mx level,
-                      c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii)%nptr     
-                      IF(MOD(ixyzline_trns/2**(j_mx-j),2)==1) THEN  !only do odd points in the idim direction, ERIC: is there a way we can save this info for better access?
-                         i_l_loc  = lh_wlt(low_limit,  predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim)   
-                         i_h_loc  = lh_wlt(high_limit, predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim) 
-                         !CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-                         !c_predict(:) = 2.0_pr*c_predict(:)
-                         c_predict(:)  = 2.0_pr*line_fcn(ixyzline_trns/2**(j_mx-j),:)
-                         DO ixpm = i_l_loc,i_h_loc
-                            ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
-                            !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim)-prd_DB(idim)+1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?
-                            c_predict(:) = c_predict(:) &
-                                 + wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:)  
-                         END DO
-                         line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)        !ERIC: necessary here?                        
-                         CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+              !explicitly account for periodicity : refresh buffer regions after update
+              line_fcn(- (2*n_buff-1)*prd_DB(idim):-1 ,:)  = line_fcn( nxyz_j(idim) - prd_DB(idim) + 1 -  (2*n_buff-1)*prd_DB(idim) : nxyz_j(idim) - prd_DB(idim)  ,:)
+              line_fcn( nxyz_j(idim) - prd_DB(idim) +1 : nxyz_j(idim) - prd_DB(idim) + (2*n_buff-1)*prd_DB(idim),:) = line_fcn( 0 : -1 + (2*n_buff-1)*prd_DB(idim) ,:)
+              jj = j
+              predict_inv: DO ext_proc = 0,1
+                 DO i_list = i_list_l, i_list_h
+                    DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
+                       ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+                       c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR)     
+                       IF( MOD(ixyzline_trns/2**(j_mx-j),2) == 1) THEN  !only do odd points in the idim direction
+                          i_l_loc  = lh_wlt(low_limit,  predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim)   
+                          i_h_loc  = lh_wlt(high_limit, predict_stage, wlt_fmly, trnsf_type, j, ixyzline_trns, idim) 
+                          !CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                          !c_predict(:) = 2.0_pr*c_predict(:)
+                          c_predict(:)  = 2.0_pr*line_fcn(ixyzline_trns/2**(j_mx-j),:)
+                          DO ixpm = i_l_loc,i_h_loc
+                             ixyzline_stncl_j = ixpm * 2 + ixyzline_trns/2**(j_mx-j) + 1  ! stencil, on the j level
+                             !ixyzline_stncl_j = (1-prd_DB(idim))*ixyzline_stncl_j + prd_DB(idim)*MOD(ixyzline_stncl_j+9*(nxyz_j(idim)-prd_DB(idim)+1),nxyz_j(idim)-prd_DB(idim)+1) ! periodicity, ERIC: go to buffered line for optimization?
+                             c_predict(:) = c_predict(:) &
+                                  + wgh_DB(ixpm,ixyzline_trns,j,wlt_fmly,trnsf_type,idim) * line_fcn(ixyzline_stncl_j,:)  
+                          END DO
+                          line_fcn(ixyzline_trns/2**(j_mx-j),:) = c_predict(:)        !ERIC: necessary here?                        
+                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                          
+                       END IF
+                    END DO
+                 END DO
+              END DO predict_inv
+              
+              !*************SET DB*****************
+!!$              itmp = 1
+!!$             IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) itmp = j    !only need j level if update not used
+!!$              set_DB: DO jj = itmp,j ! need to change to 1,j inneweer version
+!!$                 DO ext_proc = 0,1   !ERIC: not needed since update not used 
+!!$                    DO i_list = i_list_l,i_list_h    !use list_all !ERIC: put safety check in setup that list_sig=1 and list_gho=2, esp whien working with list_util
+!!$                       DO ii = 1,indx_wrklines(jj,i_list,ext_proc,i_line)%length
+!!$                          ixyzline_trns = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level,
+!!$                          c_pointer     = indx_wrklines(jj,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+!!$                          IF( (MOD(ixyzline_trns/2**(j_mx-j),2)==0 & !only do even points in the idim direction
+!!$                               .AND. .NOT.((ixyzline_trns .EQ. 0 .AND. ibch(2*idim-1).EQ.1 ) &
+!!$                               .OR. ( ixyzline_trns .EQ. nxyz_DB(idim)-prd_DB(idim) .AND. ibch(2*idim).EQ.1 )) &
+!!$                               .AND. (ANY(n_updt(0:n_wlt_fmly).NE.0)) ) &
+!!$                               .OR. &
+!!$                                (MOD(ixyzline_trns/2**(j_mx-j),2) == 1  .AND. jj == j ) )THEN  !exclude faces
+!!$                             CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, line_fcn(ixyzline_trns/2**(j_mx-j),:) )  !update database
+!!$
+!!$                          END IF
+!!$                       END DO
+!!$                    END DO
+!!$                 END DO
+!!$              END DO set_DB      
+              !*****************************************
 
-                      END IF
-
-                      !#ifdef TREE_NODE_POINTER_STYLE_C
-                      !                               CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
-                      !                               c_pointer = c_pointer1
-                      !#elif defined TREE_NODE_POINTER_STYLE_F
-                      !                               CALL DB_get_next_type_level_node (c_pointer)
-                      !#endif
-                   END DO
-                END DO
-             END DO predict_inv
-             line_fcn = 0.0_pr      
-          END DO
-          DEALLOCATE(line_fcn)
-       END DO
-    END IF
-    !IF (list.EQ.list_gho.AND.id.EQ.1) STOP
-
+              !line_fcn = 0.0_pr      
+           END DO
+           DEALLOCATE(line_fcn)
+        END DO
+     END IF
+     !IF (list.EQ.list_gho.AND.id.EQ.1) STOP
+     
+     CALL timer_stop(10)
   END SUBROUTINE wlt_trns_aux_DB_LINE
 
   !standard
@@ -3628,6 +3635,7 @@ CONTAINS
     USE wlt_vars
     USE db_tree_vars        ! pointer
     USE parallel            ! par_size
+    USE debug_vars 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h
@@ -3638,6 +3646,7 @@ CONTAINS
     INTEGER  :: wlt_type, face_type, proc, proc_l_, proc_h_
     INTEGER :: idim, step_lev, step, step2
     INTEGER, DIMENSION(2*dim)::  ibch
+    CALL timer_start(10)
     
     ! this is to be moved outside ------
     i_p_face(0) = 1
@@ -3901,6 +3910,7 @@ CONTAINS
     END IF
     !IF (list.EQ.list_gho.AND.id.EQ.1) STOP
 
+    CALL timer_stop(10)
   END SUBROUTINE wlt_trns_aux_DB
 
 
@@ -3957,6 +3967,7 @@ CONTAINS
     USE wlt_vars
     USE parallel
     USE db_tree_vars        ! pointer
+    USE debug_vars 
     !USE pde                 ! n_var
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
@@ -4002,13 +4013,14 @@ CONTAINS
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u)), MAXVAL(ABS(u))
        !u_tmp = 0.0_pr
        CALL wlt_trns_aux_DB_LINE (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
-       !CALL wlt_trns_aux_lines_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
+       !CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
        !CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
 
     DO j = 1,MIN(j_in,j_lev)
        IF( j >= 2  ) CALL wlt_trns_aux_DB_LINE (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)   !ERIC: is this loop necessary for lines?
+       !IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
        IF( PRESENT(meth_vect) ) THEN
           IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN   !do line derivative on each level
              IF(INT(ID/10) == 1 ) CALL wlt_diff_aux_line_DB (du , j, j_in, nlocal, ilow, ihigh, meth, 1, METH_VECT=meth_vect) ! 1-st order derivative
@@ -4129,7 +4141,7 @@ CONTAINS
     INTEGER :: meth_lim
     INTEGER, ALLOCATABLE, DIMENSION(:) :: meth_temp
 
-    !CALL timer_start(9)
+    CALL timer_start(9)
 
     !ERIC - TESTS:
     ! 1) test meth_vect for both update and no update
@@ -4215,8 +4227,8 @@ CONTAINS
                    DO ii = 1,indx_wrklines(j,i_list,ext_proc,i_line)%length      
                       !only check stencil
                       !                         IF(  line_sprt(indx_wrk_lines(j,j_df,i_list,ext_proc,i_line)%ixyz_line(ii)/2**(j_mx-jj))  ) THEN !pull point from database
-                      c_pointer     = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii)%nptr 
-                      ixyzline_diff = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii)%ixyz_line
+                      c_pointer     = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+                      ixyzline_diff = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, dc_diff )   !here pointer can be ZERO, reuse of variable dc_diff
                       line_fcn(ixyzline_diff/2**(j_mx-jj),:) = dc_diff(:)                                
                       !END IF
@@ -4232,9 +4244,9 @@ CONTAINS
           !TAKE DERIVATIVES
           DO j = 1,jj                 !take derivatives for points on all j_lev
              DO ii = 1,indx_wrklines(j,list_sig,0,i_line)%length     
-                iloc          = indx_wrklines(j,list_sig,0,i_line)%p(ii)%i
-                ixyzline_diff = indx_wrklines(j,list_sig,0,i_line)%p(ii)%ixyz_line  !j_mx level 
-                j_df          = indx_wrklines(j,list_sig,0,i_line)%p(ii)%j_df
+                iloc          = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_ILOC)
+                ixyzline_diff = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level 
+                j_df          = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_JDF)
                 IF(j_df .GE. j_df_l .AND. j_df .LE. j_df_h) THEN
                    !determine the stencil limits
                    i_l_loc  = lh_diff(meth_temp(1), order, low_limit,  jj, ixyzline_diff, idim) 
@@ -4266,7 +4278,7 @@ CONTAINS
        !DEALLOCATE(line_sprt)
     END DO
 
-    !CALL timer_stop(9)
+    CALL timer_stop(9)
   END SUBROUTINE wlt_diff_aux_line_DB
 
 
@@ -4293,7 +4305,7 @@ CONTAINS
     INTEGER :: meth_lim
     INTEGER, ALLOCATABLE, DIMENSION(:) :: meth_temp
 
-    !CALL timer_start(9)
+    CALL timer_start(9)
 
     !ERIC: check for j_in<j_lev
 
@@ -4321,15 +4333,18 @@ CONTAINS
        j_df_h = j_lev
     END IF
 
+    ALLOCATE(line_fcn( 0:MAXVAL(mxyz_DB(:))*2**(jj-1)  - MINVAL(prd(:)),1:ihigh-ilow+1))  !ERIC: single allocation; incorrect derivatives when calculated here
+
     DO idim = 1,dim
        !these arrays start from 1 (accessed through ixyz)
-       ALLOCATE(line_fcn( 0:mxyz_DB(idim)*2**(jj-1)  - prd(idim),1:ihigh-ilow+1))  !ERIC: single allocation
+       !ALLOCATE(line_fcn( 0:mxyz_DB(idim)*2**(jj-1)  - prd(idim),1:ihigh-ilow+1))  !ERIC: single allocation
+       !ALLOCATE(line_fcn( 1:ihigh-ilow+1,0:mxyz_DB(idim)*2**(jj-1)  - prd(idim)))  ! order switching
 
        DO i_line = SUM(num_wrk_lines(0:idim-1)) + 1, SUM(num_wrk_lines(0:idim))  !go through all lines on that face 
          
 
           !initialize for new line
-          line_fcn = 0.0_pr
+          !line_fcn = 0.0_pr
 
           ! POPULATE LINE WITH FCN 
           ! CALL timer_start(11)
@@ -4337,22 +4352,28 @@ CONTAINS
              DO ext_proc = 0,1  ! internal/external points
                 DO j = 1, jj   ! only up to jj (highest transformed) level
                    DO ii = 1,indx_wrklines(j,i_list,ext_proc,i_line)%length       !ERIC:index start from 0 or 1?
-                      c_pointer      = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii)%nptr 
-                      ixyzline_diff  = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii)%ixyz_line
+                      c_pointer      = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii,INDX_NPTR) 
+                      ixyzline_diff  = indx_wrklines(j,i_list,ext_proc,i_line)%p(ii,INDX_IXYZLINE)
+!CALL timer_stop(11)
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, dc_diff )   !here pointer can be ZERO, reuse of variable dc_diff
                       line_fcn(ixyzline_diff/2**(j_mx-jj),:) = dc_diff(:)                                
+!CALL timer_start(11)
+                      !line_fcn(:,ixyzline_diff/2**(j_mx-jj)) = dc_diff(:)                                
                    END DO
                 END DO
              END DO
           END DO    !j levels
+!CALL timer_stop(11)
           !CALL timer_stop(11)
 
           !take derivatives at internal, list_sig points
+!CALL timer_start(11)
           DO j = 1,jj                 !take derivatives for points on all j_lev
              DO ii = 1,indx_wrklines(j,list_sig,0,i_line)%length      
-                iloc          = indx_wrklines(j,list_sig,0,i_line)%p(ii)%i
-                ixyzline_diff = indx_wrklines(j,list_sig,0,i_line)%p(ii)%ixyz_line  !j_mx level 
-                j_df          = indx_wrklines(j,list_sig,0,i_line)%p(ii)%j_df 
+                iloc          = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_ILOC)
+                ixyzline_diff = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_IXYZLINE)  !j_mx level 
+                j_df          = indx_wrklines(j,list_sig,0,i_line)%p(ii,INDX_JDF)
+!CALL timer_stop(11)
                 !determine the stencil limits
                 i_l_loc  = lh_diff(meth_temp(1), order, low_limit,  MIN(jj,j_df), ixyzline_diff, idim) 
                 i_h_loc  = lh_diff(meth_temp(1), order, high_limit, MIN(jj,j_df), ixyzline_diff, idim)
@@ -4365,19 +4386,22 @@ CONTAINS
                    ixyzline_stncl_jj = (ixyzline_diff/2**(j_mx-jj)+ipm*2**(jj-MIN(jj,j_df)) )*(1-prd(idim)) + MODULO(ixyzline_diff/2**(j_mx-jj)+ipm*2**(jj-MIN(jj,j_df)),mxyz_DB(idim)*2**(jj-1)  )*prd(idim)
                    DO imeth = 1,meth_lim
                       c_diff(:,imeth) = c_diff(:,imeth) + wgh_df_DB(ipm,ixyzline_diff,MIN(jj,j_df),meth,order,idim) * line_fcn(ixyzline_stncl_jj,:) !multiply times weight
+                      !c_diff(:,imeth) = c_diff(:,imeth) + wgh_df_DB(ipm,ixyzline_diff,MIN(jj,j_df),meth,order,idim) * line_fcn(:,ixyzline_stncl_jj) !multiply times weight
                    END DO
                 END DO
                 DO imeth = 1,meth_lim
                    du(:,iloc+nlocal/meth_lim*(imeth-1),idim) = c_diff(:,imeth)
                 END DO
+!CALL timer_start(11)
              END DO
           END DO   !j_levels
 
        END DO ! lines
-       DEALLOCATE(line_fcn)
+       !DEALLOCATE(line_fcn)
     END DO
+    DEALLOCATE(line_fcn)
 
-    !CALL timer_stop(9)
+    CALL timer_stop(9)
   END SUBROUTINE wlt_diff_aux_line_noupdate_DB
 
 
@@ -4387,6 +4411,7 @@ CONTAINS
     USE wlt_vars          ! dim
     USE wlt_trns_vars     ! indx_DB
     USE parallel
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
@@ -4401,6 +4426,7 @@ CONTAINS
     INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
     INTEGER :: meth_lim
     INTEGER, ALLOCATABLE, DIMENSION(:) :: meth_temp
+    CALL timer_start(9)
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
     IF(ALLOCATED(c_diff)) DEALLOCATE(c_diff)
     IF(ALLOCATED(meth_temp)) DEALLOCATE(meth_temp)
@@ -4475,7 +4501,7 @@ CONTAINS
           END DO
        END DO
     END DO
-
+    CALL timer_stop(9)
   END SUBROUTINE wlt_diff_aux_DB
 
   SUBROUTINE diff_diag_aux_DB ( du, nlocal, j_in, meth, meth1, order)
@@ -5875,8 +5901,7 @@ CONTAINS
     INTEGER, ALLOCATABLE, DIMENSION(:,:)         :: lineID        !ERIC: should this be global with indx_wrklines? 
     INTEGER :: ONE(dim)
     INTEGER :: itmp1, itmpID, itmpCount, itmpLength, ierr
-  
-    CALL timer_start(11)
+ CALL timer_start(11) 
     !DEBUG
   
     proc_l_ = 0
@@ -5912,11 +5937,11 @@ CONTAINS
     num_wrk_lines(:) = 0
  
     !DIAGNOSTIC:
-    PRINT *, '====== Setup Working_Lines: ====='
-    PRINT *, 'faces:      ', dim
-    PRINT *, 'max_lines:  ', PRODUCT(nxyz_DB(:) + ONE(:) - prd(:))/MINVAL(nxyz_DB(:)+ONE(:)-prd(:)) 
-    PRINT *, 'j_levels:   ', j_lev
-    PRINT *, '================================='
+    !PRINT *, '====== Setup Working_Lines: ====='
+    !PRINT *, 'faces:      ', dim
+    !PRINT *, 'max_lines:  ', PRODUCT(nxyz_DB(:) + ONE(:) - prd(:))/MINVAL(nxyz_DB(:)+ONE(:)-prd(:)) 
+    !PRINT *, 'j_levels:   ', j_lev
+    !PRINT *, '================================='
   
     !counting  ERIC: might be able to use indx_DB for this 
     DO proc = proc_l_, proc_h_ !ERIC: proc?
@@ -6015,7 +6040,7 @@ CONTAINS
     ! Set up working_lines_(DB) 
     !initialize
     !indx_working_lines(lineID,j_lev,list)%data%p(ii)
-    PRINT *, 'Setting up indx_wrklines, proc', par_rank
+    !PRINT *, 'Setting up indx_wrklines, proc', par_rank
     IF(ALLOCATED(indx_wrklines)) THEN   !release line_data memory before deallocating
        DO i_line = 1,SIZE(indx_wrklines(1,list_sig,0,:))
           DO ext_proc = 0,1
@@ -6033,7 +6058,7 @@ CONTAINS
     indx_wrklines(:,:,:,:)%length  = 0  
     indx_wrklines(:,:,:,:)%counter = 0   !possibly merge with %length once debugged
 
-    PRINT *, 'Initializing indx_wrklines, proc', par_rank
+    !PRINT *, 'Initializing indx_wrklines, proc', par_rank
     itmpID = 0
     DO idim = 1,dim
        DO i_line = 1,PRODUCT(nxyz_DB(:) + ONE(:) - prd(:))/(nxyz_DB(idim)+1-prd(idim))            !go through all nonadaptive face points in that dimension
@@ -6046,7 +6071,8 @@ CONTAINS
                       itmp1 = SUM(lines_count(idim,i_line,i_list,ext_proc,j,0:j_lev)) !ERIC: j_df is line data, not a queary index  ! number of points on the line
                       !PRINT *, 'points on line', itmp1 
                       indx_wrklines(j,i_list,ext_proc,itmpID)%length = itmp1        
-                      ALLOCATE(indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmp1))
+                      !ALLOCATE(indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmp1))
+                      ALLOCATE(indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmp1,1:4))  
                    END DO
                 END DO
              END DO
@@ -6058,7 +6084,7 @@ CONTAINS
 
 
     !Populate index
-    PRINT *, 'Populating indx_wrklines, proc', par_rank
+    !PRINT *, 'Populating indx_wrklines, proc', par_rank
     DO proc = proc_l_, proc_h_ !ERIC: proc?
        ext_proc = 0
        IF(proc .NE. par_rank) ext_proc = 1 !if points are internal (0) or external (1)
@@ -6085,29 +6111,29 @@ CONTAINS
 
 
                          !***** ORDER POINTS******* ERIC: NOT UPDATED TO NEW FORM
-                         !itmpCount = 1
-                         !itmpLength = indx_wrklines(j,i_list,ext_proc,itmpID)%length
-                         !DO WHILE(itmpCount < indx_wrklines(j,i_list,ext_proc,itmpID)%counter+1  &!itmpLength &
-                         !   .AND. ixyz(idim) > indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount)%ixyz_line)
-                         !   itmpCount = itmpCount + 1
-                         !END DO
-                         !shift 
-                         !indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength)%ixyz_line = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1)%ixyz_line  
-                         !indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength)%i         = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1)%i      
-                         !indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength)%nptr      = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1)%nptr       
-                         !indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength)%j_df      = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1)%j_df     
+                         itmpCount = 1
+                         itmpLength = indx_wrklines(j,i_list,ext_proc,itmpID)%length
+                         DO WHILE(itmpCount < indx_wrklines(j,i_list,ext_proc,itmpID)%counter+1  &!itmpLength &
+                            .AND. ixyz(idim) > indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount,INDX_IXYZLINE)  ) ! 1 - ixyz_line
+                            itmpCount = itmpCount + 1
+                         END DO
+                         !!shift 
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength,INDX_IXYZLINE) = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1,INDX_IXYZLINE)  
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength,INDX_ILOC)     = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1,INDX_ILOC)      
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength,INDX_NPTR)     = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1,INDX_NPTR)       
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount+1:itmpLength,INDX_JDF)      = indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount:itmpLength-1,INDX_JDF)     
                          !**************************
                          
                          !this way the counting method works for both ordered and non-ordered points
                          indx_wrklines(j,i_list,ext_proc,itmpID)%counter = indx_wrklines(j,i_list,ext_proc,itmpID)%counter + 1 !ERIC: %counter ought to be equal to %length at the end
                          !****Random Ordering******
-                         itmpCount = indx_wrklines(j,i_list,ext_proc,itmpID)%counter
+                         !itmpCount = indx_wrklines(j,i_list,ext_proc,itmpID)%counter
                          !*************************
 
-                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount)%ixyz_line = ixyz(idim)    ! ixyz coordinate in the direction of the line
-                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount)%i         = iaux(nvarI_nwlt) + indx_DB(j_lev,wlt_type,face_type,j)%shift !ERIC: check 1...nwlt index !ERIC: there are issues with this shift vis-a-vis the shift used in diff_aux 
-                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount)%j_df      = iaux(nvarI_jD)
-                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount)%nptr      = c_pointer     ! C/C++ pointer
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount,INDX_IXYZLINE) = ixyz(idim)    ! ixyz coordinate in the direction of the line
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount,INDX_ILOC)     = iaux(nvarI_nwlt) + indx_DB(j_lev,wlt_type,face_type,j)%shift !ERIC: check 1...nwlt index !ERIC: there are issues with this shift vis-a-vis the shift used in diff_aux 
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount,INDX_JDF)      = iaux(nvarI_jD)
+                         indx_wrklines(j,i_list,ext_proc,itmpID)%p(itmpCount,INDX_NPTR)     = c_pointer     ! C/C++ pointer
 
                       END DO
                       CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, i_list)
@@ -6150,15 +6176,16 @@ CONTAINS
     END DO
 
     IF(ierr==0) THEN
-       PRINT *, 'PASS counter check'
+       !PRINT *, 'PASS counter check'
     ELSE
        PRINT *, 'FAIL counter check'
        PAUSE
     END IF
-    CALL timer_stop(11)
+
+
+    PRINT *, 'number of lines on proc', par_rank, num_wrk_lines(1:dim)
+    CALL timer_stop(11) 
   END SUBROUTINE setup_face_lines
-
-
 
 END MODULE db_tree
 

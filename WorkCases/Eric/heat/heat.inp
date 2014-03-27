@@ -284,6 +284,7 @@ buff_thick = 0.25  	# thickness of freund buffer layer
 
     vpn = 0.0		# coefficient for volume penalization neumann term
     vpd = 1.0		# coefficient for volume penalization dirichlet term
+    vpr = 1.0		# coefficient for volume penalization dirichlet term
 
     delta_pts 	= 7 		# delta_pts; number of pts (Jmx) to transition from convection to diffusion
 

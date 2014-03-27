@@ -172,7 +172,8 @@ Description of Domain_Partitioning(...) Arguments ::
 
 12) Twelfth Argument  (float  FromFortran__EdgeWeight_Global_SafetyFactor) : A global Safety Factor Coefficient for Edge-Weight in order to model the weight more realistic.
 
-13) Thirteenth Argument (int  Global_Processor_Flag)                       : Vertices (Trees) corresponding Processors after Partitioning
+13) Thirteenth Argument (int  Global_Processor_Flag)                       : Vertices (Trees) corresponding Processors before/after Partitioning 
+                                                                             (corresponding processor before needed for Graph partitioning)
 
 
 

@@ -55,7 +55,6 @@ CONTAINS
          REFINE = 2
     
     
-    
     ! no errors marker
     error_out = 0
     

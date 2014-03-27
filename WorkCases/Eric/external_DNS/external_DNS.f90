@@ -53,12 +53,11 @@ MODULE Brinkman
   USE penalization
   USE user_case_vars
   USE hyperbolic_solver
-  USE VT
 
 
-  LOGICAL :: brinkman_penal, vp  !penalization type flags
+  !LOGICAL :: brinkman_penal, vp  !penalization type flags
+  LOGICAL :: vp  !penalization type flags
   REAL (pr) :: cbvp_A, cbvp_B
-  REAL (pr) :: brinkman_temp
 
   REAL (pr) :: xw, wa ! Wedge
   REAL (pr) :: xsp, ysp, rsp ! Sphere
@@ -82,139 +81,66 @@ MODULE Brinkman
 
 CONTAINS
 
+
   SUBROUTINE user_dist (nlocal, t_local, DISTANCE, NORMAL, U_TARGET)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION(nlocal), OPTIONAL, INTENT(INOUT) :: DISTANCE
     REAL (pr), DIMENSION(nlocal, dim), OPTIONAL, INTENT(INOUT) :: NORMAL,U_TARGET
-    REAL (pr), DIMENSION(nlocal) :: DST
-    REAL (pr), DIMENSION(nlocal,dim) :: xp
-    INTEGER :: idim, isp
-    REAL (pr), DIMENSION(dim) :: Xs
-    REAL (pr), DIMENSION(nlocal) :: DSTS
     REAL (pr) :: pi
+    INTEGER :: idim
 
     !PRINT *, "Distance:", t_local
 
           pi = 2.0_pr*ASIN(1.0_pr)
 
-    IF(PRESENT(DISTANCE) .OR. .NOT.use_dist ) THEN
-       !PRINT *, 'Distance function is calculated'
-       !Find distance function
-       !1D obstacle 
-       IF (dim ==1 .AND. .NOT.(stationary_obstacle)) THEN
-          !DST = 0.075_pr-ABS(    x(:,1) - 0.075_pr)  !closed obstacle centered at x = 0.075
-!          DST = x(:,1) - (- 0.001_pr*t_local)! - (-0.01_pr*SIN(5.0_pr*t_local+PI/2.0_pr)   )                           ! interface at origin
-          
-          DST = x(:,1) - (0.25_pr - 0.5_pr*t_local)
-          !DST = x(:,1) - (-0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)   )                           ! interface at origin
-       ELSE IF (dim==1 .AND. stationary_obstacle) THEN
-          DST = x(:,1)
-       ELSE   !multidimensional obstacle
-          ! WEDGE ONLY:
-          !pi = 2.0_pr*ASIN(1.0_pr)
-          !xp= 0.0_pr
-          !Xs(1) = 1.5_pr
-          !Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
-          !xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
-          !xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
-          !DST(:) = xp(:,2)
-          ! Cylinder only
-          !DST(:) = rsp - SQRT((x(:, 1) - xsp)**2 + (x(:, 2) - ysp)**2)
-          ! Wall only
-          !DST(:) = x(:, 1) - xwall
-          ! Many spheres
-          DST(:) = -1.0D+10
-          DO isp = 1, Nsp
-             IF(.NOT.(stationary_obstacle)) THEN
-                !DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
-                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr)
-               ! IF(t_local<0.5_pr/0.04255_pr)DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.01_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
-             ELSE
-                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr)
-             END IF
-             DST = MAX(DST, DSTS)
-          END DO
-       END IF
 
-
-!!$       WHERE(xp(:,1) <= 0.0_pr) 
-!!$          DST(:) = ABS(xp(:,2))
-!!$       ELSEWHERE
-!!$          DST(:) = SQRT(SUM(xp(:,1:dim)**2,DIM=2))
-!!$       END WHERE
-!!$       xp(:,1) = x(:,1)-Xs(1)
-!!$       xp(:,2) = x(:,2)-Xs(2)
-!!$       WHERE(xp(:,1) >= 0.0_pr) 
-!!$          DST(:) = MIN(DST(:),ABS(xp(:,2)))
-!!$       ELSEWHERE
-!!$          DST(:) = MIN(DST(:),SQRT(SUM(xp(:,1:dim)**2,DIM=2)))
-!!$       END WHERE
-!!$
-!!$       WHERE ( ((x(:, 2) - (x(:, 1) - xw)*TAN(wa*pi/180.0_pr) <= 0.0_pr) .AND. (x(:, 1) <= 1.5_pr)) .OR. &
-!!$            ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) ) 
-!!$          DST(:) = DST(:)
-!!$       ELSEWHERE
-!!$          DST(:) = -DST(:)
-!!$       END WHERE
+    IF(PRESENT(DISTANCE) ) THEN
+ 
+        DISTANCE(:) = 0.0_pr
+        DISTANCE(:) = 0.5_pr - SQRT(SUM(x(:,1:2)**2,DIM=2))   !negative outside
 
        IF(smooth_dist) THEN
-         CALL diffsmooth (DST,nlocal,1,HIGH_ORDER,11,0,0.5_pr,-MINVAL(h(1,1:dim))/2.0_pr**(REAL(j_mx,pr)-1.0_pr),deltadel_loc,-2,j_lev,3,.FALSE.)
+         CALL diffsmooth (DISTANCE,nlocal,1,HIGH_ORDER,11,0,0.5_pr,-MINVAL(h(1,1:dim))/2.0_pr**(REAL(j_mx,pr)-1.0_pr),deltadel_loc,-2,j_lev,3,.FALSE.)
        END IF
 
-       IF (use_dist) dist = DST
-    ELSE
-       DST = dist
     END IF
 
-    IF(PRESENT(DISTANCE)) DISTANCE = DST
 
     !Definition of NORMAL in the obstacle
 
     IF(PRESENT(NORMAL)) THEN
-       CALL c_diff_fast(DST, NORMAL(:, :), xp(:, :), j_lev, nlocal, HIGH_ORDER, 10, 1, 1, 1)
-    
-       xp(:,1) = SQRT(SUM(NORMAL(:,1:dim)**2.0_pr,DIM=2))
-       DO idim = 1, dim
-          NORMAL(:,idim) = NORMAL(:,idim)/(xp(:,1) + 1.0D-10)
+       !CALL c_diff_fast(DST, NORMAL(:, :), xp(:, :), j_lev, nlocal, HIGH_ORDER, 10, 1, 1, 1)
+       !xp(:,1) = SQRT(SUM(NORMAL(:,1:dim)**2.0_pr,DIM=2))
+       NORMAL = 0.0_pr
+       DO idim = 1, 2
+          NORMAL(:,idim) = x(:,idim)/(- SQRT(SUM(x(:,1:2)**2,DIM=2)) + 1.0E-10_pr) !inward pointing normal
        END DO
 
-       !1D obstacle at origin
-       IF (dim ==1) THEN
-          NORMAL(:,:) = 0.0_pr
-          !WHERE (x(:,1) .LE. 0.075_pr)
-          !   NORMAL(:,1) = 1.0_pr
-          !ELSEWHERE
-          !   NORMAL(:,1) = -1.0_pr
-          !END WHERE
-          NORMAL(:,1) = 1.0_pr
-       END IF
-          
     END IF
 
     IF(PRESENT(U_TARGET)) THEN
        U_TARGET=0.0_pr
        !U_TARGET=-0.001_pr
        !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-       IF(dim==1 .AND. .NOT.(stationary_obstacle)) THEN
+       !IF(dim==1 .AND. .NOT.(stationary_obstacle)) THEN
           !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-          U_TARGET=-0.5_pr
+       !   U_TARGET=-0.5_pr
            !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
 
-       END IF
-       IF(dim >1 .AND. .NOT.(stationary_obstacle)) THEN
+       !END IF
+       !IF(dim >1 .AND. .NOT.(stationary_obstacle)) THEN
           !U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
-          U_TARGET(:,2) = -0.0_pr 
+       !   U_TARGET(:,2) = -0.0_pr 
           !IF(t_local< 0.5_pr/0.04255_pr) U_TARGET(:,2) = -0.01_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
-          U_TARGET(:,1) = 0.0_pr
-       END IF
+       !   U_TARGET(:,1) = 0.0_pr
+       !END IF
     END IF
             !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
 
 
   END SUBROUTINE user_dist
-
 
 
   SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth)
@@ -269,18 +195,18 @@ CONTAINS
     ELSE
        cbvp_t = cbvp_B
     END IF
-    IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
-       user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-       DO i = 1,dim  !penalize momentum for both brinkman/vp
-          user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*u_integrated(:,nvel(i))/u_integrated(:,nden)/eta_b  !we need velocity
-       END DO
-       !user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
-       !   - penal/eta_b*(   &             
-       !   ((u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
-       !   /u_integrated(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_integrated(:,nden)) &
-       !   - brinkman_temp) !brinkman on energy
-       user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-    ELSE
+    !IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
+    !   user_rhs((nden-1)*ng+1:nden*ng) = user_rhs((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !   DO i = 1,dim  !penalize momentum for both brinkman/vp
+    !      user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_rhs((nvel(i)-1)*ng+1:nvel(i)*ng) -penal*u_integrated(:,nvel(i))/u_integrated(:,nden)/eta_b  !we need velocity
+    !   END DO
+    !   !user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
+    !   !   - penal/eta_b*(   &             
+    !   !   ((u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+    !   !   /u_integrated(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_integrated(:,nden)) &
+    !   !   - brinkman_temp) !brinkman on energy
+    !   !user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !ELSE
 
         !order is set in calling function
         meth_central  = meth + BIASING_NONE     !to allow for constant flux testing
@@ -388,7 +314,8 @@ CONTAINS
                 - Spenal*(-u_integrated(:,ndrho))/eta_c -Spenal3*(-u_integrated(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
            DO ie = 1,dim 
               user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_rhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-                   - (Spenal+Spenal3)*(-Unorm(:,ie)/ u_integrated(:,nden)*u_integrated(:,ndrho))/eta_c     !density target
+                  !- (Spenal+Spenal3)*(-Unorm(:,ie)/ u_integrated(:,nden)*u_integrated(:,ndrho))/eta_c     !density target   !old
+                   - (Spenal+Spenal3)*(-u_integrated(:,nvel(ie))/ u_integrated(:,nden)*u_integrated(:,ndrho))/eta_c     !density target      !ERIC: to make it general for Euler
            END DO
            user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &
                 + Spenal *u_integrated(:,ndrho) * u_integrated(:,neng)/u_integrated(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
@@ -515,10 +442,8 @@ CONTAINS
         END IF
         !-----------------------------------------------------------------------
         
-     END IF
+    ! END IF
      
-     IF( do_Adp_Eps_Spatial_Evol ) & 
-          CALL user_rhs__VT (user_rhs, u_integrated, du_diff(1:ne,:,:), d2u_diff(1:ne,:,:)) ! Cf: OPTIONAL
      
      
    END SUBROUTINE Brinkman_rhs
@@ -582,24 +507,24 @@ CONTAINS
        cbvp_t = cbvp_B
     END IF
 
-    IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
-       user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-       DO i = 1,dim  !penalize momentum for both brinkman/vp
-          user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) &
-             -penal*ulc(:,nvel(i))/u_prev(:,nden)/eta_b & 
-             +penal*u_prev(:,nvel(i))/u_prev(:,nden)**2.0_pr*ulc(:,nden)/eta_b 
-       END DO
-       !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
-       !   - penal/eta_b*(   &             
-       !   (ulc(:,neng)-0.5_pr*SUM(2.0_pr*u_prev(:,nvel(1):nvel(dim))*ulc(:,nvel(1):nvel(dim)),DIM=2) &
-       !   /u_prev(:,nden)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
-       !   /u_prev(:,nden)**2.0_pr*ulc(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden) &
-       !   -(u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
-       !   /u_prev(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden)**2.0_pr*ulc(:,nden) &
-       !   ) !brinkman on energy
+    !IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
+    !   user_Drhs((nden-1)*ng+1:nden*ng) = user_Drhs((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !   DO i = 1,dim  !penalize momentum for both brinkman/vp
+    !      user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs((nvel(i)-1)*ng+1:nvel(i)*ng) &
+    !         -penal*ulc(:,nvel(i))/u_prev(:,nden)/eta_b & 
+    !         +penal*u_prev(:,nvel(i))/u_prev(:,nden)**2.0_pr*ulc(:,nden)/eta_b 
+    !   END DO
+    !   !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+    !   !   - penal/eta_b*(   &             
+    !   !   (ulc(:,neng)-0.5_pr*SUM(2.0_pr*u_prev(:,nvel(1):nvel(dim))*ulc(:,nvel(1):nvel(dim)),DIM=2) &
+    !   !   /u_prev(:,nden)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+    !   !   /u_prev(:,nden)**2.0_pr*ulc(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden) &
+    !   !   -(u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+    !   !   /u_prev(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden)**2.0_pr*ulc(:,nden) &
+    !   !   ) !brinkman on energy
 
-       user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-    ELSE
+    !   !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !ELSE
        
        
        meth_central  = meth + BIASING_NONE
@@ -741,8 +666,10 @@ CONTAINS
                - Spenal *(-ulc(:,ndrho))/eta_c - Spenal3 *(-ulc(:,ndrho))/eta_c   ! cont eq penalization for density matching, across entire convective zone (high and low order)
           DO ie = 1,dim 
              user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
-                  - (Spenal+Spenal3)*(-brink_var(:,ie+dim) *ulc(:,ndrho)     )/eta_c   &   !density target
-                  - (Spenal+Spenal3)*(-brink_var(:,ie)     *u_prev(:,ndrho))/eta_c       !density target
+!!$                  - (Spenal+Spenal3)*(-brink_var(:,ie+dim) *ulc(:,ndrho)     )/eta_c   &   !density target  !old
+!!$                  - (Spenal+Spenal3)*(-brink_var(:,ie)     *u_prev(:,ndrho))/eta_c       !density target
+                  - (Spenal+Spenal3)*(-u_prev(:,nvel(ie))/u_prev(:,nden) *ulc(:,ndrho)     )/eta_c   &   !density target    !ERIC: to make general for euler  Oct 2013
+                  - (Spenal+Spenal3)*(-( ulc(:,nvel(ie))/u_prev(:,nden) - ulc(:,nden)* u_prev(:,nvel(ie))/u_prev(:,nden)**2.0_pr      )     *u_prev(:,ndrho))/eta_c       !density target
           END DO
           user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
                + Spenal *ulc(:,ndrho)* u_prev(:,neng)/u_prev(:,nden)/eta_c &  !remove evolutionary drho effects from Temperature slope
@@ -894,7 +821,7 @@ CONTAINS
           user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) + curv*(C + F)
        END IF
        !-----------------------------------------------------------------------
-    END IF
+    !END IF
     
     IF( do_Adp_Eps_Spatial_Evol ) THEN
        du_pass(1:ne,:,:) = du_diff(1:ne,:,:)
@@ -902,11 +829,6 @@ CONTAINS
        CALL user_Drhs__VT (user_Drhs, ulc, u_prev, du_pass(1:2*ne,:,:), d2u_diff(1:ne,:,:), meth)
     END IF
     
-    !PRINT *, 'DEN:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)*penal), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng)*penal)
-    !PRINT *, 'VEL:', MINVAL(user_Drhs((nvel(1)-1)*ng+1:nvel(1)*ng)*penal), MAXVAL(user_Drhs((nvel(1)-1)*ng+1:nvel(1)*ng)*penal)
-    !PRINT *, 'ENG:', MINVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal), MAXVAL(user_Drhs((neng-1)*ng+1:neng*ng)*penal)
-    !PRINT *, 'DRHO:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)*penal)
-    !PRINT *, ' '
 END SUBROUTINE Brinkman_Drhs
 
   !
@@ -961,23 +883,23 @@ END SUBROUTINE Brinkman_Drhs
        cbvp_t = cbvp_B
     END IF
 
-    IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
-       user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-       DO i = 1,dim  !penalize momentum for both brinkman/vp
-          user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) &
-             -penal/u_prev(:,nden)/eta_b  
-       END DO
-       !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
-       !   - penal/eta_b*(   &             
-       !   (ulc_prev(:,neng)-0.5_pr*SUM(2.0_pr*u_prev(:,nvel(1):nvel(dim))*ulc(:,nvel(1):nvel(dim)),DIM=2) &
-       !   /u_prev(:,nden)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
-       !   /u_prev(:,nden)**2.0_pr*ulc(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden) &
-       !   -(u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
-       !   /u_prev(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden)**2.0_pr*ulc(:,nden) &
-       !   ) !brinkman on energy
+    !IF(brinkman_penal) THEN   !ERIC: not set up for moving obstacle 
+    !   user_Drhs_diag((nden-1)*ng+1:nden*ng) = user_Drhs_diag((nden-1)*ng+1:nden*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !   DO i = 1,dim  !penalize momentum for both brinkman/vp
+    !      user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) = user_Drhs_diag((nvel(i)-1)*ng+1:nvel(i)*ng) &
+    !         -penal/u_prev(:,nden)/eta_b  
+    !   END DO
+    !   !user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &
+    !   !   - penal/eta_b*(   &             
+    !   !   (ulc_prev(:,neng)-0.5_pr*SUM(2.0_pr*u_prev(:,nvel(1):nvel(dim))*ulc(:,nvel(1):nvel(dim)),DIM=2) &
+    !   !   /u_prev(:,nden)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+    !   !   /u_prev(:,nden)**2.0_pr*ulc(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden) &
+    !   !   -(u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2) &
+    !   !   /u_prev(:,nden))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_prev(:,nden)**2.0_pr*ulc(:,nden) &
+    !   !   ) !brinkman on energy
 
-       user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
-    ELSE
+    !   !user_Drhs_diag((neng-1)*ng+1:neng*ng) = user_Drhs_diag((neng-1)*ng+1:neng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
+    !ELSE
        meth_central  = meth + BIASING_NONE
        meth_backward = meth + BIASING_BACKWARD
        meth_forward  = meth + BIASING_FORWARD
@@ -1083,7 +1005,7 @@ END SUBROUTINE Brinkman_Drhs
                !+ penal*nu_n *(2.0_pr/u_prev(:,nden)**3.0_pr*SUM(du(nden, :, :)**2.0_pr,DIM=2)-u_prev(:,nden)**-2.0_pr*SUM(d2u(nden, :, :),DIM=2)) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
                + penal*nu_n * SUM(d2u_diagC(:,:),DIM=2) !ERIC: how to do second derivative?  !artificial viscosity in non-conservative form
           user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &
-               - penal*(Unorm_prev(:,ie))/eta_b !&   !Normal velocity & Navier-Stokes
+               - penal/eta_b !&   !Normal velocity & Navier-Stokes
           user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) = user_Drhs_diag((nvel(ie)-1)*ng+1:nvel(ie)*ng) &  !density evolution condition
                - Spenal *( dudn(nden,:)/u_prev(:,nden))/eta_c &
                - Spenal3*( dudn(nden,:)/u_prev(:,nden))/eta_c 
@@ -1191,7 +1113,7 @@ END SUBROUTINE Brinkman_Drhs
        !    END IF
        !-----------------------------------------------------------------------
 
-    END IF
+    !END IF
     !IF( do_Adp_Eps_Spatial_Evol ) &
     !CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
@@ -1203,30 +1125,14 @@ END SUBROUTINE Brinkman_Drhs
        call input_logical ('meth_vect_diff',meth_vect_diff,'stop','use c_diff_fast_vector for forward/backward derivatives')
        
        !Type of obstacle
-       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       IF(.NOT.(brinkman_penal))   call input_logical ('vp',vp,'stop','volume penalization to be used')
+       !call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
+       !IF(.NOT.(brinkman_penal))   call input_logical ('vp',vp,'stop','volume penalization to be used')
+       call input_logical ('vp',vp,'stop','volume penalization to be used')
 
        call input_logical ('no_slip',no_slip,'stop','no_slip: use the no slip condition on velocity')
        conv_drho = .FALSE.
        IF(vp) call input_logical ('conv_drho',conv_drho,'stop','conv_drho: extrapolate drho as integrated variable')
 
-       !obstacle inputs for distance function
-       call input_real ('xw',xw,'stop', 'wedge apex')
-       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
-       call input_real ('xsp',xsp,'stop', 'sphere center x')
-       call input_real ('ysp',ysp,'stop', 'sphere center y')
-       call input_real ('rsp',rsp,'stop', 'sphere radius')
-       
-       call input_real ('xwall',xwall,'stop', 'wall position')
-       
-       ! multiple spheres parameters
-       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
 
        smooth_dist = .FALSE. ! default value
        call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
@@ -1256,10 +1162,8 @@ END SUBROUTINE Brinkman_Drhs
 
        cbvp_A = 0.0_pr 
        cbvp_B = 0.0_pr 
-       brinkman_temp = 1.0_pr 
        IF (vp)                call input_real ('cbvp_A',cbvp_A,'stop','cbvp_A:  For robin condition of the form dT/dn = AT+B')
        IF (vp)                call input_real ('cbvp_B',cbvp_B,'stop','cbvp_B:  For robin condition of the form dT/dn = AT+B')
-       IF (brinkman_penal)    call input_real ('brinkman_temp',brinkman_temp,'stop','brinkman_temp:  Nondimensional obstacle temperature')
        !Only adiabatic condition for Euler
        IF(.NOT. no_slip) cbvp_A=0.0_pr
        IF(.NOT. no_slip) cbvp_B=0.0_pr
@@ -1325,7 +1229,6 @@ MODULE user_case
   INTEGER :: methpd
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
-  !LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER :: nspc_lil, nspc_big
   LOGICAL :: GRAV, adaptAt
@@ -1363,7 +1266,7 @@ CONTAINS
      USE hyperbolic_solver
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
-    INTEGER :: i, l   !4extra
+    INTEGER :: i, l, n_next   !4extra
     CHARACTER(LEN=8) :: specnum  !4extra
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
@@ -1379,7 +1282,7 @@ CONTAINS
 
     n_integrated = dim + 1 + Nspec     
     IF(conv_drho) n_integrated = n_integrated +1 !extra one to convect drho/dn     
-
+    IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1 ! variable thresholding
 
 
     
@@ -1481,6 +1384,7 @@ CONTAINS
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
     IF (Nspec>1) ALLOCATE(nspc(Nspecm))
 
+    !this order is required: nden, nmom, neng
     nden = 1
     DO i=1,dim 
        nvel(i) = i+1
@@ -1491,12 +1395,18 @@ CONTAINS
           nspc(i) = dim+2+i
        END DO
     END IF
-    nprs = dim+2+Nspec   !to move pressure after all integrated variables
 
-    IF(conv_drho) THEN
-       ndrho = nprs
-       nprs = ndrho +1
+    n_next = neng + Nspecm + 1  !ERIC: how does this mesh with sgs module
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+       n_var_EpsilonEvol = n_next
+       n_next = n_next+1
     END IF
+    IF( conv_drho ) THEN 
+       ndrho = n_next
+       n_next = n_next+1
+    END IF
+    nprs = n_integrated +1 
+
     
     n_var_pressure  = nprs !pressure
     n_var_mom = nvel
@@ -1543,7 +1453,7 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-    IF(conv_drho)WRITE (u_variable_names(ndrho), u_variable_names_fmt) 'Drho/dn  '
+    IF(conv_drho)WRITE (u_variable_names(ndrho), u_variable_names_fmt) 'Drho_dn  '
 !    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
 
 
@@ -1777,6 +1687,7 @@ CONTAINS
     REAL (pr) :: y_pos, width
     REAL (pr), DIMENSION(nlocal) :: u_r
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    REAL (pr), DIMENSION(nlocal) :: rnd_prtrb
 
     INTEGER :: mynwlt_global, avgnwlt, maxnwlt, minnwlt, fullnwlt
 
@@ -1791,10 +1702,26 @@ CONTAINS
         u(:,nvel(i)) = 0.0_pr
      END DO
      u(:,nvel(1))    = 1.0_pr*(1.0_pr-penal)    !constant flow in x-direction
-     u(:,nvel(2))    = (0.03+0.015_pr * (SIN( 2*PI*x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3))) &
-                                        +SIN( 6*PI*x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)))  ) )*penal   !slight perturbation to help trip vortex shedding
-     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+     call RANDOM_NUMBER(rnd_prtrb)
+     u(:,nvel(2))    = penal*(rnd_prtrb-0.5_pr)*0.04_pr
+     call RANDOM_NUMBER(rnd_prtrb)
+     u(:,nvel(3))    = penal*(rnd_prtrb-0.5_pr)*0.04_pr
+                      
+     IF(j_lev==j_mx) THEN
+        DO i = 1,5
+           IF(par_rank == 0) PRINT *, 'Smoothing ICs, iteration', i
+           u(:,nvel(1))    = u(:,nvel(1))*(1.0_pr-penal)    !constant flow in x-direction
+           CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+        END DO
+     END IF
      IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(2)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(3)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+
+!     u(:,nvel(1))    = 1.0_pr*(1.0_pr-penal)    !constant flow in x-direction
+!     u(:,nvel(2))    = (0.015+0.015_pr * (SIN( 2*PI*x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3))) &
+!                                        +SIN( 6*PI*x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)))  ) )*penal   !slight perturbation to help trip vortex shedding
+!     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(1)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
+!     IF(j_lev==j_mx)CALL diffsmooth (u(:,nvel(2)),nlocal,1,1,01,0,0.75_pr,0.08_pr,3.0_pr,-2,j_lev,1,.FALSE.)
 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
@@ -1837,10 +1764,10 @@ CONTAINS
 !  bndvals(neng,:)               =  0.5_pr+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*Tconst
   
   !variable thresholding
-  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
        CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
-   
-
+       bndvals(n_var_EpsilonEvol,:) = eps_max__AdpEpsSp 
+  END IF  
 
 
 
@@ -2065,8 +1992,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
 
     !varibale thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC_diag (Lu_diag, du, nlocal, ne_local, jlev, meth) 
+    IF ( do_Adp_Eps_Spatial_Evol ) &
+    CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -2491,8 +2418,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
   END SUBROUTINE user_flxfunc
 
-
-
   FUNCTION user_chi (nlocal, t_local)
     USE parallel
     USE threedobject
@@ -2509,10 +2434,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL CADtest(nlocal,.FALSE.,user_chi)
     ELSE
 
-
        CALL user_dist (nlocal, t, DISTANCE=dist_loc)   !distance function from main code
        !PRINT *, MAXVAL(dist_loc),MINVAL(dist_loc)
-       WHERE (dist_loc .GE. 0 )
+       WHERE (   dist_loc .GT. 0.0_pr) 
           user_chi = 1.0_pr
        END WHERE
        
@@ -3211,16 +3135,24 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
+
+    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
-       CALL internal_rhs(user_rhs,u_integrated,0,0)
+
+
+    CALL internal_rhs(user_rhs,u_integrated,0,0)
 
     IF (imask_obstacle ) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER)
-    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
-    IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
+    IF( do_Adp_Eps_Spatial_Evol )  THEN 
+       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
+       CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
+    END IF
 
     IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
+    IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
 
   END FUNCTION user_rhs
 
@@ -3230,17 +3162,24 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (2*ne,ng,dim) :: du
+    REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
     IF (imask_obstacle) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)
-    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
-    IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+       CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u, j_lev, ng, meth, 10, ne, 1, ne)
+       CALL c_diff_fast(u_p,    du(1:ne,:,:)     , d2u, j_lev, ng, meth, 11, ne, 1, ne)
+       CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
+    END IF
 
     IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
+    IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
   END FUNCTION user_Drhs
 
@@ -3250,6 +3189,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
+    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
+    REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
 
     DO ie = 1, ne
@@ -3261,12 +3202,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
 
     IF (imask_obstacle) CALL Brinkman_Drhs_diag (user_Drhs_diag, u_prev, LOW_ORDER)
-    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
-    IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
-
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
+       CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
+    END IF
     IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
+    IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
 
 
   END FUNCTION user_Drhs_diag
@@ -3663,6 +3607,7 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
        END IF
 
        IF(additional_planes_active) CALL plane_stats (u, j_mn, startup_flag)
+       IF(additional_points_active) CALL point_stats (u, j_mn, startup_flag)
 
  
   END SUBROUTINE user_stats
@@ -3683,6 +3628,93 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
     !
 
   END SUBROUTINE user_cal_force
+
+  SUBROUTINE point_stats (u , j_mn, startup_flag)
+    USE precision
+    USE db_tree
+    USE wlt_vars
+    USE vector_util_mod
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    INTEGER , INTENT (IN) :: j_mn
+    INTEGER , INTENT (IN) :: startup_flag
+    INTEGER :: UNIT_USER_POINTS
+
+    !================= POINT STATS ====================
+    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: sampleU, sampleX 
+    INTEGER :: inwlt(1)
+    INTEGER :: i_point, j_point_loc, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_point(1:dim)
+    LOGICAL , SAVE :: writeheader = .TRUE.
+    !==============================================
+    
+    LOGICAL :: err
+
+    ALLOCATE(sampleU(n_additional_points,dim+1))
+    ALLOCATE(sampleX(n_additional_points,dim))
+
+    sampleU = 0.0_pr
+    sampleX = 0.0_pr
+ 
+    ! Locate ixyz coordinate
+    j_point_loc = MIN(j_additional_points,j_lev)
+    step = MAX(1,2**(j_mx-j_point_loc))
+    DO i_point = 1, n_additional_points
+       DO idim = 1, dim
+          ixyz_point(idim) = (MINLOC( ABS(xx(0:nxyz(idim):step,idim) - xyz_points(idim,i_point)), DIM = 1  ) - 1 )*step
+       END DO
+    
+       CALL DB_get_proc_by_coordinates (ixyz_point, j_mx, proc)
+
+       ! Sample location
+       IF (proc.EQ.par_rank) THEN
+          CALL get_indices_by_coordinate(1,ixyz_point(1:dim),j_lev,inwlt(1), 0)
+          sampleU(i_point,1:dim+1) = u(inwlt(1),nden:nvel(dim))
+          sampleX(i_point,1:dim)   = x(inwlt(1),1:dim)
+       END IF
+    END DO
+       
+    CALL parallel_vector_sum(REAL=sampleU, LENGTH=n_additional_points*(dim+1))
+    CALL parallel_vector_sum(REAL=sampleX, LENGTH=n_additional_points*(dim))
+      
+
+    IF (par_rank.EQ.0)  THEN
+       !---------- write output file ------------------
+       UNIT_USER_POINTS = 345
+       INQUIRE(UNIT=UNIT_USER_POINTS, OPENED=err)
+       IF(err) THEN
+          PRINT *, 'ERROR OPENING ADDITIONAL POINTS FILE: UNIT IN USE'
+          STOP
+       END IF
+       IF(writeheader) THEN
+          OPEN (UNIT_USER_POINTS, FILE = TRIM(res_path)//TRIM(file_gen)//'points'//'.stat', FORM='formatted', STATUS='unknown', POSITION='append')
+          WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT='( a )' )  '%Time     Den         rho       XMom       YMom       ZMom' 
+          WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E12.5)') t
+          DO i_point = 1, n_additional_points
+             IF (i_point<n_additional_points) THEN
+                WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(4(E12.5))') REAL(i_point,pr),sampleX(i_point,1:dim) 
+             ELSE
+                WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= '(4(E12.5))') REAL(i_point,pr),sampleX(i_point,1:dim) 
+             END IF
+          END DO
+          writeheader = .FALSE.
+       END IF
+
+       OPEN (UNIT_USER_POINTS, FILE = TRIM(res_path)//TRIM(file_gen)//'points'//'.stat', FORM='formatted', STATUS='old', POSITION='append')
+       WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E12.5)') t
+       DO i_point = 1, n_additional_points
+          IF (i_point<n_additional_points) THEN
+             WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(4(E12.5))') sampleU(i_point,1:dim+1) 
+          ELSE
+             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= '(4(E12.5))') sampleU(i_point,1:dim+1) 
+          END IF
+       END DO
+
+       CLOSE(UNIT_USER_POINTS)
+    END IF
+ 
+  END SUBROUTINE point_stats
 
   SUBROUTINE plane_stats (u , j_mn, startup_flag)
     USE precision
@@ -4152,7 +4184,9 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
-
+    !Variables for VT WDNS length scales
+    REAL (pr), DIMENSION(nwlt, 1:dim*(dim+1)/2) :: atmp1
+    REAL (pr), DIMENSION(nwlt)                  :: Smod, Wmod, OmgMod
     !IF(flag .EQ. 1) THEN
     !Wall averaging:
     !DO i = 1,dim
@@ -4706,6 +4740,11 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
     INTEGER :: i, l
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_pre_process__VT
+
+
     IF (boundY) THEN
        DO i=1,nwlt
           IF (Nspec>1) u(i,nspc(1)) = MIN(MAX(u(i,nspc(1)),0.0_pr),u(i,nden))
@@ -4719,12 +4758,19 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
+    USE debug_vars 
     IMPLICIT NONE
     CALL user_pre_process
 
+    PRINT *, 'proc',par_rank,'TOTAL TIME :',timer_val(1)
+    PRINT *, 'proc',par_rank,'TOTAL Diff :',timer_val(9)
+    PRINT *, 'proc',par_rank,'TOTAL Trns :',timer_val(10)
+    PRINT *, 'proc',par_rank,'TOTAL Setup:',timer_val(11)
+    !PRINT *, 'proc',par_rank,'TOTAL Trns - populate',timer_val(11)
+
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    CALL user_post_process__VT(n_var_EpsilonEvol)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
   END SUBROUTINE user_post_process
 
 

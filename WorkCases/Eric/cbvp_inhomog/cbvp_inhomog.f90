@@ -10,8 +10,11 @@
 MODULE user_case_vars
   USE precision
  ! REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
+  LOGICAL :: saveDIST, saveUn
   INTEGER :: Nspec, Nspecm
   INTEGER :: nden, neng, nprs,ndrho!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+  INTEGER :: nmsk 
+  INTEGER :: nUtan, nUn
   INTEGER, ALLOCATABLE :: nvel(:)!, nspc(:), nvon(:), nson(:) 
   LOGICAL :: no_slip ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: conv_drho ! input file parameter, extrapolate drho
@@ -48,14 +51,15 @@ MODULE Brinkman
   USE share_kry
   USE vector_util_mod
   USE field
+  USE hyperbolic_solver
   USE input_file_reader
   USE additional_nodes
   USE penalization
   USE user_case_vars
-  USE hyperbolic_solver
   USE VT
 
 
+  !INTEGER :: ndrho!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   LOGICAL :: brinkman_penal, vp  !penalization type flags
   REAL (pr) :: cbvp_A, cbvp_B
   REAL (pr) :: brinkman_temp
@@ -79,6 +83,7 @@ MODULE Brinkman
 
   REAL (pr) :: eta_b, eta_c
   REAL (pr) :: porosity
+
 
 CONTAINS
 
@@ -215,15 +220,106 @@ CONTAINS
 
   END SUBROUTINE user_dist
 
+   !Brinkman_setup
+   ! sets up pde for penalization
+   ! n_var_brink_additional:   OUT, number of additional variables to save associated with penalization
+   ! n_add_var_shift:          IN, number of varible slots to shift Brinkman additional variables, 
+   !                               to adjust ordering from user case (e.g. to place pressure immediately 
+   !                               following integrated variables)
+   ! setup_part:               IN, 1 to set up variable numberings, 2 to set up variable mappings
+   SUBROUTINE  Brinkman_setup ( n_var_brink_additional ,n_add_var_shift, setup_part) 
+    IMPLICIT NONE
+    INTEGER, INTENT(OUT) :: n_var_brink_additional 
+    INTEGER, INTENT(IN) :: n_add_var_shift, setup_part
+ 
+ 
+    IF(setup_part == 1) THEN
+       IF (par_rank.EQ.0) THEN
+          PRINT * ,''
+          PRINT *, '***************Setting up Penalization***************'
+          PRINT * ,'Brinkman / CBVP module : Variable Numberings'
+          PRINT *, '*****************************************************'
+       END IF
+
+       IF(conv_drho) THEN
+           n_integrated = n_integrated +1 !extra one to convect drho/dn     
+           ndrho = n_integrated
+       END IF
+    
+       n_var_brink_additional = 0  
+
+       n_var_brink_additional = n_var_brink_additional + 1    !Save Mask
+       nmsk = n_integrated + n_var_brink_additional  + n_add_var_shift                 
+
+       IF ( saveDIST) THEN 
+          n_var_brink_additional = n_var_brink_additional + 1   !Save Distance Function
+          ndist = n_integrated + n_var_brink_additional + n_add_var_shift 
+       END IF
+       IF (saveUn) THEN
+          n_var_brink_additional = n_var_brink_additional + 1   !Save Normal/Tangential velocities
+          nUn = n_integrated + n_var_brink_additional + n_add_var_shift 
+          n_var_brink_additional = n_var_brink_additional + 1
+          nUtan = n_integrated + n_var_brink_additional + n_add_var_shift 
+       END IF
+
+    ELSE IF(setup_part == 2) THEN
+       IF (par_rank.EQ.0) THEN
+          PRINT * ,''
+          PRINT *, '******************Setting up Penalization************'
+          PRINT * ,'Brinkman / CBVP module : Variable Mappings'
+          PRINT *, '*****************************************************'
+       END IF
+   
+
+       !Variable names 
+       IF(conv_drho)WRITE (u_variable_names(ndrho), u_variable_names_fmt) 'Drho/dn  '
+
+       WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
+       IF (saveDIST) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
+       IF (saveUn) THEN
+          WRITE (u_variable_names(nUn), u_variable_names_fmt) 'Unorm  '
+          WRITE (u_variable_names(nUtan), u_variable_names_fmt) 'Utan  '
+       END IF
 
 
-  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth)
+       !Adaptation
+       n_var_adapt(nmsk,:)                  = .TRUE.
+
+       !Interpolation
+       IF(conv_drho)   n_var_interpolate(ndrho,:) = .TRUE.  
+       n_var_interpolate(nmsk,:) = .TRUE.
+       IF(saveDIST) n_var_interpolate(ndist,:) = .TRUE.
+       IF (saveUn) THEN
+          n_var_interpolate(nUn,:) = .TRUE.
+          n_var_interpolate(nUtan,:) = .TRUE.      
+       END IF
+
+       !Saving
+       IF(saveDIST) n_var_save(ndist) = .TRUE.
+       IF (saveUn) THEN
+          n_var_save(nUn) = .TRUE.
+          n_var_save(nUtan) = .TRUE.      
+       END IF
+       n_var_save(nmsk)    = .TRUE.
+ 
+
+    ELSE
+       IF(par_rank .EQ.0) PRINT *, 'ERROR WITH PENALIZATION SETUP, EXITING....'
+       CALL exit()
+    END IF
+
+
+
+  END SUBROUTINE  Brinkman_setup
+
+  SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth, cv_loc)
     USE user_case_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     INTEGER, INTENT(IN) :: meth
     LOGICAL, INTENT(IN) :: homog
+    REAL (pr), DIMENSION (Nspec), INTENT(IN) :: cv_loc
 
     INTEGER :: ie, shift,i,j, idim
     REAL (pr), DIMENSION (ng,dim)     :: dp
@@ -378,6 +474,7 @@ CONTAINS
         DO ie = 1,ne
            user_rhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_rhs((ie-1)*ng+1:ie*ng) 
         END DO
+        IF(conv_drho)  user_rhs((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
         
         IF(conv_drho) THEN 
            !Convect normal derivative
@@ -433,9 +530,10 @@ CONTAINS
         
         !add on Neumann/Robin condition targets
         user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-             + Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
-             + Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
-        
+             + Spenal  * u_integrated(:,nden)*cv_loc(Nspec)*cbvp_B/eta_c &
+             + Spenal3 * u_integrated(:,nden)*cv_loc(Nspec)*cbvp_B/eta_c  
+             !+ Spenal  * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
+             !+ Spenal3 * u_integrated(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
         user_rhs((neng-1)*ng+1:neng*ng) = user_rhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
              + Spenal  * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c &
              + Spenal3 * (u_integrated(:,neng) - 0.5_pr*SUM(Unorm(:,1:dim)**2.0_pr,DIM=2)/u_integrated(:,nden) )*cbvp_A/eta_c
@@ -525,13 +623,15 @@ CONTAINS
    
    
    ! find Jacobian of Right Hand Side of the problem
-   SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth)
+   SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth,cv_loc)
      USE penalization
      USE user_case_vars
      IMPLICIT NONE
      INTEGER, INTENT(IN) :: meth
      REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: ulc, u_prev
      REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: user_Drhs
+     REAL (pr), DIMENSION (Nspec), INTENT(IN) :: cv_loc
+
      REAL (pr), DIMENSION (ng,dim)     :: Unorm, Unorm_prev, Utan, Utan_prev, norm
      REAL (pr), DIMENSION (ng,2*dim)     :: brink_var     !for non-stationary obstacle
      REAL (pr), DIMENSION (dim*2,ng,dim) :: d2u_brink
@@ -726,6 +826,7 @@ CONTAINS
        DO ie = 1,ne
           user_Drhs((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs((ie-1)*ng+1:ie*ng) 
        END DO
+       IF(conv_drho)      user_Drhs((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
        
        !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
        !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng))
@@ -800,8 +901,10 @@ CONTAINS
        
        !add on Neumann/Robin condition targets
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
-            + Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
-            + Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
+            + Spenal  * ulc(:,nden)*cv_loc(Nspec)*cbvp_B/eta_c &
+            + Spenal3 * ulc(:,nden)*cv_loc(Nspec)*cbvp_B/eta_c 
+            !+ Spenal  * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c &
+            !+ Spenal3 * ulc(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec))*cbvp_B/eta_c 
        user_Drhs((neng-1)*ng+1:neng*ng) = user_Drhs((neng-1)*ng+1:neng*ng) &   ! cont eq penalization
             + Spenal  * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c &
             + Spenal3 * (ulc(:,neng) - 0.5_pr*SUM(Unorm_prev(:,1:dim)*brink_var(:,1:dim),DIM=2) - 0.5_pr*SUM(Unorm(:,1:dim)*brink_var(:,1+dim:2*dim),DIM=2 ))*cbvp_A/eta_c
@@ -1050,6 +1153,7 @@ END SUBROUTINE Brinkman_Drhs
        DO ie = 1,ne
           user_Drhs_diag((ie-1)*ng+1:ie*ng) = (1.0_pr-penal)*user_Drhs_diag((ie-1)*ng+1:ie*ng) 
        END DO
+       IF(conv_drho)      user_Drhs_diag((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
        
        !PRINT *, 'DEN_1:', MINVAL(user_Drhs((nden-1)*ng+1:nden*ng)), MAXVAL(user_Drhs((nden-1)*ng+1:nden*ng))
        !PRINT *, 'DRHO_1:', MINVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng)), MAXVAL(user_Drhs((ndrho-1)*ng+1:ndrho*ng
@@ -1197,6 +1301,43 @@ END SUBROUTINE Brinkman_Drhs
 
   END SUBROUTINE Brinkman_Drhs_diag
 
+
+  SUBROUTINE Brinkman_additional_vars( t_local, flag )
+
+    IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+
+    INTEGER :: idim
+    REAL (pr), DIMENSION (nwlt,dim)     :: norm, Utan, Unorm
+
+
+       IF (saveDIST .OR. saveUN) THEN
+            CALL user_dist (nwlt, t_local, DISTANCE=Unorm(:,1), NORMAL=norm )
+       END IF 
+       IF (saveDIST) u(:,ndist) = Unorm(:,1) 
+       IF (saveUn) THEN
+          Unorm = 0.0_pr
+          Utan = 0.0_pr
+          Utan(:, 1) = 0.0_pr
+          DO idim = 1, dim
+             Utan (:, 1) = Utan(:,1)+ u(:, nvel(idim))*norm(:,idim)
+          END DO
+          DO idim = 1, dim
+             Unorm (:, idim) = Utan(:,1)*norm(:,idim)
+          END DO
+          DO idim = 1,dim
+             Utan(:,idim)=u(:, nvel(idim))-Unorm(:,idim)
+          END DO
+          u(:,nUn) = SQRT(SUM(Unorm(:,1:dim)**2,DIM=2))
+          u(:,nUtan) = SQRT(SUM(Utan(:,1:dim)**2,DIM=2))
+       END IF
+       u(:,nmsk) = penal
+  
+
+   END SUBROUTINE
+
+
   SUBROUTINE Brinkman_input
   
        !use a vector method for speed (at expense of memory) 
@@ -1325,8 +1466,7 @@ MODULE user_case
   REAL (pr) :: Re,S1!, Rebnd, Pra, Sc, Fr, Ma, At
   LOGICAL :: dyn_visc
   REAL (pr) :: FWHdt
-  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
-  INTEGER :: nUtan, nUn
+  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,ncvtU
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: IC_gauss
@@ -1341,9 +1481,8 @@ MODULE user_case
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   REAL (pr) :: buff_visc
   LOGICAL :: adaptbuoy, savebuoys
-  LOGICAL :: saveDIST, saveUn
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
-  LOGICAL :: FWHstats,object_forces_volume, object_forces_surface
+  LOGICAL :: FWHstats, object_forces_volume, object_forces_surface, object_forces_divstress
   INTEGER :: surf_pts, surf_pts_z
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
@@ -1365,6 +1504,7 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, l   !4extra
+    INTEGER ::  n_var_brink   !possibly just use n_var_brink directly
     CHARACTER(LEN=8) :: specnum  !4extra
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
@@ -1379,12 +1519,34 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec     
-    IF(conv_drho) n_integrated = n_integrated +1 !extra one to convect drho/dn     
 
+    n_var_brink = 0
+    IF (imask_obstacle) CALL Brinkman_setup (n_var_brink, 1, 1)
+
+    IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
+    ALLOCATE(nvel(dim))
+    IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
+    IF (Nspec>1) ALLOCATE(nspc(Nspecm))
+
+    nden = 1
+    DO i=1,dim 
+       nvel(i) = i+1
+    END DO
+    neng = dim+2
+    IF (Nspec>1) THEN
+       DO i=1,Nspecm
+          nspc(i) = dim+2+i
+       END DO
+    END IF
+    nprs = n_integrated + 1   !to move pressure after all integrated variables
+
+    
+    n_var_pressure  = nprs !pressure
+    n_var_mom = nvel
 
 
     
-    n_var_additional = 1
+    n_var_additional = 1 + n_var_brink   !pressure and any penalization variables
 
 !    IF(hypermodel .NE. 0) THEN
 !       n_var_additional = n_var_additional + 1
@@ -1462,20 +1624,6 @@ CONTAINS
           END DO
        END IF
     END IF
-    IF (imask_obstacle) THEN
-       n_var_additional = n_var_additional + 1
-       nmsk = n_integrated + n_var_additional
-       IF ( saveDIST) THEN 
-          n_var_additional = n_var_additional + 1
-          ndist = n_integrated + n_var_additional
-       END IF
-       IF (saveUn) THEN
-          n_var_additional = n_var_additional + 1
-          nUn = n_integrated + n_var_additional
-          n_var_additional = n_var_additional + 1
-          nUtan = n_integrated + n_var_additional
-       END IF
-    END IF
     IF ( saveUcvt) THEN 
        n_var_additional = n_var_additional + 1
        ncvtU = n_integrated + n_var_additional
@@ -1487,31 +1635,6 @@ CONTAINS
 
 
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
-    IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
-    ALLOCATE(nvel(dim))
-    IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
-    IF (Nspec>1) ALLOCATE(nspc(Nspecm))
-
-    nden = 1
-    DO i=1,dim 
-       nvel(i) = i+1
-    END DO
-    neng = dim+2
-    IF (Nspec>1) THEN
-       DO i=1,Nspecm
-          nspc(i) = dim+2+i
-       END DO
-    END IF
-    nprs = dim+2+Nspec   !to move pressure after all integrated variables
-
-    IF(conv_drho) THEN
-       ndrho = nprs
-       nprs = ndrho +1
-    END IF
-    
-    n_var_pressure  = nprs !pressure
-    n_var_mom = nvel
-
 
 
 !    nden = dim+Nspec+1
@@ -1554,7 +1677,6 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-    IF(conv_drho)WRITE (u_variable_names(ndrho), u_variable_names_fmt) 'Drho/dn  '
 !    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
 
 
@@ -1596,14 +1718,6 @@ CONTAINS
        END DO
     END IF
 
-    IF (imask_obstacle) THEN
-       WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
-       IF (saveDIST) WRITE (u_variable_names(ndist), u_variable_names_fmt) 'Dist  '
-       IF (saveUn) THEN
-          WRITE (u_variable_names(nUn), u_variable_names_fmt) 'Unorm  '
-          WRITE (u_variable_names(nUtan), u_variable_names_fmt) 'Utan  '
-       END IF
-    End IF
     IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone  '
 
 
@@ -1644,16 +1758,12 @@ CONTAINS
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
-    IF( imask_obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
-
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:nprs,:) = .TRUE.  
-    IF(conv_drho)   n_var_interpolate(ndrho,:) = .TRUE.  
-    IF(imask_obstacle) n_var_interpolate(nmsk,:) = .TRUE.
 
     IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
@@ -1669,7 +1779,6 @@ CONTAINS
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
-    IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
     IF( saveUcvt    ) n_var_interpolate(ncvtU,:)    = .TRUE.
 
     !
@@ -1682,7 +1791,6 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:nprs) = .TRUE. ! save all for restarting code
-    !n_var_save(ndrho) = .FALSE. ! ERIC:need to do this?
 !    IF(hypermodel .NE. 0) n_var_save(nprs+1) = .TRUE.
 
     IF (adapttmp) n_var_save(nton) = .TRUE.
@@ -1697,14 +1805,6 @@ CONTAINS
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
-    IF( imask_obstacle    ) THEN
-       IF(saveDIST) n_var_save(ndist) = .TRUE.
-       IF (saveUn) THEN
-          n_var_save(nUn) = .TRUE.
-          n_var_save(nUtan) = .TRUE.      
-       END IF
-       n_var_save(nmsk)    = .TRUE.
-    END IF
     IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
@@ -1759,6 +1859,13 @@ CONTAINS
           n_var_hyper_active(1:neng) = .TRUE.
     END IF
 
+    !Use variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_setup_pde__VT
+
+    IF (imask_obstacle) CALL Brinkman_setup (n_var_brink, 1, 2)
+
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
 
@@ -1771,9 +1878,7 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
-    !Use variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_setup_pde__VT
+
 
   END SUBROUTINE  user_setup_pde
 
@@ -3099,7 +3204,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     
     !convecting drho/dn inside obstacle does not need to be done here
-    IF(conv_drho)  int_rhs((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
 
   END SUBROUTINE internal_rhs
 
@@ -3488,7 +3592,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END IF
     END IF
 
-    IF(conv_drho)      int_Drhs((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
@@ -3710,7 +3813,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
     END IF
         
-    IF(conv_drho)      int_diag((ndrho-1)*ng+1:ndrho*ng) = 0.0_pr
   END SUBROUTINE internal_Drhs_diag
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -3728,7 +3830,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
 
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER) !add penalization ter
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER, (cp_in(:)-1.0_pr/MW_in(:))) !add penalization ter
     IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF(hypermodel .NE. 0) THEN
@@ -3752,7 +3854,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
-    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)  !add penalization terms
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER,(cp_in(:)-1.0_pr/MW_in(:)))  !add penalization terms
     IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
@@ -4115,6 +4217,75 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        END IF
     
+       IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
+          !Velocity Derivatives  !ERIC: for robustness, can replace this with
+          !Sij subroutine
+          DO idim = 1,dim
+             v(:,idim) = u(:,nvel(idim))/u(:,nden)
+          END DO
+          CALL Sij( v, nwlt, S_ij, Smod, .TRUE.) 
+
+          !VISCOSITY
+          Temperature = MW_in(Nspec)*Ma**2.0_pr*u(:,nprs)/u(:,nden) 
+          
+          !IF(dyn_visc) THEN
+          IF(.TRUE.) THEN
+             visc=mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
+          ELSE
+             visc=mu_in(Nspec) 
+          END IF
+   
+          !FULL Stress
+          DO j = 1,dim*(dim+1)/2
+             sigma_ij(:,j) = 2.0_pr*visc*S_ij(:,j)
+          END DO
+
+          DO j = 1,dim
+             sigma_ij(:,j) = 2.0_pr*visc*S_ij(:,j) - u(:,nprs)
+          END DO
+
+          CALL c_diff_fast(sigma_ij(:,1:dim*(dim+1)/2),du(1:dim*(dim+1)/2,:,:),temp(1:dim,:,:),j_lev,nwlt,HIGH_ORDER,10,dim*(dim+1)/2,1,dim*(dim+1)/2)
+
+          !Calculate forces from div
+          DO i = 1,dim
+             F_i(i) = SUM(du(i,:,i)*dA*penal,DIM=1)     !d/dx_i (sigma_ii)
+          END DO
+          IF(dim == 2) THEN
+             F_i(1) = F_i(1) + SUM(du(3,:,2)*dA*penal,DIM=1)
+             F_i(2) = F_i(2) + SUM(du(3,:,1)*dA*penal,DIM=1)
+          ELSE IF(dim ==3) THEN
+             F_i(1) = F_i(1) + SUM(du(4,:,2)*dA*penal,DIM=1) + SUM(du(5,:,3)*dA*penal,DIM=1)
+             F_i(2) = F_i(2) + SUM(du(4,:,1)*dA*penal,DIM=1) + SUM(du(6,:,3)*dA*penal,DIM=1)
+             F_i(3) = F_i(3) + SUM(du(5,:,1)*dA*penal,DIM=1) + SUM(du(6,:,2)*dA*penal,DIM=1)
+          END IF
+          DO i = 1,dim
+              CALL parallel_global_sum(REAL=F_i(i))
+          END DO
+
+          F_i(:) = 2.0_pr*F_i(:)/Ma**2.0_pr
+          !PRINT Cd, Cf
+          IF(par_rank ==0) THEN
+             PRINT *,  'DIVSTRESS'
+             PRINT *,  'C_d:', F_i(1)
+             PRINT *,  'C_l:', F_i(2)
+          END IF
+
+          IF(par_rank .EQ. 0) THEN
+               IF( dim ==2 )WRITE(string2,'(I4)') 3
+               IF( dim ==3 )WRITE(string2,'(I4)') 4
+               sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
+               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
+               IF(dim == 2) WRITE(331,sformat) t, F_i(1), F_i(2)
+               IF(dim == 3)  WRITE(331,sformat) t, F_i(1), F_i(2), F_i(3)
+               PRINT *, 'Aero stats (Brinkman)  written'   
+               PRINT *,  'DIVSTRESS'
+               PRINT *,  'C_d:', F_i(1)
+               PRINT *,  'C_l:', F_i(2)
+               IF(dim ==3) PRINT *,  'C_z:', F_i(3)
+          END IF
+
+       END IF
+
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -4448,7 +4619,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
-    REAL (pr), DIMENSION (nwlt,dim)     :: norm, Utan, Unorm
 
 !!$    IF (adaptbuffRe) THEN
 !!$
@@ -4569,28 +4739,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
-       IF (imask_obstacle) THEN
-          IF (ndist > 0) CALL user_dist (nwlt, t, DISTANCE=u(:,ndist), NORMAL=norm ) 
-          IF (saveUn) THEN
-             Unorm = 0.0_pr
-             Utan = 0.0_pr
-             Utan(:, 1) = 0.0_pr
-             DO idim = 1, dim
-                Utan (:, 1) = Utan(:,1)+ u(:, nvel(idim))*norm(:,idim)
-             END DO
-             DO idim = 1, dim
-                Unorm (:, idim) = Utan(:,1)*norm(:,idim)
-             END DO
-             DO idim = 1,dim
-                Utan(:,idim)=u(:, nvel(idim))-Unorm(:,idim)
-             END DO
-             u(:,nUn) = SQRT(SUM(Unorm(:,1:dim)**2,DIM=2))
-             u(:,nUtan) = SQRT(SUM(Utan(:,1:dim)**2,DIM=2))
-          END IF
-          u(:,nmsk) = penal
-       END IF
-
-       IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
+       IF (imask_obstacle) CALL Brinkman_additional_vars( t_local, flag )
+ !      IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
 !!$          CALL user_bufferfunc(bigU, nwlt, buffcvd, polyconv)
 !!$          u(:,ncvtU) = 0.0_pr
 !!$          DO j = 1,dim
@@ -4602,7 +4752,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !!$          END DO
 
           !u(:,ncvtU) = x(:,1)**2
-       END IF
+!       END IF
 
 
   END SUBROUTINE user_additional_vars

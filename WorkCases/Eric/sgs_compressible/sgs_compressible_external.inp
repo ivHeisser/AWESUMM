@@ -15,25 +15,25 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-#file_gen = 'benchmark_LDKMG_3d_R2000_M0p3_aspect2L2L2.'
-file_gen = 'sgs_compressible_external.'
-#results_dir = '/usr/var/tmp/erbr9570/cylinder_LDKMG/results_benchmark_LDKMG_3d_R3900_M0p3/aspect2L2L2/'
-results_dir = './results_test/'
+file_gen = 'benchmark_LDKM_3d_R2000_M0p3.vt.div_f.'
+#file_gen = 'sgs_compressible_external.'
+results_dir = '/usr/var/tmp/erbr9570/cylinder_LDKM/testing/'
+#results_dir = './results_test/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 3		#  dim (2,3), # of dimensions
-coord_min = -11.0,-9.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  27.0, 9.0, 3.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -6.0,-6.0,-1.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  11.0, 6.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 6                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3         	#  J_MN
 #J_MX = 6            	#  J_MX
-J_MX = 4            	#  J_MX- debugging
+J_MX = 8            	#  J_MX- debugging
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -42,7 +42,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 10,5,2	#  Mx, etc
+M_vector = 34,24,2	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -55,9 +55,9 @@ i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
-eps_adapt_steps = 0200             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 1.0000000e-1  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-1 	#  EPS used in run  
+eps_adapt_steps = 0050             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -77,25 +77,24 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 #
 
 do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
-do_Adp_Eps_Spatial_Evol   = F              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
+do_Adp_Eps_Spatial_Evol   = T              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
 
-#IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
+IC__AdpEpsSp__from_file   = T             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
                                            # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
                                            # This parameter is required only for  IC_restart_mode=3
                                            # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
 
-eps_inside  = 1.00000e-2		   # eps used inside a penalization obstacle
-eps_outside = 1.00000e-3		   # eps used outside a penalization obstacle
-
-
 Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
-eps_IC__AdpEpsSp          = 0.3            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
-eps_min__AdpEpsSp         = 0.2            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
-eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
-max_eps_scale__AdpEpsSp   = 0.1            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
-Forcing_Factor__AdpEpsSp  = 400.0          # Factor   of   Epsilon Change   due to   Forcing Term
-C_nu_art_EpsEvol          = 0.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
-Forcing_Type__AdpEpsSp    = 11             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
+Compressible__AdpEpsSp    = T              # Compressible-compatible VT routines 
+Wdns__AdpEpsSp            = F              # Use WDNS criteria
+Wdns_goal__AdpEpsSp       = 0.3            # WDNS goal parameter 
+eps_IC__AdpEpsSp          = 0.05            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
+eps_min__AdpEpsSp         = 0.05            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
+eps_max__AdpEpsSp         = 0.3            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
+max_eps_scale__AdpEpsSp   = 0.05            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
+Forcing_Factor__AdpEpsSp  = 100.0          # Factor   of   Epsilon Change   due to   Forcing Term
+C_nu_art_EpsEvol          = 2.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
+Forcing_Type__AdpEpsSp    = 25             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
 Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
                                            # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
 
@@ -110,7 +109,7 @@ Interpolation_Order       = 1              # Interpolation_Order (1 OR 3)     Re
 #eps_min__AdpEpsSp__varying         = 0.2,  0.2,  0.2, 0.2,  0.2, 0.2      # Allowable Minimum Value for Epsilon        for each Interval 
 #eps_max__AdpEpsSp__varying         = 0.43, 0.43, 0.5, 0.43, 0.5, 0.43     # Allowable Maximum Value for Epsilon        for each Interval
 
-IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spot,    2: Sin,    3: Sin + Spot,    4: Triangle + Spot, 5: internal to penalization obstacle) 
+IC_Type = 0        #  Initial Condition Type  (0: Constant Everywhere,    1: Spot,    2: Sin,    3: Sin + Spot,    4: Triangle + Spot, 5: internal to penalization obstacle) 
 
 #X_Center__Spot = 0.5
 #Y_Center__Spot = 0.5
@@ -129,16 +128,16 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
-t_begin = 0.00000e+00   	#  tbeg  
+t_begin = 5.6000e-01   	#  tbeg  
 t_end = 3.00000e+02	#  tend  
-dt = 7.50000e-04      #  dt
+dt = 5.00000e-04      #  dt
 #dt = 1.00000e-05      #  dt
 dtmax = 2.0000000e-03 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 9.0000000e-01 	#  cflmax
+cflmax = 6.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -146,15 +145,16 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0056      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/usr/var/tmp/erbr9570/cylinder_LDKMG/results_benchmark_LDKMG_3d_R2000_M0p3/aspect2L2L2/IC/benchmark_DNS_3d_R500_M0p3_aspect1L1L2.1088.com.res'
+IC_filename = '/usr/var/tmp/erbr9570/cylinder_LDKM/testing/benchmark_LDKM_3d_R2000_M0p3.highres.0056.com.res'
+#IC_filename = '/usr/var/tmp/erbr9570/cylinder_DNS/IC/benchmark_DNS_3d_R200_M0p3.IC.0100.com.res'
 #IC_filename = '/usr/var/tmp/erbr9570/cylinder_DNS/results_benchmark_DNS_3d_R500_M0p3/aspect2L2L2/IC_janus/benchmark_DNS_3d_R500_M0p3_aspect2L2L2.0050.com.res'
-IC_SINGLE_LOOP       = F
+IC_SINGLE_LOOP       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
@@ -178,7 +178,7 @@ domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 2
-domain_imbalance_tol = 0.85,0.93,0.98
+domain_imbalance_tol = 0.1,0.65,0.98
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -231,38 +231,40 @@ SGS_compressible_model = 3          # SGS_compressible_model: 0 - none,
                                     #                         1 - Constant Smagorinsky, 
                                     #                         2 - GDM Global Dynamic Smagorinsky
                                     #                         3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
-Cs_in                  = 500.00     # Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
-Ciso_in                = 500.00     # Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
-Pra_t_in               = 500.00     # Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
-C_f_in                 = 500.00     # C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_sol_in          = 500.00     # C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_dilat_in        = 500.00     # C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_pi_in                = 1.00       # C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
+Cs_in                  = 100000.00     	# Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
+Ciso_in                = 100000.00     	# Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
+Pra_t_in               = 100000.00     	# Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
+C_f_in                 = 10000.00     	# C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_sol_in          = 100000.00     	# C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_dilat_in        = 100000.00     	# C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_pi_in                = 1.00       	# C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
 mdl_int_type	       = 1          # Model integration type:   1 - fully explicit
 				    #				2 - hybrid: dissipation terms implicit
 				    #				3 - fully implicit
-                                    # Model coefficient types:	0 - turn off model term
-                                    #  				1 - constant coefficient
-                                    #  				2 - dynamic coefficient, clipped
-                                    #  				3 - dynamic coefficient
+      	# Model coefficient types:	0 - turn off model term
+        #  				1 - constant coefficient
+        #  				2 - dynamic coefficient, clipped
+        #  				3 - dynamic coefficient
+        #  				4 - dynamic coefficient (Menon), clipped
+        #  				5 - dynamic coefficient (Menon)
 Cs_type			= 2
 Pra_t_type		= 2
 C_f_type		= 2
-C_diss_sol_type		= 2
-C_diss_dilat_type	= 2
+C_diss_sol_type		= 4
+C_diss_dilat_type	= 4
 C_pi_type 		= 0
-q_coeff_type		= 3   	# q_coeff_type:  type of Germano coefficeint for q_k:  1 - Pra_t, 2 - 1/Pra_t, 3 - Cs/Pra_t
+q_coeff_type		= 2   	# q_coeff_type:  type of Germano coefficeint for q_k:  1 - Pra_t, 2 - 1/Pra_t, 3 - Cs/Pra_t
 filt_C               	= F   	# filt_c:        use lowpass pilter as pseudo-volume averaging on coefficients 
-lagrangian_avg          = F   	# lagrangian_avg: use lagrangian path averaging for Cs and Pra_t 
-	rlx_coeff       	= 1.0   # rlx_coeff: relaxation timescale coefficient for lagrangian averaging
-	diff_coeff      	= 1.0   # diff_coeff: lengthscale coefficient for diffusive term in lagrangian path-tube averaging
-	lagrange_initialize	= T     # lagrange_initialize:  initialize lagrangian averaged variables to zero 
-
+lagrangian_avg          = 0   	# lagrangian_avg: use lagrangian path averaging for Cs and Pra_t 
+	rlx_coeff       	= 2.0   # rlx_coeff: relaxation timescale coefficient for lagrangian averaging
+	diff_coeff      	= 5.0   # diff_coeff: lengthscale coefficient for diffusive term in lagrangian path-tube averaging
+	lagrange_initialize	= F     # lagrange_initialize:  initialize lagrangian averaged variables to zero 
+        lagrange_porosity      	= 1.00e-01	#porosity for brinkman terms associated with the lagrangian averaging
 clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
 postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
 clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
 delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
+ksgs_initialize        	= F 	# ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -291,7 +293,7 @@ Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S
 	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
 deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-ExplicitFilterNL = T    # For SGS compressible, set to True in order to set up filters
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
 ###############################################################################################################################################################
 
 
@@ -310,7 +312,7 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 3.9000000e+03          #  Re: Reynolds Number
+Re  = 2.0000000e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
@@ -344,7 +346,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 diffBC = F     # diffBC: T to use buff zone diffusion
    buff_visc = 1.000e-01   # buff_visc: buffer zone diffusion coefficient
-buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
+buff_thick = -1.0, 1.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #########################################
 
 ########## COORDZONE ##########
@@ -362,7 +364,7 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
 ########## EXTRA VARIABLES ##########
     adaptden = F  # adapt on density
     adaptvel = T  # adapt on momentum
-    adapteng = T  # adapt on energy
+    adapteng = F  # adapt on energy
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
     adaptK   = F  # adapt on sgs kinetic energy 
@@ -378,15 +380,15 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = F  # adaptMagVort: Adapt on the magnitude of vorticity
+    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
+    adaptNormS   = T  # adaptNormS: Adapt on the L2 of Sij
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
-    saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
+    saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
-    saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
+    saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     saveQcrit    = T  # saveQcrit: save Q criterion
@@ -395,34 +397,15 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
 
 ############Obstacle############    ERIC: not used for channel flow
     obstacle = T                # T to use  penalization  
-    brinkman_penal = T   		# use Brinkman penalization
-    vp       = F		# use Volume penalization
+    vp       = T		# use Volume penalization
+    interpolate_dist = F
     stationary_obstacle = T     # obstacle is stationary
-    conv_drho = F
-    meth_vect_diff = F          # use vector to take derivatives using multiple methods
+    conv_drho = T
+    meth_vect_diff = T          # use vector to take derivatives using multiple methods
  
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
     file_geom = 'cylinder.IGS'  # geometry file name in local directory ./geometry
 
-    # DISTANCE FUNCTION
-    # Wedge parameters
-    xw = 0.28
-    wa = 25.0
-    # Sphere parameters
-    xsp = 0.0
-    ysp = 0.0
-    zsp = 1.0
-    rsp = 0.25
-    # Wall paramete
-    xwall = 1.0
-    # Many spheres
-    Nsp = 1
-    #xsps = 0.9000, 0.9000, 0.9000, 0.9000, 0.9000, 0.9000, 1.0000, 1.0000, 1.0000, 1.1000, 1.1000, 1.1000, 1.1000, 1.1000, 1.1000
-    #ysps = 0.0875, 0.2525, 0.4175, 0.5825, 0.7475, 0.9125, 0.1700, 0.5000, 0.8300, 0.0875, 0.2525, 0.4175, 0.5825, 0.7475, 0.9125
-    #rsps = 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375, 0.0375
-    xsps = 0.0000, 0.8000, 1.0000, 1.3000, 1.2000
-    ysps = 0.0, 0.75, 0.5, 0.3, 0.7
-    rsps = 0.5, 0.1, 0.1, 0.1, 0.1
 
 
     smooth_dist = F # T smoothes distance function prior finding the normal
@@ -440,7 +423,7 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
     #PENALIZATION TYPE
     eta_b      	= 1.000000e-02     # penalization parameter
     eta_c  	= 1.000000e-01     # penalization parameter for no-slip (VP)
-    porosity 	= 1.000000e-01     # Brinkman porosity
+    porosity 	= 1.000000e-00     # Brinkman porosity
 #Eric's penalization zone parameters
     delta_pts	= 1   		#number of pts (Jmin) to transition from convection to diffusion
     IB_pts	= 3   		#number of pts (Jmin) for convection zone near boundary
@@ -452,11 +435,10 @@ buff_thick = -1.0, 2.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
 
     cbvp_A = 0.0                # temperature boundary condition of the form q = AT + B
     cbvp_B = 0.0                # temperature boundary condition of the form q = AT + B
-    brinkman_temp = 1.0         #nondimensional temperature for brinkman penalization
 
 
     visc_factor_n = 1.0          #based on cellular reynolds number
-    visc_factor_d = 3.0          #to resolve internal boundary layer
+    visc_factor_d = 0.5          #to resolve internal boundary layer
  
 #########################################
 

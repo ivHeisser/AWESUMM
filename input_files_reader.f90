@@ -360,6 +360,7 @@ CONTAINS
           if (.NOT.ASSOCIATED(p,hash_table (pos))) DEALLOCATE(p)
           p => p1
        end do
+          if (.NOT.ASSOCIATED(p,hash_table (pos))) DEALLOCATE(p)
     end do
     DEALLOCATE (hash_table)                                 ! clean the table
 

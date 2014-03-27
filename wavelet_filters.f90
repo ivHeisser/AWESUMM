@@ -1559,6 +1559,8 @@ CONTAINS
   !         MDL_FILT_EPSexplplus  - 8   u > eps_explicit filter + adjecent zone 
   !         MDL_FILT_2EPSexpl     - 9   u > 2eps_explicit filter  
   !         MDL_FILT_2EPSexplplus - 10  u > 2eps_explicit filter + adjecent zone 
+  !         MDL_FILT_EPS_sptl     - 11: u > eps filter (spatially varying)
+  !         MDL_FILT_2EPS_sptl    - 12: u > 2eps filter (spatially varying)
   !
   ! 
   SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
@@ -1602,7 +1604,8 @@ CONTAINS
 
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-    
+  
+ 
     tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
     tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
     CALL parallel_global_sum( REAL=tmp1 )
@@ -1630,6 +1633,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
 
     REAL (pr), DIMENSION (1:n_filt) :: m
+    REAL (pr), DIMENSION (1:nwlt,1:n_filt) :: m_sptl
     INTEGER :: i
     INTEGER :: j, jflt, j_df, wlt_type, face_type, k
 
@@ -1679,6 +1683,30 @@ CONTAINS
        CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps_expl, dim)
     ELSE IF( type ==  MDL_FILT_LPlocal ) THEN
        !This option is achieve my different subroutine: local_lowpass_filt
+    ELSE IF( type == MDL_FILT_EPS_sptl .or. type == MDL_FILT_2EPS_sptl &
+      .AND. ( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) )) THEN
+       IF( type == MDL_FILT_EPS_sptl ) THEN 
+          DO j = 1,n_filt
+             !m_sptl(:,j) = eps_in_SpatialSpace(1:nwlt)*scl(j)
+             m_sptl(:,j) = u(1:nwlt,n_var_Epsilon)*scl(j) 
+          END DO
+          IF (verb_level.GT.0) PRINT *,'msptl = eps*scl = ', m_sptl
+       ELSE IF( type == MDL_FILT_2EPS_sptl )  THEN 
+          DO j = 1,n_filt
+             !m_sptl(:,j) = 2.0_pr*eps_in_SpatialSpace(1:nwlt)*scl(j)
+             m_sptl(:,j) = 2.0_pr*u(1:nwlt,n_var_Epsilon)*scl(j)
+          END DO
+          IF (verb_level.GT.0) PRINT *,'msptl = 2*eps*scl = ', m_sptl
+       !ELSE IF( type == MDL_FILT_EPSexpl )  THEN
+       !   m = eps_expl*scl
+       !   IF (verb_level.GT.0) PRINT *,'m = eps_expl*scl = ', m
+       !ELSE IF( type == MDL_FILT_2EPSexpl )  THEN
+       !   m = 2.0_pr*eps_expl*scl
+       !   IF (verb_level.GT.0) PRINT *,'m = 2*eps_expl*scl = ', m
+       END IF
+       DO i = 1, nwlt
+          IF( ANY(ABS(u(i,1:dim)) >= m_sptl(i,:)) ) filt_mask(i) = 1.0_pr
+       END DO
     ELSE
        ! ERROR
        PRINT *,' Error in mdl_filt(), unknown filt type :', type

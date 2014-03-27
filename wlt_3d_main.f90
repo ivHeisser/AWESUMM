@@ -111,7 +111,7 @@ PROGRAM wavelet_transform
   !OLEG: convergence test
   INTEGER :: iwrite_init
 #endif
-  
+
   CALL timer_start(1)
   
   ! initialize parallel module
@@ -1067,7 +1067,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  sgsmodel >= 1 .OR. sgsmodel_compressible >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &

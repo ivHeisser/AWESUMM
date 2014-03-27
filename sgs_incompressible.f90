@@ -14,32 +14,24 @@ MODULE SGS_incompressible
   USE wavelet_filters_vars
   USE wavelet_filters_mod
   USE spectra_module
+  USE sgs_util
 
-  INTEGER, PUBLIC :: n_var_SGS       ! number of addittional equations solved for SGS model
   INTEGER, PUBLIC :: n_var_Ilm       ! location of Ilm  in u array
   INTEGER, PUBLIC :: n_var_Imm       ! location of Imm  in u array
-  INTEGER, PUBLIC :: n_var_K         ! location of Ksgs  in u array
-  
-  INTEGER, PUBLIC :: n_var_SGSD      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
-  INTEGER, PUBLIC :: n_var_RD        ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
-  LOGICAL, PUBLIC :: saveSGSD                                                    ! Spatial Adaptive Epsilon
-  REAL (pr), PUBLIC :: EpsSpatial_Forcing_TimeScale                              ! Spatial Adaptive Epsilon
-
 
   INTEGER   :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 
   INTEGER   :: mdl_form
   INTEGER   :: Ceps_model                        ! 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano-like scaling
-  REAL (pr) :: nu                                ! kinematic viscosity (1/Re) - need this in this module for clipping 
   REAL (pr) :: Cs                                ! Smagorinsky model coefficient
   REAL (PR) :: sgsmodel_coef1                    ! first model coefficient for model set by sgsmodel (see above)
   REAL (pr) :: LDMtheta                          ! time constant for Langrangian model
   REAL (pr) :: CI                                ! CI, langrangian model diffusion scale coefficient
   REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   REAL (pr) :: alpha_k                           ! portion of the SGS kinetic energy
-  LOGICAL   :: adaptIlm, adaptImm, adaptk, SpaceTimeAvg, deltaMij
+  LOGICAL   :: adaptIlm, adaptImm, SpaceTimeAvg
   LOGICAL   :: print_SGS_stats                   ! if true SGS stats will be printed
-  REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI, one_T
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuI, one_T
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK ! as nu_t for turbulent diffusion in Ksgs equation (by Giuliano Oct 2011)
 
