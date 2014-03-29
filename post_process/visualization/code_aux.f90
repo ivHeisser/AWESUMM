@@ -1031,6 +1031,7 @@ CONTAINS
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
+#ifdef MULTIPROC
              IF ( tmp(j:j).EQ.'m' ) THEN
                 RE_PARTITION = .TRUE. 
                 i = i + 1
@@ -1038,6 +1039,7 @@ CONTAINS
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
                 print *, 'domain repartitioning'
              END IF
+#endif
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )

@@ -14,10 +14,11 @@ MODULE SGS_incompressible
   USE wavelet_filters_vars
   USE wavelet_filters_mod
   USE spectra_module
-  USE sgs_util
+  USE SGS_util
 
   INTEGER, PUBLIC :: n_var_Ilm       ! location of Ilm  in u array
   INTEGER, PUBLIC :: n_var_Imm       ! location of Imm  in u array
+  
 
   INTEGER   :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 

@@ -32,7 +32,7 @@ MODULE io_3D_vars
                                       ! but either epsilon is differnet or J_IC .NE. j_lev_init 
   LOGICAL   :: do_Sequential_run      ! If .TRUE., performs sequential run with  IC_restart_station  from  sequentialrun.log 
   
-  INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
+  INTEGER, PARAMETER, PRIVATE:: FLEN = 256    ! local length of file names
   
   CHARACTER (LEN=FLEN) :: IC_filename ! Name of the file to restart from
   INTEGER   :: IC_file_fmt            ! Format of restart file
@@ -66,5 +66,9 @@ MODULE io_3D_vars
   CHARACTER (LEN=4)   ::  it_string !string version of current iteration
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
   INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
+
+  ! variables for the lagrangian module
+  LOGICAL :: use_lagrangian 			!flag to determine if the lagrangian module should be used
+  CHARACTER (LEN=FLEN) :: lagrangian_file 	!name of input file that the lagrangian module uses
 
 END MODULE io_3D_vars 

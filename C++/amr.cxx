@@ -14,7 +14,6 @@
 #include "amr.h"
 #include <sys/stat.h>    //for mkdir in ensight format
 #include <string.h>      //for mkdir in ensight format
-#include <boost/filesystem.hpp> // for cross-platform mkdir
 #include <iostream>      //for str to int
 
 #ifdef USE_TLL_TREE

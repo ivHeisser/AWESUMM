@@ -1,4 +1,6 @@
-
+!
+! variable thresholding
+!
 MODULE VT !variable_thresholding
 
 
@@ -18,8 +20,7 @@ MODULE VT !variable_thresholding
   USE share_kry
   USE vector_util_mod
   USE input_file_reader
-  !USE SGS_incompressible
-  USE sgs_util
+  USE SGS_util
 
 ! #define DEBUG_INTERPOL
 ! #define DEBUG_VT
@@ -577,7 +578,7 @@ END IF  !IF (  (IC_restart  ....
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !Pre-process is necessry for WDNS compressible cases
+  !Pre-process is necessry for WDNS/SCALES compressible cases
   SUBROUTINE user_pre_process__VT
     USE field        ! In order to have access to global u(:,nden), u(:,nvel(1:dim))
     IMPLICIT NONE
@@ -803,7 +804,7 @@ END IF  !IF (  (IC_restart  ....
            IF (par_rank.EQ.0) WRITE(*,'(" VT:  PSGSD_Goal/eps_min/eps_max/teddy_interval/(#)    = ",4F12.5,A,I2,A)') &
                               Psgs_diss_goal__AdpEpsSp__varying(i), eps_min__AdpEpsSp__varying(i), eps_max__AdpEpsSp__varying(i), teddy_interval, '   (',i,')'
            
-        END IF
+       END IF
 
 
 
@@ -1420,16 +1421,6 @@ END IF  !IF (  (IC_restart  ....
         ie    =  n_var_EpsilonEvol
         shift = (n_var_EpsilonEvol-1)*ng
 
-!!$           tmp1 = MINVAL(du(ie,:,:))
-!!$           tmp2 = MINVAL(du(ie,:,:))
-!!$           CALL parallel_global_sum(REALMINVAL=tmp1)
-!!$           CALL parallel_global_sum(REALMAXVAL=tmp2)
-!!$           IF(par_rank==0) PRINT *, 'AdpEpsEvol user_Drhs, du_p:', tmp1, tmp2
-!!$           tmp1 = MINVAL(du(ie+ne,:,:))
-!!$           tmp2 = MINVAL(du(ie+ne,:,:))
-!!$           CALL parallel_global_sum(REALMINVAL=tmp1)
-!!$           CALL parallel_global_sum(REALMAXVAL=tmp2)
-!!$           IF(par_rank==0) PRINT *, 'AdpEpsEvol user_Drhs, du_prev:', tmp1, tmp2
 
         IF(Wdns__AdpEpsSp .OR. Compressible__AdpEpsSp) THEN  !calculate |S| locally
            DO i=1,dim
@@ -1460,12 +1451,6 @@ END IF  !IF (  (IC_restart  ....
                    -      SUM(v(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) &
                    + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)
            END IF
-
-!!$           tmp1 = MINVAL(user_Drhs(shift+1:shift+ng))
-!!$           tmp2 = MAXVAL(user_Drhs(shift+1:shift+ng))
-!!$           CALL parallel_global_sum(REALMINVAL=tmp1)
-!!$           CALL parallel_global_sum(REALMAXVAL=tmp2)
-!!$           IF(par_rank==0) PRINT *, 'AdpEpsEvol user_Drhs:', tmp1, tmp2
 
         ELSE
            
@@ -1728,8 +1713,8 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr),                 INTENT(IN)      :: Cf
 
     REAL (pr)        :: Goal_Ratio, tmp1, tmp2, tmp3, tmp4,  tmp5, tmp6, tmp7, tmp8, teddy_interval, nu_2
-    REAL (pr), DIMENSION(ng,3-MOD(dim,3))    :: atmp1   
-    REAL (pr), DIMENSION(dim,ng,dim) :: du, d2u  
+    REAL (pr), DIMENSION(ng,3-MOD(dim,3))     :: atmp1   
+    REAL (pr), DIMENSION(dim,ng,dim)          :: du, d2u  
     REAL (pr), DIMENSION(ng,dim)              :: v       
     REAL (pr), DIMENSION(ng)                  :: Smod, Wmod, OmgMod, delta_loc       
     INTEGER          :: i, j

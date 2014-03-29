@@ -60,6 +60,12 @@ MODULE wlt_vars
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
   REAL (pr)  :: eps      ! threshold epsilon   
   REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
+  REAL (pr) ::  eps_init
+  REAL (pr) ::  eps_run
+  INTEGER   :: eps_adapt_steps 
+  REAL (pr) :: cfl, cflmax, cflmin
+  INTEGER, DIMENSION(1:3) :: dosymm
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
 

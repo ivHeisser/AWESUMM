@@ -11,6 +11,9 @@ eps_sim	 	= 0.3 #0.43 #0.2
 viscosity 		= 0.090
 Kmax			= 1
 
+do_Constant_K_TimeAverage = T 
+K_time_average            = 64    # Specified fixed wavenumber for calculating the time_averaged spectrum
+
 #  For use by adaptive spectra calculation
 NUMBER_OF_BINS = 2048             #  of shells in wavenumber space'
 MIN_POINTS_PER_BIN = 100          #  minimum # of points in wavenumber space per shell

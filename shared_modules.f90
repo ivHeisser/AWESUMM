@@ -46,10 +46,8 @@ MODULE pde
   ! Supported time integration methods
   INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
                            TIME_INT_Crank_Nicholson = 2, & !
-                           TIME_INT_RK2             = 3, & !
-                           TIME_INT_RK4             = 4, & !
-                           TIME_INT_RK2TVD          = 5, & !
-                           TIME_INT_RK3TVD          = 6    !
+                           TIME_INT_RK              = 3, & !
+                           TIME_INT_IMEX            = 4    !
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -125,8 +123,6 @@ MODULE pde
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 
-
-
   ! Spatial Adaptive Epsilon
   LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
   INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array 
@@ -140,8 +136,6 @@ MODULE pde
   ! Spatial Adaptive Epsilon   Evolution
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
   INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
-
-
 
 END MODULE pde
 
@@ -180,7 +174,12 @@ MODULE share_kry
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_for_BCs 
   REAL (pr) :: t_adapt  ! up to this time the delta t is non-adaptive
+  INTEGER :: IMEXswitch = 0 ! during IMEX, this switch will represent IM (=1) or EX (=-1)
+  INTEGER :: RKtype, IMEXtype, imsteps, exsteps
+  REAL (pr), DIMENSION (4,4) :: aim, aex
+  REAL (pr), DIMENSION (4) :: bim, bex
 END MODULE share_kry
 
 !*********************************************************************************

@@ -1604,8 +1604,7 @@ CONTAINS
 
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-  
- 
+    
     tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
     tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
     CALL parallel_global_sum( REAL=tmp1 )
