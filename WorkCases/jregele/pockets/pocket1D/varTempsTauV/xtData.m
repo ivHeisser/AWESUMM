@@ -70,6 +70,10 @@ x = x./Lp;
 % Normalize pressure
 Pi = (p-p0)./(pV-p0);
 
+% Write Pressure as pressure ratio p/p0
+p = p./p0;
+
+
 % Locate burnt-unburnt gas interface
 % Assumes unburnt pocket is in center of domain
 
@@ -78,6 +82,7 @@ x2 = x(1);
 j=2;
 ym = 0.5;
 for i=1:nt
+   %disp(sprintf('i=%d, Ytmin=%0.1f, Ytmax=%0.1f',i,min(Yt(i,:)),max(Yt(i,:))))
    while Yt(i,j) > ym
        j=j+1;
        % Exits loop when y(j) < 0.5

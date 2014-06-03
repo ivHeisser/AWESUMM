@@ -1,6 +1,10 @@
 % Create x-t diagram
 clear all
 format long
+set(0,'DefaultAxesFontName','Times')
+set(0,'DefaultTextFontName','Times')
+
+path(path,'..')
 
 % Run information
 runName={'T03.r1e+1.'};
@@ -8,14 +12,33 @@ dirName={'results/'};
 gamma=1.2;
 q=42;
 T0 = 3;
+
+% Read inputs
+sheet = strcat('T=',num2str(T0));
+xlsData = xlsread('case_parameters_V.xlsx',sheet,'B6:B26');
+tau = xlsData(1);
+tauI = xlsData(4);
+Lp = xlsData(8);
+ta = xlsData(9);
+t_end = xlsData(16);
+dt = xlsData(18);
+p0 = xlsData(21);
+ta_burnt = xlsData(10);
+
+% Check to make sure read correct data
+if p0 ~= T0
+    return
+end
+
+% Specify remaining parameters
 c0 = sqrt(gamma*T0);
-dt =1E-1;
-Lp = 60.3;
+%dt =2E-1;
+%Lp = 43.09;
 xmin = 0;
 xmax = Lp*5;
-ta = Lp/c0;
-tau = 3.1757;
-p0=T0;
+%ta = Lp/c0;
+%tau = 2.7815;
+%p0=T0;
 pV=p0+(gamma-1)*q*1; % Constant volume final pressure
 mx = 40;
 jmax = 7;
@@ -89,8 +112,7 @@ hold off
 figure(figNum.u)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 hold off
 ylim([0 15])
@@ -99,8 +121,7 @@ ylim([0 15])
 figure(figNum.Y)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 hold off
 ylim([0 15])
@@ -109,8 +130,7 @@ ylim([0 15])
 figure(figNum.rho)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 hold off
 ylim([0 15])
@@ -119,8 +139,7 @@ ylim([0 15])
 figure(figNum.mach)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 h=colorbar;
 set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.2f'));
@@ -131,8 +150,7 @@ ylim([0 15])
 figure(figNum.temp)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
 hold off
 ylim([0 15])

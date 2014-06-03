@@ -2,6 +2,8 @@
 clear all
 format long
 path(path,'..')
+set(0,'DefaultAxesFontName','Times')
+set(0,'DefaultTextFontName','Times')
 
 % Run information
 runName={'T02.r1e+1.j12.'};
@@ -65,16 +67,20 @@ y=(2*sign(x-1)-1)*1000;
 yTau=x.*0+1;
 yta =x.*0+ta/tau;
 
+% Set max time
+tmax=14;
+
 % Pressure
 figure(figNum.p)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-xlabel('x/L')
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 hold off
-ylim([0 15])
+
 
 % Normalized Pressure Pi
 h=figure(figNum.Pi)
@@ -82,61 +88,74 @@ hold on
 plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 hold off
+
+
 
 
 % Velocity
 figure(figNum.u)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+%xlabel('x/L')
 hold off
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 
 % Fuel Fraction
 figure(figNum.Y)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+%xlabel('x/L')
 hold off
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 
 % Density
 figure(figNum.rho)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+%xlabel('x/L')
 hold off
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 
 % Mach
 figure(figNum.mach)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-h=colorbar;
-set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.2f'));
+%xlabel('x/L')
+%h=colorbar;
+%set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.2f'));
 hold off
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 
 % Temperature
 figure(figNum.temp)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-%plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
-plot(x,yTau,'-w','LineWidth',2)
+plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+%plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
+%xlabel('x/L')
 hold off
-ylim([0 15])
+ylim([0 tmax])
+set(gca,'YTick',[0:2:tmax])
 
 
 % Export figures
@@ -146,6 +165,89 @@ expObj.runName = runName;
 expObj.res = 150;
 
 exportFigs(expObj,figNum)
+
+
+% % Pressure
+% figure(figNum.p)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% xlabel('x/L')
+% plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% hold off
+% ylim([0 15])
+% 
+% % Normalized Pressure Pi
+% h=figure(figNum.Pi)
+% hold on
+% plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% ylim([0 15])
+% hold off
+% 
+% 
+% % Velocity
+% figure(figNum.u)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% hold off
+% ylim([0 15])
+% 
+% % Fuel Fraction
+% figure(figNum.Y)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% hold off
+% ylim([0 15])
+% 
+% % Density
+% figure(figNum.rho)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% hold off
+% ylim([0 15])
+% 
+% % Mach
+% figure(figNum.mach)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% h=colorbar;
+% set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.2f'));
+% hold off
+% ylim([0 15])
+% 
+% % Temperature
+% figure(figNum.temp)
+% hold on
+% %plot(x,y,'-w','LineWidth',2)
+% %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
+% plot(x,yTau,'-w','LineWidth',2)
+% plot(xHalf,t,'-w','LineWidth',2)
+% hold off
+% ylim([0 15])
+% 
+% 
+% % Export figures
+% exportDir='figures/';
+% expObj.exportDir = exportDir;
+% expObj.runName = runName;
+% expObj.res = 150;
+% 
+% exportFigs(expObj,figNum)
 
 
 

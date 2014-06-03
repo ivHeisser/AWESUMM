@@ -1,6 +1,9 @@
 % Create x-t diagram
 clear all
 format long
+path(path,'..')
+set(0,'DefaultAxesFontName','Times')
+set(0,'DefaultTextFontName','Times')
 
 % Run information
 runName={'T05.r1e0.'};
@@ -52,7 +55,7 @@ timeObj.tmax = t(nt);
 dataObj = xtData(runObj,timeObj);
 
 % Create figures
-figNum = createFigs(dataObj);    
+figNum = createFigs2(dataObj);    
 
 % Get burnt-unburnt gas interface location
 xHalf = dataObj.xHalf;
@@ -67,7 +70,6 @@ yta =x.*0+ta;
 figure(figNum.p)
 hold on
 %plot(x,y,'-w','LineWidth',2)
-xlabel('x/L')
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
@@ -82,7 +84,6 @@ hold on
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-xlabel('x/L')
 hold off
 set(gca, 'YTickLabel', num2str(get(gca, 'YTick')', '%.1f'));
 
@@ -93,7 +94,6 @@ hold on
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-xlabel('x/L')
 hold off
 set(gca, 'YTickLabel', num2str(get(gca, 'YTick')', '%.1f'));
 
@@ -104,7 +104,6 @@ hold on
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-xlabel('x/L')
 hold off
 set(gca, 'YTickLabel', num2str(get(gca, 'YTick')', '%.1f'));
 
@@ -115,7 +114,6 @@ hold on
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-xlabel('x/L')
 set(gca, 'YTickLabel', num2str(get(gca, 'YTick')', '%.1f'));
 hold off
 
@@ -126,7 +124,6 @@ hold on
 %plot(x,yTau,'-w',x,yta,'-w','LineWidth',2)
 plot(x,yTau,'-w','LineWidth',2)
 plot(xHalf,t,'-w','LineWidth',2)
-xlabel('x/L')
 set(gca, 'YTickLabel', num2str(get(gca, 'YTick')', '%.1f'));
 hold off
 

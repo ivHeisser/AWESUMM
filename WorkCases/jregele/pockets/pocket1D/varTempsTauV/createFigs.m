@@ -5,7 +5,7 @@ function nFig = createFigs(dataObj)
 x= dataObj.x;
 t = dataObj.t;
 tmin = dataObj.tmin;
-tmax = dataObj.tmax;
+tmax = dataObj.tmax
 rho = dataObj.rho;
 p = dataObj.p;
 Pi = dataObj.Pi;
@@ -23,6 +23,8 @@ figNum=1;
 nc=20;
 
 cmap = 'default';
+%cmap = 'copper';
+%cmap = 'gray';
 
 
 % Pressure
@@ -38,6 +40,7 @@ ylabel('$t/\tau_v$','Interpreter','Latex')
 h=colorbar;
 colormap(cmap);
 set(h,'fontsize',20)
+set(h, 'YTickLabel', num2str(get(h, 'YTick')', '%.1f'));
 
 
 % Normalized Pressure Pi
@@ -49,7 +52,7 @@ ylim([tmin, tmax])
 set(gca,'fontsize',20)
 xlabel('$x/L$','Interpreter','Latex')
 ylabel('$t/\tau_v$','Interpreter','Latex')
-%title('Normalized Pressure \Pi')
+title('Not to be used')
 h1=colorbar;
 caxis([0 1])
 set(h1, 'YTickLabel', num2str(get(h1, 'YTick')', '%.1f'));

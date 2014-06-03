@@ -32,7 +32,7 @@ startup_flag = 1
  
 
 coord_min = 0.0, -1.0, -1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 301.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_max =307.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
 coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
@@ -73,8 +73,8 @@ time_integration_method = 6 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin = 0.0000e+00   	#  tbeg  
 t_end =50.00000e-00	#  tend  
 #t_end = 1.000000e-00	#  tend  
-dt = 2.0000000e-02 	#  dt
-dtmax = 2.000000e-02 	#  dtmax
+dt = 5.0000000e-02 	#  dt
+dtmax = 5.000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+06      # when t > t_adapt use an adaptive time step if possible

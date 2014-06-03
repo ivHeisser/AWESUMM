@@ -1,5 +1,7 @@
 % Create fuel plots comparing mass fractions between constant volume and
 % constant pressure combustion.
+set(0,'DefaultAxesFontName','Times')
+set(0,'DefaultTextFontName','Times')
 
 % Read in constant pressure data
 M = csvread('../../pocket0D/isoBaric_T005.csv');

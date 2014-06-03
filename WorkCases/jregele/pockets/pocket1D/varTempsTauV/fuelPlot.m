@@ -1,5 +1,8 @@
 % Create fuel plots comparing mass fractions between constant volume and
 % constant pressure combustion.
+clear all
+set(0,'DefaultAxesFontName','Times')
+set(0,'DefaultTextFontName','Times')
 
 % Heat of reaction
 q=42;
@@ -12,14 +15,8 @@ M = csvread('../../pocket0D/isoChoric_T080.csv');
 tcv80 = M(:,1);
 Ycv80 = M(:,2);
 nt80 = length(tcv80);
-% p0 = 80;
-% rho0 = 1;
-% Pcv = p0 + (gamma-1)*q*rho0.*(1-Ycv80);
-% PcvMax = max(Pcv);
-% PiCv = (Pcv-p0)./(PcvMax-p0);
-% 
-% figure(3)
-% plot(Ycv80,PiCv)
+
+
 
 
 % T=infinity
@@ -96,10 +93,10 @@ figure1 = figure(1)
 clf
 %plot(small10.t,YpS10,'-b',pocket1D.t,Yp,'--r',...
 %     large10.t,YpL10,'-.g','LineWidth',1)
-semilogx(tcv2(2:nt2),Ycv2(2:nt2),'-k',tcv3(2:nt3),Ycv3(2:nt3),'-b',...
-    tcv5(2:nt5),Ycv5(2:nt5),'-r',tcv10(2:nt10),Ycv10(2:nt10),'-g',...
-    tcv80(2:nt80),Ycv80(2:nt80),'-m',tinf,Yinf,'--k','LineWidth',2)
+semilogx(tcv2(2:nt2),Ycv2(2:nt2),':k',tcv3(2:nt3),Ycv3(2:nt3),'--b',...
+    tcv5(2:nt5),Ycv5(2:nt5),'-.r',tcv10(2:nt10),Ycv10(2:nt10),'-g','LineWidth',2)
 hold on
+semilogx(tcv80(2:nt80),Ycv80(2:nt80),'--m',tinf,Yinf,'-.k','LineWidth',1)
 %semilogx(tcv2(2:nt2),Ycv2(2:nt2),'-k',tcv3(2:nt3),Ycv3(2:nt3),'-b',...
 %    tcv5(2:nt5),Ycv5(2:nt5),'-r',tcv10(2:nt10),Ycv10(2:nt10),'-g',...
 %    tcv80(2:nt80),Ycv80(2:nt80),'-m','LineWidth',2)
@@ -110,9 +107,9 @@ ylim([0, 1])
 set(gca,'fontsize',18)
 legh=legend('$T=2$','$T=3$','$T=5$','$T=10$','$T=80$','$T\rightarrow \infty$','Location','SouthWest');
 set(legh,'Interpreter','Latex')
+legend boxoff
 %     'Position',[0.70 0.68 0.18 0.24],...
 %     'FontSize',18);
-%legend boxoff
 xlabel('Time $t$','fontsize',18,'Interpreter','Latex')
 ylabel('Fuel Fraction Y','fontsize',18)
 box on
@@ -166,22 +163,23 @@ clf
 %plot(small10.t,YpS10,'-b',pocket1D.t,Yp,'--r',...
 %     large10.t,YpL10,'-.g','LineWidth',1)
 hold on
-plot(tcv2,Ycv2,'-k',tcv3,Ycv3,'-b',tcv5,Ycv5,'-r',tcv10,Ycv10,'-g',tcv80,Ycv80,'-m','LineWidth',2)
-%plot(tcp2,Ycp2,'--k',tcp3,Ycp3,'--b',tcp5,Ycp5,'--r',tcp10,Ycp10,'--g','LineWidth',2)
+plot(tcv2(2:nt2),Ycv2(2:nt2),':k',tcv3(2:nt3),Ycv3(2:nt3),'--b',...
+    tcv5(2:nt5),Ycv5(2:nt5),'-.r',tcv10(2:nt10),Ycv10(2:nt10),'-g','LineWidth',2)
+plot(tcv80(2:nt80),Ycv80(2:nt80),'--m','LineWidth',1)
 hold off
 xlim([0, 3])
 ylim([0, 1])
 set(gca,'fontsize',18)
-legh2=legend('T=2','T=3','T=5','T=10','T=80');
+legh2=legend('$T=2$','$T=3$','$T=5$','$T=10$','$T=80$');
 set(legh2,'Interpreter','Latex')
 %     'Position',[0.70 0.68 0.18 0.24],...
 %     'FontSize',18);
-%legend boxoff
+legend boxoff
 xlabel('Time $t/\tau_v$','fontsize',18,'Interpreter','Latex')
 ylabel('Fuel Fraction Y','fontsize',18)
 box on
 
-% annotation(figure1,'textarrow',[0.54 0.395],[0.47 0.47],...
+% annotation(figure1,'textarrow',[0.54 0.395]4 ,[0.47 0.47],...
 %     'TextEdgeColor','none',...
 %     'FontSize',18,...
 %     'FontName','Times New Roman',...
@@ -195,5 +193,5 @@ box on
 % 
 % Export figure
 print -dpng -r300 figures/fuelPlot.png
-print -dpdf -r600 figures/fuelPlot.pdf
+print -dpdf figures/fuelPlot.pdf
 !pdfcrop figures/fuelPlot.pdf figures/fuelPlot.pdf
