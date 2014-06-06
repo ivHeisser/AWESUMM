@@ -41,9 +41,6 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
 M_vector = 4,2,2	#  Mx, etc
-#M_vector = 512,256,0	#  Mx, etc
-#M_vector = 1024,256,0	#  Mx, etc
-#M_vector = 1536,256,0	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -125,12 +122,12 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.000e+00   	#  tbeg  
-t_end = 1.00000e+01	#  tend  
+t_end = 1.00000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 2.50000e-03      #  dt
+dt = 1.0000e-02      #  dt
 dtmax = 1.0000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
@@ -250,19 +247,18 @@ convcfl = T               # convcfl: T to use convective cfl, F to use acoustic 
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 1.0000000e+01          #  Re: Reynolds Number
-Pra = 0.7200000e+00          #  Pra: Prandtl Number
+Re  = 1.0000000e+00          #  Re: Reynolds Number
+Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-
 
 p_ref = 0.01       #  Reference pressure in density equation p = p_ref + a^2 (rho-rho_ref) - Ai*a^2*rho*Yi
 T_w = 1.0  	   # T_w: wall temperature
 
-# * = salty fresh 
-rho   = 1.03, 1.0  #  Reference densities at refererence pressure
-Cv = 0.93, 1.0     #  C_v: specific heatconstant
-Ma = 0.1, 0.1    # Ma_i defines compressibility of species: dRho_i = a_i^2* dP -> nondimensional dRho_i = dp/Ma_i^2 
+# *   = salty, fresh 
+rho   = 1.03,  1.0  #  Reference densities at refererence pressure
+Cv    = 0.93,  1.0     #  C_v: specific heatconstant
+Ma    = 0.1,   0.1    # Ma_i defines compressibility of species: dRho_i = a_i^2* dP -> nondimensional dRho_i = dp/Ma_i^2 
 #####################################
 
 
@@ -293,7 +289,6 @@ buff_thick = 0.1
 ###############################
 
 ########### SOLVER SETTINGS ############
-   methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
    splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
    stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
 ########################################
@@ -339,7 +334,7 @@ buff_thick = 0.1
 
 ############Obstacle############    ERIC: not used for channel flow
     obstacle = F                # T to use  penalization  
-    brinkman_penal = F   		# use Brinkman penalization
+    brinkman_penal = F   	# use Brinkman penalization
     vp       = F		# use Volume penalization
  
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
@@ -375,17 +370,6 @@ buff_thick = 0.1
     visc_factor_d = 3.0          #to resolve internal boundary layer
  
 #########################################
-
-##########FWH Controls##################
-    additional_nodes_active = F      # include additional nodes for patches
-    j_additional_nodes      = 9      # j_lev on which to extract data
-    n_additional_patches    = 4      # number of additional node patches
-    x_patches  = 9.0,-3.0, -3.0,9.0  # x coordinates for patch corners
-    y_patches  =  4.0, 4.0, -4.0,-4.0  # y coordinates for patch corners
-
-    FWHstats = F
-    FWHdt = 6.0000000e-03            # timestep for FWH. Ensure that it matches dt with no adapt
-########################################
 
 ###########Hyperbolic Module############
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     

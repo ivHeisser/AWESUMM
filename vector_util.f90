@@ -20,18 +20,15 @@ FUNCTION div ( f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (nlocal)    :: div
 
   INTEGER                            :: idim
-  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-
-
-  idim = 1
-  CALL c_diff_fast (f(:,idim), df, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Backwards difference
-  div =  df(:,idim)
-
-  DO idim = 2, dim
-     CALL c_diff_fast (f(:,idim), df, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Backwards difference
-     div = div + df(:,idim)
+  CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
+  
+  div = 0.0_pr
+  DO idim = 1, dim
+     div = div + df(idim,:,idim)
   END DO
+
 END FUNCTION div
 
 

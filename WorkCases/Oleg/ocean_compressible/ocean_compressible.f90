@@ -9,7 +9,7 @@
 
 MODULE user_case_vars
   USE precision
-  INTEGER :: Nspec, Nspecm, methpd
+  INTEGER :: Nspec, Nspecm
   INTEGER :: nden, neng, nprs
   INTEGER, ALLOCATABLE :: nvel(:)
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -206,12 +206,7 @@ END SUBROUTINE Brinkman_Drhs
 
   END SUBROUTINE Brinkman_Drhs_diag
 
-
-
 END MODULE Brinkman
-
-
-
 
 MODULE user_case
 
@@ -234,7 +229,6 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE parallel
-  USE wlt_FWH
   USE hyperbolic_solver
   USE Brinkman
   USE user_case_vars
@@ -246,7 +240,6 @@ MODULE user_case
 
   REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos, mydt_orig
   REAL (pr) :: peakchange, maxMa
-  REAL (pr) :: Tconst, Pint, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, YR
   REAL (pr) :: e0top, e0bot, e0right,e0left, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot ,velleft  !used anymore?
   REAL (pr) ::  e0,rho0
@@ -257,7 +250,6 @@ MODULE user_case
   REAL (pr), DIMENSION (5) :: buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) ::  Pra, Sc, Fr, p_ref, T_w
-  REAL (pr) :: FWHdt
   INTEGER :: nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   LOGICAL :: brinkman_penal, vp  !penalization type flags
@@ -269,7 +261,6 @@ MODULE user_case
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt  !4extra - this whole line
-  LOGICAL :: FWHstats,aero_stats
   INTEGER :: surf_pts
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
@@ -304,9 +295,6 @@ CONTAINS
     END IF
 
     n_integrated = dim + 1 + Nspec      
-
-
-
     
        n_var_additional = 1
 
@@ -662,7 +650,6 @@ CONTAINS
     REAL (pr) :: nwlt_max
     REAL (pr) :: d_thick, delta_trans 
 
-    REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag 
     REAL (pr), DIMENSION(nlocal) :: u_pert
     INTEGER, DIMENSION(nlocal) :: iy_loc 
     REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u 
@@ -747,47 +734,6 @@ CONTAINS
 !!! Poiseuille profile
 !       u(:,1) = u(:,1) - 0.0_pr*grad_P(1)/nu*(1.0_pr-x(:,2)**2)
 !     u(:,nvel(1)) = u(:,nvel(1)) +  1.5_pr*(1.0_pr-x(:,2)**2) !background flow       !!$       CALL randspecU(iter)
-     
-
-!!$        OPEN (20, FILE='OS_eigenfunction_Rc4500_2_N2049.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
-!!$
-!!$        DO k = 1,2049
-!!$           READ(20,'(E12.5)') eigenfcn_real(k) 
-!!$        END DO
-!!$        DO k = 1,2049
-!!$           READ(20,'(E12.5)') eigenfcn_imag(k) 
-!!$        END DO
-!!$
-!!$        CLOSE(20)
-!!$
-!!$         ! eigenfunction indice, valid on all j_level <= j_mx (where ny = 2049 at j_mx)
-!!$        iy_loc = INT((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2))*2048.0_pr) + 1  
-!!$
-!!$
-!!$        u_pert(:) = eigenfcn_real(iy_loc)*COS(-x(:,1)) - eigenfcn_imag(iy_loc)*SIN(-x(:,1))
-!!$        CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
-!!$        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
-!!$        u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.05_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
-
-
-
-     u_max = MAXVAL(u(:,nvel(1)))
-     v_max = MAXVAL(u(:,nvel(2)))
-     IF(dim == 3) w_max = MAXVAL(u(:,nvel(3)))
-     u_min = MINVAL(u(:,nvel(1)))
-     v_min = MINVAL(u(:,nvel(2)))
-     IF(dim == 3) w_min = MINVAL(u(:,nvel(3)))
-     call parallel_global_sum(REALMAXVAL=u_max)
-     call parallel_global_sum(REALMAXVAL=v_max)
-     IF(dim == 3) call parallel_global_sum(REALMAXVAL=w_max)
-     call parallel_global_sum(REALMINVAL=u_min)
-     call parallel_global_sum(REALMINVAL=v_min)
-     IF(dim == 3) call parallel_global_sum(REALMINVAL=w_min)
-     IF (par_rank == 0) THEN
-        PRINT *, 'u max/min:', u_max,u_min 
-        PRINT *, 'v max/min:', v_max,v_min 
-        IF(dim == 3) PRINT *, 'w max/min:', w_max,w_min
-     END IF 
 
      u = 0.0_pr
      IF (Nspec>1) THEN
@@ -821,11 +767,6 @@ CONTAINS
   IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
        CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
  
-
-!!$    DO i = 1, ne_local
-!!$       PRINT *,'init_cond i=',i,MINVAL(u(:,i)), MAXVAL(u(:,i))
-!!$    END DO
-
 
 END SUBROUTINE user_initial_conditions
 
@@ -922,8 +863,6 @@ END SUBROUTINE user_initial_conditions
     IF ( do_Adp_Eps_Spatial_Evol ) &
     CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
-!!$    PRINT *,'algebraic_BC: ',MINVAL(u(:)), MAXVAL(u(:)),MINVAL(Lu(:)), MAXVAL(Lu(:))
-
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -945,8 +884,6 @@ END SUBROUTINE user_initial_conditions
     !BC for both 2D and 3D cases
 
     denshift = nlocal*(nden-1)
-
-
 
     !if Neuman BC are used, need to call 
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
@@ -982,7 +919,6 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(Nspec > 1 .AND. ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN !BC: dY/dn = 0 
                       Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2) - du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc))
                    END IF
-!!$                   PRINT *,'algebraic_BC_diag:', face, MINVAL(ABS(Lu_diag(shift+iloc(1:nloc)))), MAXVAL(ABS(Lu_diag(shift+iloc(1:nloc))))
                 END IF
              END IF
           END IF
@@ -1013,9 +949,7 @@ END SUBROUTINE user_initial_conditions
 
     p_bc = 1.0_pr  !pressure defined for outflow boundary conditions
 
-    denshift=nlocal*(nden-1)
-
-    
+    denshift=nlocal*(nden-1)    
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1248,36 +1182,12 @@ END SUBROUTINE user_initial_conditions
     REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
-!!$    IF(read_geometry) THEN
-!!$       CALL CADtest(nlocal,.FALSE.,user_chi)
-!!$    ELSE
-!!$
-!!$
-!!$       CALL user_dist (nlocal, t, DISTANCE=dist_loc)   !distance function from main code
-!!$       !PRINT *, MAXVAL(dist_loc),MINVAL(dist_loc)
-!!$       WHERE (dist_loc .GE. 0 )
-!!$          user_chi = 1.0_pr
-!!$       END WHERE
-!!$       
-!!$    END IF
-    
-!!$square obstacle
-!!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
-!!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
 
-     !WHERE( &
-     !    ((x(:,1) .GE. 0.0_pr) .AND. (x(:,1) .LE. 0.5_pr) .AND. (x(:,2) .LE. -0.8_pr) .AND. (ABS(x(:,3)) .LE. 1.0_pr)) &
-     !     .OR. (  (x(:,1) .GE. 0.11_pr) .AND. (x(:,1) .LE. 0.61_pr) .AND. (x(:,2) .GE. 0.8_pr) .AND. (x(:,3) .LE. 0.9_pr) .AND. (x(:,3) .GE. -1.1_pr)  )  )
-     !     user_chi = 1.0_pr
-     !ELSE WHERE
-     !     user_chi = 0.0_pr
-     !END WHERE
-
-     WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2 + (ABS(x(:,2)) - 0.7_pr )**2) <= 0.2_pr )
-        user_chi = 1.0_pr
-     ELSEWHERE
-        user_chi = 0.0_pr
-     END WHERE
+    WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2 + (ABS(x(:,2)) - 0.7_pr )**2) <= 0.2_pr )
+       user_chi = 1.0_pr
+    ELSEWHERE
+       user_chi = 0.0_pr
+    END WHERE
 
   END FUNCTION user_chi
 
@@ -1291,13 +1201,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
     CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
-
-!!$    stri=1
-!!$    stpi=myne_loc
-!!$    IF (pBrink) THEN
-!!$       stri=neng
-!!$       stpi=neng
-!!$    END IF
 
     DO j = 1,dim
        DO ie=1,myne_loc
@@ -1321,12 +1224,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
 
-!!$    stri=1
-!!$    stpi=myne_loc
-!!$    IF (pBrink) THEN
-!!$       stri=neng
-!!$       stpi=neng
-!!$    END IF
     DO j = 1,dim
        DO ie = 1,myne_loc
           shift = (ie-1)*mynloc   
@@ -1346,13 +1243,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (mynloc,2*dim) :: bigU
 
     CALL user_bufferfunc_eric(bigU, mynloc, buffbfd, polybuff)
-
-!!$    stri=1
-!!$    stpi=myne_loc
-!!$    IF (pBrink) THEN
-!!$       stri=neng
-!!$       stpi=neng
-!!$    END IF
 
     DO j = 1,dim
        DO ie=1,myne_loc
@@ -1549,13 +1439,6 @@ END SUBROUTINE user_initial_conditions
        !volume penalizations are done in separate subroutine
     END IF
 
-
-!!$    DO i = 1, ne
-!!$       PRINT *,'internal_rhs i=',i,MINVAL(u_integrated(:,i)), MAXVAL(u_integrated(:,i))
-!!$    END DO
-!!$    PRINT *,'internal_rhs:',MINVAL(int_rhs(:)), MAXVAL(int_rhs(:))
-
-
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,addingon)
@@ -1582,11 +1465,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: meth_central,meth_backward,meth_forward
     REAL (pr) :: diff_max,diff_min
     REAL (pr) , DIMENSION(2,ng,dim) :: bias_mask
-
-!!$    DO i = 1, ne
-!!$       PRINT *,'beg internal_Drhs i=',i,MINVAL(u_p(:,i)), MAXVAL(u_p(:,i)),MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
-!!$    END DO
-
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
@@ -1793,11 +1671,6 @@ END SUBROUTINE user_initial_conditions
        END IF
     END IF
 
-!!$    DO i = 1, ne
-!!$       PRINT *,'end internal_Drhs i=',i,MINVAL(u_p(:,i)), MAXVAL(u_p(:,i)),MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
-!!$    END DO
-!!$    PRINT *,'end internal_Drhs:',i,MINVAL(int_Drhs(:)), MAXVAL(int_Drhs(:))
-
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,addingon)
@@ -1904,10 +1777,6 @@ END SUBROUTINE user_initial_conditions
        int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
     END IF
         
-!!$    DO i = 1, ne
-!!$       PRINT *,'internal_Drhs_diag i=',i,MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
-!!$    END DO
-
   END SUBROUTINE internal_Drhs_diag
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -2056,8 +1925,6 @@ END SUBROUTINE user_initial_conditions
 
     REAL(pr) :: num_nodes_added
 
-    REAL(pr),DIMENSION(nwlt,2+dim) :: u_FWH
-
     !surface integration variables
     INTEGER, DIMENSION(1) :: int_var
     INTEGER, DIMENSION(dim,surf_pts) :: nearest_ixyz
@@ -2075,125 +1942,9 @@ END SUBROUTINE user_initial_conditions
     CHARACTER (LEN=4) :: string,string2
     CHARACTER (LEN=60) :: sformat
 
-
-!!$    IF(FWHstats) THEN  
-!!$       u_FWH(:,1) = u(:,nden)!density
-!!$       u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cv_in(Nspec)/ (1/MW_in(Nspec)/Ma**2)-1.0_pr)  !pressure, is this even real???
-!!$       DO i = 1,dim
-!!$          u_FWH(:,2+i) = u(:,nvel(i))/u(:,nden) !velocity
-!!$       END DO
-!!$       CALL FWH_stats ( u_FWH,nwlt,dim+2,FWHdt,startup_flag)
-!!$    END IF
-
-
-
-    !-------interpolate for aerodynamics------------
-    
-     !only for 2D cylinder, testing phase.  Need to adjust right variables and processing for Cp, Cd, Cl, remove print statements
-       !points to interpolate on
-!!$       IF (aero_stats .AND. startup_flag .EQ. 1) THEN
-!!$          !initialize
-!!$          u_interpolate(:,:) = 0.0_pr
-!!$          pi = 2.0_pr*ASIN(1.0_pr)
-!!$
-!!$          !number of points in integration curve defined as a parameter
-!!$          DO i = 1,surf_pts  !calculate interpolation points
-!!$             x_interpolate(1,i) = 0.5_pr*COS(pi*2.0_pr/REAL(surf_pts,pr)*i)
-!!$             x_interpolate(2,i) = 0.5_pr*SIN(pi*2.0_pr/REAL(surf_pts,pr)*i)
-!!$          END DO
-!!$          
-!!$          !filter out points not on local processor  ERIC:possibly use h vector
-!!$          CALL get_all_local_h (h_arr)
-!!$          hhx = MINVAL(h_arr(1,:))
-!!$          hhy = MINVAL(h_arr(2,:))
-!!$          CALL parallel_global_sum(REALMINVAL=hhx)
-!!$          CALL parallel_global_sum(REALMINVAL=hhy)
-!!$          
-!!$          nearest_ixyz(1,:) = CEILING((x_interpolate(1,:)-xyzlimits(1,1))/hhx)
-!!$          nearest_ixyz(2,:) = CEILING((x_interpolate(2,:)-xyzlimits(1,2))/hhy)
-!!$          
-!!$          !Determine locally held points
-!!$          n=0
-!!$          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-!!$             CALL DB_get_proc_by_coordinates( nearest_ixyz(1:dim,i), j_lev, cproc(i) )  !check proper dimension order
-!!$             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-!!$                n=n+1
-!!$                x_interp_local(1:dim,n)=x_interpolate(1:dim,i)
-!!$             END IF
-!!$          END DO
-!!$          !print *, par_rank,'loc interp pts:',n
-!!$          
-!!$          !Reconstruction check
-!!$          
-!!$          int_var(:) = nprs !interpolate and save pressure
-!!$          
-!!$          !interpolate function on points
-!!$          
-!!$          CALL c_diff_fast(u,du,temp,j_lev,nwlt,1,10,n_var,1,n_var)
-!!$          !PRINT *,  par_rank, 'interpolateing'
-!!$          
-!!$          IF (n .NE.0) THEN !interpolation points exist on local processor - adjust for proper variables
-!!$             CALL interpolate(u,du,nwlt,n_var,n,x_interp_local(1:dim,1:n),1,1,int_var,u_interp_local(1,1:n))!use better interpolating b/c of nonphysical spikes in obstacle
-!!$             ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-!!$          END IF
-!!$          !PRINT *, par_rank, 'interp complete'
-!!$
-!!$          !Reconstruct in u_interpolate for global vector sum to save using processor 0
-!!$          n=0
-!!$          DO i = 1,surf_pts  !same process backwards to reconstruct globally sized vectors with local values
-!!$             IF (cproc(i).EQ.par_rank) THEN !move it to local point array for interpolation
-!!$                n=n+1
-!!$                u_interpolate(1,i)=u_interp_local(1,n)
-!!$             END IF
-!!$          END DO
-!!$          !PRINT *, par_rank, 'ready for global sum'
-!!$          
-!!$          
-!!$          ! PRINT *, par_rank,'PROC',u_interpolate  !DIAGNOSTIC
-!!$          
-!!$          !CALCULATE COMPONENT FORCES LOCALLY
-!!$          
-!!$          F_surf(1) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(1,:))
-!!$          F_surf(2) = 2.0_pr*pi/REAL(surf_pts,pr)*SUM(u_interpolate(1,:)*x_interpolate(2,:))
-!!$          !circ_recon = 
-!!$
-!!$          F_chi(1)  = SUM(penal/eta_b*u(:,nvel(1))/u(:,nden)*da) !is da local or global?
-!!$          F_chi(2)  = SUM(penal/eta_b*u(:,nvel(2))/u(:,nden)*da) !is da local or global?
-!!$          area_reconstruction = SUM(penal*da)
-!!$          
-!!$          CALL parallel_global_sum(REAL=area_reconstruction)
-!!$          CALL parallel_vector_sum(REAL=F_chi, LENGTH=2)
-!!$          CALL parallel_vector_sum(REAL=u_interpolate(1,:),LENGTH=surf_pts)  !will need to repeat over n_vars
-!!$          !    IF (par_rank .EQ. 0) PRINT *, 'global',u_interpolate  !DIAGNOSTIC
-!!$          !PRINT *, par_rank, 'sum complete'
-!!$          
-!!$          IF(par_rank .EQ. 0) THEN
-!!$             !save forces
-!!$             
-!!$          END IF
-!!$          integral = 0.0_pr
-!!$          
-!!$!write stat files
-!!$          WRITE(string,'(I4)') surf_pts
-!!$
-!!$          WRITE(string2,'(I4)') surf_pts+1
-!!$          sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
-!!$          PRINT *, sformat
-!!$          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'_pressure_n'//TRIM(ADJUSTL(string))//'.stat', STATUS = 'UNKNOWN', form="FORMATTED") 
-!!$          OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-!!$          OPEN(UNIT=332, FILE = TRIM(res_path)//TRIM(file_gen)//'_areacheck.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-!!$
-!!$
-!!$
-!!$          WRITE(330,sformat) t, u_interpolate(1,:)
-!!$
-!!$          WRITE(331,'(5(E20.12))') t, F_surf, F_chi
-!!$          WRITE(332,'(2(E20.12))') t, area_reconstruction
-!!$
-!!$
-!!$
-!!$       END IF
-    
+    !
+    ! There is no obstacle in flow
+    !
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -2233,8 +1984,6 @@ END SUBROUTINE user_initial_conditions
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_real ('p_ref',p_ref,'stop',' p_ref: reference nondimensional presure')
     call input_real ('T_w',T_w,'stop',' T_w: wall temperature')
-
-    call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
 
     Nspec=MAX(Nspec,1)
     ALLOCATE(gr_in(1:dim))  
@@ -2296,20 +2045,8 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
     call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
-    call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     call input_logical ('saveUcvt',saveUcvt,'stop', 'saveUcvt: save U and damping support for Freund NRBCs to debug')
    
-    FWHstats = .FALSE.
-    aero_stats = .FALSE.
-    call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
-    call input_logical ('aero_stats',aero_stats,'stop', 'calculate and save aerodynamic stats for Cp,Cd,Cl')
-    surf_pts = 20
-    call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
-
-    call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
-
-  
-
     IF (imask_obstacle) THEN
        !Type of obstacle
        call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
@@ -2357,16 +2094,12 @@ END SUBROUTINE user_initial_conditions
 
     IF (Nspec<2) adaptspc=.FALSE. 
     IF (Nspec<2) adaptspconly=.FALSE. 
-    IF (Nspec<2) adaptGradY=.FALSE. 
-    IF (Nspec<2) saveGradY=.FALSE. 
     Nspecm = Nspec - 1
 
     gr_in(:) = 0.0_pr;  gr_in(2) = -1.0_pr; gr_in = gr_in/Fr
     mu_in(:) = 1.0_pr/Re
     kk_in(:) = 1.0_pr/Re/Pra
     bD_in(:) = 1.0_pr/Re/Sc
-    Tconst = 1.0_pr
-    Pint = 1.0_pr
 
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
@@ -2435,7 +2168,6 @@ END SUBROUTINE user_initial_conditions
   !
   ! calculate any additional variables
   ! 
-  ! arg 
   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
   !
   ! These additiona variables are calculated and left in real space.
@@ -2459,9 +2191,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     INTEGER, DIMENSION(nwlt)  :: iloc
-    REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
-    REAL (pr), DIMENSION(2) :: tau_wall
-    INTEGER,   DIMENSION(2) :: pts_total
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(nwlt,3) :: props
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
@@ -2505,44 +2234,37 @@ END SUBROUTINE user_initial_conditions
        END DO
        CALL bonusvars_vel(du(1,:,1:dim))  !4extra - call it
     END IF
-    IF( adaptGradY .OR. saveGradY) THEN
-       DO i=1,Nspecm
-          du(1,:,i) = u(:,nspc(i))/u(:,nden)
-       END DO
-       CALL bonusvars_spc(du(1,:,1:Nspecm))  !4extra - call it
-    END IF
-
-       IF (modczn) THEN
-          IF (t>tczn) THEN
-             modczn=.FALSE.
-             xyzzone(1,1) = czn_min
-             xyzzone(2,1) = czn_max            
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+    IF (modczn) THEN
+       IF (t>tczn) THEN
+          modczn=.FALSE.
+          xyzzone(1,1) = czn_min
+          xyzzone(2,1) = czn_max            
+          IF (par_rank.EQ.0 .AND. verb_level>0) THEN
              PRINT *, '*****************************************************'
              PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
              PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
              PRINT *, 'TIME: ', t
              PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
              PRINT *, '*****************************************************'
-            END IF
           END IF
-       ELSE  
-          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
-             itczn=t_end*10.0_pr
-             czn_min = xyzzone(1,1)
-             czn_max = xyzzone(2,1)
-             xyzzone(1,1) = -Lczn
-             xyzzone(2,1) =  Lczn
-             Ma_m(:) = 1.0_pr
-             IF (Nspec>1)  Ma_m = 1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden)
-             Ma_m(:) = Ma_m(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
-             DO l=1,Nspecm
-                Ma_m(:) = Ma_m(:) + u(:,nspc(l))/u(:,nden)*Ma_in(l)**2 !Ma^2
-             END DO
-             Ma_m(:) = SQRT(Ma_m(:))
-             cczn = MINVAL(1.0_pr/Ma_m)
-             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+       END IF
+    ELSE  
+       IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
+          itczn=t_end*10.0_pr
+          czn_min = xyzzone(1,1)
+          czn_max = xyzzone(2,1)
+          xyzzone(1,1) = -Lczn
+          xyzzone(2,1) =  Lczn
+          Ma_m(:) = 1.0_pr
+          IF (Nspec>1)  Ma_m = 1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden)
+          Ma_m(:) = Ma_m(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+          DO l=1,Nspecm
+             Ma_m(:) = Ma_m(:) + u(:,nspc(l))/u(:,nden)*Ma_in(l)**2 !Ma^2
+          END DO
+          Ma_m(:) = SQRT(Ma_m(:))
+          cczn = MINVAL(1.0_pr/Ma_m)
+          tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+          IF (par_rank.EQ.0 .AND. verb_level>0) THEN
              PRINT *, '*****************************************************'
              PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
              PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
@@ -2553,22 +2275,20 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
              PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
              PRINT *, '*****************************************************'
-            END IF
-             IF (t<tczn) THEN
-                modczn = .TRUE.
-             ELSE
-                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
-             END IF
-          END IF  
+          END IF
+          IF (t<tczn) THEN
+             modczn = .TRUE.
+          ELSE
+             IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
+          END IF
        END IF
+    END IF
 
+    IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
+    IF (imask_obstacle) u(:,nmsk) = penal
 
-       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
-
-       IF (imask_obstacle) u(:,nmsk) = penal
-
-       IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
+    IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
 !!$          u(:,ncvtU) = 0.0_pr
 !!$          DO j = 1,dim
 !!$             IF (j == ICver ) THEN
@@ -2579,7 +2299,7 @@ END SUBROUTINE user_initial_conditions
 !!$          END DO
 
           !u(:,ncvtU) = x(:,1)**2
-       END IF
+    END IF
 
   END SUBROUTINE user_additional_vars
 
@@ -2816,13 +2536,9 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
-    DO i = 1, n_integrated
-       PRINT *,'cfl i=',i,MINVAL(ulocal(:,i)), MAXVAL(ulocal(:,i))
-    END DO
-
     sos =  user_sound_speed (ulocal, n_integrated, nwlt)
     maxsos = MAXVAL(sos(:))
-    PRINT *, 'maxsos=',maxsos
+
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
     maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2))/ulocal(:,nden)/sos(:))
@@ -2873,9 +2589,7 @@ END SUBROUTINE user_initial_conditions
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou
-       !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
-       !PRINT *, 'Re_tau = ', Re_tau
-       !PRINT *, 'it     = ', it,             '  t       = ', t
+       PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        !PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_mx   = ', j_mx,           '  twrite  = ', twrite
@@ -2948,28 +2662,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, SAVE :: add_noise=.TRUE.
     INTEGER :: l
 
-!    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
-!    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
-!        call RANDOM_SEED(SIZE=iseedsize)  
-!        ALLOCATE(seed(iseedsize))
-!        seed(:)=1234
-!        call RANDOM_SEED(PUT=seed)
-!        DEALLOCATE(seed)
-!        !generate random coefficient
-!        call RANDOM_NUMBER(rand_array)
-
-
-!        IF(par_rank ==0) PRINT *, 'Random noise added to z-momentum'
-!        u(:,nvel(3)) = 0.01_pr*(rand_array - 0.5_pr)
-    
-!        add_noise = .FALSE.
-!     END IF
-
-!!$    DO l = 1, n_var
-!!$       PRINT *,'pre_process i=',l,MINVAL(u(:,l)), MAXVAL(u(:,l))
-!!$    END DO
-
-
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
@@ -2982,15 +2674,6 @@ END SUBROUTINE user_initial_conditions
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
 
-!!$    DO l = 1, n_var
-!!$       PRINT *,'post_process i=',l,MINVAL(u(:,l)), MAXVAL(u(:,l))
-!!$    END DO
-
-
   END SUBROUTINE user_post_process
-
-
-
-
 
 END MODULE user_case
