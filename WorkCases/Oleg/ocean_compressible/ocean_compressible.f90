@@ -9,23 +9,18 @@
 
 MODULE user_case_vars
   USE precision
- ! REAL (pr) :: Re, Pra, Sc, Fr, Ma, At
   INTEGER :: Nspec, Nspecm, methpd
-  INTEGER :: nden, neng, nprs!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
-  INTEGER, ALLOCATABLE :: nvel(:)!, nspc(:), nvon(:), nson(:) 
+  INTEGER :: nden, neng, nprs
+  INTEGER, ALLOCATABLE :: nvel(:)
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
-  REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cv_in, Ma_in, rho_in
 
- ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
- ! INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
- ! REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
- ! REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
   REAL (pr) :: xw, wa ! Wedge
   REAL (pr) :: xsp, ysp, rsp ! Sphere
   ! Spheres
   REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
   INTEGER :: Nsp
-  REAL (pr) :: Re,S1!, Pra, Sc, Fr, Ma, At
+  REAL (pr) :: Re
   ! Spheres
   REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
   REAL (pr) :: xwall
@@ -914,21 +909,19 @@ MODULE user_case
 
   REAL (pr) :: MAreport, CFLreport, CFLconv, CFLacou, maxsos, mydt_orig
   REAL (pr) :: peakchange, maxMa
-  REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
+  REAL (pr) :: Tconst, Pint, Y_Xhalf
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, YR
   REAL (pr) :: e0top, e0bot, e0right,e0left, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot ,velleft  !used anymore?
   REAL (pr) ::  e0,rho0
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
-  REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0, gammBC
-  !REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), DIMENSION (5) :: buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) ::  Pra, Sc, Fr, Ma, At
+  REAL (pr) ::  Pra, Sc, Fr, p_ref, T_w
   REAL (pr) :: FWHdt
   INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
-  LOGICAL :: BC_perturb, IC_blasius, perturb_forcing 
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   !LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: brinkman_penal, vp  !penalization type flags
@@ -945,7 +938,7 @@ MODULE user_case
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: boundY, modczn, splitFBpress, stepsplit, savepardom
+  LOGICAL :: boundY, modczn, savepardom
   REAL (pr) ::  tempscl, specscl
   INTEGER ::  locnvar
   LOGICAL ::  adaptden, adaptvel, adapteng, adaptspc, adaptprs 
@@ -1148,10 +1141,6 @@ CONTAINS
        END DO
     END IF
 
-    IF (savebuoys) THEN
-       WRITE (u_variable_names(ndpx), u_variable_names_fmt) 'dPdx  '
-       WRITE (u_variable_names(nboy), u_variable_names_fmt) 'Buoy  '
-    END IF
     IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
     
     !4extra - need all these definitions
@@ -1353,8 +1342,7 @@ CONTAINS
 
     REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min, c_max, c_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
-    !REAL (pr), DIMENSION(nlocal) :: p
-    REAL (pr), DIMENSION(nlocal) :: x_rndm
+    REAL (pr), DIMENSION(nlocal) :: Ma_m
     REAL (pr), DIMENSION(nlocal) :: rand_array
     REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
 
@@ -1385,8 +1373,6 @@ CONTAINS
   ELSE IF (IC_restart_mode .EQ. 0) THEN
      u = 0.0_pr
      !Set Density
-     u(:,nden)              = 1.0_pr
-     
      !parameters
      ALLOCATE(seed(2))
      SEED = (/54321,12345/)
@@ -1413,12 +1399,12 @@ CONTAINS
                                *(COS(2.0_pr*pi/ly*(x(:,2)-xyzlimits(1,2))*REAL(ky,pr))-1.0_pr) 
            IF (Nspec>1) THEN
               u(:,nspc(1)) = u(:,nspc(1)) + ly/lx*REAL(kx,pr)/REAL(ky,pr) &
-                            *(Cr*COS(2.0_pr*pi/lx*(x(:,1)-xyzlimits(1,1))*REAL(kx,pr))  &
-                             -Ar*SIN(2.0_pr*pi/lx*(x(:,1)-xyzlimits(1,1))*REAL(kx,pr))) &
-                               *COS(2.0_pr*pi/ly*(x(:,2)-xyzlimits(1,2))*REAL(ky,pr)) 
+                            *( Cr*COS(2.0_pr*pi/lx*(x(:,1)-xyzlimits(1,1))*REAL(kx,pr)) &
+                              +Ar*SIN(2.0_pr*pi/lx*(x(:,1)-xyzlimits(1,1))*REAL(kx,pr)) )
            END IF
         END DO
         END DO
+
      ELSE IF(dim ==3) THEN
 
         lz = xyzlimits(2,3) - xyzlimits(1,3)
@@ -1454,7 +1440,7 @@ CONTAINS
      u(:,nvel(1:dim)) = Uprime/SQRT(U2mean)*u(:,nvel(1:dim))
 !!! Poiseuille profile
 !       u(:,1) = u(:,1) - 0.0_pr*grad_P(1)/nu*(1.0_pr-x(:,2)**2)
-     u(:,nvel(1)) = u(:,nvel(1)) +  1.5_pr*(1.0_pr-x(:,2)**2) !background flow       !!$       CALL randspecU(iter)
+!     u(:,nvel(1)) = u(:,nvel(1)) +  1.5_pr*(1.0_pr-x(:,2)**2) !background flow       !!$       CALL randspecU(iter)
      
 
 !!$        OPEN (20, FILE='OS_eigenfunction_Rc4500_2_N2049.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
@@ -1496,45 +1482,27 @@ CONTAINS
         PRINT *, 'v max/min:', v_max,v_min 
         IF(dim == 3) PRINT *, 'w max/min:', w_max,w_min
      END IF 
-     !Set Energy for constant temperature
-     u(:,neng)              = 0.5_pr*(SUM(u(:,nvel(1:dim))**2,DIM=2))/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
-     !Set species
+
+     u = 0.0_pr
      IF (Nspec>1) THEN
-        u(:,nspc(1)) = u(:,nspc(1))/MAX(MAXVAL(u(:,nspc(1))),-MINVAL(u(:,nspc(1))))
-        u(:,nspc(1)) = 0.5_pr+0.5_pr*u(:,nspc(1))
+        u(:,nspc(1)) = 0.5_pr*(1.0_pr+COS(2.0_pr*pi/lx*(x(:,1)-xyzlimits(1,1))))
      END IF
-             
-     !Modify ICs for steady mean flow
-     !u(:,nvel(1))       = 1.0_pr
-     !u(:,neng)              = u(:,nvel(1))**2.0_pr/(2.0_pr*u(:,nden)) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
-
-     !introduce boundary conditions so that the code will adapt on IC's if
-     !necessary
-     DO ie = 1, ne_local
-        !--Go through all Boundary points that are specified
-        i_p_face(0) = 1
-        DO i=1,dim
-           i_p_face(i) = i_p_face(i-1)*3
-        END DO
-        DO face_type = 0, 3**dim - 1
-           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-              IF(nloc > 0 ) THEN 
-                 IF( ABS(face(2)) == 1  ) THEN  !Left and Right - Full
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
-                      u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
-                   ELSE IF(ie == neng) THEN
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst !temperatures
-                   END IF
-
-                 END IF
-              END IF
-           END IF
-        END DO
+     u(:,nden)  = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)) * rho_in(Nspec)
+     Ma_m(:)  = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)) * Ma_in(Nspec)**2
+     DO l=1,Nspecm
+        u(:,nden) = u(:,nden) + u(:,nspc(l))*rho_in(l) !rho_m
+        Ma_m(:) = Ma_m(:) + u(:,nspc(l))*Ma_in(l)**2 !rho_m
      END DO
-     
-
+     Ma_m = SQRT(Ma_m)
+     u(:,nden) = u(:,nden)*exp(-Ma_m**2*(x(:,2)-xyzlimits(2,2))/Fr)
+     DO l=1,Nspecm
+        u(:,nspc(l)) = u(:,nden)*u(:,nspc(l)) !rho_s
+     END DO
+     DO l = 1, dim
+        u(:,nvel(l)) = u(:,nden)*u(:,nvel(l))
+     END DO
+     !Set Energy for constant temperature
+     u(:,neng)              = 0.5_pr*(SUM(u(:,nvel(1:dim))**2,DIM=2))/u(:,nden) + u(:,nden)*user_Cv(u, ne_local, nlocal)*T_W
 
      nwlt_max = nwlt
      CALL parallel_global_sum(REALMAXVAL=nwlt_max)
@@ -1547,77 +1515,13 @@ CONTAINS
   IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
        CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
  
+
+!!$    DO i = 1, ne_local
+!!$       PRINT *,'init_cond i=',i,MINVAL(u(:,i)), MAXVAL(u(:,i))
+!!$    END DO
+
+
 END SUBROUTINE user_initial_conditions
-
-SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
-  IMPLICIT NONE
-  INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
-    REAL (pr), DIMENSION (nlocal,MAX(Nspecm,1)), INTENT(IN) :: Yloc
-    INTEGER, INTENT(IN) :: meth, myjl
-    LOGICAL, INTENT(IN) :: split
-    INTEGER :: i
-    REAL (pr), DIMENSION (nlocal,dim) :: du
-    REAL (pr), DIMENSION (nlocal,dim) :: d2u
-
-
-
-    IF (split) THEN 
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
-       d2u(:,1) = du(:,1)
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
-       IF (stepsplit) THEN
-          d2u(:,2) = 1.0_pr
-          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
-       ELSE
-          d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
-          DO i=1,Nspecm
-             d2u(:,2) = d2u(:,2) + Yloc(:,i)/MW_in(i)  !Y_l/W_l
-          END DO
-          d2u(:,2) = Yloc(:,1)/MW_in(1)/d2u(:,2)  !X_1
-          d2u(:,2) = (d2u(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-       END IF
-       d2u(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u(:,2)))
-       pderiv(:) = d2u(:,2)*d2u(:,1) + (1.0_pr - d2u(:,2))*du(:,1)
-    ELSE
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, meth, 10, 1, 1, 1)
-       pderiv(:) = du(:,1)
-    END IF
-  END SUBROUTINE dpdx
-
-  SUBROUTINE dpdx_diag (pd_diag,nlocal,Yloc,meth,myjl,split)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pd_diag
-    REAL (pr), DIMENSION (nlocal,MAX(Nspecm,1)), INTENT(IN) :: Yloc
-    INTEGER, INTENT(IN) :: meth, myjl
-    LOGICAL, INTENT(IN) :: split
-    INTEGER :: i
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-
-    IF (split) THEN 
-       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
-       pd_diag(:) = du_diag(:,1)
-       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
-       IF (stepsplit) THEN
-          d2u_diag(:,2) = 1.0_pr
-          d2u_diag(:,2) = (SIGN(d2u_diag(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
-       ELSE
-          d2u_diag(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)
-          DO i=1,Nspecm
-             d2u_diag(:,2) = d2u_diag(:,2) + Yloc(:,i)/MW_in(i)
-          END DO
-          d2u_diag(:,2)=Yloc(:,1)/MW_in(1)/d2u_diag(:,2)  !X
-          d2u_diag(:,2)=(d2u_diag(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-       END IF
-       d2u_diag(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u_diag(:,2)))
-       pd_diag(:) = d2u_diag(:,2)*pd_diag(:) + (1.0_pr - d2u_diag(:,2))*du_diag(:,1)
-    ELSE
-       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
-       pd_diag(:) = du_diag(:,1)
-    END IF
-  END SUBROUTINE dpdx_diag
-
 
   !--********************************  
   ! Arguments
@@ -1695,8 +1599,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                    ELSE IF(ie == nvel(1) ) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !-     u(denshift+iloc(1:nloc))   !Dirichlet conditions  - additional for couette flow
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
-                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) -0.5_pr*u(denshift+iloc(1:nloc))  - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*user_Cv (u_prev_timestep, ne_local, nlocal)*T_w     !Dirichlet conditions - Isothermal, no slip 
+                      ! once energy equition is coupled, Cv might need to be linerized
                    ELSE IF(Nspec > 1 .AND. ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN ! BC: dY/dn=0
                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))/u_prev_timestep(denshift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2) &
                            + u_prev_timestep(shift+iloc(1:nloc))/u_prev_timestep(denshift+iloc(1:nloc)) * &
@@ -1711,6 +1615,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !variable thresholding if Evolution eps is used, penalization generally uses interpolation
     IF ( do_Adp_Eps_Spatial_Evol ) &
     CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
+
+!!$    PRINT *,'algebraic_BC: ',MINVAL(u(:)), MAXVAL(u(:)),MINVAL(Lu(:)), MAXVAL(Lu(:))
 
   END SUBROUTINE user_algebraic_BC
 
@@ -1770,6 +1676,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                    ELSE IF(Nspec > 1 .AND. ie >= nspc(1) .AND. ie <= nspc(Nspecm)) THEN !BC: dY/dn = 0 
                       Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2) - du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc))
                    END IF
+!!$                   PRINT *,'algebraic_BC_diag:', face, MINVAL(ABS(Lu_diag(shift+iloc(1:nloc)))), MAXVAL(ABS(Lu_diag(shift+iloc(1:nloc))))
                 END IF
              END IF
           END IF
@@ -1779,6 +1686,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !varibale thresholding for evolution eps
     !IF ( do_Adp_Eps_Spatial_Evol ) &
     !CALL VT_algebraic_BC_diag (Lu_diag, du, nlocal, ne_local, jlev, meth) 
+
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -2059,7 +1967,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
      !     user_chi = 0.0_pr
      !END WHERE
 
-     WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
+     WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2 + (ABS(x(:,2)) - 0.7_pr )**2) <= 0.2_pr )
         user_chi = 1.0_pr
      ELSEWHERE
         user_chi = 0.0_pr
@@ -2148,12 +2056,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
   END SUBROUTINE user_bufferzone_BC_Drhs_diag 
 
-  SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
+  SUBROUTINE internal_rhs (int_rhs,u_integrated,addingon)
     USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, idim, ie, shift,  tempintd, jshift
@@ -2191,14 +2098,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
     p(:) = 1.0_pr
     IF (Nspec>1)  p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
-    props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
-    props(:,2) = p(:)/MW_in(Nspec)/Ma**2.0_pr !R_Nspec
+    props(:,1) = p(:)*cv_in(Nspec) !cv_misc
+    props(:,2) = p(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+    props(:,3) = p(:)*rho_in(Nspec) !rho_m
     DO l=1,Nspecm
-       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
-       props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l)/Ma**2.0_pr !R
+       props(:,1) = props(:,1) + v(:,dim+1+l)*cv_in(l) !cv
+       props(:,2) = props(:,2) + v(:,dim+1+l)*Ma_in(l)**2 !Ma^2
+       props(:,3) = props(:,3) + v(:,dim+1+l)*rho_in(l) !rho_m_ref
     END DO
-    p(:) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))/(props(:,1)/props(:,2)-1.0_pr)  !pressure
-    v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,nden)  !Temperature
+    p(:) = p_ref + (u_integrated(:,nden) - props(:,3) )/props(:,2)
+    v(:,dim+1) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))/props(:,1)/u_integrated(:,nden) !Temperature
 
     DO i = 1, dim
        v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
@@ -2208,7 +2117,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !--Form right hand side of Euler Equations
     !
     F(:,:) = 0.0_pr
-    DO j = 1+doBC, dim  !iterate across dimensions
+    DO j = 1, dim  !iterate across dimensions
        jshift=ne*(j-1)
        F(:,nden+jshift) = F(:,nden+jshift) + u_integrated(:,nvel(j)) ! rho*u_j
        DO i = 1, dim
@@ -2220,12 +2129,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress )) THEN  !IF doBC>0, these terms are done inside LODI subroutines,  ******problem location?
-          F(:,nvel(1)) = F(:,nvel(1)) - p(:)
-          F(:,neng)    = F(:,neng)    - p(:)*v(:,1)  
-    END IF
-
-
 
     !
     !-- Form right hand side of Navier-Stokes Equations
@@ -2247,62 +2150,51 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              END DO
           END DO
 
-          !Create biased region
-!!$          DO i = 1,dim+Nspec
-!!$             DO idim = 1,dim
-!!$                du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$             END DO
-!!$          END DO
-       END IF
-
-
-
-       p(:)=1.0_pr
-       IF (Nspec>1) p(:)=p(:)-SUM(v(:,dim+2:dim+Nspec),DIM=2)
-       !props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
-       props(:,1)=p(:)*mu_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
-       !props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
-       props(:,2)=p(:)*kk_in(Nspec) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)   !kk_Nspec
-       props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
-       IF (Nspec>1) THEN
-          DO l=1,Nspecm
-             props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !mu
-             props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l) * (1.0_pr+S1)/(v(:,dim+1) +S1)*(v(:,dim+1))**(1.5_pr)  !kk
-             props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
-          END DO
-       END IF
-       p(:) = du(1,:,1) !reuse of a variable
-       DO i = 2, dim
-          p(:) = p(:) + du(i,:,i) !du_i/dx_i
-       END DO
-       
-          d2u(:,:,:) = 1.0_pr
-       DO j = 1, dim
-          jshift=ne*(j-1)
-          DO i = 1, dim
-             F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re  
-          END DO
-          F(:,nvel(j)+jshift) = F(:,nvel(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:) * d2u(j,:,j)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
-          DO i = 1, dim
-             F(:,neng+jshift) =  F(:,neng+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
-          END DO
-          F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
-                                                                                  !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          p(:)=1.0_pr
+          IF (Nspec>1) p(:)=p(:)-SUM(v(:,dim+2:dim+Nspec),DIM=2)
+          props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
+          props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
+          props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
           IF (Nspec>1) THEN
              DO l=1,Nspecm
-                F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
-             END DO
-             F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
-             DO l=1,Nspecm
-                F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+                props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
+                props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
+                props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
              END DO
           END IF
-       END DO
+          p(:) = du(1,:,1) !reuse of a variable
+          DO i = 2, dim
+             p(:) = p(:) + du(i,:,i) !du_i/dx_i
+          END DO
+          
+          d2u(:,:,:) = 1.0_pr
+          DO j = 1, dim
+             jshift=ne*(j-1)
+             DO i = 1, dim
+                F(:,nvel(i)+jshift) = F(:,nvel(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re  
+             END DO
+             F(:,nvel(j)+jshift) = F(:,nvel(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:) * d2u(j,:,j)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             DO i = 1, dim
+                F(:,neng+jshift) =  F(:,neng+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+             END DO
+             F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
+             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+             IF (Nspec>1) THEN
+                DO l=1,Nspecm
+                   F(:,neng+jshift) =  F(:,neng+jshift) - u_integrated(:,nden)*cv_in(l)*v(:,dim+1)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+                END DO
+                F(:,neng+jshift) =  F(:,neng+jshift) +  u_integrated(:,nden)*cv_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+                DO l=1,Nspecm
+                   F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_integrated(:,nden)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+                END DO
+             END IF
+          END DO
+       END IF
     END IF
     IF (GRAV) THEN    
       shift = (neng-1)*ng   
       DO j=1,dim
-         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,nvel(j))*gr_in(Nspec*j)
+         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + u_integrated(:,nvel(j))*gr_in(j)
       END DO
     END IF
     tempintd=ne*dim
@@ -2322,12 +2214,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END DO
        END DO
        
-       !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
     END IF
     
     DO j = 1, dim
@@ -2335,22 +2221,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
 
-
           !IF (obstacle == .TRUE. .AND. (i == nden .OR. i == neng)) THEN  !add brinkman term to the continuity equation
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j 
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
-          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_integrated(:,nden)
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + gr_in(j)*u_integrated(:,nden)
        END IF
     END DO
  
     
     IF (imask_obstacle) THEN
-       IF(perturb_forcing) THEN
-             int_rhs((nvel(2)-1)*ng+1:nvel(2)*ng) = int_rhs((nvel(2)-1)*ng+1:nvel(2)*ng) + penal*0.25_pr*SIN(2.0_pr/3.0_pr*t)  !ERIC: assuming alpha = 5/3 and c = 0.4 for blasius
-       END IF
-
        !penalize energy for brinkman
        IF(brinkman_penal) THEN 
           int_rhs((nden-1)*ng+1:nden*ng) = int_rhs((nden-1)*ng+1:nden*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !brinkman on energy
@@ -2363,15 +2244,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
 
+!!$    DO i = 1, ne
+!!$       PRINT *,'internal_rhs i=',i,MINVAL(u_integrated(:,i)), MAXVAL(u_integrated(:,i))
+!!$    END DO
+!!$    PRINT *,'internal_rhs:',MINVAL(int_rhs(:)), MAXVAL(int_rhs(:))
+
+
   END SUBROUTINE internal_rhs
 
-  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,doBC,addingon)
+  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,addingon)
     USE penalization
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, idim, ie, shift,  vshift, jshift, tempintd
@@ -2391,15 +2277,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: diff_max,diff_min
     REAL (pr) , DIMENSION(2,ng,dim) :: bias_mask
 
+!!$    DO i = 1, ne
+!!$       PRINT *,'beg internal_Drhs i=',i,MINVAL(u_p(:,i)), MAXVAL(u_p(:,i)),MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
+!!$    END DO
+
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
     min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
-
-
-
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -2409,24 +2296,29 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
     p_prev(:) = 1.0_pr
     p(:) = 0.0_pr
-    IF (Nspec>1) p_prev(:) = (p_prev(:)-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
+    IF (Nspec>1) p_prev(:) = (p_prev(:)-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
     IF (Nspec>1) p(:)      =           -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
-    props_prev(:,1) = p_prev(:)*cp_in(Nspec) !cp0_Nspec
-    props_prev(:,2) = p_prev(:)/MW_in(Nspec)/Ma**2.0_pr !R0_Nspec
-    props(:,1)      = p(:)*cp_in(Nspec) !cp'_Nspec
-    props(:,2)      = p(:)/MW_in(Nspec)/Ma**2.0_pr !R'_Nspec
+    props_prev(:,1) = p_prev(:)*cv_in(Nspec) !cv_Nspec
+    props_prev(:,2) = p_prev(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+    props_prev(:,3) = p_prev(:)*rho_in(Nspec) !rho_m
+    props(:,1)      = p(:)*cv_in(Nspec) !cv'_Nspec
+    props(:,2)      = p(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+    props(:,3)      = p(:)*rho_in(Nspec) !rho_m'
     DO l=1,Nspecm
-       props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*cp_in(l) !cp0
-       props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)/MW_in(l)/Ma**2.0_pr !R0
-       props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*cp_in(l) !cp'
-       props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)/MW_in(l)/2.0_pr !R'
+       props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*cv_in(l) !cv
+       props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*Ma_in(l)**2 !Ma^2
+       props_prev(:,3) = props_prev(:,3) + v_prev(:,dim+1+l)*rho_in(l) !rho_ref
+       props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*cv_in(l) !cv
+       props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*Ma_in(l)**2 !Ma^2
+       props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*rho_in(l) !rho_ref'
     END DO
-    p_prev(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden))/(props_prev(:,1)/props_prev(:,2)-1.0_pr)  !pressure
-    p(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
-           (u_p(:,neng)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden)**2*u_p(:,nden)-SUM(u_prev(:,nvel(1):nvel(dim))*u_p(:,nvel(1):nvel(dim)),DIM=2)/u_prev(:,nden)) /  &
-             (props_prev(:,1)/props_prev(:,2)-1.0_pr) 
-    v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
-    v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,nden)/u_prev(:,nden)))/props_prev(:,2)/u_prev(:,nden)  !Temperature 
+    p_prev(:) = p_ref + (u_prev(:,nden) - 1.0_pr )/props_prev(:,2)
+    p(:) = u_p(:,nden)/props_prev(:,2) - (u_prev(:,nden) - 1.0_pr )/props_prev(:,2)**2*props(:,2)
+
+    v_prev(:,dim+1) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden))/props_prev(:,1)/u_prev(:,nden) !Temperature
+    v_prev(:,vshift+dim+1) = -v_prev(:,dim+1)/props_prev(:,1)*props(:,1) &
+         + ( u_p(:,neng) - (u_prev(:,neng)-SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden))*u_p(:,nden)/u_prev(:,nden) &
+            - SUM(u_p(:,nvel(1):nvel(dim))*u_prev(:,nvel(1):nvel(dim)),DIM=2)/u_prev(:,nden) )/u_prev(:,nden)/props_prev(:,1) !Temperature'
     
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
@@ -2437,7 +2329,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !--Form right hand side of Euler Equations
     !
     F(:,:) = 0.0_pr
-    DO j = 1+doBC, dim
+    DO j = 1, dim
        jshift=ne*(j-1)
        F(:,nden+jshift) = F(:,nden+jshift) + u_p(:,nvel(j)) ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
@@ -2449,16 +2341,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u_p(:,nvel(j))
        END DO
     END DO
-
-    IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
-       shift = (neng-1)*ng
-       props_prev(:,3)=props_prev(:,1)/props_prev(:,2)  !gamma/(gamma-1)0
-       CALL c_diff_fast(props_prev(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*(v_prev(:,1)*p(:)+v_prev(:,vshift+1)*p_prev(:)) !pu*d(gamma/(gamma-1))/dx
-       props(:,3)=((props(:,1)*props_prev(:,2)-props_prev(:,1)*props(:,2))/props_prev(:,2)**2) !gamma/(gamma-1)'
-       CALL c_diff_fast(props(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)*p_prev(:) !pu*d(gamma/(gamma-1))/dx
-    END IF
 
     !
     !-- Form right hand side of Navier-Stokes Equations
@@ -2482,38 +2364,24 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              END DO
           END DO
           
-          !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
        END IF
     
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
        IF (Nspec>1) p_prev(:) = (p_prev(:)-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
        IF (Nspec>1) p(:)      =           -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
-       !props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
-       props_prev(:,1) = p_prev(:)*mu_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu_Nspec - variable viscosity
-       !props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
-       props_prev(:,2) = p_prev(:)*kk_in(Nspec) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !kk0_Nspec
+       props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
+       props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
        props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
-       !props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
-       props(:,1)      = p_prev(:)*mu_in(Nspec) * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr) !mu'_Nspec !ERIC: double check for accuracy
-       !props(:,2)      = p(:)*kk_in(Nspec)  !kk'_Nspec
-       props(:,2)      = p_prev(:)*kk_in(Nspec)   * ((1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr) !kk'_Nspec
+       props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
+       props(:,2)      = p(:)*kk_in(Nspec)  !kk'_Nspec
        props(:,3)      = p(:)*bD_in(Nspec)  !bD'_Nspec
        DO l=1,Nspecm
-          props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !mu0
-          props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*kk_in(l) * (1.0_pr+S1)/(v_prev(:,dim+1) +S1)*(v_prev(:,dim+1))**(1.5_pr)  !kk0
+          props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l)  !mu0
+          props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*kk_in(l)   !kk0
           props_prev(:,3) = props_prev(:,3) + v_prev(:,dim+1+l)*bD_in(l)  !bD0
-          props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*mu_in(l) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !mu'
-          props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l) * (1.5_pr*(1.0_pr+S1)*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+S1) &
-        + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !kk'
+          props(:,1)      = props(:,1)      + v_prev(:,vshift+dim+1+l)*mu_in(l)  !mu'
+          props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l)  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
        p(:) = du(vshift+1,:,1) !reuse of a variable
@@ -2534,9 +2402,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) - props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)  
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           DO l=1,Nspecm
-             F(:,neng+jshift) =  F(:,neng+jshift) - u_prev(:,nden)*cp_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
+             F(:,neng+jshift) =  F(:,neng+jshift) - u_prev(:,nden)*cv_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
           END DO
-          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  u_prev(:,nden)*cp_in(Nspec)*v_prev(:,dim+1)*props_prev(:,3)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  u_prev(:,nden)*cv_in(Nspec)*v_prev(:,dim+1)*props_prev(:,3)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
           DO l=1,Nspecm
              F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - u_prev(:,nden)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
           END DO
@@ -2558,10 +2426,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           F(:,neng+jshift) =  F(:,neng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) - props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           DO l=1,Nspecm
-             F(:,neng+jshift) =  F(:,neng+jshift) - cp_in(l)*du(dim+1+l,:,j) * &
+             F(:,neng+jshift) =  F(:,neng+jshift) - cv_in(l)*du(dim+1+l,:,j) * &
                              ( u_p(:,nden)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,nden)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) ) * d2u(2,:,j)
           END DO
-          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * &
+          IF (Nspec>1) F(:,neng+jshift) =  F(:,neng+jshift) +  cv_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * &
                              ( u_p(:,nden)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,nden)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) ) * d2u(2,:,j)
           DO l=1,Nspecm
              F(:,nspc(l)+jshift) =  F(:,nspc(l)+jshift) - (u_p(:,nden)*props_prev(:,3)+u_prev(:,nden)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j)
@@ -2571,14 +2439,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (GRAV) THEN
       shift = (neng-1)*ng
       DO j=1,dim
-         DO l=1,Nspecm
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-(v_prev(:,dim+1+l)*u_p(:,nvel(j))+v_prev(:,vshift+dim+1+l)*u_prev(:,nvel(j)))*gr_in(l+Nspec*(j-1))
-         END DO
-         IF (Nspec>1) THEN
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - ((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u_p(:,nvel(j))-SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)*u_prev(:,nvel(j)) )*gr_in(Nspec*j)
-         ELSE
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - u_p(:,nvel(j))*gr_in(Nspec*j)
-         END IF
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + u_p(:,nvel(j))*gr_in(j)
       END DO
    END IF
     tempintd=ne*dim
@@ -2598,12 +2459,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END DO
        END DO
        
-       !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
     END IF    
 
     DO j = 1, dim
@@ -2614,14 +2469,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
-          DO l=1,Nspecm        
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_p(:,nspc(l))
-          END DO
-          IF (Nspec>1) THEN
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_p(:,nden)-SUM(u_p(:,nspc(1):nspc(Nspecm)),DIM=2))
-          ELSE
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_p(:,nden)
-          END IF
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + gr_in(j)*u_p(:,nden)
        END IF
     END DO
     
@@ -2638,15 +2486,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           int_Drhs((neng-1)*ng+1:neng*ng) = int_Drhs((neng-1)*ng+1:neng*ng) *(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal) !/porosity*(TANH(20.0_pr*((x(:,1)**2.0_pr+x(:,2)**2.0_pr)**0.5_pr - 0.25_pr)) + 1.0_pr)*SUM(du(neng,:,1:2)*obs_norm(:,1:2),DIM=2)!check if temperature in subroutine is formed same as TT in brinkman
        END IF
     END IF
+
+!!$    DO i = 1, ne
+!!$       PRINT *,'end internal_Drhs i=',i,MINVAL(u_p(:,i)), MAXVAL(u_p(:,i)),MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
+!!$    END DO
+!!$    PRINT *,'end internal_Drhs:',i,MINVAL(int_Drhs(:)), MAXVAL(int_Drhs(:))
+
   END SUBROUTINE internal_Drhs
 
-  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
+  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,addingon)
     USE penalization
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ll, ie, shift
@@ -2671,70 +2524,37 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
 
-
-
     int_diag = 0.0_pr
     DO l=1,Nspecm
        v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y0
     END DO
     v_prev(:,Nspec)=1.0_pr
-    IF (Nspec>1) v_prev(:,Nspec) = v_prev(:,Nspec)-SUM(v_prev(:,1:Nspecm),DIM=2)  !Y0_Nspec
+    IF (Nspec>1) v_prev(:,Nspec) = 1.0_pr-SUM(v_prev(:,1:Nspecm),DIM=2)  !Y0_Nspec
     props_prev(:,:)=0.0_pr
     DO l=1,Nspec
-       props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
-       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)/MW_in(l)/Ma**2.0_pr  !R0
+       props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cv_in(l)  !cp0
+       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)*Ma_in(l)**2  !Ma^2
        props_prev(:,4) = props_prev(:,1) + v_prev(:,l)*mu_in(l)  !mu0  ERIC: not set up for dynamic viscosity, not modularized
        props_prev(:,5) = props_prev(:,2) + v_prev(:,l)*kk_in(l)  !kk0
        props_prev(:,6) = props_prev(:,3) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
-    props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
    
-    IF(.TRUE.) THEN !overwrite props !ERIC: correct this because energy and momentum perturbation used to calculate temperature
-       p_prev(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u_prev(:,nden))/(props_prev(:,1)/props_prev(:,2)-1.0_pr)  !pressure    
-       T_prev(:,1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
-       DO i=1,dim !momentum diag terms
-          T_p_diag(:,i) =    ( u_prev(:,nvel(i))/u_prev(:,nden)) /  &
-               (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  
-       END DO
-       T_p_diag(:,dim+1) =    1.0_pr / (props_prev(:,1)/props_prev(:,2)-1.0_pr)/props_prev(:,2)/u_prev(:,nden)  !Energy diag term
-       !ERIC: develop props_p coefficient for energy and momentum
-       props_prev(:,4:5) = 0.0_pr
-       props_diag(:,:)   = 0.0_pr
-       DO l=1,Nspec
-          props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !mu0
-          props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)*(1.0_pr+S1)/(T_prev(:,1) +S1)*(T_prev(:,1))**(1.5_pr)   !kk0
-          !diag terms from Temperature-varying props
-          DO i = 1,dim
-             props_diag(:,i) = props_diag(:,i) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,i))/(T_prev(:,1)+S1) &
-                  + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,i) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', velocity
-          END DO
-          props_diag(:,dim+1) = props_diag(:,dim+1) + v_prev(:,l)*mu_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
-               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !mu', energy
-          props_diag(:,dim+2) = props_diag(:,dim+2) + v_prev(:,l)*kk_in(l)* ((1.5_pr*(1.0_pr+S1)*T_prev(:,1)**0.5_pr*T_p_diag(:,dim+1))/(T_prev(:,1)+S1) &
-               + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !kk', energy
-       END DO
-    END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
     !
     F(:,:,:) = 0.0_pr
-    DO j = 1+doBC, dim
+    DO j = 1, dim
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)
        END DO
-       F(:,nvel(j),j) = F(:,nvel(j),j) + u_prev(:,nvel(j))/u_prev(:,nden)*(2.0_pr-props_prev(:,3))
-       F(:,neng,j) = F(:,neng,j) + props_prev(:,3)*u_prev(:,nvel(j))/u_prev(:,nden)
+       F(:,nvel(j),j) = F(:,nvel(j),j) 
+       F(:,neng,j) = F(:,neng,j) + u_prev(:,nvel(j))/u_prev(:,nden)
        DO l=1,Nspecm
           F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)
        END DO
     END DO
 
-    IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
-       shift = (neng-1)*ng
-       CALL c_diff_fast(props_prev(:,1)/props_prev(:,2), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng)-du(1,:,1)*u_prev(:,nvel(1))/u_prev(:,nden)*(props_prev(:,3)-1.0_pr) !pu*d(gamma/(gamma-1))/dx
-    END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -2744,7 +2564,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           d2u(:,:,:) = 1.0_pr
        DO j = 1, dim
           DO l=1,Nspec
-             IF (Nspec>1) F(:,neng,j) =  F(:,neng,j) - props_prev(:,6)*du(l,:,j)*cp_in(l)/(props_prev(:,1)-props_prev(:,2))*d2u(2,:,j)
+             IF (Nspec>1) F(:,neng,j) =  F(:,neng,j) - props_prev(:,6)*du(l,:,j)*cv_in(l)/(props_prev(:,1)-props_prev(:,2))*d2u(2,:,j)
           END DO 
        END DO
        DO j = 1, dim
@@ -2755,7 +2575,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           shift=(nvel(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,nden)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(neng-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,nden)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,nden)/props_prev(:,1)*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(nspc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) +(props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
@@ -2778,6 +2598,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        int_diag((neng-1)*ng+1:neng*ng) = int_diag((neng-1)*ng+1:neng*ng)*(1.0_pr+ (1.0_pr/porosity-1.0_pr)*penal)
     END IF
         
+!!$    DO i = 1, ne
+!!$       PRINT *,'internal_Drhs_diag i=',i,MINVAL(u_prev(:,i)), MAXVAL(u_prev(:,i))
+!!$    END DO
+
   END SUBROUTINE internal_Drhs_diag
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -2786,7 +2610,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
-       CALL internal_rhs(user_rhs,u_integrated,0,0)
+
+    CALL internal_rhs(user_rhs,u_integrated,0)
 
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -2804,7 +2629,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
+       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0)
 
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -2830,7 +2655,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
 
  
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
+       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
 
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (buffBC) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -2947,7 +2772,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 !!$    IF(FWHstats) THEN  
 !!$       u_FWH(:,1) = u(:,nden)!density
-!!$       u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cp_in(Nspec)/ (1/MW_in(Nspec)/Ma**2.0_pr)-1.0_pr)  !pressure, is this even real???
+!!$       u_FWH(:,2) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(cv_in(Nspec)/ (1/MW_in(Nspec)/Ma**2)-1.0_pr)  !pressure, is this even real???
 !!$       DO i = 1,dim
 !!$          u_FWH(:,2+i) = u(:,nvel(i))/u(:,nden) !velocity
 !!$       END DO
@@ -3099,35 +2924,26 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
-    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
+    call input_real ('p_ref',p_ref,'stop',' p_ref: reference nondimensional presure')
+    call input_real ('T_w',T_w,'stop',' T_w: wall temperature')
+
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
-    call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
-    call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
 
-    call input_logical ('BC_perturb',BC_perturb,'stop', 'Boundary perturbation to aid transition')
-    call input_logical ('IC_blasius',IC_blasius,'stop', 'pseudo-blasius BL IC')
-    call input_logical ('perturb_forcing',perturb_forcing,'stop', 'volume forcing at unstable frequency')
-
- 
     Nspec=MAX(Nspec,1)
-  
-    ALLOCATE(gr_in(1:Nspec*dim))  
+    ALLOCATE(gr_in(1:dim))  
     ALLOCATE(bD_in(1:Nspec))
     ALLOCATE(mu_in(1:Nspec))
     ALLOCATE(kk_in(1:Nspec))
-    ALLOCATE(cp_in(1:Nspec))
-    ALLOCATE(MW_in(1:Nspec))
-    ALLOCATE(gamm(1:Nspec))
-    ALLOCATE(pureX(1:Nspec), pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), puregamma(1:Nspec), YR(1:Nspec))
+    ALLOCATE(Cv_in(1:Nspec))
+    ALLOCATE(Ma_in(1:Nspec))
+    ALLOCATE(rho_in(1:Nspec))
 
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
-    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
+    call input_real_vector ('Cv',Cv_in(1:Nspec),Nspec,'stop',' Cv')
+    call input_real_vector ('Ma',Ma_in(1:Nspec),Nspec,'stop',' Ma')
+    call input_real_vector ('rho',rho_in(1:Nspec),Nspec,'stop',' rho')
+
     call input_real ('buffU0',buffU0,'stop', 'buffU0: scale for convect BC')
-    buffU0 = buffU0/Ma
     call input_real ('buffSig',buffSig,'stop', 'buffSig: scale for buff BC')
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -3147,18 +2963,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
 
-    call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
-
-    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('polybuff',polybuff,'stop', 'polybuff: T to use polynomials for buff zone BCs,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
     call input_logical ('polyconv',polyconv,'stop', 'polyconv: T to use polynomials for conv zone BCs,  F to use tanh')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
-    call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
-    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
-    call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
-    call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
     call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
     call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
@@ -3264,47 +3073,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF (Nspec<2) adaptspconly=.FALSE. 
     IF (Nspec<2) adaptGradY=.FALSE. 
     IF (Nspec<2) saveGradY=.FALSE. 
-    IF (Nspec<2) splitFBpress=.FALSE. 
     Nspecm = Nspec - 1
 
-
-    IF (adaptAt) At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-
-
-    !ALIREZA: the body force is defined here
-    gr_in(:) = 0.0_pr  !g's by species, then dimension
-    !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-    grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re
-    Re_tau_hist = Re_tau_target 
-
-
-!    MW_in(:) = 1.0_pr
-    MW_in(:) = gamm(:)
-!    MW_in(1) = 1.0_pr+At
-    MW_in(1) = MW_in(1)+At
-!    IF (Nspec>1) MW_in(2) = 1.0_pr-At
-    IF (Nspec>1) MW_in(2) = MW_in(2)-At
-    YR(:) = MW_in(:) / SUM(MW_in(:))
-    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)/Ma**2.0_pr
-    gammR = SUM(cp_in(:)*YR(:))/(SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)/Ma**2.0_pr) )
+    gr_in(:) = 0.0_pr;  gr_in(2) = -1.0_pr; gr_in = gr_in/Fr
     mu_in(:) = 1.0_pr/Re
-!    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
-    kk_in(:) = 1.0_pr/Re/Pra/(gammR-1.0_pr)/Ma**2.0_pr
-
+    kk_in(:) = 1.0_pr/Re/Pra
     bD_in(:) = 1.0_pr/Re/Sc
-
-    gammBC(:)=gamm(1)
-    IF (Nspec>1) gammBC(2)=gamm(2)
-
-!!$    Tconst = 1.0_pr/Ma**2
-!!$    Pint = 1.0_pr/Ma**2
-
     Tconst = 1.0_pr
     Pint = 1.0_pr
 
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
-
      IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
      IF (NOT(ALLOCATED(Y0bot))) ALLOCATE(Y0bot(1:Nspec))
      IF (NOT(ALLOCATED(rhoYtopBC))) ALLOCATE(rhoYtopBC(1:Nspecm))
@@ -3314,11 +3092,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
-
-    halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
+     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
    
- 
-
     IF (buffcvd(1)<0.0_pr) THEN
        buffcvd(1)=halfdomsize*buffcvf(1)
     ELSE
@@ -3392,7 +3167,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
 
 
-    REAL (pr), DIMENSION(nwlt) :: a_wall
+    REAL (pr), DIMENSION(nwlt) :: Ma_m
     INTEGER :: face_type, nloc, wlt_type, k, j_df
     INTEGER :: ie, i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -3402,6 +3177,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
     REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt,3) :: props
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
@@ -3410,154 +3186,23 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     LOGICAL, SAVE :: header_flag = .TRUE.
 
-    IF(flag .EQ. 1) THEN
-    !Wall averaging:
-
-    j_wall = j_mn
-    IF(additional_planes_active) j_wall = j_additional_planes
-
-    DO i = 1,dim
-       v(:,i) = u(:,nvel(i))/u(:,nden)
-    END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
-
-    !IF(MOD(it,21)==0   ) THEN
-    IF(.TRUE.   ) THEN
-       tau_wall(:)     = 0.0_pr
-       a_total         = 0.0_pr
-       pts_total(:)    = 0
-       rho_wav         = 0.0_pr
-
-       DO j = 1, j_wall
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(2) == -1  ) THEN                                    !bottom wall
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                         tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
-                         rho_wav      = rho_wav + u(i_bnd,nden) 
-                         pts_total(1) = pts_total(1) + 1
-                         a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
-                      END DO
-                   END DO
-                END DO
-             ELSE IF( face(2) == 1  ) THEN                                 !top wall
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                         tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
-                         rho_wav      = rho_wav + u(i_bnd,nden) 
-                         pts_total(2) = pts_total(2) + 1
-                         a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
-                      END DO
-                   END DO
-                END DO
-             END IF
-          END DO
-       END DO
-
-       !Bulk averaged values
-       rho_m        = SUM(u(:,nden)*dA)
-       volume_total = SUM(dA)
-       !vel_bulk     = SUM(SQRT(SUM( u(:,nvel(1:dim))**2.0_pr, DIM=2)/u(:,nden)**2.0_pr)*dA)
-       vel_bulk     =  SUM(u(:,nvel(1))/u(:,nden)*dA) 
-   
-       !PRINT *, 'summing on proc', par_rank
-       !sum across processors
-       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
-       CALL parallel_global_sum(REAL    = rho_wav                    )   
-       CALL parallel_global_sum(REAL    = rho_m                      )   
-       CALL parallel_global_sum(REAL    = volume_total               )   
-       CALL parallel_global_sum(REAL    = vel_bulk                   )   
-       CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
-       CALL parallel_global_sum(REAL    = a_total                    )    !area_check
-
-       !SANITY CHECK
-       IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
-          PRINT *, 'WARNING: Total points on top and bottom walls do not agree', pts_total(1), pts_total(2)
-       END IF
-
-       !Wall averaging
-       tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
-       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
-       Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
-
-       !Bulk Averaging
-       rho_m    = rho_m/volume_total
-       vel_bulk = vel_bulk/volume_total
-
- 
-        !Temporal averaging
-       !wall
-       Re_tau_hist(MOD(it,20)+1)     = Re_tau
-       !bulk
-       Re_bulk_hist(MOD(it,20)+1)    = vel_bulk*Re 
-       Re_bulk                        = vel_bulk*Re 
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-       
-       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
-       grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.02_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-       grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-
-       grav_coeff_hist(MOD(it,20)+1) = grav_coeff 
-
-  
-         IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-         !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
-
-         IF(par_rank == 0) THEN 
-             PRINT *, '*********************************************************'
-             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
-            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
-            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
-             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
-             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
-             PRINT *,'**********************************************************'
-            
-             IF(header_flag) THEN
-                OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                  '%t      Re_bulk             Re_tau           vel_bulk'
-                header_flag = .FALSE.
-             END IF 
-
-             OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-             WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
-          END IF
-       END IF
-       Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/20.0_pr
-    END IF
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
     IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
 
-
-    d2u(1,:,2) = cp_in(Nspec) 
-    d2u(1,:,1) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 
-    IF (Nspec>1) d2u(1,:,2) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden))*cp_in(Nspec)
-    IF (Nspec>1) d2u(1,:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden))/MW_in(Nspec)/Ma**2.0_pr
+    props(:,1) = cv_in(Nspec) 
+    props(:,2) = Ma_in(Nspec)**2
+    props(:,3) = rho_in(Nspec)
+    IF (Nspec>1) props(:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden))*cv_in(Nspec)
+    IF (Nspec>1) props(:,2) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden))*Ma_in(Nspec)**2
+    IF (Nspec>1) props(:,3) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden))*rho_in(Nspec)
     DO l=1,Nspecm
-        d2u(1,:,2) = d2u(1,:,2) + u(:,nspc(l))/u(:,nden)*cp_in(l) !cp
-        d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l)/Ma**2.0_pr !R
+        props(:,1) = props(:,1) + u(:,nspc(l))/u(:,nden)*cv_in(l) !cv
+        props(:,2) = props(:,2) + u(:,nspc(l))/u(:,nden)*Ma_in(l)**2 !Ma^2
+        props(:,3) = props(:,3) + u(:,nspc(l))/u(:,nden)*rho_in(l) !rho_m
     END DO
+    u(:,nprs) = p_ref + (u(:,nden) - props(:,3) )/props(:,2)
 
-    u(:,nprs) = ( u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
-    IF (adapttmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
+    IF (adapttmp) u(:,nton) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/props(:,1)/u(:,nden) !Temperature
     IF (adaptvelonly) THEN
        DO i=1,dim
           u(:,nvon(i)) = u(:,nvel(i))/u(:,nden)
@@ -3567,29 +3212,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        DO i=1,Nspecm
           u(:,nson(i)) = u(:,nspc(i))/u(:,nden)
        END DO
-    END IF
-    IF (savebuoys) THEN
-       u(:,ndpx) = u(:,nprs)
-       DO i=1,Nspecm
-          u(:,nspc(i)) = u(:,nspc(i))/u(:,nden)
-       END DO
-       IF (Nspec>1) THEN
-          CALL dpdx (u(:,ndpx),nwlt,u(:,nspc(1):nspc(Nspecm)),2*methpd+meth,j_lev,splitFBpress)
-       ELSE
-          CALL dpdx (u(:,ndpx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
-       END IF
-       DO i=1,Nspecm
-          u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
-       END DO
-       DO i=1,nwlt
-          mygr=gr_in(Nspec)
-          IF (Nspec>1) mygr=mygr*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspecm))) /u(i,nden)   ) 
-          DO j=1,Nspecm
-             mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
-          END DO
-          u(i,nboy) =  u(i,ndpx) + mygr*u(i,nden)
-       END DO
-       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
     IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
        DO i=1,dim
@@ -3625,7 +3247,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              czn_max = xyzzone(2,1)
              xyzzone(1,1) = -Lczn
              xyzzone(2,1) =  Lczn
-             cczn = MINVAL(SQRT(gamm/MW_in*Tconst))
+             Ma_m(:) = 1.0_pr
+             IF (Nspec>1)  Ma_m = 1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden)
+             Ma_m(:) = Ma_m(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+             DO l=1,Nspecm
+                Ma_m(:) = Ma_m(:) + u(:,nspc(l))/u(:,nden)*Ma_in(l)**2 !Ma^2
+             END DO
+             Ma_m(:) = SQRT(Ma_m(:))
+             cczn = MINVAL(1.0_pr/Ma_m)
              tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
             IF (par_rank.EQ.0 .AND. verb_level>0) THEN
              PRINT *, '*****************************************************'
@@ -3666,7 +3295,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           !u(:,ncvtU) = x(:,1)**2
        END IF
 
-
   END SUBROUTINE user_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
@@ -3680,7 +3308,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
-          IF ( adaptMagVort .OR. saveMagVort )  u(:,nmvt) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          IF ( adaptMagVort .OR. saveMagVort )  u(:,nmvt) = SQRT(tmp(:,1)**2 + tmp(:,2)**2 + tmp(:,3)**2 )
           IF ( adaptComVort .OR. saveComVort )  THEN
              DO i=1,3
                 u(:,ncvt(4-i)) = tmp(:,4-i)
@@ -3700,7 +3328,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END IF
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .OR. saveMagVel) THEN
-          u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
+          u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2,DIM=2))
        END IF
     END IF
   END SUBROUTINE bonusvars_vel
@@ -3889,7 +3517,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr)                  :: min_h
-    REAL (pr), DIMENSION(nwlt) :: gam, sos
+    REAL (pr), DIMENSION(nwlt) :: sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr) :: min_w, max_w
 
@@ -3902,22 +3530,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL get_all_local_h (h_arr)
 
-    gam(:) = cp_in(Nspec)
-    sos(:) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 
-    IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspecm)),DIM=2)/ulocal(:,nden))/MW_in(Nspec)/Ma**2.0_pr !R_Nspec
-    DO l=1,Nspecm
-       gam(:) = gam(:) + ulocal(:,nspc(l))/ulocal(:,nden)*cp_in(l) !cp
-       sos(:) = sos(:) + ulocal(:,nspc(l))/ulocal(:,nden)/MW_in(l)/Ma**2.0_pr !R
+    DO i = 1, n_integrated
+       PRINT *,'cfl i=',i,MINVAL(ulocal(:,i)), MAXVAL(ulocal(:,i))
     END DO
-    gam(:) = gam(:)/(gam(:)-sos(:))
-    sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
+
+    sos =  user_sound_speed (ulocal, n_integrated, nwlt)
     maxsos = MAXVAL(sos(:))
+    PRINT *, 'maxsos=',maxsos
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
-
-!    maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)* SQRT(gam(:))     )
-    maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:))
+    maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2))/ulocal(:,nden)/sos(:))
 
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
@@ -3949,7 +3571,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
-    IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
+    IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2)) !viscous length/time scale
     !calculate current Re_tau
 
     IF(dim .EQ. 3) THEN
@@ -3983,6 +3605,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        
     END IF
     maxMa = MIN(maxMa,1.0_pr)
+
   END SUBROUTINE user_cal_cfl
 
   SUBROUTINE user_init_sgs_model( )
@@ -3995,19 +3618,41 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
   END SUBROUTINE  user_sgs_force
 
-  FUNCTION user_sound_speed (u, neq, nwlt)
+  FUNCTION user_sound_speed (u_loc, neq, nwlt)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nwlt, neq
-    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
-    REAL (pr), DIMENSION (nwlt) :: user_sound_speed,gam
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_loc
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+    INTEGER :: l
 
-    !user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1:dim))**2,DIM=2)/u(:,nden))) ! pressure
-    !PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "nden = ", nden, MINVAL(u(:, nden)), MAXVAL(u(:, nden))
-
-    gam(:) = cp_in(Nspec)
-    user_sound_speed(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/u(:,nden))! spd of snd = sqrt(gamma p/rho)
+    user_sound_speed(:) = 1.0_pr
+    IF (Nspec>1) user_sound_speed(:) = 1.0_pr - SUM(u_loc(:,nspc(1):nspc(Nspecm)),DIM=2)/u_loc(:,nden)
+    user_sound_speed(:) = user_sound_speed(:)*Ma_in(Nspec)**2 !(Ma_Nspec)^2
+    DO l=1,Nspecm
+       user_sound_speed(:) = user_sound_speed(:) + u_loc(:,nspc(l))/u_loc(:,nden)*Ma_in(l)**2 !Ma^2
+    END DO
+    PRINT *, 'rho:', MINVAL(u_loc(:,nden)),MAXVAL(u_loc(:,nden))
+    PRINT *, 'Ma_m^2:', MINVAL(user_sound_speed),MAXVAL(user_sound_speed)
+    user_sound_speed(:) = 1.0_pr/SQRT(user_sound_speed(:))
 
   END FUNCTION user_sound_speed
+
+  FUNCTION user_Cv (u_loc, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_loc
+    REAL (pr), DIMENSION (nwlt) :: user_Cv
+    INTEGER :: l
+
+    user_Cv(:) = 1.0_pr
+    IF (Nspec>1)  user_Cv(:) = 1.0_pr - SUM(u(:,nspc(1):nspc(Nspecm)),DIM=2)/u(:,nden)  !Y_Nspec
+    user_Cv(:) = user_Cv(:)*cv_in(Nspec)
+    DO l=1,Nspecm
+       user_Cv(:) = user_Cv(:) + u_loc(:,nspc(l))/u_loc(:,nden)*cv_in(l)
+    END DO
+
+  END FUNCTION user_Cv
+
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
@@ -4015,6 +3660,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt) :: rand_array
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
     INTEGER, SAVE :: add_noise=.TRUE.
+    INTEGER :: l
 
 !    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
 !    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
@@ -4033,15 +3679,28 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !        add_noise = .FALSE.
 !     END IF
 
+!!$    DO l = 1, n_var
+!!$       PRINT *,'pre_process i=',l,MINVAL(u(:,l)), MAXVAL(u(:,l))
+!!$    END DO
+
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
+    INTEGER :: l
+
     CALL user_pre_process
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+
+!!$    DO l = 1, n_var
+!!$       PRINT *,'post_process i=',l,MINVAL(u(:,l)), MAXVAL(u(:,l))
+!!$    END DO
+
+
   END SUBROUTINE user_post_process
 
 
