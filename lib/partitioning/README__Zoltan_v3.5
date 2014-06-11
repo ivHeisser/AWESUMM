@@ -1,0 +1,115 @@
+
+##################################################################################################################################
+How To   UNPACK & Build Zoltan Library v3.5  (  a zoltan-only download/build, i.e. not as part of Trilinos )::
+##################################################################################################################################
+
+
+
+1)  ========UNPACK===================================================================
+
+    Zoltan is provided as a compressed tar file. 
+   
+    1-1)  cd /lib/partitioning/
+    1-2)  tar -zxvf zoltan_distrib_v3.501.tar.gz
+
+
+2)  ========Build the Zoltan  Library===Using Autotools==============================
+
+    Users should not run autotools directly in the main Zoltan directory; rather they should create a build-directory (e.g., a subdirectory of the main Zoltan directory) 
+    in which they configure and build Zoltan. Say, for example, a user creates a directory called BUILD_DIR in the Zoltan directory. 
+    Then, to configure and build zoltan, the user would :
+
+    2-1) cd /Zoltan_v3.5/BUILD_DIR
+    2-2) ../configure   --prefix=full-path-to-BUILD_DIR   ( e.g. --prefix=/autohome/u116/alireza/wlt_3d/trunk/lib/partitioning/Zoltan_v3.5/steele )
+    2-3) make everything
+    2-4) make install
+
+
+
+
+NOTE: Do not forget to update   ZOLTANLIB and ZOLTANINC   in your machine-specific-makefile,  e.g.:
+      ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/steele/lib/ -lzoltan
+      ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/steele/include/
+
+
+
+
+
+Ref.: http://www.cs.sandia.gov/zoltan/ug_html/ug_usage.html
+
+
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+On  requin.sharcnet.ca  :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz
+unpack the archive
+mkdir Zoltan_v3.5/build
+cd Zoltan_v3.5/build
+export FCFLAGS='-I/opt/sharcnet/hpmpi/2.3.1/include -fno-second-underscore'
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-libs="-lmpi"
+make everything
+make install
+
+Ref. : Ticket 14523,  https://www.sharcnet.ca/my/problems/ticket/14523
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+On  orca.sharcnet.ca  :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+export FCFLAGS='-I/opt/sharcnet/openmpi/1.4.2/intel/include' 
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-libs="-lmpi_f90 -lmpi_f77 -lmpi" 
+make everything 
+make install
+
+Ref. : Ticket 14508,  https://www.sharcnet.ca/my/problems/ticket/14508
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+On  Janus (@ UC-Boulder)  using Intel-11 :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+use .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib 
+../configure --prefix=full-path-to-your-INSTALL_DIR --with-mpi-compilers=yes  
+make everything 
+make install
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+On  Janus (@ UC-Boulder)  using Intel-2011 :
+
+wget http://www.cs.sandia.gov/~kddevin/Zoltan_Distributions/zoltan_distrib_v3.501.tar.gz 
+unpack the archive 
+mkdir Zoltan_v3.5/build 
+cd Zoltan_v3.5/build 
+use .openmpi-1.4.3_ics-2011.0.013_torque-2.5.7_ib 
+../configure --prefix=full-path-to-your-INSTALL_DIR --enable-f90interface --disable-zoltan-cppdriver --with-mpi-compilers=yes  
+make everything 
+make install
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+
+Ref for -zoltan-cppdriver:  https://www.sharcnet.ca/my/problems/ticket/14523#c28
+
+  --enable-zoltan-cppdriver
+                          Enable Zoltan's C++ driver (default is yes)
+
+If you need to call Zoltan library from C++, then enable it, otherwise you don't need the C++ interface and can simply disable it to reduce library size and compilation time. 
+
+-------------------------------------------------------------------------------------------------------------------------------
+
+

@@ -1,0 +1,2540 @@
+Reading input file:sphere.inp
+********************************************************************
+file_gen = "sphere3d_Re550_n16_adapt."            #  base file name
+dimension =        3                              #  dim (2,3), # of dimensions
+IC_restart = F                                    #  T or F, restart a previous run. (multually exclusive with IC_from_file)
+IC_from_file = F                                  #  T read from IC file, F use built in IC, IC_restart determines if we will restart from it.
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.5000000E+01,-0.5000000E+01,-0.5000000E+01           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.5000000E+01, 0.5000000E+01, 0.5000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-02                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-02                          #  EPS used in run
+eps_expl =  0.1000000E-03                         #  EPSexpl used in explicit wavelet threshold filteirng
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        3                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        3                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        3                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        3                                   # J_MN
+J_MX =        7                                   # J_MX
+J_FILT =        7                                 # J_FILT
+j_IC =        7                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+coord_zone_min = -0.1500000E+02,-0.1500000E+02,-0.1500000E+02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1500000E+02, 0.1500000E+02, 0.1500000E+02           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+M_vector =        8,       8,       8           #  Mx, etc
+periodic =        1,       1,       1           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        3                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        3                                 # N_diff
+IJ_ADJ =        0,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.3500000E+01                            # tend
+dt =  0.2500000E-03                               # dt
+dtmax =  0.1000000E+01                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-02                          # dtwrite
+t_adapt =  0.1000000E-02                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.0000000E+00                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+eta_chi =  0.1000000E-02
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        2                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =        5                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6000000E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-04                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-02                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-02                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-02                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = F                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+ExplicitFilter = F                                # ExplicitFilter !apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F                              # ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
+mdl_filt_type_grid =        0                     # mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )
+mdl_filt_type_test =        6                     # mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )
+lowpass_filt_type =        0                      # lowpass_filt_type: 0 - volume averged, 1 - trapezoidal 
+tensorial_filt = F                                # tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines
+lowpass_filt_type_GRID =        0                 # lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal 
+lowpass_filt_type_TEST =        0                 # lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal 
+lowpassfilt_support =        2                    # lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support
+lowpassfilt_support_GRID =        0               # lowpassfilt_support_GRID: filter support for grid-filter level
+lowpassfilt_support_TEST =        0               # lowpassfilt_support_TEST: filter support for test-filter level
+SGS_model =        0                              # sgsmodel  !0=no model, >0 chooses a sgs model
+obstacle = T                                      # imask_obstacle! TRUE - there is an obstacle defined
+Re =  0.5500000E+03                               # Re: Reynolds number
+adaptMagVort = F                                  #  adaptMagVort, Adapt on the magnitude of vorticity
+adaptNormS = F                                    #  adaptNormS, Adapt on the L2 of Sij
+adaptMagVel = F                                   #  adaptMagVel, Adapt on the magnitude of velocity
+saveMagVort = T                                   #  if .TRUE. adds and saves magnitude of vorticity
+saveNormS = F                                     #  if .TRUE. adds and saves magnitude of strain rate
+R_obst =  0.5000000E+00                           # R_obst: radius of sphere
+ read from file input: Qplate(DEG)=
+ read from file input: Qplate(DEG)=
+ read from file input: Qplate(DEG)=
+divergence_correction = T                         #  if T, additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
+ read from file input: Qplate(DEG)=
+ 
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ 
+ *****************************************************
+ read from file input: Qplate(DEG)=
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ read from file input: Qplate(DEG)=
+ read from file input: Qplate(DEG)=
+ 
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ 
+ *****************************************************
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ read from file input: Qplate(DEG)=
+ 
+ 
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ read from file input: Qplate(DEG)=
+ read from file input: Qplate(DEG)=
+ 
+ 
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ 
+ 
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ **********************Setting up PDE*****************
+ CASE ISOTURB 
+ *****************************************************
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ n_integrated =            3
+ n_integrated =            3
+ *******************Variable Names*******************
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+                           U    
+                           V    
+ n_time_levels =            1
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+ n_var_time_levels =            3
+ n_time_levels =            1
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ n_var_time_levels =            3
+ ****************************************************
+ n_var =            6
+ n_var =            6
+ n_var_exact =            0
+ n_var_exact =            0
+ *******************Variable Names*******************
+ *******************Variable Names*******************
+                           U    
+                           U    
+                           V    
+                           V    
+                           W    
+                           W    
+                           P    
+                           P    
+                          Mask  
+                          Mask  
+                          modWij
+                          modWij
+ ****************************************************
+ ****************************************************
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+ n_integrated =            3
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+ n_integrated =            3
+ n_integrated =            3
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+ n_time_levels =            1
+ n_var_time_levels =            3
+ n_var =            6
+ n_var_exact =            0
+ *******************Variable Names*******************
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+                           U    
+                           U    
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+                           V    
+                           W    
+                           P    
+                          Mask  
+                          modWij
+ ****************************************************
+   #INT variables in (lh_wlt) ::                  172032
+   #INT variables in (lh_diff) ::                 258048
+   #REAL variables in (wgh_DB)    ::                 720252
+   #REAL variables in (wgh_df_DB) ::                1939140
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ scl_p=   1.00000000000000     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.48E+03 Drag_av =  1.48E+03 Drag_exp_av =  1.48E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4080E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4080E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.4080E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.51E+03 Drag_av =  1.51E+03 Drag_exp_av =  1.51E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4316E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4316E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.4316E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.50E+03 Drag_av =  1.50E+03 Drag_exp_av =  1.50E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4287E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.4287E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.4287E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.29E+03 Drag_av =  1.29E+03 Drag_exp_av =  1.29E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2468E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2468E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2468E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.29E+03 Drag_av =  1.29E+03 Drag_exp_av =  1.29E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2518E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2518E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2518E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.32E+03 Drag_av =  1.32E+03 Drag_exp_av =  1.32E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2756E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2756E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2756E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.33E+03 Drag_av =  1.33E+03 Drag_exp_av =  1.33E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2871E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2871E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2871E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.33E+03 Drag_av =  1.33E+03 Drag_exp_av =  1.33E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2894E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2894E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2894E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.33E+03 Drag_av =  1.33E+03 Drag_exp_av =  1.33E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.33E+03 Drag_av =  1.33E+03 Drag_exp_av =  1.33E+03
+ Lift =  0.00E+00 Lift_av =  0.00E+00 Lift_exp_av =  0.00E+00
+***********************************************************************
+ 
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-01 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E-02)
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0000.p0.res, ... for   10 processors
+ End of Initial Conditions
+CPU TIME (inputs and initializations) at #0 : 0.00000E+00, sum: 0.00000E+00
+CPU TIME (adapt to initial conditions) at #0: 2.10572E+02, sum: 2.09670E+03
+Start Time Integration
+
+ 
+ 
+Begin Iteration          1
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ scl_p=   1.73205080756888     
+ dt is increased toward original: dt=  2.500000000000000E-004
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  3.7742E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  1.2418E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  1.2418E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  4.1628E-03 scalecoeff =  1.0000E+00
+(before filtering =  4.1628E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  4.1628E-03 scalecoeff =  1.0000E+00
+(before filtering =  4.1628E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  4.1628E-03 scalecoeff =  1.0000E+00
+(before filtering =  4.1628E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.13E+03 Drag_av =  1.23E+03 Drag_exp_av =  1.33E+03
+ Lift =  9.21E-02 Lift_av =  4.60E-02 Lift_exp_av =  6.58E-05
+***********************************************************************
+ 
+ 
+ 
+Begin Iteration          2
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ scl_p=  4.162811566685638E-003
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  6.9957E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  2.4946E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  2.4946E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  7.8349E-03 scalecoeff =  1.0000E+00
+(before filtering =  7.8349E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  7.8349E-03 scalecoeff =  1.0000E+00
+(before filtering =  7.8349E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  7.8349E-03 scalecoeff =  1.0000E+00
+(before filtering =  7.8349E-03)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  9.67E+02 Drag_av =  1.14E+03 Drag_exp_av =  1.33E+03
+ Lift =  1.51E-01 Lift_av =  8.11E-02 Lift_exp_av =  1.74E-04
+***********************************************************************
+ 
+ 
+ 
+Begin Iteration          3
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ scl_p=  7.834891901540278E-003
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  9.7859E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  3.4876E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  3.4876E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  1.0959E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.0959E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  1.0959E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.0959E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  1.0959E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.0959E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  8.19E+02 Drag_av =  1.06E+03 Drag_exp_av =  1.33E+03
+ Lift =  1.90E-01 Lift_av =  1.08E-01 Lift_exp_av =  3.09E-04
+***********************************************************************
+ 
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration          4
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ scl_p=  1.095861316997431E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  1.2147E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  4.3238E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  4.3238E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  1.3599E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.3599E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  1.3599E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.3599E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  1.3599E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.3599E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  6.94E+02 Drag_av =  9.89E+02 Drag_exp_av =  1.33E+03
+ Lift =  2.11E-01 Lift_av =  1.29E-01 Lift_exp_av =  4.59E-04
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0001.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration          5
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ scl_p=  1.359923775564882E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  1.4128E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  5.0134E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  5.0134E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  1.5807E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.5807E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  1.5807E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.5807E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  1.5807E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.5807E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  5.88E+02 Drag_av =  9.23E+02 Drag_exp_av =  1.33E+03
+ Lift =  2.20E-01 Lift_av =  1.44E-01 Lift_exp_av =  6.55E-04
+***********************************************************************
+ 
+ 
+ 
+Begin Iteration          6
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ scl_p=  1.580743797719811E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  1.6174E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  5.7420E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  5.7420E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  1.8098E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.8098E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  1.8098E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.8098E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  1.8098E-02 scalecoeff =  1.0000E+00
+(before filtering =  1.8098E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  4.79E+02 Drag_av =  8.59E+02 Drag_exp_av =  1.33E+03
+ Lift =  2.20E-01 Lift_av =  1.55E-01 Lift_exp_av =  9.00E-04
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0002.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration          7
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ scl_p=  1.809843877017702E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  1.8201E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  6.4618E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  6.4618E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.0366E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.0366E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.0366E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.0366E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.0366E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.0366E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  3.71E+02 Drag_av =  7.98E+02 Drag_exp_av =  1.33E+03
+ Lift =  2.09E-01 Lift_av =  1.62E-01 Lift_exp_av =  1.19E-03
+***********************************************************************
+ 
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration          8
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ scl_p=  2.036633466012672E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.0096E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  7.1356E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  7.1356E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.2487E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.2487E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.2487E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.2487E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.2487E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.2487E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  2.69E+02 Drag_av =  7.39E+02 Drag_exp_av =  1.33E+03
+ Lift =  1.87E-01 Lift_av =  1.64E-01 Lift_exp_av =  1.51E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0003.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration          9
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ scl_p=  2.248696573636703E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.1745E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  7.7228E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  7.7228E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.4334E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.4334E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.4334E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.4334E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.4334E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.4334E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.81E+02 Drag_av =  6.84E+02 Drag_exp_av =  1.33E+03
+ Lift =  1.56E-01 Lift_av =  1.64E-01 Lift_exp_av =  1.85E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0004.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration         10
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ scl_p=  2.433399022122816E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.3061E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.1920E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.1920E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.5808E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.5808E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.5808E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.5808E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.5808E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.5808E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.11E+02 Drag_av =  6.31E+02 Drag_exp_av =  1.32E+03
+ Lift =  1.21E-01 Lift_av =  1.60E-01 Lift_exp_av =  2.17E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0005.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration         11
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ scl_p=  2.580784038611237E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.3999E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.5367E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.5367E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.6864E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.6864E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.6864E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.6864E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.6864E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.6864E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  6.10E+01 Drag_av =  5.84E+02 Drag_exp_av =  1.32E+03
+ Lift =  8.94E-02 Lift_av =  1.54E-01 Lift_exp_av =  2.47E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0006.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration         12
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ scl_p=  2.686410338238159E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.4598E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.7445E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.7445E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.7532E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7532E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.7532E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7532E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.7532E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7532E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  2.91E+01 Drag_av =  5.41E+02 Drag_exp_av =  1.31E+03
+ Lift =  6.76E-02 Lift_av =  1.47E-01 Lift_exp_av =  2.75E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0007.p0.res, ... for   10 processors
+ 
+ 
+Begin Iteration         13
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ scl_p=  2.753210739221577E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.4920E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.8582E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.8582E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.7891E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7891E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.7891E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7891E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.7891E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.7891E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  1.25E+01 Drag_av =  5.03E+02 Drag_exp_av =  1.31E+03
+ Lift =  5.88E-02 Lift_av =  1.41E-01 Lift_exp_av =  3.05E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0008.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration         14
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ scl_p=  2.789144597829564E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.5067E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.9089E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.9089E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.8055E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8055E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.8055E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8055E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.8055E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8055E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  5.37E+00 Drag_av =  4.70E+02 Drag_exp_av =  1.30E+03
+ Lift =  5.88E-02 Lift_av =  1.35E-01 Lift_exp_av =  3.42E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0009.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration         15
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ scl_p=  2.805524197746340E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.5131E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.9328E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.9328E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.8127E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8127E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.8127E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8127E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.8127E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8127E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  2.97E+00 Drag_av =  4.41E+02 Drag_exp_av =  1.29E+03
+ Lift =  6.14E-02 Lift_av =  1.31E-01 Lift_exp_av =  3.90E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0010.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ 
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ 
+ **********************************************************************
+ **********************************************************************
+Begin Iteration         16
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ scl_p=  2.812713372489714E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.5164E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.9400E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.9400E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.8161E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8161E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.8161E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8161E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.8161E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8161E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  2.19E+00 Drag_av =  4.15E+02 Drag_exp_av =  1.27E+03
+ Lift =  5.77E-02 Lift_av =  1.26E-01 Lift_exp_av =  4.46E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0011.p0.res, ... for   10 processors
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ 
+ 
+Begin Iteration         17
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ scl_p=  2.816128010269569E-002
+ Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   1 =  2.5190E-02 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   2 =  8.9463E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   3 =  8.9463E-03 scalecoeff =  1.0000E+00
+Scaling before taking vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E-02 scalecoeff =  1.0000E+01
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  2.8189E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8189E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  2.8189E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8189E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   3 =  2.8189E-02 scalecoeff =  1.0000E+00
+(before filtering =  2.8189E-02)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   5 =  2.2889E+02 scalecoeff =  1.0000E+01
+(before filtering =  2.2889E+01)
+ 
+****************** Statistics on the Fly *******************
+ Drag =  2.02E+00 Drag_av =  3.92E+02 Drag_exp_av =  1.26E+03
+ Lift =  4.82E-02 Lift_av =  1.22E-01 Lift_exp_av =  5.03E-03
+***********************************************************************
+ 
+ 
+ Saving Solution files: results/sphere3d_Re550_n16_adapt.0012.p0.res, ... for   10 processors
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ 
+ **********************************************************************
+ *                       divergence correction                        *
+ 
+ *                       divergence correction                        *
+ **********************************************************************
+Begin Iteration         18
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+ **********************************************************************
+ *                       divergence correction                        *
+ **********************************************************************
+
+------------------------------------------------------------
+Sender: LSF System <lsfadmin@lsfhost.localdomain>
+Subject: Job 702079: </opt/hpmpi/bin/mpirun -srun ./wlt_3d_parallel_sphere.out sphere.inp> Exited
+
+Job </opt/hpmpi/bin/mpirun -srun ./wlt_3d_parallel_sphere.out sphere.inp> was submitted from host <req769> by user <kevlahan>.
+Job was executed on host(s) <10*lsfhost.localdomain>, in queue <mpi>, as user <kevlahan>.
+</home/kevlahan> was used as the home directory.
+</work/kevlahan/wlt_3d/trunk/WorkCases/Nicholas/ExternalFlow> was used as the working directory.
+Started at Fri Aug 12 11:24:51 2011
+Results reported at Fri Aug 12 15:25:37 2011
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+/opt/hpmpi/bin/mpirun -srun ./wlt_3d_parallel_sphere.out sphere.inp
+------------------------------------------------------------
+
+TERM_RUNLIMIT: job killed after reaching LSF run time limit.
+Exited with exit code 140.
+
+Resource usage summary:
+
+    CPU time   : 143945.81 sec.
+    Max Memory :      1852 MB
+    Max Swap   :      2580 MB
+
+
+The output (if any) is above this job summary.
+
+
+
+PS:
+
+Read file <errfile> for stderr output of this job.
+
