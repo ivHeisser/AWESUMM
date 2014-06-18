@@ -1,0 +1,109 @@
+FOR  hound.sharcnet.ca
+======================
+
+1) export PATH=/work/alirezan/cmake/bin:$PATH
+   (please make sure that  "cmake --version"  returns  2.8.3 )
+
+2) cd  /work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_withTPL
+
+3) ../trilinos-10.6.1-Source/sampleScripts/hound_linux-mpi_wrapper_cmake_debug_ACML   (this is the cofigure script file which needs to be fixed)
+
+4) make 
+
+5) make install
+
+6) export PATH=/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_withTPL/include:/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_withTPL/lib:$PATH
+
+7) cd /work/alirezan/hound/The_Trilions_Project/Trilinos_Users/TrilinosUsers__EpetraOperatorAztecOO
+
+8) cmake CMakeLists.txt
+
+9) module load acml/ifort-int64/4.3.0
+
+10) make
+    here you will notice the link error  
+
+
+
+
+
+
+FOR  TG  Steele   Purdue   tg-steele.purdue.teragrid.org
+========================================================
+
+
+1) module load mpich2-1.3.1-intel64    OR   module load openmpi-1.5-intel64
+
+2) module load cmake
+   (please  make sure that  "cmake --version"  returns  2.8.0 or higher )
+
+3) cd  /usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_MKL
+
+4) ../trilinos-10.6.1-Source/sampleScripts/steele_linux-mpi_wrapper_cmake_debug_MKL   
+
+5) make 
+
+6) make install
+
+7) export PATH=/usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_MKL/include:/usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_MKL/lib:$PATH
+   OR   
+   setenv PATH /usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_MKL5/include:/usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_MKL5/lib:$PATH
+
+
+8) cd /usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/Trilinos_Users/TrilinosUsers__EpetraOperatorAztecOO
+
+9) cmake CMakeLists.txt
+
+10) make   
+    
+
+11) cd /usr/rmt_share/scratch95/a/alireza/The_Trilions_Project/Trilinos_Users/TrilinosUsers__EpetraOperatorAztecOO__makefile/
+
+12) make
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+FOR  hound.sharcnet.ca
+======================
+
+-D TPL_BLAS_LIBRARIES:STRING="-L/path/to/blas/lib -lblas" \
+-D TPL_LAPACK_LIBRARIES:STRING="-L/path/to/lapack/lib -llapack" \
+
+-L/opt/sharcnet/acml/current/pathscale64/lib -lacml -lpathfortran  
+
+-D TPL_BLAS_LIBRARIES:STRING="-L/opt/sharcnet/acml/current/pathscale64/lib -lblas" \
+-D TPL_LAPACK_LIBRARIES:STRING="-L/opt/sharcnet/acml/current/pathscale64/lib -llapack" \
+
+TPL_ENABLE_LAPACK:STRING=ON
+
+-L/opt/sharcnet/acml/current/pathscale64/lib -lacml -lpathfortran
+
+cmake --version
+export PATH=/work/alirezan/cmake/bin:$PATH
+cmake --version
+export PATH=/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug/include:/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug/lib:$PATH
+export PATH=/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_withTPL/include:/work/alirezan/hound/The_Trilions_Project/trilinos-10.6.1__Install_mpi_wrapper_debug_withTPL/lib:$PATH
+
+/opt/sharcnet/acml/current/pathscale-64bit/pathscale64/lib/
+
+/opt/sharcnet/acml/4.3.0/ifort-64bit/ifort64/lib
