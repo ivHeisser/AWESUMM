@@ -15,34 +15,34 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="C++\io.cxx">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="C++\interface.cxx">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="C++\tree.cxx">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="C++\amr.cxx">
-      <Filter>Source Files</Filter>
-    </ClCompile>
+    <ClInclude Include="..\C++\amr.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\interface.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\io.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\lowercase.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\C++\tree.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="C++\io.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="C++\interface.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="C++\lowercase.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="C++\tree.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="C++\amr.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
+    <ClCompile Include="..\C++\amr.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\interface.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\io.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\C++\tree.cxx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

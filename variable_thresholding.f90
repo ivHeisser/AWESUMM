@@ -20,7 +20,7 @@ MODULE VT !variable_thresholding
   USE share_kry
   USE vector_util_mod
   USE input_file_reader
-  USE SGS_incompressible
+  USE SGS_util
 
 ! #define DEBUG_INTERPOL
 ! #define DEBUG_VT

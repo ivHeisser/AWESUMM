@@ -1173,8 +1173,12 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t+dt)
      END IF
      
+     PRINT *, 'user_pre_process 0'
+
      CALL user_pre_process
      
+     PRINT *, 'user_pre_process 1'
+
      !
      !  time advancement 
      !
@@ -1186,6 +1190,7 @@ PROGRAM wavelet_transform
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
         
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
+        
      ELSE IF( time_integration_method == TIME_INT_RK ) THEN   
 
         IF (RKtype == 3) THEN 
@@ -1215,7 +1220,12 @@ PROGRAM wavelet_transform
      
      IF(use_lagrangian) CALL advance_lagrangian_partilces(t,dt)
 
+     PRINT *, 'user_post_process 0'
+
      CALL user_post_process
+
+     PRINT *, 'user_post_process 1'
+
      
      !debug
      IF ( BTEST(debug_level,0) ) THEN

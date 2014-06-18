@@ -370,17 +370,26 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
 
+    IF (IMEXswitch .LE. 0) THEN
 
-    CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          user_rhs(shift+1:shift+ng) = 0.0_pr
+       END DO
 
-    !--Form right hand side of heat equations
-    DO ie = 1, 1
-       shift = ng*(ie-1)
-       !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
-       user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
-    END DO
+    END IF
+    IF (IMEXswitch .GE. 0) THEN
 
-  !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
+       
+       !--Form right hand side of heat equations
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+          user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
+       END DO
+       !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+    END IF
 
   END FUNCTION user_rhs
 
@@ -399,13 +408,25 @@ CONTAINS
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
-    CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
+    IF (IMEXswitch .LE. 0) THEN
 
-    DO ie = 1, 1
-       shift = ng*(ie-1)
-       !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
-       user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
-    END DO
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          user_Drhs(shift+1:shift+ng) = 0.0_pr
+       END DO
+       
+    END IF
+    IF (IMEXswitch .GE. 0) THEN
+
+       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
+
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+          user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
+       END DO
+       
+    END IF
 
   END FUNCTION user_Drhs
 
@@ -423,16 +444,28 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
 
-    !
-    ! does not rely on u so we can call it once here
-    !
-    CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
+    IF (IMEXswitch .LE. 0) THEN
+       
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          user_Drhs_diag(shift+1:shift+ng) = 1.0_pr
+       END DO
 
-    DO ie = 1, 1
-       shift = ng*(ie-1)
-       !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
-       user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
-    END DO
+    END IF
+    IF (IMEXswitch .GE. 0) THEN
+
+       !
+       ! does not rely on u so we can call it once here
+       !
+       CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
+       
+       DO ie = 1, 1
+          shift = ng*(ie-1)
+          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+          user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
+       END DO
+
+    END IF
 
   END FUNCTION user_Drhs_diag
 
