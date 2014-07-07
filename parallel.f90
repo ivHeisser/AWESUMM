@@ -1995,7 +1995,7 @@ CONTAINS
     
     
     ! print decomposition statistics (if do_verb)
-    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
+    !CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
 
     

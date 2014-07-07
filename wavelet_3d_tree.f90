@@ -124,7 +124,6 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
     INTEGER :: i
     LOGICAL :: var_mask(n_var)
-
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.

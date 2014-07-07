@@ -206,21 +206,31 @@ CONTAINS
 
        ! Spatial Adaptive Epsilon
        IF( do_Adp_Eps_Spatial ) THEN
+          n_var_SCL_SGSD = n_var - 4
+          n_var_SCL_RD   = n_var - 3
           n_var_SGSD = n_var - 2
           n_var_RD   = n_var - 1    ! Becasue n_var_Epsilon  is the last n_var
        ELSE IF( do_Adp_Eps_Spatial_Evol ) THEN
+          n_var_SCL_SGSD = n_var - 3
+          n_var_SCL_RD   = n_var - 2       
           n_var_SGSD = n_var - 1
-          n_var_RD   = n_var        ! Becasue n_var_Epsilon  is the last n_var
+          n_var_RD   = n_var        
        ENDIF
           
        IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
 
+          n_var_interpolate(n_var_SCL_SGSD,:) = .TRUE.
+          n_var_interpolate(n_var_SCL_RD,:)   = .TRUE.
           n_var_interpolate(n_var_SGSD,:) = .TRUE.
           n_var_interpolate(n_var_RD,:)   = .TRUE.
 
           IF( saveSGSD ) THEN     
+             n_var_save(n_var_SCL_SGSD) = .TRUE.
+             n_var_save(n_var_SCL_RD)   = .TRUE.
              n_var_save(n_var_SGSD) = .TRUE.
              n_var_save(n_var_RD)   = .TRUE.
+             WRITE (u_variable_names(n_var_SCL_SGSD), u_variable_names_fmt) 'SCL_SGSD  '
+             WRITE (u_variable_names(n_var_SCL_RD),   u_variable_names_fmt) 'SCL_RD  '
              WRITE (u_variable_names(n_var_SGSD), u_variable_names_fmt) 'SGSD  '
              WRITE (u_variable_names(n_var_RD),   u_variable_names_fmt) 'RD  '
           ENDIF
@@ -238,6 +248,8 @@ CONTAINS
           IF( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. saveSGSD ) THEN
           PRINT *, 'n_var_SGSD        = ',  n_var_SGSD
           PRINT *, 'n_var_RD          = ',  n_var_RD
+          PRINT *, 'n_var_SCL_SGSD    = ',  n_var_SCL_SGSD
+          PRINT *, 'n_var_SCL_RD      = ',  n_var_SCL_RD
           END IF
           PRINT *, '- - - - - - - - - - - - - - - - - -'
           PRINT *, 'n_integrated      = ',n_integrated 
@@ -2411,7 +2423,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
        CALL parallel_global_sum( REAL=EpsSpatial_Forcing_TimeScale)
        EpsSpatial_Forcing_TimeScale = EpsSpatial_Forcing_TimeScale / ( SQRT(2.0_pr) * sumdA_global )
 
-       sgs_dissipation(:) = u_in(:,1)*mu_loc(:)* Smod_traceless(:)**2  !local resolved dissipation, re-use of variable
+       sgs_dissipation(:) = mu_loc(:)/u_in(:,1)* Smod_traceless(:)**2  !local resolved dissipation, re-use of variable
        call Set_Local_RD( sgs_dissipation, nlocal )
     END IF
     
@@ -2453,13 +2465,15 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
        !IF(par_rank ==0) PRINT *, 'cp', cv_loc*gamma_in
        !IF(par_rank ==0) PRINT *, 'R ', R_nondim
        
+       ! SGS_dissipation = -tau_ij * Sij
        ! calculate here for VT - any model (also needed later for LDKM)
+       ! ERIC: put control flag for VT/model and/or move aboce 
        sgs_dissipation(:) = 0.0_pr   ! t_ij * S_ij
        DO j = 1,3
-          sgs_dissipation(:) = sgs_dissipation(:) + tau_ij(:,j)*S_ij(:,j)     
+          sgs_dissipation(:) = sgs_dissipation(:) - tau_ij(:,j)*S_ij(:,j)     
        END DO
-       DO j = 4,6
-          sgs_dissipation(:) = sgs_dissipation(:) + 2.0_pr*tau_ij(:,j)*S_ij(:,j)     
+       DO j = 4,6 !symmetric tensor
+          sgs_dissipation(:) = sgs_dissipation(:) - 2.0_pr*tau_ij(:,j)*S_ij(:,j)     
        END DO
        ! Spatial Adaptive Epsilon
        IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
@@ -2541,11 +2555,11 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
 
           !KSGS: + tau_ij S_ij
           ! sgs_dissipation calculated earlier
-          sgs_mdl_force_cmp(:,5)       = sgs_mdl_force_cmp(:,5)       - sgs_dissipation(:)
-          sgs_mdl_force_cmp(:,n_var_k) = sgs_mdl_force_cmp(:,n_var_k) + sgs_dissipation(:)
+          sgs_mdl_force_cmp(:,5)       = sgs_mdl_force_cmp(:,5)       + sgs_dissipation(:)
+          sgs_mdl_force_cmp(:,n_var_k) = sgs_mdl_force_cmp(:,n_var_k) - sgs_dissipation(:)
 
 
-          IF(verb_level .GT. 0)         CALL disp_extrema('min/max( sgs_production_energy term):explicit = ',MINVAL( -sgs_dissipation(:) ),MAXVAL(-sgs_dissipation(:) )  )
+          IF(verb_level .GT. 0)         CALL disp_extrema('min/max( sgs_production_energy term):explicit = ',MINVAL( sgs_dissipation(:) ),MAXVAL(sgs_dissipation(:) )  )
           
           !Triple correlation + d^2 (tau_ij/rho)/dx_i dx_j
           DO i = 1,6
@@ -3468,7 +3482,27 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     END DO
     
     !----------------------------------END Calculate q_j (modeled)-------------------------------------- 
-    
+  
+    !------------------------- RESOLVED AND SGS SCALAR DISSIPATIONS-------------------------
+
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+
+       Tmptr = mu_loc(:)*dT(1,:,1)*dT(1,:,1)  ! Re-use of variable
+       DO i = 2,dim
+          Tmptr = Tmptr + mu_loc(:)*dT(1,:,i)*dT(1,:,i)
+       END DO
+
+       call Set_Local_SCL_RD ( Tmptr, nlocal)
+
+       Tmptr = -q_k(:,1)*dT(1,:,1)  ! Re-use of variable
+       DO i = 2,dim
+          Tmptr = Tmptr  -q_k(:,i)*dT(1,:,i)
+       END DO
+
+       call Set_Local_SCL_SGSD ( Tmptr, nlocal)
+       IF (par_rank .EQ. 0) PRINT *, 'Local SCL_SGSD and RD set'
+    END IF 
+ 
     IF (verb_level.GT.0) THEN
        IF(par_rank .EQ. 0) PRINT *, ''
        CALL disp_extrema('min/max( q_k ) = ',MINVAL(q_k),MAXVAL(q_k)  )
@@ -4682,6 +4716,53 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     ENDIF
     
    END SUBROUTINE Set_Local_SGSD
+
+  ! Spatial Adaptive Epsilon - Scalar Criteria
+  !****************************************************************************************
+  !*    Setting   Local_Resolved_Scalar_Dissipation(:)                                           *
+  !*    To        u(:,n_var_SCL_RD)                                                           *
+  !*                                                                                      *
+  !*    This Subroutine is called from "SUBROUTINE  sgs_compressible_force ( u, nlocal)"   *
+  !****************************************************************************************
+  SUBROUTINE  Set_Local_SCL_RD ( Local_SCL_RD_in, nlocal)
+    USE field            ! In order to have access to global u(:,n_var_RD)
+    USE parallel
+    IMPLICIT NONE
+
+    INTEGER,                       INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT (IN) :: Local_SCL_RD_in
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+         u(:,n_var_SCL_RD) = Local_SCL_RD_in(:)
+    ENDIF
+    
+   END SUBROUTINE Set_Local_SCL_RD
+
+  !******************************************************************************************
+  !*    Setting   Local_SubGridScale_Scalar_Dissipation(:)                                         *
+  !*    To        u(:,n_var_SGSD)                                                           *
+  !*                                                                                        *
+  !*    This Subroutine is called from "SUBROUTINE  sgs_compressible_force ( u, nlocal)"    *
+  !*    B/C  in  "SUBROUTINE  sgs_compressible_force",   u(:,n_var_SGSD) is NOT  accessible *
+  !******************************************************************************************
+  SUBROUTINE  Set_Local_SCL_SGSD ( Local_SCL_SGSD_in, nlocal)
+    USE field            ! In order to have access to global u(:,n_var_SGSD)
+    USE parallel
+    IMPLICIT NONE
+
+    INTEGER,                       INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT (IN) :: Local_SCL_SGSD_in
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+         u(:,n_var_SCL_SGSD) = Local_SCL_SGSD_in(:)
+    ENDIF
+    
+   END SUBROUTINE Set_Local_SCL_SGSD
+
 
    !******** Display Extrema********
    ! This subroutine is to make the code more legible with diagnostic output

@@ -593,7 +593,7 @@ END IF  !IF (  (IC_restart  ....
        ALLOCATE(Smod_vt(1:nwlt))
     END IF
     DO i=1,dim
-       IF(Compressible__AdpEpsSp)  v(:,i) = u(:,1+i)/u(:,1)
+       IF(Compressible__AdpEpsSp)  v(:,i) = u(:,1+i)/u(:,1)  ! Density in u(:,1)
        IF(.NOT.Compressible__AdpEpsSp)  v(:,i) = u(:,i)
     END DO
     CALL Sij(v(:,1:dim),nwlt,atmp1(:,1:dim*(dim+1)/2),Smod_vt,Compressible__AdpEpsSp)   !if compressible, make traceless
@@ -1319,14 +1319,15 @@ END IF  !IF (  (IC_restart  ....
            IF(imask_obstacle) THEN
               user_rhs(shift+1:shift+ng) = - SUM(v(:,1:dim)*du(ie,:,1:dim),DIM=2)  &
                    - Forcing_AdpEpsSpEvol(:)*(1.0_pr-penal) &       !only forcing outside, since inside is nonphysical
-                   + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)*(penal)
+                   !+ 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)*(penal)
+                   + 1.0_pr*C_nu_art_EpsEvol * delta(:)**2 * SUM(d2u(ie,:,:),2)*(penal)  ! because n_EpsEvol -> 0 in obstacle
               DO i=1,dim
                  atmp1(:,i) = 1.0_pr*nu_EpsEvol(:)*du(ie,:,i)*(1.0_pr-penal) 
               END DO
               CALL c_diff_fast(atmp1(:,1:dim), du(1:dim,:,1:dim),d2u(1:dim,:,1:dim),j_lev, ng, meth, 10, dim, 1, dim ) !ERIC: check that d2u is unaffected
               
               DO i = 1,dim
-                 user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(i,:,i)   !*(1.0_pr-penal)
+                 user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(i,:,i) *(1.0_pr-penal) ! ERIC: is 1-penal consistant?
               END DO
            ELSE
               user_rhs(shift+1:shift+ng) = - SUM(v(:,1:dim)*du(ie,:,1:dim),DIM=2)  &
@@ -1437,13 +1438,14 @@ END IF  !IF (  (IC_restart  ....
            IF(imask_obstacle) THEN
               user_Drhs(shift+1:shift+ng) = - SUM(v_prev(:,1:dim)*du(ie,:,1:dim), DIM=2)      &
                    -      SUM(v(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) &
-                   + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)*penal
+                   !+ 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)*penal
+                   + 1.0_pr*C_nu_art_EpsEvol * delta(:)**2 * SUM(d2u(ie,:,:),2)*penal  ! because n_EpsEvol -> 0 in obstacle
               DO i = 1,dim
                  atmp1(:,i) = 1.0_pr*nu_EpsEvol(:)*du(ie,:,i)*(1.0_pr-penal) 
               END DO
               CALL c_diff_fast(atmp1(:,1:dim), du(1:dim,:,1:dim),d2u(1:dim,:,1:dim),j_lev, ng, meth, 10, dim, 1, dim ) !ERIC: check that d2u is unaffected
               DO i = 1,dim
-                 user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)   + du(i,:,i)
+                 user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)   + du(i,:,i)*(1.0_pr-penal)
               END DO
 
            ELSE
@@ -1485,6 +1487,7 @@ END IF  !IF (  (IC_restart  ....
 
 
   SUBROUTINE user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    USE penalization
     IMPLICIT NONE
     
     INTEGER,                          INTENT(IN)    :: meth
@@ -1513,9 +1516,14 @@ END IF  !IF (  (IC_restart  ....
            END DO
            nu_EpsEvol(:) = C_nu_art_EpsEvol * delta(:)**2 * Smod_vt
 
-           user_Drhs_diag(shift+1:shift+ng) = - SUM(v_prev(:,1:dim)*du(:,1:dim),DIM=2)  &
-                + 1.0_pr*nu_EpsEvol(:) * SUM(d2u,2)  
-           
+           IF(imask_obstacle) THEN
+              user_Drhs_diag(shift+1:shift+ng) = - SUM(v_prev(:,1:dim)*du(:,1:dim),DIM=2)  &
+                   + 1.0_pr*nu_EpsEvol(:) * SUM(d2u,2)*(1.0_pr-penal) & 
+                   + 1.0_pr*C_nu_art_EpsEvol * delta(:)**2 * SUM(d2u,2)*penal  
+           ELSE
+              user_Drhs_diag(shift+1:shift+ng) = - SUM(v_prev(:,1:dim)*du(:,1:dim),DIM=2)  &
+                   + 1.0_pr*nu_EpsEvol(:) * SUM(d2u,2)  
+           END IF
         ELSE
            CALL Get_Local_RD( nu_EpsEvol, ng )  
            
@@ -2088,59 +2096,44 @@ END IF  !IF (  (IC_restart  ....
                  !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
                  !!!!
                  
-                 !Check Forcing for NaN
-                 DO i = 1,nwlt
-                    IF(ISNAN(u(j,n_var_SGSD))) PRINT *, 'NaN in SGSD'
-                    IF(ISNAN(u(j,n_var_RD)))   PRINT *, 'NaN in RD'
-                    IF(ISNAN(Smod_vt(j)))         PRINT *, 'NaN in Smod_vt'  
-                 END DO
+                 !!Check Forcing for NaN
+                 !DO j = 1,nwlt
+                 !   IF(ISNAN(u(j,n_var_SGSD))) PRINT *, 'NaN in SGSD'
+                 !   IF(ISNAN(u(j,n_var_RD)))   PRINT *, 'NaN in RD'
+                 !   IF(ISNAN(Smod_vt(j)))         PRINT *, 'NaN in Smod_vt'  
+                 !END DO
 
                 !Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt 
                  DO j=1, nwlt
                    !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
-                    IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr)  )   THEN
+                    !IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD)) .GT. 0.0_pr )   THEN
+                    IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD) .GT. 0.0_pr )   THEN
                    !IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  (u(j,n_var_RD) .NE. 0.0_pr)  )   THEN
                       !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
-                       Forcing_AdpEpsSpEvol_out(j)   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt(j) 
+                       Forcing_AdpEpsSpEvol_out(j)   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt(j)/SQRT(2.0_pr) 
                     ELSE
                        Forcing_AdpEpsSpEvol_out(j)   =   0.0_pr
                     END IF
                  END DO
 
-                 tmp1 = MINVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
-                 tmp2 = MAXVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
-                 tmp3 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) ) !/ nwlt
-                 tmp4 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) * dA(:) )
-                 CALL parallel_global_sum( REALMINVAL=tmp1 )
-                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
-                 CALL parallel_global_sum( REAL=tmp3 )
-                 CALL parallel_global_sum( REAL=tmp4 )
-                 tmp3 = tmp3 / nwlt_global
-                 tmp4 = tmp4 / sumdA_global
-           
-                 tmp5 = MINVAL( Smod_vt )
-                 tmp6 = MAXVAL( Smod_vt )
-                 tmp7 = SUM(    Smod_vt ) !/ nwlt
-                 tmp8 = SUM(    Smod_vt * dA(:) )
-                 CALL parallel_global_sum( REALMINVAL=tmp5 )
-                 CALL parallel_global_sum( REALMAXVAL=tmp6 )
-                 CALL parallel_global_sum( REAL=tmp7 )
-                 CALL parallel_global_sum( REAL=tmp8 )
-                 tmp7 = tmp7 / nwlt_global
-                 tmp8 = tmp8 / sumdA_global           
-           
-                 IF (par_rank.EQ.0) THEN
-                    OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')
-                    IF ( start ) THEN
-                       WRITE(UNIT=UNIT_VT_STATS_EVOL,ADVANCE='YES', FMT='( a )' ) &
-                         '%Time             Nwlt            % VT:  EpsSpatial_Forcing_TimeScale          (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )          (Min,Max,Mean,VolumeAverage)( |S| ) [Local Time-Scale] '
+
+              CASE(26)   ! Constant dissipation - Compressible SCALES 
+                 !!!!  For case ::   sgs_compressible_external.f90
+                 !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
+                 !!!!  Giuliano's formulation of SGSD ratio:  SGSD/RD
+                 
+
+                !Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt 
+                 DO j=1, nwlt
+                   !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
+                    IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 ) .AND.  u(j,n_var_SGSD) .GT. 0.0_pr )   THEN
+                   !IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 )  .AND.  (u(j,n_var_RD) .NE. 0.0_pr)  )   THEN
+                      !IF ( (u(j,n_var_SGSD)+u(j,n_var_RD)) .EQ. 0.0_pr ) PRINT *, 'Error ::   (u(j,n_var_SGSD)+u(j,n_var_RD)) = 0.0'
+                       Forcing_AdpEpsSpEvol_out(j)   =   ( SQRT(u(j,n_var_SGSD))  -  SQRT(Psgs_diss_goal__AdpEpsSp*MAX(u(j,n_var_RD),0.0_pr)) )  / SQRT(MAX(2.0_pr*nu,0.0_pr))/SQRT(u(j,1))  ! nu approximated by nu_nominal (1/Re)
+                    ELSE
+                       Forcing_AdpEpsSpEvol_out(j)   =   0.0_pr
                     END IF
-                    start = .FALSE.
-                    WRITE (UNIT_VT_STATS_EVOL,'(es13.6,5x, I10,5x, F12.5,18x, 4(F12.5,1x), 7x, 4(F12.5,1x))') t, nwlt_global, EpsSpatial_Forcing_TimeScale, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8
-                    CLOSE (UNIT=UNIT_VT_STATS_EVOL)
-                 END IF
-
-
+                 END DO
 
 
 
@@ -2198,6 +2191,45 @@ END IF  !IF (  (IC_restart  ....
            END IF
        END IF
 
+       !Compressible statistics
+       IF ( (Forcing_Type__AdpEpsSp .GE. 25) .AND. (Forcing_Type__AdpEpsSp .LE. 26) ) THEN
+
+                 tmp1 = MINVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
+                 tmp2 = MAXVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
+                 tmp3 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) ) !/ nwlt
+                 tmp4 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) * dA(:) )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp3 = tmp3 / nwlt_global
+                 tmp4 = tmp4 / sumdA_global
+           
+                 tmp5 = MINVAL( Smod_vt )
+                 tmp6 = MAXVAL( Smod_vt )
+                 tmp7 = SUM(    Smod_vt ) !/ nwlt
+                 tmp8 = SUM(    Smod_vt * dA(:) )
+                 CALL parallel_global_sum( REALMINVAL=tmp5 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp6 )
+                 CALL parallel_global_sum( REAL=tmp7 )
+                 CALL parallel_global_sum( REAL=tmp8 )
+                 tmp7 = tmp7 / nwlt_global
+                 tmp8 = tmp8 / sumdA_global           
+           
+                 IF (par_rank.EQ.0) THEN
+                    OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')
+                    IF ( start ) THEN
+                       WRITE(UNIT=UNIT_VT_STATS_EVOL,ADVANCE='YES', FMT='( a )' ) &
+                         '%Time             Nwlt            % VT:  EpsSpatial_Forcing_TimeScale          (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )          (Min,Max,Mean,VolumeAverage)( |S| ) [Local Time-Scale] '
+                    END IF
+                    start = .FALSE.
+                    WRITE (UNIT_VT_STATS_EVOL,'(es13.6,5x, I10,5x, F12.5,18x, 4(F12.5,1x), 7x, 4(F12.5,1x))') t, nwlt_global, EpsSpatial_Forcing_TimeScale, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8
+                    CLOSE (UNIT=UNIT_VT_STATS_EVOL)
+                 END IF
+
+
+
+       END IF
 
     END IF   ! IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) 
 

@@ -1486,6 +1486,7 @@ CONTAINS
   ! GridTest_filt: 0 - grid level filter, 1 - test level filter
   !
   SUBROUTINE mdl_filt_by_type(u_in,ne_local,GridTest_filt)
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: ne_local, GridTest_filt
     REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (INOUT) :: u_in
@@ -1502,7 +1503,7 @@ CONTAINS
        IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
           CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
                lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
-          IF (verb_level.GT.0) PRINT *, 'mdl_filt_by_type=local_lowpass'
+          IF (verb_level.GT.0 .AND. par_rank .EQ. 0) PRINT *, 'mdl_filt_by_type=local_lowpass'
        ELSE
           CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
        END IF
