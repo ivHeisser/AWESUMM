@@ -1,6 +1,6 @@
 #------------------------------------------------------------------#
 # General input file format                                        #
-                                                                  #
+#                                                                  #
 # comments start with # till the end of the line                   #
 # string constant are quoted by "..." or '...'                     #
 # boolean can be (T F 1 0 on off) in or without ' or " quotes      #
@@ -15,25 +15,23 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'benchmark_LDKM_3d_R2000_M0p3.vt.div_f.'
-#file_gen = 'sgs_compressible_external.'
-results_dir = '/usr/var/tmp/erbr9570/cylinder_LDKM/testing/'
-#results_dir = './results_test/'
+file_gen = 'sphere_LDKM_3d_R1000_M0p7_VT0p3_eps5e-2_noNormS_SGSD_RATIO.'
+results_dir = '/usr/var/tmp/erbr9570/sphere_LDKM/results_sphere_LDKM_3d_R1000_M0p7_RATIO_VT0p3/'
+#results_dir = '/work/erbr9570/channel_DNS/R3000_Rt200_M1p5/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 3		#  dim (2,3), # of dimensions
-coord_min = -6.0,-6.0,-1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  11.0, 6.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -9.0,-9.0,-9.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  20.0, 9.0, 9.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 6                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3         	#  J_MN
-#J_MX = 6            	#  J_MX
-J_MX = 8            	#  J_MX- debugging
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -42,11 +40,11 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 34,24,2	#  Mx, etc
+M_vector = 29,18,18	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
-periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -55,9 +53,9 @@ i_l = 100000        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-1  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-1 	#  EPS used in run  
-eps_adapt_steps = 0050             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 5.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 5.0000000e-3  	#  EPS used in run  
+eps_adapt_steps = 0100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -66,7 +64,7 @@ N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.5           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -79,7 +77,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
 do_Adp_Eps_Spatial_Evol   = T              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
 
-IC__AdpEpsSp__from_file   = T             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
+IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
                                            # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
                                            # This parameter is required only for  IC_restart_mode=3
                                            # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
@@ -88,14 +86,14 @@ Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to 
 Compressible__AdpEpsSp    = T              # Compressible-compatible VT routines 
 Wdns__AdpEpsSp            = F              # Use WDNS criteria
 Wdns_goal__AdpEpsSp       = 0.3            # WDNS goal parameter 
-eps_IC__AdpEpsSp          = 0.05            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
-eps_min__AdpEpsSp         = 0.05            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
-eps_max__AdpEpsSp         = 0.3            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
+eps_IC__AdpEpsSp          = 0.005            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
+eps_min__AdpEpsSp         = 0.005            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
+eps_max__AdpEpsSp         = 0.05            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
 max_eps_scale__AdpEpsSp   = 0.05            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
 Forcing_Factor__AdpEpsSp  = 100.0          # Factor   of   Epsilon Change   due to   Forcing Term
 C_nu_art_EpsEvol          = 2.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
-Forcing_Type__AdpEpsSp    = 25             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
-Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
+Forcing_Type__AdpEpsSp    = 26             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
+Choice__AdpEpsSp          = 2              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
                                            # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
 
 
@@ -120,7 +118,7 @@ IC_Type = 0        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #Vertex2__Triangle = 0.2, 0.2, 0.0
 #Vertex3__Triangle = 0.3, 0.1, 0.0
 
-#saveSGSD = T     # Save the Resolved SGS Dissipation
+saveSGSD = T     # Save the Resolved SGS Dissipation
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -128,16 +126,15 @@ IC_Type = 0        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
-t_begin = 5.6000e-01   	#  tbeg  
-t_end = 3.00000e+02	#  tend  
-dt = 5.00000e-04      #  dt
-#dt = 1.00000e-05      #  dt
-dtmax = 2.0000000e-03 	#  dtmax
+t_begin = 5.0000e+01   	#  tbeg  
+t_end = 4.00000e+02	#  tend  
+dt = 2.00000e-03      #  dt
+dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 2.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 6.0000000e-01 	#  cflmax
+cflmax = 8.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -149,10 +146,9 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0056      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0700      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/usr/var/tmp/erbr9570/cylinder_LDKM/testing/benchmark_LDKM_3d_R2000_M0p3.highres.0056.com.res'
-#IC_filename = '/usr/var/tmp/erbr9570/cylinder_DNS/IC/benchmark_DNS_3d_R200_M0p3.IC.0100.com.res'
+IC_filename = '/usr/var/tmp/erbr9570/sphere_DNS/IC_harold/results_sphere_DNS_3d_R1000_M0p7/sphere_DNS_3d_R1000_M0p7.0700.com.res'
 #IC_filename = '/usr/var/tmp/erbr9570/cylinder_DNS/results_benchmark_DNS_3d_R500_M0p3/aspect2L2L2/IC_janus/benchmark_DNS_3d_R500_M0p3_aspect2L2L2.0050.com.res'
 IC_SINGLE_LOOP       = T
 #IC_repartition      = T
@@ -173,12 +169,13 @@ domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
                       #       3 Zoltan library, Hypergraph
+                      #       4 Zoltan library, HSFC
                       #       10 tree number
                       #       11 tree number as if the boundaries are excluded
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 2
-domain_imbalance_tol = 0.1,0.65,0.98
+domain_imbalance_tol = 0.35,0.75,0.90
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -186,7 +183,7 @@ domain_imbalance_tol = 0.1,0.65,0.98
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
 debug_level               = 0      #  debug
-verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
@@ -264,7 +261,7 @@ clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
 postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
 clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
 delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        	= F 	# ksgs_initialize: initialize k_sgs to a background state
+ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -312,11 +309,11 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ################################
 
 ########## NONDIMENSIONALS ##########
-Re  = 2.0000000e+03          #  Re: Reynolds Number
+Re  = 1.0000000e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 3.0000000e-01          #  Ma: Mach Number
+Ma  = 7.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.4122000e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
@@ -346,7 +343,7 @@ buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use alg
    buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 diffBC = F     # diffBC: T to use buff zone diffusion
    buff_visc = 1.000e-01   # buff_visc: buffer zone diffusion coefficient
-buff_thick = -1.0, 1.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
+buff_thick = -1.0, 2.0, 1.0, 1.0, 1.0, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #########################################
 
 ########## COORDZONE ##########
@@ -380,33 +377,31 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
-    adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
-    adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = T  # adaptNormS: Adapt on the L2 of Sij
-    adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
-    saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
-    saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
-    saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
-    saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
-    saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
-    saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
-    saveQcrit    = T  # saveQcrit: save Q criterion
-    saveQ_k      = F  # saveQ_k:  save q_k
+    adaptMagVort = T  	# adaptMagVort: Adapt on the magnitude of vorticity
+    MagVortScale = 1.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
+    adaptComVort = F  	# adaptComVort: Adapt on the components of vorticity
+    adaptMagVel  = F  	# adaptMagVel: Adapt on the magnitude of velocity
+    adaptNormS   = F  	# adaptNormS: Adapt on the L2 of Sij
+    adaptGradY   = F  	# adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
+    saveMagVort  = T  	# saveMagVort: if T adds and saves magnitude of vorticity
+    saveComVort  = F  	# saveComVort: if T adds and saves components of vorticity
+    saveMagVel   = F  	# saveMagVel: if T adds and saves magnitude of velocity
+    saveNormS    = T  	# saveNormS: if T adds and saves magnitude of strain rate
+    saveGradY    = F  	# saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
+    saveUtil     = F  	# saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveQcrit    = T  	# saveQcrit: save Q criterion
 #####################################
 
 ############Obstacle############    ERIC: not used for channel flow
     obstacle = T                # T to use  penalization  
     vp       = T		# use Volume penalization
-    interpolate_dist = F
+    interpolate_dist       = F		# use Volume penalization
     stationary_obstacle = T     # obstacle is stationary
     conv_drho = T
     meth_vect_diff = T          # use vector to take derivatives using multiple methods
  
     read_geometry = F 		# TRUE - the geometry for the obstacle is read from IGS geometry file
     file_geom = 'cylinder.IGS'  # geometry file name in local directory ./geometry
-
-
 
     smooth_dist = F # T smoothes distance function prior finding the normal
     deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
@@ -438,9 +433,19 @@ buff_thick = -1.0, 1.0, 1.0, 1.0, 0.0, 0.0       # buff_thick:  thickness of Fre
 
 
     visc_factor_n = 1.0          #based on cellular reynolds number
-    visc_factor_d = 0.5          #to resolve internal boundary layer
+    visc_factor_d = 0.2          #to resolve internal boundary layer
  
 #########################################
+
+###############################################################################################################################################################
+# ADD_POINTS
+additional_points_active = F #  if T adds nodes for additional user specified planes and activates the module
+j_additional_points = 5      #  level at which points on the planes are addded
+n_additional_points = 15     #  number of additional planes to be added
+x_points =  2.0,  2.0, 2.0,  2.0,  5.75, 5.75, 5.75, 5.75, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5  #  x-coordinates for additional planes
+y_points =  0.3, -0.3, 0.0,  0.0,  0.3, -0.3,  0.0,  0.0,  0.0, 0.0, 0.0,  0.0,  0.0,  0.0,  0.0  #  y-coordinates for additional planes
+z_points =  0.0,  0.0, 0.3, -0.3,  0.0,  0.0,  0.3, -0.3,  0.0, 0.0, 0.0,  0.0,  0.0,  0.0,  0.0  #  z-coordinates for additional planes
+###############################################################################################################################################################
 
 ##########FWH Controls##################
     additional_nodes_active = F      # include additional nodes for patches

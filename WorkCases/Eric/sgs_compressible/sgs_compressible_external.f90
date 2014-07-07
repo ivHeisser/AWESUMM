@@ -11,7 +11,7 @@ MODULE user_case_vars
   USE precision
  ! REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At
   INTEGER :: Nspec, Nspecm
-  INTEGER :: nden, neng, nprs,ndrho!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+  INTEGER :: nden, neng, nprs,ndrho!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,nutil
   INTEGER, ALLOCATABLE :: nvel(:)!, nspc(:), nvon(:), nson(:) 
   LOGICAL :: no_slip ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: conv_drho ! input file parameter, extrapolate drho
@@ -19,7 +19,7 @@ MODULE user_case_vars
 
   !REAL (pr) :: upwind_norm
   REAL (pr) :: Ma
- ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
+ ! INTEGER :: nden, neng, nprs, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,nutil
  ! INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:), nUn(:)
  ! REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER
  ! REAL (pr), DIMENSION(:), ALLOCATABLE :: uL, uR
@@ -53,9 +53,8 @@ MODULE Brinkman
   USE penalization
   USE user_case_vars
   USE hyperbolic_solver
-  !USE VT
-  USE SGS_compressible !n_var_k
-
+  USE SGS_compressible
+  USE SGS_util
 
   !LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL :: vp  !penalization type flags
@@ -99,7 +98,7 @@ CONTAINS
 
     IF(PRESENT(DISTANCE) ) THEN
  
-        DISTANCE(:) = 0.5_pr - SQRT(SUM(x(:,1:2)**2,DIM=2))   !negative outside
+        DISTANCE(:) = 0.5_pr - SQRT(SUM(x(:,:)**2,DIM=2))   !negative outside
 
        IF(smooth_dist) THEN
          CALL diffsmooth (DISTANCE,nlocal,1,HIGH_ORDER,11,0,0.5_pr,-MINVAL(h(1,1:dim))/2.0_pr**(REAL(j_mx,pr)-1.0_pr),deltadel_loc,-2,j_lev,3,.FALSE.)
@@ -113,9 +112,8 @@ CONTAINS
     IF(PRESENT(NORMAL)) THEN
        !CALL c_diff_fast(DST, NORMAL(:, :), xp(:, :), j_lev, nlocal, HIGH_ORDER, 10, 1, 1, 1)
        !xp(:,1) = SQRT(SUM(NORMAL(:,1:dim)**2.0_pr,DIM=2))
-       NORMAL = 0.0_pr
-       DO idim = 1,2 
-          NORMAL(:,idim) = x(:,idim)/(- SQRT(SUM(x(:,1:2)**2,DIM=2)) + 1.0E-10_pr) !inward pointing normal
+       DO idim = 1, dim
+          NORMAL(:,idim) = x(:,idim)/(- SQRT(SUM(x(:,:)**2,DIM=2)) + 1.0E-10_pr) !inward pointing normal
        END DO
 
     END IF
@@ -479,16 +477,6 @@ CONTAINS
      !END IF
      
      
-    
-
-        !DO i = 1,n_integrated
-        !   tmp1 = MINVAL(user_rhs((i-1)*ng+1:i*ng)) 
-        !   tmp2 = MAXVAL(user_rhs((i-1)*ng+1:i*ng)) 
-        !   CALL parallel_global_sum(REALMINVAL=tmp1)
-        !   CALL parallel_global_sum(REALMAXVAL=tmp2)
-        !   IF(par_rank==0) PRINT *, 'Brinkman_rhs',i,tmp1,tmp2
-        !END DO
- 
    END SUBROUTINE Brinkman_rhs
    
    
@@ -1303,6 +1291,7 @@ MODULE user_case
   USE user_case_vars
   USE VT
   USE SGS_compressible
+  USE SGS_util
   !
   ! case specific variables
   !
@@ -1324,7 +1313,7 @@ MODULE user_case
   REAL (pr) ::  Re, S1, Pra, Sc, Fr, At!, Ma
 
   REAL (pr) :: FWHdt
-  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk, ncvtU, nQcrit, nQk
+  INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk, nutil, nQcrit
   INTEGER :: methpd
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -1336,8 +1325,8 @@ MODULE user_case
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
   REAL (pr) :: buff_visc
   LOGICAL :: adaptbuoy, savebuoys
-  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUcvt, saveQcrit  !4extra - this whole line
-  LOGICAL :: saveQ_k
+  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUtil, saveQcrit  !4extra - this whole line
+  REAL (pr) :: MagVortScale
   LOGICAL :: FWHstats,object_forces_volume, object_forces_surface, object_forces_divstress
   INTEGER :: surf_pts,surf_pts_z
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
@@ -1357,7 +1346,7 @@ MODULE user_case
 
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick  !thickness of buffer region
 
-    
+  INTEGER :: iter_stat    !used for plane-averaged statistics
 
 CONTAINS
 !ERIC: not set up for latest cbvp module
@@ -1376,7 +1365,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE: External Flow - SCALES'
+       PRINT * ,'CASE: External Flow - SCALES LDKM around a Sphere'
        PRINT *, '*****************************************************'
     END IF
 
@@ -1464,19 +1453,19 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        nmsk = n_integrated + n_var_additional
     END IF
-    IF ( saveUcvt) THEN 
+    IF ( saveUtil) THEN 
        n_var_additional = n_var_additional + 1
-       ncvtU = n_integrated + n_var_additional
+       nutil = n_integrated + n_var_additional
     END IF
     IF ( saveQcrit) THEN 
        n_var_additional = n_var_additional + 1
        nQcrit = n_integrated + n_var_additional
     END IF
-    IF ( saveQ_k) THEN 
-       n_var_additional = n_var_additional + 1
-       nQk = n_integrated + n_var_additional
-    END IF
 
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+        n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
+    END IF
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -1604,9 +1593,8 @@ CONTAINS
     END IF
 
     IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
-    IF ( saveUcvt) WRITE (u_variable_names(ncvtU), u_variable_names_fmt) 'ConvectZone  '
+    IF ( saveUtil) WRITE (u_variable_names(nUtil), u_variable_names_fmt) 'Utility  '
     IF ( saveQcrit) WRITE (u_variable_names(nQcrit), u_variable_names_fmt) 'Q_criterion  '
-    IF ( saveQ_k) WRITE (u_variable_names(nQk), u_variable_names_fmt) 'SUMdq_k  '
 
 
 
@@ -1666,9 +1654,8 @@ CONTAINS
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
     IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
-    IF( saveUcvt    ) n_var_interpolate(ncvtU,:)    = .TRUE.
+    IF( saveUtil    ) n_var_interpolate(nUtil,:)    = .TRUE.
     IF( saveQcrit    ) n_var_interpolate(nQcrit,:)    = .TRUE.
-    IF( saveQ_k      ) n_var_interpolate(nQk,:)    = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -1694,9 +1681,8 @@ CONTAINS
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
-    IF( saveUcvt    ) n_var_save(ncvtU)    = .TRUE.
+    IF( saveUtil    ) n_var_save(nUtil)    = .TRUE.
     IF( saveQcrit    ) n_var_save(nQcrit)    = .TRUE.
-    IF( saveQ_k      ) n_var_save(nQk)    = .TRUE.
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     
@@ -1713,7 +1699,7 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
- 
+    IF(adaptMagVort)  scaleCoeff(nmvt) = MagVortScale
    
     
     IF(hypermodel .NE. 0) THEN
@@ -3758,7 +3744,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                IF(dim==2) WRITE(string2,'(I4)') 3
                IF(dim==3) WRITE(string2,'(I4)') 4
                sformat = '('//TRIM(ADJUSTL(string2))//'(E20.12))'
-               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION='APPEND')
+               OPEN(UNIT=331, FILE = TRIM(res_path)//TRIM(file_gen)//'divstress'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
                IF(dim == 2) WRITE(331,sformat) t, F_i(1), F_i(2)
                IF(dim == 3)  WRITE(331,sformat) t, F_i(1), F_i(2), F_i(3)
                PRINT *, 'Aero stats (Brinkman)  written'
@@ -3767,10 +3753,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END IF
 
        IF(compressible_SCALES)     CALL SGS_compressible_stats ( u ,j_mn, startup_flag)
-       !IF(additional_planes_active) CALL plane_stats (u, j_mn, startup_flag)
 
-       IF(additional_points_active) CALL point_stats (u, startup_flag)
 
+       IF(additional_planes_active .AND. startup_flag .EQ. 1 .AND. dim .EQ.3) CALL plane_stats (u, startup_flag)
+       IF(additional_points_active .AND. startup_flag .EQ. 1) CALL point_stats (u, startup_flag)
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -3790,7 +3776,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END SUBROUTINE user_cal_force
 
-
   SUBROUTINE point_stats (u , startup_flag)
     USE precision
     USE db_tree
@@ -3803,23 +3788,74 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: UNIT_USER_POINTS
 
     !================= POINT STATS ====================
-    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: sampleU, sampleX 
+    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: sampleU, sampleX , sampleTURB 
+    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: sampleSij
+    INTEGER :: Sij_size, TURB_size 
+    REAL (pr)                                  :: TMPij(nwlt,dim*(dim+1)/2), tmp(nwlt)  !tmp for Sij
+    REAL (pr), DIMENSION(nwlt,dim)             :: v      ! velocity for Sij 
+    REAL (pr), DIMENSION(nwlt,2)               :: props 
+    REAL (pr), DIMENSION(nwlt)                 :: RD_local, RD_SCL_local, Temperature   
+    REAL (pr), DIMENSION(1,nwlt,dim)           :: du, d2u 
     INTEGER :: inwlt(1)
     INTEGER :: i_point, j_point_loc, proc
     INTEGER :: i, idim, step, ixyz(1:dim), ixyz_point(1:dim)
     LOGICAL , SAVE :: writeheader = .TRUE.
+    CHARACTER (LEN=4) :: sNumData
+    CHARACTER (LEN=60) :: sformat
     !==============================================
     
     LOGICAL :: err
 
-    ALLOCATE(sampleU(n_additional_points,dim+1))
+    ALLOCATE(sampleU(n_additional_points,dim+2))
     ALLOCATE(sampleX(n_additional_points,dim))
 
-    sampleU = 0.0_pr
-    sampleX = 0.0_pr
+    Sij_size = dim*(dim+1)/2
+    ALLOCATE(sampleSij(n_additional_points,Sij_size))
+
+    TURB_size = 2  ! RD, RD_SCL
+    ALLOCATE(sampleTURB(n_additional_points,TURB_size))   !Turbulence related statistics (Dissipation, Scalar dissipation, etc)
+
+    sampleU      = 0.0_pr
+    sampleSij    = 0.0_pr
+    sampleX      = 0.0_pr
+    sampleTURB   = 0.0_pr
+
+    !--------Calculate stresses-------
+    DO i = 1,3
+       v(:,i) = u(:,nvel(i))/u(:,nden)
+    END DO 
+    CALL Sij( v(:,1:dim) ,nwlt, TMPij(:,1:Sij_size), tmp(:), .TRUE. )
+
+    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+    !   RD_local = u(:,n_var_RD) 
+    !   RD_SCL_local = u(:,n_var_RD_SCL)
+    !ELSE  ! calculate dissipations locally
+       Temperature = MW_in(Nspec)*Ma**2.0_pr*u(:,nprs)/u(:,nden)
+
+       !IF(dyn_visc) THEN
+       IF(.TRUE.) THEN
+          props(:,1)=mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
+          props(:,2)=kk_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_Nspec - variable viscosity
+       ELSE
+          props(:,1)=mu_in(Nspec) 
+          props(:,2)=kk_in(Nspec) 
+       END IF
+       RD_local = props(:,1)*tmp(:)**2  ! tmp = S_mod = sqrt(2*Sij*Sij)
+
+       ! Scalar dissipation
+       CALL c_diff_fast(Temperature(:),du(1,:,:),d2u(1,:,:),j_lev,nwlt,HIGH_ORDER, 10, 1, 1, 1)
+      
+       RD_SCL_local = props(:,2)*du(1,:,1)*du(1,:,1)
+       DO i = 2,dim
+          RD_SCL_local = props(:,2)*RD_SCL_local*du(1,:,i)*du(1,:,i)
+       END DO 
+ 
+    !END IF
+    !---------------------------------
  
     ! Locate ixyz coordinate
     j_point_loc = MIN(j_additional_points,j_lev)
+    IF(j_point_loc  .LT. j_additional_points) PRINT *, 'WARNING: j_point_loc is at a lower level than specified by j_additional_points'
     step = MAX(1,2**(j_mx-j_point_loc))
     DO i_point = 1, n_additional_points
        DO idim = 1, dim
@@ -3831,12 +3867,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        ! Sample location
        IF (proc.EQ.par_rank) THEN
           CALL get_indices_by_coordinate(1,ixyz_point(1:dim),j_lev,inwlt(1), 0)
-          sampleU(i_point,1:dim+1) = u(inwlt(1),nden:nvel(dim))
-          sampleX(i_point,1:dim)   = x(inwlt(1),1:dim)
+          sampleU(i_point,1:dim+2)      = u(inwlt(1),nden:neng)
+          sampleSij(i_point,1:Sij_size) = TMPij(inwlt(1),1:Sij_size)
+          sampleX(i_point,1:dim)        = x(inwlt(1),1:dim)
+          sampleTURB(i_point,1)         = RD_local(inwlt(1))
+          sampleTURB(i_point,2)         = RD_SCL_local(inwlt(1))
        END IF
     END DO
        
-    CALL parallel_vector_sum(REAL=sampleU, LENGTH=n_additional_points*(dim+1))
+    CALL parallel_vector_sum(REAL=sampleU, LENGTH=n_additional_points*(dim+2))
+    CALL parallel_vector_sum(REAL=sampleSij, LENGTH=n_additional_points*Sij_size)
+    CALL parallel_vector_sum(REAL=sampleTURB, LENGTH=n_additional_points*TURB_size)
     CALL parallel_vector_sum(REAL=sampleX, LENGTH=n_additional_points*(dim))
       
 
@@ -3850,25 +3891,54 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END IF
        IF(writeheader) THEN
           OPEN (UNIT_USER_POINTS, FILE = TRIM(res_path)//TRIM(file_gen)//'points'//'.stat', FORM='formatted', STATUS='unknown', POSITION='append')
-          WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT='( a )' )  '%Time     Den         rho       XMom       YMom       ZMom' 
-          WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E12.5)') t
+          IF(dim ==3) THEN
+             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT='( a )' )  '%Time     Den       XMom       YMom       ZMom      Eng;   S11      S22     S33     S12     S13     S23;    RD      RD_SCL' 
+          END IF
+          IF(dim==2)WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT='( a )' )  '%Time     Den       XMom       YMom        Eng     S11      S22     S12;' 
+          WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E20.12)') t
           DO i_point = 1, n_additional_points
              IF (i_point<n_additional_points) THEN
-                WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(4(E12.5))') REAL(i_point,pr),sampleX(i_point,1:dim) 
+                WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(4(E20.12))') REAL(i_point,pr),sampleX(i_point,1:dim) 
              ELSE
-                WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= '(4(E12.5))') REAL(i_point,pr),sampleX(i_point,1:dim) 
+                WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= '(4(E20.12))') REAL(i_point,pr),sampleX(i_point,1:dim) 
              END IF
           END DO
           writeheader = .FALSE.
        END IF
 
        OPEN (UNIT_USER_POINTS, FILE = TRIM(res_path)//TRIM(file_gen)//'points'//'.stat', FORM='formatted', STATUS='old', POSITION='append')
-       WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E12.5)') t
+       WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(E20.12)') t
+
+       ! Integrated Variables
+       WRITE(sNumData,'(I4)') dim+2       ! number of variables
+       sformat = '('//TRIM(ADJUSTL(sNumData))//'(E20.12))'
        DO i_point = 1, n_additional_points
           IF (i_point<n_additional_points) THEN
-             WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= '(4(E12.5))') sampleU(i_point,1:dim+1) 
+             WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= sformat) sampleU(i_point,1:dim+2) 
           ELSE
-             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= '(4(E12.5))') sampleU(i_point,1:dim+1) 
+             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= sformat) sampleU(i_point,1:dim+2) 
+          END IF
+       END DO
+
+       ! Stress tensor
+       WRITE(sNumData,'(I4)') Sij_size 
+       sformat = '('//TRIM(ADJUSTL(sNumData))//'(E20.12))'
+       DO i_point = 1, n_additional_points
+          IF (i_point<n_additional_points) THEN
+             WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= sformat) sampleSij(i_point,1:Sij_size) 
+          ELSE
+             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= sformat) sampleSij(i_point,1:Sij_size) 
+          END IF
+       END DO
+
+       ! Turbulence related quantities
+       WRITE(sNumData,'(I4)') TURB_size 
+       sformat = '('//TRIM(ADJUSTL(sNumData))//'(E20.12))'
+       DO i_point = 1, n_additional_points
+          IF (i_point<n_additional_points) THEN
+             WRITE(UNIT_USER_POINTS, ADVANCE='NO', FMT= sformat) sampleTURB(i_point,1:TURB_size) 
+          ELSE
+             WRITE(UNIT_USER_POINTS, ADVANCE='YES', FMT= sformat) sampleTURB(i_point,1:TURB_size) 
           END IF
        END DO
 
@@ -3876,6 +3946,189 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
  
   END SUBROUTINE point_stats
+
+
+  SUBROUTINE plane_stats (u , startup_flag)
+    USE precision
+!    USE fft_module
+!    USE spectra_module
+    USE db_tree
+    USE wlt_vars
+    USE vector_util_mod
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    INTEGER , INTENT (IN) :: startup_flag
+    CHARACTER (LEN=256)  :: filename
+
+
+    !================= PLANE STATS ====================
+    REAL (pr), DIMENSION(:,:,:,:), ALLOCATABLE :: momU
+    REAL (pr), DIMENSION(:,:,:),   ALLOCATABLE :: momMom, momHeat
+    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: momX, momS12, momKsgs, momUV, momT, momDen
+    REAL (pr)                                  :: TMPij(nwlt,2*dim), tmp(nwlt)  !tmp for Sij
+
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt)     :: Temperature
+
+    INTEGER, DIMENSION(:), ALLOCATABLE :: momN, momSHIFT, dir_line
+    INTEGER :: dir_homog, mom, inwlt(1)
+    INTEGER :: i_plane, j_plane, i_line, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    LOGICAL , SAVE :: start = .TRUE.
+    !==============================================
+
+    !USER may define additional statistics output here.
+
+    !--Calculate statistics on the additional planes
+    IF (par_rank.EQ.0) WRITE(*,'("ITER_STAT = ",I4)')  iter_stat
+    IF (additional_planes_active .AND. SUM(prd(1:dim)) == 1 .AND. iter_stat > 0) THEN    !conditional for calculating stats, change for channel flow, 
+                                                                                         !note that periodic directions need to be accounted for
+       IF (par_rank.EQ.0) WRITE(*,'("STATISTICS ON THE ADDITIONAL PLANES")')
+
+       j_plane = MIN(j_additional_planes,j_lev)
+       step = MAX(1,2**(j_lev-j_plane))
+
+       !Variables to calculate on extra planes
+       ALLOCATE(  momU(MAXVAL(nxyz(:)/step+1-prd(:)),1:2,1:dim,n_additional_planes))
+       ALLOCATE(  momMom(MAXVAL(nxyz(:)/step+1-prd(:)),1:dim,n_additional_planes))
+       ALLOCATE(  momHeat(MAXVAL(nxyz(:)/step+1-prd(:)),1:dim,n_additional_planes))
+       ALLOCATE(  momX(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momT(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momDen(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momS12(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momUV(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momKsgs(MAXVAL(nxyz(:)/step+1-prd(:)),n_additional_planes))
+       ALLOCATE(  momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes))
+
+       momU    = 0.0_pr
+       momMom  = 0.0_pr
+       momHeat = 0.0_pr
+       momT    = 0.0_pr
+       momDen  = 0.0_pr
+       momS12  = 0.0_pr
+       momUV   = 0.0_pr
+       momKsgs = 0.0_pr
+
+       ! Calculate s_12=s(:,4)
+       DO i = 1,3
+          v(:,i) = u(:,nvel(i))/u(:,nden)
+       END DO
+       Temperature = (u(:,neng) - 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2)/u(:,nden) )/(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)
+       CALL Sij( v(:,1:dim) ,nwlt, TMPij(:,1:2*dim), tmp(:), .TRUE. )
+
+       ! find periodic direction
+       IF(SUM(prd) .NE. 1) THEN
+          IF(par_rank .EQ. 0 ) THEN
+             PRINT *, 'Wrong periodicity for additional planes'
+          END IF
+       END IF
+
+       HOMOG_LOOP: DO idim=1,dim
+          IF(prd(idim) == 1) THEN
+             dir_homog = idim
+             EXIT HOMOG_LOOP
+          END IF
+       END DO HOMOG_LOOP
+
+       DO i_plane = 1,n_additional_planes
+          IF(prd(dir_planes(i_plane)) /= 1) THEN  !plane periodic in one direction
+             DO idim=1,dim
+                IF(idim /= dir_homog .AND. idim /= dir_planes(i_plane)) dir_line(i_plane)=idim  !non-periodic direction of a line that lies in the plane (line of desired profile)
+             END DO
+             i=0
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) <= xyzzone(1,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) < xyzlimits(2,dir_line(i_plane)) )
+                i=i+1
+             END DO
+             momSHIFT(i_plane)=i-1
+             i=nxyz(dir_line(i_plane))/STEP
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) >= xyzzone(2,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) > xyzlimits(1,dir_line(i_plane)) )
+                i=i-1
+             END DO
+             momN(i_plane)=i-momSHIFT(i_plane)
+             DO i=1,momN(i_plane)
+                momX(i,i_plane) = xx((momSHIFT(i_plane)+i)*STEP,dir_line(i_plane))
+             END DO
+
+             DO idim = 1, dim
+                ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+             END DO
+             !---------- go through all points on the plane for  j <= j_plane ------------------
+             !-------------------- calculate and write statistics ------------------------------
+             ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+             DO i_line = 1 ,momN(i_plane)
+                ixyz(dir_line(i_plane)) = (momSHIFT(i_plane)+i_line)*STEP
+                DO i=0,nxyz(dir_homog)-prd(dir_homog),STEP
+                   ixyz(dir_homog) = i
+                   CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+                   IF (proc.EQ.par_rank) THEN
+                      CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+                      DO idim=1,dim
+                         DO mom = 1,2
+                            momU(i_line,mom,idim,i_plane) = momU(i_line,mom,idim,i_plane) + ( u(inwlt(1),nvel(idim))/u(inwlt(1),nden)  )**mom
+                         END DO
+                         momMom(i_line,idim,i_plane) = momMom(i_line,idim,i_plane) +  u(inwlt(1),nvel(idim))  
+                         momHeat(i_line,idim,i_plane) = momHeat(i_line,idim,i_plane) +  u(inwlt(1),nvel(idim))*Temperature(inwlt(1))
+                      END DO
+                      momS12(i_line,i_plane) = momS12(i_line,i_plane) + TMPij(inwlt(1),4)
+                      !this can only be used in a compressible SCALES context, commented out until module developed
+                      !momKsgs(i_line,i_plane) = momKsgs(i_line,i_plane) + u(inwlt(1),n_var_compressible_K)/u(inwlt(1),nden)
+                      momUV(i_line,i_plane) = momUV(i_line,i_plane) + u(inwlt(1),nvel(1))*u(inwlt(1),nvel(2))/u(inwlt(1),nden)**2.0_pr
+                      momT(i_line,i_plane) = momT(i_line,i_plane) + Temperature(inwlt(1))
+                      momDen(i_line,i_plane) = momDen(i_line,i_plane) + u(inwlt(1),nden)
+                   END IF
+                END DO
+             END DO
+             DO  i = 1,momN(i_plane)
+                DO idim=1,dim
+                   DO mom = 1,2
+                      CALL parallel_global_sum( REAL = momU(i,mom,idim,i_plane)  )
+                   END DO
+                END DO
+                CALL parallel_global_sum( REAL = momS12(i,i_plane)  )
+                !CALL parallel_global_sum( REAL = momKsgs(i,i_plane)  )
+                CALL parallel_global_sum( REAL = momUV(i,i_plane)  )
+             END DO
+             momU    = momU/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momMom  = momMom/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momHeat = momHeat/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momT    = momT/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momDen  = momDen/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momUV   = momUV/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momS12  = momS12/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             !momKsgs = momKsgs/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             IF (par_rank.EQ.0)  THEN
+                WRITE(*,'("i_plane=",I4," dir_line=",I2)') i_plane, dir_line(i_plane)
+                WRITE(*,'("x",13X,"u",13x,"u2",12x,"v",13x,"v2",12x,"w",13x,"w2",12x,"S12",12x,"Ksgs",13x,"uv")')
+                DO  i = 1,momN(i_plane)
+                   WRITE(*,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
+                END DO
+                !---------- write output file for time-average ------------------
+                OPEN (UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='old', POSITION='append')
+                 WRITE(UNIT_USER_STATZ,ADVANCE='YES', FMT='( a )' ) '%Time         Number      Plane'
+                 WRITE(UNIT_USER_STATZ,'(E12.5,2X,I6,2X,I6)') t, momN(i_plane), i_plane
+                 WRITE(UNIT_USER_STATZ,ADVANCE='YES', FMT='( a )' ) &
+!                   '%Abscissa      u             u^2           v            v^2            w            w^2            S12          Ksgs        uv'
+                   '%Abscissa      u             u^2           v            v^2            w            w^2            S12          uv          Den          T          rho*u*T          rho*v*T          rho*w*T          rho*u          rho*v          rho*w'
+                 DO  i = 1,momN(i_plane)
+!                  WRITE(UNIT_USER_STATZ,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
+                  WRITE(UNIT_USER_STATZ,'(17(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momUV(i,i_plane),momDen(i,i_plane),momT(i,i_plane),momHeat(i,1:dim,i_plane),momMom(i,1:dim,i_plane)
+                 END DO
+                CLOSE (UNIT_USER_STATZ)
+             END IF
+
+          END IF
+
+       END DO
+
+    END IF
+
+    IF (additional_planes_active .AND. SUM(prd(1:dim)) == 1 ) iter_stat = iter_stat + 1
+    IF (par_rank.EQ.0) WRITE(*,'("ITER_STAT after = ",I4)')  iter_stat
+
+
+  END SUBROUTINE plane_stats
+
 
 
   !
@@ -3892,6 +4145,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: halfdomsize
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
@@ -3941,8 +4195,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-    !ERIC: harwire Navier-Stokes
-    NS = .TRUE.
 
     call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
 
@@ -3985,10 +4237,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
-    call input_logical ('saveUcvt',saveUcvt,'stop', 'saveUcvt: save U and damping support for Freund NRBCs to debug')
+    call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: save utility variable') 
     call input_logical ('saveQcrit',saveQcrit,'stop', 'saveQcrit: save Q criterion for visualization')
-    call input_logical ('saveQ_k',saveQ_k,'stop', 'saveQ_k: save turbulent heat flux gradient')
-   
+  
+    call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
+ 
     FWHstats = .FALSE.
     object_forces_surface = .FALSE.
     object_forces_divstress = .FALSE.
@@ -3996,8 +4249,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
-    call input_logical ('object_forces_divstress',object_forces_divstress,'stop', 'calculate and save aerodynamic forces using the divergence theorum to integrate the stress over volume') 
+
     call input_logical ('object_forces_volume',object_forces_volume,'stop', 'calculate and save aerodynamic forces using brinkman volume integration')
+    call input_logical ('object_forces_divstress',object_forces_divstress,'stop', 'calculate and save aerodynamic forces using the divergence theorum to integrate the stress over volume') 
     call input_logical ('object_forces_surface',object_forces_surface,'stop', 'calculate and save aerodynamic forces from interpolated surface points')
     surf_pts = 20
     call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
@@ -4078,7 +4332,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
    
-    
+ 
 
     IF (buffcvd(1)<0.0_pr) THEN
        buffcvd(1)=halfdomsize*buffcvf(1)
@@ -4165,10 +4419,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
-    !Q_k variables
 
     REAL (pr), DIMENSION (1:nwlt,6)        :: tau_ij
-    REAL (pr), DIMENSION (1:nwlt,dim)      :: q_k 
     REAL (pr), DIMENSION (nwlt)            :: nu_t
     REAL (pr)                              :: cv_loc
     REAL (pr), DIMENSION (nwlt)            :: mu_loc, Temperature   !Possibly make global for the module once method verified
@@ -4258,7 +4510,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !       END IF
 !    END IF
     CALL user_bufferfunc_eric(bigU, nwlt, buffcvd, polyconv)
-    IF(saveUcvt) u(:,ncvtU) = SUM(bigU(:,:),DIM=2)
+    IF(saveUtil) u(:,nUtil) = SUM(bigU(:,:),DIM=2)
 
 
     d2u(1,:,2) = cp_in(Nspec) 
@@ -4367,35 +4619,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        IF (imask_obstacle) u(:,nmsk) = penal
 
-       IF (saveUcvt) THEN  !12/2 - modified to carry u = x^2 function to validate surface integrals
-!!$          u(:,ncvtU) = 0.0_pr
-!!$          DO j = 1,dim
-!!$             IF (j == ICver ) THEN
-!!$                u(:,ncvtU) = u(:,ncvtU) + (bigU(:,2*j-1) + bigU(:,2*j))*buffU0
-!!$             ELSE
-!!$                u(:,ncvtU) = u(:,ncvtU) + (-bigU(:,2*j-1) + bigU(:,2*j))*buffU0
-!!$             END IF
-!!$          END DO
-
-          !u(:,ncvtU) = x(:,1)**2
-       END IF
 
 
-       IF(saveQ_k) THEN
-        !  IF( flag == 0) THEN
-             u(:,nQk) = 0.0_pr
-        !  ELSE
-        !     cv_loc =(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)  
-        !     Temperature = u(:,nprs)/(u(:,nprs)/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)  !Temperature
-        !     mu_loc=u(:,nprs)*mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_loc - dynamic viscosity
-        !     CALL sgs_compressible_LDKM_model( u(1:nwlt,1:(dim+3)), tau_ij, q_k , nu_t, mu_loc, cv_loc ,n_integrated, nwlt )   !ERIC: verify cp_loc is proper 
-        !     CALL c_diff_fast(q_k(:,1:3), dq(1:dim,:,:), d2q(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim)  ! d tau_23/dx_i
-        !     u(:,nQk) = 0.0_pr
-        !     DO i = 1,dim
-        !        u(:,nQk) = u(:,nQk) + dq(i,:,i)
-        !     END DO
-        !  END IF
-       END IF
 
   END SUBROUTINE user_additional_vars
 
@@ -4629,7 +4854,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr)                  :: min_h
     REAL (pr), DIMENSION(nwlt) :: gam, sos
-    INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
+    INTEGER :: l, mynwlt_global, maxnwlt, minnwlt, avgnwlt
+    INTEGER(8) :: fullnwlt
 
     IF (it>0) dt_original = mydt_orig
 
