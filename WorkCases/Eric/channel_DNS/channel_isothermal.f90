@@ -1409,23 +1409,6 @@ CONTAINS
         u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
         u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.05_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
 
-     u_max = MAXVAL(u(:,nvel(1)))
-     v_max = MAXVAL(u(:,nvel(2)))
-     w_max = MAXVAL(u(:,nvel(3)))
-     u_min = MINVAL(u(:,nvel(1)))
-     v_min = MINVAL(u(:,nvel(2)))
-     w_min = MINVAL(u(:,nvel(3)))
-     call parallel_global_sum(REALMAXVAL=u_max)
-     call parallel_global_sum(REALMAXVAL=v_max)
-     call parallel_global_sum(REALMAXVAL=w_max)
-     call parallel_global_sum(REALMINVAL=u_min)
-     call parallel_global_sum(REALMINVAL=v_min)
-     call parallel_global_sum(REALMINVAL=w_min)
-     IF (par_rank == 0) THEN
-        PRINT *, 'u max/min:', u_max,u_min 
-        PRINT *, 'v max/min:', v_max,v_min 
-        PRINT *, 'w max/min:', w_max,w_min
-     END IF 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
      !u(:,neng)              =
