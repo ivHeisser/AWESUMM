@@ -2798,30 +2798,213 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: momentum_thickness, totalKE
     LOGICAL, SAVE :: write_header = .TRUE.
 
-    ! Calculate the avg momentum thickness
-    CALL calc_momentum_thickness( u(:,nvel(1)), u(:,nden), 2.0_pr, momentum_thickness, 2, nwlt ) 
-    CALL calc_total_KE( u(:,nvel(:)), u(:,nden), totalKE, nwlt ) 
+    IF ( startup_flag ) THEN
+      ! Calculate the avg momentum thickness
+      CALL calc_momentum_thickness( u(:,nvel(1)), u(:,nden), 2.0_pr, momentum_thickness, 2, nwlt ) 
+      CALL calc_total_KE( u(:,nvel(:)), u(:,nden), totalKE, nwlt ) 
     
-    IF(par_rank .EQ. 0) THEN
-      IF (write_header) THEN
-        OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'mixing'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED",POSITION='append') 
-        WRITE(330, ADVANCE='YES',FMT='( a )') '%'
-        WRITE(330, ADVANCE='YES',FMT='( a )') '% Time     MomThick    Re_MT     TotalKE '
-        write_header = .FALSE.
+      IF(par_rank .EQ. 0) THEN
+        IF (write_header) THEN
+          OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'mixing'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED",POSITION='append') 
+          WRITE(330, ADVANCE='YES',FMT='( a )') '%'
+          WRITE(330, ADVANCE='YES',FMT='( a )') '% Time     MomThick    Re_MT     TotalKE '
+          write_header = .FALSE.
+          CLOSE(330)
+        END IF
+        OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'mixing'//'.stat', STATUS = 'OLD', form="FORMATTED",POSITION='append') 
+        WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') t, ','
+        WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') momentum_thickness, ','
+        WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') momentum_thickness * Re, ','
+        WRITE(330, ADVANCE='YES',FMT='(E20.12)') totalKE
         CLOSE(330)
-      END IF
-      OPEN(UNIT=330, FILE = TRIM(res_path)//TRIM(file_gen)//'mixing'//'.stat', STATUS = 'OLD', form="FORMATTED",POSITION='append') 
-      WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') t, ','
-      WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') momentum_thickness, ','
-      WRITE(330, ADVANCE='NO',FMT='(E20.12,a)') momentum_thickness * Re, ','
-      WRITE(330, ADVANCE='YES',FMT='(E20.12)') totalKE
-      CLOSE(330)
       
-      PRINT *, 'Momentum Thickness, (Re)', momentum_thickness, momentum_thickness * Re
+        PRINT *, 'Momentum Thickness, (Re)', momentum_thickness, momentum_thickness * Re
+      END IF
+    END IF
+
+    IF(additional_planes_active .AND. startup_flag ) CALL mixingLayer_plane_stats (u, j_mn, startup_flag)
+
+  END SUBROUTINE user_stats
+
+  ! Plane stats for compressible mixing layer case:
+  !   1st plane: centerline, shear normal
+  !   Additional planes are spanwise normal
+  SUBROUTINE mixingLayer_plane_stats (u , j_mn, startup_flag)
+    USE precision
+!    USE fft_module
+!    USE spectra_module
+    USE db_tree
+    USE wlt_vars
+    USE vector_util_mod
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    INTEGER , INTENT (IN) :: j_mn
+    INTEGER , INTENT (IN) :: startup_flag
+    CHARACTER (LEN=256)  :: filename
+
+
+    !================= PLANE STATS ====================
+    REAL (pr), DIMENSION(:,:,:),   ALLOCATABLE :: ReynoldsStress
+    REAL (pr), DIMENSION(:,:,:),   ALLOCATABLE :: momMom, momHeat
+    REAL (pr), DIMENSION(:,:)    , ALLOCATABLE :: momX, momKsgs, momT, momDen
+    REAL (pr)                                  :: TMPij(nwlt,2*dim), tmp(nwlt)  !tmp for Sij
+
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt)     :: Temperature
+
+    INTEGER, DIMENSION(:), ALLOCATABLE :: momN, momSHIFT, dir_line
+    INTEGER :: dir_homog, mom, inwlt(1)
+    INTEGER :: i_plane, j_plane, i_line, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    LOGICAL , SAVE :: start = .TRUE.
+    !==============================================
+    INTEGER :: num_points
+    !USER may define additional statistics output here.
+
+    ! Sanity check for this test case
+
+    !--Calculate statistics on the additional planes
+    IF (additional_planes_active .AND. n_additional_planes .GT. 0) THEN    !conditional for calculating stats, change for channel flow, 
+       IF (par_rank.EQ.0) WRITE(*,'("STATISTICS ON THE ADDITIONAL PLANES")')
+
+       j_plane = MIN(j_additional_planes,j_lev)
+       step = MAX(1,2**(j_lev-j_plane))
+
+       !Variables to calculate/average on extra planes
+       ! number of points in line
+       num_points =  MAXVAL(nxyz(:)/step+1-prd(:))
+       ALLOCATE(  ReynoldsStress(num_points,1:dim*2,n_additional_planes)) !<rho*u_i*u_i>
+       ALLOCATE(  momDen(num_points,n_additional_planes))
+       ALLOCATE(  momMom(num_points,1:dim,n_additional_planes))
+       ALLOCATE(  momHeat(num_points,1:dim,n_additional_planes))
+       ALLOCATE(  momT(num_points,n_additional_planes))
+       ALLOCATE(  momKsgs(num_points,n_additional_planes))
+       ALLOCATE(  momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes))
+       ALLOCATE(  momX(num_points,n_additional_planes))
+
+       ReynoldsStress    = 0.0_pr
+       momDen  = 0.0_pr
+       momMom  = 0.0_pr
+       momHeat = 0.0_pr
+       momT    = 0.0_pr
+       momKsgs = 0.0_pr
+
+       Temperature = (u(:,neng) - 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2)/u(:,nden) )/(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)
+
+       DO i_plane = 1,n_additional_planes
+       
+         ! find periodic direction
+         IF(SUM(prd) - prd( dir_planes(i_plane) ) .NE. 1) THEN
+            IF(par_rank .EQ. 0 ) THEN
+                PRINT *, 'Wrong periodicity for additional planes'
+            END IF
+         END IF
+
+
+         HOMOG_LOOP: DO idim=1,dim
+            IF( idim .NE. dir_planes(i_plane) ) THEN
+               IF(prd(idim) == 1) THEN
+                  dir_homog = idim
+                  EXIT HOMOG_LOOP
+               END IF
+            END IF
+         END DO HOMOG_LOOP
+
+ !         IF(prd(dir_planes(i_plane)) /= 1) THEN  !plane periodic in one direction
+             DO idim=1,dim
+                IF(idim /= dir_homog .AND. idim /= dir_planes(i_plane)) dir_line(i_plane)=idim  !non-periodic direction of a line that lies in the plane (line of desired profile)
+             END DO
+             i=0
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) <= xyzzone(1,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) < xyzlimits(2,dir_line(i_plane)) )
+                i=i+1
+             END DO
+             momSHIFT(i_plane)=i-1
+             i=nxyz(dir_line(i_plane))/STEP
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) >= xyzzone(2,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) > xyzlimits(1,dir_line(i_plane)) )
+                i=i-1
+             END DO
+             momN(i_plane)=i-momSHIFT(i_plane)
+             DO i=1,momN(i_plane)
+                momX(i,i_plane) = xx((momSHIFT(i_plane)+i)*STEP,dir_line(i_plane))
+             END DO
+
+             DO idim = 1, dim
+                ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+             END DO
+             !---------- go through all points on the plane for  j <= j_plane ------------------
+             !-------------------- calculate and write statistics ------------------------------
+             ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+             DO i_line = 1 ,momN(i_plane)
+                ixyz(dir_line(i_plane)) = (momSHIFT(i_plane)+i_line)*STEP
+                DO i=0,nxyz(dir_homog)-prd(dir_homog),STEP
+                   ixyz(dir_homog) = i
+                   CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+                   IF (proc.EQ.par_rank) THEN
+                      CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+                      DO idim=1,dim ! diagonal terms
+                        ReynoldsStress(i_line,idim,i_plane) = ReynoldsStress(i_line,idim,i_plane) + u(inwlt(1),nvel(idim)) * u(inwlt(1),nvel(idim))/u(inwlt(1),nden) 
+                      END DO
+                      ReynoldsStress(i_line,4,i_plane) = ReynoldsStress(i_line,4,i_plane) + u(inwlt(1),nvel(1)) * u(inwlt(1),nvel(2))/u(inwlt(1),nden) 
+                      ReynoldsStress(i_line,5,i_plane) = ReynoldsStress(i_line,4,i_plane) + u(inwlt(1),nvel(1)) * u(inwlt(1),nvel(3))/u(inwlt(1),nden) 
+                      ReynoldsStress(i_line,6,i_plane) = ReynoldsStress(i_line,4,i_plane) + u(inwlt(1),nvel(2)) * u(inwlt(1),nvel(3))/u(inwlt(1),nden) 
+                      DO idim=1,dim
+                         momMom(i_line,idim,i_plane) = momMom(i_line,idim,i_plane) +  u(inwlt(1),nvel(idim)) ! <rho*u> 
+                         momHeat(i_line,idim,i_plane) = momHeat(i_line,idim,i_plane) +  u(inwlt(1),nvel(idim))*Temperature(inwlt(1)) !<rho*u*T>
+                      END DO
+                      !this can only be used in a compressible SCALES context, commented out until module developed
+                      !momKsgs(i_line,i_plane) = momKsgs(i_line,i_plane) + u(inwlt(1),n_var_compressible_K)/u(inwlt(1),nden)
+                      momT(i_line,i_plane) = momT(i_line,i_plane) + u(inwlt(1),nden)*Temperature(inwlt(1))
+                      momDen(i_line,i_plane) = momDen(i_line,i_plane) + u(inwlt(1),nden)
+                   END IF
+                END DO
+             END DO
+             DO  i = 1,momN(i_plane)
+                DO idim=1,6
+                  CALL parallel_global_sum( REAL = ReynoldsStress(i,idim,i_plane ) )
+                END DO
+                DO idim=1,dim
+                  CALL parallel_global_sum( REAL = momMom(i,idim,i_plane) )
+                  CALL parallel_global_sum( REAL = momHeat(i,idim,i_plane)) 
+                END DO
+                CALL parallel_global_sum( REAL = momT(i,i_plane)  )
+                CALL parallel_global_sum( REAL = momDen(i,i_plane)  )
+                !CALL parallel_global_sum( REAL = momKsgs(i,i_plane)  )
+             END DO
+             momMom  = momMom/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momHeat = momHeat/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momT    = momT/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momDen  = momDen/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             !momKsgs = momKsgs/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+
+             IF (par_rank.EQ.0)  THEN
+                WRITE(*,'("i_plane=",I4," dir_line=",I2)') i_plane, dir_line(i_plane)
+                !---------- write output file for time-average ------------------
+                !OPEN (UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='old', POSITION='append')
+                OPEN(UNIT=335, FILE = TRIM(res_path)//TRIM(file_gen)//'planeavg'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED",POSITION='append') 
+                 WRITE(335,ADVANCE='YES', FMT='( a )' ) '%Time         Number      Plane'
+                 WRITE(335,'(E20.12,2X,I6,2X,I6)') t, momN(i_plane), i_plane
+                 WRITE(335,ADVANCE='YES', FMT='( a )' ) &
+!                   '%Abscissa      u             u^2           v            v^2            w            w^2            S12          Ksgs        uv'
+                   '%Abscissa      <uu>           <vv>           <ww>            <uv>            <uw>              <vw>            Den        rho* T          rho*u*T          rho*v*T          rho*w*T          rho*u          rho*v          rho*w'
+                 DO  i = 1,momN(i_plane)
+!                  WRITE(UNIT_USER_STATZ,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
+                  WRITE(335,'(15(E15.5,2X))') momX(i,i_plane),ReynoldsStress(i,1:dim*2,i_plane),momDen(i,i_plane),momT(i,i_plane),momHeat(i,1:dim,i_plane),momMom(i,1:dim,i_plane)
+                 END DO
+                CLOSE (335)
+             !END IF
+
+          END IF
+
+       END DO
+
     END IF
 
 
-  END SUBROUTINE user_stats
+
+  END SUBROUTINE mixingLayer_plane_stats
+
+
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
