@@ -1342,7 +1342,7 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, ie, ii, k
+    INTEGER :: i, ie, ii, k, idim
     INTEGER :: b_parameter, nwlt_total
     REAL (pr) :: periodic_length, momentum_thickness
     INTEGER :: face_type, nloc
@@ -1374,14 +1374,29 @@ CONTAINS
      END DO
 
      ! Perturbations
-     u(:,nvel(1)) = ( 0.5_pr * COS( 2.0_pr * PI *( x(:,1) + x(:,3) ) /periodic_length  ) &
-           +  0.5_pr * COS( 2.0_pr * PI *( x(:,1) - x(:,3) ) / periodic_length  ) ) 
-     b_parameter = 3
-     DO k=1,b_parameter
-        u(:,nvel(1)) = u(:,nvel(1)) + COS( 2.0_pr**(k+1) * PI * x(:,1) / periodic_length  ) 
-     END DO
+     ! From Schneider:
+     !u(:,nvel(1)) = ( 0.5_pr * COS( 2.0_pr * PI *( x(:,1) + x(:,3) ) /periodic_length  ) &
+     !      +  0.5_pr * COS( 2.0_pr * PI *( x(:,1) - x(:,3) ) / periodic_length  ) ) 
+     !b_parameter = 3
+     !DO k=1,b_parameter-1
+     !   u(:,nvel(1)) = u(:,nvel(1)) + COS( 2.0_pr**(k+1) * PI * x(:,1) / periodic_length  ) 
+     !END DO
+      
+     u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 8, 1 ) 
+     IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 10, 1, 8794 ) 
+     IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 10, 1, 94453 ) 
+
      ! Enforce locality
-     u(:,nvel(1)) = u(:,nvel(1)) / ( 2.0_pr * b_parameter * COSH( x(:,2) )**2 )
+     DO idim = 1,dim
+        !u(:,nvel(idim)) = u(:,nvel(idim)) / ( COSH( x(:,2) )**2 )
+        u(:,nvel(idim)) = u(:,nvel(idim)) * EXP( -ABS(x(:,2) ) )
+     END DO
+
+     ! Add noise at centerline
+     CALL add_smooth_noise( u(:,nvel(1)), nwlt, 100, 0.05_pr, 354, DEFINE_Y=0.0_pr  )
+     IF( dim >=2 )CALL add_smooth_noise( u(:,nvel(2)), nwlt, 100, 0.05_pr, 34243, DEFINE_Y=0.0_pr  )
+     IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 100, 0.05_pr, 4990, DEFINE_Y=0.0_pr  )
+
      ! Profile
      momentum_thickness = 1.0_pr
      u(:,nvel(1)) = u(:,nvel(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
@@ -3641,6 +3656,110 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
   END SUBROUTINE user_post_process
 
+  FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED ) 
+    IMPLICIT NONE
+    INTEGER,                      INTENT(IN) :: k0, direction, nloc
+    INTEGER, OPTIONAL,            INTENT(IN) :: RNDM_OFFSET_SEED 
+    REAL (pr), DIMENSION(nloc)               :: initial_velocity_spectra
+
+    INTEGER :: k      ! Iterators
+    INTEGER :: nyquist      ! nyquist wavenumber 
+
+    REAL (pr)                           :: offset, spectra
+    INTEGER                             :: iseedsize
+    INTEGER, ALLOCATABLE, DIMENSION(:)  :: seed
+    
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846    
+
+    IF( direction < 1 .OR. direction > dim ) THEN
+      PRINT *, 'Cannot compute spectra for invalid direction', direction, 'of', dim
+      STOP
+    END IF
+    
+    IF( PRESENT(RNDM_OFFSET_SEED)) THEN 
+      CALL RANDOM_SEED(SIZE=iseedsize)  
+      ALLOCATE(seed(iseedsize))
+      seed(:) = RNDM_OFFSET_SEED
+      CALL RANDOM_SEED(PUT=seed)
+      DEALLOCATE(seed)
+    END IF
+
+    initial_velocity_spectra = 0.0_pr
+
+    offset = 0.0_pr
+    nyquist = (mxyz(direction)*2**(j_mx - 1) + 1 - prd(direction))/2
+    DO k = 0, nyquist/4
+      ! Energy spectra
+      spectra = ( REAL(k,pr)/REAL(k0,pr) )**4 * EXP( -2.0_pr *  ( REAL(k,pr)/REAL(k0,pr) )**2 )
+      IF( PRESENT(RNDM_OFFSET_SEED)) call RANDOM_NUMBER(offset)
+      !IF(par_rank .EQ. 0)PRINT *, 'spectra with offset', spectra, offset
+      initial_velocity_spectra = initial_velocity_spectra + &
+        spectra * SIN( 2.0_pr * PI * REAL(k,pr) * ( x(:,direction) / (xyzlimits(2,direction) - xyzlimits(1,direction) )+ offset + ( 0.25_pr - 0.25_pr*REAL(MOD(k,2),pr) )   ) )
+    END DO
+
+
+
+  END FUNCTION initial_velocity_spectra
+
+
+  !! ADD_SMOOTH_NOISE:  Adds gaussian perturbations at random locations to the
+  !given field
+  ! field       - field to add noise to
+  ! nloc        - number of points in the field
+  ! number_points - number of noise perturbations to add
+  ! scale       - height of the perturbations
+  ! seed_input  - random seed for reproducability across initial adaptation cycles
+  ! OPTIONAL ARGUMENTS:
+  ! DEFINE_X    - specify perturbation locations on the x plane
+  ! DEFINE_Y    - specify perturbation locations on the y plane
+  ! DEFINE_Z    - specify perturbation locations on the z plane
+  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z )
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nloc, number_points, seed_input
+    REAL (pr), DIMENSION(nloc), INTENT(INOUT) :: field
+    REAL (pr), INTENT (IN) :: scale
+    REAL (pr), OPTIONAL, INTENT (IN) :: DEFINE_X, DEFINE_Y, DEFINE_Z
+
+    INTEGER :: iseedsize
+    REAL (pr), DIMENSION(nwlt) :: rand_array
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    REAL (pr), DIMENSION(3) :: x_loc
+
+    INTEGER :: ipoint, idim, iloc
+
+
+
+    CALL RANDOM_SEED(SIZE=iseedsize)  
+    
+    ALLOCATE(seed(iseedsize))
+    seed(:) = seed_input 
+    CALL RANDOM_SEED(PUT=seed)
+    DEALLOCATE(seed)
+
+       
+    DO ipoint = 1,number_points
+      ! generate random point
+      call RANDOM_NUMBER(x_loc)
+      IF( par_rank .EQ. 0 ) THEN 
+        x_loc(1:dim) = x_loc(1:dim) * (xyzlimits(2,1:dim) - xyzlimits(1,1:dim)) + xyzlimits(1,1:dim)
+        !PRINT *, 'NOISE:', par_rank, INT( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * ipoint, x_loc(1), x_loc(2), x_loc(3)    
+      ELSE
+        x_loc = 0.0_pr
+      END IF  
+      CALL parallel_vector_sum( REAL=x_loc, LENGTH=3)
+  
+      IF( PRESENT(DEFINE_X) ) x_loc(1) = DEFINE_X
+      IF( PRESENT(DEFINE_Y) ) x_loc(2) = DEFINE_Y
+      IF( PRESENT(DEFINE_Z) ) x_loc(3) = DEFINE_Z
+
+      ! Scale and generate point
+      DO iloc = 1,nloc
+        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
+      END DO
+    END DO
+
+  END SUBROUTINE add_smooth_noise
+
   SUBROUTINE calc_momentum_thickness( stream_momentum, density, vel_diff, momentum_thickness, cross_dir, nloc )
     IMPLICIT NONE
     INTEGER,                       INTENT (IN)  :: nloc, cross_dir
@@ -3685,6 +3804,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CALL parallel_global_sum( REAL=total_KE )
 
   END SUBROUTINE calc_total_KE
+
+
 
 
 END MODULE user_case
