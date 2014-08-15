@@ -1344,7 +1344,7 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i, ie, ii, k, idim
     INTEGER :: b_parameter, nwlt_total
-    REAL (pr) :: periodic_length, momentum_thickness
+    REAL (pr) :: momentum_thickness
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -1356,14 +1356,6 @@ CONTAINS
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
-     ! SANITY CHECKS
-     ! check equal streamwise and spanwise dimensions
-     IF( xyzlimits(2,1) - xyzlimits(1,1) == xyzlimits(2,3) - xyzlimits(1,3) ) THEN
-        periodic_length = xyzlimits(2,1) - xyzlimits(1,1)
-     ELSE
-        PRINT *, " Spanwise (X) and streamwise (Z) dimensions not equal"
-        STOP
-     END IF
 
      !Set Density
      u(:,nden)              = 1.0_pr
@@ -1372,15 +1364,6 @@ CONTAINS
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
-
-     ! Perturbations
-     ! From Schneider:
-     !u(:,nvel(1)) = ( 0.5_pr * COS( 2.0_pr * PI *( x(:,1) + x(:,3) ) /periodic_length  ) &
-     !      +  0.5_pr * COS( 2.0_pr * PI *( x(:,1) - x(:,3) ) / periodic_length  ) ) 
-     !b_parameter = 3
-     !DO k=1,b_parameter-1
-     !   u(:,nvel(1)) = u(:,nvel(1)) + COS( 2.0_pr**(k+1) * PI * x(:,1) / periodic_length  ) 
-     !END DO
       
      u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 8, 1 ) 
      IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 10, 1, 8794 ) 
@@ -1393,9 +1376,9 @@ CONTAINS
      END DO
 
      ! Add noise at centerline
-     CALL add_smooth_noise( u(:,nvel(1)), nwlt, 100, 0.05_pr, 354, DEFINE_Y=0.0_pr  )
-     IF( dim >=2 )CALL add_smooth_noise( u(:,nvel(2)), nwlt, 100, 0.05_pr, 34243, DEFINE_Y=0.0_pr  )
-     IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 100, 0.05_pr, 4990, DEFINE_Y=0.0_pr  )
+     CALL add_smooth_noise( u(:,nvel(1)), nwlt, 1000, 0.1_pr, 354, DEFINE_Y=0.0_pr  )
+     IF( dim >=2 )CALL add_smooth_noise( u(:,nvel(2)), nwlt, 1000, 0.1_pr, 34243, DEFINE_Y=0.0_pr  )
+     IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 1000, 0.1_pr, 4990, DEFINE_Y=0.0_pr  )
 
      ! Profile
      momentum_thickness = 1.0_pr
