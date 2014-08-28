@@ -1,4 +1,4 @@
-!$
+!!$
 !!$!****************************************************************************
 !!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
 !!$!*  -Only valid for single species 10/7/2011                                *
@@ -2410,6 +2410,7 @@ END SUBROUTINE user_initial_conditions
        ! Calculate scl per component
        !
        mean = 0.0_pr
+       mean(nden) = rho_in(Nspec)
        IF(.TRUE.) THEN
           DO ie=1,ne_local
              IF(l_n_var_adapt(ie)) THEN

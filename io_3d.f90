@@ -3886,6 +3886,7 @@ CONTAINS
             ! (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
             ! A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0)
             ! TVD = explicit scheme is TVD
+    aex = 0.0_pr; aim = 0.0_pr; bex = 0.0_pr; bim = 0.0_pr
     IF (IMEXtype == 1) THEN
        imsteps = 1
        exsteps = 1
