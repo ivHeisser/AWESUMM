@@ -173,7 +173,7 @@ CONTAINS
   ! IF you change what is written to the log file MAKE SURE you change the log file header
   ! above in SUBROUTINE write_log_header
   SUBROUTINE write_log( j_max, j_loc, dim_local, t_loc, dt_loc, nxyz_loc, Nwlt_lev_local, nwlt_tot, nwlt_local, epsilon, &
-       n_transfer_send, n_transfer_recv, nwlt_p_ghost_local )
+       n_transfer_send_loc, n_transfer_recv_loc, nwlt_p_ghost_local )
     USE parallel
     USE io_3D_vars
     USE debug_vars         ! timers
@@ -184,8 +184,8 @@ CONTAINS
          Nwlt_lev_local(1:j_max), &              ! Nwlt_lev(:,1)
          nwlt_tot, &                             ! nwlt_global
          nwlt_local, &                           ! nwlt
-         n_transfer_send, &                      ! number of sig/adj nodes to be sent to others by the current processor
-         n_transfer_recv, &                      ! number of sig/adj nodes to be received by the current processor
+         n_transfer_send_loc, &                      ! number of sig/adj nodes to be sent to others by the current processor
+         n_transfer_recv_loc, &                      ! number of sig/adj nodes to be received by the current processor
          nwlt_p_ghost_local                      ! number of ghost points on the current processor
          
     REAL(pr), INTENT(IN) :: epsilon, &           ! eps
@@ -239,8 +239,8 @@ CONTAINS
     
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
-    num_array(3) = 1.0_pr* n_transfer_send
-    num_array(4) = 1.0_pr* n_transfer_recv
+    num_array(3) = 1.0_pr* n_transfer_send_loc
+    num_array(4) = 1.0_pr* n_transfer_recv_loc
     CALL parallel_gather( num_array, num_array, 4 )
     
     IF ( par_rank.EQ.0 ) THEN !(min, max, mean, stdev)
@@ -267,8 +267,8 @@ CONTAINS
     
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
-    num_array(3) = 1.0_pr* n_transfer_send
-    num_array(4) = 1.0_pr* n_transfer_recv
+    num_array(3) = 1.0_pr* n_transfer_send_loc
+    num_array(4) = 1.0_pr* n_transfer_recv_loc
     CALL parallel_gather( num_array, num_array, 4 )
     
     IF ( par_rank.EQ.0 ) THEN
@@ -3436,9 +3436,9 @@ CONTAINS
   ! case_name is in string file_name read from command line
   ! in read_command_line_input()
   !
-  SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
+  SUBROUTINE read_input(eps_init_loc,eps_run_loc,eps_adapt_steps_loc, &
        scl_fltwt, &
-       cflmax,cflmin,dtwrite,  &
+       cflmax_loc,cflmin_loc,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
@@ -3455,8 +3455,8 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+    REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
+    INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
@@ -3620,13 +3620,13 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    call input_real ('eps_init',eps_init,'stop', &
+    call input_real ('eps_init',eps_init_loc,'stop', &
          '  EPS used to adapt initial grid')
 
-    call input_real ('eps_run',eps_run,'stop', &
+    call input_real ('eps_run',eps_run_loc,'stop', &
          '  EPS used in run')
 
-    eps_expl = eps_run 
+    eps_expl = eps_run_loc 
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
     
@@ -3636,13 +3636,13 @@ CONTAINS
        WRITE(*,'("* !!! WARNING !!!                                                       *")')
        WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
        WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
-            eps_init, eps_run, eps_expl
+            eps_init_loc, eps_run_loc, eps_expl
        WRITE(*,'("*                                                                       *")')
        WRITE(*,'("*************************************************************************")')
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
     
-    call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
+    call input_integer ('eps_adapt_steps',eps_adapt_steps_loc,'stop', &
          ' how many time steps to adapt from eps_init to eps_run')
     
     call input_integer ('Scale_Meth',Scale_Meth,'stop', &
@@ -4099,10 +4099,10 @@ CONTAINS
     call input_real ('t_adapt',t_adapt,'stop', &
          ' t_adapt, when t > t_adapt use an adaptive time step if possible')
 
-    call input_real ('cflmax',cflmax,'stop', &
+    call input_real ('cflmax',cflmax_loc,'stop', &
          ' cflmax')
 
-    call input_real ('cflmin',cflmin,'stop', &
+    call input_real ('cflmin',cflmin_loc,'stop', &
          ' cflmin')
 
     call input_logical ('Zero_Mean',zero_mean,'stop', &
@@ -4501,9 +4501,9 @@ CONTAINS
   !
   ! After reading in any user or special module inputs.
   !
-  SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
+  SUBROUTINE read_input_finalize(eps_init_loc,eps_run_loc,eps_adapt_steps_loc, &
        scl_fltwt, &
-       cflmax,cflmin,dtwrite,  &
+       cflmax_loc,cflmin_loc,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
@@ -4517,8 +4517,8 @@ CONTAINS
     USE debug_vars            ! error
     USE parallel              ! par_rank
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+    REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
+    INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
@@ -4548,7 +4548,7 @@ CONTAINS
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
     !PRINT *,'ibnd:',ibnd,'ibc:',ibc
-    tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
+    tol =MAX(1.e-3_pr*eps_run_loc,1.e-12_pr)
     IF(prd(1) == 1) THEN
        ibc(1)=0
        ibc(2)=0
@@ -4589,10 +4589,10 @@ CONTAINS
 
     
     ! set eps to eps init to begin with
-    eps = eps_init
+    eps = eps_init_loc
     
     !check inputs
-    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx, VERB=verb_ )
+    CALL check_inputs(scl_fltwt, eps_run_loc,j_mn, j_mx, VERB=verb_ )
     
 
   END SUBROUTINE read_input_finalize

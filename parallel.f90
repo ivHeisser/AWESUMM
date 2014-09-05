@@ -2684,7 +2684,7 @@ CONTAINS
     IF (verb) THEN
        PRINT *, '  <--------------------------------------------------->'
        PRINT *, '   In parallel_domain_imbalanced:'
-       WRITE (*,'(A,2(I,X))')    '     min/max = ', MINVAL(buff), MAXVAL(buff)
+       WRITE (*,'(A,2(I12,X))')    '     min/max = ', MINVAL(buff), MAXVAL(buff)
        WRITE (*,'(A,F7.5)')      '     imbalance = ', res
        WRITE (*,'(A,3(F5.3,2X))') '     tol (par,rep,ref) = ', domain_imbalance_tol(1:3)
        IF (out_task.EQ.0) THEN
@@ -2776,7 +2776,7 @@ CONTAINS
     
     IF (PRESENT(ddec)) THEN
        ! this is decomposition with Oleg's prime multipliers
-       CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, GRID=ddec) !, VERB=do_verb )
+       CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, GRID_HOLDER=ddec) !, VERB=do_verb )
        
     ELSE
        ! this is pow(1/dim) method
@@ -2787,7 +2787,7 @@ CONTAINS
   END SUBROUTINE parallel_domain_decompose_2
   !-----------------------------------------------------------
   RECURSIVE SUBROUTINE parallel_subdivide_bin( dim_to_div, first_proc, last_proc, &
-       bin_limits, proc_to_tree_len, proc_to_tree, GRID, VERB )
+       bin_limits, proc_to_tree_len, proc_to_tree, GRID_HOLDER, VERB )
     USE wlt_vars                             ! dim, j_lev, j_mx
     INTEGER, INTENT(IN) :: dim_to_div,    &  ! dimension to divide will be dim_index(dim_to_div)
          first_proc, last_proc,           &  ! available processor numbers
@@ -2795,7 +2795,7 @@ CONTAINS
          proc_to_tree_len
     INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
     LOGICAL, OPTIONAL :: VERB
-    INTEGER, OPTIONAL, INTENT(IN) :: GRID(1:dim) ! prime multipliers decomposition
+    INTEGER, OPTIONAL, INTENT(IN) :: GRID_HOLDER(1:dim) ! prime multipliers decomposition
     LOGICAL :: do_verb
     INTEGER, ALLOCATABLE :: lower_dimension_bin(:)
     INTEGER :: i, j, trees_in_dim, trees_per_proc, trees_per_bin, &
@@ -2864,8 +2864,8 @@ CONTAINS
           ! overwrite number of bins (except for the last dimention):
           IF (dim_to_div.GT.1) THEN
              !-- by prime multipliers
-             IF (PRESENT(GRID)) &
-                  number_of_bins = MIN( GRID(dim_index(dim_to_div)), trees_in_dim )
+             IF (PRESENT(GRID_HOLDER)) &
+                  number_of_bins = MIN( GRID_HOLDER(dim_index(dim_to_div)), trees_in_dim )
              !-- by input parameter domain_div
              IF (domain_div(dim_index(dim_to_div)).NE.0) &
                   number_of_bins = MIN( domain_div(dim_index(dim_to_div)), trees_in_dim )

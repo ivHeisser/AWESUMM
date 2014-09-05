@@ -1185,7 +1185,7 @@ END IF
 !Check to make sure that the box size is at least 4Rmax in each periodic
 !direction so that the minimum image criteria holds.
 DO i=1,dims
-   IF(prd(i) .AND. bdim(2,i)-bdim(1,i) < 4_pr*MAXVAL(rad(:))) THEN
+   IF((prd(i) .NE. 0) .AND. (bdim(2,i)-bdim(1,i) < 4_pr*MAXVAL(rad(:)))) THEN
       WRITE(*,*) "ERROR: Domain size in the ", i,"direction needs to be at least ", 4_pr*MAXVAL(rad(:)), "for periodic boundary conditions."
       STOP
    END IF
@@ -1432,7 +1432,7 @@ WRITE(21,'(A)') "Unstructured grid legacy vtk file with point scalar data"
 WRITE(21,'(A)') "ASCII"
 WRITE(21,*)
 WRITE(21,'(A)') "DATASET UNSTRUCTURED_GRID"
-WRITE(21,'(A,I,A)') "POINTS", np+n_ghost," double"
+WRITE(21,'(A,I12,A)') "POINTS", np+n_ghost," double"
 DO i=1,np
    IF (dims==3) THEN
       WRITE(21,*) (r(i,j),j=1,dims)
@@ -1448,7 +1448,7 @@ DO i=1,n_ghost
    END IF
 END DO  
 WRITE(21,*)
-WRITE(21,'(A,I)') "POINT_DATA", np+n_ghost
+WRITE(21,'(A,I12)') "POINT_DATA", np+n_ghost
 WRITE(21,'(A)') "SCALARS radii double"
 WRITE(21,'(A)') "LOOKUP_TABLE default"
 DO i=1,np
@@ -1521,7 +1521,7 @@ IF (.NOT. lopen) THEN
 	WRITE(15,*) "System_Time	Total_Linear_Momentum_Components_(x,y,z) 	Total_Angular_Momentum_Components(x,y,z)"
 END IF
 
-WRITE(15,*) simTime,'	', ((momentum(i),'	'),i=1,dims),((angMomentum(i),'	'),i=1,2*dims-3)
+WRITE(15,*) simTime,'	', (momentum(i),'	',i=1,dims),(angMomentum(i),'	',i=1,2*dims-3)
 
 RETURN
 

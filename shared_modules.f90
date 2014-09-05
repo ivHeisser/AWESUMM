@@ -247,6 +247,25 @@ MODULE unused ! module of variables NO LONGER IN USE, but left for backward coma
   INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
 END MODULE unused
 
+MODULE shared_functions
+  IMPLICIT NONE
+
+  PUBLIC :: logical2int
+
+CONTAINS
+
+  FUNCTION logical2int(a)
+
+    LOGICAL :: a
+    INTEGER :: logical2int
+    
+    logical2int = a
+    logical2int = -1*abs(logical2int)
+    
+  END FUNCTION logical2int
+
+END MODULE shared_functions
+
 
 !**************************************************************
 ! End shared modules
