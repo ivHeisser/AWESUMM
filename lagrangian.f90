@@ -21,8 +21,8 @@ REAL(pr), PRIVATE :: epsN, tol, rho, epsT, radMax
 
 REAL(pr), ALLOCATABLE, PRIVATE :: bdim(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: rad(:), mass(:), inertia(:)
-REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), w(:,:), accel(:,:), grav_accel(:,:)
-REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), w_ghost(:,:),rad_ghost(:)
+REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), phi(:,:), w(:,:), alpha(:,:), accel(:,:), grav_accel(:,:)
+REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), phi_ghost(:,:), w_ghost(:,:),rad_ghost(:)
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
 
@@ -91,20 +91,35 @@ CONTAINS
 !		simulation time
 !**********************************************************************
 
-SUBROUTINE timeDrivenMDstep(dt,Fext,simTime,rExt,vExt,wExt)
+SUBROUTINE timeDrivenMDstep(dt,Fext,Text,simTime,rExt,vExt,phiExt,wExt)
 
 IMPLICIT NONE
 
-REAL(pr), INTENT(IN) :: dt, Fext(np,dims), simTime
-REAL(pr), INTENT(OUT) :: rExt(np,dims), vExt(np,dims), wExt(np,2*dims-3)
+REAL(pr), INTENT(IN) :: dt, Fext(np,dims), simTime, Text(np,2*dims-3)
+REAL(pr), INTENT(INOUT) :: rExt(np,dims), vExt(np,dims), phiExt(np,2*dims-3), wExt(np,2*dims-3)
 
-INTEGER :: i
+
+INTEGER :: i, num
 REAL(pr) :: t0, t1, t2
-LOGICAL :: OK, LASTOK
+LOGICAL :: OK, LASTOK, init_overlap
+
+! write the input positions and velocities to the global variables
+r(:,:) = rExt(:,:)
+v(:,:) = vExt(:,:)
+phi(:,:) = phiExt(:,:)
+w(:,:) = wExt(:,:)
+
+!Check that there are no overlapping particles or partiles outside system
+CALL checkoverlap(r,init_overlap,num,prd)
+IF (init_overlap) THEN
+	WRITE(*,*) "ERROR: Initial particle coordinates cause overlap (with other particle or wall), Exiting"
+	STOP
+END IF
 
 
 DO i=1,np
 	accel(i,:) = Fext(i,:)/mass(i) + grav_accel(i,:)
+        alpha(i,:) = Text(i,:)/inertia(i)  ! angular acceleration
 END DO	 !total acceleration is fluid force + gravity
 !Place external forces from main program into the private variable F
 
@@ -124,6 +139,7 @@ IF (OK) THEN
                 END IF
 		rExt(:,:) = r(:,:)							!Writes current positions and velcoities to be passed back to main program
 		vExt(:,:) = v(:,:)
+                phiExt(:,:) = phi(:,:)
 		wExt(:,:) = w(:,:)
 
 #ifdef MULTIPROC !if running in parallel
@@ -131,6 +147,7 @@ IF (OK) THEN
 !                IF (par_rank.EQ.0) THEN  !This if statement doesnt need to be there according to the bcast documentation
                    CALL parallel_broadcast_2D_array(rExt,SIZE(rExt))
                    CALL parallel_broadcast_2D_array(vExt,SIZE(vExt))
+                   CALL parallel_broadcast_2D_array(phiExt,SIZE(phiExt))
                    CALL parallel_broadcast_2D_array(wExt,SIZE(wExt))
 !                END IF
 #endif
@@ -183,7 +200,7 @@ LOGICAL, INTENT(OUT) :: OK
 
 INTEGER :: i, j, k, ii, jj, numOverlaps
 
-REAL(pr) :: rNew(np,dims), vNew(np,dims), wNew(np,2*dims-3)
+REAL(pr) :: rNew(np,dims), vNew(np,dims), phiNew(np,2*dims-3), wNew(np,2*dims-3)
 REAL(pr) :: t1 = 0.0_pr, t2
 
 TYPE(clist) :: cTemp
@@ -193,13 +210,14 @@ LOGICAL :: swapped, overlap, overlapii, overlapjj
 !store positions and velocities temporarily so that old ones are not overwritten
 rNew(:,:) = r(:,:)							
 vNew(:,:) = v(:,:)
+phiNew(:,:) = phi(:,:)
 wNew(:,:) = w(:,:)
 
 t2 = dt	!propagate until time dt
 
 
 DO i=1,np
-	CALL propgation(i,rNew(i,:),vNew(i,:),dt)
+	CALL propgation(i,rNew(i,:),vNew(i,:),phiNew(i,:),wNew(i,:),dt)
 END DO
 
 CALL checkOverlap(rNew,overlap,numOverlaps,prd)
@@ -266,9 +284,11 @@ IF (overlap) THEN
 			ii = cSeq(i)%i
 			rNew(ii,:) = r(ii,:)
 			vNew(ii,:) = v(ii,:)
-			CALL propgation(ii,rNew(ii,:),vNew(ii,:),cSeq(i)%tstar)
+                        phiNew(ii,:) = phi(ii,:)
+                        wNew(ii,:) = w(ii,:)
+			CALL propgation(ii,rNew(ii,:),vNew(ii,:),phiNew(ii,:),wNew(ii,:),cSeq(i)%tstar)
 			CALL wcollsion(ii,cSeq(i)%j,vNew(ii,:),rNew(ii,:))
-			CALL propgation(ii,rNew(ii,:),vNew(ii,:),dt-cSeq(i)%tstar)	
+			CALL propgation(ii,rNew(ii,:),vNew(ii,:),phiNew(ii,:),wNew(ii,:),dt-cSeq(i)%tstar)	
 			CALL checkOverlapI(ii,rNew(:,:),overlapii)
 			IF (overlapii) GOTO 1002
 		ELSE
@@ -277,13 +297,17 @@ IF (overlap) THEN
 			jj = cSeq(i)%j
 			rNew(ii,:) = r(ii,:)
 			vNew(ii,:) = v(ii,:)
+                        phiNew(ii,:) = phi(ii,:)
+                        wNew(ii,:) = w(ii,:)
 			rNew(jj,:) = r(jj,:)
 			vNew(jj,:) = v(jj,:)
-			CALL propgation(ii,rNew(ii,:),vNew(ii,:),cSeq(i)%tstar)
-			CALL propgation(jj,rNew(jj,:),vNew(jj,:),cSeq(i)%tstar)
+                        phiNew(jj,:) = phi(jj,:)
+                        wNew(jj,:) = w(jj,:)
+			CALL propgation(ii,rNew(ii,:),vNew(ii,:),phiNew(ii,:),wNew(ii,:),cSeq(i)%tstar)
+			CALL propgation(jj,rNew(jj,:),vNew(jj,:),phiNew(jj,:),wNew(jj,:),cSeq(i)%tstar)
 			CALL collsion(ii,jj,rNew(ii,:),rNew(jj,:),vNew(ii,:),vNew(jj,:),wNew(ii,:),wNew(jj,:))
-			CALL propgation(ii,rNew(ii,:),vNew(ii,:),dt-cSeq(i)%tstar)
-			CALL propgation(jj,rNew(jj,:),vNew(jj,:),dt-cSeq(i)%tstar)	
+			CALL propgation(ii,rNew(ii,:),vNew(ii,:),phiNew(ii,:),wNew(ii,:),dt-cSeq(i)%tstar)
+			CALL propgation(jj,rNew(jj,:),vNew(jj,:),phiNew(jj,:),wNew(jj,:),dt-cSeq(i)%tstar)	
 			CALL checkOverlapI(ii,rNew(:,:),overlapii)
 			CALL checkOverlapI(jj,rNew(:,:),overlapjj)
 			IF (overlapii .OR. overlapjj) GOTO 1002
@@ -295,16 +319,17 @@ END IF
 OK = .TRUE.
 r(:,:) = rNew(:,:)							!Writes current positions and velcoities to be passed back to main program
 v(:,:) = vNew(:,:)
+phi(:,:) = phiNew(:,:)
 w(:,:) = wNew(:,:)
 
-!write list of collsions in the current time step
-DO i=1,numOverlaps
-IF (cseq(i)%j>0) THEN
-	CALL ppCollListOutput(simTime+cseq(i)%tstar,cseq(i)%i,cseq(i)%j)
-ELSE
-	CALL wCollListOutput(simTime+cseq(i)%tstar,cseq(i)%i,cseq(i)%j)
-END IF
-END DO
+!!$!write list of collsions in the current time step
+!!$DO i=1,numOverlaps
+!!$IF (cseq(i)%j>0) THEN
+!!$	CALL ppCollListOutput(simTime+cseq(i)%tstar,cseq(i)%i,cseq(i)%j)
+!!$ELSE
+!!$	CALL wCollListOutput(simTime+cseq(i)%tstar,cseq(i)%i,cseq(i)%j)
+!!$END IF
+!!$END DO
 
 
 RETURN
@@ -493,15 +518,20 @@ END SUBROUTINE checkOverlapI
 !
 !**********************************************************************
 
-SUBROUTINE propgation(ii,r,v,tprop)
+SUBROUTINE propgation(ii,r,v,phi,w,tprop)
 IMPLICIT NONE
 
 INTEGER, INTENT(IN) :: ii
 REAL(pr), INTENT(IN) :: tprop
-REAL(pr), INTENT(INOUT) :: r(dims), v(dims)
+REAL(pr), INTENT(INOUT) :: r(dims), v(dims), phi(2*dims-3), w(2*dims-3)
 
+!linear motion
 r(:) = r(:) + tprop*v(:) + 0.5_pr*tprop*tprop*accel(ii,:)
 v(:) = v(:) + tprop*accel(ii,:)
+
+!angular angular motion
+phi(:) = phi(:) + tprop*w(:) + 0.5_pr*tprop*tprop*alpha(ii,:)  !NOTE: This is not physical in 3D
+w(:) = w(:) + tprop*alpha(ii,:)
 
 END SUBROUTINE propgation
 
@@ -988,6 +1018,7 @@ DO i=1,numOverlaps
    r_ghost(n_ghost,:) = r(ii,:)
    v_ghost(n_ghost,:) = v(ii,:)
    w_ghost(n_ghost,:) = w(ii,:)
+   phi_ghost(n_ghost,:) = phi(ii,:)
    rad_ghost(n_ghost) = rad(ii)
 
    !move ghost particle to other side of domain
@@ -1007,6 +1038,7 @@ DO i=1,numOverlaps
          r_ghost(n_ghost,:) = r(ii,:)
          v_ghost(n_ghost,:) = v(ii,:)
          w_ghost(n_ghost,:) = w(ii,:)
+         phi_ghost(n_ghost,:) = phi(ii,:)
          rad_ghost(n_ghost) = rad(ii)
 
          jjj = -cseq(j)%j !jjj is index of second wall
@@ -1027,6 +1059,7 @@ DO i=1,numOverlaps
                r_ghost(n_ghost,:) = r(ii,:)
                v_ghost(n_ghost,:) = v(ii,:)
                w_ghost(n_ghost,:) = w(ii,:)
+               phi_ghost(n_ghost,:) = phi_ghost(ii,:)
                rad_ghost(n_ghost) = rad(ii)
                
                jjjj = -cseq(k)%j !jjjj is the index of the third wall
@@ -1096,17 +1129,19 @@ END SUBROUTINE addGhostParticles
 ! F:		Initial external forces on particles (currently is gravational acceleration)
 !**********************************************************************
 
-SUBROUTINE init(npExt,radExt,massExt)
+SUBROUTINE init(npExt,radExt,massExt,inertiaExt,epsNExt,epsTExt)
 
 USE wlt_vars	!for access to dimensions and box size
 USE io_3d_vars  !for access to the name of the lagrangian input file
 
 IMPLICIT NONE
 
-INTEGER, INTENT(OUT) :: npExt
+INTEGER, INTENT(IN) :: npExt
 
 !REAL(pr), ALLOCATABLE, INTENT(OUT) :: F(:,:) 
-REAL(pr), ALLOCATABLE, INTENT(OUT) :: radExt(:), massExt(:)
+REAL(pr), INTENT(IN) :: radExt(npExt), massExt(npExt), epsNExt, epsTExt, inertiaExt(npExt) ! Need to change back to this when we have multiple particles
+!!$REAL(pr), INTENT(IN) :: radExt, massExt
+
 
 INTEGER :: i, j, k, dummy, ind=1, wdims, num, ghost_allocate
 LOGICAL :: init_overlap, file_exists
@@ -1114,73 +1149,97 @@ LOGICAL :: init_overlap, file_exists
 REAL(pr) :: fourpiOthree
 
 
-INQUIRE(FILE=TRIM(lagrangian_file), EXIST=file_exists)
+!!$INQUIRE(FILE=TRIM(lagrangian_file), EXIST=file_exists)
+!!$
+!!$IF (file_exists) THEN
+!!$   OPEN(unit=11,file=TRIM(lagrangian_file))
+!!$ELSE
+!!$   WRITE(*,*) " " 
+!!$   WRITE (*,*) "ERROR: Input file ", TRIM(lagrangian_file), "does not exist. Exiting program."
+!!$   STOP
+!!$END IF
 
-IF (file_exists) THEN
-   OPEN(unit=11,file=TRIM(lagrangian_file))
-ELSE
-   WRITE(*,*) " " 
-   WRITE (*,*) "ERROR: Input file ", TRIM(lagrangian_file), "does not exist. Exiting program."
-   STOP
-END IF
+np = npExt !from input
+dims = dim ! from io_3d_vars
+tol = 1d-10 !hard coded
+epsN = epsNExt
+epsT = epsTExt
+
+! Allocate the global variables
+wdims = 2*dims-3
+ALLOCATE(rad(np),mass(np), inertia(np),r(np,dims), v(np,dims), phi(np,wdims), w(np,wdims), alpha(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
+rad(:) = radExt(:)
+mass(:) = massExt(:)
+inertia(:) = inertiaExt(:)
 
 
-READ(11,*) !This is the input file for the event driven molecular dynamics program
-READ(11,*) !DO NOT CHANGE ORDER OF INPUT VARIABLES
-READ(11,*)
-READ(11,*) np
-READ(11,*) dims
+epsN = 1.0_pr ! these need to become inputs
+epsT = 0.0_pr ! 
 
-!Check that dims of input file matches dims of wavelet code
-IF (dims .NE. dim) THEN
-	WRITE(*,*) "ERROR: Dimensionality of particle input file does not match wavelet code, Exiting"
-	STOP
-END IF
-dims = dim
+
+
+
+!!$READ(11,*) !This is the input file for the event driven molecular dynamics program
+!!$READ(11,*) !DO NOT CHANGE ORDER OF INPUT VARIABLES
+!!$READ(11,*)
+!!$READ(11,*) np
+!!$READ(11,*) dims
+
+!!$!Check that dims of input file matches dims of wavelet code
+!!$IF (dims .NE. dim) THEN
+!!$	WRITE(*,*) "ERROR: Dimensionality of particle input file does not match wavelet code, Exiting"
+!!$	STOP
+!!$END IF
+!!$dims = dim
 
 !Allocate forces on particles and dimensions of box
 ALLOCATE(grav_accel(np,dims),bdim(2,dims))
 
-READ(11,*) rho
-READ(11,*) epsN
-READ(11,*) epsT
-READ(11,*) tol
+!!$READ(11,*) rho
+!!$READ(11,*) epsN
+!!$READ(11,*) epsT
+!!$READ(11,*) tol
 !READ(11,*) (bdim(2,i),i=1,dims)
-bdim(:,:) = xyzlimits(:,1:dims) 
-READ(11,*) (grav_accel(1,i),i=1,dims)
-READ(11,*) 
-READ(11,*) !Start of initial positions and coordinates of particles
-READ(11,*) !ParNum	Pos				Vel	
 
-!Set gravatational acceleration on all particles equal to zero.
-DO i=1,dims
-	grav_accel(:,i) = grav_accel(1,i)
-END DO
+bdim(:,:) = xyzlimits(:,1:dims) ! from wlt_vars
+grav_accel(1,:) = 0.0_pr        ! hard-coded for now
+
+!!$READ(11,*) (grav_accel(1,i),i=1,dims)
+!!$READ(11,*) 
+!!$READ(11,*) !Start of initial positions and coordinates of particles
+!!$READ(11,*) !ParNum	Pos				Vel	
+!!$
+!!$!Set gravatational acceleration on all particles equal to zero.
+!!$DO i=1,dims
+!!$	grav_accel(:,i) = grav_accel(1,i)
+!!$END DO
 
 
 
-wdims = 2*dims-3
+!!$wdims = 2*dims-3
 !cseq is allocated to np+np*(np-1) because that is the maximum number of overlap pairs possible
-ALLOCATE(rad(np),mass(np),r(np,dims), v(np,dims), w(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
-ALLOCATE(massExt(np),inertia(np),radExt(np))
+!!$ALLOCATE(rad(np),mass(np),r(np,dims), v(np,dims), w(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
+!!$ALLOCATE(massExt(np),inertia(np),radExt(np))
+
+! allocate the ghost particle arrays
 IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
    ghost_allocate = np*(4*dims-4)
-   ALLOCATE(rad_ghost(ghost_allocate),r_ghost(ghost_allocate,dims),v_ghost(ghost_allocate,dims),w_ghost(ghost_allocate,dims))
+   ALLOCATE(rad_ghost(ghost_allocate),r_ghost(ghost_allocate,dims),v_ghost(ghost_allocate,dims), phi_ghost(ghost_allocate,dims),w_ghost(ghost_allocate,dims))
 END IF
 
-accel = grav_accel !so that accel is displayed in the output for the initialization step
+!!$accel = grav_accel !so that accel is displayed in the output for the initialization step
 
 
-DO i=1,np
-	READ(11,*) dummy, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3)
-END DO
+!!$DO i=1,np
+!!$	READ(11,*) dummy, rad(i), (r(i,j),j=1,dims), (v(i,j),j=1,dims), (w(i,j),j=1,2*dims-3)
+!!$END DO
 
-!Check that there are no overlapping particles or partiles outside system
-CALL checkoverlap(r,init_overlap,num,prd)
-IF (init_overlap) THEN
-	WRITE(*,*) "ERROR: Particle coordinates in", TRIM(lagrangian_file), "cause overlap (with other particle or wall), Exiting"
-	STOP
-END IF
+!!$!Check that there are no overlapping particles or partiles outside system
+!!$CALL checkoverlap(r,init_overlap,num,prd)
+!!$IF (init_overlap) THEN
+!!$	WRITE(*,*) "ERROR: Particle coordinates in", TRIM(lagrangian_file), "cause overlap (with other particle or wall), Exiting"
+!!$	STOP
+!!$END IF
 
 !Check to make sure that the box size is at least 4Rmax in each periodic
 !direction so that the minimum image criteria holds.
@@ -1191,22 +1250,22 @@ DO i=1,dims
    END IF
 END DO
 
-!Calculate properties of the particles and store in variables to output
-fourpiOthree = 16.0_pr*DATAN(1.0_pr)/3.0_pr
-mass(:) = fourpiOthree*rad(:)*rad(:)*rad(:)*rho
-inertia(:) = 0.4_pr*mass(:)*rad(:)*rad(:)
-massExt(:) = mass
-radExt(:) = rad
+!!$!Calculate properties of the particles and store in variables to output
+!!$fourpiOthree = 16.0_pr*DATAN(1.0_pr)/3.0_pr
+!!$mass(:) = fourpiOthree*rad(:)*rad(:)*rad(:)*rho
+!!$inertia(:) = 0.4_pr*mass(:)*rad(:)*rad(:)
+!!$massExt(:) = mass
+!!$radExt(:) = rad
 
 radMax = MAXVAL(rad(:))
 
-npExt = np
+!!$npExt = np
+!!$
+!!$IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
+!!$   CALL addGhostParticles
+!!$END IF
 
-IF (prd(1)==1 .or. prd(2)==1 .or. prd(dims)==1) THEN
-   CALL addGhostParticles
-END IF
-
-CLOSE(UNIT=11)
+!!$CLOSE(UNIT=11)
 
 END SUBROUTINE init
 
@@ -1458,6 +1517,27 @@ DO i=1,n_ghost
    WRITE(21,*) rad_ghost(i)
 END DO  
 WRITE(21,*) 
+WRITE(21,*) 
+IF (dims==2) THEN
+   WRITE(21,'(A)') "SCALARS angular_position double"
+   WRITE(21,'(A)') "LOOKUP_TABLE default"
+   DO i=1,np
+      WRITE(21,*) (phi(i,j),j=1,1)
+   END DO
+   DO i=1,n_ghost
+      WRITE(21,*) (phi_ghost(i,j),j=1,1)
+   END DO
+   WRITE(21,*) 
+ELSE IF (dims==3) THEN
+   WRITE(21,'(A)') "VECTORS angular_position double"
+   DO i=1,np
+      WRITE(21,*) (phi(i,j),j=1,dims)
+   END DO
+   DO i=1,n_ghost
+      WRITE(21,*) (phi_ghost(i,j),j=1,dims)
+   END DO
+   WRITE(21,*) 
+END IF
 WRITE(21,'(A)') "VECTORS velocity double"
 DO i=1,np
    IF (dims==3) THEN
@@ -1489,7 +1569,7 @@ DO i=1,n_ghost
       WRITE(21,*) (w_ghost(i,j),j=1,dims), 0
    END IF
 END DO
-WRITE(21,*) 
+
 
 CLOSE(unit=21)
 
@@ -1646,27 +1726,27 @@ v_ext = v
 END SUBROUTINE velOutput
 !*****************************************
 
-SUBROUTINE initialize_lagrangian_particles(t_beg_local,t_end_local,dt_local,t_local,iwrite_local,dtwrite_local)
-  
-  INTEGER, INTENT(IN) :: iwrite_local
-  REAL(pr), INTENT(IN) :: t_beg_local,t_end_local,dt_local,t_local,dtwrite_local
-
-  !********
-  ! Initialize particles -------------------------------------------
-  CALL init(num_particle,rad_particle,mass_particle)
-  ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim))
-  ALLOCATE(F_particle(num_particle,dim))
-  !set the fluid force on all particles to zero
-  DO iiii = 1, num_particle
-     F_particle(iiii,:) = 0.0_pr
-  END DO
-  !call output routine to write initial conditions
-  CALL lagrangian_output (t_beg_local,t_end_local,dt_local,t_local,iwrite_local,dtwrite_local)
-  !use_lagrangian = .FALSE.
-  ! ----------------------------------------------------------------
-  !********
-
-END SUBROUTINE initialize_lagrangian_particles
+!!$SUBROUTINE initialize_lagrangian_particles(t_beg_local,t_end_local,dt_local,t_local,iwrite_local,dtwrite_local)
+!!$  
+!!$  INTEGER, INTENT(IN) :: iwrite_local
+!!$  REAL(pr), INTENT(IN) :: t_beg_local,t_end_local,dt_local,t_local,dtwrite_local
+!!$
+!!$  !********
+!!$  ! Initialize particles -------------------------------------------
+!!$  CALL init(num_particle,rad_particle,mass_particle)
+!!$  ALLOCATE(r_particle(num_particle,dim),v_particle(num_particle,dim),w_particle(num_particle,dim))
+!!$  ALLOCATE(F_particle(num_particle,dim))
+!!$  !set the fluid force on all particles to zero
+!!$  DO iiii = 1, num_particle
+!!$     F_particle(iiii,:) = 0.0_pr
+!!$  END DO
+!!$  !call output routine to write initial conditions
+!!$  CALL lagrangian_output (t_beg_local,t_end_local,dt_local,t_local,iwrite_local,dtwrite_local)
+!!$  !use_lagrangian = .FALSE.
+!!$  ! ----------------------------------------------------------------
+!!$  !********
+!!$
+!!$END SUBROUTINE initialize_lagrangian_particles
 
 SUBROUTINE lagrangian_output (t_beg_local,t_end_local,dt_local,t_local,iwrite_local,dtwrite_local)
   
@@ -1684,16 +1764,16 @@ SUBROUTINE lagrangian_output (t_beg_local,t_end_local,dt_local,t_local,iwrite_lo
 
 END SUBROUTINE lagrangian_output
 
-SUBROUTINE advance_lagrangian_partilces(t_local,dt_local)
-
-  REAL(pr), INTENT(IN) :: t_local,dt_local
-
-  !**********
-  !Advance particles to time t+dt
-  CALL timeDrivenMDstep(dt_local,F_particle,t_local-dt_local,r_particle,v_particle,w_particle)
-  !**********     
-
-END SUBROUTINE advance_lagrangian_partilces
+!!$SUBROUTINE advance_lagrangian_partilces(t_local,dt_local)
+!!$
+!!$  REAL(pr), INTENT(IN) :: t_local,dt_local
+!!$
+!!$  !**********
+!!$  !Advance particles to time t+dt
+!!$  CALL timeDrivenMDstep(dt_local,F_particle,t_local-dt_local,r_particle,v_particle,w_particle)
+!!$  !**********     
+!!$
+!!$END SUBROUTINE advance_lagrangian_partilces
 
 
 

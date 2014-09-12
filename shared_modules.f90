@@ -147,6 +147,8 @@ MODULE penalization
   INTEGER :: ndist=0
   LOGICAL :: interpolate_dist, use_dist
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
+  REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
+  INTEGER, DIMENSION(:), ALLOCATABLE :: penal_color
 END MODULE penalization
 
 

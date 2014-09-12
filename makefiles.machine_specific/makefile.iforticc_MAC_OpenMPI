@@ -146,7 +146,7 @@ ifeq ($(LOCAL_COMPILE_MODE),4)
  #FFLAGS   =    -O0  -fpp -DPTR_INTEGER8 -w95  -nofixed -cm -Vaxlib -check -Wl,-stack_size,0x80000000
  #F77FLAGS =    -O0  -w95 -w90  -cm -check -Wl,-stack_size,0x80000000
  #CCFLAG   =    -O0  -DMULTIPROC -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
-  FFLAGS	=	-fpp -DPTR_INTEGER8 -warn nousage -O1 -Wl,-stack_size,0x80000000
+  FFLAGS	=	-fpp -DPTR_INTEGER8  -warn nousage -O1 -Wl,-stack_size,0x80000000 -DDISTANCE_FUNCTION
   F77FLAGS	=	-fpp -warn nousage -O1 -Wl,-stack_size,0x80000000
   CCFLAG	=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
