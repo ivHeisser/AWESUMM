@@ -1345,29 +1345,33 @@ CONTAINS
     INTEGER :: i, ie, ii, k, idim
     INTEGER :: b_parameter, nwlt_total
     REAL (pr) :: momentum_thickness
+    REAL (pr) :: tmp1, tmp2 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846
+    REAL (pr) :: density_ratio 
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
+     density_ratio = 8.0_pr
+     momentum_thickness = 1.0_pr
 
      !Set Density
-     u(:,nden)              = 1.0_pr
+     u(:,nden)              = 1.0_pr + (density_ratio-1.0_pr)/(density_ratio+1.0_pr)*TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
 
      !Set Background Momentum
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
       
-     u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 8, 1 ) 
-     IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 10, 1, 8794 ) 
-     IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 10, 1, 94453 ) 
+     u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 32, 1 ) 
+     IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 8794 ) 
+     IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 94453 ) 
 
      ! Enforce locality
      DO idim = 1,dim
@@ -1381,13 +1385,25 @@ CONTAINS
      IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 1000, 0.1_pr, 4990, DEFINE_Y=0.0_pr  )
 
      ! Profile
-     momentum_thickness = 1.0_pr
      u(:,nvel(1)) = u(:,nvel(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
 
-     !Set Energy for constant temperature
-     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+     ! Velocity to momentum
+     DO idim = 1,dim
+        u(:,nvel(idim)) = u(:,nden)*u(:,nvel(idim))
+     END DO
+
+     !Set Energy with normalized temperature (given by 1/nden profile, since both are normalized to one: YEILDS CONSTANT PRESSURE)
+     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)
      IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 
+     DO i = 1,dim + 2
+        tmp1 = MINVAL(u(:,i))
+        tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
+
+     END DO
 
   END IF
 
@@ -1396,11 +1412,13 @@ CONTAINS
   ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
 
   bndvals(:,:)                  =  0.0_pr 
-  bndvals(nden,:)               =  1.0_pr
+  bndvals(nden,3)               =  1.0_pr - (density_ratio-1.0_pr)/(density_ratio+1.0_pr)
+  bndvals(nden,4)               =  1.0_pr + (density_ratio-1.0_pr)/(density_ratio+1.0_pr)
   bndvals(nvel(1):nvel(dim),:)  =  0.0_pr
-  bndvals(nvel(1),1)            = -1.0_pr
-  bndvals(nvel(1),2)            =  1.0_pr
-  bndvals(neng,:)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),:)**2.0_pr,DIM=1)+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+  bndvals(nvel(1),3)            = -1.0_pr !min
+  bndvals(nvel(1),4)            =  1.0_pr !max
+  bndvals(neng,3)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),3)**2.0_pr,DIM=1) + bndvals(nden,3)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/bndvals(nden,3) 
+  bndvals(neng,4)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),4)**2.0_pr,DIM=1) + bndvals(nden,4)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/bndvals(nden,4)  
 
   !variable thresholding
   IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &

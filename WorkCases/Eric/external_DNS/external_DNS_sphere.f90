@@ -3617,8 +3617,8 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
 
        END IF
 
-       IF(additional_planes_active) CALL plane_stats (u, j_mn, startup_flag)
-       IF(additional_points_active) CALL point_stats (u, j_mn, startup_flag)
+       IF(additional_planes_active .AND. startup_flag .EQ. 1) CALL plane_stats (u, j_mn, startup_flag)
+       IF(additional_points_active .AND. startup_flag .EQ. 1) CALL point_stats (u, j_mn, startup_flag)
  
   END SUBROUTINE user_stats
 

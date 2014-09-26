@@ -945,7 +945,6 @@ MODULE user_case
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUtil  !4extra - this whole line
   REAL (pr) :: MagVortScale
   LOGICAL :: FWHstats
-  INTEGER :: surf_pts
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -969,7 +968,7 @@ CONTAINS
     CHARACTER(LEN=8) :: specnum  !4extra
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
-   IF(compressible_SCALES) CALL SGS_compressible_setup (0)
+    IF(compressible_SCALES) CALL SGS_compressible_setup (0)
  
     locnvar = dim+Nspec+1
  
@@ -1574,11 +1573,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !eshift    = nlocal*(neng-1)
 
 
-    IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
-       lowvar = n_var_k
-       highvar = n_var_k
-       IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    END IF
+    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
+    !   lowvar = n_var_k
+    !   highvar = n_var_k
+    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
+    !END IF
 
 
     !BC for both 2D and 3D cases
@@ -1609,8 +1608,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !END DO
 
     !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    IF ( do_Adp_Eps_Spatial_Evol ) &
-    CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
+    !IF ( do_Adp_Eps_Spatial_Evol ) &
+    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
   END SUBROUTINE user_algebraic_BC
 
@@ -1636,11 +1635,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !denshift = nlocal*(nden-1)
 
 
-    IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
-       lowvar = n_var_k
-       highvar = n_var_k
-       IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    END IF
+    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
+    !   lowvar = n_var_k
+    !   highvar = n_var_k
+    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
+    !END IF
 
     !if Neuman BC are used, need to call 
     !CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
@@ -1671,8 +1670,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !END DO
 
     !varibale thresholding for evolution eps
-    IF ( do_Adp_Eps_Spatial_Evol ) &
-    CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
+    !IF ( do_Adp_Eps_Spatial_Evol ) &
+    !CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -1722,8 +1721,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !END DO
 
     !variable thresholding for evolution eps
-    IF ( do_Adp_Eps_Spatial_Evol ) &
-         CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
+    !IF ( do_Adp_Eps_Spatial_Evol ) &
+    !     CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
 
   END SUBROUTINE user_algebraic_BC_rhs
   
@@ -3158,8 +3157,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     FWHstats = .FALSE.
     call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
-    surf_pts = 20
-    call input_integer ('surf_pts',surf_pts,'stop', 'Number of surface points to use for calculating aerodynamic forces')
 
     call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
 
@@ -3332,6 +3329,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     !variable thresholding
     CALL user_read_input__VT
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
+
+    CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -3840,7 +3840,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
     INTEGER :: i, l
-    REAL (pr), DIMENSION(nwlt) :: mu_loc, Temperature
+    REAL (pr), DIMENSION(nwlt) :: mu_loc, kappa_loc, Temperature
 !    REAL (pr), DIMENSION(nwlt) :: Pressure 
     REAL (pr)                  :: a0_in, cv_loc
     REAL (pr)                  :: tmp1, tmp2, tmp3
@@ -3856,6 +3856,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !Temperature = u(:,nprs)/(1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)  !Temperature
        Temperature = (u(:,neng) - 0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2.0_pr,DIM=2)/u(:,nden)) /cv_loc /u(:,nden) !Temperature
        mu_loc      = mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_loc - dynamic viscosity
+       kappa_loc   = kk_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !kappa_loc - dynamic conductivity 
        !Sanity check
        IF (verb_level.GT.0 ) THEN
           tmp1 = SUM(Temperature*dA)
@@ -3870,7 +3871,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        a0_in = 1.0_pr/Ma          !nondimensional based on freestream velocity      
        ! if it < = 0, this performs initialization
-       CALL sgs_compressible_force ( u, nwlt, mu_loc, cv_loc  , a0_in, MW_in(Nspec), 1.0_pr/MW_in(Nspec)/Ma**2.0_pr )  !ERIC: double check c_v
+       CALL sgs_compressible_force ( u, nwlt, mu_loc, kappa_loc, cv_loc, a0_in, MW_in(Nspec), 1.0_pr/MW_in(Nspec)/Ma**2.0_pr )  !ERIC: double check c_v
     END IF 
 
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &

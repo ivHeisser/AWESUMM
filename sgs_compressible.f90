@@ -2338,7 +2338,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
   ! Accesses u from field module, 
   !          j_lev from wlt_vars module,
   !
-  SUBROUTINE  sgs_compressible_force ( u_in, nlocal, mu_loc, cv_loc, a0_in, gamma_in, R_nondim)
+  SUBROUTINE  sgs_compressible_force ( u_in, nlocal, mu_loc, kappa_loc, cv_loc, a0_in, gamma_in, R_nondim)
     USE util_vars        ! dA
     USE parallel
     IMPLICIT NONE
@@ -2346,7 +2346,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     INTEGER,                                    INTENT (IN)    :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr),                                  INTENT (IN)    :: cv_loc, a0_in, R_nondim, gamma_in
-    REAL (pr), DIMENSION (nlocal),              INTENT (IN)    :: mu_loc   !Possibly make global for the module once method verified
+    REAL (pr), DIMENSION (nlocal),              INTENT (IN)    :: mu_loc, kappa_loc   ! spatial viscosity and conductivity TODO:Possibly make global for the module once method verified
 
     INTEGER                              :: idim, i, j, ie, deriv_meth_sgs
     REAL (pr), DIMENSION (6,nlocal,dim)  :: du, d2u   !for vector derivatives
@@ -2444,7 +2444,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     IF(mdl_int_type .EQ. 3 .AND. sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN  ! only need to determine coefficients, model forcing determined via implicit integration in user_rhs etc.
        ! ERIC: how is lagrangian dealt with?
        !IF (.FALSE.) THEN  !diagnostic
-       CALL sgs_compressible_LDKM_model( u_in(1:nlocal,1:n_integrated), tau_ij, q_k , nu_t, mu_loc, cv_loc , Sij_traceless, n_integrated, nlocal)   !ERIC: verify cp_loc is proper 
+       CALL sgs_compressible_LDKM_model( u_in(1:nlocal,1:n_integrated), tau_ij, q_k , nu_t, mu_loc, kappa_loc, cv_loc, gamma_in, Sij_traceless, n_integrated, nlocal)   !ERIC: verify cp_loc is proper 
        CALL sgs_compressible_LDKM_residual_terms( u_in, f_correlation, diss_sol, diss_dilat, p_dilatation, nu_t, mu_loc, a0_in, R_nondim, cv_loc, Sij_traceless, n_integrated, nlocal) 
        
     ELSE
@@ -2459,7 +2459,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
           CALL parallel_finalize; STOP
           CALL sgs_compressible_GDM_model( u_in(1:nlocal,1:(dim+2)), tau_ij, q_k , nu_t, mu_loc, cv_loc, S_ij, Smod, nlocal )   
        ELSE IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN   !LDKM model
-          CALL sgs_compressible_LDKM_model( u_in(1:nlocal,1:n_integrated), tau_ij, q_k , nu_t, mu_loc, cv_loc , Sij_traceless, n_integrated, nlocal )   !ERIC: verify cp_loc is proper 
+          CALL sgs_compressible_LDKM_model( u_in(1:nlocal,1:n_integrated), tau_ij, q_k , nu_t, mu_loc, kappa_loc, cv_loc, gamma_in, Sij_traceless, n_integrated, nlocal )   !ERIC: verify cp_loc is proper 
        END IF
        !IF(par_rank ==0) PRINT *, 'cv', cv_loc
        !IF(par_rank ==0) PRINT *, 'cp', cv_loc*gamma_in
@@ -3183,7 +3183,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
   !
   !comiing in: u_in (integrated variables) 
   !            Sij_traceless
-  SUBROUTINE sgs_compressible_LDKM_model( u_in, tau_ij, q_k, nu_t, mu_loc, cv_loc, Sij_traceless, ne_local, nlocal) 
+  SUBROUTINE sgs_compressible_LDKM_model( u_in, tau_ij, q_k, nu_t, mu_loc, kappa_loc, cv_loc, gamma_loc, Sij_traceless, ne_local, nlocal) 
     USE util_vars        ! dA 
     USE parallel
     USE field            ! Spatial Adaptive Epsilon       In order to have access to global u(:,n_var_SGSD)
@@ -3195,8 +3195,8 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     REAL (pr), DIMENSION (1:nlocal,6),        INTENT (OUT)    :: tau_ij
     REAL (pr), DIMENSION (1:nlocal,dim),      INTENT (OUT)    :: q_k
     REAL (pr), DIMENSION (1:nlocal),          INTENT (OUT)    :: nu_t     ! dynamic smagorinski coeffient
-    REAL (pr),                                INTENT (IN)     :: cv_loc    ! specific heat, to compute temperature
-    REAL (pr), DIMENSION (1:nlocal),          INTENT (IN)     :: mu_loc    ! dynamic viscosity (nondimensional)
+    REAL (pr),                                INTENT (IN)     :: cv_loc, gamma_loc    ! specific heat, to compute temperature
+    REAL (pr), DIMENSION (1:nlocal),          INTENT (IN)     :: mu_loc, kappa_loc    ! dynamic viscosity and conductivity
     !LOGICAL,                                  INTENT (IN)     :: init_flag_k   
  
     !REAL (pr), DIMENSION (1:nlocal)                     :: Cs, pra_t    ! dynamic smagorinski coeffient 
@@ -3487,16 +3487,16 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
 
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
 
-       Tmptr = mu_loc(:)*dT(1,:,1)*dT(1,:,1)  ! Re-use of variable
+       Tmptr = kappa_loc(:)*dT(1,:,1)*dT(1,:,1)  ! Re-use of variable
        DO i = 2,dim
-          Tmptr = Tmptr + mu_loc(:)*dT(1,:,i)*dT(1,:,i)
+          Tmptr = Tmptr + kappa_loc(:)*dT(1,:,i)*dT(1,:,i)
        END DO
 
        call Set_Local_SCL_RD ( Tmptr, nlocal)
 
-       Tmptr = -q_k(:,1)*dT(1,:,1)  ! Re-use of variable
+       Tmptr = - cv_loc * gamma_loc * q_k(:,1)*dT(1,:,1)  ! Re-use of variable
        DO i = 2,dim
-          Tmptr = Tmptr  -q_k(:,i)*dT(1,:,i)
+          Tmptr = Tmptr  - cv_loc * gamma_loc * q_k(:,i)*dT(1,:,i)
        END DO
 
        call Set_Local_SCL_SGSD ( Tmptr, nlocal)

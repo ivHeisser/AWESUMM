@@ -35,6 +35,7 @@ MODULE VT !variable_thresholding
   ! Spatial Adaptive Epsilon
   !
   REAL (pr)          :: Psgs_diss_goal__AdpEpsSp   ! Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon )   
+  REAL (pr)          :: Psgs_scl_diss_goal__AdpEpsSp   ! Percent SGS Scalar Dissipation we want to model  ( after Performing  Spatial-Adaptive-Epsilon )   
   REAL (pr)          :: eps_IC__AdpEpsSp           ! Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
   REAL (pr)          :: eps_min__AdpEpsSp          ! Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
   REAL (pr)          :: eps_max__AdpEpsSp          ! Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )   
@@ -139,6 +140,8 @@ CONTAINS
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
     call input_logical ('do_varying_Goal',           do_varying_Goal,           'default',  ' do_varying_Goal')
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
+    Psgs_scl_diss_goal__AdpEpsSp = Psgs_diss_goal__AdpEpsSp
+    call input_real    ('Psgs_scl_diss_goal__AdpEpsSp',  Psgs_scl_diss_goal__AdpEpsSp,  'default',     ' Psgs_scl_diss_goal__AdpEpsSp')
     call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
     call input_real    ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
     call input_real    ('eps_max__AdpEpsSp ',        eps_max__AdpEpsSp ,        'stop',     ' eps_max__AdpEpsSp ')
@@ -1725,6 +1728,7 @@ END IF  !IF (  (IC_restart  ....
     REAL (pr), DIMENSION(dim,ng,dim)          :: du, d2u  
     REAL (pr), DIMENSION(ng,dim)              :: v       
     REAL (pr), DIMENSION(ng)                  :: Smod, Wmod, OmgMod, delta_loc       
+    REAL (pr), DIMENSION(ng)                  :: backscatter_mask 
     INTEGER          :: i, j
     LOGICAL , SAVE   :: start = .TRUE.
     
@@ -2116,7 +2120,6 @@ END IF  !IF (  (IC_restart  ....
                     END IF
                  END DO
 
-
               CASE(26)   ! Constant dissipation - Compressible SCALES 
                  !!!!  For case ::   sgs_compressible_external.f90
                  !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
@@ -2135,7 +2138,37 @@ END IF  !IF (  (IC_restart  ....
                     END IF
                  END DO
 
+              CASE(27)   ! Constant dissipation / ScalarDissipation - Compressible SCALES 
+                 !!!!  For case ::   sgs_compressible_external.f90
+                 !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
+                 !!!!  SCALES|LKM|RD|SGSD| SCL_SGSD/(SCL_SGSD+SCL_RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
+                 !!!!  Conservative approach takes the higher of the two goals   ( RHS = ... - F )
+                 
+                !Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt 
+                 DO j=1, nwlt
+                    IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 ) ) THEN
 
+                       IF(  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD) .GT. 0.0_pr )   THEN
+                          tmp1   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp )
+                       ELSE
+                          tmp1   =   0.0_pr
+                       END IF
+                       IF(  ((u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SCL_SGSD) .GT. 0.0_pr )   THEN
+                          tmp2   =   ( u(j,n_var_SCL_SGSD)/(u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD))  -  Psgs_scl_diss_goal__AdpEpsSp )
+                       ELSE
+                          tmp2   =   0.0_pr
+                       END IF
+                       IF ( u(j,n_var_SGSD) .LE. 0.0_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp2 * Smod_vt(j)/SQRT(2.0_pr)
+                       ELSE IF ( u(j,n_var_SCL_SGSD) .LE. 0.0_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp1 * Smod_vt(j)/SQRT(2.0_pr)
+                       ELSE
+                          Forcing_AdpEpsSpEvol_out(j)   =  MAX( tmp1, tmp2 ) * Smod_vt(j)/SQRT(2.0_pr)
+                       END IF
+                    ELSE
+                       Forcing_AdpEpsSpEvol_out(j)   = 0.0_pr 
+                    END IF
+                 END DO
 
 
               CASE DEFAULT
@@ -2192,8 +2225,22 @@ END IF  !IF (  (IC_restart  ....
        END IF
 
        !Compressible statistics
-       IF ( (Forcing_Type__AdpEpsSp .GE. 25) .AND. (Forcing_Type__AdpEpsSp .LE. 26) ) THEN
+       IF ( (Forcing_Type__AdpEpsSp .GE. 25) .AND. (Forcing_Type__AdpEpsSp .LE. 27) ) THEN
 
+                 IF (par_rank.EQ.0) THEN
+                    OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')
+                    IF ( start ) THEN
+                       WRITE(UNIT=UNIT_VT_STATS_EVOL,ADVANCE='YES', FMT='( a )' ) &
+                         '%Time                  Nwlt    % VT:  EpsSpatial_Forcing_TimeScale          (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )   (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD)CONDITIONED )  (Min,Max,Mean,VolAvg)( SGSD/(SGSD+RD) NOBACKSCATTER )  DISS_FRAC Global (BckSctr, No BckSctr)  (Min,Max,Mean,VolAvg)( |S| ) [Local Time-Scale]     (Min,Max,Mean,VolAvg)( SCL_SGSD/(SCL_SGSD+SCL_RD) )   (Min,Max,Mean,VolAvg)( SCL_SGSD/(SCL_SGSD+SCL_RD)CONDITIONED)    (Min,Max,Mean,VolAvg)( SCL_SGSD/(SCL_SGSD+SCL_RD) NOBACKSCATTER )  SCL_DISS_FRAC Global (BckSctr, No BckSctr)'
+                    END IF
+                    start = .FALSE.
+                 END IF
+                 
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO',FMT='(es13.6,5x, I10,5x, F12.5,18x)') t, nwlt_global, EpsSpatial_Forcing_TimeScale
+                 END IF
+
+                 ! Local SGSD Frac
                  tmp1 = MINVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
                  tmp2 = MAXVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) )
                  tmp3 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + u(:,n_var_RD) ) ) !/ nwlt
@@ -2204,7 +2251,65 @@ END IF  !IF (  (IC_restart  ....
                  CALL parallel_global_sum( REAL=tmp4 )
                  tmp3 = tmp3 / nwlt_global
                  tmp4 = tmp4 / sumdA_global
-           
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
+                 END IF
+
+                 ! Local SGSD Frac better conditioning
+                 tmp1 = MINVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + MAX(u(:,n_var_RD),1.0e-8_pr) ) )
+                 tmp2 = MAXVAL( u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + MAX(u(:,n_var_RD),1.0e-8_pr) ) )
+                 tmp3 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + MAX(u(:,n_var_RD),1.0e-8_pr) ) )
+                 tmp4 = SUM(    u(:,n_var_SGSD) / ( u(:,n_var_SGSD) + MAX(u(:,n_var_RD),1.0e-8_pr) ) * dA(:) )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp3 = tmp3 / nwlt_global
+                 tmp4 = tmp4 / sumdA_global
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
+                 END IF
+
+                 ! Backscatter ignored
+                 WHERE (u(:,n_var_SGSD).GT. 0.0)
+                    backscatter_mask = 1.0_pr
+                 ELSEWHERE
+                    backscatter_mask = 0.0_pr
+                 END WHERE
+                 tmp1 = MINVAL( MAX(u(:,n_var_SGSD),0.0_pr) / ( MAX(u(:,n_var_SGSD),1.0e-10_pr) + u(:,n_var_RD) ) )
+                 tmp2 = MAXVAL( MAX(u(:,n_var_SGSD),0.0_pr) / ( MAX(u(:,n_var_SGSD),1.0e-10_pr) + u(:,n_var_RD) ) )
+                 tmp3 = SUM(    MAX(u(:,n_var_SGSD),0.0_pr) / ( MAX(u(:,n_var_SGSD),1.0e-10_pr) + u(:,n_var_RD) ) ) !/ nwlt
+                 tmp4 = SUM(    MAX(u(:,n_var_SGSD),0.0_pr) / ( MAX(u(:,n_var_SGSD),1.0e-10_pr) + u(:,n_var_RD) ) * dA(:) )
+                 tmp5 = SUM( backscatter_mask )
+                 tmp6 = SUM( backscatter_mask*dA )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 CALL parallel_global_sum( REAL=tmp5 )
+                 CALL parallel_global_sum( REAL=tmp6 )
+                 tmp3 = tmp3 / tmp5
+                 tmp4 = tmp4 / tmp6
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
+                 END IF
+
+                 ! Global SGSD frac: with and without backscatter nodes
+                 tmp1 = SUM(    u(:,n_var_SGSD)*dA(:) )
+                 tmp2 = SUM(    u(:,n_var_RD)*dA(:) ) 
+                 tmp3 = SUM(    u(:,n_var_SGSD)*dA(:)*backscatter_mask(:) )
+                 tmp4 = SUM(    u(:,n_var_RD)*dA(:)*backscatter_mask(:) ) 
+                 CALL parallel_global_sum( REAL=tmp1 )
+                 CALL parallel_global_sum( REAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp5 = tmp1/(tmp1 + tmp2)
+                 tmp6 = tmp1/(tmp3 + tmp4)
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(2(F12.5,1x), 7x)')  tmp5, tmp6
+                 END IF
+
+                 ! local timescale
                  tmp5 = MINVAL( Smod_vt )
                  tmp6 = MAXVAL( Smod_vt )
                  tmp7 = SUM(    Smod_vt ) !/ nwlt
@@ -2215,19 +2320,80 @@ END IF  !IF (  (IC_restart  ....
                  CALL parallel_global_sum( REAL=tmp8 )
                  tmp7 = tmp7 / nwlt_global
                  tmp8 = tmp8 / sumdA_global           
-           
                  IF (par_rank.EQ.0) THEN
-                    OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')
-                    IF ( start ) THEN
-                       WRITE(UNIT=UNIT_VT_STATS_EVOL,ADVANCE='YES', FMT='( a )' ) &
-                         '%Time             Nwlt            % VT:  EpsSpatial_Forcing_TimeScale          (Min,Max,Mean,VolumeAverage)( SGSD/(SGSD+RD) )          (Min,Max,Mean,VolumeAverage)( |S| ) [Local Time-Scale] '
-                    END IF
-                    start = .FALSE.
-                    WRITE (UNIT_VT_STATS_EVOL,'(es13.6,5x, I10,5x, F12.5,18x, 4(F12.5,1x), 7x, 4(F12.5,1x))') t, nwlt_global, EpsSpatial_Forcing_TimeScale, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8
-                    CLOSE (UNIT=UNIT_VT_STATS_EVOL)
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x))')  tmp5, tmp6, tmp7, tmp8
+                 END IF
+          
+                 ! Scalar dissipation 
+                 tmp1 = MINVAL( u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + u(:,n_var_SCL_RD) ) )
+                 tmp2 = MAXVAL( u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + u(:,n_var_SCL_RD) ) )
+                 tmp3 = SUM(    u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + u(:,n_var_SCL_RD) ) ) !/ nwlt
+                 tmp4 = SUM(    u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + u(:,n_var_SCL_RD) ) * dA(:) )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp3 = tmp3 / nwlt_global
+                 tmp4 = tmp4 / sumdA_global
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
                  END IF
 
+                 ! Scalar dissipation - conditioned
+                 tmp1 = MINVAL( u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + MAX(u(:,n_var_SCL_RD),1.0e-8_pr) ) )
+                 tmp2 = MAXVAL( u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + MAX(u(:,n_var_SCL_RD),1.0e-8_pr) ) )
+                 tmp3 = SUM(    u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + MAX(u(:,n_var_SCL_RD),1.0e-8_pr) ) ) !/ nwlt
+                 tmp4 = SUM(    u(:,n_var_SCL_SGSD) / ( u(:,n_var_SCL_SGSD) + MAX(u(:,n_var_SCL_RD),1.0e-8_pr) ) * dA(:) )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp3 = tmp3 / nwlt_global
+                 tmp4 = tmp4 / sumdA_global
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
+                 END IF
 
+                 ! Backscatter ignored
+                 WHERE (u(:,n_var_SCL_SGSD).GT. 0.0)
+                    backscatter_mask = 1.0_pr
+                 ELSEWHERE
+                    backscatter_mask = 0.0_pr
+                 END WHERE
+                 tmp1 = MINVAL( MAX(u(:,n_var_SCL_SGSD),0.0_pr) / ( MAX(u(:,n_var_SCL_SGSD),1.0e-10_pr) + u(:,n_var_SCL_RD) ) )
+                 tmp2 = MAXVAL( MAX(u(:,n_var_SCL_SGSD),0.0_pr) / ( MAX(u(:,n_var_SCL_SGSD),1.0e-10_pr) + u(:,n_var_SCL_RD) ) )
+                 tmp3 = SUM(    MAX(u(:,n_var_SCL_SGSD),0.0_pr) / ( MAX(u(:,n_var_SCL_SGSD),1.0e-10_pr) + u(:,n_var_SCL_RD) ) ) !/ nwlt
+                 tmp4 = SUM(    MAX(u(:,n_var_SCL_SGSD),0.0_pr) / ( MAX(u(:,n_var_SCL_SGSD),1.0e-10_pr) + u(:,n_var_SCL_RD) ) * dA(:) )
+                 tmp5 = SUM( backscatter_mask )
+                 tmp6 = SUM( backscatter_mask*dA )
+                 CALL parallel_global_sum( REALMINVAL=tmp1 )
+                 CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 CALL parallel_global_sum( REAL=tmp5 )
+                 CALL parallel_global_sum( REAL=tmp6 )
+                 tmp3 = tmp3 / tmp5
+                 tmp4 = tmp4 / tmp6
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='NO', FMT='(4(F12.5,1x), 7x)')  tmp1, tmp2, tmp3, tmp4
+                 END IF
+
+                 ! Global SGSD frac: with and without backscatter nodes
+                 tmp1 = SUM(    u(:,n_var_SCL_SGSD)*dA(:) )
+                 tmp2 = SUM(    u(:,n_var_SCL_RD)*dA(:) ) 
+                 tmp3 = SUM(    u(:,n_var_SCL_SGSD)*dA(:)*backscatter_mask(:) )
+                 tmp4 = SUM(    u(:,n_var_SCL_RD)*dA(:)*backscatter_mask(:) ) 
+                 CALL parallel_global_sum( REAL=tmp1 )
+                 CALL parallel_global_sum( REAL=tmp2 )
+                 CALL parallel_global_sum( REAL=tmp3 )
+                 CALL parallel_global_sum( REAL=tmp4 )
+                 tmp5 = tmp1/(tmp1 + tmp2)
+                 tmp6 = tmp3/(tmp3 + tmp4)
+                 IF (par_rank.EQ.0) THEN
+                    WRITE (UNIT_VT_STATS_EVOL, ADVANCE='YES', FMT='(2(F12.5,1x), 7x)')  tmp5, tmp6
+                 END IF
+
+                 IF (par_rank.EQ.0) CLOSE (UNIT=UNIT_VT_STATS_EVOL)
 
        END IF
 

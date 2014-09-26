@@ -2449,6 +2449,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END FUNCTION user_chi
 
+
+
   SUBROUTINE user_bufferzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -3606,7 +3608,8 @@ IF (object_forces_divstress .AND. startup_flag .EQ. 1  ) THEN
 
        END IF
 
-       IF(additional_planes_active) CALL plane_stats (u, j_mn, startup_flag)
+       IF(additional_planes_active.AND. startup_flag .EQ. 1) CALL plane_stats (u, j_mn, startup_flag)
+       IF(additional_points_active.AND. startup_flag .EQ. 1) CALL point_stats (u, j_mn, startup_flag)
        IF(additional_points_active) CALL point_stats (u, j_mn, startup_flag)
 
  

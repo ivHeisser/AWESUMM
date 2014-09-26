@@ -76,26 +76,26 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
 do_Adp_Eps_Spatial_Evol   = T              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
 
-#IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
+IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
                                            # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
                                            # This parameter is required only for  IC_restart_mode=3
                                            # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
 
 eps_inside  = 1.00000e-2		   # eps used inside a penalization obstacle
-eps_outside = 1.00000e-3		   # eps used outside a penalization obstacle
+eps_outside = 1.00000e-2		   # eps used outside a penalization obstacle
 
 
-Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
+Psgs_diss_goal__AdpEpsSp  = 0.1            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
 Compressible__AdpEpsSp    = T              # Compressible-compatible VT routines 
 Wdns__AdpEpsSp            = F              # Use WDNS criteria
 Wdns_goal__AdpEpsSp       = 0.3            # WDNS goal parameter 
-eps_IC__AdpEpsSp          = 0.1            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
+eps_IC__AdpEpsSp          = 0.01            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
 eps_min__AdpEpsSp         = 0.001            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
 eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
-max_eps_scale__AdpEpsSp   = 0.05            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
+max_eps_scale__AdpEpsSp   = 0.03            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
 Forcing_Factor__AdpEpsSp  = 100.0          # Factor   of   Epsilon Change   due to   Forcing Term
 C_nu_art_EpsEvol          = 0.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
-Forcing_Type__AdpEpsSp    = 26             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
+Forcing_Type__AdpEpsSp    = 25             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
 Choice__AdpEpsSp          = 2              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
                                            # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
 
@@ -379,7 +379,7 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
 
     #!4extra - these 8 input definitions
     adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
-    MagVortScale = 1.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
+    MagVortScale = 5.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
     adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
