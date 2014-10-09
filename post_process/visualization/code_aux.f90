@@ -282,7 +282,7 @@ CONTAINS
         
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
     WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
 

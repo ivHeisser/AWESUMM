@@ -420,7 +420,7 @@ z_points =  0.0,  0.0, 0.3, -0.3,  0.0,  0.0,  0.3, -0.3,  0.0, 0.0, 0.0,  0.0, 
 ########################################
 
 ###########Hyperbolic Module############
-    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 

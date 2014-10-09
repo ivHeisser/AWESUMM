@@ -1607,7 +1607,7 @@ CONTAINS
   !
   RECURSIVE SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file, &
-       SECOND_CALL)
+       SECOND_CALL, POST_PROCESS)
     USE precision
     USE user_case_db            ! max_dim, n_var_db
     USE pde                     ! n_var, nwlt
@@ -1628,8 +1628,9 @@ CONTAINS
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file  ! true if restart or IC from restart file
     LOGICAL, INTENT (IN), OPTIONAL :: SECOND_CALL     ! true if n_prdct has to be changed
+    LOGICAL, INTENT (IN), OPTIONAL :: POST_PROCESS    ! true if called from from res2vis 
     INTEGER :: wlt_fmly, trnsf_type, ireg, i, jmn
-    LOGICAL :: mask(1:n_var), is_second_call
+    LOGICAL :: mask(1:n_var), is_second_call, is_post_process
     INTEGER :: ii, j, ie, k
     INTEGER :: flag, wlt_type, face_type, id, id1, proc
 
@@ -1651,6 +1652,9 @@ CONTAINS
 
     LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
     
+    ! To ensure that set_max_assymetry is properly set up for visualization from restart file 
+    is_post_process = .FALSE.
+    IF (PRESENT(POST_PROCESS)) is_post_process = POST_PROCESS
     
     ! n_prdct change during restart will cause the second call of init_DB
     is_second_call = .FALSE.
@@ -1666,7 +1670,7 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
-       CALL set_max_assymetry
+       CALL set_max_assymetry(is_post_process)
     END IF
     
     
@@ -1881,7 +1885,7 @@ CONTAINS
           n_updt_resfile = n_updt_inp
           CALL init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
                j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file, &
-               SECOND_CALL=.TRUE.)
+               SECOND_CALL=.TRUE., POST_PROCESS = is_post_process)
           IF ( BTEST(debug_level,2) ) PRINT *, 'init_DB: return after second call completion'
           RETURN
        END IF
