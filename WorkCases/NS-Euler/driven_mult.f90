@@ -2123,11 +2123,6 @@ CONTAINS
        END IF
     END DO
 
-
-
-
-
-
   END SUBROUTINE user_convectzone_BC_rhs
 
   SUBROUTINE user_convectzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)

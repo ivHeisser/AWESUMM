@@ -1135,7 +1135,7 @@ CONTAINS
     INTEGER,   ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:)       
     INTEGER*8, ALLOCATABLE :: index_to_send(:)                               
     
-    REAL(pr), ALLOCATABLE :: value_to_send(:,:)
+    REAL(pr), ALLOCATABLE :: value_to_send(:,:), value_to_send_tmp(:,:)  ! value_to_send_tmp 
     INTEGER*8          :: MPIALLTOALL_counter(1:3)
 #ifdef COMMDEBUG_comm_bnd
     INTEGER, PARAMETER :: DU = 555
@@ -1223,9 +1223,12 @@ CONTAINS
     ! Values for the nodes the processor will send has to be written
     size_to_send = SUM(num_nodes)
     ALLOCATE( index_to_send(size_to_send), value_to_send(1:n_var,size_to_send) )
+    ALLOCATE( value_to_send_tmp(1:n_var_DB,size_to_send) )     ! DB_write_tree_nodes writes full n_var_DB
     ! index_to_send in MODE 1 is ionteger, 1D coord
-    CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send, 1 )
-    
+    CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send_tmp, 1 ) ! Writes n_var_DB to output values
+    value_to_send(1:n_var,1:size_to_send) = value_to_send_tmp(1:n_var,1:size_to_send)        ! only need n_var variables
+    DEALLOCATE(value_to_send_tmp)
+ 
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'I will send index=',index_to_send !,'and values=',value_to_send
 #endif
@@ -1944,7 +1947,6 @@ CONTAINS
     IF (task.EQ.DO_NOTHING.AND.do_meth.GE.0) RETURN
     
     
-    
     ! ---------------------------------------------------------------------------
     ! ---------------------------------------------------------------------------
     IF (do_meth.EQ.0) THEN
@@ -1955,7 +1957,7 @@ CONTAINS
     ELSE IF (do_meth.EQ.1) THEN
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb.GT.1 )
-    ELSE IF (do_meth.GE.2 .OR. do_meth.LE.6) THEN
+    ELSE IF (do_meth.GE.2 .AND. do_meth.LE.4) THEN
        ! Zoltan library based decomposition
        CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, Nwlt_per_edge, task, do_verb.GT.1 )
     ELSE IF (do_meth.EQ.10) THEN
@@ -2031,7 +2033,7 @@ CONTAINS
        IF ( do_verb.GE.1 .AND. par_rank.EQ.0 .AND. ( ANY(num_per_proc(0:par_size-1) .EQ. 0 )) )  WRITE(UNIT=*, ADVANCE='NO', FMT='( '' These processors have been assigned zero trees: '' )' ) 
        DO i=0,par_size-1
           IF (num_per_proc(i).EQ.0) THEN
-             !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i          
+             !IF (par_rank.EQ.0) PRINT *,'this processor has been assigned zero trees:', i 
              IF (do_verb.GE.1 .AND. par_rank.EQ.0) WRITE(UNIT=*, ADVANCE='NO', FMT='( i6 )') i     
              counter = counter + 1  
              OK_marker = .TRUE.
@@ -2749,8 +2751,8 @@ CONTAINS
           WRITE (*,'("   using only one processor out of all the available?")')
           WRITE (*,'("   All the values of domain_split were reset to 1")')
           WRITE (*,'("  ----------------------------------------------------")')
-          domain_split = 1
        END IF
+       domain_split = 1
     END IF
     
     

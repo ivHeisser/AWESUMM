@@ -2252,9 +2252,11 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
-    
 
-    NULLIFY(mxyz_tmp, prd_tmp)
+    IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
+    IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
+
+    NULLIFY(mxyz_tmp, prd_tmp) !ERIC: deallocate these as well?
     NULLIFY(IC_mxyz_global)
     NULLIFY(IC_prd_global)
 
@@ -5680,6 +5682,7 @@ CONTAINS
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
+    USE io_3D_vars
     USE parallel                  ! IC_par_proc_tree & IC_Nwlt_per_Tree
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
@@ -5705,8 +5708,10 @@ CONTAINS
     IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE( IC_Nwlt_per_Tree ) 
-    IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )
-    
+
+    IF ( ASSOCIATED( IC_mxyz_global ) ) DEALLOCATE( IC_mxyz_global )
+    IF ( ASSOCIATED( IC_prd_global ) ) DEALLOCATE( IC_prd_global )
+
   END SUBROUTINE read_solution_free
   
 

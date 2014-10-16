@@ -20,6 +20,8 @@ IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteratio
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+#IC_single_loop       = T
+#IC_repartition      = T
 do_Sequential_run       = F
 #***************************************************************************************
 

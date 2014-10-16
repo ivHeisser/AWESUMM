@@ -48,7 +48,8 @@ PROGRAM res2vis
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
        DO_APPEND, &                                     ! read all relevant .res files and append the data
-       PRESERVE_DECOMPOSITION                           ! preserve domain data even if read at single processor
+       PRESERVE_DECOMPOSITION, &                        ! preserve domain data even if read at single processor
+       RE_PARTITION                                     ! re-partition the domain 
 
   INTEGER :: RAND_DOMAIN_LIMIT, &                       ! max of random domain numbers (for better visualization)  
        itmp, &                                          ! temporal variable
@@ -75,7 +76,7 @@ PROGRAM res2vis
           SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT)
+          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT, RE_PARTITION)
   END IF
 
 
@@ -83,7 +84,8 @@ PROGRAM res2vis
   ! Loop through each data file
   !A+O: 06.13.13 - check logic if the description in help in read_file_type_res2vis corresponds to the loop below.  Possible logical bug  with adding p0, p1, files.
   DO station_num = begin_station_num, end_station_num, step_station_num
-     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
+     IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
+          PRINT *, 'Process station_num ',station_num
      
      
      IF ( SINGLE_FILE ) THEN
@@ -119,8 +121,6 @@ PROGRAM res2vis
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
 #endif     
 
-     
-     
      
      
      n_var = SIZE(u_variable_names(:))     !
@@ -185,7 +185,7 @@ PROGRAM res2vis
      
      ! IN SERIAL   :   The Only Call  (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  ) + (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
      ! IN PARALLEL :   First Call     (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  )
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, debug_level, do_pre_init_DB=.TRUE. )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.TRUE. )
      
      
      IF (par_rank.EQ.0.AND.debug_level.GT.0) THEN
@@ -231,15 +231,19 @@ PROGRAM res2vis
                                                    !    In a stand alone application we don't care, we need exact data.
                          IGNOREINIT = .TRUE., &    ! ingore .inp values
                          APPEND=DO_APPEND, &       ! append data from multiple .res files
-                         CLEAN_IC_DD=.FALSE. )     ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
-                                                   !    and set a new repartitioning, except for called with
-                                                   !    domain_meth=-1 res2vis and n2m
-                                                   
+                         CLEAN_IC_DD=(domain_meth .NE. -1) )     ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+                                                                 !    and set a new repartitioning, except for called with
+                                                                 !    domain_meth=-1 res2vis and n2m  ; updated with re-partitioning, domain set by command line flag
+                                                                 ! ERIC: verify
+                                                                 ! this flag 
 
      WRITE(*,'(A, 2I6, 2F)') '   par_rank  nwlt   MINVAL/MAXVAL(u(:,1)) : ', par_rank, nwlt,  MINVAL(u(:,1)), MAXVAL(u(:,2))
                                                    
      ! Second Call   (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, debug_level, do_pre_init_DB=.FALSE. )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.FALSE. )
+
+     u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)   
+
 #else
 #endif     
 
