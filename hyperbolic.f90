@@ -230,7 +230,7 @@ CONTAINS
        ! Time average viscosity
        !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
        !      we need to play with this parameter to make it as large as possible, yet have quality results.
-       visc_tail_thickness = 2.0_pr
+       visc_tail_thickness = 10.0_pr
        q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        

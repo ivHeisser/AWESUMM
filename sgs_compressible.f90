@@ -68,13 +68,15 @@ MODULE SGS_compressible
   !REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs
    !  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK ! as nu_t for turbulent diffusion in Ksgs equation (by Giuliano Oct 2011)
 
+  REAL (pr) :: total_resolved_diss, total_sgs_diss
+  REAL (pr) :: total_resolved_diss_scl, total_sgs_diss_scl
+  REAL (pr) :: psgs_nobckscttr, psgs_scl_nobckscttr 
+  REAL (pr) :: total_neg_sgs_diss,total_neg_sgs_diss_scl
+  REAL (pr) :: backscatter_frac 
 
 
 
 !------------------ GDM  --------------------------------------------------------
-  REAL (pr) :: total_neg_sgs_diss, backscatter_frac 
-  !REAL (pr) :: total_resolved_diss, total_sgs_diss
-  !REAL (pr) :: total_residual_diss, total_Leonard_diss     ! by Giuliano
   REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
   LOGICAL   :: clip_nu_nut                                 ! if true clip nu + nu_t  in the sgs modeling
   LOGICAL   :: clip_Cs                                     ! if true clip  in the sgs modeling
@@ -1699,16 +1701,18 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u_in
     INTEGER ,                            INTENT (IN) :: j_mn, startup_flag 
+  
     
     CHARACTER (LEN=256)  :: filename
    !CHARACTER (LEN=256)  :: file_out
     INTEGER              :: outputfileUNIT
     INTEGER              :: count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    REAL (pr)            :: area ! area of domain to normalize dA
-    REAL (pr)            :: ttke, tSGSke, tmp1, tmp2
+    REAL (pr)            :: ttke, tSGSke
+    REAL (pr)            :: tmp1, tmp2 
     LOGICAL , SAVE       :: start = .TRUE.
     INTEGER      :: itmp1
     REAL (pr)    :: negative_frac, A_total
+    REAL (pr), DIMENSION(1:nwlt)    :: backscatter_mask 
 
 
 
@@ -1725,98 +1729,89 @@ CONTAINS
        IF (par_rank == 0) PRINT *, 'negative Ksgs fraction (vol)', negative_frac
    END IF
     ! only proc 0 writes the file
-!    IF (par_rank.EQ.0) THEN
-!       filename = TRIM(res_path)//TRIM(file_gen)//'case_sgs_compressible.log'
-!      !PRINT *,' SGS_stats, logging at proc #0 to : ', filename
-!    END IF
+    IF (par_rank.EQ.0) THEN
+       filename = TRIM(res_path)//TRIM(file_gen)//'case_sgs_compressible.log'
+       PRINT *,' SGS_stats, logging at proc #0 to : ', filename
+    END IF
 
     
-!    IF( ALLOCATED(dA) ) THEN
-!       area = (xyzlimits(2,1)- xyzlimits(1,1)) * &
-!              (xyzlimits(2,2)- xyzlimits(1,2)) * &
-!              (xyzlimits(2,3)- xyzlimits(1,3)) 
+    IF( ALLOCATED(dA) .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM ) THEN
 
-!       ttke = 0.5_pr * SUM( (dA(:)/area)*(u_in(:,1)**2 + u_in(:,2)**2 + u_in(:,3)**2 ))
-!       CALL parallel_global_sum( REAL=ttke )
- 
-!       IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
-!          tmp1 = SUM(u_g_mdl_gridfilt_mask)
-!          CALL parallel_global_sum( REAL=tmp1 )
-!          count_u_g_mdl_gridfilt_mask = INT( tmp1 )
-!       ELSE
-!          count_u_g_mdl_gridfilt_mask = -1
-!       ENDIF
+       ttke = 0.5_pr * SUM( (dA(:))*(u_in(:,2)**2 + u_in(:,3)**2 + u_in(:,4)**2 )/u_in(:,1))
+       CALL parallel_global_sum( REAL=ttke )
+    
+       tSGSke = SUM((dA(:))*u_in(:,n_var_k)) 
+       CALL parallel_global_sum( REAL=tSGSke )
 
-!       IF( ALLOCATED(u_g_mdl_testfilt_mask ) ) THEN
-!          tmp1 = SUM(u_g_mdl_testfilt_mask)
-!          CALL parallel_global_sum( REAL=tmp1 )
-!          count_u_g_mdl_testfilt_mask = INT( tmp1 )
-!       ELSE
-!          count_u_g_mdl_testfilt_mask = -1
-!       ENDIF
+       IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
+          tmp1 = SUM(u_g_mdl_gridfilt_mask)
+          CALL parallel_global_sum( REAL=tmp1 )
+          count_u_g_mdl_gridfilt_mask = INT( tmp1 )
+       ELSE
+          count_u_g_mdl_gridfilt_mask = -1
+       ENDIF
 
+       IF( ALLOCATED(u_g_mdl_testfilt_mask ) ) THEN
+          tmp1 = SUM(u_g_mdl_testfilt_mask)
+          CALL parallel_global_sum( REAL=tmp1 )
+          count_u_g_mdl_testfilt_mask = INT( tmp1 )
+       ELSE
+          count_u_g_mdl_testfilt_mask = -1
+       ENDIF
 
 
        ! Find the TKE if the dA weights have been allocated (and it is
        ! assumed that if they are allocated they have been calculated)
-!       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-!          PRINT *,' SGS_STATS'
-!          PRINT *,'***********************************************'
-!          WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
-!          IF(.TRUE.) &
-!               PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
-!          PRINT *,' total_resolved_diss = ',total_resolved_diss
-!          PRINT *,' total_sgs_diss = ',total_sgs_diss
-!       END IF
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
+          PRINT *,' SGS_STATS'
+          PRINT *,'***********************************************'
+          WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+          PRINT *,' total_resolved_diss = ',total_resolved_diss
+          PRINT *,' total_sgs_diss = ',total_sgs_diss
+       END IF
        
-       
-       
-       !
-       ! percentage of SGS dissipation
-       !
-!       IF((total_resolved_diss+total_sgs_diss) /= 0.0) THEN
-!          Psgs_diss = 100._pr*total_sgs_diss/(total_resolved_diss+total_sgs_diss)
-!!!$          PRINT *,' Psgs_diss = ', Psgs_diss
-!       ENDIF
-!       IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKM ) THEN
-!          total_Ksgs = SUM((dA(:)/sumdA_global)*u_in(:,n_var_k))
-!          CALL parallel_global_sum( REAL=total_Ksgs )
-!       ELSE
-!          total_Ksgs          = 0.0_pr
-!          total_neg_sgs_diss  = 0.0_pr
-!          backscatter_frac    = 0.0_pr 
-!       END IF
-       
-!       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-!          PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
-!          PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
-!          PRINT *,'***********************************************'
-!          PRINT *,''
-!       END IF
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
+          PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
+          PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
+          PRINT *,'***********************************************'
+          PRINT *,''
+       END IF
 
 
 
 !       ! only proc 0 writes the file
-!       IF (par_rank.EQ.0) THEN
-!          outputfileUNIT = 157
-!          OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
-!               POSITION='APPEND')
-!         !PRINT *,'SGS_stats(), start = ', start 
-!          IF( start ) THEN
-!             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-!             '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps   total_neg_sgs_diss  backscatter_frac  total_Leonard_diss  total_residual_diss'
-!
-!          END IF
-!          start = .FALSE.
-!          write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-!               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 7(e14.7 , '' ''))' ) &
-!               t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
-!               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps, total_neg_sgs_diss, &
-!               backscatter_frac, total_Leonard_diss, total_residual_diss 
-!          CLOSE(UNIT = outputfileUNIT)
-!       END IF
+       IF (par_rank.EQ.0) THEN
+          outputfileUNIT = 157
+          OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
+               POSITION='APPEND')
+         !PRINT *,'SGS_stats(), start = ', start 
+          IF( start ) THEN
+             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+             '%Time           tke         total_Ksgs             ttl_res_diss   ttl_res_diss_scl  ttl_sgs_diss  ttl_sgs_diss_scl   gridfilt_mask  testfilt_mask  Psgs_dissNOBACK   Psgs_diss_sclNOBACK     total_neg_sgs_diss   total_neg_sgs_diss_scl   backscatter_frac'
 
-!    END IF
+          END IF
+          start = .FALSE.
+
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E20.12,A)') t, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') ttke, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') tSGSke, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_resolved_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_resolved_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_SGS_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_SGS_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A)') count_u_g_mdl_gridfilt_mask, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A)') count_u_g_mdl_testfilt_mask, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_nobckscttr, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_scl_nobckscttr, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_neg_sgs_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_neg_sgs_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='YES',FMT='(2X,E15.5,A)') negative_frac, ','
+
+
+          CLOSE(UNIT = outputfileUNIT)
+       END IF
+
+    END IF
 
   END SUBROUTINE SGS_compressible_stats
 
@@ -1832,8 +1827,6 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2
 
     IF(par_rank ==0) PRINT *, 'SGS pre_process'
-    IF(it > 0) CALL sgs_compressible_model_setup( nlocal )
-    IF(par_rank ==0) PRINT *, 'SGS pre_process - model setup completed'
 
     IF(it > 0) THEN
        IF(lagrangian_avg .NE. 0 ) CALL set_lagrangian_timescale(u, ne_local, nlocal) !not needed until after start of integration 
@@ -2356,7 +2349,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     REAL (pr), DIMENSION (nlocal)            :: nu_t, Smod, Smod_traceless !turbulent eddy viscosity, |S|
     REAL (pr), DIMENSION (1:nlocal,dim)      :: f_correlation
     REAL (pr), DIMENSION (1:nlocal)          :: grad_f
-    REAL (pr), DIMENSION (1:nlocal)          :: sgs_dissipation 
+    REAL (pr), DIMENSION (1:nlocal)          :: resolved_dissipation, sgs_dissipation 
     REAL (pr), DIMENSION (1:nlocal)          :: diss_sol, diss_dilat, p_dilatation
 
     REAL (pr), DIMENSION (1:nlocal,3)        :: u_tau
@@ -2390,7 +2383,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     ! check initialization
     IF( .NOT.(ksgs_initialize) .AND. IC_restart_mode .NE. 0 ) init_flag_k = .FALSE.
     IF( .NOT.(lagrange_initialize) .AND. IC_restart_mode .NE. 0) init_flag_lagrange = .FALSE.
-    IF(IC_restart_mode == 1) THEN !Hard restart overrides above
+    IF(IC_restart_mode == 1 .OR. IC_restart_mode == 2 ) THEN !Hard/soft restart overrides above
        init_flag_lagrange = .FALSE.
        init_flag_k        = .FALSE.
     END IF 
@@ -2417,14 +2410,17 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
     ! Find total resolved diss even if we are not using a model
     !
     
+    resolved_dissipation(:) = 2.0_pr * mu_loc(:) * SUM(Sij_traceless(:,1:dim)*S_ij(:,1:dim), DIM = 2) + &
+                              4.0_pr * mu_loc(:) * SUM(Sij_traceless(:,dim+1:6)*S_ij(:,dim+1:6), DIM = 2)!local resolved dissipation
+    total_resolved_diss = SUM((dA(:))*resolved_dissipation(:)) 
+    CALL parallel_global_sum( REAL=total_resolved_diss )
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
        EpsSpatial_Forcing_TimeScale = SUM( dA * abs(Smod_traceless)) 
        CALL parallel_global_sum( REAL=EpsSpatial_Forcing_TimeScale)
        EpsSpatial_Forcing_TimeScale = EpsSpatial_Forcing_TimeScale / ( SQRT(2.0_pr) * sumdA_global )
 
-       sgs_dissipation(:) = mu_loc(:)/u_in(:,1)* Smod_traceless(:)**2  !local resolved dissipation, re-use of variable
-       call Set_Local_RD( sgs_dissipation, nlocal )
+       call Set_Local_RD( resolved_dissipation, nlocal )
     END IF
     
     
@@ -2475,11 +2471,18 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
        DO j = 4,6 !symmetric tensor
           sgs_dissipation(:) = sgs_dissipation(:) - 2.0_pr*tau_ij(:,j)*S_ij(:,j)     
        END DO
+       total_sgs_diss = SUM((dA(:))*sgs_dissipation(:))
+       CALL parallel_global_sum( REAL=total_sgs_diss )
        ! Spatial Adaptive Epsilon
        IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
           call Set_Local_SGSD( sgs_dissipation, nlocal )
        END IF
+       ! Percent SGS - backscatter ignored
+       psgs_nobckscttr  = calc_Psgs_diss( resolved_dissipation, sgs_dissipation, .FALSE., nwlt) 
+       total_neg_sgs_diss = SUM(dA(:)*MAX(sgs_dissipation, 0.0_pr)) ! negative 
+       CALL parallel_global_sum( REAL=total_neg_sgs_diss )
        
+ 
        !using standard compressible variable orderings:  den, u, v, w, eng, k
        CALL c_diff_fast(tau_ij(:,1:6), du(1:6,:,:), d2u(1:6,:,:), j_lev, nlocal, deriv_meth_sgs, 10, 6, 1, 6)  ! d tau/dx_i
        sgs_mdl_force_cmp(:,2) =  du(1,:,1)                                                          ! d tau_11/dx_1
@@ -3485,23 +3488,33 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
   
     !------------------------- RESOLVED AND SGS SCALAR DISSIPATIONS-------------------------
 
+
+    Tmptr = kappa_loc(:)*dT(1,:,1)*dT(1,:,1)  ! Re-use of variable
+    DO i = 2,dim
+       Tmptr = Tmptr + kappa_loc(:)*dT(1,:,i)*dT(1,:,i)
+    END DO
+    total_resolved_diss_scl = SUM((dA(:))*Tmptr) 
+    CALL parallel_global_sum( REAL=total_resolved_diss_scl )
+
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
-
-       Tmptr = kappa_loc(:)*dT(1,:,1)*dT(1,:,1)  ! Re-use of variable
-       DO i = 2,dim
-          Tmptr = Tmptr + kappa_loc(:)*dT(1,:,i)*dT(1,:,i)
-       END DO
-
        call Set_Local_SCL_RD ( Tmptr, nlocal)
+    END IF 
 
-       Tmptr = - cv_loc * gamma_loc * q_k(:,1)*dT(1,:,1)  ! Re-use of variable
-       DO i = 2,dim
-          Tmptr = Tmptr  - cv_loc * gamma_loc * q_k(:,i)*dT(1,:,i)
-       END DO
+    filt_in(:,1) = - cv_loc * gamma_loc * q_k(:,1)*dT(1,:,1)  ! Re-use of variable
+    DO i = 2,dim
+       filt_in(:,1) = filt_in(:,1)  - cv_loc * gamma_loc * q_k(:,i)*dT(1,:,i)
+    END DO
+    total_sgs_diss_scl = SUM((dA(:))*filt_in(:,1)) 
+    CALL parallel_global_sum( REAL=total_sgs_diss_scl )
 
-       call Set_Local_SCL_SGSD ( Tmptr, nlocal)
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+       call Set_Local_SCL_SGSD ( filt_in(:,1), nlocal)
        IF (par_rank .EQ. 0) PRINT *, 'Local SCL_SGSD and RD set'
     END IF 
+    
+    psgs_scl_nobckscttr  = calc_Psgs_diss( Tmptr, filt_in(:,1), .FALSE., nwlt) 
+    total_neg_sgs_diss_scl = SUM(dA(:)*MAX(filt_in(:,1), 0.0_pr)) ! negative 
+    CALL parallel_global_sum( REAL=total_neg_sgs_diss_scl )
  
     IF (verb_level.GT.0) THEN
        IF(par_rank .EQ. 0) PRINT *, ''
@@ -4783,6 +4796,35 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
 
    END SUBROUTINE disp_extrema
 
+   ! Calculate the sgs dissipation fraction D_sgs/(D_sgs/D_rd)
+   FUNCTION calc_Psgs_diss( rd, sgsd, backscatter, nlocal)
+      USE parallel
+      USE util_vars        ! dA
+      IMPLICIT NONE
+      INTEGER, INTENT(IN) :: nlocal
+      LOGICAL, INTENT(IN) :: backscatter
+      REAL (pr), DIMENSION(1:nlocal), INTENT(IN) :: rd, sgsd
+      REAL (pr) :: calc_Psgs_diss
 
+      REAL (pr), DIMENSION(1:nlocal) :: backscatter_mask
+      REAL (pr) :: tmp1, tmp2
+
+       ! Percent SGS - backscatter ignored
+       IF( backscatter ) THEN
+         backscatter_mask(:) = 1.0_pr
+       ELSE
+         WHERE (sgsd .GT. 0.0)
+           backscatter_mask = 1.0_pr
+         ELSEWHERE
+           backscatter_mask = 0.0_pr
+         END WHERE
+       END IF
+       tmp1 = SUM(    MAX( sgsd,0.0_pr) / ( MAX(sgsd,1.0e-10_pr) + rd ) * dA(:) )
+       tmp2 = SUM( backscatter_mask*dA )
+       CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REAL=tmp2 )
+       calc_Psgs_diss  = tmp1 / tmp2
+
+   END FUNCTION
 
 END MODULE SGS_compressible

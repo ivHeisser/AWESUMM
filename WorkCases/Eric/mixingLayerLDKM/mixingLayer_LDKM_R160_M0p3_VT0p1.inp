@@ -459,6 +459,10 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
  
 #########################################
 
+########## mixingLayer Controls##################
+mixingLayerDenRatio = 1.0  # for Turbulent mixing layer ICs
+#########################################
+
 ##########FWH Controls##################
     additional_nodes_active = F      # include additional nodes for patches
     j_additional_nodes      = 9      # j_lev on which to extract data

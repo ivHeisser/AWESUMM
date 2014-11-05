@@ -86,6 +86,10 @@ eps_outside = 1.00000e-3		   # eps used outside a penalization obstacle
 
 
 Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
+Psgs_scl_diss_goal__AdpEpsSp  = 0.35        # Percent SGS Scalar Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
+Compressible__AdpEpsSp    = F              # Compressible-compatible VT routines 
+Wdns__AdpEpsSp            = F              # Use WDNS criteria
+Wdns_goal__AdpEpsSp       = 0.3            # WDNS goal parameter 
 eps_IC__AdpEpsSp          = 0.3            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
 eps_min__AdpEpsSp         = 0.2            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
 eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
@@ -221,6 +225,50 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
+#  C o m p r e s s i b l e  S C A L E S
+#
+compressible_SCALES    = F          # use sgs compressible model
+SGS_compressible_model = 3          # SGS_compressible_model: 0 - none, 
+                                    #                         1 - Constant Smagorinsky, 
+                                    #                         2 - GDM Global Dynamic Smagorinsky
+                                    #                         3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
+Cs_in                  = 100000.00     	# Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
+Ciso_in                = 100000.00     	# Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
+Pra_t_in               = 100000.00     	# Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
+C_f_in                 = 10000.00     	# C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_sol_in          = 100000.00     	# C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_diss_dilat_in        = 100000.00     	# C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
+C_pi_in                = 1.00       	# C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
+mdl_int_type	       = 1          # Model integration type:   1 - fully explicit
+				    #				2 - hybrid: dissipation terms implicit
+				    #				3 - fully implicit
+      	# Model coefficient types:	0 - turn off model term
+        #  				1 - constant coefficient
+        #  				2 - dynamic coefficient, clipped
+        #  				3 - dynamic coefficient
+        #  				4 - dynamic coefficient (Menon), clipped
+        #  				5 - dynamic coefficient (Menon)
+Cs_type			= 2
+Pra_t_type		= 2
+C_f_type		= 2
+C_diss_sol_type		= 4
+C_diss_dilat_type	= 4
+C_pi_type 		= 0
+q_coeff_type		= 2   	# q_coeff_type:  type of Germano coefficeint for q_k:  1 - Pra_t, 2 - 1/Pra_t, 3 - Cs/Pra_t
+filt_C               	= F   	# filt_c:        use lowpass pilter as pseudo-volume averaging on coefficients 
+lagrangian_avg          = 0   	# lagrangian_avg: use lagrangian path averaging for Cs and Pra_t 
+	rlx_coeff       	= 2.0   # rlx_coeff: relaxation timescale coefficient for lagrangian averaging
+	diff_coeff      	= 5.0   # diff_coeff: lengthscale coefficient for diffusive term in lagrangian path-tube averaging
+	lagrange_initialize	= F     # lagrange_initialize:  initialize lagrangian averaged variables to zero 
+        lagrange_porosity      	= 1.00e-01	#porosity for brinkman terms associated with the lagrangian averaging
+clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
+postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
+clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
+delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
+ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
+###############################################################################################################################################################
+
+###############################################################################################################################################################
 #  F i l t e r    T y p e s
 #
                                 #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
@@ -232,7 +280,21 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
                                 #                9 - u > 2eps_explicit filter
                                 #               10 - u > 2eps_explicit filter + adjecent zone
 mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+mdl_filt_type_test = 6        	# dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 4 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
+
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
+
+Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
 ###############################################################################################################################################################
 
 
@@ -304,6 +366,7 @@ buff_thick = 0.0, 0.0, 3.75, 3.75, 0.0, 0.0       # buff_thick:  thickness of Fr
     adapteng = F  # adapt on energy
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
+    adaptK   = F  # adapt on sgs kinetic energy 
 
     adapttmp = F  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
@@ -317,6 +380,7 @@ buff_thick = 0.0, 0.0, 3.75, 3.75, 0.0, 0.0       # buff_thick:  thickness of Fr
 
     #!4extra - these 8 input definitions
     adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
+      MagVortScale = 5.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
     adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
@@ -326,7 +390,7 @@ buff_thick = 0.0, 0.0, 3.75, 3.75, 0.0, 0.0       # buff_thick:  thickness of Fr
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
-    saveUcvt     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveUtil     = F  # saveUtil: save suppport for U and damping for Freund NRBCs
 #####################################
 
 ############## Additional Planes #################
@@ -371,8 +435,6 @@ buff_thick = 0.0, 0.0, 3.75, 3.75, 0.0, 0.0       # buff_thick:  thickness of Fr
     smooth_dist = F # T smoothes distance function prior finding the normal
     deltadel_loc = 3.0  # sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness
 
-    aero_stats = F              # aero_stats: Calculate and save aerodynamic stats - Cp, Cl, Cf 
-    surf_pts  = 30              # number of surface points to use for calculating aerodynamics of obstacle
 
     #PENALIZATION TYPE
     eta_b      	= 1.000000e-03     # penalization parameter
@@ -396,6 +458,10 @@ buff_thick = 0.0, 0.0, 3.75, 3.75, 0.0, 0.0       # buff_thick:  thickness of Fr
     visc_factor_n = 1.0          #based on cellular reynolds number
     visc_factor_d = 3.0          #to resolve internal boundary layer
  
+#########################################
+
+########## mixingLayer Controls##################
+mixingLayerDenRatio = 1.0  # for Turbulent mixing layer ICs
 #########################################
 
 ##########FWH Controls##################

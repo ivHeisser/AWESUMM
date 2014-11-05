@@ -99,6 +99,7 @@ CONTAINS
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+             scl_old(ie) = scl(ie) !save scl for this time step
              
              ! multiply scale coefficient read in from input file
              scl(ie) = scaleCoeff(ie) * scl(ie)
@@ -110,7 +111,6 @@ CONTAINS
              END IF
           END IF
        END DO
-       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
        

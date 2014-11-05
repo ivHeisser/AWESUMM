@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'mixingLayer_LDKM_R160_M0p3_VTSCL0p35.'
-results_dir = '/usr/var/tmp/erbr9570/mixingLayerLDKM/results_mixingLayer_LDKM_R160_M0p3_VTSCL0p35'
+results_dir = '/lustre/work1/erbr9570/mixingLayerLDKM/mixingLayer_LDKM_R160_M0p3_VTSCL0p35'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -28,7 +28,7 @@ coord_max =  180.0, 120.0, 45.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
-#j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+#j_IC = 8                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
 J_MX = 9            	#  J_MX
 J_FILT = 20            	#  J_FILT
@@ -76,7 +76,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
 do_Adp_Eps_Spatial_Evol   = T              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
 
-IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
+IC__AdpEpsSp__from_file   = T             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
                                            # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
                                            # This parameter is required only for  IC_restart_mode=3
                                            # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
@@ -130,7 +130,7 @@ saveSGSD = T     # Save the Resolved SGS Dissipation
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
-t_begin = 1.2000e+02   	#  tbeg  
+t_begin = 2.4600e+02   	#  tbeg  
 t_end = 2.00000e+03	#  tend  
 #dt = 1.666666e-04      #  dt
 dt = 2.50000e-02        #  dt
@@ -147,14 +147,14 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0120      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0246      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/usr/var/tmp/erbr9570/mixingLayerDNS/results_mixingLayer_DNS_R160_M0p3_eps1e-2/mixingLayer_DNS_R160_M0p3_eps1e-2.0120.com.res'
-#IC_filename = '/usr/var/tmp/erbr9570/mixingLayerLDKM/results_mixingLayer_LDKM_R160_M0p3_VTSCL0p35/mixingLayer_LDKM_R160_M0p3_VTSCL0p35.0120.com.res'
+#IC_filename = '/usr/var/tmp/erbr9570/mixingLayerDNS/results_mixingLayer_DNS_R160_M0p3_eps1e-2/mixingLayer_DNS_R160_M0p3_eps1e-2.0133.com.res'
+IC_filename = '/lustre/work1/erbr9570/mixingLayerLDKM/mixingLayer_LDKM_R160_M0p3_VTSCL0p35/mixingLayer_LDKM_R160_M0p3_VTSCL0p35.0246.com.res'
 IC_SINGLE_LOOP       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -266,7 +266,7 @@ clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
 postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
 clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
 delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
+ksgs_initialize        	= F 	# ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -459,6 +459,10 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
     visc_factor_n = 1.0          #based on cellular reynolds number
     visc_factor_d = 3.0          #to resolve internal boundary layer
  
+#########################################
+
+########## mixingLayer Controls##################
+mixingLayerDenRatio = 1.0  # for Turbulent mixing layer ICs
 #########################################
 
 ##########FWH Controls##################

@@ -66,7 +66,6 @@ MODULE Brinkman
   USE penalization
   USE user_case_vars
   USE hyperbolic_solver
-  USE SGS_compressible
   USE SGS_util
 
 
@@ -903,13 +902,13 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE parallel
-  USE wlt_FWH
   USE hyperbolic_solver
   USE Brinkman
   USE user_case_vars
   USE VT
   USE SGS_compressible
   USE SGS_util
+
   !
   ! case specific variables
   !
@@ -920,16 +919,14 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
   REAL (pr) :: e0top, e0bot, e0right,e0left, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot ,velleft  !used anymore?
   REAL (pr) ::  e0,rho0
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0, gammBC
   !REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   LOGICAL,   ALLOCATABLE, DIMENSION (:)   :: bnd_var_mask
-  REAL (pr), DIMENSION (5) :: buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) ::  Pra, Sc, Fr, Ma, At
-  REAL (pr) :: FWHdt
   INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,nutil
   LOGICAL :: BC_perturb, IC_blasius, perturb_forcing 
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
@@ -943,8 +940,7 @@ MODULE user_case
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUtil  !4extra - this whole line
-  REAL (pr) :: MagVortScale
-  LOGICAL :: FWHstats
+  REAL (pr) :: MagVortScale, NormSScale
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -958,6 +954,10 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick  !thickness of buffer region
   REAL (pr) :: upwind_norm
   REAL (pr) :: grav_coeff
+
+  REAL (pr) :: mixingLayerDenRatio    
+
+  INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
 
 CONTAINS
 
@@ -986,11 +986,8 @@ CONTAINS
     n_integrated = n_integrated + n_var_SGS
 
     
-       n_var_additional = 1
+    n_var_additional = 1   ! save pressure
 
-!    IF(hypermodel .NE. 0) THEN
-!       n_var_additional = n_var_additional + 1
-!    END IF
 
     IF (adapttmp) THEN
        n_var_additional = n_var_additional + 1
@@ -1084,7 +1081,6 @@ CONTAINS
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
     IF (Nspec>1) ALLOCATE(nspc(Nspecm))
 
-    !this order is required: nden, nmom, neng
     nden = 1
     DO i=1,dim 
        nvel(i) = i+1
@@ -1095,7 +1091,7 @@ CONTAINS
           nspc(i) = dim+2+i
        END DO
     END IF
-
+ 
     n_next = neng + Nspecm + 1  !ERIC: how does this mesh with sgs module
     IF( do_Adp_Eps_Spatial_Evol ) THEN
        n_var_EpsilonEvol = n_next
@@ -1103,9 +1099,8 @@ CONTAINS
     END IF
     nprs = n_integrated+1   !to move pressure after all integrated variables
     n_var_pressure  = nprs !pressure
-    n_var_mom = nvel
 
-
+    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = nvel(1:dim)
 
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
@@ -1147,7 +1142,6 @@ CONTAINS
        END DO
     END IF
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-!    IF(hypermodel .NE. 0) WRITE (u_variable_names(nprs+1), u_variable_names_fmt) 'visc  '
 
 
     IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
@@ -1259,7 +1253,6 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:nprs) = .TRUE. ! save all for restarting code
-!    IF(hypermodel .NE. 0) n_var_save(nprs+1) = .TRUE.
 
     IF (adapttmp) n_var_save(nton) = .TRUE.
     IF (savebuoys) n_var_save(ndpx)    = .TRUE.
@@ -1291,6 +1284,7 @@ CONTAINS
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
     IF(adaptMagVort)  scaleCoeff(nmvt) = MagVortScale
+    IF(adaptNormS)  scaleCoeff(nnms) = NormSScale
    
     
     IF(hypermodel .NE. 0) THEN
@@ -1298,8 +1292,9 @@ CONTAINS
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        !n_var_hyper(nden) = .TRUE.
-!       n_var_hyper(neng) = .TRUE.
-       n_var_hyper = .TRUE.
+       n_var_hyper(nvel(1:dim)) = .TRUE.
+       n_var_hyper(neng) = .TRUE.
+       !n_var_hyper = .TRUE.
 
 
        IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
@@ -1363,6 +1358,7 @@ CONTAINS
     INTEGER :: i, ie, ii, k, idim
     INTEGER :: b_parameter, nwlt_total
     REAL (pr) :: momentum_thickness
+    REAL (pr) :: tmp1, tmp2 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -1375,9 +1371,10 @@ CONTAINS
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
+     momentum_thickness = 1.0_pr
 
      !Set Density
-     u(:,nden)              = 1.0_pr
+     u(:,nden)              = 1.0_pr + (mixingLayerDenRatio-1.0_pr)/(mixingLayerDenRatio+1.0_pr)*TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
 
      !Set Background Momentum
      DO i=1,dim
@@ -1400,13 +1397,25 @@ CONTAINS
      IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 1000, 0.1_pr, 4990, DEFINE_Y=0.0_pr  )
 
      ! Profile
-     momentum_thickness = 1.0_pr
      u(:,nvel(1)) = u(:,nvel(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
 
-     !Set Energy for constant temperature
-     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+     ! Velocity to momentum
+     DO idim = 1,dim
+        u(:,nvel(idim)) = u(:,nden)*u(:,nvel(idim))
+     END DO
+
+     !Set Energy with normalized temperature (given by 1/nden profile, since both are normalized to one: YEILDS CONSTANT PRESSURE)
+     u(:,neng)              = 0.5_pr*(u(:,nvel(1))**2.0_pr+u(:,nvel(2))**2.0_pr+u(:,nvel(3))**2.0_pr)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)
      IF (Nspec>1) u(:,nspc(1)) = 0.0_pr
 
+     DO i = 1,dim + 2
+        tmp1 = MINVAL(u(:,i))
+        tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
+
+     END DO
 
   END IF
 
@@ -1415,21 +1424,23 @@ CONTAINS
   ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
 
   bndvals(:,:)                  =  0.0_pr 
-  bndvals(nden,:)               =  1.0_pr
+  bndvals(nden,3)               =  1.0_pr - (mixingLayerDenRatio-1.0_pr)/(mixingLayerDenRatio+1.0_pr)
+  bndvals(nden,4)               =  1.0_pr + (mixingLayerDenRatio-1.0_pr)/(mixingLayerDenRatio+1.0_pr)
   bndvals(nvel(1):nvel(dim),:)  =  0.0_pr
-  bndvals(nvel(1),1)            = -1.0_pr
-  bndvals(nvel(1),2)            =  1.0_pr
-  bndvals(neng,:)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),:)**2.0_pr,DIM=1)+bndvals(nden,:)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
+  bndvals(nvel(1),3)            = -1.0_pr !min
+  bndvals(nvel(1),4)            =  1.0_pr !max
+  bndvals(neng,3)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),3)**2.0_pr,DIM=1) + bndvals(nden,3)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/bndvals(nden,3) 
+  bndvals(neng,4)               =  0.5_pr*SUM(bndvals(nvel(1):nvel(dim),4)**2.0_pr,DIM=1) + bndvals(nden,4)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/bndvals(nden,4)  
 
+  
   IF(ALLOCATED(bnd_var_mask)) DEALLOCATE(bnd_var_mask)
   ALLOCATE(bnd_var_mask(ne_local))   !which variables to apply Freund bufferzone to (often exclude lagrangian averaged variables(explicit integration))
   bnd_var_mask = .TRUE.
 
   !variable thresholding
-  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
        CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
-       bndvals(n_var_EpsilonEvol,:) = eps_max__AdpEpsSp 
-  END IF  
+  
 
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total) 
@@ -1440,28 +1451,7 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
-
-  IF(compressible_SCALES) THEN
-      
-     cv_loc = (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)
-     !CALL sgs_compressible_model_setup( nlocal ) !ERIC: does this interfere with anything?  when is the incompressible version first called?
-     CALL SGS_compressible_initial_conditions (u, nlocal, ne_local, cv_loc, t_local, scl, scl_fltwt) 
-
-     IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) bndvals(n_var_k,:) = ksgs_bc_ic
-     IF(sgsmodel_compressible == sgsmodel_compressible_LDKM .AND. lagrangian_avg .EQ. 1 ) THEN
-        bndvals(n_var_compressible_Ilm,:) = 0.0_pr
-        bndvals(n_var_compressible_Imm,:) = 0.0_pr
-        bndvals(n_var_compressible_Ikn,:) = 0.0_pr
-        bndvals(n_var_compressible_Inn,:) = 0.0_pr
-     END IF
-     IF(sgsmodel_compressible == sgsmodel_compressible_LDKM .AND. lagrangian_avg .EQ. 2 ) THEN !turn off Freund for lagrangian averaging explicit integration 
-        bnd_var_mask(n_var_compressible_Ilm) = .FALSE. 
-        bnd_var_mask(n_var_compressible_Imm) = .FALSE. 
-        bnd_var_mask(n_var_compressible_Ikn) = .FALSE. 
-        bnd_var_mask(n_var_compressible_Inn) = .FALSE. 
-     END IF
-   END IF
-
+ 
 END SUBROUTINE user_initial_conditions
 
 SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
@@ -1796,7 +1786,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_fast(ulc, duF, d2u, myjl, mynloc, mymeth_forward, 10, myne_loc, 1, myne_loc) 
        CALL c_diff_fast(ulc, duB, d2u, myjl, mynloc, mymeth_backward, 10, myne_loc, 1, myne_loc) 
     END IF
-!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     CALL user_bufferfunc_eric(bigU, mynloc)
 
 
@@ -1883,7 +1872,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_fast(ulc, duF, d2u, myjl, mynloc, mymeth_forward, 10, myne_loc, 1, myne_loc) 
        CALL c_diff_fast(ulc, duB, d2u, myjl, mynloc, mymeth_backward, 10, myne_loc, 1, myne_loc) 
     END IF
-!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     CALL user_bufferfunc_eric(bigU, mynloc)
   
 
@@ -1974,7 +1962,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_diag(du_diag_localF, d2u_diag_local, myjl, mynloc, mymeth_forward, mymeth_forward, 10)
        CALL c_diff_diag(du_diag_localB, d2u_diag_local, myjl, mynloc, mymeth_backward, mymeth_backward, 10)
     END IF
-!!$       CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     CALL user_bufferfunc_eric(bigU, mynloc )
 
   
@@ -2725,7 +2712,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER, PARAMETER :: meth=1
        CALL internal_rhs(user_rhs,u_integrated,0,0)
 
-    IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth) !add artificial convection to bufferzone/obstacle
+    IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     !IF (imask_obstacle .AND. vp) CALL volume_penalization_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER)
     !IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., HIGH_ORDER) !add penalization ter
@@ -2734,7 +2721,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
     END IF
 
-    IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
+    IF(hypermodel .NE. 0 .AND. hyper_it .LT. 20) THEN
+       CALL hyperbolic(u_integrated,ng,user_rhs)
+       IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
+    END IF
 
   END FUNCTION user_rhs
 
@@ -2749,10 +2739,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
-    IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
+    IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     IF (buffBC) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
-    !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag, meth)  !add penalization terms
+    !IF (imask_obstacle .AND. vp) CALL volume_penalization_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER)
+    !IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, HIGH_ORDER)  !add penalization terms
 
 
     IF( do_Adp_Eps_Spatial_Evol ) THEN
@@ -2761,7 +2751,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
     END IF
 
-    IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF (hypermodel .NE. 0 .AND. hyper_it .LT. 20) CALL hyperbolic(u_p,ng,user_Drhs)
 
   END FUNCTION user_Drhs
 
@@ -2791,7 +2781,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
        CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
     END IF
-    IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 .AND. hyper_it .LT. 20) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
 
   END FUNCTION user_Drhs_diag
@@ -2826,6 +2816,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr) :: momentum_thickness, totalKE
     LOGICAL, SAVE :: write_header = .TRUE.
+    LOGICAL, SAVE :: planes_flag = .FALSE.
+
+
+    IF( startup_flag ) hyper_it = hyper_it + 1
 
     IF ( startup_flag ) THEN
       ! Calculate the avg momentum thickness
@@ -2852,7 +2846,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
     IF(compressible_SCALES)     CALL SGS_compressible_stats ( u ,j_mn, startup_flag)
-    IF(additional_planes_active .AND. startup_flag ) CALL mixingLayer_plane_stats (u, startup_flag)
+    IF(additional_planes_active .AND. planes_flag ) CALL mixingLayer_plane_stats (u, startup_flag)
+    planes_flag = .TRUE.
 
   END SUBROUTINE user_stats
 
@@ -2891,6 +2886,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: num_points
     !USER may define additional statistics output here.
 
+    ! Mixing Layer specifics
+    REAL (pr) :: momentumThickness
+    INTEGER :: nwltPlane
+    REAL (pr) :: xtmp, ytmp, ztmp, tmp1, tmp2, tmp3
+    INTEGER, DIMENSION(1:3) :: targetPoint
+
     ! Sanity check for this test case
 
     !--Calculate statistics on the additional planes
@@ -2918,6 +2919,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        momHeat = 0.0_pr
        momT    = 0.0_pr
        momKsgs = 0.0_pr
+       momX    = 0.0_pr        
 
        Temperature = (u(:,neng) - 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr,DIM=2)/u(:,nden) )/(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,nden)
 
@@ -2926,7 +2928,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
          ! find periodic direction
          IF(SUM(prd) - prd( dir_planes(i_plane) ) .NE. 1) THEN
             IF(par_rank .EQ. 0 ) THEN
-                PRINT *, 'Wrong periodicity for additional planes'
+                PRINT *, 'Wrong periodicity for additional planes, skipping plane', i_plane
             END IF
          END IF
 
@@ -2982,12 +2984,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                          momHeat(i_line,idim,i_plane) = momHeat(i_line,idim,i_plane) +  u(inwlt(1),nvel(idim))*Temperature(inwlt(1)) !<rho*u*T>
                       END DO
                       !this can only be used in a compressible SCALES context, commented out until module developed
-                      !momKsgs(i_line,i_plane) = momKsgs(i_line,i_plane) + u(inwlt(1),n_var_compressible_K)/u(inwlt(1),nden)
+                      momKsgs(i_line,i_plane) = momKsgs(i_line,i_plane) + u(inwlt(1),n_var_K)/u(inwlt(1),nden)
                       momT(i_line,i_plane) = momT(i_line,i_plane) + u(inwlt(1),nden)*Temperature(inwlt(1))
                       momDen(i_line,i_plane) = momDen(i_line,i_plane) + u(inwlt(1),nden)
                    END IF
                 END DO
              END DO
+
              DO  i = 1,momN(i_plane)
                 DO idim=1,6
                   CALL parallel_global_sum( REAL = ReynoldsStress(i,idim,i_plane ) )
@@ -2998,32 +3001,55 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                 END DO
                 CALL parallel_global_sum( REAL = momT(i,i_plane)  )
                 CALL parallel_global_sum( REAL = momDen(i,i_plane)  )
-                !CALL parallel_global_sum( REAL = momKsgs(i,i_plane)  )
+                CALL parallel_global_sum( REAL = momKsgs(i,i_plane)  )
              END DO
              momMom  = momMom/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
              momHeat = momHeat/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
              momT    = momT/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
              momDen  = momDen/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
-             !momKsgs = momKsgs/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
+             momKsgs = momKsgs/(nxyz(dir_homog+1-prd(dir_homog)))*STEP
 
              IF (par_rank.EQ.0)  THEN
+                ! ------  Additional statistic computation --------- !
+                ! Calculate the momentum thickness, assuming that refrence velocity is 0.5 * delta U (one half that used by Pantano 2002 )
+                momentumThickness = 0.0_pr
+                momentumThickness = SUM( momDen(1:momN(i_plane),i_plane )/4.0_pr &
+                       * ( 1.0_pr - momMom(1:momN(i_plane),1,i_plane ) / momDen(1:momN(i_plane),i_plane ) ) &
+                       * ( 1.0_pr + momMom(1:momN(i_plane),1,i_plane ) / momDen(1:momN(i_plane),i_plane ) ) &
+                       * ABS( momX(2,i_plane) - momX(1,i_plane ) )  )
+
+
                 WRITE(*,'("i_plane=",I4," dir_line=",I2)') i_plane, dir_line(i_plane)
                 !---------- write output file for time-average ------------------
                 !OPEN (UNIT_USER_STATZ, FILE = file_name_user_statz, FORM='formatted', STATUS='old', POSITION='append')
                 OPEN(UNIT=335, FILE = TRIM(res_path)//TRIM(file_gen)//'planeavg'//'.stat', STATUS = 'UNKNOWN', form="FORMATTED",POSITION='append') 
-                 WRITE(335,ADVANCE='YES', FMT='( a )' ) '%Time         Number      Plane'
-                 WRITE(335,'(E20.12,2X,I6,2X,I6)') t, momN(i_plane), i_plane
+                 WRITE(335,ADVANCE='YES', FMT='( a )' ) '%Time         Number      Plane      MomThick'
+                 WRITE(335,'(E20.12,A,2X,I6,A,2X,I6,A,2X,E20.12)') t,',', momN(i_plane),',', i_plane,',', momentumThickness
                  WRITE(335,ADVANCE='YES', FMT='( a )' ) &
 !                   '%Abscissa      u             u^2           v            v^2            w            w^2            S12          Ksgs        uv'
-                   '%Abscissa      <uu>           <vv>           <ww>            <uv>            <uw>              <vw>            Den        rho* T          rho*u*T          rho*v*T          rho*w*T          rho*u          rho*v          rho*w'
+                   '%Abscissa,        <uu>,             <vv>,        <ww>,            <uv>,            <uw>,              <vw>,             Den,         rho* T,           rho*u*T,          rho*v*T,          rho*w*T,          rho*u,          rho*v,          rho*w,          <rho*Ksgs>,'
                  DO  i = 1,momN(i_plane)
 !                  WRITE(UNIT_USER_STATZ,'(10(E12.5,2X))') momX(i,i_plane),momU(i,1:2,1:dim,i_plane),momS12(i,i_plane),momKsgs(i,i_plane),momUV(i,i_plane)
-                  WRITE(335,'(15(E15.5,2X))') momX(i,i_plane),ReynoldsStress(i,1:dim*2,i_plane),momDen(i,i_plane),momT(i,i_plane),momHeat(i,1:dim,i_plane),momMom(i,1:dim,i_plane)
+!                  WRITE(335,'(16(E15.5,2X))') momX(i,i_plane),ReynoldsStress(i,1:dim*2,i_plane),momDen(i,i_plane),momT(i,i_plane),momHeat(i,1:dim,i_plane),momMom(i,1:dim,i_plane), momKsgs(i,i_plane)
+                  ! Write CSV file
+                  WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') momX(i,i_plane), ','
+                  DO idim = 1,dim*2
+                     WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') ReynoldsStress(i,idim,i_plane), ','
+                  END DO
+                  WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') momDen(i,i_plane), ','
+                  WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') momT(i,i_plane), ','
+                  DO idim = 1,dim
+                     WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') momHeat(i,idim,i_plane), ','
+                  END DO
+                  DO idim = 1,dim
+                     WRITE(335,ADVANCE='NO',FMT='(2X,E15.5,A)') momMom(i,idim,i_plane), ','
+                  END DO
+                  WRITE(335,ADVANCE='YES',FMT='(2X,E15.5)') momKsgs(i,i_plane)
                  END DO
                 CLOSE (335)
-             !END IF
+             END IF
 
-          END IF
+          !END IF
 
        END DO
 
@@ -3063,7 +3089,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CHARACTER(LEN=8):: numstrng, procnum
     INTEGER :: myiter
     LOGICAL :: checkit 
-    REAL (pr) :: halfdomsize
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
@@ -3080,6 +3105,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('IC_blasius',IC_blasius,'stop', 'pseudo-blasius BL IC')
     call input_logical ('perturb_forcing',perturb_forcing,'stop', 'volume forcing at unstable frequency')
 
+    call input_real ('mixingLayerDenRatio',mixingLayerDenRatio,'stop',' mixingLayerDenRation: density ratio in initial conditions')
  
     Nspec=MAX(Nspec,1)
   
@@ -3153,12 +3179,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
-
-    FWHstats = .FALSE.
-    call input_logical ('FWHstats',FWHstats,'stop', 'FWHstats: save FWH stats for use in aeroacoustic analogy')
-
-    call input_real ('FWHdt',FWHdt,'stop',' FWHdt: timestep for FWH variables')
+    IF(adaptMagVort) call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
+    IF(adaptNormS) call input_real ('NormSScale',NormSScale,'stop', 'NormSScale: scale weight for adaptation on modulus of strain rate')
 
   
 
@@ -3267,7 +3289,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     Tconst = 1.0_pr
     Pint = 1.0_pr
 
-     IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
      IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
      IF (NOT(ALLOCATED(Y0bot))) ALLOCATE(Y0bot(1:Nspec))
@@ -3277,55 +3298,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
      IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
 
      !pi=4.0_pr*ATAN(1.0_pr)
-     Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
-
-    halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
-   
- 
-
-    IF (buffcvd(1)<0.0_pr) THEN
-       buffcvd(1)=halfdomsize*buffcvf(1)
-    ELSE
-       buffcvf(1)=buffcvd(1)/halfdomsize
-    END IF
-    IF (ANY(buffcvd(2:4)<0.0_pr)) THEN
-       buffcvf(2)=MAX(0.0_pr,MIN(1.0_pr,buffcvf(2)))
-       buffcvf(3)=MAX(0.0_pr,MIN(1.0_pr-buffcvf(2),buffcvf(3)))
-       buffcvf(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffcvf(2:3)),buffcvf(4)))
-       buffcvf(5)=MAX(0.0_pr,    1.0_pr-SUM(buffcvf(2:4)))
-       buffcvd(2:5)=buffcvf(2:5)*buffcvd(1)
-    ELSE
-       buffcvd(2)=MIN(buffcvd(2),buffcvd(1))
-       buffcvd(3)=MIN(buffcvd(3),buffcvd(1)-buffcvd(2))
-       buffcvd(4)=MIN(buffcvd(4),buffcvd(1)-SUM(buffcvd(2:3)))
-       buffcvd(5)=MAX(0.0_pr  ,buffcvd(1)-SUM(buffcvd(2:4)))
-       buffcvf(2:5)=buffcvd(2:5)/buffcvd(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvd=', buffcvd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvf=', buffcvf
-
-    IF (buffbfd(1)<0.0_pr) THEN
-       buffbfd(1)=halfdomsize*buffbff(1)
-    ELSE
-       buffbff(1)=buffbfd(1)/halfdomsize
-    END IF
-    IF (ANY(buffbfd(2:4)<0.0_pr)) THEN
-       buffbff(2)=MAX(0.0_pr,MIN(1.0_pr,buffbff(2)))
-       buffbff(3)=MAX(0.0_pr,MIN(1.0_pr-buffbff(2),buffbff(3)))
-       buffbff(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffbff(2:3)),buffbff(4)))
-       buffbff(5)=MAX(0.0_pr,    1.0_pr-SUM(buffbff(2:4)))
-       buffbfd(2:5)=buffbff(2:5)*buffbfd(1)
-    ELSE
-       buffbfd(2)=MIN(buffbfd(2),buffbfd(1))
-       buffbfd(3)=MIN(buffbfd(3),buffbfd(1)-buffbfd(2))
-       buffbfd(4)=MIN(buffbfd(4),buffbfd(1)-SUM(buffbfd(2:3)))
-       buffbfd(5)=MAX(0.0_pr  ,buffbfd(1)-SUM(buffbfd(2:4)))
-       buffbff(2:5)=buffbfd(2:5)/buffbfd(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbfd=', buffbfd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbff=', buffbff
-
-
 
     !variable thresholding
     CALL user_read_input__VT
@@ -3611,7 +3583,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                    tmpmin=MINVAL ( u_loc(1:nlocal,ie_index) )
                    CALL parallel_global_sum(REALMAXVAL=tmpmax)
                    CALL parallel_global_sum(REALMINVAL=tmpmin)
-                   mean(ie)= 0.5_pr*(tmpmax-tmpmin)
+                   mean(ie)= 0.5_pr*(tmpmax+tmpmin)
                 ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
                    tmpsum=SUM( u_loc(1:nlocal,ie_index) )
                    tmpint=nlocal
@@ -3687,7 +3659,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-             scl = scaleCoeff * scl
+             scl_old(ie) = scl(ie) !save scl for this time step
+             scl(ie) = scaleCoeff(ie) * scl(ie)
              IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                      ie, scl(ie), scaleCoeff(ie)
@@ -3696,7 +3669,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           END IF
        END DO
        
-       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
     END IF
 
@@ -3845,10 +3817,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr)                  :: a0_in, cv_loc
     REAL (pr)                  :: tmp1, tmp2, tmp3
 
+    LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
+
     IF(par_rank ==0) PRINT *, 'user_pre_process'
 
     IF(compressible_SCALES ) CALL SGS_compressible_pre_process(u(:,1:n_integrated),n_integrated,nwlt)
-    IF(compressible_SCALES .AND. it > 0 ) THEN 
+    IF(compressible_SCALES .AND. .NOT.( first_skip ) .AND. it > 0) THEN 
     !IF(compressible_SCALES ) THEN 
        cv_loc = (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)
        !calculate mu (dynamic) 
@@ -3876,7 +3850,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_pre_process__VT
-
+  
+    first_skip = .FALSE.
+ 
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
@@ -4002,24 +3978,99 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr),                      INTENT(IN)  :: vel_diff
     REAL (pr),                      INTENT(OUT) :: momentum_thickness
 
-    REAL (pr) :: normal_area
-    INTEGER   :: idim
+    INTEGER   :: i,idim
+
+    REAL (pr), DIMENSION(:), ALLOCATABLE :: rho_line, mom_line, dA_line, x_line
+    INTEGER, DIMENSION(:), ALLOCATABLE :: count_line 
+    INTEGER :: npts, bin_pts, itmp, line_index
+
+    bin_pts = 4
 
     IF( cross_dir .GT. dim ) THEN
       PRINT *, 'ERROR: invalid cross direction dimension (user_case:calc_momentum_thickness) '
       STOP
     END IF
 
-    momentum_thickness = SUM( ( 0.5_pr *vel_diff * density(:) - stream_momentum(:) ) * ( 0.5_pr * vel_diff * density(:) + stream_momentum(:) ) * dA(:)  )    
+    npts = nxyz(cross_dir)/bin_pts
+    IF(ALLOCATED(count_line)) DEALLOCATE(count_line); ALLOCATE(count_line(1:npts))
+    IF(ALLOCATED(rho_line))   DEALLOCATE(rho_line);   ALLOCATE(rho_line(1:npts))
+    IF(ALLOCATED(mom_line))   DEALLOCATE(mom_line);   ALLOCATE(mom_line(1:npts))
+    IF(ALLOCATED(dA_line))    DEALLOCATE(dA_line);    ALLOCATE(dA_line(1:npts))
+    count_line(:) = 0
+    rho_line(:) = 0.0_pr
+    mom_line(:) = 0.0_pr
+    dA_line(:) = 0.0_pr
 
-    normal_area = 1.0_pr
-    DO idim = 1,dim
-      IF( idim .NE. cross_dir ) normal_area = normal_area * ( xyzlimits(2,idim) - xyzlimits(1,idim)  )
+    DO i = 1,nloc
+       line_index = 1 + FLOOR(REAL(npts-1,pr) * (x(i,cross_dir) - xyzlimits(1,cross_dir))/(xyzlimits(2,cross_dir) - xyzlimits(1,cross_dir)))
+       count_line(line_index) = count_line(line_index) + 1
+       rho_line(line_index)   = rho_line(line_index) + density(i)*dA(i)
+       mom_line(line_index)   = mom_line(line_index) + stream_momentum(i)*dA(i)
+       dA_line(line_index)    = dA_line(line_index) + dA(i)
     END DO
-    
-    momentum_thickness = momentum_thickness / ( vel_diff * vel_diff * normal_area)
+    CALL parallel_vector_sum(INTEGER=count_line, LENGTH=npts)
+    CALL parallel_vector_sum(REAL=rho_line, LENGTH=npts)
+    CALL parallel_vector_sum(REAL=mom_line, LENGTH=npts)
+    CALL parallel_vector_sum(REAL=dA_line, LENGTH=npts)
+   
+    momentum_thickness = 0.0_pr
+    IF( par_rank .EQ. 0 ) THEN
+       IF(ALLOCATED(x_line)) DEALLOCATE(x_line); ALLOCATE(x_line(1:npts))
+       DO i = 1,npts
+          x_line(i) = xyzlimits(1,cross_dir) + REAL(i-1,pr)*REAL(xyzlimits(2,cross_dir) - xyzlimits(1,cross_dir),pr)/REAL(npts-1,pr)
+       END DO
+       ! filter out zero points
+       itmp = 1
+       DO i = 1,npts
+          IF(count_line(i).NE.0) THEN
+             x_line(itmp)     = x_line(i)
+             rho_line(itmp)   = rho_line(i)
+             mom_line(itmp)   = mom_line(i)
+             dA_line(itmp)    = dA_line(i)
+             count_line(itmp) = count_line(i)
+             itmp = itmp + 1
+          END IF
+       END DO
+       npts = itmp - 1
 
-    CALL parallel_global_sum( REAL=momentum_thickness )
+       ! filter out low point counts
+       itmp = 1
+       DO i = 1,npts
+          IF(count_line(i).GT.   FLOOR(0.05_pr * REAL(SUM(count_line(1:npts))/npts,pr))   ) THEN
+             x_line(itmp)     = x_line(i)
+             rho_line(itmp)   = rho_line(i)
+             mom_line(itmp)   = mom_line(i)
+             dA_line(itmp)    = dA_line(i)
+             count_line(itmp) = count_line(i)
+             itmp = itmp + 1
+          END IF
+       END DO
+       npts = itmp - 1
+       ! Check number of points:
+       PRINT *, 'Momentum Thickness Calculation - Post filter',npts,'of', nxyz(cross_dir)
+       PRINT *, 'Momentum Thickness Calculation - min/max x  ',x_line(1),x_line(npts)
+       !Integrate to get momentum thickness
+       momentum_thickness = 0.0_pr
+       DO i = 1,npts-1
+          rho_line(i) = rho_line(i)/dA_line(i)
+          mom_line(i) = mom_line(i)/dA_line(i)
+          IF(count_line(i) .EQ. 0) PRINT *, 'ERROR: count_line == 0'
+          IF(rho_line(i) .EQ. 0.0_pr) PRINT *, 'ERROR: rho_line == 0'
+          momentum_thickness = momentum_thickness + (x_line(i+1) - x_line(i))*( &
+                 rho_line(i+1)/4.0_pr * ( 1.0_pr - mom_line(i+1)**2/rho_line(i+1)**2 )*( 1.0_pr +  mom_line(i+1)**2/rho_line(i+1)**2 )  &
+               + rho_line(i)  /4.0_pr * ( 1.0_pr - mom_line(i)**2  /rho_line(i)**2   )*( 1.0_pr +  mom_line(i)**2  /rho_line(i)**2   )      )
+       END DO
+       momentum_thickness = momentum_thickness*0.5_pr
+       
+
+    END IF
+    CALL parallel_global_sum(REAL=momentum_thickness)
+
+    ! Clean up
+    IF(ALLOCATED(count_line)) DEALLOCATE(count_line); ALLOCATE(count_line(1:npts))
+    IF(ALLOCATED(rho_line)) DEALLOCATE(rho_line); ALLOCATE(rho_line(1:npts))
+    IF(ALLOCATED(mom_line)) DEALLOCATE(mom_line); ALLOCATE(mom_line(1:npts))
+    IF(ALLOCATED(dA_line)) DEALLOCATE(dA_line); ALLOCATE(dA_line(1:npts))
 
   END SUBROUTINE calc_momentum_thickness
 

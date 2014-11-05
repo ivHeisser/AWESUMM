@@ -1725,8 +1725,8 @@ END IF  !IF (  (IC_restart  ....
 
     REAL (pr)        :: Goal_Ratio, tmp1, tmp2, tmp3, tmp4,  tmp5, tmp6, tmp7, tmp8, teddy_interval, nu_2
     REAL (pr), DIMENSION(ng,3-MOD(dim,3))     :: atmp1   
-    REAL (pr), DIMENSION(dim,ng,dim)          :: du, d2u  
-    REAL (pr), DIMENSION(ng,dim)              :: v       
+    REAL (pr), DIMENSION(dim+1,ng,dim)        :: du, d2u  
+    REAL (pr), DIMENSION(ng,dim+1)            :: v       ! velocity + temperature for compressible flows
     REAL (pr), DIMENSION(ng)                  :: Smod, Wmod, OmgMod, delta_loc       
     REAL (pr), DIMENSION(ng)                  :: backscatter_mask 
     INTEGER          :: i, j
@@ -2148,28 +2148,79 @@ END IF  !IF (  (IC_restart  ....
                  DO j=1, nwlt
                     IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 ) ) THEN
 
-                       IF(  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD) .GT. 0.0_pr )   THEN
-                          tmp1   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp )
+                       IF(  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD) .GT. 1.0e-8_pr )   THEN
+                          tmp1   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp )* Smod_vt(j)/SQRT(2.0_pr)
                        ELSE
                           tmp1   =   0.0_pr
                        END IF
-                       IF(  ((u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SCL_SGSD) .GT. 0.0_pr )   THEN
-                          tmp2   =   ( u(j,n_var_SCL_SGSD)/(u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD))  -  Psgs_scl_diss_goal__AdpEpsSp )
+                       IF(  ((u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SCL_SGSD) .GT. 1.0e-8_pr )   THEN
+                          tmp2   =   ( u(j,n_var_SCL_SGSD)/(u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD))  -  Psgs_scl_diss_goal__AdpEpsSp )* Smod_vt(j)/SQRT(2.0_pr)
                        ELSE
                           tmp2   =   0.0_pr
                        END IF
-                       IF ( u(j,n_var_SGSD) .LE. 0.0_pr ) THEN
-                          Forcing_AdpEpsSpEvol_out(j)   =  tmp2 * Smod_vt(j)/SQRT(2.0_pr)
-                       ELSE IF ( u(j,n_var_SCL_SGSD) .LE. 0.0_pr ) THEN
-                          Forcing_AdpEpsSpEvol_out(j)   =  tmp1 * Smod_vt(j)/SQRT(2.0_pr)
+                       IF ( u(j,n_var_SGSD) .LE. 1.0e-8_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp2 
+                       ELSE IF ( u(j,n_var_SCL_SGSD) .LE. 1.0e-8_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp1 
                        ELSE
-                          Forcing_AdpEpsSpEvol_out(j)   =  MAX( tmp1, tmp2 ) * Smod_vt(j)/SQRT(2.0_pr)
+                          Forcing_AdpEpsSpEvol_out(j)   =  MAX( tmp1, tmp2 ) 
                        END IF
                     ELSE
                        Forcing_AdpEpsSpEvol_out(j)   = 0.0_pr 
                     END IF
+                    Forcing_AdpEpsSpEvol_out(j) = Forcing_AdpEpsSpEvol_out(j) * u(j,n_var_EpsilonEvol)
                  END DO
 
+              CASE(28)   ! Constant dissipation / ScalarDissipation - Compressible SCALES 
+                 !!!!  For case ::   sgs_compressible_external.f90
+                 !!!!  SCALES|LKM|RD|SGSD| SGSD/(SGSD+RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
+                 !!!!  SCALES|LKM|RD|SGSD| SCL_SGSD/(SCL_SGSD+SCL_RD) - Goal | Local Time-Scale based on Local Rate-of-Strain
+                 !!!!  Conservative approach takes the higher of the two goals   ( RHS = ... - F )
+                 DO i = 1,dim
+                   v(:,i) = u(:,i+1)/u(:,1)
+                 END DO
+                 v(:,dim + 1) = ( u(:,dim + 2) - 0.5_pr * SUM(u(:,2:dim+1)**2, DIM=2)/u(:,1))/ u(:,1) ! c_v * T
+                 CALL c_diff_fast (v(:,1:dim+1), du(1:dim+1,:,:), d2u(1:dim+1,:,:), j_lev, nwlt, LOW_ORDER, 01, dim+1, 1, dim+1) 
+
+                !Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * Smod_vt 
+                 DO j=1, nwlt
+                    IF (  ANY( x(j, :)-xyzlimits(1,:) .GT. 0 )  .AND.  ANY( x(j, :)-xyzlimits(2,:) .LT. 0 ) ) THEN
+
+                       IF(  ((u(j,n_var_SGSD)+u(j,n_var_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SGSD) .GT. 1.0e-8_pr )   THEN
+                          tmp1   =   ( u(j,n_var_SGSD)/(u(j,n_var_SGSD)+u(j,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp )* Smod_vt(j)/SQRT(2.0_pr)
+                       ELSE
+                          tmp1   =   0.0_pr
+                       END IF
+                       IF(  ((u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD)) .NE. 0.0_pr) .AND.  u(j,n_var_SCL_SGSD) .GT. 1.0e-8_pr )   THEN
+                          tmp2   =   ( u(j,n_var_SCL_SGSD)/(u(j,n_var_SCL_SGSD)+u(j,n_var_SCL_RD))  -  Psgs_scl_diss_goal__AdpEpsSp )* Smod_vt(j)/SQRT(2.0_pr)
+                       ELSE
+                          tmp2   =   0.0_pr
+                       END IF
+
+                       ! Detection of quiescent regions
+                       tmp3 = Smod_vt(j) 
+                       !tmp3 = 0.0_pr
+                       !DO i = 1,dim
+                       !   tmp3 = tmp3 + du(i,j,1) * ( du(MOD(i+1-1,3)+1,j,2)*du(MOD(i+2-1,3)+1,j,3) - du(MOD(i+1-1,3)+1,j,3)*du(MOD(i+2-1,3)+1,j,2))
+                       !END DO
+                       !tmp1 = tmp1 + MIN( 0.0_pr, SQRT( SUM( du(1:dim,j,1:dim)**2 ) ) - 0.01_pr ) 
+                       tmp1 = tmp1 + MIN( 0.0_pr, tmp3 - 0.025_pr )*5.0_pr 
+                       tmp2 = tmp2 + MIN( 0.0_pr, SQRT( SUM( du(dim+1,j,1:dim)**2 ) ) - 0.025_pr ) *0.3_pr*5.0_pr  ! ERIC: adjust to 1/M^2 once there is direct access to the compressible variables; The last multiplier is to reduce the effect of this term, since it is currently based on c_v * T, instead of T
+
+                       IF ( u(j,n_var_SGSD) .LE. 1.0e-8_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp2 
+                       ELSE IF ( u(j,n_var_SCL_SGSD) .LE. 1.0e-8_pr ) THEN
+                          Forcing_AdpEpsSpEvol_out(j)   =  tmp1 
+                       ELSE
+                          Forcing_AdpEpsSpEvol_out(j)   =  MAX( tmp1, tmp2 ) 
+                       END IF
+                    ELSE
+                       Forcing_AdpEpsSpEvol_out(j)   = 0.0_pr 
+                    END IF
+                    
+                    !explicit term at rhs of the threshold evolution equation (user_rhs__VT)
+                    Forcing_AdpEpsSpEvol_out(j) = Forcing_AdpEpsSpEvol_out(j) * u(j,n_var_EpsilonEvol)
+                 END DO
 
               CASE DEFAULT
               IF (par_rank.EQ.0) THEN
@@ -2225,7 +2276,7 @@ END IF  !IF (  (IC_restart  ....
        END IF
 
        !Compressible statistics
-       IF ( (Forcing_Type__AdpEpsSp .GE. 25) .AND. (Forcing_Type__AdpEpsSp .LE. 27) ) THEN
+       IF ( (Forcing_Type__AdpEpsSp .GE. 25) .AND. (Forcing_Type__AdpEpsSp .LE. 28) ) THEN
 
                  IF (par_rank.EQ.0) THEN
                     OPEN  (UNIT=UNIT_VT_STATS_EVOL, FILE = TRIM(file_gen)//'p0_vt_stats_Evol', FORM='formatted', STATUS='unknown', POSITION='append')

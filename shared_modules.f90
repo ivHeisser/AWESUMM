@@ -116,7 +116,7 @@ MODULE pde
   CHARACTER (LEN=10)  u_variable_names_fmt 
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
-  INTEGER :: sgsmodel_compressible ! 0=no model, 1=fixed parameter smagorinski
+  INTEGER :: sgsmodel_compressible=0 ! 0=no model, 1=fixed parameter smagorinski
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
   INTEGER :: J_hyper ! level above which the numerical viscosity for hyperbolic module is interduced., default value J_hyper=J_mx
   LOGICAL :: savevisc   ! T numerical viscosity is saved
