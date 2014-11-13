@@ -24,8 +24,8 @@ MPILIB  =       -L/home/sreckinger/software/mpich-install/lib -lmpichf90 -lmpich
 MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=NO
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_sporti/ -lzoltan
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_mithra -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 ############################

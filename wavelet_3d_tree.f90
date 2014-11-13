@@ -870,7 +870,7 @@ CONTAINS
     END IF
 #endif
     
-    IF ANY( dosymm == 1 ) THEN
+    IF (ANY( dosymm == 1 )) THEN
        CALL symmetry_wlt_DB (dosymm, par_rank, par_rank)
        CALL make_list_and_inform (1, list_sig, pos_sig) 
     END IF   
