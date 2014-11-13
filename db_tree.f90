@@ -28,6 +28,8 @@
 
 MODULE db_tree
   USE precision
+  USE shared_functions
+
 !!$  USE wlt_trns_vars
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
@@ -92,6 +94,7 @@ MODULE db_tree
   PUBLIC :: add_ghost_DB,      &
        add_nodes_DB,           &
        adjacent_wlt_DB,        &
+       symmetry_wlt_DB,        &
        bnd_zone_DB,            &
        clean_DB,               &
        clean_id_DB,            &
@@ -108,7 +111,6 @@ MODULE db_tree
        set_id,                 &
        setup_lh_bounds_DB,     & ! set low/high bounds
        significant_wlt_DB,     &
-       symmetry_wlt_DB,        &
        test_DB_values,         &
        weights_DB,             &
        wlt_diff_DB,            &
@@ -1265,8 +1267,13 @@ CONTAINS
                             IF(BTEST(id,pos_old)) THEN
                                id_in=id !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(idp(pos_sig),pos_old)
+#ifdef GFORTRAN_COMPILE
+                               id=logical2int(BTEST(id_in,pos_in))*IBSET(id,pos_in)+(1-logical2int(BTEST(id_in,pos_in)))*IBCLR(id,pos_in) !ERIC
+                               id=logical2int(BTEST(id_in,pos_in_old))*IBSET(id,pos_in_old)+(1-logical2int(BTEST(id_in,pos_in_old)))*IBCLR(id,pos_in_old) !ERIC
+#else
                                id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in) !ERIC
                                id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old) !ERIC
+#endif
                             ELSE
                                id = idp(pos_sig)
                             END IF
@@ -1283,9 +1290,13 @@ CONTAINS
 
                                id=IBSET(0,pos_old)
 
+#ifdef GFORTRAN_COMPILE
+                               id=logical2int(BTEST(id_in,pos_in))*IBSET(id,pos_in)+(1-logical2int(BTEST(id_in,pos_in)))*IBCLR(id,pos_in)    !ERIC
+                               id=logical2int(BTEST(id_in,pos_in_old))*IBSET(id,pos_in_old)+(1-logical2int(BTEST(id_in,pos_in_old)))*IBCLR(id,pos_in_old)    !ERIC
+#else
                                id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)    !ERIC
                                id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)    !ERIC
-
+#endif
 
                             ELSE
                                id = 0
@@ -1381,9 +1392,13 @@ CONTAINS
                             IF(BTEST(id,pos_old)) THEN
                                id_in=id !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(idp(pos_sig),pos_old)
+#ifdef GFORTRAN_COMPILE
+                               id=logical2int(BTEST(id_in,pos_in))*IBSET(id,pos_in)+(1-logical2int(BTEST(id_in,pos_in)))*IBCLR(id,pos_in)   !ERIC
+                               id=logical2int(BTEST(id_in,pos_in_old))*IBSET(id,pos_in_old)+(1-logical2int(BTEST(id_in,pos_in_old)))*IBCLR(id,pos_in_old)   !ERIC
+#else
                                id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)   !ERIC
                                id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)   !ERIC
-
+#endif
 
                             ELSE
                                id = idp(pos_sig)
@@ -1395,8 +1410,13 @@ CONTAINS
                             IF(BTEST(id,pos_old)) THEN
                                id_in=id  !Oleg: need to come up with more systematic way of not toching other bits   !ERIC
                                id=IBSET(0,pos_old)
+#ifdef GFORTRAN_COMPILE
+                               id=logical2int(BTEST(id_in,pos_in))*IBSET(id,pos_in)+(1-logical2int(BTEST(id_in,pos_in)))*IBCLR(id,pos_in)  !ERIC
+                               id=logical2int(BTEST(id_in,pos_in_old))*IBSET(id,pos_in_old)+(1-logical2int(BTEST(id_in,pos_in_old)))*IBCLR(id,pos_in_old)   !ERIC
+#else
                                id=BTEST(id_in,pos_in)*IBSET(id,pos_in)+(1-BTEST(id_in,pos_in))*IBCLR(id,pos_in)  !ERIC
                                id=BTEST(id_in,pos_in_old)*IBSET(id,pos_in_old)+(1-BTEST(id_in,pos_in_old))*IBCLR(id,pos_in_old)   !ERIC
+#endif
 
                             ELSE
                                id = 0
@@ -1740,7 +1760,6 @@ CONTAINS
          PRINT *, 'finish adjacent_wlt_DB'
     
   END SUBROUTINE adjacent_wlt_DB
-
   !
   !************ Adding symmetry wavelets ***************************
   SUBROUTINE symmetry_wlt_DB (dosymmloc, proc_l, proc_h, in_adapt_grid)
@@ -5250,11 +5269,6 @@ CONTAINS
 #endif
    
   END SUBROUTINE diagnostics_list_id
-
-  
-
-
-
 
 END MODULE db_tree
 

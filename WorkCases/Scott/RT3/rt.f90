@@ -4293,7 +4293,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
-IF (par_rank.EQ.0) PRINT * , 'IN RHS'
     IF (evolBC) THEN
        CALL internal_rhs(user_rhs,u_integrated,0,1)
     ELSE
@@ -4311,7 +4310,6 @@ IF (par_rank.EQ.0) PRINT * , 'IN RHS'
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-IF (par_rank.EQ.0) PRINT * , 'IN DRHS'
     IF (evolBC) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
     ELSE
@@ -4330,7 +4328,6 @@ IF (par_rank.EQ.0) PRINT * , 'IN DRHS'
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
@@ -5805,7 +5802,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
              tmpmin=MINVAL ( u_loc(1:nlocal,ie) )
              CALL parallel_global_sum(REALMAXVAL=tmpmax)
              CALL parallel_global_sum(REALMINVAL=tmpmin)
-             mean(ie)= 0.5_pr*(tmpmax-tmpmin)
+             mean(ie)= 0.5_pr*(tmpmax+tmpmin)
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
              !tmpsum=SUM( u_loc(1:nlocal,ie_index) )
              tmpsum=SUM( u_loc(1:nlocal,ie) )
@@ -5896,7 +5893,8 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           tmp = scl(ie)
           ! temporally filter scl
           IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-          scl = scaleCoeff * scl
+          scl_old(ie) = scl(ie)           !save scl for this time step
+          scl(ie) = scaleCoeff(ie) * scl(ie)
           IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
              WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                      ie, scl(ie), scaleCoeff(ie)
@@ -5905,7 +5903,7 @@ IF (par_rank.EQ.0) PRINT * , 'IN DIAG'
           !END IF
        END DO
        
-       scl_old = scl !save scl for this time step
+       !scl_old = scl !save scl for this time step
        startup_init = .FALSE.
     END IF
     

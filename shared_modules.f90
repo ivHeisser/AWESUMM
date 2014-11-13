@@ -147,6 +147,8 @@ MODULE penalization
   INTEGER :: ndist=0
   LOGICAL :: interpolate_dist, use_dist
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
+  REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
+  INTEGER, DIMENSION(:), ALLOCATABLE :: penal_color
 END MODULE penalization
 
 
@@ -246,6 +248,25 @@ MODULE unused ! module of variables NO LONGER IN USE, but left for backward coma
   INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
   INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
 END MODULE unused
+
+MODULE shared_functions
+  IMPLICIT NONE
+
+  PUBLIC :: logical2int
+
+CONTAINS
+
+  FUNCTION logical2int(a)
+
+    LOGICAL :: a
+    INTEGER :: logical2int
+    
+    logical2int = a
+    logical2int = -1*abs(logical2int)
+    
+  END FUNCTION logical2int
+
+END MODULE shared_functions
 
 
 !**************************************************************
