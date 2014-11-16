@@ -352,6 +352,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER chk_n_var_db, i, ii
 
+    n_var_save = (n_var_req_restart .OR. n_var_save)
+    DO i = 1, n_var
+       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
+       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
+    END DO
+
+
     !Find the maximum index of the variable for which the code adaptes: n_var_adapt_max
     n_var_adapt_max = 0
     DO i = 1,n_var
@@ -452,11 +459,6 @@ CONTAINS
     
     !Checks sanity of n_var_save and n_var_req_restart
 
-    n_var_save = (n_var_req_restart .OR. n_var_save)
-!!$    DO i = 1, n_var
-!!$       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
-!!$       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
-!!$    END DO
 
   END SUBROUTINE check_setup_pde
   

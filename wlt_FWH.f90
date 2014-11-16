@@ -21,7 +21,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: nlocal, n_limited_var, startup_flag
     REAL (pr), DIMENSION (nlocal,1:n_limited_var), INTENT (IN) :: u_limited
     REAL (pr), INTENT(IN) :: dtau
-    INTEGER :: oldfile_flag
+    LOGICAL :: oldfile_flag
     INTEGER, DIMENSION(dim,1) :: ZERO
     INTEGER :: i1(1), ipatch
     CHARACTER (LEN=4) :: string
@@ -36,7 +36,7 @@ CONTAINS
           
           !queary flow variable files
           INQUIRE(FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', OPENED=oldfile_flag )
-          IF(oldfile_flag == 0) THEN !first run, clear file - either all patch files are new or all are old
+          IF(oldfile_flag .EQV. .FALSE.) THEN !first run, clear file - either all patch files are new or all are old
 
              OPEN(UNIT=100+(2*ipatch-1), FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'REPLACE', form="FORMATTED") !flow variable files
           ELSE !append to current file
@@ -186,7 +186,7 @@ CONTAINS
              IF (par_rank.EQ.0) THEN   !Interpolate and/or Write files - process 0
 
                 !allocate and verify previous timestep variables
-                IF(NOT(ALLOCATED(u_FWH_prev))) THEN
+                IF(.NOT. ALLOCATED(u_FWH_prev)) THEN
                    ALLOCATE(u_FWH_prev(n_additional_nodes,n_limited_var))
                    u_FWH_prev(:,:) = u_FWH(:,:)
                    

@@ -68,17 +68,16 @@ CONTAINS
     ELSE
        n_integrated = dim  ! velocty plus passive scalar
     END IF
-    !n_time_levels = 1  !--3 time levels
+    n_time_levels = 1  !--3 time levels
 
-    !n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
+    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1 !--1 pressure at one time level 
-    n_var = n_integrated + n_var_additional !--Total number of variables
+    n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = dim !--One exact solution for u,v,w
 
-    !n_var_pressure  = n_var_time_levels + 1 !pressure
-    n_var_pressure  = n_integrated + 1 !pressure
+    n_var_pressure  = n_var_time_levels + 1 !pressure
 
     !
     !--Allocate logical arrays 
@@ -154,7 +153,7 @@ CONTAINS
     ! n1 is t_n-1 time step
     ! n2 is t_n-2 time step
     !
-    !n0 = 1; n1 = n0+dim; n2 = n1+dim
+    n0 = 1; n1 = n0+dim; n2 = n1+dim
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -173,8 +172,8 @@ CONTAINS
 
     IF (verb_level.GT.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       !PRINT *, 'n_time_levels = ',n_time_levels
-       !PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -1122,7 +1121,6 @@ END SUBROUTINE  user_sgs_force
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
-    user_sound_speed(:) = 0.0_pr 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 

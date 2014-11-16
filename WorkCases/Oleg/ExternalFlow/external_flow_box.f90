@@ -293,8 +293,8 @@ CONTAINS
        n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
     IF( saveVort ) THEN       ! added by Giuliano
-       n_var_additional = n_var_additional +3
-       n_var_vorticity    = n_integrated + n_var_additional -2 ! vorticity components
+       n_var_additional = n_var_additional + 3 - MOD(dim,3)
+       n_var_vorticity    = n_integrated  + n_var_additional - (3 - MOD(dim,3)) + 1 ! vorticity components 
     END IF
 
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
@@ -320,9 +320,13 @@ CONTAINS
     IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
     IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
     IF( saveVort) THEN     ! by Giuliano
-       WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
-       WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
-       WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z'
+       IF(dim == 2) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_z'
+       ELSE IF(dim == 3) THEN
+          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
+          WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
+          WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z' 
+       END IF
     END IF
 
     !
@@ -929,6 +933,8 @@ END SUBROUTINE user_read_command_line_input
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
+
+    PRINT * , 'HERE 0'
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
 

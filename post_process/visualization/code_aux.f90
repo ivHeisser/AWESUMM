@@ -282,7 +282,7 @@ CONTAINS
         
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
     WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
 
@@ -823,7 +823,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
        WRITE (*,'("       res2vis [OPTIONS] [IN_FILE] [TIME_END] [TIME_STEP]")')
-       WRITE (*,'("       [mpirun -np [N_PROC]] res2vis ...")')
+       WRITE (*,'("       [mpirun -np [N_PROC]] res2vis -m [PARTITION METHOD] [OPTIONS] ...")')
        WRITE (*,'("Convert data from .res file(s) to a visualizable format.")')
        WRITE (*,'(" ")')
        WRITE (*,'("Help options:")')
@@ -835,7 +835,7 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
+       WRITE (*,'("  -m <method>            Required for parallel execution, ignored in serial: ")')
        WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
        WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
@@ -984,7 +984,9 @@ CONTAINS
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i, j, name_counter, iargc
-    
+   
+    LOGICAL :: domain_meth_set = .FALSE.
+ 
     ! default values -------
     begin_station_num = 1             ! enter the loop once
     end_station_num = 1               !
@@ -1033,11 +1035,11 @@ CONTAINS
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
 #ifdef MULTIPROC
              IF ( tmp(j:j).EQ.'m' ) THEN
-                RE_PARTITION = .TRUE. 
+                domain_meth_set = .TRUE. 
                 i = i + 1
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
-                print *, 'domain repartitioning'
+                IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE. 
              END IF
 #endif
              IF ( tmp(j:j).EQ.'e' ) THEN
@@ -1123,10 +1125,25 @@ CONTAINS
           par_name = TRIM(par_rank_str)
        END IF
     END IF
-    IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION .AND. par_rank .EQ. 0) THEN
-       PRINT *, 'WARNING: Cannot re-partition the domain AND preserve the original decomposition.'
-       PRINT *, 'WARNING: Re-partitioning...' 
+#ifdef MULTIPROC
+    IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION ) THEN
+       IF( par_rank .EQ. 0 ) THEN
+          WRITE (*,'("WARNING: Cannot re-partition the domain AND preserve the original decomposition.")')
+          WRITE (*,'("WARNING: Re-partitioning")')
+          WRITE (*,'(" ")')
+       END IF
+       PRESERVE_DECOMPOSITION = .FALSE.
     END IF
+    IF( domain_meth_set .EQ. .FALSE. ) THEN
+       IF( par_rank .EQ. 0 ) THEN
+          WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")') 
+          WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")') 
+          WRITE (*,'("  res2vis to be run on the same number of processors). See help for other options")')
+          WRITE (*,'(" ")')
+       END IF
+       CALL usage_res2vis
+    END IF
+#endif
     ! --- WARNING ---
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     

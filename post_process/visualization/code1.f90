@@ -82,7 +82,7 @@ PROGRAM res2vis
 
 
   ! Loop through each data file
-
+  !A+O: 06.13.13 - check logic if the description in help in read_file_type_res2vis corresponds to the loop below.  Possible logical bug  with adding p0, p1, files.
   DO station_num = begin_station_num, end_station_num, step_station_num
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
           PRINT *, 'Process station_num ',station_num
@@ -234,7 +234,8 @@ PROGRAM res2vis
                          CLEAN_IC_DD=(domain_meth .NE. -1) )     ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
                                                                  !    and set a new repartitioning, except for called with
                                                                  !    domain_meth=-1 res2vis and n2m  ; updated with re-partitioning, domain set by command line flag
-                                                   
+                                                                 ! ERIC: verify
+                                                                 ! this flag 
 
      WRITE(*,'(A, 2I6, 2F)') '   par_rank  nwlt   MINVAL/MAXVAL(u(:,1)) : ', par_rank, nwlt,  MINVAL(u(:,1)), MAXVAL(u(:,2))
                                                    

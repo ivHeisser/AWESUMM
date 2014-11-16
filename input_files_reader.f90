@@ -360,7 +360,7 @@ CONTAINS
           if (.NOT.ASSOCIATED(p,hash_table (pos))) DEALLOCATE(p)
           p => p1
        end do
-          if (.NOT.ASSOCIATED(p,hash_table (pos))) DEALLOCATE(p)
+!          if (.NOT.ASSOCIATED(p,hash_table (pos))) DEALLOCATE(p)  ! ERID: potential memory leak fix
     end do
     DEALLOCATE (hash_table)                                 ! clean the table
 

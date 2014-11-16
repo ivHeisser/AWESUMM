@@ -233,9 +233,9 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o $(LOCALMATH) \
+		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o \
 		wavelet_3d.o coord_mapping.o \
-		$(DOMAIN_DECOMPOSITION) parallel.o autoCAD_geometry.o additional_nodes.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
@@ -288,7 +288,7 @@ nmp: n2m
 # Get case we are compiling for from command line arg
 theCase:
 ifndef CASE
-	$(error 'ERROR: CASE is not defined. The correct syntax is: make CASE=casename')
+	$(error 'ERROR: CASE is not defined. The correct syntax is: gmake CASE=casename')
 endif
 
 
@@ -304,37 +304,38 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 
 # nonadaptive matlab postprocessing for showme3D.m script (will use db_wrk)
 inter: theDB
-	(cd post_process;  make)
+	(cd post_process;  gmake)
 
 # postprocessing to convert output data to different graphics file formats
 convert: theDB
-	(cd post_process/convert_output_format; make \
+	(cd post_process/convert_output_format; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)")
 
 # spectrum computing
 spectrum: theDB
-	(cd  post_process/view_spectra; make \
+	(cd  post_process/view_spectra; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 spectrum_adaptive: theDB
-	(cd  post_process/view_spectra/adaptive; make \
+	(cd  post_process/view_spectra/adaptive; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
-	(cd  post_process/visualization; make \
+	(cd  post_process/visualization; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
-	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)" \
+	"DOMAIN_DECOMPOSITION=$(DOMAIN_DECOMPOSITION)" "CC_ZOLTAN=$(CC_ZOLTAN)" )
 int: theDB
-	(cd  post_process/interpolation; make \
+	(cd  post_process/interpolation; gmake \
         "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
         "CASE=$(CASE)" \
@@ -342,15 +343,15 @@ int: theDB
 
 # user_post_process computing
 user_post_process: theDB
-	(cd  post_process/user_post_process; make \
+	(cd  post_process/user_post_process; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
 
 # run verification test cases
 tests:
-	@(cd TestCases && make tests); \
-	(cd post_process && make tests)
+	@(cd TestCases && gmake tests); \
+	(cd post_process && gmake tests)
 
 
 #########################################################################################################
@@ -359,17 +360,17 @@ tests:
 
 clean:
 	@\rm -rf $(CLEANFLS); \
-	(cd  fft/adaptive/ && make clean); \
-	(cd post_process && make clean); \
-	(cd TestCases && make clean); \
+	(cd  fft/adaptive/ && gmake clean); \
+	(cd post_process && gmake clean); \
+	(cd TestCases && gmake clean); \
 	(cd Documentation/ && make clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
 	@\rm -rf $(CLEANFLS) *~; \
-	(cd  fft/adaptive/ && make distclean); \
-	(cd post_process/ && make distclean); \
-	(cd TestCases && make distclean); \
+	(cd  fft/adaptive/ && gmake distclean); \
+	(cd post_process/ && gmake distclean); \
+	(cd TestCases && gmake distclean); \
 	(cd Documentation/ && make distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 

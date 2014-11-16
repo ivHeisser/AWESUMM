@@ -24,12 +24,12 @@ test3: util/compare_solns
 
 
 clean:
-	@(cd util && make clean); \
+	@(cd util && gmake clean); \
 	(\rm -rf */$(CLEANFLS))
 
 # clean the output of the tests, all the executables and the results
 distclean:
 	@\rm -rf TEST_LOGS ; \
-	(cd util && make distclean); \
+	(cd util && gmake distclean); \
 	(\sh util/clean_results.sh); \
 	(\rm -rf */$(CLEANFLS)  */*.out  */TEST.REPORT  */TEST_LOGS  TEST_LOGS  *~ */*~ */*/*~)

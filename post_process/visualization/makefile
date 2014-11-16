@@ -17,8 +17,18 @@ CCFLAG += $(DBEXTRAFLAG)
 EXECTYPE = $(DB)
 ifeq ($(MULTIPROC),1)
 FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
+CCFLAG += -DMULTIPROC 
 LINKLIB += $(MPILIB)
 EXECTYPE = parallel
+endif
+# Zoltan library (domain decomposition)
+ifeq ($(SUPPORT_ZOLTAN),YES)
+ifeq ($(MULTIPROC),1)
+  CCFLAG += $(ZOLTANINC) $(MPIINC)
+endif
+else
+  ZOLTANLIB=
+  ZOLTANINC=
 endif
 
 # Set RES2VIS related flag for  "SUBROUTINE read_solution(...) [io_3d.f90]"
@@ -36,10 +46,10 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
-		domain_geometric.o domain_zoltan_empty.o \
+		$(DOMAIN_DECOMPOSITION) \
 		autoCAD_geometry.o wavelet_3d.o parallel.o additional_nodes.o \
 		coord_mapping.o \
-		$(DATA_STRUCT_SPECIFIC_WLT) \
+		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		io.cc.o io_3d.o \
 		code_aux.o code1.o #$(CC_OBJ) db_tree_vars.o
@@ -52,7 +62,7 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 res2vis : $(OBJ)
-	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
+	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) $(ZOLTANLIB) -o $(EXEC)
 
 
 $(OBJ): makefile

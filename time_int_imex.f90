@@ -8,7 +8,7 @@ MODULE imex_mod
   USE user_case
 
   IMPLICIT NONE
-  INTEGER :: IMEXcoef
+  REAL (pr) :: IMEXcoef
 
 CONTAINS
 
@@ -26,7 +26,8 @@ SUBROUTINE time_adv_imex (u, p,  nwlt_in, ddt, t_local)
   REAL (pr), DIMENSION (nwlt_in), INTENT (INOUT) :: p   
 
   INTEGER :: j, j_p, m, nttl, i
-  REAL (pr), DIMENSION (nwlt_in*n_integrated, 4) :: rhs_im, rhs_ex !need s+1 of them
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, exsteps) ::   rhs_ex !need s of them
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, imsteps+1) :: rhs_im !need s+1 of them
   REAL (pr), DIMENSION (nwlt_in*n_integrated) :: curdu, currhs
   INTEGER, PARAMETER :: meth = 1
   INTEGER :: alloc_stat
@@ -52,13 +53,13 @@ SUBROUTINE time_adv_imex (u, p,  nwlt_in, ddt, t_local)
   u_for_BCs = u_prev_timestep
   CALL project_BC (u_prev_timestep, meth,.FALSE.)
   DO i=1,imsteps
-    !-----------------------------------------------------------------------------------------------------------------------------------
+     IMEXcoef = aim(i,i)
+     !-----------------------------------------------------------------------------------------------------------------------------------
      IMEXswitch = -1 !Explicit terms only
      rhs_ex(:,i) = IMEX_rhs(u_prev_timestep+curdu,p)  !f(u_i)
     !-----------------------------------------------------------------------------------------------------------------------------------
      IMEXswitch = 1  !Implicit terms only
      rhs_im(:,i) = IMEX_rhs(u_prev_timestep+curdu,p)  !g(u_i)
-     IMEXcoef = aim(i,i)
      currhs(:) = IMEXcoef*rhs_im(:,1) + aex(i,1)*rhs_ex(:,1) 
      DO j=2,i
         currhs(:) = currhs(:) + aim(i,j-1)*rhs_im(:,j) + aex(i,j)*rhs_ex(:,j) 
@@ -69,12 +70,13 @@ SUBROUTINE time_adv_imex (u, p,  nwlt_in, ddt, t_local)
        CALL user_algebraic_BC (curdu, u_prev_timestep, nwlt_in, ne, j_lev, meth) 
        currhs = currhs - curdu 
      END IF
-     curdu = currhs*ddt
      u_for_BCs = u_prev_timestep + curdu
-     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, curdu, currhs, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated))
+     curdu = ddt*currhs
+     IF(ABS(IMEXcoef) > 0.0_pr) CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, curdu, currhs, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated))
      u_for_BCs = u_prev_timestep + curdu
      CALL project_BC (curdu, meth,.TRUE.)
   END DO 
+  IMEXswitch = 1  !Implicit terms only
   rhs_im(:,imsteps+1) = IMEX_rhs(u_prev_timestep+curdu,p)  !g(u_s)
  !-----------------------------------------------------------------------------------------------------------------------------------
   IMEXswitch = -1 !Explicit terms only

@@ -35,6 +35,7 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE SGS_compressible
   USE hyperbolic_solver
   USE penalization
   !  USE wlt_trns_mod
@@ -56,7 +57,6 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
-  USE lagrangian
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -594,8 +594,6 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
-     IF (use_lagrangian) CALL initialize_lagrangian_particles(0.0_pr,t_end,dt,t,iwrite,dtwrite)
-
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
@@ -786,8 +784,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-        IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -1001,8 +997,6 @@ PROGRAM wavelet_transform
   IF (IC_restart_mode .eq. 2) THEN 
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
-     IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
-
      iwrite = iwrite + 1
   END IF
   
@@ -1215,10 +1209,8 @@ PROGRAM wavelet_transform
      END IF
      CALL timer_stop(4)
      
-     IF(use_lagrangian) CALL advance_lagrangian_partilces(t,dt)
-
      CALL user_post_process
-     
+
      !debug
      IF ( BTEST(debug_level,0) ) THEN
         IF (par_rank.EQ.0) PRINT *,'Field var stats, After time advancement'
@@ -1337,8 +1329,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-        IF (use_lagrangian) CALL lagrangian_output (0.0_pr,t_end,dt,t,iwrite,dtwrite)
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  

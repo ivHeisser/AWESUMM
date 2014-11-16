@@ -20,18 +20,15 @@ FUNCTION div ( f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (nlocal)    :: div
 
   INTEGER                            :: idim
-  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-
-
-  idim = 1
-  CALL c_diff_fast (f(:,idim), df, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Backwards difference
-  div =  df(:,idim)
-
-  DO idim = 2, dim
-     CALL c_diff_fast (f(:,idim), df, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Backwards difference
-     div = div + df(:,idim)
+  CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
+  
+  div = 0.0_pr
+  DO idim = 1, dim
+     div = div + df(idim,:,idim)
   END DO
+
 END FUNCTION div
 
 
@@ -113,16 +110,35 @@ FUNCTION cross_prod(u, v, nlocal)
   REAL (pr), DIMENSION (nlocal,dim)  :: u, v
   REAL (pr), DIMENSION (nlocal,dim)  :: cross_prod
 
-  IF (dim ==3) THEN
-     cross_prod(:,1) = u(:,2)*v(:,3) - u(:,3)*v(:,2)     
-     cross_prod(:,2) = u(:,3)*v(:,1) - u(:,1)*v(:,3) 
-     cross_prod(:,3) = u(:,1)*v(:,2) - u(:,2)*v(:,1) 
-  ELSE 
-     PRINT *,'ERROR: cross product only defined 3d'
+  cross_prod(:,:) = 0.0_pr
+  IF (dim == 2) THEN
+     cross_prod(:, 1) = u(:, 1)*v(:, 2) - u(:, 2)*v(:, 1)
+     ! second dimension is redundant and is 0
+  ELSE IF (dim ==3) THEN
+     cross_prod(:,1) = u(:,2)*v(:,3) - u(:,3)*v(:,2)
+     cross_prod(:,2) = u(:,3)*v(:,1) - u(:,1)*v(:,3)
+     cross_prod(:,3) = u(:,1)*v(:,2) - u(:,2)*v(:,1)
+  ELSE
+     PRINT *,'ERROR: cross product defined in 2d(is a number) or 3d(vector)'
   END IF
 
 END FUNCTION cross_prod
 
+FUNCTION cross_prod_single(u,v)
+  REAL (pr), DIMENSION(dim) :: u,v
+  REAL (pr), DIMENSION(dim) :: cross_prod_single
+
+  cross_prod_single = 0.0_pr
+  IF (dim == 2) THEN
+     cross_prod_single(1) = u(1)*v(2) - u(2)*v(1)
+  ELSE IF (dim == 3) THEN
+     cross_prod_single(1) = u(2)*v(3) - u(3)*v(2)
+     cross_prod_single(2) = u(3)*v(1) - u(1)*v(3)
+     cross_prod_single(3) = u(1)*v(2) - u(2)*v(1)
+  ELSE
+     PRINT *, 'Error: Cross product not defined for 1D'
+  END IF
+END FUNCTION cross_prod_single
 
 !
 ! Calculate 6 unique components of Sij
