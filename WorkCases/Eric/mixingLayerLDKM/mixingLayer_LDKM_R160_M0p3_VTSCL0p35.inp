@@ -147,7 +147,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
@@ -242,7 +242,8 @@ C_diss_dilat_in        = 100000.00     	# C_diss_dilat_in: SGS dilatational diss
 C_pi_in                = 1.00       	# C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
 mdl_int_type	       = 1          # Model integration type:   1 - fully explicit
 				    #				2 - hybrid: dissipation terms implicit
-				    #				3 - fully implicit
+				    #				3 - hybrid: transport/dissipation implicit
+				    #				4 - fully implicit
       	# Model coefficient types:	0 - turn off model term
         #  				1 - constant coefficient
         #  				2 - dynamic coefficient, clipped
@@ -266,7 +267,7 @@ clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
 postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
 clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
 delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        	= F 	# ksgs_initialize: initialize k_sgs to a background state
+ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -363,7 +364,8 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
 
 ########## EXTRA VARIABLES ##########
     adaptden = F  # adapt on density
-    adaptvel = T  # adapt on momentum
+    adaptvel = 2   # adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale
+    VelScale = 1.0  # adapt on momentum
     adapteng = F  # adapt on energy
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
@@ -380,11 +382,12 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
+    adaptMagVort = 2  # adaptMagVort: Adapt on the magnitude of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale
     MagVortScale = 5.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
+    adaptNormS   = 2  # adaptNormS: Adapt on the L2 of Sij: 0 - off, 1 - const scale, 2 - dynamic scale
+    NormSScale   = 5.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity

@@ -939,15 +939,18 @@ MODULE user_case
   REAL (pr) :: buff_visc
   REAL (pr) ::  buffU0, buffSig, buffDomFrac
   LOGICAL :: adaptbuoy, savebuoys
-  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, saveUtil  !4extra - this whole line
+  LOGICAL ::  saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, saveNormS, adaptGradY, saveGradY, saveUtil  !4extra - this whole line
+  INTEGER :: adaptvel 
+  INTEGER :: adaptMagVort, adaptNormS
   REAL (pr) :: MagVortScale, NormSScale
+  REAL (pr) :: VelScale 
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: boundY, modczn, splitFBpress, stepsplit, savepardom
   REAL (pr) ::  tempscl, specscl
   INTEGER ::  locnvar
-  LOGICAL ::  adaptden, adaptvel, adapteng, adaptspc, adaptprs 
+  LOGICAL ::  adaptden, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, convcfl
 
   REAL (pr) :: porosity
@@ -1024,7 +1027,7 @@ CONTAINS
     END IF
 
     !4extra - need all these definitions
-    IF( adaptMagVort .or. saveMagVort ) THEN
+    IF( adaptMagVort .NE. 0 .or. saveMagVort ) THEN
        n_var_additional = n_var_additional + 1
        nmvt = n_integrated + n_var_additional
     END IF
@@ -1042,7 +1045,7 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        nmvl = n_integrated + n_var_additional
     END IF
-    IF( adaptNormS   .OR. saveNormS   ) THEN
+    IF( adaptNormS .NE. 0 .OR. saveNormS   ) THEN
        n_var_additional = n_var_additional + 1
        nnms = n_integrated + n_var_additional
     END IF
@@ -1164,7 +1167,7 @@ CONTAINS
     IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
     
     !4extra - need all these definitions
-    IF( adaptMagVort .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
+    IF( adaptMagVort .NE. 0 .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 )  WRITE (u_variable_names(ncvt(1)), u_variable_names_fmt) 'ComVort  '
     IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
        DO l=1,3
@@ -1173,7 +1176,7 @@ CONTAINS
        END DO
     END IF
     IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
-    IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
+    IF( adaptNormS .NE. 0   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
     IF( (adaptGradY   .OR. saveGradY) .AND. Nspec > 1 ) THEN
        DO l=1,Nspecm
           WRITE (specnum,'(I8)') l
@@ -1196,7 +1199,7 @@ CONTAINS
     !
     n_var_adapt = .FALSE. !intialize
     IF (adaptden) n_var_adapt(nden,:)                  = .TRUE.
-    IF (adaptvel) n_var_adapt(nvel(1):nvel(dim),:)     = .TRUE.
+    IF (adaptvel .NE. 0 ) n_var_adapt(nvel(1):nvel(dim),:)     = .TRUE.
     IF (adapteng) n_var_adapt(neng,:)                  = .TRUE.
     IF (adaptspc) n_var_adapt(nspc(1):nspc(Nspecm),:) = .TRUE.
     IF (adaptprs) n_var_adapt(nprs,:)                  = .TRUE.
@@ -1211,10 +1214,10 @@ CONTAINS
     IF (adaptbuoy) n_var_adapt(nboy,:)    = .TRUE.
 
     !4extra - adapt
-    IF( adaptMagVort ) n_var_adapt(nmvt,:)                  = .TRUE.
+    IF( adaptMagVort .NE. 0 ) n_var_adapt(nmvt,:)                  = .TRUE.
     IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)       = .TRUE.
     IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
-    IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
+    IF( adaptNormS .NE. 0 ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
 
     IF( imask_obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
@@ -1283,8 +1286,9 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
-    IF(adaptMagVort)  scaleCoeff(nmvt) = MagVortScale
-    IF(adaptNormS)  scaleCoeff(nnms) = NormSScale
+    IF(adaptvel .NE. 0 )  scaleCoeff(nvel(1:dim)) = VelScale
+    IF(adaptMagVort .NE. 0 )  scaleCoeff(nmvt) = MagVortScale
+    IF(adaptNormS .NE. 0 )  scaleCoeff(nnms) = NormSScale
    
     
     IF(hypermodel .NE. 0) THEN
@@ -1364,6 +1368,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     REAL (pr) :: cv_loc
+    REAL (pr) :: domain_length 
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846
 
@@ -1380,16 +1385,28 @@ CONTAINS
      DO i=1,dim
         u(:,nvel(i)) = 0.0_pr
      END DO
-      
+     
+     ! ***********  Roussel  ****************
+     !domain_length = xyzlimits(2,1) - xyzlimits(1,1)
+     !u(:,nvel(1)) = 0.5_pr * COS(2.0_pr*PI*(x(:,1)+x(:,3))/domain_length)&
+     !                   + 0.5_pr * COS(2.0_pr*PI*(x(:,1)-x(:,3))/domain_length)  
+     !DO i=1,2
+     !   u(:,nvel(1)) = u(:,nvel(1)) + COS(2.0_pr**(i+1)*PI*x(:,1)/ domain_length)
+     !END DO
+     !u(:,nvel(1)) = u(:,nvel(1))/(3.0_pr*COSH(x(:,2))**2) 
+ 
+     ! ***********  Roussel  ****************
+     ! ***********  Pantano ****************
      u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 32, 1 ) 
      IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 8794 ) 
      IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 94453 ) 
 
-     ! Enforce locality
+      Enforce locality
      DO idim = 1,dim
         !u(:,nvel(idim)) = u(:,nvel(idim)) / ( COSH( x(:,2) )**2 )
         u(:,nvel(idim)) = u(:,nvel(idim)) * EXP( -ABS(x(:,2) ) )
      END DO
+     ! ***********  Pantano ****************
 
      ! Add noise at centerline
      CALL add_smooth_noise( u(:,nvel(1)), nwlt, 1000, 0.1_pr, 354, DEFINE_Y=0.0_pr  )
@@ -2299,7 +2316,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
  
     
     !cv_loc = 
-    IF(compressible_SCALES)CALL SGS_compressible_rhs (int_rhs, u_integrated, props(:,1), 1.0_pr/MW_in(Nspec)/Ma**2.0_pr  , (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr), 1.0_pr/Ma  , meth)
+    IF(compressible_SCALES)CALL SGS_compressible_rhs (int_rhs, u_integrated, props(:,1), 1.0_pr/MW_in(Nspec)/Ma**2.0_pr  , (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr), 1.0_pr/Ma, MW_in(Nspec)  , meth)
 
   END SUBROUTINE internal_rhs
 
@@ -2564,7 +2581,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
     
     IF(compressible_SCALES)    CALL SGS_compressible_Drhs (int_Drhs, u_p, u_prev, props(:,1), props_prev(:,1), &
-                                     1.0_pr/MW_in(Nspec)/Ma**2.0_pr ,(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)  ,1.0_pr/Ma  , meth)!, du, d2u, meth)
+                                     1.0_pr/MW_in(Nspec)/Ma**2.0_pr ,(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)  ,1.0_pr/Ma , MW_in(Nspec) , meth)!, du, d2u, meth)
 
   END SUBROUTINE internal_Drhs
 
@@ -2698,7 +2715,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END DO
 
     
-    IF(compressible_SCALES)    CALL SGS_compressible_Drhs_diag (int_diag, u_prev, mu_in(Nspec),1.0_pr/MW_in(Nspec)/Ma**2.0_pr ,(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)  ,1.0_pr/Ma  , meth )
+    IF(compressible_SCALES)    CALL SGS_compressible_Drhs_diag (int_diag, u_prev, mu_in(Nspec),1.0_pr/MW_in(Nspec)/Ma**2.0_pr ,(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)  ,1.0_pr/Ma , MW_in(Nspec) , meth )
         
   END SUBROUTINE internal_Drhs_diag
 
@@ -3157,7 +3174,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
     call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
     call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
-    call input_logical ('adaptvel',adaptvel,'stop', 'adapt on momentum')
+    call input_integer ('adaptvel',adaptvel,'stop', 'adapt on momentum: 0 - none, 1 - const scale, 2 - dynamic scale')
     call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
     call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
@@ -3167,10 +3184,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
-    call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
+    call input_integer ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity: 0 - none, 1 - const scale, 2 - dynamic scale')
     call input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
     call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
-    call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
+    call input_integer ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij: 0 - none, 1 - const scale, 2 - dynamic scale')
     call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
     call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
     call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
@@ -3179,8 +3196,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    IF(adaptMagVort) call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
-    IF(adaptNormS) call input_real ('NormSScale',NormSScale,'stop', 'NormSScale: scale weight for adaptation on modulus of strain rate')
+    IF( adaptvel .NE. 0 ) call input_real ('VelScale',VelScale,'stop', 'VelScale: scale weight for adaptation on velocity (momentum)')
+    IF( adaptMagVort .NE. 0 ) call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
+    IF( adaptNormS .NE. 0 ) call input_real ('NormSScale',NormSScale,'stop', 'NormSScale: scale weight for adaptation on modulus of strain rate')
 
   
 
@@ -3403,7 +3421,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        END DO
        IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
+    IF( adaptMagVort .NE. 0 .OR. saveMagVort    &
+            .OR. adaptComVort .OR. saveComVort  &
+            .OR. adaptMagVel .OR. saveMagVel    &
+            .OR. adaptNormS .NE. 0 .OR. saveNormS ) THEN
        DO i=1,dim
           du(1,:,i) = u(:,nvel(i))/u(:,nden)
        END DO
@@ -3473,12 +3494,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
     INTEGER :: i
 
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+    IF( adaptMagVort .NE. 0 .OR. saveMagVort    &
+        .OR. adaptComVort .OR. saveComVort      &
+        .OR. adaptMagVel .OR. saveMagVel        &
+        .OR. adaptNormS .NE. 0 .OR. saveNormS) THEN
        tmp = 0.0_pr
        ! Calculate the magnitude vorticity
-       IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
+       IF( adaptMagVort .NE. 0 .OR. saveMagVort &
+                .OR. adaptComVort .OR.  saveComVort ) THEN
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
-          IF ( adaptMagVort .OR. saveMagVort )  u(:,nmvt) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          IF ( adaptMagVort .NE. 0 .OR. saveMagVort )  u(:,nmvt) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           IF ( adaptComVort .OR. saveComVort )  THEN
              DO i=1,3
                 u(:,ncvt(4-i)) = tmp(:,4-i)
@@ -3493,7 +3518,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        tmp = 0.0_pr
-       IF( adaptNormS .OR. saveNormS) THEN
+       IF( adaptNormS .NE. 0 .OR. saveNormS) THEN
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,nnms), .TRUE. )
        END IF
        ! Calculate the magnitude of velocity
@@ -3649,9 +3674,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        !
        ! Print out new scl
        !
+       ! Constant scale override ERIC: make standard for all variables with 2
+       ! controls
        IF (adapttmp .AND. tempscl>floor) scl(nton)=tempscl
        IF (adapttmp .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
        IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspecm))=specscl
+
+       IF ( adaptvel     .EQ. 1 ) scl( nvel(1:dim) ) = 1.0_pr 
+       IF ( adaptMagVort .EQ. 1 ) scl( nmvt ) = 1.0_pr
+       IF ( adaptNormS   .EQ. 1 ) scl( nnms ) = 1.0_pr
+
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              !this is done if one of the variable is exactly zero inorder not to adapt to the noise
