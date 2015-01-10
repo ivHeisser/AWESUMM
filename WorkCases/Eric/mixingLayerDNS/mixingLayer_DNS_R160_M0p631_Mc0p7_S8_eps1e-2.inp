@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2.'
+file_gen = 'mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2_RESTART.'
 results_dir = '/lustre/work1/erbr9570/mixingLayerDNS/results_mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2'
 ###############################################################################################################################################################
 
@@ -62,8 +62,8 @@ N_update = 0           	#  N_update
 N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
-Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.9           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -151,9 +151,9 @@ IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0209      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0253      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/mixingLayerDNS/results_mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2/mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2.0209.p0.res'
+IC_filename = '/lustre/work1/erbr9570/mixingLayerDNS/results_mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2/mixingLayer_DNS_R160_M0p631_Mc0p7_S8_eps1e-2.0253.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -187,7 +187,7 @@ domain_imbalance_tol = 0.1,0.7,0.85
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
 debug_level               = 0      #  debug
-verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
@@ -362,8 +362,9 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
 
 ########## EXTRA VARIABLES ##########
     adaptden = F  # adapt on density
-    adaptvel = T  # adapt on momentum
-    adapteng = F  # adapt on energy
+    adaptvel = 1  # adapt on momentum
+    VelScale = 1.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
+    adapteng = T  # adapt on energy
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
     adaptK   = F  # adapt on sgs kinetic energy 
@@ -379,11 +380,12 @@ buff_thick = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0       # buff_thick:  thickness of Fr
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
-      MagVortScale = 5.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
+    adaptMagVort = 2  # adaptMagVort: Adapt on the magnitude of vorticity
+      MagVortScale = 1.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
+    adaptNormS   = 0  # adaptNormS: Adapt on the L2 of Sij
+      NormSScale = 1.0  # MagVortScale: scale weight for vorticity magnitude - < 1 for more points
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity

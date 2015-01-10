@@ -961,6 +961,8 @@ MODULE user_case
   REAL (pr) :: mixingLayerDenRatio    
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
+  INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
+  LOGICAL :: filter_field
 
 CONTAINS
 
@@ -1298,6 +1300,7 @@ CONTAINS
        !n_var_hyper(nden) = .TRUE.
        n_var_hyper(nvel(1:dim)) = .TRUE.
        n_var_hyper(neng) = .TRUE.
+       IF ( adaptMagVort .NE. 0) n_var_hyper(nmvt) = .TRUE.
        !n_var_hyper = .TRUE.
 
 
@@ -1401,7 +1404,7 @@ CONTAINS
      IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 8794 ) 
      IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 94453 ) 
 
-      Enforce locality
+      !!Enforce locality
      DO idim = 1,dim
         !u(:,nvel(idim)) = u(:,nvel(idim)) / ( COSH( x(:,2) )**2 )
         u(:,nvel(idim)) = u(:,nvel(idim)) * EXP( -ABS(x(:,2) ) )
@@ -2738,7 +2741,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
     END IF
 
-    IF(hypermodel .NE. 0 .AND. hyper_it .LT. 20) THEN
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
@@ -2768,7 +2771,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
     END IF
 
-    IF (hypermodel .NE. 0 .AND. hyper_it .LT. 20) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic(u_p,ng,user_Drhs)
 
   END FUNCTION user_Drhs
 
@@ -2798,7 +2801,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
        CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
     END IF
-    IF(hypermodel .NE. 0 .AND. hyper_it .LT. 20) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
 
   END FUNCTION user_Drhs_diag
@@ -3123,7 +3126,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('perturb_forcing',perturb_forcing,'stop', 'volume forcing at unstable frequency')
 
     call input_real ('mixingLayerDenRatio',mixingLayerDenRatio,'stop',' mixingLayerDenRation: density ratio in initial conditions')
+    call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
+    filter_field = .FALSE.
+    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
+
     Nspec=MAX(Nspec,1)
   
     ALLOCATE(gr_in(1:Nspec*dim))  
@@ -3200,7 +3207,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF( adaptMagVort .NE. 0 ) call input_real ('MagVortScale',MagVortScale,'stop', 'MagVortScale: scale weight for adaptation on modulus of vorticity')
     IF( adaptNormS .NE. 0 ) call input_real ('NormSScale',NormSScale,'stop', 'NormSScale: scale weight for adaptation on modulus of strain rate')
 
-  
 
     IF (imask_obstacle) THEN
        !Type of obstacle
@@ -3843,6 +3849,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
+
+    REAL (pr), DIMENSION(1:nwlt,1:n_integrated) :: u_tmp 
     INTEGER :: i, l
     REAL (pr), DIMENSION(nwlt) :: mu_loc, kappa_loc, Temperature
 !    REAL (pr), DIMENSION(nwlt) :: Pressure 
@@ -3850,11 +3858,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr)                  :: tmp1, tmp2, tmp3
 
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
+    LOGICAL, SAVE :: filter_field_flag = .TRUE.
 
     IF(par_rank ==0) PRINT *, 'user_pre_process'
 
     IF(compressible_SCALES ) CALL SGS_compressible_pre_process(u(:,1:n_integrated),n_integrated,nwlt)
     IF(compressible_SCALES .AND. .NOT.( first_skip ) .AND. it > 0) THEN 
+       IF ( filter_field .AND. filter_field_flag ) THEN
+          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+          u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+          CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+          u(1:nwlt,1:n_integrated) = 0.25_pr*u(1:nwlt,1:n_integrated) + 0.75_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+          filter_field_flag = .FALSE.
+       END IF  
     !IF(compressible_SCALES ) THEN 
        cv_loc = (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)
        !calculate mu (dynamic) 

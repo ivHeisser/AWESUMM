@@ -74,6 +74,7 @@ MODULE SGS_compressible
   REAL (pr) :: psgs_nobckscttr,psgs_full, psgs_scl_nobckscttr, psgs_scl_full
   REAL (pr) :: total_neg_sgs_diss,total_neg_sgs_diss_scl
   REAL (pr) :: backscatter_frac 
+  REAL (pr) :: ttl_diss_sol, ttl_diss_dilat 
 
 
 
@@ -864,10 +865,14 @@ CONTAINS
     !Solanoidal dissipation
     diss_sol = C_diss_sol*MAX(0.0_pr,u_integrated(:,n_var_k))**1.5_pr/SQRT(u_integrated(:,1))
     IF(deltaMij) diss_sol = diss_sol/delta(:)
+    ttl_diss_sol = SUM(diss_sol)
+    CALL parallel_global_sum( REAL=ttl_diss_sol )
 
     !Dilatational dissipation
     diss_dilat = C_diss_dilat*2.0_pr/a0_in**2.0_pr*MAX(0.0_pr,u_integrated(:,n_var_k))**2.5_pr/u_integrated(:,1)**1.5_pr
     IF(deltaMij) diss_dilat = diss_dilat/delta(:)
+    ttl_diss_dilat = SUM(diss_dilat)
+    CALL parallel_global_sum( REAL=ttl_diss_dilat )
 
     IF (verb_level .GT. 0) THEN
        CALL disp_extrema('min/max( diss_sol   ):implicit_rhs = ', MINVAL(diss_sol),   MAXVAL(diss_sol)  )  
@@ -1811,7 +1816,7 @@ CONTAINS
    !CHARACTER (LEN=256)  :: file_out
     INTEGER              :: outputfileUNIT
     INTEGER              :: count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    REAL (pr)            :: ttke, tSGSke
+    REAL (pr)            :: ttke, tSGSke, ttl_res_eng
     REAL (pr)            :: tmp1, tmp2 
     LOGICAL , SAVE       :: start = .TRUE.
     INTEGER      :: itmp1
@@ -1843,6 +1848,9 @@ CONTAINS
 
        ttke = 0.5_pr * SUM( (dA(:))*(u_in(:,2)**2 + u_in(:,3)**2 + u_in(:,4)**2 )/u_in(:,1))
        CALL parallel_global_sum( REAL=ttke )
+
+       ttl_res_eng = SUM(dA(:) * u_in(:,5))
+       CALL parallel_global_sum( REAL=ttl_res_eng )
     
        tSGSke = SUM((dA(:))*u_in(:,n_var_k)) 
        CALL parallel_global_sum( REAL=tSGSke )
@@ -1890,28 +1898,50 @@ CONTAINS
                POSITION='APPEND')
          !PRINT *,'SGS_stats(), start = ', start 
           IF( start ) THEN
-             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-             '%Time           tke         total_Ksgs             ttl_res_diss   ttl_res_diss_scl  ttl_sgs_diss  ttl_sgs_diss_scl   gridfilt_mask  testfilt_mask   Psgs_dissFULL    Psgs_dissNOBACK    Psgs_diss_sclFULL  Psgs_diss_sclNOBACK     total_neg_sgs_diss   total_neg_sgs_diss_scl   backscatter_frac'
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A22,A1 )' ) '%Time',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'tke',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_res_eng',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'total_Ksgs',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_res_diss',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_res_diss_scl',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_sgs_diss',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_sgs_diss_scl',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'gridfilt_mask',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'testfilt_mask',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'Psgs_dissFULL',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'Psgs_dissNOBACK',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'Psgs_diss_sclFULL',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'Psgs_diss_sclNOBACK',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'total_neg_sgs_diss',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'total_neg_sgs_diss_scl',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_diss_sol',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( A17,A1 )' ) 'ttl_diss_dilat',','
+             WRITE(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( A17,A1 )' ) 'backscatter_frac',','
+             !write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+             !'%Time           tke         total_Ksgs             ttl_res_diss   ttl_res_diss_scl  ttl_sgs_diss  ttl_sgs_diss_scl   gridfilt_mask  testfilt_mask   Psgs_dissFULL    Psgs_dissNOBACK    Psgs_diss_sclFULL  Psgs_diss_sclNOBACK     total_neg_sgs_diss   total_neg_sgs_diss_scl   backscatter_frac'
 
           END IF
           start = .FALSE.
 
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E20.12,A)') t, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') ttke, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') tSGSke, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_resolved_diss, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_resolved_diss_scl, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_SGS_diss, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_SGS_diss_scl, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A)') count_u_g_mdl_gridfilt_mask, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A)') count_u_g_mdl_testfilt_mask, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_full, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_nobckscttr, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_scl_full, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') psgs_scl_nobckscttr, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_neg_sgs_diss, ','
-          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A)') total_neg_sgs_diss_scl, ','
-          WRITE(outputfileUNIT,ADVANCE='YES',FMT='(2X,E15.5,A)') negative_frac, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E20.12,A1)') t, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') ttke, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') ttl_res_eng, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') tSGSke, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_resolved_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_resolved_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_SGS_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_SGS_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A1)') count_u_g_mdl_gridfilt_mask, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,I15,A1)') count_u_g_mdl_testfilt_mask, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') psgs_full, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') psgs_nobckscttr, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') psgs_scl_full, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') psgs_scl_nobckscttr, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_neg_sgs_diss, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') total_neg_sgs_diss_scl, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') ttl_diss_sol, ','
+          WRITE(outputfileUNIT,ADVANCE='NO',FMT='(2X,E15.5,A1)') ttl_diss_dilat, ','
+          WRITE(outputfileUNIT,ADVANCE='YES',FMT='(2X,E15.5,A1)') negative_frac, ','
 
 
           CLOSE(UNIT = outputfileUNIT)
@@ -2699,6 +2729,10 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
           IF(mdl_int_type .EQ. 1) THEN  !Fully explicit
              sgs_mdl_force_cmp(:,5) = sgs_mdl_force_cmp(:,5) - diss_sol(:)
              sgs_mdl_force_cmp(:,n_var_k) = sgs_mdl_force_cmp(:,n_var_k) + diss_sol(:) + diss_dilat(:)         !K_SGS:  -PI + eps_s + eps_C
+             ttl_diss_sol = SUM(diss_sol)
+             CALL parallel_global_sum( REAL=ttl_diss_sol )
+             ttl_diss_dilat = SUM(diss_dilat)
+             CALL parallel_global_sum( REAL=ttl_diss_dilat )
           END IF
           !sgs_mdl_force_cmp(:,n_var_k) = sgs_mdl_force_cmp(:,n_var_k) + diss_sgs(:) + diss_dilat(:)        !ERIC: OMIT PRESSURE DILATATION TERM 
           !IF(par_rank ==0) PRINT *, 'pressure dilatation term omitted from sgs_mdl_force_cmp'          
