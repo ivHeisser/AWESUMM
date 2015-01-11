@@ -57,6 +57,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
+  USE curvilinear 
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -284,6 +285,14 @@ PROGRAM wavelet_transform
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
           (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
+     ! Setup curvilinear transform 
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+     END IF 
+
 
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
@@ -475,6 +484,14 @@ PROGRAM wavelet_transform
         END DO
      END IF
      
+     ! Set up the Jacobian tensor for the curvilinear transform 
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+     END IF 
+
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -568,6 +585,14 @@ PROGRAM wavelet_transform
 
      iter = 0 ; iter_max = 100 ; new_grid = .TRUE. ; it = 0 ; t = t_begin 
      !--- Analytical Initial Conditions or IC from a data file
+
+     ! Set up the Jacobian tensor for the curvilinear transform - ICs have been read allowing reuse of saved mapping by user, if available
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+     END IF 
 
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
@@ -819,6 +844,14 @@ PROGRAM wavelet_transform
         END IF
 
 
+        ! Set up the Jacobian tensor for the curvilinear transform
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+           IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+           ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+           CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+           curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+        END IF 
+
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
 
@@ -1025,6 +1058,13 @@ PROGRAM wavelet_transform
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_start(1)
 
+  ! Setup curvilinear transform 
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+     IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+     ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+     CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+     curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+  END IF 
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
@@ -1434,6 +1474,14 @@ PROGRAM wavelet_transform
         END IF
      END IF
 
+
+     ! Setup curvilinear transform
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+     END IF 
 
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
