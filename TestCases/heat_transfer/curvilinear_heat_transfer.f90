@@ -95,9 +95,9 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'T  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'pressure '
 
-       IF(dim >= 1) WRITE (u_variable_names(n_var + 1 - dim), u_variable_names_fmt) 'X '
-       IF(dim >= 2) WRITE (u_variable_names(n_var + 2 - dim), u_variable_names_fmt) 'Y '
-       IF(dim >= 3) WRITE (u_variable_names(n_var + 3 - dim), u_variable_names_fmt) 'Z '
+       IF(dim >= 1) WRITE (u_variable_names(n_var + 1 - dim), u_variable_names_fmt) 'Xcoord '
+       IF(dim >= 2) WRITE (u_variable_names(n_var + 2 - dim), u_variable_names_fmt) 'Ycoord '
+       IF(dim >= 3) WRITE (u_variable_names(n_var + 3 - dim), u_variable_names_fmt) 'Zcoord '
     END IF
 
     !
