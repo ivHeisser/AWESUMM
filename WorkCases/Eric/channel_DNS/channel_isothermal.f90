@@ -1411,7 +1411,7 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, idim, l, ie, ii, k
+    INTEGER :: i, j, idim, l, ie, ii, k
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -1439,10 +1439,14 @@ CONTAINS
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
 
-    REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag 
-    REAL (pr), DIMENSION(nlocal) :: u_pert
-    INTEGER, DIMENSION(nlocal) :: iy_loc 
-    REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u 
+    INTEGER :: n_cycles
+    REAL (pr) :: phase_loc
+    REAL (pr), DIMENSION(18) :: fourier_coeffs 
+    REAL (pr), DIMENSION(nlocal) :: signal, d_signal
+    !REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag 
+    !REAL (pr), DIMENSION(nlocal) :: u_pert
+    !INTEGER, DIMENSION(nlocal) :: iy_loc 
+    !REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u 
 
     x_phys(:,:) = user_mapping(nlocal, t )
     DO idim = 1,dim
@@ -1469,8 +1473,8 @@ CONTAINS
         u(:,nvel(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
 
-        !******** Orr - Sommerfeld Solution *************
-        !OPEN (20, FILE='OS_eigenfunction_Rc4500_2_N2049.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+        !******** Orr - Sommerfeld Solution from fourier modes *************
+        OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
 
         !DO k = 1,2049
         !   READ(20,'(E12.5)') eigenfcn_real(k) 
@@ -1479,7 +1483,6 @@ CONTAINS
         !   READ(20,'(E12.5)') eigenfcn_imag(k) 
         !END DO
 
-        !CLOSE(20)
 
         ! eigenfunction indice, valid on all j_level <= j_mx (where ny = 2049 at j_mx), ERIC: needs to be reconciled as a more general expression, rather than point-by-point lookup
         !iy_loc = INT((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2))*2048.0_pr) + 1  
@@ -1488,8 +1491,56 @@ CONTAINS
         !u_pert(:) = eigenfcn_real(iy_loc)*COS(-x(:,1)) - eigenfcn_imag(iy_loc)*SIN(-x(:,1))
         !CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
         !u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
-        !u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.05_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
+        !u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
+
+        READ(20,'(I20)') n_cycles
+        PRINT *, 'cycles', n_cycles
+        d_signal(:) = 0.0_pr
+        ! Real Part
+        DO i = 0,n_cycles - 1
+                READ(20,'(18(E20.12))') fourier_coeffs(:)
+                phase_loc = fourier_coeffs(18);
+                signal(:) = 0.0_pr
+                signal = signal + fourier_coeffs(1);
+                PRINT *, 'a_0', fourier_coeffs(1);
+                DO j = 1,8
+                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(-2.0_pr * x_phys(:,1));
+                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- 2.0_pr*x_phys(:,1));
+                END DO
+                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*SIN(-2.0_pr * x_phys(:,1)) 
+        END DO
+        ! Imaginary Part
+        DO i = 0,n_cycles - 1
+                READ(20,'(18(E20.12))') fourier_coeffs(:)
+                phase_loc = fourier_coeffs(18);
+                signal(:) = 0.0_pr
+                signal = signal + fourier_coeffs(1);
+                PRINT *, 'a_0', fourier_coeffs(1);
+                DO j = 1,8
+                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
+                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
+                END DO
+                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*COS(-2.0_pr * x_phys(:,1))
+        END DO
+        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr / 2.0_pr * d_signal(:)    ! %8.5 turbulence level
+        CLOSE(20)
         !******** Orr - Sommerfeld Solution *************
+     !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
+     !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
+     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 28933, DEFINE_Y = 0.25_pr )
+     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 23389, DEFINE_Y = -0.25_pr )
+     IF( dim .EQ. 3 ) THEN
+        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 3983, DEFINE_Y = 0.25_pr )
+        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 9987234, DEFINE_Y = -0.25_pr )
+     !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
+     !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
+     END IF
 
      !Set Energy for constant temperature
      u(:,neng)              = 0.5_pr*SUM(u(:,nvel(1:dim))**2.0_pr, DIM=2)/u(:,nden) + u(:,nden)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
