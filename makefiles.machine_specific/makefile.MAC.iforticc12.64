@@ -26,15 +26,15 @@ MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 OMPLIB   =  -openmp
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN	= NO	
+SUPPORT_ZOLTAN	=	YES
 ZOLTANLIB		=	-L/Users/Eric/Documents/research/AWESUMM/eric/lib/partitioning/Zoltan_v3.5/MAC_debug/lib -lzoltan
 ZOLTANINC		=	-I/Users/Eric/Documents/research/AWESUMM/eric/lib/partitioning/Zoltan_v3.5/MAC_debug/include
 
 
 ############################
-FC		=	ifort 
+FC		=	ifort
 FC77	=	$(FC)
-CC      =	icc
+CC      =	icc -mmacosx-version-min=10.6
 LINK    =	$(FC)
 LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 

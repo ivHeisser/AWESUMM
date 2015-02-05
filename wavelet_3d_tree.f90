@@ -1774,7 +1774,8 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
-       CALL set_max_assymetry(is_post_process)
+       !CALL set_max_assymetry(is_post_porcess)
+       CALL set_max_assymetry_from_resfile(is_post_process)
     END IF
     
     
@@ -2835,6 +2836,7 @@ CONTAINS
 #endif
 
     REAL (pr), DIMENSION(1:nwlt) :: jacobian_determinant
+    LOGICAL :: curvilinear_transform = .FALSE.
 
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
@@ -2908,8 +2910,9 @@ CONTAINS
 
 !!$    CALL debug_print_u( u, nwlt, 1)
 
-    jacobian_determinant(:) = calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nwlt), dim, nwlt)
-
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) )  curvilinear_transform = .TRUE. 
+    IF ( curvilinear_transform ) jacobian_determinant(:) = calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nwlt), dim, nwlt)
+    
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
        !==========================================================================================
@@ -2940,7 +2943,7 @@ CONTAINS
                       DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         dA_level(iloc,j)= dA_level(iloc,j)/jacobian_determinant(i)
+                         IF ( curvilinear_transform )  dA_level(iloc,j)= dA_level(iloc,j)/jacobian_determinant(i)
                       END DO
                    END DO
                 END DO
@@ -3019,7 +3022,7 @@ CONTAINS
                 DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j,wlt_type,face_type,j)%shift
-                   dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                   IF ( curvilinear_transform )  dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
 
 #ifdef WEIGHTSDEBUG
                    ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
@@ -3263,7 +3266,7 @@ CONTAINS
                       DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                         IF ( curvilinear_transform )  dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
 
 #ifdef WEIGHTSDEBUG
                          ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
@@ -3289,7 +3292,7 @@ CONTAINS
        !STOP
     END IF
 
-    dA(:) = dA(:)/jacobian_determinant(:)
+    IF ( curvilinear_transform )  dA(:) = dA(:)/jacobian_determinant(:)
 
 
     sumdA = sum(dA)           ! calculate here to use in varies places (local)

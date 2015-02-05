@@ -1294,7 +1294,6 @@ CONTAINS
     END IF
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
-    
 
 
     !
@@ -1493,6 +1492,8 @@ CONTAINS
         !u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
         !u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
 
+
+        !--------------
         READ(20,'(I20)') n_cycles
         PRINT *, 'cycles', n_cycles
         d_signal(:) = 0.0_pr
@@ -2588,7 +2589,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
-       CALL internal_rhs(user_rhs,u_integrated,0,0)
+
+    CALL internal_rhs(user_rhs,u_integrated,0,0)
 
     IF( do_Adp_Eps_Spatial_Evol )  THEN 
        CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
@@ -3526,12 +3528,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL get_all_local_h (h_arr)
 
-    DO i =1, nwlt
-       DO imap = 1, dim
-          v(i,imap) =    SUM(curvilinear_jacobian(1:dim,imap,i) * ulocal(i,nvel(1:dim)))
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       DO i =1, nwlt
+          DO imap = 1, dim
+             v(i,imap) =    SUM(curvilinear_jacobian(1:dim,imap,i) * ulocal(i,nvel(1:dim)))
+          END DO
        END DO
-    END DO
-
+    ELSE
+       v(:,1:dim) = ulocal(:,nvel(1:dim))
+    END IF
 
     gam(:) = cp_in(Nspec)
     sos(:) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 
@@ -3552,9 +3557,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       DO i=1,dim
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM( curvilinear_jacobian(i,1:dim,:)**2, DIM=2 ) ) ) * dt/h_arr(i,:)
+       END DO
+    ELSE
+       DO i=1,dim
+          cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
+       END DO
+    END IF
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,nden)) ) * dt/h_arr(i,:)
-       cfl_acou(:,i) = ( sos(:) * SQRT( SUM( curvilinear_jacobian(i,1:dim,:)**2, DIM=2 ) ) ) * dt/h_arr(i,:)
        cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
        !cfl(:,i)      = ( ABS(v(:,i)/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
     END DO
@@ -3678,9 +3691,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     
 !        add_noise = .FALSE.
 !     END IF
-
-
-    IF(par_rank ==0) PRINT *, 'user_pre_process'
 
     IF(compressible_SCALES ) CALL SGS_compressible_pre_process(u(:,1:n_integrated),n_integrated,nwlt)
     IF(compressible_SCALES .AND. .NOT.( first_skip ) .AND. it > 0) THEN 
