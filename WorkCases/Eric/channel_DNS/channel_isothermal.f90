@@ -950,7 +950,6 @@ MODULE user_case
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp, convcfl
 
   REAL (pr) :: porosity
-  REAL (pr) :: upwind_norm
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
@@ -1473,7 +1472,7 @@ CONTAINS
 
 
         !******** Orr - Sommerfeld Solution from fourier modes *************
-        OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+!        OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
 
         !DO k = 1,2049
         !   READ(20,'(E12.5)') eigenfcn_real(k) 
@@ -1494,51 +1493,51 @@ CONTAINS
 
 
         !--------------
-        READ(20,'(I20)') n_cycles
-        PRINT *, 'cycles', n_cycles
-        d_signal(:) = 0.0_pr
-        ! Real Part
-        DO i = 0,n_cycles - 1
-                READ(20,'(18(E20.12))') fourier_coeffs(:)
-                phase_loc = fourier_coeffs(18);
-                signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(-2.0_pr * x_phys(:,1));
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- 2.0_pr*x_phys(:,1));
-                END DO
-                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*SIN(-2.0_pr * x_phys(:,1)) 
-        END DO
-        ! Imaginary Part
-        DO i = 0,n_cycles - 1
-                READ(20,'(18(E20.12))') fourier_coeffs(:)
-                phase_loc = fourier_coeffs(18);
-                signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
-                END DO
-                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*COS(-2.0_pr * x_phys(:,1))
-        END DO
-        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr / 2.0_pr * d_signal(:)    ! %8.5 turbulence level
-        CLOSE(20)
+!        READ(20,'(I20)') n_cycles
+!        PRINT *, 'cycles', n_cycles
+!        d_signal(:) = 0.0_pr
+!        ! Real Part
+!        DO i = 0,n_cycles - 1
+!                READ(20,'(18(E20.12))') fourier_coeffs(:)
+!                phase_loc = fourier_coeffs(18);
+!                signal(:) = 0.0_pr
+!                signal = signal + fourier_coeffs(1);
+!                PRINT *, 'a_0', fourier_coeffs(1);
+!                DO j = 1,8
+!                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+!                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(-2.0_pr * x_phys(:,1));
+!                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+!                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- 2.0_pr*x_phys(:,1));
+!                END DO
+!                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*SIN(-2.0_pr * x_phys(:,1)) 
+!        END DO
+!        ! Imaginary Part
+!        DO i = 0,n_cycles - 1
+!                READ(20,'(18(E20.12))') fourier_coeffs(:)
+!                phase_loc = fourier_coeffs(18);
+!                signal(:) = 0.0_pr
+!                signal = signal + fourier_coeffs(1);
+!                PRINT *, 'a_0', fourier_coeffs(1);
+!                DO j = 1,8
+!                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+!                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
+!                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+!                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
+!                END DO
+!                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*COS(-2.0_pr * x_phys(:,1))
+!        END DO
+!        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr / 2.0_pr * d_signal(:)    ! %8.5 turbulence level
+!        CLOSE(20)
         !******** Orr - Sommerfeld Solution *************
      !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 28933, DEFINE_Y = 0.25_pr )
-     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 23389, DEFINE_Y = -0.25_pr )
+!     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 28933, DEFINE_Y = 0.25_pr )
+!     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 23389, DEFINE_Y = -0.25_pr )
      IF( dim .EQ. 3 ) THEN
-        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 3983, DEFINE_Y = 0.25_pr )
-        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 9987234, DEFINE_Y = -0.25_pr )
+!        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 3983, DEFINE_Y = 0.25_pr )
+!        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 9987234, DEFINE_Y = -0.25_pr )
      !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
@@ -2028,29 +2027,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth_central, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
 
-       IF (upwind_norm > 0.0_pr) THEN  !do upwinding near the edges of the obstacle
-          CALL c_diff_fast(v, duB(1:dim+Nspec,:,:), d2uB(1:dim+Nspec,:,:), j_lev, ng, meth_backward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          CALL c_diff_fast(v, duF(1:dim+Nspec,:,:), d2uF(1:dim+Nspec,:,:), j_lev, ng, meth_forward, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-          CALL user_dist (ng, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
-
-          DO i = 1,dim
-             DO j = 1,dim +Nspec
-                du_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-                d2u_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
-                du(j,:,i) = (du_upwind(j,:,i)  - du(j,:,i) )*obs_norm(:,i)*MAX(dist_loc/upwind_norm/min_h + 1.0_pr ,0.0_pr) + du(j,:,i)
-             END DO
-          END DO
-
-          !Create biased region
-!!$          DO i = 1,dim+Nspec
-!!$             DO idim = 1,dim
-!!$                du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$             END DO
-!!$          END DO
-       END IF
-
-
-
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=p(:)-SUM(v(:,dim+2:dim+Nspec),DIM=2)
        !props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
@@ -2102,27 +2078,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     tempintd=ne*dim
 
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-    
-    IF (upwind_norm > 0.0_pr) THEN  !do upwinding near the edges of the obstacle
-       CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL user_dist (ng, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
-!
-       DO i = 1,dim
-          DO j = 1,tempintd
-             du_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-             d2u_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
-             du(j,:,i) = (du_upwind(j,:,i)  - du(j,:,i) ) * obs_norm(:,i)*MAX(dist_loc/upwind_norm/min_h + 1.0_pr ,0.0_pr) + du(j,:,i)
-          END DO
-       END DO
-       
-       !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
-    END IF
     
     DO j = 1, dim
        jshift=ne*(j-1)
@@ -2182,7 +2137,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: obs_norm
-    REAL (pr) :: min_h
     REAL (pr) , DIMENSION(ng) :: visc_loc
     INTEGER :: meth_central,meth_backward,meth_forward
     REAL (pr) :: diff_max,diff_min
@@ -2192,11 +2146,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
-
-    min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
-
-
-
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -2265,28 +2214,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
 
-       IF (upwind_norm > 0.0_pr) THEN  !do upwinding near the edges of the obstacle
-          CALL c_diff_fast(v_prev(:,:), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          CALL c_diff_fast(v_prev(:,:), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-          
-          CALL user_dist (ng, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
-          
-          DO i = 1,dim
-             DO j = 1,tempintd
-                du_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-                d2u_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
-                du(j,:,i) = (du_upwind(j,:,i)  - du(j,:,i) )*obs_norm(:,i)*MAX(dist_loc/upwind_norm/min_h + 1.0_pr ,0.0_pr) + du(j,:,i)
-             END DO
-          END DO
-          
-          !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
-       END IF
-    
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
        IF (Nspec>1) p_prev(:) = (p_prev(:)-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
@@ -2381,27 +2308,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     tempintd=ne*dim
 
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-
-    IF (upwind_norm > 0.0_pr) THEN  !do upwinding near the edges of the obstacle
-       CALL c_diff_fast(F(:,1:tempintd), duB(1:tempintd,:,:), d2uB(1:tempintd,:,:), j_lev, ng, meth_backward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL c_diff_fast(F(:,1:tempintd), duF(1:tempintd,:,:), d2uF(1:tempintd,:,:), j_lev, ng, meth_forward, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-       CALL user_dist (ng, t, DISTANCE=dist_loc, NORMAL=obs_norm)   !distance function from main code
-
-       DO i = 1,dim
-          DO j = 1,tempintd
-             du_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*duF(j,:,i)
-             d2u_upwind(j,:,i) = (1.0_pr+SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uB(j,:,i) + (1.0_pr-SIGN(1.0_pr,obs_norm(:,i)))/2.0_pr*d2uF(j,:,i)
-             du(j,:,i) = (du_upwind(j,:,i)  - du(j,:,i) )*obs_norm(:,i)*MAX(dist_loc/upwind_norm/min_h + 1.0_pr ,0.0_pr) + du(j,:,i)
-          END DO
-       END DO
-       
-       !Create biased region
-!!$       DO i = 1,tempintd
-!!$          DO idim = 1,dim
-!!$             du(i,:,idim) = (du_upwind(i,:,idim)  - du(i,:,idim) )*obs_norm(:,idim)*MAX(dist_loc/4.0_pr/min_h + 1.0_pr ,0.0_pr) + du(i,:,idim)
-!!$          END DO
-!!$       END DO
-    END IF    
 
     DO j = 1, dim
        jshift=ne*(j-1)
@@ -2915,10 +2821,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
        call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
 
-       call input_real ('upwind_norm',upwind_norm,'stop', 'Normal-averaged upwind differencing thickness outside of interface.  < 0.0 to turn off')
-
-       
-       
        call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
        call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
     END IF
