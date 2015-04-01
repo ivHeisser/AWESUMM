@@ -928,6 +928,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) ::  Pra, Sc, Fr, Ma, At
   INTEGER :: ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,nutil
+  INTEGER :: n_C_s, n_Pr_t, n_C_f, n_delta
   LOGICAL :: BC_perturb, IC_blasius, perturb_forcing 
   INTEGER, ALLOCATABLE :: nspc(:), nvon(:), nson(:) 
   !LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -1068,7 +1069,15 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        nutil = n_integrated + n_var_additional
     END IF
-
+    n_var_additional = n_var_additional + 1
+    n_C_s = n_integrated + n_var_additional
+    n_var_additional = n_var_additional + 1
+    n_Pr_t = n_integrated + n_var_additional
+    n_var_additional = n_var_additional + 1
+    n_C_f = n_integrated + n_var_additional
+    n_var_additional = n_var_additional + 1
+    n_delta = n_integrated + n_var_additional
+       
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
         n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
@@ -1187,6 +1196,10 @@ CONTAINS
 
     IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
     IF ( saveUtil) WRITE (u_variable_names(nUtil), u_variable_names_fmt) 'Utility  '
+    WRITE (u_variable_names(n_C_s), u_variable_names_fmt) 'Cs  '
+    WRITE (u_variable_names(n_Pr_t), u_variable_names_fmt) 'Prt  '
+    WRITE (u_variable_names(n_C_f), u_variable_names_fmt) 'Cf  '
+    WRITE (u_variable_names(n_delta), u_variable_names_fmt) 'FilterDelta  '
 
 
 
@@ -1246,7 +1259,11 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
     IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
     IF( saveUtil    ) n_var_interpolate(nUtil,:)    = .TRUE.
-
+    n_var_interpolate(n_C_s,:) = .TRUE.
+    n_var_interpolate(n_Pr_t,:) = .TRUE.
+    n_var_interpolate(n_C_f,:) = .TRUE.
+    n_var_interpolate(n_delta,:) = .TRUE.
+    
     !
     ! setup which components we have an exact solution for
     !
@@ -1271,9 +1288,17 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUtil    ) n_var_save(nUtil)    = .TRUE.
+    n_var_save(n_C_s) = .TRUE.
+    n_var_save(n_Pr_t) = .TRUE.
+    n_var_save(n_C_f) = .TRUE.
+    n_var_save(n_delta) = .TRUE.
 
-    n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
+    n_var_req_restart(:) = n_var_save !does not require hyperbolic module viscosity for restart
     
+    n_var_req_restart(n_C_s) = .FALSE. 
+    n_var_req_restart(n_Pr_t) = .FALSE.
+    n_var_req_restart(n_C_f) = .FALSE.
+    n_var_req_restart(n_delta) = .FALSE.
 
 
     !
@@ -1402,8 +1427,8 @@ CONTAINS
      u(:,nvel(1))               = 0.25_pr * initial_velocity_spectra(nwlt, 32, 1 ) 
      IF( dim >= 2) u(:,nvel(2)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 8794 ) 
      IF( dim >= 3 )u(:,nvel(3)) = 0.10_pr * initial_velocity_spectra(nwlt, 40, 1, 94453 ) 
-
-      !!Enforce locality
+     
+      !Enforce locality
      DO idim = 1,dim
         !u(:,nvel(idim)) = u(:,nvel(idim)) / ( COSH( x(:,2) )**2 )
         u(:,nvel(idim)) = u(:,nvel(idim)) * EXP( -ABS(x(:,2) ) )
@@ -1411,9 +1436,9 @@ CONTAINS
      ! ***********  Pantano ****************
 
      ! Add noise at centerline
-     CALL add_smooth_noise( u(:,nvel(1)), nwlt, 1000, 0.1_pr, 354, DEFINE_Y=0.0_pr  )
-     IF( dim >=2 )CALL add_smooth_noise( u(:,nvel(2)), nwlt, 1000, 0.1_pr, 34243, DEFINE_Y=0.0_pr  )
-     IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 1000, 0.1_pr, 4990, DEFINE_Y=0.0_pr  )
+     CALL add_smooth_noise( u(:,nvel(1)), nwlt, 1000, 0.05_pr, 354, DEFINE_Y=0.0_pr  )
+     IF( dim >=2 )CALL add_smooth_noise( u(:,nvel(2)), nwlt, 1000, 0.05_pr, 34243, DEFINE_Y=0.0_pr  )
+     IF( dim >=3 )CALL add_smooth_noise( u(:,nvel(3)), nwlt, 1000, 0.05_pr, 4990, DEFINE_Y=0.0_pr  )
 
      ! Profile
      u(:,nvel(1)) = u(:,nvel(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
@@ -2057,6 +2082,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END FUNCTION user_chi
 
+  FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+
+    user_mapping(:,1:dim) = x(:,1:dim)
+
+
+  END FUNCTION user_mapping
+
+
   SUBROUTINE user_bufferzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -2669,6 +2708,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
+    REAL (pr) :: tmp1
+    INTEGER :: i, shift
+
     CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
     IF (cnvtBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
@@ -2684,6 +2726,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic(u_p,ng,user_Drhs)
+
+    DO i = 1,ne
+       shift = (i-1)*ng
+       tmp1 = MAXVAL( ABS( user_Drhs(1+shift:ng+shift) ) )
+       CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       IF ( par_rank .EQ. 0 ) PRINT *, i, 'max abs(drhs) = ', tmp1
+    END DO
+
 
   END FUNCTION user_Drhs
 
@@ -3289,7 +3339,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL user_bufferfunc_eric(bigU, nwlt )
     IF(saveUtil) u(:,nutil) = SUM(bigU(:,:),DIM=2)
-
+    IF(compressible_SCALES .AND. flag) THEN
+       u(:,n_C_s) = Cs(:)
+       u(:,n_Pr_t) = Pra_t(:)
+       u(:,n_C_f) = C_f(:) 
+       u(:,n_delta) = delta(:) 
+    ELSE
+       u(:,n_C_s) = 0.0_pr
+       u(:,n_Pr_t) = 0.0_pr
+       u(:,n_C_f) = 0.0_pr
+       u(:,n_delta) = 0.0_pr 
+    END IF
+    
 
     d2u(1,:,2) = cp_in(Nspec) 
     d2u(1,:,1) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 

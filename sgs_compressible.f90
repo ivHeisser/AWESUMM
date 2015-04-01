@@ -3,6 +3,10 @@
 !*   - Only valid for a single species                                              *
 !************************************************************************************
 
+! IMPROVEMENTS:
+! 1) Need to make deltaMij flag apply to calc of coefficients, not terms
+! temselves - check deltaMij application
+
 MODULE SGS_compressible
   !
   ! SGS models for isotropic turbulence
@@ -587,8 +591,10 @@ CONTAINS
     IF(mdl_int_type .LE. 2 .OR. (sgsmodel_compressible .GE. sgsmodel_compressible_fixSM .AND. sgsmodel_compressible .LE. sgsmodel_compressible_GDM) ) &
            ! implicit convective diffusion for k
            CALL SGS_explicit_rhs (user_rhs, u_integrated, mu_loc, meth )
-    IF(mdl_int_type .GE. 2 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+    IF(mdl_int_type .GE. 2 .AND. mdl_int_type .LE. 3 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
            CALL SGS_implicit_rhs (user_rhs, u_integrated, mu_loc, R_nondim, cv_loc, a0_in,gamma_in, meth )!, du, d2u)
+    IF(mdl_int_type .EQ. 4 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+           CALL SGS_full_implicit_rhs (user_rhs, u_integrated, mu_loc, R_nondim, cv_loc, a0_in,gamma_in, meth )!, du, d2u)
     IF(lagrangian_avg .EQ. 1) CALL SGS_lagrangian_rhs (user_rhs, u_integrated, meth )
 
 
@@ -626,8 +632,10 @@ CONTAINS
 
     IF(mdl_int_type .LE. 2 .OR. (sgsmodel_compressible .GE. sgsmodel_compressible_fixSM .AND. sgsmodel_compressible .LE. sgsmodel_compressible_GDM) ) &
            CALL SGS_explicit_Drhs (user_Drhs, u_p, u_prev, mu_loc, mu_prev_loc, meth)!, du, d2u, meth)
-    IF(mdl_int_type .GE. 2 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+    IF(mdl_int_type .GE. 2 .AND. mdl_int_type .LE. 3 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
            CALL SGS_implicit_Drhs (user_Drhs, u_p, u_prev, mu_loc, mu_prev_loc, R_nondim, cv_loc, a0_in,gamma_in, meth)!, du, d2u, meth)
+    IF(mdl_int_type .EQ. 4 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+           CALL SGS_full_implicit_Drhs (user_Drhs, u_p, u_prev, mu_loc, mu_prev_loc, R_nondim, cv_loc, a0_in,gamma_in, meth)!, du, d2u, meth)
     IF(lagrangian_avg .EQ. 1) CALL SGS_lagrangian_Drhs (user_Drhs, u_p, u_prev,  meth)
 
   END SUBROUTINE SGS_compressible_Drhs
@@ -653,8 +661,10 @@ CONTAINS
 
     IF(mdl_int_type .LE. 2 .OR. (sgsmodel_compressible .GE. sgsmodel_compressible_fixSM .AND. sgsmodel_compressible .LE. sgsmodel_compressible_GDM) ) &
            CALL SGS_explicit_Drhs_diag (user_Drhs_diag, u_prev, mu_const ,meth)!, du, d2u, meth)
-    IF(mdl_int_type .GE. 2 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+    IF(mdl_int_type .GE. 2 .AND. mdl_int_type .LE. 3 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
            CALL SGS_implicit_Drhs_diag (user_Drhs_diag, u_prev, mu_const , R_nondim, cv_loc, a0_in, gamma_in,meth)!, du, d2u, meth)
+    IF(mdl_int_type .EQ. 4 .AND. sgsmodel_compressible .EQ. sgsmodel_compressible_LDKM) &
+           CALL SGS_full_implicit_Drhs_diag (user_Drhs_diag, u_prev, mu_const , R_nondim, cv_loc, a0_in, gamma_in,meth)!, du, d2u, meth)
     IF(lagrangian_avg .EQ. 1) CALL SGS_lagrangian_Drhs_diag (user_Drhs_diag, u_prev ,meth)
 
   END SUBROUTINE SGS_compressible_Drhs_diag
@@ -1251,7 +1261,7 @@ CONTAINS
              !q_k(:,j)      = -Pra_t(:)      *( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
              !                                 *(u_prev(:,1)*u(:,n_var_k)+u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))* du(dim+1+prev_shift,:,j) &
              !                                 + ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * du(dim+1,:,j)  )
-             ! Eddy viscosity scaling sqrt(k) = constant
+             ! Eddy viscosity scaling nu_t = const -> sqrt(k) = constant
              q_k(:,j)      = -Pra_t(:) *SQRT(MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) &
                                            * ( u(:,1)* du(dim+1+prev_shift,:,j) + u_prev(:,1)* du(dim+1,:,j) )  
                                            
@@ -1459,19 +1469,19 @@ CONTAINS
           dq_k_E_diag(:,j)      = 0.0_pr 
           q_k_K_diag(:,j)      = 0.0_pr 
           IF(q_coeff_type .EQ. 1) THEN
-             dq_k_E_diag(:,j)      = -1.0_pr/Pra_t(:)* nu_t(:) * d2u_diag(:,j) /cv_loc 
+             dq_k_E_diag(:,j)      = -1.0_pr/Pra_t(:)* nu_t(:) * u_prev(:,1) * d2u_diag(:,j) /cv_loc 
              !dq_k_E_diag(:,j)      = -Cs(:)/Pra_t(:)*(  ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
              q_k_K_diag(:,j)       = 0.0_pr
              !q_k_K_diag(:,j)       = -Cs(:)/Pra_t(:)*( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
              !                                 * u_prev(:,1)* du(dim+1,:,j) )
           ELSE IF (q_coeff_type .EQ. 2) THEN
-             dq_k_E_diag(:,j)      = -Pra_t(:)* nu_t(:) * d2u_diag(:,j) /cv_loc 
+             dq_k_E_diag(:,j)      = -Pra_t(:)* nu_t(:) * u_prev(:,1) * d2u_diag(:,j) /cv_loc 
              !dq_k_E_diag(:,j)      = -Cs(:)*Pra_t(:)*( ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
              q_k_K_diag(:,j)       = 0.0_pr 
              !q_k_K_diag(:,j)       = -Cs(:)*Pra_t(:)*(0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
              !                                 * u_prev(:,1)* du(dim+1,:,j) )
           ELSE IF (q_coeff_type .EQ. 3) THEN
-             dq_k_E_diag(:,j)      = -Pra_t(:)* SQRT( MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) * d2u_diag(:,j) /cv_loc 
+             dq_k_E_diag(:,j)      = -Pra_t(:)* u_prev(:,1) * SQRT( MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) * d2u_diag(:,j) /cv_loc 
              !dq_k_E_diag(:,j)      = -Pra_t(:)      *( ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
              q_k_K_diag(:,j)       = 0.0_pr 
              !q_k_K_diag(:,j)       = -Pra_t(:)      *(0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
@@ -1496,7 +1506,7 @@ CONTAINS
        IF (mdl_int_type .EQ. 4) THEN
           DO j = 1,dim
              shift=((j+1)-1)*ng                !MOMENTUM - constant nu_t across timestep
-             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + 2.0_pr*nu_t(:)*( SUM(d2u_diag(:,1:dim), DIM=2) - d2u_diag(:,j)/3.0_pr  )
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + 2.0_pr*u_prev(:,1)*nu_t(:)*( SUM(d2u_diag(:,1:dim), DIM=2) - d2u_diag(:,j)/3.0_pr  )
           END DO
        END IF
     END IF
@@ -1517,6 +1527,596 @@ CONTAINS
                                 + mu_const/u_prev(:,1)*SUM(d2u_diag(:,1:dim), DIM=2)  + SGS_production_diag(:)
 
   END SUBROUTINE SGS_implicit_Drhs_diag
+
+
+
+  !ERIC: sgs_mdl_force_cmp variable orderings have changed! update _rhs, _Drhs, _Drhs_diag
+  SUBROUTINE SGS_full_implicit_rhs (user_rhs, u_integrated, mu_loc, R_nondim, cv_loc, a0_in,gamma_in, meth )!, du, d2u)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_integrated   ! 1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_rhs
+    REAL (pr), DIMENSION (ng),        INTENT(IN)    :: mu_loc  !viscosity (to save computation for dynamic viscosity models) 
+    REAL (pr),                        INTENT(IN)    :: R_nondim, cv_loc, a0_in,gamma_in
+    INTEGER,                          INTENT(IN)    :: meth
+
+    REAL (pr), DIMENSION (ng,dim*(dim+2))           :: F  !fluxes
+    REAL (pr), DIMENSION (dim*(dim+2),ng,dim)       :: dF, d2F
+    REAL (pr), DIMENSION (dim+3,ng,dim)             :: du, d2u
+    REAL (pr), DIMENSION (6,ng,dim)                 :: dtau, d2tau
+    INTEGER            :: ie, idim, shift, jshift, e_mod, i, j, k
+    REAL (pr), DIMENSION (ng,ne)                    :: user_rhs_terms
+
+    REAL (pr)                               :: tmp1, tmp2
+    REAL (pr), DIMENSION (ng,dim+3)         ::  v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (1:ng,1:6)         :: tau_ij, s_ij, s_ij_traceless, tau_over_rho
+    REAL (pr), DIMENSION (1:ng,1:dim)       :: div_tau 
+    REAL (pr), DIMENSION (1:ng,dim)         :: u_tau, q_k, f_correlation
+    REAL (pr), DIMENSION (1:ng)             :: diss_sol, diss_dilat, sgs_production, p_dilatation 
+
+    !ERIC: to optimize, roll deltaMij solely into the calculation of
+    !coefficients
+     IF(par_rank .EQ. 0)  PRINT *, ''
+     IF(par_rank .EQ. 0)  PRINT *, 'IMPLICIT TERMS: full implicit'
+    user_rhs_terms(:,:) = 0.0_pr
+
+    IF (verb_level .GT. 0) THEN !verify coefficients
+       CALL disp_extrema('min/max( Cs           ):implicit_rhs = ', MINVAL(Cs),           MAXVAL(Cs)          )
+       CALL disp_extrema('min/max( nu_t         ):implicit_rhs = ', MINVAL(nu_t),         MAXVAL(nu_t)        )
+       CALL disp_extrema('min/max( Pra_t        ):implicit_rhs = ', MINVAL(Pra_t),        MAXVAL(Pra_t)       )
+       CALL disp_extrema('min/max( C_diss_sol   ):implicit_rhs = ', MINVAL(C_diss_sol),   MAXVAL(C_diss_sol)  )
+       CALL disp_extrema('min/max( C_diss_dilat ):implicit_rhs = ', MINVAL(C_diss_dilat), MAXVAL(C_diss_dilat))
+       CALL disp_extrema('min/max( C_pi         ):implicit_rhs = ', MINVAL(C_pi),         MAXVAL(C_pi)        )
+       CALL disp_extrema('min/max( C_f          ):implicit_rhs = ', MINVAL(C_f),          MAXVAL(C_f)         )
+    END IF
+
+    !Solanoidal dissipation
+    diss_sol = C_diss_sol*MAX(0.0_pr,u_integrated(:,n_var_k))**1.5_pr/SQRT(u_integrated(:,1))
+    IF(deltaMij) diss_sol = diss_sol/delta(:)
+
+    !Dilatational dissipation
+    diss_dilat = C_diss_dilat*2.0_pr/(a0_in*a0_in)*MAX(0.0_pr,u_integrated(:,n_var_k))**2.5_pr/u_integrated(:,1)**1.5_pr
+    IF(deltaMij) diss_dilat = diss_dilat/delta(:)
+
+    IF (verb_level .GT. 0) THEN
+       CALL disp_extrema('min/max( diss_sol   ):implicit_rhs = ', MINVAL(diss_sol),   MAXVAL(diss_sol)  )  
+       CALL disp_extrema('min/max( diss_dilat ):implicit_rhs = ', MINVAL(diss_dilat), MAXVAL(diss_dilat))  
+    END IF
+
+    !calculate native quantities
+    DO i = 1,dim
+       v(:,i) = u_integrated(:,i+1)/u_integrated(:,1)  !compute velocity
+    END DO
+
+    v(:,1+dim) = (u_integrated(:,5) - 0.5_pr*SUM(u_integrated(:,2:4)*u_integrated(:,2:4),DIM=2)/u_integrated(:,1)) / ( cv_loc * u_integrated(:,1) ) !Temperature
+    v(:,2+dim) = R_nondim*u_integrated(:,1)*v(:,1+dim)                     !Pressure
+    v(:,3+dim) = MAX(0.0_pr,u_integrated(:,n_var_k))/u_integrated(:,1)    !ksgs
+    CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, ng, meth, 10, dim+3, 1, dim+3)  
+
+
+    !Calculate S_ij and S_ij-traceless from the velocity derivatives
+    !******************************
+    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), ng, s_ij, TRACELESS = S_ij_traceless )
+
+    DO i = 1,6
+       !tau_ij(:,i) = -2.0_pr*Cs(:)*SQRT( u_integrated(:,1)*MAX(0.0_pr,u_integrated(:,n_var_k)) )*s_ij_traceless(:,i)
+       tau_ij(:,i) = -2.0_pr*nu_t(:)*u_integrated(:,1)*s_ij_traceless(:,i)
+    END DO
+    ! deltaMij already accounted for in nu_t()
+    !IF(deltaMij) THEN
+    !   DO i = 1,6
+    !      tau_ij(:,i) = tau_ij(:,i)*delta(:)
+    !   END DO
+    !END IF
+
+    DO i = 1,3 !Isotropic part
+       tau_ij(:,i) = tau_ij(:,i) + 2.0_pr/3.0_pr*MAX(0.0_pr,u_integrated(:,n_var_k))
+    END DO
+   
+    u_tau(:,:) = calc_u_tau( v(:,1:dim), tau_ij, ng)
+
+
+    DO i = 1,6
+       tau_over_rho(:,i) = tau_ij(:,i)/u_integrated(:,1)
+    END DO
+       ! ERIC: check all derivative calls to ensure nothing is improperly
+       ! overwritten
+    CALL c_diff_fast(tau_over_rho(:,1:6), dtau(1:6,:,:), d2tau(1:6,:,:), j_lev, ng, meth, 10, 6, 1, 6)  
+    div_tau(:,1) = dtau(1,:,1)+dtau(4,:,2)+dtau(5,:,3)
+    div_tau(:,2) = dtau(4,:,1)+dtau(2,:,2)+dtau(6,:,3)
+    div_tau(:,3) = dtau(5,:,1)+dtau(6,:,2)+dtau(3,:,3)
+
+
+    DO j = 1,dim
+       IF(q_coeff_type .EQ. 1) q_k(:,j) = -1.0_pr/Pra_t(:) * nu_t(:) * u_integrated(:,1) * du(dim+1,:,j)  
+       !IF(q_coeff_type .EQ. 1) q_k(:,j) = (-Cs(:)/Pra_t(:)*SQRT( u_integrated(:,1)*MAX(0.0_pr,u_integrated(:,n_var_k)) ) * du(dim+1,:,j) ) 
+       IF(q_coeff_type .EQ. 2) q_k(:,j) = -Pra_t(:) * nu_t(:) * u_integrated(:,1) * du(dim+1,:,j)  
+       !IF(q_coeff_type .EQ. 2) q_k(:,j) = (-Cs(:)*Pra_t(:)*SQRT( u_integrated(:,1)*MAX(0.0_pr,u_integrated(:,n_var_k)) ) * du(dim+1,:,j) ) 
+       IF(q_coeff_type .EQ. 3) q_k(:,j) = -Pra_t(:)* u_integrated(:,1) * SQRT(MAX(0.0_pr,u_integrated(:,n_var_k))/u_integrated(:,1) ) * du(dim+1,:,j)  
+       !IF(q_coeff_type .EQ. 3) q_k(:,j) = (-Pra_t(:)*SQRT( u_integrated(:,1)*MAX(0.0_pr,u_integrated(:,n_var_k)) ) * du(dim+1,:,j) ) 
+       IF(deltaMij .AND. q_coeff_type .EQ. 3) q_k(:,j) = q_k(:,j)*delta(:)
+
+       f_correlation(:,j) = C_f * u_integrated(:,1)*SQRT(MAX(0.0_pr,u_integrated(:,n_var_k)/u_integrated(:,1)  ) ) * du(dim+3,:,j)
+       IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
+    END DO
+
+    
+    !SGS_production
+    sgs_production(:) = calc_sgs_production(tau_ij,S_ij, nwlt)
+ 
+    !PRESSURE DILATATION
+    !Re-use of variables: velocity indices of v
+
+    p_dilatation = 0.0_pr
+    IF( C_pi_type .NE. 0 ) THEN ! avoid derivative call if this term is turned off
+       v(:,1:3) = 0.0_pr
+       DO i = 1,3
+          v(:,i)  = v(:,i) + du(i,:,i)
+       END DO
+       CALL c_diff_fast(v(:,1:3), du(1:3,:,:), d2u(1:3,:,:), j_lev, ng, meth, 10, 3, 1, 3)  
+       DO i = 1,3
+          p_dilatation(:) = p_dilatation(:) + C_pi(:)*du(2+dim,:,i)*du(i,:,i) 
+       END DO
+       IF(deltaMij) p_dilatation(:) = p_dilatation(:)*delta(:)**2.0_pr
+    END IF    
+
+    e_mod = dim +2 ! No density flux; Momentums + energy + ksgs
+    F(:,:) = 0.0_pr ! Variable is fastest varying, then direction
+
+    !MOMENTUM
+    jshift = (1 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,1) ! tau_11
+    F(:,jshift+2) = tau_ij(:,4) ! tau_21
+    F(:,jshift+3) = tau_ij(:,5) ! tau_31
+    jshift = (2 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,4)
+    F(:,jshift+2) = tau_ij(:,2)
+    F(:,jshift+3) = tau_ij(:,6)
+    jshift = (3 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,5)
+    F(:,jshift+2) = tau_ij(:,6)
+    F(:,jshift+3) = tau_ij(:,3)
+
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+
+       !ENERGY
+       F(:,jshift+4) =  F(:,jshift+4) + (cv_loc*gamma_in + R_nondim)*q_k(:,j) 
+       !KSGS  !ERIC: use MAX(0,Ksgs) for the convective term?
+       F(:,jshift+5) =  F(:,jshift+5) +  f_correlation(:,j) 
+    END DO
+ 
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+
+       !ENERGY
+       F(:,jshift+4) =  F(:,jshift+4) + u_tau(:,j) 
+       !KSGS  !ERIC: use MAX(0,Ksgs) for the convective term?
+       F(:,jshift+5) =  F(:,jshift+5) + MAX(0.0_pr,u_integrated(:,n_var_k)) * u_integrated(:,1+j)/u_integrated(:,1) - R_nondim*q_k(:,j) - u_tau(:,j) &
+                     - mu_loc * du(dim+3,:,j) - mu_loc*div_tau(:,j)  !ERIC: check with diagnostic
+    END DO
+
+
+    CALL c_diff_fast(F(:,1:dim*e_mod), dF(1:dim*e_mod,:,:), d2F(1:dim*e_mod,:,:), j_lev, ng, meth, 10, dim*e_mod, 1, dim*e_mod)  ! dF/dx_j
+   
+    !FLUX TERMS 
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+       DO ie = 2,e_mod+1  !momentum + energy + ksgs
+          shift=(ie-1)*ng 
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - dF(jshift + ie-1,:,j)
+       END DO
+    END DO
+
+    !ADDITIONAL TERMS
+    shift=((dim+2)-1)*ng                !ENERGY
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + diss_sol 
+
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - SGS_production - p_dilatation  
+
+
+    shift=((n_var_k)-1)*ng !KSGS
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - diss_sol - diss_dilat 
+
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + SGS_production + p_dilatation 
+
+  END SUBROUTINE SGS_full_implicit_rhs
+
+
+
+
+ 
+  ! find Jacobian of Right Hand Side of the problem
+  ! u_prev == u_prev_timestep_loc
+  SUBROUTINE SGS_full_implicit_Drhs (user_Drhs, u, u_prev, mu_loc, mu_prev_loc, R_nondim, cv_loc, a0_in, gamma_in,  meth)!, du, d2u, meth)
+    IMPLICIT NONE
+    !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    REAL (pr), DIMENSION (ng,ne),       INTENT(IN)    :: u, u_prev
+    REAL (pr), DIMENSION (n),           INTENT(INOUT) :: user_Drhs
+    REAL (pr), DIMENSION (ng),          INTENT(IN)    :: mu_loc, mu_prev_loc
+    REAL (pr),                          INTENT(IN)    :: R_nondim, cv_loc, a0_in, gamma_in
+    INTEGER,                            INTENT(IN)    :: meth
+
+    REAL (pr), DIMENSION (ng,dim*(dim+2))           :: F  !fluxes
+    REAL (pr), DIMENSION (dim*(dim+2),ng,dim)       :: dF, d2F
+    REAL (pr), DIMENSION (2*(dim+3),ng,dim)         :: du, d2u
+    REAL (pr), DIMENSION (6*2,ng,dim)               :: dtau, d2tau
+    INTEGER            :: ie, idim, shift, jshift, i, j,k, prev_shift, e_mod
+
+    REAL (pr), DIMENSION (ng,2*(dim+3))     ::  v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (1:ng,1:6)         :: tau_ij, tau_ij_prev, s_ij, s_ij_prev,s_ij_traceless, s_ij_prev_traceless
+    REAL (pr), DIMENSION (1:ng,1:6*2)       :: tau_over_rho
+    REAL (pr), DIMENSION (1:ng,1:dim)       :: div_tau, div_tau_prev
+    REAL (pr), DIMENSION (1:ng,dim)         :: u_tau, u_tau_prev, q_k, q_k_prev, f_correlation
+    REAL (pr), DIMENSION (1:ng)             :: diss_sol, diss_dilat, sgs_production, p_dilatation 
+
+    REAL (pr), DIMENSION (ng,ne)                    :: user_Drhs_terms
+
+    IF(par_rank .EQ. 0) PRINT *, 'DRHS: full implicit'
+    IF (verb_level .GT. 0) THEN !verify coefficients
+       !IF(par_rank .EQ. 0) PRINT *, ''
+       DO j = 1,ne
+          !IF(par_rank .EQ. 0) PRINT *, 'min/max implicit_Drhs', j
+          !CALL disp_extrema('u_p = ',MINVAL(u(:,j)),MAXVAL(u(:,j))  )
+       END DO
+    END IF
+    user_Drhs_terms = 0.0_pr
+    !ERIC: to optimize, roll deltaMij solely into the calculation of
+    !coefficients
+   
+    prev_shift = dim+3 
+
+    !Solanoidal dissipation
+    diss_sol = C_diss_sol*(  1.5_pr * SQRT(MAX(0.0_pr,u_prev(:,n_var_k) ))*u(:,n_var_k)/SQRT(u_prev(:,1))  &
+                             - 0.5_pr* MAX(0.0_pr,u_prev(:,n_var_k))**1.5_pr*u(:,1)/u_prev(:,1)**1.5_pr     )
+    IF(deltaMij) diss_sol = diss_sol/delta(:)
+
+    !Dilatational dissipation
+    diss_dilat = 2.0_pr/(a0_in*a0_in)*C_diss_dilat * ( 2.5_pr * MAX(0.0_pr,u_prev(:,n_var_k) )**1.5_pr*u(:,n_var_k)/u_prev(:,1)**1.5_pr  &
+                             - 1.5_pr* MAX(0.0_pr,u_prev(:,n_var_k))**2.5_pr*u(:,1)/u_prev(:,1)**2.5_pr     )
+    IF(deltaMij) diss_dilat = diss_dilat/delta(:)
+
+
+    !calculate native quantities
+    DO i = 1,dim
+       v(:,i+prev_shift) = u_prev(:,i+1)/u_prev(:,1)  !compute velocity
+       v(:,i)            = u(:,i+1)/u_prev(:,1) -  u_prev(:,i+1)*u(:,1)/(u_prev(:,1)*u_prev(:,1))
+    END DO
+    
+    v(:,1+dim+prev_shift) = (u_prev(:,5) - 0.5_pr*SUM(u_prev(:,2:4)*u_prev(:,2:4),DIM=2)/u_prev(:,1)) / ( cv_loc  * u_prev(:,1) ) !Temperature
+    v(:,1+dim)            = (u(:,5) - SUM(u_prev(:,2:4)*u(:,2:4),DIM=2)/u_prev(:,1)  + 0.5_pr*SUM(u_prev(:,2:4)*u_prev(:,2:4),DIM=2)*u(:,1)/( u_prev(:,1)*u_prev(:,1))  ) &
+         /( cv_loc * u_prev(:,1) ) &
+         -  (u_prev(:,5) - 0.5_pr*SUM(u_prev(:,2:4)*u_prev(:,2:4),DIM=2)/u_prev(:,1)) * u(:,1) / ( cv_loc * u_prev(:,1)*u_prev(:,1))  !Temperature
+    v(:,2+dim+prev_shift) = R_nondim*u_prev(:,1)*v(:,1+dim+prev_shift)                     !Pressure
+    v(:,2+dim)            = R_nondim*u_prev(:,1)*v(:,1+dim) +  R_nondim*u(:,1)*v(:,1+dim+prev_shift)                    !Pressure
+    v(:,3+dim+prev_shift) = MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1)    !ksgs
+    v(:,3+dim)            = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_k))) * u(:,n_var_k)/u_prev(:,1) -  MAX(0.0_pr,u_prev(:,n_var_k))*u(:,1)/(u_prev(:,1)*u_prev(:,1))     !ksgs
+    
+    CALL c_diff_fast(v(:,1:2*(dim+3)), du(1:2*(dim+3),:,:), d2u(1:2*(dim+3),:,:), j_lev, ng, meth, 10, 2*(dim+3), 1, 2*(dim+3))  
+    
+    !Calculate tau_ij, locally
+    ! Explicitly calculating Sij from the gradient of v
+    CALL calcStrainRateTensors( du(1+prev_shift:dim+prev_shift,:,1:dim), ng, s_ij_prev(:,1:6), TRACELESS = S_ij_prev_traceless(:,1:6) )
+    CALL calcStrainRateTensors( du(1:dim,:,1:dim), ng, s_ij(:,1:6), TRACELESS = S_ij_traceless(:,1:6) )
+    
+    DO i = 1,6
+       !tau_ij_prev(:,i) = -2.0_pr*Cs(:)*SQRT( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )*s_ij_prev_traceless(:,i)
+       tau_ij_prev(:,i) = -2.0_pr*nu_t(:)*u_prev(:,1)*s_ij_prev_traceless(:,i)
+       !tau_ij(:,i) = -2.0_pr*Cs(:)*(SQRT( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )*s_ij_traceless(:,i) &
+       !                          +  0.5_pr/( u_prev(:,1)*u_prev(:,n_var_k) )**0.5_pr &
+       !                          *( u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) + u_prev(:,1)*u(:,n_var_k)  )  *s_ij_prev_traceless(:,i)   )
+       tau_ij(:,i) = -2.0_pr*nu_t(:)* ( u_prev(:,1)*s_ij_traceless(:,i) + u(:,1)*s_ij_prev_traceless(:,i) )
+    END DO
+    ! deltaMij already accounted for in nu_t()
+    !IF(deltaMij) THEN
+    !   DO i = 1,6
+    !      tau_ij(:,i)      = tau_ij(:,i)*delta(:)
+    !      tau_ij_prev(:,i) = tau_ij_prev(:,i)*delta(:)
+    !   END DO
+    !END IF
+    
+    DO i = 1,3 !Isotropic part
+       tau_ij_prev(:,i) = tau_ij_prev(:,i) + 2.0_pr/3.0_pr*MAX(0.0_pr,u_prev(:,n_var_k))
+       tau_ij(:,i) = tau_ij(:,i) + 2.0_pr/3.0_pr*u(:,n_var_k)*MAX(0.0_pr, SIGN(1.0_pr,u_prev(:,n_var_k) ) )
+    END DO
+    
+    ! Verified vs. explicit perturbation calculation
+    u_tau(:,:)      = calc_u_tau( v(:,1:dim), tau_ij_prev, nwlt ) + calc_u_tau( v(:,1+prev_shift:dim+prev_shift), tau_ij, ng ) 
+    u_tau_prev(:,:) = calc_u_tau( v(:,1+prev_shift:dim+prev_shift), tau_ij_prev, ng )
+    
+    DO i = 1,6
+       tau_over_rho(:,i+6) = tau_ij_prev(:,i)/u_prev(:,1)  !prev
+       tau_over_rho(:,i)   = tau_ij(:,i)/u_prev(:,1) - tau_ij_prev(:,i)*u(:,1)/( u_prev(:,1)*u_prev(:,1))
+    END DO
+    ! ERIC: check all derivative calls to ensure nothing is improperly
+    ! overwritten
+    CALL c_diff_fast(tau_over_rho(:,1:6*2), dtau(1:6*2,:,:), d2tau(1:6*2,:,:), j_lev, ng, meth, 10, 6*2, 1, 6*2)  
+    !prev
+    div_tau_prev(:,1) = dtau(1+6,:,1)+dtau(4+6,:,2)+dtau(5+6,:,3)
+    div_tau_prev(:,2) = dtau(4+6,:,1)+dtau(2+6,:,2)+dtau(6+6,:,3)
+    div_tau_prev(:,3) = dtau(5+6,:,1)+dtau(6+6,:,2)+dtau(3+6,:,3)
+    !perturbation
+    div_tau(:,1) = dtau(1,:,1)+dtau(4,:,2)+dtau(5,:,3)
+    div_tau(:,2) = dtau(4,:,1)+dtau(2,:,2)+dtau(6,:,3)
+    div_tau(:,3) = dtau(5,:,1)+dtau(6,:,2)+dtau(3,:,3)
+    
+    DO j = 1,dim
+       q_k(:,j)      = 0.0_pr 
+       q_k_prev(:,j) = 0.0_pr 
+       IF(q_coeff_type .EQ. 1) THEN
+          !q_k_prev(:,j) = -Cs(:)/Pra_t(:)*(SQRT( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) * du(dim+1+prev_shift,:,j) ) 
+          q_k_prev(:,j) = -1.0_pr/Pra_t(:) * nu_t(:) * u_prev(:,1) * du(dim+1+prev_shift,:,j) 
+          !q_k(:,j)      = -Cs(:)/Pra_t(:)*( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 *(u_prev(:,1)*u(:,n_var_k)+u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))* du(dim+1+prev_shift,:,j) &
+          !                                 + ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * du(dim+1,:,j)  ) 
+          q_k(:,j) = -1.0_pr/Pra_t(:) * nu_t(:) * ( u(:,1)* du(dim+1+prev_shift,:,j) +  u_prev(:,1)* du(dim+1,:,j) )
+       ELSE IF (q_coeff_type .EQ. 2) THEN
+          !q_k_prev(:,j) = -Cs(:)*Pra_t(:)*(SQRT( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) * du(dim+1+prev_shift,:,j) ) 
+          q_k_prev(:,j) = -Pra_t(:)*nu_t(:)*u_prev(:,1) * du(dim+1+prev_shift,:,j) 
+          !q_k(:,j)      = -Cs(:)*Pra_t(:)*( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 *(u_prev(:,1)*u(:,n_var_k)+u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))* du(dim+1+prev_shift,:,j) &
+          !                                 + ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * du(dim+1,:,j)  )
+          q_k(:,j) = -Pra_t(:)* nu_t(:)* ( u(:,1) * du(dim+1+prev_shift,:,j) + u_prev(:,1) * du(dim+1,:,j)) 
+          
+       ELSE IF (q_coeff_type .EQ. 3) THEN
+          !q_k_prev(:,j) = -Pra_t(:)      *(SQRT( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) * du(dim+1+prev_shift,:,j) ) 
+          q_k_prev(:,j) = -Pra_t(:)      *  u_prev(:,1)*SQRT(MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) * du(dim+1+prev_shift,:,j)  
+          !q_k(:,j)      = -Pra_t(:)      *( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 *(u_prev(:,1)*u(:,n_var_k)+u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))* du(dim+1+prev_shift,:,j) &
+          !                                 + ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * du(dim+1,:,j)  )
+          ! Eddy viscosity scaling sqrt(k) = constant
+          q_k(:,j)      = -Pra_t(:) *SQRT(MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) &
+               * ( u(:,1)* du(dim+1+prev_shift,:,j) + u_prev(:,1)* du(dim+1,:,j) )  
+          
+          IF(deltaMij) q_k(:,j) = q_k(:,j)*delta(:)
+          
+       END IF
+       !f_correlation(:,j) = C_f * SQRT(u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) * du(dim+3,:,j) &
+       !                     + C_f * 0.5_pr/SQRT(u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) & 
+       !                            * (u(:,1)*MAX(0.0_pr,u_prev(:,n_var_k))+(u_prev(:,1)*u(:,n_var_k) ) ) * du(dim+3+prev_shift,:,j)
+       ! Eddy viscosity scaling sqrt(k) = constant
+       f_correlation(:,j) = C_f * SQRT(MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) &
+            * ( u_prev(:,1) * du(dim+3,:,j) + u(:,1)* du(dim+3+prev_shift,:,j) ) 
+       IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
+    END DO
+    
+    
+    !SGS_production
+    sgs_production(:) = calc_sgs_production(tau_ij_prev,S_ij, nwlt) +  calc_sgs_production(tau_ij,S_ij_prev, nwlt)
+    
+    !PRESSURE DILATATION
+    !Re-use of variables: velocity indices of v
+    
+    p_dilatation = 0.0_pr
+    IF( C_pi_type .NE. 0 ) THEN
+       v(:,1:3)                       = 0.0_pr
+       v(:,1+prev_shift:3+prev_shift) = 0.0_pr
+       DO i = 1,3
+          v(:,i)             = v(:,i) + du(i,:,i)   
+          v(:,i+prev_shift)  = v(:,i+prev_shift) + du(i+prev_shift,:,i)   
+       END DO
+       !CALL c_diff_fast(v(:,1:3), du(1:3,:,:), d2u(1:3,:,:), j_lev, ng, meth, 10, 3, 1, 3)  
+       CALL c_diff_fast(v(:,1:2*(dim+3)), du(1:2*(dim+3),:,:), d2u(1:2*(dim+3),:,:), j_lev, ng, meth, 10, 2*(dim+3), 1, 2*(dim+3))  
+       DO i = 1,3
+          p_dilatation(:) = p_dilatation(:) + C_pi(:)*du(2+dim+prev_shift,:,i)*du(i,:,i) + C_pi(:)*du(2+dim+prev_shift,:,i)*du(i+prev_shift,:,i) 
+       END DO
+       IF(deltaMij) p_dilatation(:) = p_dilatation(:)*delta(:)**2.0_pr
+    END IF
+    !ERIC: stopped here
+    
+    e_mod = dim +2 ! No density flux; Momentums + energy + ksgs
+    F(:,:) = 0.0_pr
+    
+    !MOMENTUM
+    jshift = (1 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,1) 
+    F(:,jshift+2) = tau_ij(:,4)
+    F(:,jshift+3) = tau_ij(:,5)
+    jshift = (2 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,4)
+    F(:,jshift+2) = tau_ij(:,2)
+    F(:,jshift+3) = tau_ij(:,6)
+    jshift = (3 - 1)*e_mod
+    F(:,jshift+1) = tau_ij(:,5)
+    F(:,jshift+2) = tau_ij(:,6)
+    F(:,jshift+3) = tau_ij(:,3)
+    
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+       
+       !ENERGY
+       F(:,jshift+4) =  F(:,jshift+4) + (cv_loc*gamma_in + R_nondim)*q_k(:,j)
+       !KSGS
+       F(:,jshift+5) =  F(:,jshift+5) +  f_correlation(:,j)
+    END DO
+    
+    
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+       
+       !ENERGY
+       F(:,jshift+4) =  F(:,jshift+4)  + u_tau(:,j)
+       !KSGS
+       F(:,jshift+5) =  F(:,jshift+5) &
+            + MAX(0.0,SIGN(1.0_pr,u_prev(:,n_var_k)))*u(:,n_var_k) * u_prev(:,1+j)/u_prev(:,1) &  
+            + MAX(0.0,u_prev(:,n_var_k)) * u(:,1+j)/u_prev(:,1) &
+            - MAX(0.0,u_prev(:,n_var_k)) * u_prev(:,1+j)*u(:,1)/(u_prev(:,1)*u_prev(:,1)) &
+            - R_nondim*q_k(:,j) - u_tau(:,j) &
+            - mu_prev_loc * du(dim+3,:,j) - mu_prev_loc*div_tau(:,j) &
+            - mu_loc * du(dim+3+prev_shift,:,j)  - mu_loc*div_tau_prev(:,j) 
+    END DO
+    
+    CALL c_diff_fast(F(:,1:dim*e_mod), dF(1:dim*e_mod,:,:), d2F(1:dim*e_mod,:,:), j_lev, ng, meth, 10, dim*e_mod, 1, dim*e_mod)  ! dF/dx_j
+    
+    !FLUX TERMS 
+    DO j = 1,dim
+       jshift = (j - 1)*e_mod
+       DO ie = 2,e_mod+1  !momentum + energy + ksgs
+          shift=(ie-1)*ng 
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - dF(jshift + ie-1,:,j) 
+          user_Drhs_terms(:,ie) = user_Drhs_terms(:,ie) - dF(jshift + ie-1,:,j) 
+       END DO
+    END DO
+    
+ 
+    !ADDITIONAL TERMS
+    shift=((dim+2)-1)*ng                !ENERGY
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + diss_sol 
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - SGS_production - p_dilatation  
+    
+    shift=((n_var_k)-1)*ng !KSGS
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - diss_sol - diss_dilat 
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + SGS_production + p_dilatation 
+    
+  END SUBROUTINE SGS_full_implicit_Drhs
+
+
+
+
+
+  !
+  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
+  !
+  SUBROUTINE SGS_full_implicit_Drhs_diag (user_Drhs_diag, u_prev, mu_const, R_nondim, cv_loc, a0_in,gamma_in,  meth)!, du, d2u, meth)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (n),          INTENT(INOUT) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng,ne),         INTENT(IN) :: u_prev
+    REAL (pr),                            INTENT(IN) :: mu_const   !Constant density (usually 1/Re) 
+    REAL (pr),                         INTENT(IN)    :: R_nondim, cv_loc,a0_in, gamma_in
+    !REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT)  :: du_prev_timestep
+    !REAL (pr), DIMENSION (ng,dim),    INTENT(INOUT)  :: du, d2u
+    INTEGER,                            INTENT (IN)  :: meth
+    REAL (pr), DIMENSION (ng,dim)                    :: du_diag, d2u_diag
+    REAL (pr), DIMENSION (dim+2,ng,dim)              :: du, d2u
+
+    REAL (pr), DIMENSION (ng)                        :: diss_sol_diag, diss_dilat_diag, SGS_production_diag 
+    REAL (pr), DIMENSION (ng)                        :: smod 
+    REAL (pr), DIMENSION (ng,dim+2)                  :: v  !velocity_prev + Temperature_prev + ksgs_prev
+    REAL (pr), DIMENSION (1:ng,1:6)                  :: tau_ij_ksgs_diag, s_ij_prev,tau_over_rho_ksgs_diag
+    REAL (pr), DIMENSION (ng,dim)                    :: dq_k_E_diag, q_k_K_diag,u_tau_ksgs_diag, div_tau_ksgs_diag, df_correlation 
+    INTEGER :: shift, ie, j, i 
+    
+    !ERIC: use proper second derivative methods for viscous and viscous-type
+    !terms 
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11)
+
+    !Solanoidal dissipation
+    diss_sol_diag = C_diss_sol*(  1.5_pr *SQRT(MAX(0.0_pr,u_prev(:,n_var_k)))/SQRT(u_prev(:,1)) ) 
+    IF(deltaMij) diss_sol_diag = diss_sol_diag/delta(:)
+
+    !Dilatational dissipation
+    diss_dilat_diag = 2.0_pr/( a0_in * a0_in)*C_diss_dilat*(2.5_pr *MAX(0.0_pr,u_prev(:,n_var_k))**1.5_pr/u_prev(:,1)**1.5_pr )  
+    IF(deltaMij) diss_dilat_diag = diss_dilat_diag/delta(:)
+
+   
+    !calculate native quantities
+    DO i = 1,dim
+       v(:,i) = u_prev(:,i+1)/u_prev(:,1)  !compute velocity
+    END DO
+    
+    v(:,1+dim) = (u_prev(:,5) - 0.5_pr*SUM(u_prev(:,2:4)**2.0_pr,DIM=2)/u_prev(:,1)) /cv_loc /u_prev(:,1) !Temperature
+    v(:,2+dim) = MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1)    !ksgs
+    
+    CALL c_diff_fast(v(:,1:dim+2), du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim +2, 1, dim+2)  
+    
+    
+    !Calculate tau_ij, local: FOR KSGS EQUATION, momentum diagonal done separately
+    !CALL Sij( v(1:ng,1:dim) ,ng, s_ij_prev(:,1:6), smod, .TRUE. )
+    !DO i = 1,6
+    !   tau_ij_diag(:,i) = -2.0_pr*Cs(:)*(        0.5_pr/( u_prev(:,1)*u_prev(:,n_var_k) )**0.5_pr  *  u_prev(:,1)   *s_ij_prev(:,i)   )
+    !END DO
+    !IF(deltaMij) THEN
+    !   DO i = 1,6
+    !      tau_ij_diag(:,i)      = tau_ij_diag(:,i)*delta(:)
+    !   END DO
+    !END IF
+    tau_ij_ksgs_diag(:,:) = 0.0_pr
+    DO i = 1,3 !Isotropic part
+       !tau_ij_diag(:,i) = tau_ij_diag(:,i) + 2.0_pr/3.0_pr
+       ! Only portion required for k-equation with const nu_t
+       tau_ij_ksgs_diag(:,i) = 2.0_pr/3.0_pr*MAX(0.0_pr, SIGN(1.0_pr,u_prev(:,n_var_k) ) )
+    END DO
+    
+    
+    !ERIC: this was copied from forces subroutine, make updates/edits
+    !accordingly
+    ! u_tau diagonal term for k-equation
+    u_tau_ksgs_diag(:,:) = calc_u_tau( v(:,1:dim), tau_ij_ksgs_diag, nwlt)
+    
+    DO i = 1,6
+       tau_over_rho_ksgs_diag(:,i)   = tau_ij_ksgs_diag(:,i)/u_prev(:,1)
+    END DO
+    !perturbation
+    div_tau_ksgs_diag(:,1) = du_diag(:,1)*tau_over_rho_ksgs_diag(:,1)  + du_diag(:,2)*tau_over_rho_ksgs_diag(:,4)  + du_diag(:,3)*tau_over_rho_ksgs_diag(:,5)
+    div_tau_ksgs_diag(:,2) = du_diag(:,1)*tau_over_rho_ksgs_diag(:,4)  + du_diag(:,2)*tau_over_rho_ksgs_diag(:,2)  + du_diag(:,3)*tau_over_rho_ksgs_diag(:,6)
+    div_tau_ksgs_diag(:,3) = du_diag(:,1)*tau_over_rho_ksgs_diag(:,5)  + du_diag(:,2)*tau_over_rho_ksgs_diag(:,6)  + du_diag(:,3)*tau_over_rho_ksgs_diag(:,3)
+    
+    
+    DO j = 1,dim
+       dq_k_E_diag(:,j)      = 0.0_pr 
+       q_k_K_diag(:,j)      = 0.0_pr 
+       IF(q_coeff_type .EQ. 1) THEN
+          dq_k_E_diag(:,j)      = -1.0_pr/Pra_t(:)* nu_t(:) * d2u_diag(:,j) /cv_loc ! energy/rho*cv, so rho_prev cancels here 
+          !dq_k_E_diag(:,j)      = -Cs(:)/Pra_t(:)*(  ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
+          q_k_K_diag(:,j)       = 0.0_pr
+          !q_k_K_diag(:,j)       = -Cs(:)/Pra_t(:)*( 0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 * u_prev(:,1)* du(dim+1,:,j) )
+       ELSE IF (q_coeff_type .EQ. 2) THEN
+          dq_k_E_diag(:,j)      = -Pra_t(:)* nu_t(:) * d2u_diag(:,j) /cv_loc !  energy/rho*cv, so rho_prev cancels here
+          !dq_k_E_diag(:,j)      = -Cs(:)*Pra_t(:)*( ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
+          q_k_K_diag(:,j)       = 0.0_pr 
+          !q_k_K_diag(:,j)       = -Cs(:)*Pra_t(:)*(0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 * u_prev(:,1)* du(dim+1,:,j) )
+       ELSE IF (q_coeff_type .EQ. 3) THEN
+          dq_k_E_diag(:,j)      = -Pra_t(:)* SQRT( MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) * d2u_diag(:,j) /cv_loc !  energy/rho*cv, so rho_prev cancels here
+          !dq_k_E_diag(:,j)      = -Pra_t(:)      *( ( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)))**0.5_pr * d2u_diag(:,j) /cv_loc /u_prev(:,1)   ) 
+          q_k_K_diag(:,j)       = 0.0_pr 
+          !q_k_K_diag(:,j)       = -Pra_t(:)      *(0.5_pr/( u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) )**0.5_pr &
+          !                                 * u_prev(:,1)* du(dim+1,:,j) )
+          IF(deltaMij) dq_k_E_diag(:,j) = dq_k_E_diag(:,j)*delta(:)
+          !IF(deltaMij) q_k_K_diag(:,j)  = q_k_K_diag(:,j)*delta(:)
+       END IF
+       
+       !df_correlation(:,j) = C_f * SQRT(u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) * d2u_diag(:,j) & 
+       !                     + C_f * 0.5_pr/SQRT(u_prev(:,1)*MAX(0.0_pr,u_prev(:,n_var_k)) ) & 
+       !                            * u_prev(:,1)  * du(dim+2,:,j)
+       ! Eddy viscosity scaling sqrt(k) = constant
+       df_correlation(:,j) = C_f * u_prev(:,1)*SQRT(MAX(0.0_pr,u_prev(:,n_var_k))/u_prev(:,1) ) * d2u_diag(:,j) 
+       IF(deltaMij) df_correlation(:,j) = df_correlation(:,j)*delta(:)
+    END DO
+    
+    
+    !SGS_production diagonal term for k-equation
+    CALL Sij( v(1:ng,1:dim) ,ng, s_ij_prev(:,1:6), smod, .FALSE. )   !reuse of variables for non-traceless
+    sgs_production_diag(:) = calc_sgs_production(tau_ij_ksgs_diag,S_ij_prev, nwlt )
+    
+    DO j = 1,dim
+       shift=((j+1)-1)*ng                !MOMENTUM - constant nu_t across timestep
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + 2.0_pr*nu_t(:) * u_prev(:,1)*( 0.5_pr * SUM(d2u_diag(:,1:dim), DIM=2) - d2u_diag(:,j) /6.0_pr  )  ! The divisor of 6 is due to the second term in the strain rate tensor
+    END DO
+    
+    
+    !ADDITIONAL TERMS
+    shift=((dim+2)-1)*ng                !ENERGY
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (cv_loc*gamma_in + R_nondim)*SUM(dq_k_E_diag(:,1:dim), DIM=2) 
+    
+    
+    shift=((n_var_k)-1)*ng !KSGS
+
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - diss_sol_diag - diss_dilat_diag 
+
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)  + SUM(df_correlation(:,1:dim),DIM=2) 
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) & 
+         - SUM(du_diag(:,1:dim)*(-R_nondim*q_k_K_diag(:,1:dim) - u_tau_ksgs_diag(:,1:3) - v(:,1:dim) - mu_const*div_tau_ksgs_diag(:,1:dim)),DIM=2) &
+         + mu_const/u_prev(:,1)*SUM(d2u_diag(:,1:dim), DIM=2)  + SGS_production_diag(:)
+    user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) *  MAX(0.0,SIGN(1.0_pr,u_prev(:,n_var_k)))  ! Account for limiters on all
+
+    
+  END SUBROUTINE SGS_full_implicit_Drhs_diag
+
+
+
+
+
 
   SUBROUTINE SGS_lagrangian_rhs (user_rhs, u_integrated, meth )!, du, d2u)
     USE penalization 
@@ -5120,6 +5720,40 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
 
 
 
+   SUBROUTINE calcStrainRateTensors( du, nlocal, s_ij, TRACELESS )
+      IMPLICIT NONE
+      INTEGER, INTENT(IN) :: nlocal
+      REAL (pr), DIMENSION( 3,nlocal, 3), INTENT(IN) :: du 
+      REAL (pr), DIMENSION(nlocal,6), INTENT(OUT) :: s_ij
+      REAL (pr), DIMENSION(nlocal,6), OPTIONAL, INTENT(OUT) :: TRACELESS 
+
+      REAL (pr), DIMENSION(nlocal) :: tmp_array
+      INTEGER :: i, j, k 
+
+      IF( dim .NE. 3 ) THEN
+         IF(par_rank .eq.0 ) PRINT *, 'ERROR in sgs_compressible module: CalcStrainRateTensor.  Only valid in 3D'
+         STOP
+      END IF
+
+
+      k = 0
+      DO i = 1, dim
+        s_ij(:,i)      = du(i,:,i) ! s_ii
+        DO j = i+1, dim
+           k= k + 1
+           s_ij(:,dim+k)      = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
+        END DO
+      END DO
+
+      IF( PRESENT( TRACELESS )) THEN
+        TRACELESS(:,1:6) = s_ij(:,1:6)
+        tmp_array = SUM( S_ij(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
+        DO i = 1, dim	
+          TRACELESS(:,i) = TRACELESS(:,i) - tmp_array ! makes it traceless
+        END DO
+      END IF
+   END SUBROUTINE calcStrainRateTensors
+
    ! - tau_ij * S_ij
    ! Symmetric tensor contraction
    PURE FUNCTION calc_sgs_production ( tau_ij_loc, S_ij_loc, nloc ) 
@@ -5139,6 +5773,7 @@ SUBROUTINE diffsmooth_mask(smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_
      END DO
 
    END FUNCTION calc_sgs_production
+
 
    ! Tensor-vector muliplication with 3D symmetric tensor
    PURE FUNCTION calc_u_tau ( vel_loc, tau_ij_loc, nloc ) 

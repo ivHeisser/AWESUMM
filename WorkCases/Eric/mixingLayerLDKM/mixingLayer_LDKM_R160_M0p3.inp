@@ -15,8 +15,8 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'mixingLayer_LDKM_R160_M0p3.'
-results_dir = './results/'
+file_gen = 'mixingLayer_LDKM_R160_M0p3-TEST.'
+results_dir = './TESTresults/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -240,7 +240,7 @@ C_f_in                 = 100.00     	# C_f_in:          SGS transport coefficien
 C_diss_sol_in          = 1000.00     	# C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
 C_diss_dilat_in        = 1000.00     	# C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
 C_pi_in                = 1.00       	# C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
-mdl_int_type	       = 3          # Model integration type:   1 - fully explicit
+mdl_int_type	       = 4          # Model integration type:   1 - fully explicit
 				    #				2 - hybrid: ksgs-dissipation terms implicit
 				    #				3 - hybrid: implicit transport/k-diss with explicit model forcing terms
 				    #				4 - fully implicit
