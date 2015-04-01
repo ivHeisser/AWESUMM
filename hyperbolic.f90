@@ -116,7 +116,7 @@ CONTAINS
   SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
@@ -235,6 +235,7 @@ CONTAINS
     vMask = 0.0_pr
     DO i=1,dim
        vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+       !!vMask(1:n,i) = (abs(u(1:n,2)/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
     END DO
     
     ! Test directional instability

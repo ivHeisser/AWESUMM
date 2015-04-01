@@ -245,6 +245,7 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i,k, dir
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya
+    REAL (pr):: ratio
 
     IF (.NOT. IC_restart) THEN
 
@@ -252,9 +253,11 @@ CONTAINS
 !!$    p=0.7142857E+00
 
     ! Weak Shock tube problem
-!    rho = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
-    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
+!!$    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
+!!$    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
+    ratio = 2.0_pr
+    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(ratio-1.0_pr)+1.0_pr
+    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*(ratio-1.0_pr)+1.0_pr
 
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
