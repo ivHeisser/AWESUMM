@@ -1293,6 +1293,7 @@ CONTAINS
     END IF
 
     n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
+    
 
 
     !
@@ -1446,6 +1447,12 @@ CONTAINS
     !INTEGER, DIMENSION(nlocal) :: iy_loc 
     !REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u 
 
+    REAL (pr) :: volume_total 
+       volume_total = SUM(dA)
+       CALL parallel_global_sum(REAL    = volume_total               )   
+       IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
+
+
     x_phys(:,:) = user_mapping(nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
@@ -1472,7 +1479,6 @@ CONTAINS
 
 
         !******** Orr - Sommerfeld Solution from fourier modes *************
-!        OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
 
         !DO k = 1,2049
         !   READ(20,'(E12.5)') eigenfcn_real(k) 
@@ -1490,54 +1496,60 @@ CONTAINS
         !CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
         !u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
         !u(:,nvel(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
-
-
-        !--------------
-!        READ(20,'(I20)') n_cycles
-!        PRINT *, 'cycles', n_cycles
-!        d_signal(:) = 0.0_pr
-!        ! Real Part
-!        DO i = 0,n_cycles - 1
-!                READ(20,'(18(E20.12))') fourier_coeffs(:)
-!                phase_loc = fourier_coeffs(18);
-!                signal(:) = 0.0_pr
-!                signal = signal + fourier_coeffs(1);
-!                PRINT *, 'a_0', fourier_coeffs(1);
-!                DO j = 1,8
-!                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-!                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(-2.0_pr * x_phys(:,1));
-!                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-!                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- 2.0_pr*x_phys(:,1));
-!                END DO
-!                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*SIN(-2.0_pr * x_phys(:,1)) 
-!        END DO
-!        ! Imaginary Part
-!        DO i = 0,n_cycles - 1
-!                READ(20,'(18(E20.12))') fourier_coeffs(:)
-!                phase_loc = fourier_coeffs(18);
-!                signal(:) = 0.0_pr
-!                signal = signal + fourier_coeffs(1);
-!                PRINT *, 'a_0', fourier_coeffs(1);
-!                DO j = 1,8
-!                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-!                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
-!                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-!                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(-2.0_pr * x_phys(:,1));
-!                END DO
-!                u(:,nvel(2)) = u(:,nvel(2)) + 0.085_pr*signal(:)*COS(-2.0_pr * x_phys(:,1))
-!        END DO
-!        u(:,nvel(1)) = u(:,nvel(1)) + 0.085_pr / 2.0_pr * d_signal(:)    ! %8.5 turbulence level
-!        CLOSE(20)
+        n_cycles = 0
+        IF ( par_rank .EQ. 0 ) THEN 
+           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+           READ(20,'(I20)') n_cycles
+        END IF
+        CALL parallel_global_sum( INTEGER = n_cycles )
+        !PRINT *, 'cycles', n_cycles
+        d_signal(:) = 0.0_pr
+        ! Real Part
+        DO i = 0,n_cycles - 1
+                fourier_coeffs(:) = 0.0_pr
+                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
+                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
+                phase_loc = fourier_coeffs(18);
+                signal(:) = 0.0_pr
+                signal = signal + fourier_coeffs(1);
+                !PRINT *, 'a_0', fourier_coeffs(1);
+                DO j = 1,8
+                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
+                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
+                END DO
+                u(:,nvel(2)) = u(:,nvel(2)) + 0.05_pr*signal(:)*SIN(- x_phys(:,1)) 
+        END DO
+        ! Imaginary Part
+        DO i = 0,n_cycles - 1
+                fourier_coeffs(:) = 0.0_pr
+                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
+                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
+                phase_loc = fourier_coeffs(18);
+                signal(:) = 0.0_pr
+                signal = signal + fourier_coeffs(1);
+                !PRINT *, 'a_0', fourier_coeffs(1);
+                DO j = 1,8
+                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1));
+                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1));
+                END DO
+                u(:,nvel(2)) = u(:,nvel(2)) + 0.05_pr*signal(:)*COS(- x_phys(:,1))
+        END DO
+        u(:,nvel(1)) = u(:,nvel(1)) + 0.05_pr * d_signal(:)    ! %8.5 turbulence level
+        IF( par_rank .EQ. 0 )CLOSE(20)
         !******** Orr - Sommerfeld Solution *************
      !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-!     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 28933, DEFINE_Y = 0.25_pr )
-!     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 100, 0.015_pr, 23389, DEFINE_Y = -0.25_pr )
+     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+     CALL add_smooth_noise( u(:,nvel(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
      IF( dim .EQ. 3 ) THEN
-!        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 3983, DEFINE_Y = 0.25_pr )
-!        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.015_pr, 9987234, DEFINE_Y = -0.25_pr )
+        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
+        CALL add_smooth_noise( u(:,nvel(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
      !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,nvel(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
@@ -1963,7 +1975,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: obs_norm
     REAL (pr) , DIMENSION(ng) :: visc_loc
-    REAL (pr) :: min_h
     REAL (pr) , DIMENSION(2,ng,dim) :: bias_mask
     INTEGER :: meth_central,meth_backward,meth_forward
 
@@ -1973,8 +1984,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
-
-    min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
 
     int_rhs = 0.0_pr
     IF (Nspec>1) THEN
@@ -2079,6 +2088,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth_central, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
     
+    
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
@@ -2146,6 +2156,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -2367,16 +2378,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr) , DIMENSION(ng) :: dist_loc
     REAL (pr) , DIMENSION(ng,dim) :: obs_norm
-    REAL (pr) :: min_h
     INTEGER :: meth_central,meth_backward,meth_forward
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
-
-    min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
-
-
 
     int_diag = 0.0_pr
     DO l=1,Nspecm
@@ -2495,7 +2501,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
-
     CALL internal_rhs(user_rhs,u_integrated,0,0)
 
     IF( do_Adp_Eps_Spatial_Evol )  THEN 
@@ -3181,7 +3186,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
        IF (imask_obstacle) u(:,nmsk) = penal
-
   END SUBROUTINE user_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
@@ -3413,13 +3417,14 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i, imap
     REAL (pr)                  :: flor
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr)                  :: min_h
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr) :: min_w, max_w
+    REAL (pr) :: viscStability 
 
     IF (it>0) dt_original = mydt_orig
 
@@ -3429,16 +3434,16 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     cfl_out = flor
 
     CALL get_all_local_h (h_arr)
-
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i =1, nwlt
           DO imap = 1, dim
-             v(i,imap) =    SUM(curvilinear_jacobian(1:dim,imap,i) * ulocal(i,nvel(1:dim)))
+             v(i,imap) =    SUM(curvilinear_jacobian(1:dim,imap,i) *ulocal(i,nvel(1:dim)))
           END DO
        END DO
     ELSE
        v(:,1:dim) = ulocal(:,nvel(1:dim))
     END IF
+
 
     gam(:) = cp_in(Nspec)
     sos(:) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 
@@ -3458,18 +3463,20 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     maxMa = MAXVAL(    SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:))  ! Rectilinear
 
     CALL parallel_global_sum(REALMAXVAL=maxMa)
-
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM( curvilinear_jacobian(i,1:dim,:)**2, DIM=2 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
           cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
        END DO
     END IF
+
+
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,nden)) ) * dt/h_arr(i,:)
+       !cfl_acou(:,i) = ( sos(:) * SQRT( SUM( curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
        !cfl(:,i)      = ( ABS(v(:,i)/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
     END DO
@@ -3497,6 +3504,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
+    IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
+       DO i=1,dim
+          visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+       END DO
+       viscStability = MAXVAL(cfl(:,:))
+       CALL parallel_global_sum(REALMAXVAL=viscStability)
+       cfl_out = MAX( viscStability, cfl_out )
+    END IF
+
     !calculate current Re_tau
 
     IF(dim .EQ. 3) THEN
@@ -3573,6 +3589,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !    REAL (pr), DIMENSION(nwlt) :: Pressure 
     REAL (pr)                  :: a0_in, cv_loc
     REAL (pr)                  :: tmp1, tmp2, tmp3
+    REAL (pr)                  :: rho_m_before, rho_m_after 
 
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
@@ -3594,16 +3611,26 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 !        add_noise = .FALSE.
 !     END IF
 
+
+    !IF(par_rank ==0) PRINT *, 'user_pre_process'
+
+    IF ( filter_field .AND. filter_field_flag ) THEN
+       IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+       rho_m_before        = SUM(u(:,nden)*dA)
+       u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+             lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+       ! maintain total mass
+       rho_m_after        = SUM(u(:,nden)*dA)
+       CALL parallel_global_sum(REAL    = rho_m_before   )   
+       CALL parallel_global_sum(REAL    = rho_m_after    )   
+       u(:,nden) = u(:,nden) * rho_m_before / rho_m_after
+
+       filter_field_flag = .FALSE.
+    END IF  
     IF(compressible_SCALES ) CALL SGS_compressible_pre_process(u(:,1:n_integrated),n_integrated,nwlt)
     IF(compressible_SCALES .AND. .NOT.( first_skip ) .AND. it > 0) THEN 
-       IF ( filter_field .AND. filter_field_flag ) THEN
-          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
-          u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
-          CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
-          u(1:nwlt,1:n_integrated) = 0.25_pr*u(1:nwlt,1:n_integrated) + 0.75_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
-          filter_field_flag = .FALSE.
-       END IF  
     !IF(compressible_SCALES ) THEN 
        cv_loc = (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)
        !calculate mu (dynamic) 

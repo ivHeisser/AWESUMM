@@ -15,8 +15,8 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'channelCurv_test_OS.'
-results_dir = './2Dresults/'
+file_gen = 'channelCurv_DNS_R3000_Rt200_M1p5_OS_2D.'
+results_dir = '/workspace/erbr9570/channelDNS/channelCurv_DNS_R3000_Rt200_M1p5_OS_2D/'
 #results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
 ###############################################################################################################################################################
 
@@ -302,7 +302,7 @@ ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up f
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.0060       #0.0044      # grav_coeff: coefficient for gravity forcing
+grav_coeff  = 0.0010       #0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt

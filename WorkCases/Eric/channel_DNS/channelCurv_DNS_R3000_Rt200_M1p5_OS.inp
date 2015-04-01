@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'channelCurv_DNS_R3000_Rt200_M1p5_OS.'
-results_dir = './3Dresults/'
+results_dir = '/workspace/erbr9570/channelDNS/channelCurv_DNS_R3000_Rt200_M1p5_OS/'
 #results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
 ###############################################################################################################################################################
 
@@ -55,18 +55,18 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_init = 2.5000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 2.5000000e-3  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 0  #  N_update_low_order
-N_diff = 2              #  N_diff
+N_diff = 3              #  N_diff
 
-Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.9           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -127,18 +127,19 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+RKtype = 3
 
 t_begin = 0.000e+01   	#  tbeg  
 t_end = 4.00000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 4.00000e-04      #  dt
+dt = 1.00000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 9.0000000e-01 	#  cflmax
+cflmax = 5.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -150,14 +151,14 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0067      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0020      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0067.com.res'
-#IC_single_loop       = T
+IC_filename = '/workspace/erbr9570/channelDNS/channelCurv_DNS_R3000_Rt200_M1p5_OS/channelCurv_DNS_R3000_Rt200_M1p5_OS.0020.com.res'
+IC_SINGLE_LOOP       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
-#IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
 
@@ -302,8 +303,8 @@ ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up f
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.0060       #0.0044      # grav_coeff: coefficient for gravity forcing
-dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
+grav_coeff  = 0.0010       #0.0044      # grav_coeff: coefficient for gravity forcing
+dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -366,9 +367,9 @@ buff_thick = 0.1
 
 ########## EXTRA VARIABLES ##########
     adaptden = F  # adapt on density
-    adaptvel = 2  # adapt on momentum
+    adaptvel = 1  # adapt on momentum
     VelScale = 1.0
-    adapteng = F  # adapt on energy
+    adapteng = T  # adapt on energy
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
@@ -383,12 +384,12 @@ buff_thick = 0.1
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = 0  # adaptMagVort: Adapt on the magnitude of vorticity
+    adaptMagVort = 2  # adaptMagVort: Adapt on the magnitude of vorticity
     MagVortScale = 1.0
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = 0  # adaptNormS: Adapt on the L2 of Sij
-    NormSScale = 1.0
+    adaptNormS   = 2  # adaptNormS: Adapt on the L2 of Sij
+    NormSScale   = 1.0
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
@@ -468,7 +469,8 @@ buff_thick = 0.1
 #########################################
 
 ##########Stability Controls##################
-    hyper_it_limit = 0
+    filter_field = F
+    hyper_it_limit = 5
 #########################################
 
 ##########FWH Controls##################

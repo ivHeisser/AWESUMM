@@ -524,19 +524,19 @@ CONTAINS
   FUNCTION form_curvilinear_jacobian( nlocal, t_local )
     USE precision
     USE user_case 
+    USE parallel 
     USE curvilinear
     IMPLICIT NONE
   
     REAL (pr), INTENT(IN) :: t_local
     INTEGER, INTENT(IN) :: nlocal
     INTEGER :: idim, jdim
-    REAL (pr) :: tmp1, tmp2
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: transform_mapping 
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
-    
-    !PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
+   
+    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
     transform_mapping = user_mapping(nlocal, t_local)
     CALL c_diff_fast (transform_mapping, du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
@@ -584,17 +584,6 @@ CONTAINS
       PRINT *, 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).  EXITING...'; STOP
     END IF
    
-    !DO idim = 1,dim
-    !   DO jdim = 1,dim
-    !      tmp1 = MINVAL(form_curvilinear_jacobian(idim,jdim,:))
-    !      tmp2 = MAXVAL(form_curvilinear_jacobian(idim,jdim,:))
-    !      CALL parallel_global_sum( REALMINVAL=tmp1)
-    !      CALL parallel_global_sum( REALMAXVAL=tmp2)
-    !      PRINT *, 'jac max,min', idim, jdim, tmp1,tmp2
-    !   END DO
-    !END DO
-    
-
   END FUNCTION form_curvilinear_jacobian
 
 

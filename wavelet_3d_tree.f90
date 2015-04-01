@@ -2909,7 +2909,7 @@ CONTAINS
 !!$#endif
 
 !!$    CALL debug_print_u( u, nwlt, 1)
-
+    !IF ( par_rank .EQ. 0 ) PRINT *, 'Calculating dA'
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) )  curvilinear_transform = .TRUE. 
     IF ( curvilinear_transform ) jacobian_determinant(:) = calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nwlt), dim, nwlt)
     
