@@ -317,6 +317,10 @@ MODULE user_case
   REAL (pr) :: scaleCoef_NormS
   REAL (pr) :: expl_filt_diss
 
+  REAL (pr) :: Re
+  INTEGER, ALLOCATABLE ::  xyz_mult(:)
+
+
 CONTAINS
 
   !
@@ -527,9 +531,24 @@ CONTAINS
   SUBROUTINE  user_read_input()
     USE random_spectra_init
     IMPLICIT NONE
+    INTEGER :: idim 
+    
+  pi = 2.0_pr *ASIN(1.0_pr)
+  
+  ALLOCATE(xyz_mult(dim))
+  xyz_mult = 1
+  call input_integer_vector ('xyz_mult',xyz_mult,dim,'stop', &
+       ' xyz_mult: problem multipilicity in each direction')
 
-  call input_real ('nu',nu,'stop', &
-       ' nu: viscosity')
+  DO idim = 1,dim
+     xyzlimits(2,idim) = xyzlimits(1,idim)+(xyzlimits(2,idim)-xyzlimits(1,idim))*REAL(xyz_mult(idim),pr)
+     mxyz(idim) = mxyz(idim)*xyz_mult(idim)
+  END DO
+  xyzlimits = 2.0_pr*pi*xyzlimits
+
+  call input_real ('Re',Re,'stop', &
+       ' Re: Reynolds number')
+  nu = 1.0_pr/Re
 
    adaptVel = .TRUE.
    call input_logical ('adaptVel',adaptVel,'default', &
@@ -608,6 +627,7 @@ CONTAINS
 
     INTEGER :: i !TEST
 
+
 	!add or overtise teh values in the fileds
     IF (IC_restart ) THEN !in the case of restart
 	   !if restarts - DO NOTHING
@@ -617,8 +637,18 @@ CONTAINS
        ! 
        !u(:,n_var_pressure) = 0.0_pr
     ELSE !initialization from random field
-       CALL randspecU(iter)
-       u(:,n_var_pressure) = 0.0_pr
+       u = 0.0_pr
+       IF(dim  >= 2) THEN
+          u(:,1) =  SIN(x(:,1))*COS(x(:,2))
+          u(:,2) = -COS(x(:,1))*SIN(x(:,2))
+          u(:,n_var_pressure) = 0.25_pr*(COS(2.0_pr*x(:,1))+COS(2.0_pr*x(:,2)))
+       END IF
+       IF(dim == 3) THEN
+          u(:,1) = u(:,1)*COS(x(:,3))
+          u(:,2) = u(:,2)*COS(x(:,3))
+          u(:,3) = 0.0_pr
+          u(:,n_var_pressure) = 0.25_pr*u(:,n_var_pressure)*(2.0_pr+COS(2.0_pr*x(:,3)))
+       END IF
     END IF
 
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &

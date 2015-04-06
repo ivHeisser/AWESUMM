@@ -5,7 +5,7 @@
 ######################################################################################
 
 # Lapack library
-LIB_LAPACK =
+LIB_LAPACK = #-L/Users/Eric/Documents/research/LAPACK/lapack-3.4.2 -llapack -lblas
 
 # set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF	=	NO
@@ -18,30 +18,40 @@ CGNSLIBDIR		=	/usr/local/lib
 CGNSINC			=	/usr/local/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/usr/include/openmpi-x86_64
-MPILIB		=	-pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
+MPIINC		=	-I/opt/openmpi/include
+MPILIB		=       -reentrancy threaded -L/opt/openmpi/lib/ -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -lutil -ldl -Wl, -lm #-lnsl, --export-dynamic	
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
+# OpenMP
+OMPLIB   =  -openmp
+
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN	=	NO
-ZOLTANLIB		=	-L/usr/local/Zoltan/lib -lzoltan
-ZOLTANINC		=	-I/usr/local/Zoltan/include
+SUPPORT_ZOLTAN	=	YES
+ZOLTANLIB		=	-L/Users/Eric/Documents/research/AWESUMM/eric/lib/partitioning/Zoltan_v3.5/MAC_debug/lib -lzoltan
+ZOLTANINC		=	-I/Users/Eric/Documents/research/AWESUMM/eric/lib/partitioning/Zoltan_v3.5/MAC_debug/include
 
 
 ############################
-FC		=	ifort 
+FC		=	ifort
 FC77	=	$(FC)
-CC      =	icc
+CC      =	icc -mmacosx-version-min=10.6
 LINK    =	$(FC)
 LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
 
-LOCAL_COMPILE_MODE=777
+LOCAL_COMPILE_MODE=0
+
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O1
-	F77FLAGS	=	-fpp -warn nousage -O1
+	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O1 -Wl,-stack_size,0x80000000 #-DUSE_DEBUG_TIMERS#-DUSE_WRK_LINES 
+	F77FLAGS	=	-fpp -warn nousage -O1 -Wl,-stack_size,0x80000000
+	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
+else
+ifeq ($(LOCAL_COMPILE_MODE),00)
+	#optimized
+	FFLAGS		=       -fpp -DPTR_INTEGER8 -warn nousage -O1 -DDISTANCE_FUNCTION  #-DCOP_1
+	F77FLAGS	=	-fpp -warn nousage -O1 -DDISTANCE_FUNCTION
 	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
@@ -74,9 +84,9 @@ ifeq ($(LOCAL_COMPILE_MODE),3)
 else
 ifeq ($(LOCAL_COMPILE_MODE),33)
   #optimized + profile
-  FFLAGS   =  -O1 -p -fpp -DPTR_INTEGER8 -warn nousage
-  F77FLAGS =	-O1 -p -fpp -warn nousage
-  CCFLAG   =	-O1 -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -O1 -p -g -fpp -DPTR_INTEGER8 -warn nousage -DDISTANCE_FUNCTION
+  F77FLAGS =	-O1 -p -g -fpp -warn nousage -DDISTANCE_FUNCTION
+  CCFLAG   =	-O1 -p -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),4)
@@ -103,23 +113,29 @@ ifeq ($(LOCAL_COMPILE_MODE),6)
 else
 ifeq ($(LOCAL_COMPILE_MODE),7)
   #unoptimized + debug
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
-  F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
-  CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
+  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -warn nousage -warn errors -check bounds -check uninit -traceback -Wl,-stack_size,0x80000000 -DUSE_DEBUG_TIMERS#-DUSE_WRK_LINES
+  F77FLAGS =	-O0 -g3 -fpp -warn nousage  -warn errors -check bounds -check uninit -traceback -Wl,-stack_size,0x80000000
+  CCFLAG   =	-O0 -g3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
 else
 ifeq ($(LOCAL_COMPILE_MODE),77)
+  #unoptimized + debug
+  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -debug all -warn nousage -warn errors -check bounds -check uninit -traceback -Wl,-stack_size,0x80000000 -DDISTANCE_FUNCTION #-warn -check all -debug extended
+  F77FLAGS =	-O0 -g3 -fpp -warn nousage -debug all -warn errors -check bounds -check uninit -traceback -Wl,-stack_size,0x80000000 -DDISTANCE_FUNCTION #-warn -check all -debug extended
+  CCFLAG   =	-O0 -g3 -debug all -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
+else
+ifeq ($(LOCAL_COMPILE_MODE),777)
   #unoptimized + no debug
   FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -Wl,-stack_size,0x80000000
   F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -Wl,-stack_size,0x80000000
   CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
-ifeq ($(LOCAL_COMPILE_MODE),777)
+ifeq ($(LOCAL_COMPILE_MODE),8)
   #optimized + no debug
   FFLAGS   = -O1 -fpp -DPTR_INTEGER8 -Wl,-stack_size,0x80000000 #-DDISTANCE_FUNCTION
   F77FLAGS = -O1 -fpp -Wl,-stack_size,0x80000000
   CCFLAG   = -O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  
 else
-ifeq ($(LOCAL_COMPILE_MODE),8)
+ifeq ($(LOCAL_COMPILE_MODE),9)
   #unoptimized + debug + -DCOP_1
   FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -warn nousage -warn errors -traceback -check bounds -DCOP_1
   F77FLAGS =	-O0 -g -fpp -warn nousage  -warn errors -traceback -check bounds 
@@ -128,6 +144,8 @@ ifeq ($(LOCAL_COMPILE_MODE),8)
 else
   $(error wrong LOCAL_COMPILE_MODE marker)
 
+endif
+endif
 endif
 endif
 endif
@@ -170,7 +188,7 @@ RSIZE8 =  -r8
 
 
 # temporary compiler files that need to be cleaned
-CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+CLEANFLS =  	*.o *.mod *.il  fft/*.o fft/*.mod fft/*.il *i90
 
 #tar flags
 FTAR =  cvzf
