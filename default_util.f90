@@ -7,7 +7,8 @@ MODULE default_mod
        Check_Exact_Soln,           &
        check_setup_pde,            &
        place_pt_wlt_space,         &
-       scales
+       scales,                      &
+       form_curvilinear_jacobian
 
   CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e21.11' !'e12.5' !'e21.11' 
 CONTAINS
@@ -99,6 +100,7 @@ CONTAINS
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+             scl_old(ie) = scl(ie) !save scl for this time step
              
              ! multiply scale coefficient read in from input file
              scl(ie) = scaleCoeff(ie) * scl(ie)
@@ -110,7 +112,6 @@ CONTAINS
              END IF
           END IF
        END DO
-       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
        
@@ -516,6 +517,77 @@ CONTAINS
     !  END IF
 
   END SUBROUTINE place_pt_wlt_space
+
+
+  ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
+  ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
+  FUNCTION form_curvilinear_jacobian( nlocal, t_local )
+    USE precision
+    USE user_case 
+    USE parallel 
+    USE curvilinear
+    IMPLICIT NONE
+  
+    REAL (pr), INTENT(IN) :: t_local
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: idim
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: transform_mapping 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
+   
+    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
+    transform_mapping = user_mapping(nlocal, t_local)
+    CALL c_diff_fast (transform_mapping, du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+
+    DO idim = 1,dim
+       IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,idim) = 0.0_pr
+          du(idim,:,1:dim) = 0.0_pr
+          du(idim,:,idim)  = 1.0_pr
+       END IF
+    END DO
+
+    IF( dim .EQ. 3) THEN
+      jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
+                          - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &
+                          + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
+      jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
+      form_curvilinear_jacobian(3,1,:) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
+      form_curvilinear_jacobian(3,2,:) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
+
+      form_curvilinear_jacobian(1,3,:) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
+      form_curvilinear_jacobian(2,3,:) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
+      form_curvilinear_jacobian(3,3,:) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
+           
+    ELSE IF( dim .EQ. 2) THEN
+
+      jacobian_det(:) =    du(1,:,1) * du(2,:,2) &
+                         - du(1,:,2) * du(2,:,1) 
+      jacobian_det(:) = 1.0_pr/jacobian_det(:)
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
+
+    ELSE IF( dim .EQ. 1) THEN
+      form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+    ELSE
+      PRINT *, 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).  EXITING...'; STOP
+    END IF
+   
+
+    
+
+  END FUNCTION form_curvilinear_jacobian
 
 
 END MODULE default_mod

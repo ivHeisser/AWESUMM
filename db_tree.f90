@@ -94,6 +94,7 @@ MODULE db_tree
   PUBLIC :: add_ghost_DB,      &
        add_nodes_DB,           &
        adjacent_wlt_DB,        &
+       symmetry_wlt_DB,        &
        bnd_zone_DB,            &
        clean_DB,               &
        clean_id_DB,            &
@@ -1759,7 +1760,83 @@ CONTAINS
          PRINT *, 'finish adjacent_wlt_DB'
     
   END SUBROUTINE adjacent_wlt_DB
+  !
+  !************ Adding symmetry wavelets ***************************
+  SUBROUTINE symmetry_wlt_DB (dosymmloc, proc_l, proc_h, in_adapt_grid)
+    USE precision
+    USE wlt_vars
+    USE db_tree_vars        ! pointer
+    USE debug_vars
+    USE parallel            ! par_size
+    IMPLICIT NONE
+    INTEGER, DIMENSION (1:dim), INTENT(IN) :: dosymmloc  ! 1 to enforce symmetric grid in each dimension, 0 to not
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
+    LOGICAL, INTENT(IN), OPTIONAL :: in_adapt_grid
+    LOGICAL :: do_in_adapt_grid
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+    
+    INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
+         wlt_type, face_type, i, ii, kk, ixyz(dim), idim,   &
+         id, proc, size_node, num, num_recv, &
+         pos_try, pos_set, i_p(0:dim), dimval(1:dim)                            
 
+    do_in_adapt_grid = .TRUE.
+    IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
+    
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l)) proc_l_ = proc_l
+    IF (PRESENT(proc_h)) proc_h_ = proc_h
+
+    
+    IF (do_in_adapt_grid) THEN
+       pos_try = pos_sig; pos_set = pos_sig
+    ELSE
+       pos_try = pos_msk; pos_set = pos_msk
+    END IF
+ 
+    i_p(0) = 1
+    DO ii=1,dim
+       i_p(ii) = i_p(ii-1)*2
+    END DO
+
+    inum = 0
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO proc = proc_l_, proc_h_
+                !---------- this deals with the fact that on the coarsest level Alexei still has multiple wavelet families
+                ixyz_wlt_DB(:) = MIN(1,j-1)*IBITS(wlt_type,ivec(:)-1,1) + (1-MIN(1,j-1))
+                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
+                IF(ii > 0) THEN
+                   DO WHILE (is_ok(c_pointer))
+                      CALL DB_get_id_by_pointer ( c_pointer, id )                    
+                      IF (BTEST(id,pos_try)) THEN
+                         inum = inum + 1
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                         DO i = 1, 2**dim - 1
+                            dimval = INT(MOD(i,i_p(1:dim))/i_p(0:dim-1))
+                            IF (SUM(dimval(1:dim)*(1-dosymmloc(1:dim))) .EQ. 0) THEN
+                               ixyz1_DB(:) = dimval(:)*MOD(nxyz_DB(:)-ixyz_DB(:),nxyz_DB(:)-prd_DB(:)+1) + (1-dimval(:))*ixyz_DB(:)
+                               CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list) 
+                            END IF
+                         END DO
+                      END IF
+                      
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+                   
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+  END SUBROUTINE symmetry_wlt_DB
   
   !
   !************ Calculating bnd_zone wavelets ***************************

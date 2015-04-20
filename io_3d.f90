@@ -1663,10 +1663,16 @@ CONTAINS
     
 
     
-    CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
-    CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
-    CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
-    CALL RES_READ( it_2, n_assym_updt_bnd, num_4 )   ! ...
+    CALL RES_READ( it_2, n_assym_prdct_resfile, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
+    CALL RES_READ( it_2, n_assym_updt_resfile, num_4 )       ! ...
+    CALL RES_READ( it_2, n_assym_prdct_bnd_resfile, num_4 )  ! ...
+    CALL RES_READ( it_2, n_assym_updt_bnd_resfile, num_4 )   ! ...
+    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+       n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+       n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+       n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+    END DO 
 
     CALL RES_READ( it_2, card_n_var_save, 1_4 )
     CALL RES_READ( it_2, save_vort, 1_4 )
@@ -2482,20 +2488,26 @@ CONTAINS
 
     
     IF (par_rank.EQ.0) THEN
-       CALL RES_READ( it_2, n_assym_prdct,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
-       CALL RES_READ( it_2, n_assym_updt,      num_4 )  ! ...
-       CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
-       CALL RES_READ( it_2, n_assym_updt_bnd,  num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_prdct_resfile,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
+       CALL RES_READ( it_2, n_assym_updt_resfile,      num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_prdct_bnd_resfile, num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_updt_bnd_resfile,  num_4 )  ! ...
 
        CALL RES_READ( it_2, card_n_var_save, 1_4 )
        CALL RES_READ( it_2, save_vort, 1_4 )
     END IF
-    CALL parallel_broadcast_int_array( n_assym_prdct,     num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_updt,      num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_prdct_bnd, num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_updt_bnd,  num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_prdct_resfile,     num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt_resfile,      num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_prdct_bnd_resfile, num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt_bnd_resfile,  num_4 )   
     CALL parallel_broadcast_int( card_n_var_save )    
     CALL parallel_broadcast_int( save_vort )    
+    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+       n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+       n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+       n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+    END DO 
 
     num_4 = dim
     IF (par_rank.EQ.0) &
@@ -3456,6 +3468,7 @@ CONTAINS
     USE input_file_reader
     USE wavelet_filters_vars
     USE parallel                      ! par_size
+    USE curvilinear 
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
@@ -3827,6 +3840,10 @@ CONTAINS
 
     call input_integer_vector ('uniform',grid,dim,'stop', &
          '  grid(:) (0/1) 0: uniform; 1: non-uniform')
+
+    transform_dir(:) = 0
+    call input_integer_vector ('transform_dir',transform_dir,dim,'default', &
+         '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
 
     call input_integer ('i_h',i_h_inp,'stop', &
          ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')
@@ -4992,15 +5009,23 @@ CONTAINS
           WRITE(*,'("ERROR: n_wlt_fmly_tmp > w_wlt_fmly")')
           STOP 1
        END IF
-       READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct(0:n_wlt_fmly_tmp,0),&
-            n_assym_updt(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0),&
-            n_assym_updt_bnd(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
+       READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct_resfile(0:n_wlt_fmly_tmp,0),&
+            n_assym_updt_resfile(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd_resfile(0:n_wlt_fmly_tmp,0),&
+            n_assym_updt_bnd_resfile(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
             nxyz(1:dim), mxyz_tmp(1:dim),&
             prd(1:dim), &
             grid(1:dim),&
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
            !WARNING: n_time_levels no longer in use, left for backward compatibility        
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+          n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+          n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+          n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+       END DO 
+
        ! --- WARNING ---
        ! n_updt transformation is required if we want
        ! to read data with nonzero one in parallel code
