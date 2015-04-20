@@ -2010,34 +2010,36 @@ END SUBROUTINE user_read_command_line_input
       in_B = ( 3.0_pr - 2.0_pr*central_stretch_factor - stretch_factor ) / box_half_width
 
       DO idim = 1,dim
-        ! Mesh stretching within square cylinder
-        WHERE( x(:,idim) .LT. box_half_width .AND. x(:,idim) .GE. 0.0_pr ) 
-          user_mapping(:,idim) = in_A * x(:,idim)**3 + in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
-        ELSE WHERE( x(:,idim) .GT. -box_half_width .AND. x(:,idim) .LT. 0.0_pr ) 
-          user_mapping(:,idim) = in_A * x(:,idim)**3 - in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
-        END WHERE
+        IF ( transform_dir(idim) > 0 ) THEN
+           ! Mesh stretching within square cylinder
+           WHERE( x(:,idim) .LT. box_half_width .AND. x(:,idim) .GE. 0.0_pr ) 
+             user_mapping(:,idim) = in_A * x(:,idim)**3 + in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
+           ELSE WHERE( x(:,idim) .GT. -box_half_width .AND. x(:,idim) .LT. 0.0_pr ) 
+             user_mapping(:,idim) = in_A * x(:,idim)**3 - in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
+           END WHERE
 
-        DO ilimit = 1,2
-          limit = MIN( box_half_width + trans_width, ABS(xyzlimits(ilimit,idim)) )
-          PRINT *, 'mapping:', idim, ilimit, limit
+           DO ilimit = 1,2
+             limit = MIN( box_half_width + trans_width, ABS(xyzlimits(ilimit,idim)) )
+             PRINT *, 'mapping:', idim, ilimit, limit
+   
+             tmp = limit**2 - 2.0_pr * limit * box_half_width + box_half_width**2
 
-          tmp = limit**2 - 2.0_pr * limit * box_half_width + box_half_width**2
+             out_A = ( stretch_factor - 1.0_pr ) / tmp
+             out_B = ( -2.0_pr*stretch_factor*limit - stretch_factor*box_half_width + 2.0_pr*limit + box_half_width ) / tmp
+             out_C = ( stretch_factor*limit**2 + 2.0_pr*stretch_factor*limit*box_half_width - 4.0_pr*limit*box_half_width + box_half_width**2 ) / tmp
+             out_D = -limit**2*box_half_width*( stretch_factor - 1.0_pr ) / tmp
 
-          out_A = ( stretch_factor - 1.0_pr ) / tmp
-          out_B = ( -2.0_pr*stretch_factor*limit - stretch_factor*box_half_width + 2.0_pr*limit + box_half_width ) / tmp
-          out_C = ( stretch_factor*limit**2 + 2.0_pr*stretch_factor*limit*box_half_width - 4.0_pr*limit*box_half_width + box_half_width**2 ) / tmp
-          out_D = -limit**2*box_half_width*( stretch_factor - 1.0_pr ) / tmp
-
-          IF ( ilimit .EQ. 2 ) THEN
-            WHERE( x(:,idim) .GE. box_half_width .AND. x(:,idim) .LE. limit ) 
-              user_mapping(:,idim) = out_A * x(:,idim)**3 + out_B * x(:,idim)**2 + out_C * x(:,idim) + out_D
-            END WHERE
-          ELSE IF ( ilimit .EQ. 1 ) THEN
-            WHERE( x(:,idim) .LE. -box_half_width .AND. x(:,idim) .GE. - limit )
-              user_mapping(:,idim) = out_A * x(:,idim)**3 - out_B * x(:,idim)**2 + out_C * x(:,idim) - out_D
-            END WHERE
-          END IF
-        END DO
+             IF ( ilimit .EQ. 2 ) THEN
+               WHERE( x(:,idim) .GE. box_half_width .AND. x(:,idim) .LE. limit ) 
+                 user_mapping(:,idim) = out_A * x(:,idim)**3 + out_B * x(:,idim)**2 + out_C * x(:,idim) + out_D
+               END WHERE
+             ELSE IF ( ilimit .EQ. 1 ) THEN
+               WHERE( x(:,idim) .LE. -box_half_width .AND. x(:,idim) .GE. - limit )
+                 user_mapping(:,idim) = out_A * x(:,idim)**3 - out_B * x(:,idim)**2 + out_C * x(:,idim) - out_D
+               END WHERE
+             END IF
+           END DO
+         END IF
       END DO
 
     END IF ! transform_dir
@@ -2375,7 +2377,7 @@ END SUBROUTINE user_read_command_line_input
     u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       u(:,nmap(1:dim)) = user_mapping(nwlt, t )
+       u(:,nmap(1:dim)) = user_mapping(nwlt, t_local )
     END IF
 
 !    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptationdd

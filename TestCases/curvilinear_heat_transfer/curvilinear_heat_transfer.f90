@@ -605,6 +605,9 @@ CONTAINS
             /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
     END DO
 
+    ! Save the coordinate mapping
+    u(:,nmap(1:dim)) = user_mapping(nwlt, t )
+
   END SUBROUTINE user_additional_vars
 
 
@@ -744,8 +747,6 @@ END SUBROUTINE  user_sgs_force
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
-    PRINT *, 'POST_PROCESS: nwlt',nwlt, 'dA', sumdA
-    u(:,nmap(1:dim)) = user_mapping(nwlt, t )
   END SUBROUTINE user_post_process
 
 END MODULE user_case
