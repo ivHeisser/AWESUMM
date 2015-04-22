@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'Taylor_Green.'
+file_gen = 'Taylor_Green_Re35.'
 results_dir = './results/'
 ###############################################################################################################################################################
 
@@ -47,13 +47,13 @@ coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MN = 2         	#  J_MN
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
@@ -150,7 +150,7 @@ t_end = 2.00000e+01	#  tend
 dt = 2.5000e-02      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08  	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e+00 	#  cflmax
@@ -164,7 +164,7 @@ domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 xyz_mult      = 1, 1, 1      # multiplicity of the problem in each direction for weak scalability
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -313,7 +313,7 @@ max_eps_scale = 0.1  # max chang in (eps/eps_old)**2 - 1.0
 #  A d d i t i o n a l     P a r a m e t e r s
 #
 ########## CASE SETUP #########
-Re = 1600                #  Re: Reynolds number
+Re = 35                #  Re: Reynolds number
 
 
 saveMagVort = T    # save the magnitude of vorticity
