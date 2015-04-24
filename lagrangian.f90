@@ -23,6 +23,9 @@ REAL(pr), ALLOCATABLE, PRIVATE :: bdim(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: rad(:), mass(:), inertia(:)
 REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), phi(:,:), w(:,:), alpha(:,:), accel(:,:), grav_accel(:,:)
 REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), phi_ghost(:,:), w_ghost(:,:),rad_ghost(:)
+REAL(pr), ALLOCATABLE, PRIVATE :: tstar(:)  !stores the time of the last collision for each particle during the time step
+REAL(pr), ALLOCATABLE, PRIVATE :: deltav(:,:), deltaw(:,:) !stores the total change in velocity and momentum for each particle caused by collisions
+
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
 
@@ -91,23 +94,30 @@ CONTAINS
 !		simulation time
 !**********************************************************************
 
-SUBROUTINE timeDrivenMDstep(dt,Fext,Text,simTime,rExt,vExt,phiExt,wExt)
+SUBROUTINE timeDrivenMDstep(dt,Fext,Text,simTime,rExt,vExt,phiExt,wExt,tstarExt,deltavExt,deltawExt)
 
 IMPLICIT NONE
 
 REAL(pr), INTENT(IN) :: dt, Fext(np,dims), simTime, Text(np,2*dims-3)
 REAL(pr), INTENT(INOUT) :: rExt(np,dims), vExt(np,dims), phiExt(np,2*dims-3), wExt(np,2*dims-3)
-
+REAL(pr), INTENT(OUT) :: tstarExt(np)
+REAL(pr), INTENT(OUT) :: deltavExt(np,dims), deltawExt(np,dims)
 
 INTEGER :: i, num
 REAL(pr) :: t0, t1, t2
 LOGICAL :: OK, LASTOK, init_overlap
+REAL(pr) :: accel_save(np,dims), alpha_save(np,2*dims-3)
 
 ! write the input positions and velocities to the global variables
 r(:,:) = rExt(:,:)
 v(:,:) = vExt(:,:)
 phi(:,:) = phiExt(:,:)
 w(:,:) = wExt(:,:)
+
+! initialize tstar to -1 (meaning no collisions have occured), and deltas to zero
+tstar(:) = -1.d0
+deltav(:,:) = 0.d0
+deltaw(:,:) = 0.d0
 
 !Check that there are no overlapping particles or partiles outside system
 CALL checkoverlap(r,init_overlap,num,prd)
@@ -128,6 +138,10 @@ t1 = t0
 t2 = dt
 LASTOK = .TRUE.
 
+! Save accelerations so that they can be restored if the time step needs to be re-done
+accel_save(:,:) = accel(:,:)
+alpha_save(:,:) = alpha(:,:)
+
 1001 CALL advanceMD(t2-t1,simTime+t1,OK)
 
 !IF current step was handeled sucessfully
@@ -141,6 +155,9 @@ IF (OK) THEN
 		vExt(:,:) = v(:,:)
                 phiExt(:,:) = phi(:,:)
 		wExt(:,:) = w(:,:)
+                tstarExt(:) = tstar(:)
+                deltavExt(:,:) = deltav(:,:)
+                deltawExt(:,:) = deltaw(:,:)
 
 #ifdef MULTIPROC !if running in parallel
                 !Send particle information to all processors
@@ -149,6 +166,11 @@ IF (OK) THEN
                    CALL parallel_broadcast_2D_array(vExt,SIZE(vExt))
                    CALL parallel_broadcast_2D_array(phiExt,SIZE(phiExt))
                    CALL parallel_broadcast_2D_array(wExt,SIZE(wExt))
+                   DO i=1,np
+                      CALL parallel_broadcast(tstarExt(i))
+                   END DO
+                   CALL parallel_broadcast_2D_array(deltawExt,SIZE(deltawExt))
+                   CALL parallel_broadcast_2D_array(deltavExt,SIZE(deltavExt))                   
 !                END IF
 #endif
 
@@ -158,6 +180,11 @@ IF (OK) THEN
 	T1 = T2 !set starting time to end of last sucessful step
 	T2 = dt !try rest of time step
 	LASTOK = .TRUE.
+        
+        !save accelerations since the last step was sucessful
+        accel_save(:,:) = accel(:,:)
+        alpha_save(:,:) = alpha(:,:)
+          
 	GOTO 1001  !call advanceMD again
 	END IF
 ELSE
@@ -167,6 +194,10 @@ ELSE
 		STOP
 	ELSE
 		LASTOK = .FALSE.
+                !Reset accelerations back to beginning of unsucceful step
+                accel(:,:) = accel_save(:,:)
+                alpha(:,:) = alpha_save(:,:)
+
 		GOTO 1001 !call advanceMD again
 	END IF
 END IF
@@ -322,6 +353,17 @@ v(:,:) = vNew(:,:)
 phi(:,:) = phiNew(:,:)
 w(:,:) = wNew(:,:)
 
+!Store the time of the last collision 
+DO i=1,numOverlaps
+   IF (cseq(i)%j>0) THEN ! This collision is a particle-particle collision
+      tstar(cseq(i)%i) = cseq(i)%tstar
+      tstar(cseq(i)%j) = cseq(i)%tstar
+      !WRITE(*,*) "COLLISION OCCURED BETWEEN PARTICLES ", cseq(i)%i, "AND ", cseq(i)%j, "AT TSTAR = ", cseq(i)%tstar
+   ELSE !This is a particle-wall collision (only need to store for index i)
+      tstar(cseq(i)%i) = cseq(i)%tstar
+   END IF
+END DO
+
 !!$!write list of collsions in the current time step
 !!$DO i=1,numOverlaps
 !!$IF (cseq(i)%j>0) THEN
@@ -336,6 +378,7 @@ RETURN
 
 !goes to this point if collsions not handled properly, OK is set to false and positiions and velocities are restored.
 1002 OK = .FALSE.
+WRITE(*,*) "WARNING: A PARTICLE IS UNDERGOING MULTIPLE COLLISIONS IN A TIMESTEP"
 RETURN !positions and velocities are not changed.
 
 
@@ -735,6 +778,9 @@ IF (prd(dimc)==1) THEN
 ELSE !non-periodic boundary condition
    !reflect velocity
    v(dimc) = -v(dimc)
+   deltav(ii,dimc) = deltav(ii,dimc) - 2.d0*v(dimc) !total change in velocity caused by wall collision
+   accel(ii,:) = grav_accel(ii,:)  ! set fluid forces on particle ii to zero after collisoin
+   alpha(ii,:) = 0.d0 ! set fluid torques to zero after collision
 END IF
 
 END SUBROUTINE wcollsion
@@ -802,19 +848,39 @@ twoBy7 = 2.0_pr/7.0_pr
 
 IF (nDotG0/mGct0 < twoBy7/(epsT*(1.0_pr+epsN))) THEN 		!If the condition is true then the particles continue to slide through impact
 	vi(:) = vi(:) - (n(:)+epsT*t(:))*nDotG0*(1.0_pr+epsN)*mass(jj)/(mass(jj)+mass(ii))
+        deltav(ii,:) = deltav(ii,:) - (n(:)+epsT*t(:))*nDotG0*(1.0_pr+epsN)*mass(jj)/(mass(jj)+mass(ii))
+
 	vj(:) = vj(:) + (n(:)+epsT*t(:))*nDotG0*(1.0_pr+epsN)*mass(ii)/(mass(jj)+mass(ii))
+        deltav(jj,:) = deltav(jj,:) + (n(:)+epsT*t(:))*nDotG0*(1.0_pr+epsN)*mass(ii)/(mass(jj)+mass(ii))
+
 	wi(:) = wi(:) - (2.5_pr/rad(ii))*nDotG0*nCrosst*epsT*(1.0_pr+epsN)*mass(jj)/(mass(jj)+mass(ii))
+        deltaw(ii,:) = deltaw(ii,:) - (2.5_pr/rad(ii))*nDotG0*nCrosst*epsT*(1.0_pr+epsN)*mass(jj)/(mass(jj)+mass(ii))
+
 	wj(:) = wj(:) - (2.5_pr/rad(jj))*nDotG0*nCrosst*epsT*(1.0_pr+epsN)*mass(ii)/(mass(jj)+mass(ii))
+        deltaw(jj,:) = deltaw(jj,:) - (2.5_pr/rad(jj))*nDotG0*nCrosst*epsT*(1.0_pr+epsN)*mass(ii)/(mass(jj)+mass(ii))
 ELSE 
 	vi(:) = vi(:) - ((1.0_pr+epsN)*nDotG0*n(:) + twoBy7*mGct0*t(:))*mass(jj)/(mass(jj)+mass(ii))
+        deltav(ii,:) = deltav(ii,:) - ((1.0_pr+epsN)*nDotG0*n(:) + twoBy7*mGct0*t(:))*mass(jj)/(mass(jj)+mass(ii))
+
 	vj(:) = vj(:) + ((1.0_pr+epsN)*nDotG0*n(:) + twoBy7*mGct0*t(:))*mass(ii)/(mass(jj)+mass(ii))
+        deltav(jj,:) = deltav(jj,:) + ((1.0_pr+epsN)*nDotG0*n(:) + twoBy7*mGct0*t(:))*mass(ii)/(mass(jj)+mass(ii))
+
 	wi(:) = wi(:) - 5.0_pr/(7.0_pr*rad(ii))*mGct0*nCrosst*mass(jj)/(mass(jj)+mass(ii))
+        deltaw(ii,:) =  deltaw(ii,:)- 5.0_pr/(7.0_pr*rad(ii))*mGct0*nCrosst*mass(jj)/(mass(jj)+mass(ii))
+
 	wj(:) = wj(:) - 5.0_pr/(7.0_pr*rad(jj))*mGct0*nCrosst*mass(ii)/(mass(jj)+mass(ii))
+        deltaw(jj,:) = deltaw(jj,:) - 5.0_pr/(7.0_pr*rad(jj))*mGct0*nCrosst*mass(ii)/(mass(jj)+mass(ii))
 END IF
 
+! Set fluid forces and torques to zero after a collsion (since they change immediately after the collision)
+accel(ii,:) = grav_accel(ii,:)
+accel(jj,:) = grav_accel(jj,:)
+alpha(ii,:) = 0.d0
+alpha(jj,:) = 0.d0
 
 
-END SUBROUTINE collsion
+
+END SUBROUTINE
 
 
 
@@ -1168,9 +1234,12 @@ epsT = epsTExt
 ! Allocate the global variables
 wdims = 2*dims-3
 ALLOCATE(rad(np),mass(np), inertia(np),r(np,dims), v(np,dims), phi(np,wdims), w(np,wdims), alpha(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
+ALLOCATE(tstar(np)) ! Stores the time that the last collision occured
+ALLOCATE(deltav(np,dims),deltaw(np,dims))
 rad(:) = radExt(:)
 mass(:) = massExt(:)
 inertia(:) = inertiaExt(:)
+
 
 
 epsN = 1.0_pr ! these need to become inputs
@@ -1559,14 +1628,14 @@ DO i=1,np
    IF (dims==3) THEN
       WRITE(21,*) (w(i,j),j=1,dims)
    ELSE
-      WRITE(21,*) (w(i,j),j=1,dims), 0
+      WRITE(21,*) (w(i,j),j=1,2*dims-3), 0
    END IF
 END DO
 DO i=1,n_ghost
    IF (dims==3) THEN
       WRITE(21,*) (w_ghost(i,j),j=1,dims)
    ELSE
-      WRITE(21,*) (w_ghost(i,j),j=1,dims), 0
+      WRITE(21,*) (w_ghost(i,j),j=1,2*dims-3), 0
    END IF
 END DO
 
