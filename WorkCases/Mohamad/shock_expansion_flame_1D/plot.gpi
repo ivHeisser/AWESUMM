@@ -1,0 +1,1006 @@
+clear
+reset
+set terminal gif animate delay 0.01
+set output "animate2.gif"
+set isosample 40
+set hidden3d
+p "./results/shock_exp_T2.0000.dat" u 1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0002.dat" u 1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0004.dat" u 1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0006.dat" u 1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0008.dat" u 1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0010.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0012.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0014.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0016.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0018.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0020.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0022.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0024.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0026.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0028.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0030.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0032.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0034.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0036.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0038.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0040.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0042.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0044.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0046.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0048.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0050.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0052.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0054.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0056.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0058.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0060.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0062.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0064.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0066.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0068.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0070.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0072.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0074.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0076.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0078.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0080.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0082.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0084.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0086.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0088.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0090.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0092.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0094.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0096.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0098.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0100.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0102.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0104.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0106.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0108.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0110.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0112.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0114.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0116.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0118.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0120.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0122.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0124.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0126.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0128.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0130.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0132.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0134.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0136.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0138.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0140.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0142.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0144.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0146.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0148.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0150.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0152.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0154.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0156.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0158.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0160.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0162.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0164.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0166.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0168.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0170.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0172.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0174.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0176.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0178.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0180.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0182.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0184.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0186.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0188.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0190.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0192.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0194.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0196.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0198.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0200.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0202.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0204.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0206.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0208.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0210.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0212.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0214.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0216.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0218.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0220.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0222.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0224.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0226.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0228.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0230.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0232.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0234.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0236.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0238.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0240.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0242.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0244.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0246.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0248.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0250.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0252.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0254.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0256.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0258.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0260.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0262.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0264.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0266.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0268.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0270.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0272.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0274.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0276.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0278.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0280.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0282.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0284.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0286.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0288.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0290.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0292.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0294.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0296.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0298.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0300.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0302.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0304.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0306.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0308.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0310.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0312.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0314.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0316.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0318.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0320.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0322.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0324.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0326.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0328.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0330.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0332.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0334.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0336.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0338.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0340.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0342.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0344.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0346.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0348.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0350.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0352.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0354.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0356.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0358.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0360.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0362.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0364.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0366.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0368.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0370.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0372.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0374.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0376.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0378.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0380.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0382.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0384.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0386.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0388.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0390.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0392.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0394.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0396.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0398.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0400.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0402.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0404.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0406.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0408.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0410.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0412.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0414.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0416.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0418.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0420.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0422.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0424.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0426.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0428.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0430.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0432.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0434.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0436.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0438.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0440.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0442.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0444.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0446.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0448.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0450.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0452.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0454.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0456.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0458.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0460.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0462.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0464.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0466.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0468.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0470.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0472.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0474.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0476.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0478.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0480.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0482.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0484.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0486.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0488.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0490.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0492.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0494.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0496.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0498.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0500.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0502.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0504.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0506.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0508.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0510.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0512.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0514.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0516.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0518.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0520.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0522.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0524.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0526.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0528.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0530.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0532.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0534.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0536.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0538.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0540.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0542.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0544.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0546.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0548.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0550.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0552.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0554.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0556.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0558.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0560.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0562.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0564.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0566.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0568.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0570.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0572.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0574.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0576.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0578.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0580.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0582.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0584.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0586.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0588.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0590.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0592.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0594.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0596.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0598.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0600.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0602.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0604.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0606.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0608.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0610.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0612.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0614.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0616.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0618.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0620.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0622.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0624.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0626.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0628.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0630.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0632.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0634.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0636.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0638.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0640.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0642.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0644.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0646.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0648.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0650.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0652.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0654.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0656.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0658.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0660.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0662.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0664.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0666.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0668.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0670.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0672.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0674.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0676.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0678.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0680.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0682.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0684.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0686.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0688.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0690.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0692.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0694.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0696.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0698.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0700.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0702.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0704.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0706.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0708.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0710.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0712.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0714.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0716.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0718.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0720.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0722.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0724.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0726.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0728.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0730.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0732.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0734.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0736.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0738.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0740.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0742.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0744.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0746.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0748.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0750.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0752.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0754.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0756.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0758.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0760.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0762.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0764.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0766.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0768.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0770.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0772.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0774.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0776.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0778.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0780.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0782.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0784.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0786.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0788.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0790.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0792.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0794.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0796.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0798.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0800.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0802.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0804.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0806.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0808.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0810.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0812.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0814.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0816.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0818.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0820.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0822.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0824.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0826.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0828.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0830.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0832.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0834.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0836.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0838.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0840.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0842.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0844.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0846.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0848.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0850.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0852.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0854.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0856.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0858.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0860.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0862.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0864.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0866.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0868.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0870.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0872.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0874.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0876.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0878.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0880.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0882.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0884.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0886.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0888.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0890.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0892.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0894.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0896.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0898.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0900.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0902.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0904.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0906.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0908.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0910.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0912.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0914.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0916.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0918.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0920.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0922.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0924.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0926.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0928.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0930.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0932.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0934.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0936.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0938.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0940.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0942.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0944.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0946.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0948.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0950.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0952.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0954.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0956.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0958.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0960.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0962.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0964.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0966.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0968.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0970.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0972.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0974.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0976.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0978.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0980.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0982.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0984.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0986.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0988.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0990.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0992.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0994.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0996.dat" u  1:7
+set yrange [0.0:3.0];
+p "./results/shock_exp_T2.0998.dat" u  1:7
+set yrange [0.0:3.0];
