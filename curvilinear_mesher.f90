@@ -4,9 +4,10 @@
 !*****************************************************
 
 MODULE curvilinear_mesher
-  use parallel
-  use precision
-  use nonlinear
+  USE nonlinear
+  USE parallel
+  USE precision
+  USE wlt_trns_util_mod
   IMPLICIT NONE
 
   PUBLIC :: elliptic_mesh_generator
@@ -16,15 +17,23 @@ MODULE curvilinear_mesher
   CONTAINS
 
   ! The elliptic mesher interface
-  SUBROUTINE elliptic_mesh_generator( computational_coords, physical_coords, nlocal, tol2, clip )
+  SUBROUTINE elliptic_mesh_generator( computational_coords, physical_coords, nlocal, tol2, clip, jlev_loc )
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT(IN)     ::computational_coords
-    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT(OUT)    :: physical_coords
+    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (IN)    ::computational_coords
+    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (OUT)   :: physical_coords
     INTEGER, DIMENSION(dim),                 INTENT (INOUT) :: clip
     REAL(pr),                                INTENT (IN)    :: tol2
+    INTEGER,                                 INTENT (IN)    :: jlev_loc
     
     REAL (pr), DIMENSION(1:nlocal, 1:dim) :: f
+
+    INTEGER :: idim
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
 
     IF ( dim .NE. 2 ) THEN
        IF ( par_rank .EQ. 0 ) PRINT *, 'nonlinear mesher only set up for 2D.  Exiting...'
@@ -35,6 +44,28 @@ MODULE curvilinear_mesher
 
 
     f(:,:) = 0.0_pr
+
+    ! Boundary Conditions
+    i_p_face(0) = 1
+    DO idim=1,dim
+       i_p_face(idim) = i_p_face(idim-1)*3
+    END DO
+    
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          
+          CALL get_all_indices_by_face (face_type, jlev_loc, nloc, iloc)
+          
+          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+             IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+                f(iloc(1:nloc),1) =  physical_coords( iloc(1:nloc), 1 )               !Dirichlet conditions
+                f(iloc(1:nloc),2) =  2.0_pr * physical_coords( iloc(1:nloc), 2 )               !Dirichlet conditions
+             END IF
+          END IF
+       END IF
+    END DO
+    
     CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), f(:,1:dim) , tol2, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, verb=1 )  !
 
 
@@ -50,6 +81,11 @@ MODULE curvilinear_mesher
     REAL (pr), DIMENSION (ne_local*ne_local,nlocal,dim) :: du, d2u
     REAL (pr), DIMENSION (nlocal,ne_local*dim) :: du_reshape
     REAL (pr), DIMENSION (nlocal)         :: alpha, beta, gam 
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
 
     CALL c_diff_fast (ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim)
     alpha(:) = du(1,:,2)**2 + du(2,:,2)**2
@@ -85,6 +121,29 @@ MODULE curvilinear_mesher
     Meshing_Poisson2D(shift+1:shift+nlocal) = Meshing_Poisson2D(shift+1:shift+nlocal) &
                 - 2.0_pr * beta(:) * du(1+dim,:,2) 
 
+    ! Boundary Conditions
+    i_p_face(0) = 1
+    DO idim=1,dim
+       i_p_face(idim) = i_p_face(idim-1)*3
+    END DO
+    
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          
+          CALL get_all_indices_by_face (face_type, jlev_loc, nloc, iloc)
+          
+          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+             DO ie = 1,dim
+                shift = nlocal*(ie-1)
+                IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+                   Meshing_Poisson2D(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))                !Dirichlet conditions
+                END IF
+             END DO
+          END IF
+       END IF
+    END DO
+
 
   END FUNCTION Meshing_Poisson2D
 
@@ -104,6 +163,11 @@ MODULE curvilinear_mesher
     REAL (pr), DIMENSION (nlocal,dim*dim) :: du_reshape_prev
 
     INTEGER :: ie, shift, idim
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
 
 
     CALL c_diff_diag ( du_diag, d2u_diag, jlev_loc, nlocal, meth, meth, 11)
@@ -152,6 +216,31 @@ MODULE curvilinear_mesher
                 - 2.0_pr * du(2,:,2)*du_diag(:,1)* duSECOND(1+dim,:,2) &
                 - 2.0_pr * du(2,:,2)*du(2,:,1)* d2u_diag(:,2) 
 
+
+
+
+    ! Boundary Conditions
+    i_p_face(0) = 1
+    DO idim=1,dim
+       i_p_face(idim) = i_p_face(idim-1)*3
+    END DO
+
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          
+          CALL get_all_indices_by_face (face_type, jlev_loc, nloc, iloc)
+          
+          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+             DO ie = 1,dim
+                shift = nlocal*(ie-1)
+                IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+                   Meshing_Poisson2D_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                END IF
+             END DO
+          END IF
+       END IF
+    END DO
 
 
   END FUNCTION Meshing_Poisson2D_diag
