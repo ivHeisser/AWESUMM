@@ -61,14 +61,11 @@ CONTAINS
     END IF
 
     n_integrated = 1
-    !n_time_levels = 1  !--3 time levels
-
-    !n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1 + dim !-- heat flux pressure, curvilinear mapping coordinates
     n_var = n_integrated + n_var_additional !--Total number of variables
 
-    n_var_exact = 0 !2 !--One exact solution for u,v,w
+    n_var_exact = 0 !--One exact solution for u,v,w
 
     n_var_pressure  = n_integrated + 1 !pressure
 
@@ -140,18 +137,9 @@ CONTAINS
     n_var_save(1:n_var) = .TRUE. ! save all for restarting code
 
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    !n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
-    n_var_exact = 0 !MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+    n_var_exact = 0 
 
     !
     ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
@@ -165,8 +153,6 @@ CONTAINS
 
     IF (verb_level.GT.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-     !  PRINT *, 'n_time_levels = ',n_time_levels
-     !  PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -197,14 +183,6 @@ CONTAINS
     DOUBLE PRECISION :: DERF
     EXTERNAL :: DERF
 
-    !t_zero = 0.0_pr
-    !IF(t_local == 0) t_zero = 1.0e-12_pr
-    !DO i =1, nlocal
-    !   u(i,1) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
-    !        /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
-    !END DO
-
-    !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
    
 
   END SUBROUTINE  user_exact_soln
@@ -598,6 +576,8 @@ CONTAINS
     DOUBLE PRECISION :: DERF
     EXTERNAL :: DERF
 
+    u(:,nmap(1:dim)) = user_mapping(nwlt, t )
+
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     DO i =1, nwlt
@@ -605,8 +585,6 @@ CONTAINS
             /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
     END DO
 
-    ! Save the coordinate mapping
-    u(:,nmap(1:dim)) = user_mapping(nwlt, t )
 
   END SUBROUTINE user_additional_vars
 
