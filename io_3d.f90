@@ -2158,7 +2158,6 @@ CONTAINS
     
     ! clean memory
     IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
-    IF (ASSOCIATED(indx_DB_ptr)) DEALLOCATE (indx_DB_ptr)
     IF (ASSOCIATED(mxyz_tmp)) DEALLOCATE (mxyz_tmp)
     IF (ASSOCIATED(prd_tmp)) DEALLOCATE (prd_tmp)
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
@@ -3173,7 +3172,6 @@ CONTAINS
     
     ! clean memory
     IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
-    IF (ASSOCIATED(indx_DB_ptr)) DEALLOCATE (indx_DB_ptr)
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
 
   END SUBROUTINE read_solution_aux_2
@@ -3322,7 +3320,7 @@ CONTAINS
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
 
-    IF (ASSOCIATED(scl)) DEALLOCATE (scl)
+    !IF (ASSOCIATED(scl)) DEALLOCATE (scl)   ERIC: is scl allocated/deallocated used within?  Why is it in this subroutine at all?  just a dummy?
 
   END SUBROUTINE  read_solution_dim
 
