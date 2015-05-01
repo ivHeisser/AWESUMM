@@ -49,6 +49,7 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
+    USE curvilinear
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -62,7 +63,10 @@ CONTAINS
 
     n_integrated = 1
 
-    n_var_additional = 1 + dim !-- heat flux pressure, curvilinear mapping coordinates
+    n_var_additional = 1 !-- heat flux pressure, curvilinear mapping coordinates
+    IF( ANY(transform_dir(1:dim)>0) ) n_var_additional = n_var_additional + dim
+
+
     n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0 !--One exact solution for u,v,w
@@ -70,10 +74,12 @@ CONTAINS
     n_var_pressure  = n_integrated + 1 !pressure
 
 
-    IF ( ALLOCATED( nmap ) ) DEALLOCATE(nmap); ALLOCATE(nmap(dim))
-    DO i = 1,dim
-       nmap(i) = n_var - dim + i
-    END DO
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+      IF ( ALLOCATED( nmap ) ) DEALLOCATE(nmap); ALLOCATE(nmap(dim))
+      DO i = 1,dim
+        nmap(i) = n_var - dim + i
+      END DO
+    END IF  
 
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -92,9 +98,11 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'T  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'pressure '
 
-       IF(dim >= 1) WRITE (u_variable_names(n_var + 1 - dim), u_variable_names_fmt) 'X '
-       IF(dim >= 2) WRITE (u_variable_names(n_var + 2 - dim), u_variable_names_fmt) 'Y '
-       IF(dim >= 3) WRITE (u_variable_names(n_var + 3 - dim), u_variable_names_fmt) 'Z '
+       IF( ANY(transform_dir(1:dim)>0) ) THEN
+          IF(dim >= 1) WRITE (u_variable_names(nmap(1)), u_variable_names_fmt) 'X '
+          IF(dim >= 2) WRITE (u_variable_names(nmap(2)), u_variable_names_fmt) 'Y '
+          IF(dim >= 3) WRITE (u_variable_names(nmap(3)), u_variable_names_fmt) 'Z '
+       END IF
     END IF
 
     !
@@ -112,14 +120,20 @@ CONTAINS
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
 
-    n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !--After first time step adapt on 
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+       DO i = 1,dim
+          IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !--Only adapt on non-periodic coordinates
+       END DO
+    END IF
 
     !--integrated variables at first time level
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:n_integrated,0) = .TRUE.  
-    n_var_interpolate(nmap(1:dim),0) = .TRUE.  
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+       n_var_interpolate(nmap(1:dim),0:1) = .TRUE.  
+    END IF
     
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate(1:n_integrated,1) = .TRUE. 
@@ -568,6 +582,7 @@ CONTAINS
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE curvilinear
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -576,7 +591,9 @@ CONTAINS
     DOUBLE PRECISION :: DERF
     EXTERNAL :: DERF
 
-    u(:,nmap(1:dim)) = user_mapping(nwlt, t )
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+       u(:,nmap(1:dim)) = user_mapping(nwlt, t )
+    END IF
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr

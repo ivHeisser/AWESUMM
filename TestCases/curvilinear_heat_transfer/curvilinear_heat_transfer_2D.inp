@@ -15,16 +15,15 @@
 file_gen = 'cylindrical_conduction2D.'
 results_dir = 'results'
 dimension = 2		#  dim (2,3), # of dimensions
+
+
+
+verb_level = 2 
+
 IC_restart_mode = 0      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
-
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_restart_station  = 0003            #  ICrestart_station, after restart the next station number to use
+IC_filename = './results/cylindrical_conduction2D_restart.0003.res'
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
-
-
-#verb_level = 1 
-
-IC_filename = ''
 
 
 
@@ -77,7 +76,7 @@ t_end = 1.00000e+01	#  tend  1.50000e+00
 dt = 1.0000000e-07	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-07	#  dtwrite 1.0000000e-02 
 t_adapt = 0.e+10        # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
