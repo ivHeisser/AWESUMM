@@ -25,7 +25,7 @@ REAL(pr), ALLOCATABLE, PRIVATE :: r(:,:), v(:,:), phi(:,:), w(:,:), alpha(:,:), 
 REAL(pr), ALLOCATABLE, PRIVATE :: r_ghost(:,:), v_ghost(:,:), phi_ghost(:,:), w_ghost(:,:),rad_ghost(:)
 REAL(pr), ALLOCATABLE, PRIVATE :: tstar(:)  !stores the time of the last collision for each particle during the time step
 REAL(pr), ALLOCATABLE, PRIVATE :: deltav(:,:), deltaw(:,:) !stores the total change in velocity and momentum for each particle caused by collisions
-
+REAL(pr), ALLOCATABLE, PRIVATE :: dtstarmin(:) !stores the smallest time between multiple collisions for a particle
 
 TYPE(clist), ALLOCATABLE, PRIVATE :: cseq(:)
 
@@ -94,13 +94,13 @@ CONTAINS
 !		simulation time
 !**********************************************************************
 
-SUBROUTINE timeDrivenMDstep(dt,Fext,Text,simTime,rExt,vExt,phiExt,wExt,tstarExt,deltavExt,deltawExt)
+SUBROUTINE timeDrivenMDstep(dt,Fext,Text,simTime,rExt,vExt,phiExt,wExt,tstarExt,deltavExt,deltawExt,dtstarminExt)
 
 IMPLICIT NONE
 
 REAL(pr), INTENT(IN) :: dt, Fext(np,dims), simTime, Text(np,2*dims-3)
 REAL(pr), INTENT(INOUT) :: rExt(np,dims), vExt(np,dims), phiExt(np,2*dims-3), wExt(np,2*dims-3)
-REAL(pr), INTENT(OUT) :: tstarExt(np)
+REAL(pr), INTENT(OUT) :: tstarExt(np), dtstarminExt(np)
 REAL(pr), INTENT(OUT) :: deltavExt(np,dims), deltawExt(np,dims)
 
 INTEGER :: i, num
@@ -118,6 +118,7 @@ w(:,:) = wExt(:,:)
 tstar(:) = -1.d0
 deltav(:,:) = 0.d0
 deltaw(:,:) = 0.d0
+dtstarmin(:) = -1.d0
 
 !Check that there are no overlapping particles or partiles outside system
 CALL checkoverlap(r,init_overlap,num,prd)
@@ -158,6 +159,7 @@ IF (OK) THEN
                 tstarExt(:) = tstar(:)
                 deltavExt(:,:) = deltav(:,:)
                 deltawExt(:,:) = deltaw(:,:)
+                dtstarminExt(:) = dtstarmin(:)
 
 #ifdef MULTIPROC !if running in parallel
                 !Send particle information to all processors
@@ -168,6 +170,7 @@ IF (OK) THEN
                    CALL parallel_broadcast_2D_array(wExt,SIZE(wExt))
                    DO i=1,np
                       CALL parallel_broadcast(tstarExt(i))
+                      CALL parallel_broadcast(dtstarminExt(i))
                    END DO
                    CALL parallel_broadcast_2D_array(deltawExt,SIZE(deltawExt))
                    CALL parallel_broadcast_2D_array(deltavExt,SIZE(deltavExt))                   
@@ -356,12 +359,30 @@ w(:,:) = wNew(:,:)
 !Store the time of the last collision 
 DO i=1,numOverlaps
    IF (cseq(i)%j>0) THEN ! This collision is a particle-particle collision
-      tstar(cseq(i)%i) = cseq(i)%tstar
+
+      ! If multiple collisions have occured, store the dtstarmin (minimum time between collisions)
+      IF (tstar(cseq(i)%i) > 0.d0) THEN
+         dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i),dtstarmin(cseq(i)%i))
+      END IF
+      IF (tstar(cseq(i)%j) > 0.d0) THEN
+         dtstarmin(cseq(i)%j) = MIN(cseq(i)%tstar - tstar(cseq(i)%j),dtstarmin(cseq(i)%j))
+      END IF
+
+      tstar(cseq(i)%i) = cseq(i)%tstar ! overwrite the time of the last collision
       tstar(cseq(i)%j) = cseq(i)%tstar
       !WRITE(*,*) "COLLISION OCCURED BETWEEN PARTICLES ", cseq(i)%i, "AND ", cseq(i)%j, "AT TSTAR = ", cseq(i)%tstar
+
    ELSE !This is a particle-wall collision (only need to store for index i)
-      tstar(cseq(i)%i) = cseq(i)%tstar
+
+      ! If multiple collisions have occured, store the dtstarmin (minimum time between collisions)
+      IF (tstar(cseq(i)%i) > 0.d0) THEN
+         dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i) , dtstarmin(cseq(i)%i))
+      END IF
+
+      tstar(cseq(i)%i) = cseq(i)%tstar ! overwrite the time of the last collision
    END IF
+
+
 END DO
 
 !!$!write list of collsions in the current time step
@@ -1234,7 +1255,7 @@ epsT = epsTExt
 ! Allocate the global variables
 wdims = 2*dims-3
 ALLOCATE(rad(np),mass(np), inertia(np),r(np,dims), v(np,dims), phi(np,wdims), w(np,wdims), alpha(np,wdims), cseq(np+np*(np-1)), accel(np,dims))
-ALLOCATE(tstar(np)) ! Stores the time that the last collision occured
+ALLOCATE(tstar(np),dtstarmin(np)) ! Stores the time that the last collision occured
 ALLOCATE(deltav(np,dims),deltaw(np,dims))
 rad(:) = radExt(:)
 mass(:) = massExt(:)

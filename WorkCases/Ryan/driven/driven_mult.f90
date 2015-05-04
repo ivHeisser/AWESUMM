@@ -89,7 +89,7 @@ MODULE Brinkman
   REAL (pr), DIMENSION(:), ALLOCATABLE  :: accel, vel, pos ! Obstacle dynamic params and position
   REAL (pr), DIMENSION(:,:), ALLOCATABLE  :: accels, vels, poss ! Many spheres
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: ang_vels, ang_poss
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: tstar ! Time that the collision occured for each particle
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: tstar, dtstarmin ! Time that the collision occured for each particle
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: deltaw, deltav
 
   ! Ryan
@@ -1209,6 +1209,7 @@ CONTAINS
     ALLOCATE(poss(dim, Nsp))
     ALLOCATE(inertias(Nsp))
     ALLOCATE(tstar(Nsp))
+    ALLOCATE(dtstarmin(Nsp))
     ALLOCATE(deltav(dim,Nsp))
     ALLOCATE(deltaw(dim,Nsp))
     xsps(:)= 0.0_pr
@@ -4414,6 +4415,7 @@ CONTAINS
        CALL user_dist (nwlt, t, DISTANCE=dist, NORMAL=norm, U_TARGET=u_target, COLOR=penal_color)
 
        tstar(:) = -1.d0 ! reset tstar because it is not set for the first time step
+       dtstarmin(:) = -1.d0
        deltav(:,:) = 0.d0
        deltaw(:,:) = 0.d0
        IF (t > t_begin) THEN
@@ -4426,7 +4428,7 @@ CONTAINS
           v_par = TRANSPOSE(vels(:,1:Nsp))
           phi_par = TRANSPOSE(ang_poss(1:2*dim-3,1:Nsp))
           w_par = TRANSPOSE(ang_vels(1:2*dim-3,1:Nsp))   ! This needs to be included when we add angular velocity
-          CALL timeDrivenMDstep(dt,F_par,T_par,t,r_par,v_par,phi_par,w_par,tstar,deltav_par,deltaw_par)  ! This advances the particles by dt (accounting for collisions) and returns the new values for r_par, v_par, w_par
+          CALL timeDrivenMDstep(dt,F_par,T_par,t,r_par,v_par,phi_par,w_par,tstar,deltav_par,deltaw_par,dtstarmin)  ! This advances the particles by dt (accounting for collisions) and returns the new values for r_par, v_par, w_par
           poss(:,1:Nsp) = TRANSPOSE(r_par)
           vels(:,1:Nsp) = TRANSPOSE(v_par)
           ang_poss(1:2*dim-3,1:Nsp) = TRANSPOSE(phi_par)
@@ -4453,6 +4455,7 @@ CONTAINS
           PRINT *, 'position: ', poss(1,1:Nsp)
           PRINT *, 'angular velocity: ', ang_vels(1,1:Nsp)
           PRINT *, 'tstar: ', tstar(1:Nsp)
+          PRINT *, 'dtstarmin: ', dtstarmin(1:Nsp)
           DO iii=1,Nsp
              PRINT *, 'deltav particle ', iii, ' = ', deltav(:,iii)
              PRINT *, 'deltaw particle ', iii, ' = ', deltaw(:,iii) 
