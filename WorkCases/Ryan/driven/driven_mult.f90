@@ -4272,6 +4272,9 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl_particle
+    REAL (pr) :: CFLparticle
+
     IF (it>0) dt_original = mydt_orig
 
     use_default = .FALSE.
@@ -4304,13 +4307,16 @@ CONTAINS
        cfl(:,i)      = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
        cfl_conv(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))        ) * dt/h_arr(i,:)
        cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
+       cfl_particle(:,i) = ABS(U_TARGET(:,i))*dt/h_arr(i,:)  !calculate particle cfl based on u_target (is zero outside particle)
     END DO
     CFLreport = MAXVAL(cfl(:,:))
     CFLconv   = MAXVAL(cfl_conv(:,:))
     CFLacou   = MAXVAL(cfl_acou(:,:))
+    CFLparticle = MAXVAL(cfl_particle(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLreport)
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
+    CALL parallel_global_sum(REALMAXVAL=CFLparticle)
     min_h = MINVAL(h(1,1:dim)/2**(j_mx - 1))
     CALL parallel_global_sum(REALMINVAL=min_h)
     mynwlt_global = nwlt
@@ -4323,10 +4329,11 @@ CONTAINS
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
     MAreport = maxMa
+
     IF (convcfl) THEN  !use acoustic cfl for initial states when acoustics dominate
-       cfl_out = MAX(cfl_out, CFLconv)
+       cfl_out = MAX(cfl_out, CFLconv, CFLparticle)
     ELSE
-       cfl_out = MAX(cfl_out, CFLreport)
+       cfl_out = MAX(cfl_out, CFLreport, CFLparticle)
     END IF
     IF( (time_integration_method .NE. 1) .AND. (time_integration_method .NE. 2) ) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     !calculate current Re_tau
@@ -4336,7 +4343,7 @@ CONTAINS
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
-       PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou
+       PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou, 'CFLparticle= ', CFLparticle
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
        !PRINT *, 'Re_tau = ', Re_tau
        !PRINT *, 'it     = ', it,             '  t       = ', t

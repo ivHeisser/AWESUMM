@@ -234,7 +234,7 @@ LOGICAL, INTENT(OUT) :: OK
 
 INTEGER :: i, j, k, ii, jj, numOverlaps
 
-REAL(pr) :: rNew(np,dims), vNew(np,dims), phiNew(np,2*dims-3), wNew(np,2*dims-3)
+REAL(pr) :: rNew(np,dims), vNew(np,dims), phiNew(np,2*dims-3), wNew(np,2*dims-3), deltavSave(np,dims), deltawSave(np,2*dims-3)
 REAL(pr) :: t1 = 0.0_pr, t2
 
 TYPE(clist) :: cTemp
@@ -246,6 +246,8 @@ rNew(:,:) = r(:,:)
 vNew(:,:) = v(:,:)
 phiNew(:,:) = phi(:,:)
 wNew(:,:) = w(:,:)
+deltavSave(:,:) = deltav(:,:) !store these quantities in case the step is not sucessful
+deltawSave(:,:) = deltaw(:,:)
 
 t2 = dt	!propagate until time dt
 
@@ -362,10 +364,18 @@ DO i=1,numOverlaps
 
       ! If multiple collisions have occured, store the dtstarmin (minimum time between collisions)
       IF (tstar(cseq(i)%i) > 0.d0) THEN
-         dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i),dtstarmin(cseq(i)%i))
+         IF (dtstarmin(cseq(i)%i) == -1.d0) THEN  !IF there is no value in dtstarmin then add this value
+            dtstarmin(cseq(i)%i) = cseq(i)%tstar - tstar(cseq(i)%i)
+         ELSE !If there already is a value in dtstarmin, then take the minimum of the previous value and current one
+            dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i),dtstarmin(cseq(i)%i))
+         END IF
       END IF
       IF (tstar(cseq(i)%j) > 0.d0) THEN
-         dtstarmin(cseq(i)%j) = MIN(cseq(i)%tstar - tstar(cseq(i)%j),dtstarmin(cseq(i)%j))
+         IF (dtstarmin(cseq(i)%j) == -1.d0) THEN
+            dtstarmin(cseq(i)%j) = cseq(i)%tstar - tstar(cseq(i)%j)
+         ELSE
+            dtstarmin(cseq(i)%j) = MIN(cseq(i)%tstar - tstar(cseq(i)%j),dtstarmin(cseq(i)%j))
+         END IF
       END IF
 
       tstar(cseq(i)%i) = cseq(i)%tstar ! overwrite the time of the last collision
@@ -376,7 +386,11 @@ DO i=1,numOverlaps
 
       ! If multiple collisions have occured, store the dtstarmin (minimum time between collisions)
       IF (tstar(cseq(i)%i) > 0.d0) THEN
-         dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i) , dtstarmin(cseq(i)%i))
+         IF (dtstarmin(cseq(i)%i) == -1.d0) THEN
+            dtstarmin(cseq(i)%i) = cseq(i)%tstar - tstar(cseq(i)%i)
+         ELSE
+            dtstarmin(cseq(i)%i) = MIN(cseq(i)%tstar - tstar(cseq(i)%i) , dtstarmin(cseq(i)%i))
+         END IF
       END IF
 
       tstar(cseq(i)%i) = cseq(i)%tstar ! overwrite the time of the last collision
@@ -400,6 +414,8 @@ RETURN
 !goes to this point if collsions not handled properly, OK is set to false and positiions and velocities are restored.
 1002 OK = .FALSE.
 WRITE(*,*) "WARNING: A PARTICLE IS UNDERGOING MULTIPLE COLLISIONS IN A TIMESTEP"
+deltav(:,:) = deltavSave(:,:) !restore the deltav and deltaw since any collisions in this step will not be used
+deltaw(:,:) = deltawSave(:,:)
 RETURN !positions and velocities are not changed.
 
 
