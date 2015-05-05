@@ -35,6 +35,7 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE SGS_compressible
   USE hyperbolic_solver
   USE penalization
   !  USE wlt_trns_mod
@@ -351,7 +352,7 @@ PROGRAM wavelet_transform
 
      CALL user_post_process
 
-     IF(flag == 1 .AND. sgsmodel /= 0) THEN
+     IF(flag == 1 .AND. ( sgsmodel /= 0 .OR. sgsmodel_compressible >= 1 ) ) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
@@ -361,8 +362,9 @@ PROGRAM wavelet_transform
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
            PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
         END IF
-        CALL sgs_model_setup( nwlt )
-        CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
+        IF( sgsmodel_compressible >= 1 ) CALL sgs_compressible_model_setup( nwlt )
+        IF( sgsmodel /= 0 ) CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
+        IF( sgsmodel /= 0 ) CALL sgs_model_setup( nwlt )
      END IF
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
      CALL user_stats(u, j_mn, flag)
@@ -1023,7 +1025,6 @@ PROGRAM wavelet_transform
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_start(1)
 
-
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
   
@@ -1066,7 +1067,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  sgsmodel >= 1 .OR. sgsmodel_compressible >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -1110,7 +1111,7 @@ PROGRAM wavelet_transform
         END IF
 
      END IF
-     
+     IF( sgsmodel_compressible >= 1 ) CALL sgs_compressible_model_setup( nwlt )
      !
      ! Calculate hyperbolic module variables
      ! 

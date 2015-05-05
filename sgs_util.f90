@@ -8,6 +8,8 @@ MODULE SGS_util
   
   INTEGER, PUBLIC :: n_var_SGSD      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
   INTEGER, PUBLIC :: n_var_RD        ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
+  INTEGER, PUBLIC :: n_var_SCL_SGSD      ! Local Scalar SGS      Dissipation                ! Spatial Adaptive Epsilon
+  INTEGER, PUBLIC :: n_var_SCL_RD        ! Local Scalar Resolved Dissipation                ! Spatial Adaptive Epsilon
   LOGICAL, PUBLIC :: saveSGSD                                                    ! Spatial Adaptive Epsilon
   REAL (pr), PUBLIC :: EpsSpatial_Forcing_TimeScale                              ! Spatial Adaptive Epsilon
   
