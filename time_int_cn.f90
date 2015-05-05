@@ -156,10 +156,10 @@ CONTAINS
           u = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
        END IF
        t_local = t_local + dt
-       IF(err<tol3/2.0_pr) THEN
-          dt = MIN(dtmax,1.25_pr*dt)
-          IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
-       END IF
+!!$       IF(err<tol3/2.0_pr) THEN
+!!$          dt = MIN(dtmax,1.25_pr*dt)
+!!$          IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
+!!$       END IF
     ELSE !--Non-adaptive time step
        !user_chi is set up for t_local + dt in wlt_3d_main
        IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
@@ -192,7 +192,7 @@ CONTAINS
 
     INTEGER,                         INTENT (IN)   :: nwlt_in
     REAL (pr), DIMENSION (nwlt_in),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(IN)    :: u_in
+    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(INOUT)    :: u_in
     REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(OUT)   :: u_out
     REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(INOUT) :: du
     REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
