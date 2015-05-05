@@ -150,7 +150,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, verb_level, do_pre_init_DB )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, do_pre_init_DB )
     USE precision
     USE share_consts
     USE pde
@@ -162,7 +162,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB
     USE wlt_trns_util_mod  ! imp6
     USE parallel           ! par_rank
-    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
+    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL, RE_PARTITION
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
     LOGICAL, INTENT(IN), OPTIONAL :: do_pre_init_DB
@@ -176,8 +176,8 @@ CONTAINS
     j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
 #ifdef MULTIPROC
-    domain_meth_old = domain_meth         ! original domain decomposition
-    domain_meth = -1                      !
+    domain_meth_old = domain_meth            ! original domain decomposition
+    IF(.NOT.RE_PARTITION)domain_meth = -1    ! use original partition if no repartitioning set
 #endif
 
     
@@ -282,7 +282,7 @@ CONTAINS
         
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
     WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
 
@@ -378,7 +378,10 @@ CONTAINS
     INTEGER, ALLOCATABLE :: node_to_recv(:)
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
-    
+   
+    NULLIFY(add_coord)
+    NULLIFY(add_u)
+ 
     
     ! set integer variable numbers
     i_level = 0
@@ -820,7 +823,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
        WRITE (*,'("       res2vis [OPTIONS] [IN_FILE] [TIME_END] [TIME_STEP]")')
-       WRITE (*,'("       [mpirun -np [N_PROC]] res2vis ...")')
+       WRITE (*,'("       [mpirun -np [N_PROC]] res2vis -m [PARTITION METHOD] [OPTIONS] ...")')
        WRITE (*,'("Convert data from .res file(s) to a visualizable format.")')
        WRITE (*,'(" ")')
        WRITE (*,'("Help options:")')
@@ -832,9 +835,9 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-!!$       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
-!!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
-!!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
+       WRITE (*,'("  -m <method>            Required for parallel execution, ignored in serial: ")')
+       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
+       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
@@ -885,10 +888,10 @@ CONTAINS
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
-       WRITE (*,'("Warnings:")')
-       WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
-       WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
-       WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+       !WRITE (*,'("Warnings:")')
+       !WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
+       !WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
+       !WRITE (*,'("    Each processor expects one input file during a parallel run.")')
 
     END IF
     CALL parallel_finalize
@@ -965,7 +968,7 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
-       rand_domain_limit, ENSGHT_OUTPUT)
+       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -973,7 +976,7 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
@@ -981,7 +984,9 @@ CONTAINS
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i, j, name_counter, iargc
-    
+   
+    LOGICAL :: domain_meth_set = .FALSE.
+ 
     ! default values -------
     begin_station_num = 1             ! enter the loop once
     end_station_num = 1               !
@@ -1005,6 +1010,7 @@ CONTAINS
     debug_level = 0                   ! debug_level to be passed to the transform etc.
     PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
     rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
+    RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     ! default values -------
 
     i = 1
@@ -1027,6 +1033,15 @@ CONTAINS
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
+#ifdef MULTIPROC
+             IF ( tmp(j:j).EQ.'m' ) THEN
+                domain_meth_set = .TRUE. 
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
+                IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE. 
+             END IF
+#endif
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -1110,6 +1125,25 @@ CONTAINS
           par_name = TRIM(par_rank_str)
        END IF
     END IF
+#ifdef MULTIPROC
+    IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION ) THEN
+       IF( par_rank .EQ. 0 ) THEN
+          WRITE (*,'("WARNING: Cannot re-partition the domain AND preserve the original decomposition.")')
+          WRITE (*,'("WARNING: Re-partitioning")')
+          WRITE (*,'(" ")')
+       END IF
+       PRESERVE_DECOMPOSITION = .FALSE.
+    END IF
+    IF( domain_meth_set .EQ. .FALSE. ) THEN
+       IF( par_rank .EQ. 0 ) THEN
+          WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")') 
+          WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")') 
+          WRITE (*,'("  res2vis to be run on the same number of processors). See help for other options")')
+          WRITE (*,'(" ")')
+       END IF
+       CALL usage_res2vis
+    END IF
+#endif
     ! --- WARNING ---
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     

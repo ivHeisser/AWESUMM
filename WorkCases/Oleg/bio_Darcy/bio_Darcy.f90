@@ -70,20 +70,13 @@ CONTAINS
 
     n_integrated = 2 ! uvw - # of equations to solve without SGS model
  
-    n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
-    
-    n_time_levels = 1  !--# time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
-    n_var_additional = n_var_additional + 1 !--1 pressure at one time level
+    n_var_additional = 1 !--1 pressure at one time level
+    n_var_pressure  = n_integrated + n_var_additional !pressure
 
     n_var_exact = 0 !--No exact solution 
     IF(testmeth == 1) n_var_exact = 1
 
-    n_var_pressure  = n_integrated + 1 !pressure
-
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+    n_var = n_integrated + n_var_additional !--Total number of variables
 
     !
     !--Allocate logical arrays 
@@ -161,15 +154,6 @@ CONTAINS
     END IF
 
     !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-    !
     ! Set the maximum number of components for which we have an exact solution
     !
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -186,8 +170,6 @@ CONTAINS
     Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
 
     PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
     PRINT *, 'n_var = ',n_var 
     PRINT *, 'n_var_exact = ',n_var_exact 
     PRINT *, '*******************Variable Names*******************'
@@ -1262,119 +1244,6 @@ CONTAINS
     u(:,2) = MAX(0.0_pr,u(:,2))
 
   END SUBROUTINE user_post_process
-
-
-SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
-    !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
-    !written by Scott Reckinger
-    !
-    !PARAMETERS:
-    !   smoothu      - Both input and output of field that will be smoothed
-    !   nlocal       - field size (number of points in smoothu)
-    !   ne_local     - number of variables in smoothu
-    !   methdiff     - meth for c_diff_fast (0 or 1 for central, 2 or 3 for backward, 4 or 5 for forward; even for low order, odd for high order)
-    !   IDdiff       - ID for c_diff_fast (+/- [10, 01, or 11])
-    !   diffdir      - direction of diffusion (0 = all directions, [1, 2, or 3] = diffuse only in that direction)
-    !   Dfac_loc     - factor applied to stability requirement for dt (1 = at stability requirement, 0.1 = one tenth of stability requirement)
-    !   delta_loc    - approximate post-smoothing diffusion thickness for and input step function, used to set total diffusion time; set <0 to use deltadel_loc
-    !   deltadel_loc - sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness, used to set total diffusion time; only if delta_loc<0
-    !   j_sm_in      - level to set dx, dy, and dz for smoothing; only used for deltadel_loc; set =-1 to use j_lev, set =-2 to use j_mx, set =-3 to use j_mx-1
-    !   j_st_in      - level to set dx, dy, and dz for stability
-    !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
-    !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
-    !
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff, BCtype !1=Dirichlet, 2=Neumann, 3=Diffuse in parallel direction to boundary
-    INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
-    LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
-    REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
-    REAL (pr) :: diffdt, difft, curt, mydelta
-    REAL (pr), DIMENSION (ne_local) :: umax,umin
-    REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp, i, ii, j_sm, j_st
-    INTEGER, PARAMETER :: meth=1
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
-
-       IF (boundit) THEN
-          DO i=1,ne_local
-             umax(i)=MAXVAL(smoothu(:,i))
-             umin(i)=MINVAL(smoothu(:,i))
-             CALL parallel_global_sum (REALMAXVAL=umax(i))
-             CALL parallel_global_sum (REALMINVAL=umin(i))
-          END DO
-       END IF
-       j_sm=j_sm_in
-       j_st=j_st_in
-       IF (j_sm==-1) j_sm=j_lev
-       IF (j_sm==-2) j_sm=j_mx
-       IF (j_sm==-3) j_sm=j_mx-1
-       delxyz_st(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_st-1),pr)  !delxyz_st = L/N in every direction on j_st (for stability)
-       delxyz_sm(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_sm-1),pr)  !delxyz_sm = L/N in every direction on j_sm (for smoothing)
-       IF (diffdir .EQ. 0) THEN
-          diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz_st(:)**2))
-       ELSE
-          diffdt=Dfac_loc/2.0_pr*delxyz_st(diffdir)**2
-       END IF
-       mydelta=delta_loc
-       IF (mydelta .LT. 0.0_pr) mydelta=deltadel_loc*delxyz_sm(1)
-       difft=mydelta**2/4.0_pr/pi
-       Nt=CEILING(difft/diffdt)
-       tstp=0
-       curt=0.0_pr
-       DO WHILE(curt.lt.difft)
-          curt=curt+diffdt
-          tstp=tstp+1
-          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
-
-          DO i=1,ne_local
-             i_p_face(0) = 1
-             DO ii=1,dim
-                i_p_face(ii) = i_p_face(ii-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN
-                   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                      IF (BCtype .EQ. 3) THEN !diffuse parallel to boundaries
-                         IF (diffdir .EQ. 0) THEN
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
-                         ELSE
-                            smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*d2u(i,iloc(1:nloc),diffdir)
-                         END IF
-                         DO ii=1,dim
-                            IF ( (ABS(face(ii))==1) .AND. (diffdir==0 .OR. diffdir==ii) ) smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)-diffdt*d2u(i,iloc(1:nloc),ii)
-                         END DO
-                      ELSE IF (BCtype .EQ. 2) THEN !Nuemann BCs
-
-                      END IF !IF BCtype==1, Dirichlet conditions require nothing to be done on boundaries
-                   ELSE
-                      IF (diffdir .EQ. 0) THEN
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*SUM(d2u(i,iloc(1:nloc),:),DIM=2)
-                      ELSE
-                         smoothu(iloc(1:nloc),i)=smoothu(iloc(1:nloc),i)+diffdt*d2u(i,iloc(1:nloc),diffdir)
-                      END IF
-                   END IF
-                END IF
-             END DO
-          END DO
-          IF (boundit) THEN
-             DO i=1,ne_local
-                DO ii=1,nlocal
-                   smoothu(ii,i) = MIN(umax(i),MAX(umin(i),smoothu(ii,i)))
-                END DO
-             END DO
-          END IF
-       END DO
-  END SUBROUTINE diffsmooth
-
 
 END MODULE user_case
 

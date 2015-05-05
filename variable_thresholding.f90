@@ -521,11 +521,11 @@ END IF  !IF (  (IC_restart  ....
 
 
 
-    IF      ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.FALSE. ) THEN  
+    IF      ( do_Adp_Eps_Spatial .EQV. .TRUE.  .AND. do_Adp_Eps_Spatial_Evol .EQV. .FALSE. ) THEN  
                                                                                        eps_in_SpatialSpace(:) = u_local(:,n_var_Epsilon)
-    ELSE IF ( do_Adp_Eps_Spatial==.FALSE. .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
+    ELSE IF ( do_Adp_Eps_Spatial .EQV. .FALSE. .AND. do_Adp_Eps_Spatial_Evol .EQV. .TRUE. )  THEN  
                                                                                        eps_in_SpatialSpace(:) = u_local(:,n_var_EpsilonEvol)
-    ELSE IF ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
+    ELSE IF ( do_Adp_Eps_Spatial .EQV. .TRUE.  .AND. do_Adp_Eps_Spatial_Evol .EQV. .TRUE. )  THEN  
                                                                                    SELECT CASE(Choice__AdpEpsSp)
                                                                                           CASE(1)
                                                                                              eps_in_SpatialSpace(:) = u_local(:,n_var_Epsilon)
@@ -619,7 +619,7 @@ END IF  !IF (  (IC_restart  ....
 
 
     ! Spatial Adaptive Epsilon
-    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
+    IF( do_Adp_Eps_Spatial .EQV. .TRUE. ) THEN 
     
     
       !IF (t_local <= 0.01) THEN
@@ -729,7 +729,7 @@ END IF  !IF (  (IC_restart  ....
 !?!        CALL request_known_list (var_mask, n_var, list_sig, j_lev)
 
 
-       ! Interpolate Epsilon_Old   At the   Location (x –u*dt; y-v*dt; z-w*dt)
+       ! Interpolate Epsilon_Old   At the   Location (x Â–u*dt; y-v*dt; z-w*dt)
        ! interpolate ( u, du, nwlt, n_var, x_size, x, interpolation_order, var_size, var, res )   in   wavelet_filters.f90
        CALL interpolate ( eps_in_SpatialSpace, &                                   ! u(1:nwlt, 1:n_var)                        ! function
 !?!       CALL interpolate ( u(:,n_var_Epsilon), &                                   ! u(1:nwlt, 1:n_var)                        ! function
@@ -751,7 +751,7 @@ END IF  !IF (  (IC_restart  ....
            IF ( floor(t / teddy_interval) > teddy_interval_end(teddy_interval_numbers) ) THEN
               IF (par_rank.EQ.0) THEN
                  PRINT *, 'Error ::   Unknown   time   for   varying_Goal   in   user_post_process__VT()'
-                 WRITE(*,'(3(A,F))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
+                 WRITE(*,'(3(A,F25.16))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
                  PRINT *,' Exiting ...'
               END IF
               CALL parallel_finalize
@@ -1157,7 +1157,7 @@ END IF  !IF (  (IC_restart  ....
 
 
 
-    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN 
+    IF( do_Adp_Eps_Spatial_Evol .EQV. .TRUE. ) THEN 
 
       !IF (it == 0 .OR. iwrite==IC_restart_station)     THEN
        IF (it == 0 .OR. post_process__beforeTimeIntegration__IC_restart)  THEN
@@ -1196,13 +1196,13 @@ END IF  !IF (  (IC_restart  ....
 
 
 
-    IF      ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.FALSE. ) THEN  
+    IF      ( do_Adp_Eps_Spatial .EQV. .TRUE.  .AND. do_Adp_Eps_Spatial_Evol .EQV. .FALSE. ) THEN  
                                                                                        eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
                                                                                        !PRINT *,' TRUE FALSE'
-    ELSE IF ( do_Adp_Eps_Spatial==.FALSE. .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
+    ELSE IF ( do_Adp_Eps_Spatial.EQV. .FALSE. .AND. do_Adp_Eps_Spatial_Evol.EQV. .TRUE. )  THEN  
                                                                                        eps_in_SpatialSpace(:) = u(:,n_var_EpsilonEvol)
                                                                                        !PRINT *,' FALSE TRUE'
-    ELSE IF ( do_Adp_Eps_Spatial==.TRUE.  .AND. do_Adp_Eps_Spatial_Evol==.TRUE. )  THEN  
+    ELSE IF ( do_Adp_Eps_Spatial.EQV. .TRUE.  .AND. do_Adp_Eps_Spatial_Evol .EQV. .TRUE. )  THEN  
                                                                                    SELECT CASE(Choice__AdpEpsSp)
                                                                                           CASE(1)
                                                                                              eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
@@ -1599,7 +1599,7 @@ END IF  !IF (  (IC_restart  ....
            IF ( floor(t / teddy_interval) > teddy_interval_end(teddy_interval_numbers) ) THEN
               IF (par_rank.EQ.0) THEN
                  PRINT *, 'Error ::   Unknown   time   for   varying_Goal   in   user_post_process__VT()'
-                 WRITE(*,'(3(A,F))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
+                 WRITE(*,'(3(A,F25.16))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
                  PRINT *,' Exiting ...'
               END IF
               CALL parallel_finalize

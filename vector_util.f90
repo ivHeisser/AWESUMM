@@ -110,16 +110,35 @@ FUNCTION cross_prod(u, v, nlocal)
   REAL (pr), DIMENSION (nlocal,dim)  :: u, v
   REAL (pr), DIMENSION (nlocal,dim)  :: cross_prod
 
-  IF (dim ==3) THEN
-     cross_prod(:,1) = u(:,2)*v(:,3) - u(:,3)*v(:,2)     
-     cross_prod(:,2) = u(:,3)*v(:,1) - u(:,1)*v(:,3) 
-     cross_prod(:,3) = u(:,1)*v(:,2) - u(:,2)*v(:,1) 
-  ELSE 
-     PRINT *,'ERROR: cross product only defined 3d'
+  cross_prod(:,:) = 0.0_pr
+  IF (dim == 2) THEN
+     cross_prod(:, 1) = u(:, 1)*v(:, 2) - u(:, 2)*v(:, 1)
+     ! second dimension is redundant and is 0
+  ELSE IF (dim ==3) THEN
+     cross_prod(:,1) = u(:,2)*v(:,3) - u(:,3)*v(:,2)
+     cross_prod(:,2) = u(:,3)*v(:,1) - u(:,1)*v(:,3)
+     cross_prod(:,3) = u(:,1)*v(:,2) - u(:,2)*v(:,1)
+  ELSE
+     PRINT *,'ERROR: cross product defined in 2d(is a number) or 3d(vector)'
   END IF
 
 END FUNCTION cross_prod
 
+FUNCTION cross_prod_single(u,v)
+  REAL (pr), DIMENSION(dim) :: u,v
+  REAL (pr), DIMENSION(dim) :: cross_prod_single
+
+  cross_prod_single = 0.0_pr
+  IF (dim == 2) THEN
+     cross_prod_single(1) = u(1)*v(2) - u(2)*v(1)
+  ELSE IF (dim == 3) THEN
+     cross_prod_single(1) = u(2)*v(3) - u(3)*v(2)
+     cross_prod_single(2) = u(3)*v(1) - u(1)*v(3)
+     cross_prod_single(3) = u(1)*v(2) - u(2)*v(1)
+  ELSE
+     PRINT *, 'Error: Cross product not defined for 1D'
+  END IF
+END FUNCTION cross_prod_single
 
 !
 ! Calculate 6 unique components of Sij

@@ -1,3 +1,4 @@
+# test changes
 #------------------------------------------------------------------#
 # General input file format                                        #
 #                                                                  #
@@ -294,10 +295,10 @@ buff_thick = 0.1
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adaptden = F  # adapt on density
+    adaptden = T  # adapt on density
     adaptvel = T  # adapt on momentum
     adapteng = F  # adapt on energy
-    adaptspc = F  # adapt on species equations
+    adaptspc = T  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
     adapttmp = F  # adapttmponly: T to adapt on temperature
@@ -309,12 +310,12 @@ buff_thick = 0.1
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
+    adaptMagVort = F  # adaptMagVort: Adapt on the magnitude of vorticity
     adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
     adaptNormS   = F  # adaptNormS: Adapt on the L2 of Sij
     adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
-    saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
+    saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
