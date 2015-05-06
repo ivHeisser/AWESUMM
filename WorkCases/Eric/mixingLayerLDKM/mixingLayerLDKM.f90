@@ -2713,14 +2713,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic(u_p,ng,user_Drhs)
 
-    DO i = 1,ne
-       shift = (i-1)*ng
-       tmp1 = MAXVAL( ABS( user_Drhs(1+shift:ng+shift) ) )
-       CALL parallel_global_sum( REALMAXVAL=tmp1 )
-       IF ( par_rank .EQ. 0 ) PRINT *, i, 'max abs(drhs) = ', tmp1
-    END DO
-
-
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
