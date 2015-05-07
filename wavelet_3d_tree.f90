@@ -2729,6 +2729,8 @@ CONTAINS
     INTEGER            :: FILE_1, FILE_2, io_status, id             
 #endif
 
+    NULLIFY(valuebuffer_recv, nodebuffer_recv)
+
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
     ! (function at nvarI_wgh will store hanging out weights)

@@ -2539,7 +2539,9 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)  
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
-    
+   
+    NULLIFY(nodebuffer_recv)
+ 
     do_clean = .TRUE.
     IF (PRESENT( CLEAN )) do_clean = CLEAN
     maxlevel = j_mx
@@ -4539,7 +4541,9 @@ CONTAINS
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
     ! buffers for transfer values have been allocated as valuebuffer_to_send/recv(:)
-    
+   
+    NULLIFY(valuebuffer_to_recv_ptr)
+ 
     ! number of active variables
     anvar = COUNT( var(1:var_size) )
 
@@ -4617,7 +4621,9 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)   
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index 
     INTEGER*8, POINTER     :: nodebuffer_recv(:) 
-    
+   
+    NULLIFY(nodebuffer_recv)
+ 
     ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
     procbuffer(0:par_size-1) = 0
     DO proc = 0, par_size-1
@@ -5010,7 +5016,7 @@ CONTAINS
          tree_to_recv(:), tree_to_recv_sorted(:)       ! trees to receive (keep face direction)
     INTEGER :: prbuff(0:par_size-1), &                 ! number of trees to receive from each processor
          startbuff(0:par_size-1), cbuff(0:par_size-1)  ! tmp storage for sorting
-    
+   
     ! nothing to do in serial mode
     IF (par_size.EQ.1) THEN
        add_size = 0

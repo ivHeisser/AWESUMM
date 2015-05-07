@@ -382,7 +382,6 @@ CONTAINS
     NULLIFY(add_coord)
     NULLIFY(add_u)
  
-    
     ! set integer variable numbers
     i_level = 0
     i_domain = 0
@@ -1332,7 +1331,6 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr                                ! (Fortran's native pointer)
 #endif
-    
     
     DO i=1,dim
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN

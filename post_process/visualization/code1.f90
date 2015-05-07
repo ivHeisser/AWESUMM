@@ -59,6 +59,7 @@ PROGRAM res2vis
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
+  NULLIFY(scl)
 
   ignore_warnings = .TRUE.
   

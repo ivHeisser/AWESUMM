@@ -952,6 +952,7 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555
     PRINT *,'parallel_comm_adj()'
 #endif
+
     MPIALLTOALL_counter(:) = 0
     
 
@@ -1035,6 +1036,7 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_wgh()'
 #endif
+
     MPIALLTOALL_counter(:) = 0
     
 
@@ -1141,6 +1143,8 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_bnd()'
 #endif
+
+
     MPIALLTOALL_counter(:) = 0
     
 
