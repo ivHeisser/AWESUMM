@@ -1181,10 +1181,10 @@ CONTAINS
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
-       NULLIFY (fntr)
-       NULLIFY (olen)
-       NULLIFY (utmp)
-       NULLIFY (uold)
+    NULLIFY (fntr)
+    NULLIFY (utmp)
+    NULLIFY (uold)
+    NULLIFY (olen)
 
        !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
@@ -1461,6 +1461,8 @@ CONTAINS
 !#endif
     
 
+    NULLIFY(scl_rst_file)
+    NULLIFY(indx_DB_ptr)
     NULLIFY(mxyz_tmp, prd_tmp)
 
     ! set default values:
@@ -2155,9 +2157,9 @@ CONTAINS
     CALL rearrange_indx_DB_iu (UTMP=UTMP, UOLD=UOLD, ISFIRST=isfirst, OLEN=OLEN )
     
     ! clean memory
+    IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
     IF (ASSOCIATED(mxyz_tmp)) DEALLOCATE (mxyz_tmp)
     IF (ASSOCIATED(prd_tmp)) DEALLOCATE (prd_tmp)
-    IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
 
   END SUBROUTINE read_solution_aux_1
@@ -2209,7 +2211,7 @@ CONTAINS
     USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
-    REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
+    REAL (pr), DIMENSION(:), POINTER              :: scl
     LOGICAL,                 INTENT(IN)           :: do_read_all_vars     ! if true read all vars
     INTEGER,                 INTENT(INOUT)        :: len_uvars
     INTEGER,                 INTENT(OUT)          :: ierr                 ! number of errors
@@ -2240,7 +2242,6 @@ CONTAINS
                  nwlt_tmp, len_tmp, len_old                       ! current .res file nwlt
     !                                                             ! current u -> u_ex
     !                                                             ! current indx_DB -> indx_DB_tmp
-    TYPE (indx_type_DB), POINTER           :: indx_DB_ptr         ! pointer to indx_DB element
     REAL (pr)                              :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var), do_exact, &
@@ -2255,10 +2256,10 @@ CONTAINS
 
     IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
     IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
-
-    NULLIFY(mxyz_tmp, prd_tmp) !ERIC: deallocate these as well?
-    NULLIFY(IC_mxyz_global)
+    NULLIFY(IC_mxyz_global)  
     NULLIFY(IC_prd_global)
+
+    NULLIFY(mxyz_tmp, prd_tmp) 
 
     ! set default values:
     do_part_read    = 0        ! read all the file
@@ -2805,14 +2806,13 @@ CONTAINS
                do_zero_update, &
                isfirst                                            ! true if reading the very first .res file
     INTEGER           :: alloc_stat                               ! allocation status
-    INTEGER, POINTER  :: mxyz_tmp(:), prd_tmp(:)
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
     
-
-    NULLIFY(mxyz_tmp, prd_tmp)
-    NULLIFY(scl_rst_file) 
+    NULLIFY(scl_rst_file)
+    NULLIFY(indx_DB_ptr)
+    
     ! set default values:
     do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
@@ -3297,7 +3297,9 @@ CONTAINS
     INTEGER :: ierr, len_uvars, do_partread, do_verblevel
     REAL (pr), DIMENSION(:), POINTER :: scl
     LOGICAL :: do_exact, do_ignoreinit
-    
+   
+    NULLIFY(scl)
+ 
     do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = io_verb_flag (VERBLEVEL)
     do_exact = .FALSE.; IF (PRESENT(EXACT)) do_exact = EXACT
     do_ignoreinit = .FALSE.; IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
@@ -3317,6 +3319,9 @@ CONTAINS
     
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
+
+    !IF (ASSOCIATED(scl)) DEALLOCATE (scl)   ERIC: poor use of a dummy variable.  Check if this can be cleaned up. 
+
   END SUBROUTINE  read_solution_dim
 
 
@@ -4941,7 +4946,7 @@ CONTAINS
     INTEGER   :: n_wlt_fmly_tmp
     INTEGER   ::  version ! file format version number
     INTEGER :: alloc_stat
-    
+   
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
