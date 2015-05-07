@@ -4,10 +4,18 @@
 !   2) adapt without save?
 !   2) add verb messages for diagnostic levels
 !   3) VERIFY!!!!!
+!   4) possibly separate thermo and chem
 
 MODULE equations_compressible
   USE equations_compressible_vars
+  USE debug_vars
+  USE parallel
+  USE pde                
   USE precision
+    !USE field              ! u 
+    !USE wlt_trns_mod       ! update_u_from_db_noidices()
+  USE util_vars
+  USE wlt_trns_vars      ! TYPE_DB
   IMPLICIT NONE
   
   ! Array indices identifying additional variables within the solution array
@@ -23,18 +31,6 @@ MODULE equations_compressible
        n_var_vort(:)   ! Vorticity components
   
   
-  ! Reference Fluid Properties: Defined by user from user_case 
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PUBLIC :: &
-       gr_ref, &  ! Gravitational coefficient  TODO: species based, or should be applied to all species based on density?
-       bD_ref, &  ! 
-       mu_ref, &  ! Dynamic Viscosity
-       kk_ref, &  ! Conductivity
-       cp_ref, &  ! Heat capacity at constant pressure
-       MW_ref, &  ! Molecular weight 
-       R_specific_ref, & ! Specific gas constant - derived from above
-       cv_ref, &         ! Heat capacity at constant volume - derived from above
-       gamm_ref          ! Heat capacity ratio - derived from above  
-  
   ! Function lists - All functions must be explicitly listed either public or
   ! private for clarity
   PUBLIC :: &
@@ -42,13 +38,14 @@ MODULE equations_compressible
        compressible_rhs, &
        compressible_Drhs, &
        compressible_Drhs_diag, &
-       compressible_read_input_and_setup, &
+       compressible_read_input_and_initialize, &
        compressible_scales, &
        calc_avg_visc
   
   PRIVATE :: &
        calc_avg_visc_const, &
        calc_avg_visc_sutherland, &
+       initialize_fluid_properties, &
        read_variable_setup_flags
 
   ! Adaptation and save flags
@@ -95,7 +92,9 @@ CONTAINS
   SUBROUTINE compressible_setup_pde( ireg )
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
+    CHARACTER(LEN=8) :: specnum
     INTEGER :: i, idim
+    INTEGER :: n_next
 
     IF ( ireg .EQ. 0 ) THEN
        n_var_integrated_compressible = dim + 2 + ( Nspec - 1 )  ! Density, momentum(1:dim), energy, species - 1
@@ -147,7 +146,7 @@ CONTAINS
        n_var_prs = n_var_eng + Nspec  ! Always include pressure
 
        ! Realizability (based on dimensionality or Nspecies) is determined in input
-       n_next = neng + Nspec + 1
+       n_next = n_var_eng + Nspec + 1
        IF ( adapt_magvort .OR. save_magvort ) THEN
           n_var_magvort = n_next
           n_next = n_next + 1
@@ -183,7 +182,7 @@ CONTAINS
              n_var_vort(1) = n_next
              n_next = n_next + 1
           END IF
-          IF( dim .EQ. 3 ) THEN n_var_additional_compressible = n_var_additional_compressible + 3
+          IF( dim .EQ. 3 ) THEN 
              ALLOCATE( n_var_vort(1:dim) )
              DO idim = 1,dim
                 n_var_vort(idim) = n_next
@@ -255,8 +254,8 @@ CONTAINS
           scaleCoeff(n_var_eng)                        = eng_scale  
        END IF
        IF ( adapt_spc .GT. 0 .AND. Nspec > 1 ) THEN
-          n_var_adapt(n_var_spc(1):nspc(Nspec-1),:)    = .TRUE.
-          scaleCoeff(n_var_spc(1):nspc(Nspec-1)        = spc_scale  
+          n_var_adapt(n_var_spc(1):n_var_spc(Nspec-1),:)    = .TRUE.
+          scaleCoeff(n_var_spc(1):n_var_spc(Nspec-1) )      = spc_scale  
        END IF
        
        IF ( adapt_prs .GT. 0 ) THEN
@@ -287,7 +286,7 @@ CONTAINS
           IF( dim .EQ. 2 ) THEN
              n_var_adapt(n_var_vort(1):n_var_vort(1),:)       = .TRUE. 
              scaleCoeff(n_var_vort(1):n_var_vort(1))          = vort_scale  
-          ELSE IF( dim .EQ. 3 ) 
+          ELSE IF( dim .EQ. 3 ) THEN
              n_var_adapt(n_var_vort(1):n_var_vort(3),:)       = .TRUE.
              scaleCoeff(n_var_vort(1):n_var_vort(3))          = vort_scale  
           END IF
@@ -319,10 +318,10 @@ CONTAINS
        n_var_req_restart (n_var_eng)                              = .TRUE.
 
        IF( Nspec > 1) THEN
-          n_var_interpolate (n_var_spc(1):nspc(Nspec-1),:)   = .TRUE.
-          n_var_exact_soln (n_var_spc(1):nspc(Nspec-1),:)    = .FALSE.
-          n_var_save (n_var_spc(1):nspc(Nspec-1))          = .TRUE.
-          n_var_req_restart (n_var_spc(1):nspc(Nspec-1))          = .TRUE.
+          n_var_interpolate (n_var_spc(1):n_var_spc(Nspec-1),:)   = .TRUE.
+          n_var_exact_soln (n_var_spc(1):n_var_spc(Nspec-1),:)    = .FALSE.
+          n_var_save (n_var_spc(1):n_var_spc(Nspec-1))          = .TRUE.
+          n_var_req_restart (n_var_spc(1):n_var_spc(Nspec-1))          = .TRUE.
        END IF
 
        n_var_interpolate(n_var_prs,:)                         = .TRUE.  ! Pressure is saved by default
@@ -403,52 +402,51 @@ CONTAINS
     IMPLICIT NONE
   END SUBROUTINE compressible_Drhs_diag
 
-  SUBROUTINE compressible_read_input_and_setup()
+  SUBROUTINE compressible_read_input_and_initialize()
     IMPLICIT NONE
     
     ! ****** Fluid Species Properties *******
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     Nspec=MAX(Nspec,1)
 
-    IF ( ALLOCATED ( gr_ref ) ) DEALLOCATE( gr_ref )
-    ALLOCATE ( gr_ref(1:Nspec*dim) )  ! TODO: should this really be species-specific
-    gr_ref(:) = 0.0_pr
-    
-    IF ( ALLOCATED ( bD_ref ) ) DEALLOCATE( bD_ref )
-    ALLOCATE ( bD_ref(1:Nspec) )
-    bD_ref(:) = 0.0_pr
-    
-    IF ( ALLOCATED ( mu_ref ) ) DEALLOCATE( mu_ref )
-    ALLOCATE ( mu_ref(1:Nspec) )
-    mu_ref(:) = 0.0_pr
-    
-    IF ( ALLOCATED ( kk_ref ) ) DEALLOCATE( kk_ref )
-    ALLOCATE ( kk_ref(1:Nspec) )
-    kk_ref(:) = 0.0_pr
-     
-    IF ( ALLOCATED ( cp_ref ) ) DEALLOCATE( cp_ref )
-    ALLOCATE ( cp_ref(1:Nspec) )
-    cp_ref(:) = 0.0_pr
-    
-    IF ( ALLOCATED ( MW_ref ) ) DEALLOCATE( MW_ref )
-    ALLOCATE ( MW_ref(1:Nspec) ) 
-    MW_ref(:) = 0.0_pr
-    
-    IF ( ALLOCATED ( R_specific_ref ) ) DEALLOCATE( R_specific_ref )
-    ALLOCATE ( R_specific_ref(1:Nspec) )
-    R_specific_ref(:) = 0.0_pr
-
-    IF ( ALLOCATED ( cv_ref ) ) DEALLOCATE( cv_ref )
-    ALLOCATE ( cv_ref(1:Nspec) )
-    cv_ref(:) = 0.0_pr
-
-    IF ( ALLOCATED ( gamm_ref ) ) DEALLOCATE( gamm_ref )
-    ALLOCATE ( gamm_ref(1:Nspec) ) 
-    gamm_ref(:) = 0.0_pr
+    CALL initialize_fluid_properties( Nspec )  ! Allocate and default initialization of fluid properties
 
     CALL read_variable_setup_flags( Nspec )  ! Read adapt/save inputs for compressible variables
     
-  END SUBROUTINE compressible_read_input_and_setup
+  END SUBROUTINE compressible_read_input_and_initialize
+
+  ! Allocate and default initialization of fluid properties
+  SUBROUTINE initialize_fluid_properties( nspec_loc )
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nspec_loc
+    IF ( ALLOCATED ( gr_ref ) ) DEALLOCATE( gr_ref ); ALLOCATE ( gr_ref(1:nspec_loc*dim) ) 
+    gr_ref(:) = 0.0_pr
+    
+    IF ( ALLOCATED ( bD_ref ) ) DEALLOCATE( bD_ref ); ALLOCATE ( bD_ref(1:nspec_loc) )
+    bD_ref(:) = 0.0_pr
+    
+    IF ( ALLOCATED ( mu_ref ) ) DEALLOCATE( mu_ref ); ALLOCATE ( mu_ref(1:nspec_loc) )
+    mu_ref(:) = 0.0_pr
+    
+    IF ( ALLOCATED ( kk_ref ) ) DEALLOCATE( kk_ref ); ALLOCATE ( kk_ref(1:nspec_loc) )
+    kk_ref(:) = 0.0_pr
+     
+    IF ( ALLOCATED ( cp_ref ) ) DEALLOCATE( cp_ref ); ALLOCATE ( cp_ref(1:nspec_loc) )
+    cp_ref(:) = 0.0_pr
+    
+    IF ( ALLOCATED ( MW_ref ) ) DEALLOCATE( MW_ref ); ALLOCATE ( MW_ref(1:nspec_loc) ) 
+    MW_ref(:) = 0.0_pr
+    
+    IF ( ALLOCATED ( R_specific_ref ) ) DEALLOCATE( R_specific_ref ); ALLOCATE ( R_specific_ref(1:nspec_loc) )
+    R_specific_ref(:) = 0.0_pr
+
+    IF ( ALLOCATED ( cv_ref ) ) DEALLOCATE( cv_ref ); ALLOCATE ( cv_ref(1:nspec_loc) )
+    cv_ref(:) = 0.0_pr
+
+    IF ( ALLOCATED ( gamm_ref ) ) DEALLOCATE( gamm_ref ); ALLOCATE ( gamm_ref(1:nspec_loc) ) 
+    gamm_ref(:) = 0.0_pr
+
+  END SUBROUTINE initialize_fluid_properties
 
   ! Read input for variable adaptation and save
   !  nspec_loc - number of species
@@ -651,7 +649,7 @@ CONTAINS
        END DO
        !
        ! take appropriate vector norm over scl(1:dim)
-       IF (adaptvelonly) THEN
+       IF (adapt_vel) THEN
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              scl(n_var_vel(1):n_var_vel(dim)) = MAXVAL(scl(n_var_vel(1):n_var_vel(dim)))  ! TODO: take vector norm before finding scale
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
@@ -712,7 +710,9 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION( nlocal ), INTENT(IN) :: temperature, mass_fractions
     REAL (pr), DIMENSION( nlocal ) :: calc_avg_visc
-  END FUNCTION calc_avg_visc()
+
+    calc_avg_visc(:) = 0.0_pr
+  END FUNCTION calc_avg_visc
 
   ! Calculate the mass averaged viscosity as a constant with respect to
   ! temperature
@@ -721,6 +721,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION( nlocal ), INTENT(IN) :: mass_fractions
     REAL (pr), DIMENSION( nlocal ) :: calc_avg_visc_const
+    calc_avg_visc_const(:) = 0.0_pr
   END FUNCTION calc_avg_visc_const
 
   ! Calculate the mass averaged viscosity using Sutherland's law
@@ -729,6 +730,9 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION( nlocal ), INTENT(IN) :: temperature, mass_fractions
     REAL (pr), DIMENSION( nlocal ) :: calc_avg_visc_Sutherland
+    
+    calc_avg_visc_Sutherland(:) = 0.0_pr
+
   END FUNCTION calc_avg_visc_Sutherland
 
 END MODULE equations_compressible

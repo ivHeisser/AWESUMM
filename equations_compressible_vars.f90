@@ -15,4 +15,16 @@ MODULE equations_compressible_vars
 
   INTEGER, PUBLIC :: Nspec ! Number of species
 
+  ! Reference Fluid Properties: Defined by user from user_case 
+  REAL (pr), ALLOCATABLE, DIMENSION (:), PUBLIC :: &
+       gr_ref, &  ! Gravitational coefficient  TODO: species based, or should be applied to all species based on density?
+       bD_ref, &  ! 
+       mu_ref, &  ! Dynamic Viscosity
+       kk_ref, &  ! Conductivity
+       cp_ref, &  ! Heat capacity at constant pressure
+       MW_ref, &  ! Molecular weight 
+       R_specific_ref, & ! Specific gas constant - derived from above
+       cv_ref, &         ! Heat capacity at constant volume - derived from above
+       gamm_ref          ! Heat capacity ratio - derived from above  
+
 END MODULE equations_compressible_vars

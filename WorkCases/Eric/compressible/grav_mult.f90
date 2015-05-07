@@ -397,7 +397,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
 
-
+    CALL compressible_rhs()
     !IF ( hypermodel .NE. 0 ) CALL hyperbolic(u_integrated,ng,user_rhs)
     !IF ( cnvtBC .OR. diffBC ) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
     !IF ( buffBC ) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -411,6 +411,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
+
+    CALL compressible_Drhs()
 
     !IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
     !IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
@@ -426,6 +428,8 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
     REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
+
+    CALL compressible_Drhs_diag()
 
     !IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
     !IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
@@ -523,63 +527,38 @@ CONTAINS
     LOGICAL :: checkit 
     REAL (pr) :: halfdomsize
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
-    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
-    call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
-    call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
-    call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
-    call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
+    CALL compressible_read_input_and_initialize()
+
+    !call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    !call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
+    !call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
+    !call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    !call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    !call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
+
+
+    !call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    !call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
 
 
-    Nspec=MAX(Nspec,1)
-
-    ALLOCATE(gr_in(1:Nspec*dim))  
-    ALLOCATE(bD_in(1:Nspec))
-    ALLOCATE(mu_in(1:Nspec))
-    ALLOCATE(kk_in(1:Nspec))
-    ALLOCATE(cp_in(1:Nspec))
-    ALLOCATE(MW_in(1:Nspec))
-    ALLOCATE(gamm(1:Nspec))
-    ALLOCATE(pureX(1:Nspec), pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), puregamma(1:Nspec), YR(1:Nspec))
-
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
-
-    call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
-    call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-
-    call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
-
-    call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
-    call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
-
-    IF (mydt_orig < 0.0_pr) mydt_orig = dt
-    IF (IC_restart_mode==1) dt_original = mydt_orig
-
-
-
-    gr_in(:) = 0.0_pr  !g's by species, then dimension
-    IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
+    gr_ref(:) = 0.0_pr  !g's by species, then dimension
+    !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
 
     !    MW_in(:) = 1.0_pr
-    MW_in(:) = gamm(:)
+    !MW_ref(:) = gamm(:)
     !    MW_in(1) = 1.0_pr+At
-    MW_in(1) = MW_in(1)+At
+    !MW_in(1) = MW_in(1)+At
     !    IF (Nspec>1) MW_in(2) = 1.0_pr-At
-    IF (Nspec>1) MW_in(2) = MW_in(2)-At
-    YR(:) = MW_in(:) / SUM(MW_in(:))
-    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)/Ma**2.0_pr
-    gammR = SUM(cp_in(:)*YR(:))/(SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)/Ma**2.0_pr) )
-    mu_in(:) = 1.0_pr/Re
+    !IF (Nspec>1) MW_in(2) = MW_in(2)-At
+    !YR(:) = MW_in(:) / SUM(MW_in(:))
+    !cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)/Ma**2.0_pr
+    !gammR = SUM(cp_in(:)*YR(:))/(SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)/Ma**2.0_pr) )
+    !mu_in(:) = 1.0_pr/Re
     !    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
-    kk_in(:) = 1.0_pr/Re/Pra/(gammR-1.0_pr)/Ma**2.0_pr
+    !kk_in(:) = 1.0_pr/Re/Pra/(gammR-1.0_pr)/Ma**2.0_pr
 
-    bD_in(:) = 1.0_pr/Re/Sc
+    !bD_in(:) = 1.0_pr/Re/Sc
 
   END SUBROUTINE user_read_input
 
