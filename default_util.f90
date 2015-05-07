@@ -102,6 +102,9 @@ CONTAINS
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl_old(ie) = scl(ie) !save scl for this time step
              
+             ! Save unmodified scale for temporal filtering
+             scl_old(ie) = scl(ie) !save scl for this time step
+
              ! multiply scale coefficient read in from input file
              scl(ie) = scaleCoeff(ie) * scl(ie)
              
