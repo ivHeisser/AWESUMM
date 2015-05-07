@@ -514,6 +514,7 @@ CONTAINS
     !call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
     !call input_real ('S1',S1,'stop',' S1: Sutherland Constant S_1/T_0 (variable viscosity)')
 
+    !call input_real_vector ('gamm',gamm, Nspec,'stop',' gamm: heat capacity ratio for each pure fluid')
 
     !call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
     !call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
@@ -632,10 +633,10 @@ CONTAINS
     REAL (pr)                  :: flor
 
 
-    use_default = .TRUE.
+    use_default = .FALSE.
 
     flor = 1e-12_pr
-    cfl_out = flor
+    cfl_out = 0.01_pr
 
   END SUBROUTINE user_cal_cfl
 
