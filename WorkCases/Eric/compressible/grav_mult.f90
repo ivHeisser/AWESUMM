@@ -21,9 +21,8 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE user_case_vars
-  USE equation_compressible
-  USE equation_compressible_vars
+  USE equations_compressible
+  USE equations_compressible_vars
 
 CONTAINS
 
