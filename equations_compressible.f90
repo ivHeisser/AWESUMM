@@ -219,7 +219,7 @@ print *, 'n_var_temperature ', n_var_temperature
           IF ( dim .EQ. 3 ) WRITE (u_variable_names(n_var_vel(3)), u_variable_names_fmt) 'ZVelocity  '
        END IF
        IF ( ( adapt_spcfrac .GT. 0 .OR. save_spcfrac ) .AND. Nspec > 1) THEN
-          DO i = 1,Nspec      
+          DO i = 1,Nspec - 1     
              WRITE (specnum,'(I8)') i           
              WRITE (u_variable_names(n_var_spcfrac(i)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
           END DO
@@ -414,7 +414,7 @@ print *, 'n_var_temperature ', n_var_temperature
     
     ! ****** Fluid Species Properties *******
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
-    Nspec=MAX(Nspec,1)
+    CALL check_lowlimit_int( 'Nspec', Nspec , 1, 'Specify Nspec >= 1 in input file' )
 
     CALL initialize_fluid_properties( Nspec )  ! Allocate and default initialization of fluid properties
 
@@ -464,27 +464,39 @@ print *, 'n_var_temperature ', n_var_temperature
     
     adapt_den = 2
     CALL input_integer ('adapt_den', adapt_den,'default','  adapt_den: Adapt on density; 0 - none, 1 - const (scaleCoeff), 2 - dynamic' )
+    CALL check_lowlimit_int( 'adapt_den', adapt_den, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_den', adapt_den, 2, 'Input file value between 0 and 2' )
     IF ( adapt_den .GT. 0 ) THEN
        CALL input_real ('den_scale', den_scale,'stop','  den_scale: Scale to use for density adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'den_scale', den_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     
     adapt_mom = 2
     CALL input_integer ('adapt_mom',adapt_mom,'default','  adapt_mom: Adapt on momentum; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_mom', adapt_mom, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_mom', adapt_mom, 2, 'Input file value between 0 and 2' )
     IF ( adapt_mom .GT. 0 ) THEN
        CALL input_real ('mom_scale', mom_scale,'stop','  mom_scale: Scale to use for momentum adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'mom_scale', mom_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     
     adapt_eng = 2
     CALL input_integer ('adapt_eng',adapt_eng,'default','  adapt_eng: Adapt on energy; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_eng', adapt_eng, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_eng', adapt_eng, 2, 'Input file value between 0 and 2' )
     IF ( adapt_eng .GT. 0 ) THEN
        CALL input_real ('eng_scale', eng_scale,'stop','  eng_scale: Scale to use for engergy adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'eng_scale', eng_scale, 0.0_pr, 'Make input file value positive' )
     END IF
 
     IF ( nspec_loc .GT. 1 ) THEN
        adapt_spc = 2
        CALL input_integer ('adapt_spc',adapt_spc,'default','  adapt_spc: Adapt on species ; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       CALL check_lowlimit_int( 'adapt_spc', adapt_spc, 0, 'Input file value between 0 and 2' )
+       CALL check_highlimit_int( 'adapt_spc', adapt_spc, 2, 'Input file value between 0 and 2' )
        IF ( adapt_spc .GT. 0 ) THEN
           CALL input_real ('spc_scale', spc_scale,'stop','  spc_scale: Scale to use for species  adaptation (scaleCoeff for dynamic)' )
+          CALL check_lowlimit_real( 'spc_scale', spc_scale, 0.0_pr, 'Make input file value positive' )
        END IF
     ELSE
        adapt_spc = 0
@@ -492,8 +504,11 @@ print *, 'n_var_temperature ', n_var_temperature
     
     adapt_prs = 0
     CALL input_integer ('adapt_prs',adapt_prs,'default','  adapt_prs: Adapt on pressure; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_prs', adapt_prs, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_prs', adapt_prs, 2, 'Input file value between 0 and 2' )
     IF ( adapt_prs .GT. 0 ) THEN
        CALL input_real ('prs_scale', prs_scale,'stop','  prs_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'prs_scale', prs_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     
     ! TODO: throw a warning or an error?
@@ -501,32 +516,44 @@ print *, 'n_var_temperature ', n_var_temperature
     save_magvort = .FALSE.
     IF ( dim .GT. 1 ) THEN
        CALL input_integer ('adapt_magvort',adapt_magvort,'default','  adapt_magvort: Adapt on magnitude of vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       CALL check_lowlimit_int( 'adapt_magvort', adapt_magvort, 0, 'Input file value between 0 and 2' )
+       CALL check_highlimit_int( 'adapt_magvort', adapt_magvort, 2, 'Input file value between 0 and 2' )
        IF ( adapt_magvort .GT. 0 ) THEN
           CALL input_real ('magvort_scale', magvort_scale,'stop','  magvort_scale: Scale to use for vorticity magnitude adaptation (scaleCoeff for dynamic)' )
+          CALL check_lowlimit_real( 'magvort_scale', magvort_scale, 0.0_pr, 'Make input file value positive' )
        END IF
        CALL input_logical ('save_magvort', save_magvort,'default','  save_magvort: save magnitude of vorticity')
     END IF
 
     adapt_strainnorm = 0
     CALL input_integer ('adapt_strainnorm',adapt_strainnorm,'default','  adapt_strainnorm: Adapt on strain rate tensor norm; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_strainnorm', adapt_strainnorm, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_strainnorm', adapt_strainnorm, 2, 'Input file value between 0 and 2' )
     IF ( adapt_strainnorm .GT. 0 ) THEN
        CALL input_real ('strainnorm_scale', strainnorm_scale,'stop','  strainnorm_scale: Scale to use for strain rate tensor norm adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'strainnorm_scale', strainnorm_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     save_strainnorm = .FALSE.
     CALL input_logical ('save_strainnorm', save_strainnorm,'default','  save_strainnorm: save strain rate tensor norm')
 
     adapt_temperature = 0
     CALL input_integer ('adapt_temperature',adapt_temperature,'default','  adapt_temperature: Adapt on temperature; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_temperature', adapt_temperature, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_temperature', adapt_temperature, 2, 'Input file value between 0 and 2' )
     IF ( adapt_temperature .GT. 0 ) THEN
        CALL input_real ('temperature_scale', temperature_scale,'stop','  temperature_scale: Scale to use for temperature adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'temperature_scale', temperature_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     save_temperature = .FALSE.
     CALL input_logical ('save_temperature', save_temperature,'default','  save_temperature: save temperature')
     
     adapt_vel = 0
     CALL input_integer ('adapt_vel',adapt_vel,'default','  adapt_vel: Adapt on velocity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+    CALL check_lowlimit_int( 'adapt_vel', adapt_vel, 0, 'Input file value between 0 and 2' )
+    CALL check_highlimit_int( 'adapt_vel', adapt_vel, 2, 'Input file value between 0 and 2' )
     IF ( adapt_vel .GT. 0 ) THEN
        CALL input_real ('vel_scale', vel_scale,'stop','  vel_scale: Scale to use for velocity adaptation (scaleCoeff for dynamic)' )
+       CALL check_lowlimit_real( 'vel_scale', vel_scale, 0.0_pr, 'Make input file value positive' )
     END IF
     save_vel = .FALSE.
     CALL input_logical ('save_vel', save_vel,'default','  save_vel: save velocity components')
@@ -535,8 +562,11 @@ print *, 'n_var_temperature ', n_var_temperature
     save_spcfrac = .FALSE.
     IF ( Nspec > 1 ) THEN
        CALL input_integer ('adapt_spcfrac',adapt_spcfrac,'default','  adapt_spcfrac: Adapt on species fraction; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       CALL check_lowlimit_int( 'adapt_spcfrac', adapt_spcfrac, 0, 'Input file value between 0 and 2' )
+       CALL check_highlimit_int( 'adapt_spcfrac', adapt_spcfrac, 2, 'Input file value between 0 and 2' )
        IF ( adapt_spcfrac .GT. 0 ) THEN
           CALL input_real ('spcfrac_scale', spcfrac_scale,'stop','  spcfrac_scale: Scale to use for species fraction adaptation (scaleCoeff for dynamic)' )
+          CALL check_lowlimit_real( 'spcfrac_scale', spcfrac_scale, 0.0_pr, 'Make input file value positive' )
        END IF
        CALL input_logical ('save_spcfrac', save_spcfrac,'default','  save_spcfrac: save species fraction')
     END IF
@@ -545,8 +575,11 @@ print *, 'n_var_temperature ', n_var_temperature
     save_vort = .FALSE.
     IF( dim .GT. 1 ) THEN
        CALL input_integer ('adapt_vort',adapt_vort,'default','  adapt_vort: Adapt on vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       CALL check_lowlimit_int( 'adapt_vort', adapt_vort, 0, 'Input file value between 0 and 2' )
+       CALL check_highlimit_int( 'adapt_vort', adapt_vort, 2, 'Input file value between 0 and 2' )
        IF ( adapt_vort .GT. 0 ) THEN
           CALL input_real ('vort_scale', vort_scale,'stop','  vort_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
+          CALL check_lowlimit_real( 'vort_scale', vort_scale, 0.0_pr, 'Make input file value positive' )
        END IF
        CALL input_logical ('save_vort', save_vort,'default','  save_vort: save vorticity components')
        IF( ALLOCATED( n_var_vort ) ) DEALLOCATE( n_var_vort )

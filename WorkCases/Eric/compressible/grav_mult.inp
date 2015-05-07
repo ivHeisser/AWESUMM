@@ -240,7 +240,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
-Nspec = 1                 # Nsp: number of species
+Nspec = 2                 # Nsp: number of species
 ################################
 
 ########## VARIABLES ##########                     

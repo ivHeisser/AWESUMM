@@ -522,7 +522,7 @@ CONTAINS
   ! name_in - the variable name
   ! limit - value to compare agains
   ! comment - comment to print in error message
-  SUBROUTINE check_highlimit_real( input, name_in, limit, comment )
+  SUBROUTINE check_highlimit_real( name_in, input, limit, comment )
     USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: input, limit
@@ -531,7 +531,7 @@ CONTAINS
 
     IF ( input .GT. limit ) THEN
        WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
-               'Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, ' ;', comment
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, '; ', comment
        WRITE (*,FMT='(1A)') &
               'Exiting...'
        CALL parallel_finalize
@@ -545,7 +545,7 @@ CONTAINS
   ! name_in - the variable name
   ! limit - value to compare agains
   ! comment - comment to print in error message
-  SUBROUTINE check_lowlimit_real( input, name_in, limit, comment )
+  SUBROUTINE check_lowlimit_real( name_in, input, limit, comment )
     USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: input, limit
@@ -554,7 +554,7 @@ CONTAINS
 
     IF ( input .LT. limit ) THEN
        WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
-               'Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, ' ;', comment
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, '; ', comment
        WRITE (*,FMT='(1A)') &
               'Exiting...'
        CALL parallel_finalize
@@ -568,7 +568,7 @@ CONTAINS
   ! name_in - the variable name
   ! limit - value to compare agains
   ! comment - comment to print in error message
-  SUBROUTINE check_highlimit_int( input, name_in, limit, comment )
+  SUBROUTINE check_highlimit_int( name_in, input, limit, comment )
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: input, limit
@@ -577,8 +577,8 @@ CONTAINS
 
 
     IF ( input .GT. limit ) THEN
-       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
-               'Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, ' ;', comment
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_int_format//',1A,'//output_int_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, '; ', comment
        WRITE (*,FMT='(1A)') &
               'Exiting...'
        CALL parallel_finalize
@@ -592,7 +592,7 @@ CONTAINS
   ! name_in - the variable name
   ! limit - value to compare agains
   ! comment - comment to print in error message
-  SUBROUTINE check_lowlimit_int( input, name_in, limit, comment )
+  SUBROUTINE check_lowlimit_int( name_in, input, limit, comment )
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: input, limit
@@ -601,8 +601,8 @@ CONTAINS
 
 
     IF ( input .LT. limit ) THEN
-       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
-               'Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, ' ;', comment
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_int_format//',1A,'//output_int_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, '; ', comment
        WRITE (*,FMT='(1A)') &
               'Exiting...'
        CALL parallel_finalize
