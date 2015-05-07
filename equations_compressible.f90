@@ -1,5 +1,7 @@
 ! A module containing the compressible flow equations (Navier-Stokes and Euler) and variable setups
 ! TODO:
+!   1) limit check functions on input_file_reader
+!   2) adapt without save?
 !   2) add verb messages for diagnostic levels
 !   3) VERIFY!!!!!
 
@@ -13,12 +15,13 @@ MODULE equations_compressible
        n_var_prs, &        ! Thermodynamic pressure
        n_var_magvort, &    ! Magnitude of vorticity
        n_var_strainnorm, &  ! Magnitude of strain rate tensor
-       n_var_temperature   ! Temperature
+       n_var_temperature, & ! Temperature
+       n_var_qcrit          ! Vortex identifier ( Q-criterion )
   INTEGER, ALLOCATABLE, PUBLIC :: &
        n_var_vel(:), & ! Velocity components
+       n_var_spcfrac(:), & ! Species mass fraction (rho*phi/phi)
        n_var_vort(:)   ! Vorticity components
   
-  INTEGER, PUBLIC :: Nspec ! Number of species
   
   ! Reference Fluid Properties: Defined by user from user_case 
   REAL (pr), ALLOCATABLE, DIMENSION (:), PUBLIC :: &
@@ -59,6 +62,7 @@ MODULE equations_compressible
        adapt_strainnorm, &
        adapt_temperature, &
        adapt_vel, &
+       adapt_spcfrac, &
        adapt_vort    
   
   LOGICAL, PRIVATE :: &
@@ -66,7 +70,9 @@ MODULE equations_compressible
        save_strainnorm, &
        save_temperature, &
        save_vel, &
-       save_vort
+       save_spcfrac, &
+       save_vort, &
+       save_qcrit
   
   REAL(pr), PRIVATE :: &
        den_scale, &
@@ -78,12 +84,311 @@ MODULE equations_compressible
        strainnorm_scale, &
        temperature_scale, &
        vel_scale, &
+       spcfrac_scale, &
        vort_scale    
   
-  CONTAINS
+CONTAINS
 
-  SUBROUTINE compressible_setup_pde()
+  ! Setup the pde: call from user_setup_pde
+  !   ireg - flag for portion of setup routine to call
+  !   TODO: coherent, consistent, flexible scheme for establishing variable orderings
+  SUBROUTINE compressible_setup_pde( ireg )
     IMPLICIT NONE
+    INTEGER, INTENT(IN) :: ireg
+    INTEGER :: i, idim
+
+    IF ( ireg .EQ. 0 ) THEN
+       n_var_integrated_compressible = dim + 2 + ( Nspec - 1 )  ! Density, momentum(1:dim), energy, species - 1
+       n_var_additional_compressible = 1 ! Pressure
+
+       IF ( adapt_magvort .OR. save_magvort ) THEN
+          n_var_additional_compressible = n_var_additional_compressible + 1
+       END IF
+       IF ( adapt_strainnorm .OR. save_strainnorm ) THEN
+          n_var_additional_compressible = n_var_additional_compressible + 1
+       END IF       
+       IF ( adapt_temperature .OR. save_temperature ) THEN
+          n_var_additional_compressible = n_var_additional_compressible + 1
+       END IF
+       IF ( adapt_vel .OR. save_vel ) THEN
+          n_var_additional_compressible = n_var_additional_compressible + dim
+       END IF
+       IF ( ( adapt_spcfrac .OR. save_spcfrac ) .AND. Nspec > 1 )THEN
+          n_var_additional_compressible = n_var_additional_compressible + Nspec - 1
+       END IF
+       IF ( adapt_vort .OR. save_vort ) THEN
+          IF( dim .EQ. 2 ) n_var_additional_compressible = n_var_additional_compressible + 1
+          IF( dim .EQ. 3 ) n_var_additional_compressible = n_var_additional_compressible + 3
+       END IF
+       IF ( save_qcrit ) THEN
+          n_var_additional_compressible = n_var_additional_compressible + 1
+       END IF
+    ELSE
+
+       ! Integrated Variables
+       IF ( ALLOCATED( n_var_mom ) ) DEALLOCATE( n_var_mom )
+       ALLOCATE( n_var_mom(1:dim) )
+
+       IF ( ALLOCATED( n_var_spc ) ) DEALLOCATE( n_var_spc )
+       IF( Nspec .GT. 1 ) ALLOCATE( n_var_spc(1:Nspec-1) )
+
+       n_var_den = 1
+       DO idim = 1,dim 
+          n_var_mom(idim) = idim + 1
+       END DO
+       n_var_eng = dim + 2
+       IF ( Nspec > 1 ) THEN
+          DO i = 1,Nspec-1
+             n_var_spc(i) = dim + 2 + i
+          END DO
+       END IF
+
+       ! Additional variables
+       n_var_prs = n_var_eng + Nspec  ! Always include pressure
+
+       ! Realizability (based on dimensionality or Nspecies) is determined in input
+       n_next = neng + Nspec + 1
+       IF ( adapt_magvort .OR. save_magvort ) THEN
+          n_var_magvort = n_next
+          n_next = n_next + 1
+       END IF
+       IF ( adapt_strainnorm .OR. save_strainnorm ) THEN
+          n_var_strainnorm = n_next
+          n_next = n_next + 1
+       END IF       
+       IF ( adapt_temperature .OR. save_temperature ) THEN
+          n_var_temperature = n_next
+          n_next = n_next + 1
+       END IF
+       IF ( adapt_vel .OR. save_vel ) THEN
+          IF ( ALLOCATED( n_var_vel ) ) DEALLOCATE( n_var_vel )
+          ALLOCATE( n_var_vel(1:dim) )
+          DO idim = 1,dim 
+             n_var_vel(idim) = n_next
+             n_next = n_next + 1
+          END DO
+       END IF
+       IF ( ( adapt_spcfrac .OR. save_spcfrac ) .AND. Nspec > 1 ) THEN
+          IF ( ALLOCATED( n_var_spcfrac ) ) DEALLOCATE( n_var_spcfrac )
+          ALLOCATE( n_var_spcfrac(1:Nspec - 1) )
+          DO i = 1,Nspec - 1
+             n_var_spcfrac(i) = n_next
+             n_next = n_next + 1
+          END DO
+       END IF
+       IF ( adapt_vort .OR. save_vort ) THEN
+          IF ( ALLOCATED( n_var_vort ) ) DEALLOCATE( n_var_vort )
+          IF( dim .EQ. 2 ) THEN
+             ALLOCATE( n_var_vort(1) )
+             n_var_vort(1) = n_next
+             n_next = n_next + 1
+          END IF
+          IF( dim .EQ. 3 ) THEN n_var_additional_compressible = n_var_additional_compressible + 3
+             ALLOCATE( n_var_vort(1:dim) )
+             DO idim = 1,dim
+                n_var_vort(idim) = n_next
+                n_next = n_next + 1
+             END DO
+          END IF
+       END IF
+       IF ( save_qcrit ) THEN
+          n_var_qcrit = n_next
+          n_next = n_next + 1
+       END IF       
+       
+       ! Fill in variable names 
+       WRITE ( u_variable_names(n_var_den), u_variable_names_fmt) 'Density  '
+       WRITE ( u_variable_names(n_var_mom(1)), u_variable_names_fmt) 'XMomentum  '
+       IF ( dim .GE. 2) WRITE (u_variable_names(n_var_mom(2)), u_variable_names_fmt) 'YMomentum  '
+       IF ( dim .EQ. 3) WRITE (u_variable_names(n_var_mom(3)), u_variable_names_fmt) 'ZMomentum  '
+       WRITE (u_variable_names(n_var_eng), u_variable_names_fmt) 'Energy  '
+       IF ( Nspec > 1) THEN
+          DO i = 1,Nspec - 1     
+             WRITE ( specnum,'(I8)') i          
+             WRITE (u_variable_names(n_var_spc(i)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+          END DO
+       END IF
+       WRITE (u_variable_names(n_var_prs), u_variable_names_fmt) 'Pressure  '
+    
+       IF ( adapt_temperature .OR. save_temperature ) WRITE (u_variable_names(n_var_temperature), u_variable_names_fmt) 'Temperature  '
+       IF ( adapt_vel .OR. save_vel ) THEN
+          WRITE (u_variable_names(n_var_vel(1)), u_variable_names_fmt) 'XVelocity  '
+          IF ( dim .GE. 2 ) WRITE (u_variable_names(n_var_Vel(2)), u_variable_names_fmt) 'YVelocity  '
+          IF ( dim .EQ. 3 ) WRITE (u_variable_names(n_var_vel(3)), u_variable_names_fmt) 'ZVelocity  '
+       END IF
+       IF ( ( adapt_spcfrac .OR. save_spcfrac ) .AND. Nspec > 1) THEN
+          DO i = 1,Nspec      
+             WRITE (specnum,'(I8)') i           
+             WRITE (u_variable_names(n_var_spcfrac(i)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
+          END DO
+       END IF
+
+       IF( adapt_magvort .OR. save_magvort ) WRITE (u_variable_names(n_var_magvort), u_variable_names_fmt) 'MagVorticity  '
+       IF( ( adapt_vort .OR. save_vort ) .AND. dim .EQ. 2 )  WRITE (u_variable_names(n_var_vort(1)), u_variable_names_fmt) 'Vorticity  '
+       IF( ( adapt_vort .OR. save_vort ) .AND. dim .EQ. 3 ) THEN
+          WRITE (u_variable_names(n_var_vort(1)), u_variable_names_fmt) 'XVorticity  '
+          WRITE (u_variable_names(n_var_vort(2)), u_variable_names_fmt) 'YVorticity  '
+          WRITE (u_variable_names(n_var_vort(3)), u_variable_names_fmt) 'ZVorticity  '
+       END IF
+       IF( adapt_strainnorm   .OR. save_strainnorm   )  WRITE ( u_variable_names(n_var_strainnorm), u_variable_names_fmt) 'NormSij  '
+       
+       IF ( save_qcrit ) WRITE (u_variable_names(n_var_qcrit), u_variable_names_fmt) 'Q_criterion  '
+       
+       !
+       ! setup logical variable mapping arrays
+       ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
+       ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
+       !
+       !
+       ! setup which components we will base grid adaptation on.
+       !
+       IF ( adapt_den .GT. 0 ) THEN 
+          n_var_adapt(n_var_den,:)   = .TRUE.
+          scaleCoeff(n_var_den)      = den_scale  
+       END IF
+       IF ( adapt_mom .GT. 0 ) THEN
+          n_var_adapt(n_var_mom(1):n_var_mom(dim),:)   = .TRUE.
+          scaleCoeff(n_var_mom(1):n_var_mom(dim))      = mom_scale  
+       END IF
+       IF ( adapt_eng .GT. 0 ) THEN
+          n_var_adapt(n_var_eng,:)                     = .TRUE.
+          scaleCoeff(n_var_eng)                        = eng_scale  
+       END IF
+       IF ( adapt_spc .GT. 0 .AND. Nspec > 1 ) THEN
+          n_var_adapt(n_var_spc(1):nspc(Nspec-1),:)    = .TRUE.
+          scaleCoeff(n_var_spc(1):nspc(Nspec-1)        = spc_scale  
+       END IF
+       
+       IF ( adapt_prs .GT. 0 ) THEN
+          n_var_adapt(n_var_prs,:)                     = .TRUE.
+          scaleCoeff(n_var_prs)                        = prs_scale  
+       END IF
+
+       IF ( adapt_temperature .GT. 0 ) THEN
+          n_var_adapt(n_var_temperature,:)                  = .TRUE.
+          scaleCoeff(n_var_temperature)                     = temperature_scale  
+       END IF
+
+       IF ( adapt_vel .GT. 0 ) THEN
+          n_var_adapt(n_var_vel(1):n_var_vel(dim),:)     = .TRUE.
+          scaleCoeff(n_var_vel(1):n_var_vel(dim))        = vel_scale  
+       END IF
+
+       IF ( adapt_spcfrac .GT. 0 .AND. Nspec > 1) THEN
+          n_var_adapt(n_var_spcfrac(1):n_var_spcfrac(Nspec-1),:) = .TRUE.
+          scaleCoeff(n_var_spcfrac(1):n_var_spcfrac(Nspec-1))   = spcfrac_scale  
+       END IF
+
+       IF( adapt_MagVort .GT. 0 ) THEN
+          n_var_adapt(n_var_magvort,:)                  = .TRUE.
+          scaleCoeff(n_var_magvort)                     = magvort_scale  
+       END IF
+       IF( adapt_Vort .GT. 0 ) THEN 
+          IF( dim .EQ. 2 ) THEN
+             n_var_adapt(n_var_vort(1):n_var_vort(1),:)       = .TRUE. 
+             scaleCoeff(n_var_vort(1):n_var_vort(1))          = vort_scale  
+          ELSE IF( dim .EQ. 3 ) 
+             n_var_adapt(n_var_vort(1):n_var_vort(3),:)       = .TRUE.
+             scaleCoeff(n_var_vort(1):n_var_vort(3))          = vort_scale  
+          END IF
+       END IF
+
+       IF( adapt_strainnorm .GT. 0 ) THEN
+          n_var_adapt(n_var_strainnorm,:)                  = .TRUE.
+          scaleCoeff(n_var_strainnorm)                     = strainnorm_scale  
+       END IF
+
+
+       !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
+       !Variables that need to be interpoleted to new adapted grid at each time step
+
+       ! Default interpolate variables
+       n_var_interpolate (n_var_den,:)                     = .TRUE.
+       n_var_exact_soln (n_var_den,:)                      = .FALSE.
+       n_var_save (n_var_den)                              = .TRUE.
+       n_var_req_restart (n_var_den)                              = .TRUE.
+
+       n_var_interpolate (n_var_mom(1):n_var_mom(dim),:)   = .TRUE.
+       n_var_exact_soln (n_var_mom(1):n_var_mom(dim),:)    = .FALSE.
+       n_var_save (n_var_mom(1):n_var_mom(dim))            = .TRUE.
+       n_var_req_restart (n_var_mom(1):n_var_mom(dim))            = .TRUE.
+
+       n_var_interpolate (n_var_eng,:)                     = .TRUE.
+       n_var_exact_soln (n_var_eng,:)                      = .FALSE.
+       n_var_save (n_var_eng)                              = .TRUE.
+       n_var_req_restart (n_var_eng)                              = .TRUE.
+
+       IF( Nspec > 1) THEN
+          n_var_interpolate (n_var_spc(1):nspc(Nspec-1),:)   = .TRUE.
+          n_var_exact_soln (n_var_spc(1):nspc(Nspec-1),:)    = .FALSE.
+          n_var_save (n_var_spc(1):nspc(Nspec-1))          = .TRUE.
+          n_var_req_restart (n_var_spc(1):nspc(Nspec-1))          = .TRUE.
+       END IF
+
+       n_var_interpolate(n_var_prs,:)                         = .TRUE.  ! Pressure is saved by default
+       n_var_exact_soln(n_var_prs,:)                          = .FALSE.  ! Pressure is saved by default
+       n_var_save(n_var_prs)                                = .TRUE.  ! Pressure is saved by default
+       n_var_req_restart(n_var_prs)                                = .TRUE.  ! Pressure is saved by default
+
+
+       IF ( adapt_temperature .GT. 0 .OR. save_temperature ) THEN
+          n_var_interpolate(n_var_temperature,:)              = .TRUE.
+          n_var_exact_soln(n_var_temperature,:)               = .FALSE.
+          n_var_save(n_var_temperature)                     = .TRUE.
+          n_var_req_restart(n_var_temperature)                     = .TRUE.
+       END IF
+
+       IF ( adapt_vel .GT. 0 .OR. save_vel ) THEN
+          n_var_interpolate(n_var_vel(1):n_var_vel(dim),:)    = .TRUE.
+          n_var_exact_soln(n_var_vel(1):n_var_vel(dim),:)     = .FALSE.
+          n_var_save(n_var_vel(1):n_var_vel(dim))           = .TRUE.
+          n_var_req_restart(n_var_vel(1):n_var_vel(dim))           = .TRUE.
+       END IF
+
+       IF ( ( adapt_spcfrac .GT. 0 .OR. save_spcfrac ) .AND. Nspec > 1) THEN
+          n_var_interpolate(n_var_spcfrac(1):n_var_spcfrac(Nspec-1),:) = .TRUE.
+          n_var_exact_soln(n_var_spcfrac(1):n_var_spcfrac(Nspec-1),:)  = .FALSE.
+          n_var_save(n_var_spcfrac(1):n_var_spcfrac(Nspec-1))        = .TRUE.
+          n_var_req_restart(n_var_spcfrac(1):n_var_spcfrac(Nspec-1))        = .TRUE.
+       END IF
+
+       IF( adapt_MagVort .GT. 0 .OR. save_magvort ) THEN
+          n_var_interpolate(n_var_magvort,:)                       = .TRUE.
+          n_var_exact_soln(n_var_magvort,:)                        = .FALSE.
+          n_var_save(n_var_magvort)                              = .TRUE.
+          n_var_req_restart(n_var_magvort)                              = .TRUE.
+       END IF
+
+       IF ( adapt_Vort .GT. 0 .OR. save_vort ) THEN 
+          IF( dim .EQ. 2 ) THEN
+             n_var_interpolate(n_var_vort(1):n_var_vort(1),:)      = .TRUE.
+             n_var_exact_soln(n_var_vort(1):n_var_vort(1),:)       = .FALSE.
+             n_var_save(n_var_vort(1):n_var_vort(1))             = .TRUE.
+             n_var_req_restart(n_var_vort(1):n_var_vort(1))             = .TRUE.
+          ELSE IF( dim .EQ. 3 ) THEN
+             n_var_interpolate(n_var_vort(1):n_var_vort(3),:)      = .TRUE.
+             n_var_exact_soln(n_var_vort(1):n_var_vort(3),:)       = .FALSE.
+             n_var_save(n_var_vort(1):n_var_vort(3))             = .TRUE.
+             n_var_req_restart(n_var_vort(1):n_var_vort(3))             = .TRUE.
+          END IF
+       END IF
+
+       IF( adapt_strainnorm .GT. 0 .OR. save_strainnorm ) THEN
+          n_var_interpolate(n_var_strainnorm,:)                 = .TRUE.
+          n_var_exact_soln(n_var_strainnorm,:)                  = .FALSE.
+          n_var_save(n_var_strainnorm)                        = .TRUE.
+          n_var_req_restart(n_var_strainnorm)                        = .TRUE.
+       END IF
+
+       IF( save_qcrit ) THEN 
+          n_var_interpolate(n_var_qcrit,:)                 = .TRUE.
+          n_var_exact_soln(n_var_qcrit,:)                  = .FALSE.
+          n_var_save(n_var_qcrit)                        = .TRUE.
+          n_var_req_restart(n_var_qcrit)                        = .TRUE.
+       END IF
+
+    END IF ! ireg .EQ. 0
+
   END SUBROUTINE compressible_setup_pde
   
   SUBROUTINE compressible_rhs()
@@ -154,30 +459,26 @@ MODULE equations_compressible
     adapt_den = 2
     CALL input_integer ('adapt_den', adapt_den,'default','  adapt_den: Adapt on density; 0 - none, 1 - const (scaleCoeff), 2 - dynamic' )
     IF ( adapt_den .GT. 0 ) THEN
-       den_scale = 1.0_pr
-       CALL input_real ('den_scale', den_scale,'default','  den_scale: Scale to use for density adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('den_scale', den_scale,'stop','  den_scale: Scale to use for density adaptation (scaleCoeff for dynamic)' )
     END IF
     
     adapt_mom = 2
     CALL input_integer ('adapt_mom',adapt_mom,'default','  adapt_den: Adapt on momentum; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_mom .GT. 0 ) THEN
-       mom_scale = 1.0_pr
-       CALL input_real ('mom_scale', mom_scale,'default','  mom_scale: Scale to use for momentum adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('mom_scale', mom_scale,'stop','  mom_scale: Scale to use for momentum adaptation (scaleCoeff for dynamic)' )
     END IF
     
     adapt_eng = 2
     CALL input_integer ('adapt_eng',adapt_eng,'default','  adapt_den: Adapt on energy; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_eng .GT. 0 ) THEN
-       eng_scale = 1.0_pr
-       CALL input_real ('eng_scale', eng_scale,'default','  eng_scale: Scale to use for engergy adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('eng_scale', eng_scale,'stop','  eng_scale: Scale to use for engergy adaptation (scaleCoeff for dynamic)' )
     END IF
 
     IF ( nspec_loc .GT. 1 ) THEN
        adapt_spc = 2
        CALL input_integer ('adapt_spc',adapt_spc,'default','  adapt_den: Adapt on species mass fraction; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
        IF ( adapt_spc .GT. 0 ) THEN
-          spc_scale = 1.0_pr
-          CALL input_real ('spc_scale', spc_scale,'default','  spc_scale: Scale to use for species fraction adaptation (scaleCoeff for dynamic)' )
+          CALL input_real ('spc_scale', spc_scale,'stop','  spc_scale: Scale to use for species fraction adaptation (scaleCoeff for dynamic)' )
        END IF
     ELSE
        adapt_spc = 0
@@ -186,24 +487,24 @@ MODULE equations_compressible
     adapt_prs = 0
     CALL input_integer ('adapt_prs',adapt_prs,'default','  adapt_prs: Adapt on pressure; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_prs .GT. 0 ) THEN
-       prs_scale = 1.0_pr
-       CALL input_real ('prs_scale', prs_scale,'default','  prs_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('prs_scale', prs_scale,'stop','  prs_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
     END IF
     
+    ! TODO: throw a warning or an error?
     adapt_magvort = 0
-    CALL input_integer ('adapt_magvort',adapt_magvort,'default','  adapt_magvort: Adapt on magnitude of vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
-    IF ( adapt_magvort .GT. 0 ) THEN
-       magvort_scale = 1.0_pr
-       CALL input_real ('magvort_scale', magvort_scale,'default','  magvort_scale: Scale to use for vorticity magnitude adaptation (scaleCoeff for dynamic)' )
-    END IF
     save_magvort = .FALSE.
-    CALL input_logical ('save_magvort', save_magvort,'default','  save_magvort: save magnitude of vorticity')
+    IF ( dim .GT. 1 ) THEN
+       CALL input_integer ('adapt_magvort',adapt_magvort,'default','  adapt_magvort: Adapt on magnitude of vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       IF ( adapt_magvort .GT. 0 ) THEN
+          CALL input_real ('magvort_scale', magvort_scale,'stop','  magvort_scale: Scale to use for vorticity magnitude adaptation (scaleCoeff for dynamic)' )
+       END IF
+       CALL input_logical ('save_magvort', save_magvort,'default','  save_magvort: save magnitude of vorticity')
+    END IF
 
     adapt_strainnorm = 0
     CALL input_integer ('adapt_strainnorm',adapt_strainnorm,'default','  adapt_strainnorm: Adapt on strain rate tensor norm; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_strainnorm .GT. 0 ) THEN
-       strainnorm_scale = 1.0_pr
-       CALL input_real ('strainnorm_scale', strainnorm_scale,'default','  strainnorm_scale: Scale to use for strain rate tensor norm adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('strainnorm_scale', strainnorm_scale,'stop','  strainnorm_scale: Scale to use for strain rate tensor norm adaptation (scaleCoeff for dynamic)' )
     END IF
     save_strainnorm = .FALSE.
     CALL input_logical ('save_strainnorm', save_strainnorm,'default','  save_strainnorm: save strain rate tensor norm')
@@ -211,8 +512,7 @@ MODULE equations_compressible
     adapt_temperature = 0
     CALL input_integer ('adapt_temperature',adapt_temperature,'default','  adapt_temperature: Adapt on temperature; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_temperature .GT. 0 ) THEN
-       temperature_scale = 1.0_pr
-       CALL input_real ('temperature_scale', temperature_scale,'default','  temperature_scale: Scale to use for temperature adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('temperature_scale', temperature_scale,'stop','  temperature_scale: Scale to use for temperature adaptation (scaleCoeff for dynamic)' )
     END IF
     save_temperature = .FALSE.
     CALL input_logical ('save_temperature', save_temperature,'default','  save_temperature: save temperature')
@@ -220,21 +520,34 @@ MODULE equations_compressible
     adapt_vel = 0
     CALL input_integer ('adapt_vel',adapt_vel,'default','  adapt_vel: Adapt on velocity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
     IF ( adapt_vel .GT. 0 ) THEN
-       vel_scale = 1.0_pr
-       CALL input_real ('vel_scale', vel_scale,'default','  vel_scale: Scale to use for velocity adaptation (scaleCoeff for dynamic)' )
+       CALL input_real ('vel_scale', vel_scale,'stop','  vel_scale: Scale to use for velocity adaptation (scaleCoeff for dynamic)' )
     END IF
     save_vel = .FALSE.
     CALL input_logical ('save_vel', save_vel,'default','  save_vel: save velocity components')
     
-    adapt_vort = 0
-    CALL input_integer ('adapt_vort',adapt_vort,'default','  adapt_vort: Adapt on vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
-    IF ( adapt_vort .GT. 0 ) THEN
-       vort_scale = 1.0_pr
-       CALL input_real ('vort_scale', vort_scale,'default','  vort_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
+    adapt_spcfrac = 0
+    save_spcfrac = .FALSE.
+    IF ( Nspec > 1 ) THEN
+       CALL input_integer ('adapt_spcfrac',adapt_spcfrac,'default','  adapt_spcfrac: Adapt on species fraction; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       IF ( adapt_spcfrac .GT. 0 ) THEN
+          CALL input_real ('spcfrac_scale', spcfrac_scale,'stop','  spcfrac_scale: Scale to use for species fraction adaptation (scaleCoeff for dynamic)' )
+       END IF
+       CALL input_logical ('save_spcfrac', save_spcfrac,'default','  save_spcfrac: save species fraction')
     END IF
+
+    adapt_vort = 0
     save_vort = .FALSE.
-    CALL input_logical ('save_vort', save_vort,'default','  save_vort: save vorticity components')
-    
+    IF( dim .GT. 1 ) THEN
+       CALL input_integer ('adapt_vort',adapt_vort,'default','  adapt_vort: Adapt on vorticity; 0 - none, 1 - const (scaleCoeff), 2 - dynamic')
+       IF ( adapt_vort .GT. 0 ) THEN
+          CALL input_real ('vort_scale', vort_scale,'stop','  vort_scale: Scale to use for pressure adaptation (scaleCoeff for dynamic)' )
+       END IF
+       CALL input_logical ('save_vort', save_vort,'default','  save_vort: save vorticity components')
+       IF( ALLOCATED( n_var_vort ) ) DEALLOCATE( n_var_vort )
+    END IF
+
+    save_qcrit = .FALSE.
+    CALL input_logical ('save_qcrit', save_qcrit,'default','  save_qcrit: save Q-criterion for vortex identification')
     
   END SUBROUTINE read_variable_setup_flags
 
