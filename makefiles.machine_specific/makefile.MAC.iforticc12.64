@@ -5,7 +5,7 @@
 ######################################################################################
 
 # Lapack library
-LIB_LAPACK = #-L/Users/Eric/Documents/research/LAPACK/lapack-3.4.2 -llapack -lblas
+LIB_LAPACK =
 
 # set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF	=	NO

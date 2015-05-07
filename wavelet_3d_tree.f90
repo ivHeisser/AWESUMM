@@ -2923,7 +2923,6 @@ CONTAINS
           WRITE(*,'(A)')  "************************************************************"
           WRITE(*,'(A)')  " "
        END IF
-              
 !!$       nwlt_global = nwlt
 !!$#ifdef MULTIPROC
 !!$       CALL parallel_global_sum (INTEGER=nwlt_global)
@@ -3257,7 +3256,6 @@ CONTAINS
           CALL clean_DB(list_sig,.TRUE.,.FALSE.)
 #endif
           ! ---------------------------------------------------------------------------------------------------------------------
-       
 
           DO jj = 1, j
              DO wlt_type = MIN(jj-1,1),2**dim-1

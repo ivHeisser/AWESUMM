@@ -238,7 +238,7 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3)) , INTENT (OUT):: W 
+  REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3)) , INTENT (OUT):: W  
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: Wmod
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()

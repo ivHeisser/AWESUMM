@@ -277,6 +277,7 @@ DynMdlFiltLijLast = F        # DynMdlFiltLijLast, if true Lij=(ugrid ugrid - u_t
 lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
 tensorial_filt    = F        # if .TRUE. uses tensorial filter for comparison with lines
 
+adaptVel     = F    # Adapt on the velocity components       DefaultValue=T 
 adaptMagVort = F    # Adapt on the magnitude of vorticity
 adaptNormS   = F    # Adapt on the L2 of Sij
 adaptMagVel  = F    # Adapt on the magnitude of velocity
@@ -345,9 +346,24 @@ eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon
 max_eps_scale__AdpEpsSp   = 0.1            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
 Forcing_Factor__AdpEpsSp  = 400.0          # Factor   of   Epsilon Change   due to   Forcing Term
 C_nu_art_EpsEvol          = 0.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
-Forcing_Type__AdpEpsSp    = 11             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
+Forcing_Type__AdpEpsSp    = 12             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
 Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
                                            # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
+
+
+tau_eps_min               = 6.0            # Cap \tau_{{\epsilon}_{min}}  to  tau_eps_min * Cf      Only for Forcing_Type__AdpEpsSp=13 or 15      Recall: \tau_{\rm eddy} = 3*Cf
+tau_eps_max               = 60.0           # Cap \tau_{{\epsilon}_{max}}  to  tau_eps_max * Cf      Only for Forcing_Type__AdpEpsSp=14 or 15      Recall: \tau_{\rm eddy} = 3*Cf
+
+
+Interpolation_Order       = 1              # Interpolation_Order (1 OR 3)     Required Only  for  do_Adp_Eps_Spatial=T
+
+
+do_varying_Goal                    = T                                    # Changing   Psgs_diss_goal__AdpEpsSp 
+teddy_interval_numbers             = 6                                    # Number of Intervals                        i.t.o. teddy_interval
+teddy_interval_end                 = 5,    10,   15,  20,   25,  30       # End of Each Interval                       i.t.o. teddy_interval  (unique integer values only)
+Psgs_diss_goal__AdpEpsSp__varying  = 0.2,  0.25, 0.3, 0.2,  0.3, 0.25     # Percent SGS Dissipation we want to model   for each Interval
+eps_min__AdpEpsSp__varying         = 0.2,  0.2,  0.2, 0.2,  0.2, 0.2      # Allowable Minimum Value for Epsilon        for each Interval 
+eps_max__AdpEpsSp__varying         = 0.43, 0.43, 0.5, 0.43, 0.5, 0.43     # Allowable Maximum Value for Epsilon        for each Interval
 
 
 

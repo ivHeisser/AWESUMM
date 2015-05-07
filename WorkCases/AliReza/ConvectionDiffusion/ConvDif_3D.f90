@@ -101,17 +101,17 @@ CONTAINS
 
     n_integrated       = 2                                       ! T1,T2         :: # of equations to solve without SGS model
     
-    n_time_levels      = 1                                       ! # time levels
+   !n_time_levels      = 1                                       ! # time levels
 
-    n_var_time_levels  = n_time_levels * n_integrated            ! Number of equations (2D velocity at two time levels)
+   !n_var_time_levels  = n_time_levels * n_integrated            ! Number of equations (2D velocity at two time levels)
 
     n_var_additional   = 1                                       ! heat flux pressure
     
-    n_var              = n_var_time_levels + n_var_additional    ! Total number of variables
+    n_var              = n_integrated + n_var_additional         ! Total number of variables
 
     n_var_exact        = 0                                       ! No exact solution 
 
-    n_var_pressure  = n_var_time_levels + 1                      ! pressure
+    n_var_pressure     = n_integrated + 1                        ! pressure
 
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -176,7 +176,7 @@ CONTAINS
     ! n1 is t_n-1 time step
     ! n2 is t_n-2 time step
     !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
+    ! n0 = 1; n1 = n0+dim; n2 = n1+dim
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -197,8 +197,8 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated       = ',  n_integrated 
-       PRINT *, 'n_time_levels      = ',  n_time_levels
-       PRINT *, 'n_var_time_levels  = ',  n_var_time_levels 
+      !PRINT *, 'n_time_levels      = ',  n_time_levels
+      !PRINT *, 'n_var_time_levels  = ',  n_var_time_levels 
        PRINT *, 'n_var              = ',  n_var 
        PRINT *, 'n_var_exact        = ',  n_var_exact 
        PRINT *, '*************************Variable Names**************************'
