@@ -23,7 +23,7 @@ MODULE hyperbolic_solver
 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
   INTEGER :: n_visc
-  INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
+  !INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
@@ -56,9 +56,9 @@ CONTAINS
     END IF
 
     IF(ireg == 0) THEN
-       IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
-       ALLOCATE(n_var_mom(1:dim))
-       n_var_mom = 0
+       !IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
+       !ALLOCATE(n_var_mom(1:dim))
+       !n_var_mom = 0
     ELSE
        n_visc = n_var
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
@@ -149,6 +149,7 @@ CONTAINS
   END SUBROUTINE hyper_additional_vars
 
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
+    USE equations_compressible_vars 
     USE PDE
     USE parallel
     IMPLICIT NONE
@@ -213,10 +214,10 @@ CONTAINS
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
        tmp1 = MAXVAL(visc)
        CALL parallel_global_sum( REALMAXVAL=tmp1 )
-       IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
+       IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) .OR. n_var_den .EQ. 0) THEN
           visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
        ELSE
-          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
        END IF
        
        visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution

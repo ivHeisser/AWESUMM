@@ -12,8 +12,6 @@ MODULE equations_compressible
   USE parallel
   USE pde                
   USE precision
-    !USE field              ! u 
-    !USE wlt_trns_mod       ! update_u_from_db_noidices()
   USE util_vars
   USE wlt_trns_vars      ! TYPE_DB
   IMPLICIT NONE
@@ -125,17 +123,19 @@ CONTAINS
     ELSE
 
        ! Integrated Variables
-       IF ( ALLOCATED( n_var_mom ) ) DEALLOCATE( n_var_mom )
-       ALLOCATE( n_var_mom(1:dim) )
-
-       IF ( ALLOCATED( n_var_spc ) ) DEALLOCATE( n_var_spc )
-       IF( Nspec .GT. 1 ) ALLOCATE( n_var_spc(1:Nspec-1) )
 
        n_var_den = 1
+
+       IF ( ALLOCATED( n_var_mom ) ) DEALLOCATE( n_var_mom )
+       ALLOCATE( n_var_mom(1:dim) )
        DO idim = 1,dim 
           n_var_mom(idim) = idim + 1
        END DO
+
        n_var_eng = dim + 2
+
+       IF ( ALLOCATED( n_var_spc ) ) DEALLOCATE( n_var_spc )
+       IF( Nspec .GT. 1 ) ALLOCATE( n_var_spc(1:Nspec-1) )
        IF ( Nspec > 1 ) THEN
           DO i = 1,Nspec-1
              n_var_spc(i) = dim + 2 + i
@@ -143,10 +143,12 @@ CONTAINS
        END IF
 
        ! Additional variables
+       n_next = n_integrated + 1      ! Additional compressible vars immediately follow the integrated vars
+
        n_var_prs = n_var_eng + Nspec  ! Always include pressure
+       n_next = n_next + 1
 
        ! Realizability (based on dimensionality or Nspecies) is determined in input
-       n_next = n_var_eng + Nspec + 1
        IF ( adapt_magvort .OR. save_magvort ) THEN
           n_var_magvort = n_next
           n_next = n_next + 1
@@ -403,6 +405,7 @@ CONTAINS
   END SUBROUTINE compressible_Drhs_diag
 
   SUBROUTINE compressible_read_input_and_initialize()
+    USE input_file_reader
     IMPLICIT NONE
     
     ! ****** Fluid Species Properties *******
@@ -451,6 +454,7 @@ CONTAINS
   ! Read input for variable adaptation and save
   !  nspec_loc - number of species
   SUBROUTINE read_variable_setup_flags( nspec_loc )
+    USE input_file_reader
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nspec_loc
     

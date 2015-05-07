@@ -24,12 +24,19 @@ MODULE user_case
   USE equations_compressible
   USE equations_compressible_vars
 
+  INTEGER n_var_pressure  ! start of pressure in u array
+
+  INTEGER, ALLOCATABLE, DIMENSION(:) :: ngdy
+  LOGICAL :: adaptgrady = .FALSE., savegrady = .FALSE.
+
 CONTAINS
 
   SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
-    INTEGER :: i, l, n_next   !4extra
+    INTEGER :: i, l, n_next   
+    CHARACTER(LEN=8) :: specnum  
+
 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -47,9 +54,9 @@ CONTAINS
 
     IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
     IF (Nspec>1) THEN
-       ALLOCATE(ngdy(Nspecm))
+       ALLOCATE(ngdy(Nspec-1))
        IF( adaptGradY   .OR. saveGradY   ) THEN
-          DO l=1,Nspecm
+          DO l=1,Nspec-1
              n_var_additional = n_var_additional + 1
              ngdy(l) = n_integrated + n_var_additional
           END DO
@@ -81,7 +88,7 @@ CONTAINS
     !
 
     IF( (adaptGradY   .OR. saveGradY) .AND. Nspec > 1 ) THEN
-       DO l=1,Nspecm
+       DO l=1,Nspec-1
           WRITE (specnum,'(I8)') l
           WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
        END DO
@@ -97,14 +104,14 @@ CONTAINS
     !
     n_var_adapt = .FALSE. !intialize
 
-    IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
+    IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspec-1),:) = .TRUE.
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate        = .FALSE. !intialize
 
-    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
+    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspec-1),:)  = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -117,7 +124,7 @@ CONTAINS
     n_var_save = .FALSE. !intialize 
 
 
-    IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
+    IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspec-1)) = .TRUE.
 
     n_var_req_restart = .FALSE.
     n_var_req_restart(1:n_integrated) = .FALSE.
@@ -136,8 +143,8 @@ CONTAINS
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
-       n_var_hyper(nden) = .TRUE.
-       n_var_hyper(neng) = .TRUE.
+       n_var_hyper(n_var_den) = .TRUE.
+       n_var_hyper(n_var_eng) = .TRUE.
        !n_var_hyper = .TRUE.
 
 
@@ -162,6 +169,7 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+    n_var_pressure = n_var_prs
 
   END SUBROUTINE  user_setup_pde
 
@@ -190,6 +198,8 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr) :: scl(1:n_var),scl_fltwt
+
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: i
     INTEGER :: mynwlt_global, avgnwlt, maxnwlt, minnwlt, fullnwlt
@@ -209,7 +219,7 @@ CONTAINS
        !Set Energy for constant temperature
        u(:,n_var_eng)              = 10.0_pr
 
-       IF (Nspec>1) u(:,nspc(1:Nspec-1)) = 0.0_pr
+       IF (Nspec>1) u(:,n_var_spc(1:Nspec-1)) = 0.0_pr
 
     END IF
 
@@ -396,6 +406,8 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
 
+    user_rhs(:) = 0.0_pr
+
     CALL compressible_rhs()
     !IF ( hypermodel .NE. 0 ) CALL hyperbolic(u_integrated,ng,user_rhs)
     !IF ( cnvtBC .OR. diffBC ) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
@@ -410,6 +422,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
+
+    user_drhs(:) = 0.0_pr
 
     CALL compressible_Drhs()
 
@@ -427,6 +441,8 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
     REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
+
+    user_drhs_diag(:) = 0.0_pr
 
     CALL compressible_Drhs_diag()
 
@@ -462,54 +478,17 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
 
-    CHARACTER (LEN=4) :: string2
-    CHARACTER (LEN=60) :: sformat
-
-    REAL (pr), DIMENSION(dim) ::F_i, Fp_i ! global forces, Fp_i - pressure gradient force
-    REAL (pr), DIMENSION (dim, 0:Nsp) :: F_n, Fp_n, Tor_n
-    REAL (pr), DIMENSION(dim) :: Tor ! global Torque
-    ! Nurlybek
-    LOGICAL :: exists
-    CHARACTER (LEN=128) :: filepath
-    CHARACTER (LEN=256) :: string
-    CHARACTER (LEN=6) :: numfmt ! number format
-    CHARACTER (LEN=4) :: tfmt   ! time format
-    CHARACTER (LEN=2) :: sep    ! separator in format
-    CHARACTER (LEN=3) :: comma
-
-
 
   END SUBROUTINE user_stats
 
-  SUBROUTINE user_cal_force (u, F_n, Fp_n, Tor_n)
-    USE parallel
-    USE penalization
-    !--Calculates drag and lift on obstacle using penalization formula
-    IMPLICIT NONE
-    ! Input and output params
-    REAL (pr), DIMENSION (nwlt, n_var), INTENT(IN) :: u
-!!$    REAL (pr), DIMENSION (dim), INTENT(INOUT) :: F_i, Fp_i, Tor
-    REAL (pr), DIMENSION (dim, 0:Nsp), INTENT(INOUT) :: F_n, Fp_n, Tor_n
-
-    ! Internal params
-    INTEGER :: idim, j, i
-    REAL(pr), DIMENSION(nwlt,dim) :: v
-    REAL(pr), DIMENSION(dim*2 + 1,nwlt,dim) :: du ! +1 for pressure
-    REAL(pr), DIMENSION(nwlt) :: Temperature,visc
-    REAL(pr), DIMENSION (dim*dim,nwlt,dim) :: temp  !solutions to interpolate from
-    REAL (pr), DIMENSION(nwlt, dim) :: Tor_loc, delta_r ! Local torque and radius vector of the point w.r.t. mass center
-    REAL (pr), DIMENSION(nwlt ,dim+dim) :: F_loc ! +dim for pressure gradient components
-    REAL (pr), DIMENSION(1:nwlt,dim*(dim+1)/2 + 1) :: S_ij, sigma_ij ! +1 for the pressure
-    REAL (pr), DIMENSION(nwlt)                 :: Smod
-    ! tmp variable
-    REAL (pr), DIMENSION(nwlt) :: utmp
-
-    INTEGER, DIMENSION(nwlt) :: icolor
-
-    REAL(pr), DIMENSION(dim) :: r_vec ! Ryan - postion vector between center of particle and cell position for calculating torques
-
-   
-  END SUBROUTINE user_cal_force
+!!$  SUBROUTINE user_cal_force (u, F_n, Fp_n, Tor_n)
+!!$    IMPLICIT NONE
+!!$    ! Input and output params
+!!$    REAL (pr), DIMENSION (nwlt, n_var), INTENT(IN) :: u
+!!$    REAL (pr), DIMENSION (dim, 0:Nsp), INTENT(INOUT) :: F_n, Fp_n, Tor_n
+!!$    
+!!$   
+!!$  END SUBROUTINE user_cal_force
 
 
 
@@ -573,25 +552,25 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-    REAL (pr) :: cp, R, mygr, cmax, uval
-    INTEGER :: l, i, j, myiter
-    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm,2)) :: du, d2u    
-    REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
-    INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
-
-
-    REAL (pr), DIMENSION(nwlt) :: a_wall
-    INTEGER :: face_type, nloc, wlt_type, k, j_df
-    INTEGER :: ie, i_bnd,pts_total
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr) :: a_total, rho_w, rho_m, volume_total, vel_bulk
-    REAL (pr), DIMENSION(nwlt,dim) :: v
-    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
-
-    INTEGER, DIMENSION(nwlt) :: icolor
+!!$    REAL (pr) :: cp, R, mygr, cmax, uval
+!!$    INTEGER :: l, i, j, myiter
+!!$    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspec-1,2)) :: du, d2u    
+!!$    REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
+!!$    INTEGER, PARAMETER :: meth=1
+!!$    REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
+!!$
+!!$
+!!$    REAL (pr), DIMENSION(nwlt) :: a_wall
+!!$    INTEGER :: face_type, nloc, wlt_type, k, j_df
+!!$    INTEGER :: ie, i_bnd,pts_total
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$    REAL (pr) :: a_total, rho_w, rho_m, volume_total, vel_bulk
+!!$    REAL (pr), DIMENSION(nwlt,dim) :: v
+!!$    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
+!!$
+!!$    INTEGER, DIMENSION(nwlt) :: icolor
 
 
   END SUBROUTINE user_additional_vars
@@ -681,14 +660,7 @@ CONTAINS
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    INTEGER :: idim, isp, iii
-    REAL (pr), DIMENSION(dim) :: F_i, Fp_i, Tor
-    REAL (pr), DIMENSION(dim, 0:Nsp) :: F_n, Fp_n, Tor_n
-
-    REAL(pr), DIMENSION(Nsp,dim) :: F_par,  r_par, v_par
-    REAL(pr), DIMENSION(Nsp,2*dim-3) :: T_par, w_par, phi_par ! Ryan - temporary arrays for the lagrangian module
-    REAL(pr), DIMENSION(dim,Nsp) :: r_diff, v_diff
-    
+ 
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
