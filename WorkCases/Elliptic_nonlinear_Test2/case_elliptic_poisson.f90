@@ -724,10 +724,11 @@ CONTAINS
 
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+  FUNCTION Laplace_diag (jlev, uio, nlocal, ne_local, meth)
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT) :: uio 
     REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2

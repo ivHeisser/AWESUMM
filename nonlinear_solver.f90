@@ -192,12 +192,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: uio
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, uio, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: uio
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -309,12 +310,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -402,7 +404,7 @@ CONTAINS
           if(par_rank==0) write(6,'(5x, "MESSAGE: reduction < 1/tolerance")')
           exit
        end if
-       if(k > mgmax) then
+       if(k .GE. mgmax) then
           if(par_rank==0) write(6,'(5x,"WARNING: residual > tolerance!")')
           exit
 
@@ -443,12 +445,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -553,12 +556,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u_local
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u_local, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u_local
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -684,12 +688,12 @@ CONTAINS
        ! e.g. Ch.2, Templates for the solution of linear system
        !      or Brown and Saad (1990)
        !
-       JAC_diag = Lulocal_diag(jlev, nlocal, neq, meth)
+       JAC_diag = Lulocal_diag(jlev, uio, nlocal, neq, meth)
        !
        res = 0.0_pr
        !
        JAC = Jacobian (Lulocal, jlev, uio, sk, nlocal, neq, meth)
-       res = ( bb - JAC ) / Lulocal_diag(jlev, nlocal, neq, meth) !JAC_diag
+       res = ( bb - JAC ) / Lulocal_diag(jlev, uio, nlocal, neq, meth) !JAC_diag
        !
        tmp1 = DOT_PRODUCT (res, res)
 !!!#ifdef MULTIPROC
@@ -847,12 +851,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -974,12 +979,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -1068,13 +1074,14 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u_local
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev,  nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u_local,  nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u_local
        END FUNCTION Lulocal_diag
     END INTERFACE
 
@@ -1107,7 +1114,7 @@ CONTAINS
     !
     ! Call Lulocal_diag once and store result 
     !
-    diag_save = Lulocal_diag(jlev, nlocal, neq, meth)
+    diag_save = Lulocal_diag(jlev, uio, nlocal, neq, meth)
 
     if(present(VERB) .and. VERB==1) then
        if (par_rank==0) then
@@ -1495,12 +1502,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -1589,12 +1597,13 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
@@ -1685,18 +1694,19 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     end interface
 
     iclip = i_clip(jlev)
-    Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+    Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
     tol = 5.e-09_pr
     tol = max(tol,tol1)
 
@@ -1725,7 +1735,7 @@ CONTAINS
 
        ! updating booundary points
        IF(BND) THEN
-          Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+          Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
 
           res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) / Lulocal_diag_save
 
@@ -1744,7 +1754,7 @@ CONTAINS
 
        END IF
 
-       Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+       Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
        res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) / Lulocal_diag_save
 
        DO ie=1, neq
@@ -1828,18 +1838,19 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal
        END FUNCTION Lulocal
-       FUNCTION Lulocal_diag (jlev, nlocal, neq, meth)
+       FUNCTION Lulocal_diag (jlev, u, nlocal, neq, meth)
          USE precision
          USE sizes
          USE pde
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: jlev, nlocal, neq, meth
+         REAL (pr), DIMENSION (nlocal*neq), INTENT (INOUT) :: u
          REAL (pr), DIMENSION (nlocal*neq) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     end interface
 
     iclip = i_clip(jlev)
-    Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+    Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
     tol = 5.e-09_pr
     tol = max(tol,tol1)
 
@@ -1868,7 +1879,7 @@ CONTAINS
     do while(error > tol .and. k <= len)
 
 
-       Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+       Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
        res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) / Lulocal_diag_save
 
        DO ie=1, neq
@@ -1879,7 +1890,7 @@ CONTAINS
 
        ! updating booundary points
        IF(BND) THEN
-          Lulocal_diag_save = Lulocal_diag (jlev, nlocal, neq, meth)
+          Lulocal_diag_save = Lulocal_diag (jlev, uio, nlocal, neq, meth)
 
           res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) / Lulocal_diag_save
 

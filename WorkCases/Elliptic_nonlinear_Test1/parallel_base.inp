@@ -35,8 +35,8 @@ coord_max =   1.0,  1.0,  1.0		 	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -0.5e+10, -0.5e+10, -1e+10,  # XMINzone, default to -1.0e12
 coord_zone_max =  0.5e+10 , 0.5e+10 , 1e+10 ,	# XMAXzone, default to 1.0e12
 
-eps_init = 1.e-4  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  1.e-4  	#  EPS used in run  
+eps_init = 1.e-3  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  1.e-3  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -154,12 +154,12 @@ y_patches = -2., -2., -1., -1., 3., 3., 2.,  2. #  y-coordinates for additioanl 
 # solver parameters
 # smoother takes kryp sweeps of Jacobian free sweeps, and
 # pre/postsmooth sweeps of nonlinear sweeps
-gama=1
-mgmax = 4  # maximum V cycle iteration
+gama=2
+mgmax = 10  # maximum V cycle iteration
 kryp = 6   # iteration for Jacobian system
-presmooth=4 # pre-smoothing sweeps
-postsmooth=4 # post-smoothing sweeps
+presmooth=8 # pre-smoothing sweeps
+postsmooth=8 # post-smoothing sweeps
 #PSOLVER can be FAS, FASK, JFNK, RGMRES
-PSOLVER = 'RGMRES' # solver used for pressure
+PSOLVER = 'FAS' # solver used for pressure
 #PSOLVER = 'RGMRES'
 SOLVER='FAS' # solver used for time integration
