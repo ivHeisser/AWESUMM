@@ -17,16 +17,17 @@ MODULE curvilinear_mesher
   CONTAINS
 
   ! The elliptic mesher interface
-  SUBROUTINE elliptic_mesh_generator( computational_coords, physical_coords, nlocal, tol2, clip, jlev_loc )
+  SUBROUTINE elliptic_mesh_generator( computational_coords, physical_coords, nlocal, tol2, clip, jlev_loc, METHSOLVE )
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (IN)    ::computational_coords
+    REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (IN)    :: computational_coords
     REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (OUT)   :: physical_coords
     INTEGER, DIMENSION(dim),                 INTENT (INOUT) :: clip
     REAL(pr),                                INTENT (IN)    :: tol2
     INTEGER,                                 INTENT (IN)    :: jlev_loc
-    
-    REAL (pr), DIMENSION(1:nlocal, 1:dim) :: f
+    CHARACTER(len=*),                        INTENT(IN)     :: METHSOLVE 
+
+    REAL (pr), DIMENSION(1:nlocal, 1:dim) :: f  ! forcing term
 
     INTEGER :: idim
 
@@ -40,6 +41,7 @@ MODULE curvilinear_mesher
        STOP
     END IF
 
+    ! Initialize solution
     physical_coords( 1:nlocal, 1:dim ) = computational_coords( 1:nlocal, 1:dim )
 
 
@@ -58,15 +60,16 @@ MODULE curvilinear_mesher
           CALL get_all_indices_by_face (face_type, jlev_loc, nloc, iloc)
           
           IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-             IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+             IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                                    ! Xmin face, entire face
                 f(iloc(1:nloc),1) =  physical_coords( iloc(1:nloc), 1 )               !Dirichlet conditions
-                f(iloc(1:nloc),2) =  2.0_pr * physical_coords( iloc(1:nloc), 2 )               !Dirichlet conditions
+                IF( dim .GE. 2 ) f(iloc(1:nloc),2) =  1.5_pr * physical_coords( iloc(1:nloc), 2 )               !Dirichlet conditions
+                IF( dim .GE. 3 ) f(iloc(1:nloc),3) =  physical_coords( iloc(1:nloc), 3 )               !Dirichlet conditions
              END IF
           END IF
        END IF
     END DO
     
-    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), f(:,1:dim) , tol2, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, verb=1 )  !
+    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), f(:,1:dim) , tol2, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, METHOD=METHSOLVE, verb=1 )  !
 
 
   END SUBROUTINE elliptic_mesh_generator
@@ -136,7 +139,7 @@ MODULE curvilinear_mesher
           IF(nloc > 0 ) THEN ! 2-D & 3-D cases
              DO ie = 1,dim
                 shift = nlocal*(ie-1)
-                IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+                IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                                    ! Xmin face, entire face
                    Meshing_Poisson2D(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))                !Dirichlet conditions
                 END IF
              END DO
@@ -172,7 +175,7 @@ MODULE curvilinear_mesher
 
     CALL c_diff_diag ( du_diag, d2u_diag, jlev_loc, nlocal, meth, meth, 11)
 
-    !Find batter way to do this!! du_dummy with no storage..
+    !Find better way to do this!! du_dummy with no storage..
     CALL c_diff_fast ( ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim )
     
     ! X
@@ -234,7 +237,7 @@ MODULE curvilinear_mesher
           IF(nloc > 0 ) THEN ! 2-D & 3-D cases
              DO ie = 1,dim
                 shift = nlocal*(ie-1)
-                IF( ANY( ABS( face(1:dim) ) == 1 )  ) THEN                                    ! Xmin face, entire face
+                IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                                    ! Xmin face, entire face
                    Meshing_Poisson2D_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                 END IF
              END DO
