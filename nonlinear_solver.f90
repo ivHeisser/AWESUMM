@@ -108,6 +108,11 @@ CONTAINS
   subroutine nonlinear_solver_input()
     implicit none
 
+    WRITE(6,FMT='(A)') '********************************************************************'
+    WRITE(6,FMT='(A)') '*  Inputs read by Nonlinear Solver                                 *'
+    WRITE(6,FMT='(A)') '********************************************************************'
+
+
     kryp = 2
     call input_integer ('kryp',kryp,'default', &
          ' krylov size for JFNK')
