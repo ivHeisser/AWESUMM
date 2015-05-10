@@ -180,18 +180,41 @@ CONTAINS
 
     REAL (pr) :: step_location, step_height, riser_ratio, lower, upper, slope
 
+    ! o-mesh
+    REAL (pr) :: perimeter, top_frac, side_frac, break1, break2, break3, radius, outer_radius
+    REAL (pr), DIMENSION(nlocal) :: theta 
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
+
+    INTEGER :: do_smooth
+
     ! Backwards-facing step parameters
     step_location = 0.5_pr * ( xyzlimits(2,1) + xyzlimits(1,1) )
     step_height = ( xyzlimits(2,2) - xyzlimits(1,2) ) / 4.0_pr
     riser_ratio = 4.0_pr       ! ratio of total points to riser points
     lower = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr - 1.0_pr/(2.0_pr * riser_ratio ) )
     upper = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr + 1.0_pr/(2.0_pr * riser_ratio ) )
-print *, 'xmin', xyzlimits(1,1), 'xmax', xyzlimits(2,1)
-print *, 'step loc', step_location, 'step_height', step_height
-print *,  'lower', lower, 'upper', upper
-    ! Initialize solution only the first time
-    IF( first_call ) u( 1:nlocal, 1:dim ) = x( 1:nlocal, 1:dim )
 
+    ! o-mesh parameters
+
+    perimeter = 2.0_pr * ( ( xyzlimits(2,1) - xyzlimits(1,1) ) + ( xyzlimits(2,2) - xyzlimits(1,2) )  )
+    top_frac = ( xyzlimits(2,1) - xyzlimits(1,1) ) / perimeter
+    side_frac  = ( xyzlimits(2,2) - xyzlimits(1,2) ) / perimeter
+    break1 = xyzlimits(1,1) + top_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
+    break2 = break1 + side_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
+    break3 = break2 + top_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
+
+    radius = 0.5_pr
+    theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
+
+    ! Initialize solution only the first time
+    !IF( first_call ) u( 1:nlocal, 1:dim ) = 1.0_pr!x( 1:nlocal, 1:dim )
+
+    outer_radius = SUM( ABS( xyzlimits(1:2,1:dim) ) )/(2*dim)
+
+    IF( first_call ) THEN
+      u( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
+      u( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
+    END IF
 
     f(:,:) = 0.0_pr
 
@@ -219,45 +242,98 @@ print *,  'lower', lower, 'upper', upper
                 END IF
              END IF
 
-             ! Replace non-default boundaries
-             IF( face(1) .EQ. -1 ) THEN           ! Xmin face, entire face
-                slope = step_height / ( xyzlimits(1,2) - xyzlimits(2,2) ) + 1.0_pr
-                IF( dim .GE. 2 ) THEN
-                  f(iloc(1:nloc),2) =  slope * x( iloc(1:nloc), 2 )  - xyzlimits(2,2) * ( slope - 1.0_pr ) 
+             ! **** Replace non-default boundaries *******
+             ! Backwards facing step
+!             IF( face(1) .EQ. -1 ) THEN           ! Xmin face, entire face
+!                slope = step_height / ( xyzlimits(1,2) - xyzlimits(2,2) ) + 1.0_pr
+!                IF( dim .GE. 2 ) THEN
+!                  f(iloc(1:nloc),2) =  slope * x( iloc(1:nloc), 2 )  - xyzlimits(2,2) * ( slope - 1.0_pr ) 
+!
+!                  u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )              ! Initialize boundary points  
+!                END IF
+!             END IF
+!             !IF( .FALSE. ) THEN           ! Ymin face, entire face
+!             IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
+!                DO ii = 1,nloc
+!                  IF( x(iloc(ii),1) .LE. lower  ) THEN  ! min side 
+!                    f(iloc(ii),1) =  ( xyzlimits(1,1) - step_location ) / ( xyzlimits(1,1) - lower ) * x( iloc(ii), 1 )   
+!                    IF( dim .GE. 2 )  f(iloc(ii),2) =  xyzlimits(1,2) + step_height     
+!                  ELSE IF( x( iloc(ii),1) .LT. upper .AND. x(iloc(ii),1) .GT. lower ) THEN ! on riser
+!                    f(iloc(ii),1) = step_location 
+!                    IF( dim .GE. 2 )  f(iloc(ii),2) = (step_height) / (lower-upper) * x( iloc(ii),1 ) - (step_height) / (lower-upper) * upper + xyzlimits(1,2)
+!                  ELSE
+!                    f(iloc(ii),1) =  ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) * x( iloc(ii),1 ) &
+!                                     + ( 1.0_pr - ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) ) * xyzlimits(2,1)
+!                  END IF
+!                END DO
+!                ! Initialize boundary points 
+!                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
+!                IF( dim .GE. 2 ) u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
+!             END IF
 
-                  u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )              ! Initialize boundary points  
-                END IF
+             ! O-mesh
+             IF( face(2) .EQ. 1 ) THEN           ! Ymax : outer surface 
+                DO ii = 1,nloc
+                  IF( x( iloc(ii), 1 ) .LT. break1 ) THEN 
+                    slope = ( xyzlimits(1,1) - xyzlimits(2,1) ) / ( break1 - xyzlimits(1,1) )
+                    f(iloc(ii),1) = slope * x( iloc(ii),1) + xyzlimits(1,1) - slope * break1
+                    f(iloc(ii),2) = xyzlimits(2,2)   
+                  ELSE IF( x( iloc(ii), 1 ) .LT. break2  & 
+                      .AND. x( iloc(ii), 1 ) .GE. break1 ) THEN 
+                    slope = ( xyzlimits(2,2) - xyzlimits(1,2) ) / ( break1 - break2 ) 
+                    f(iloc(ii),1) = xyzlimits(1,1)   
+                    f(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break2 
+                  ELSE IF( x( iloc(ii), 1 ) .LT. break3  & 
+                      .AND. x( iloc(ii), 1 ) .GE. break2 ) THEN 
+                    slope = ( xyzlimits(1,1) - xyzlimits(2,1) ) / ( break2 - break3 ) 
+                    f(iloc(ii),1) = slope * x( iloc(ii),1) + xyzlimits(2,1) - slope * break3
+                    f(iloc(ii),2) = xyzlimits(1,2) 
+                  ELSE IF( x( iloc(ii), 1 ) .GE. break3 ) THEN 
+                    slope = ( xyzlimits(1,2) - xyzlimits(2,2) ) / ( break3 - xyzlimits(2,1) ) 
+                    f(iloc(ii),1) = xyzlimits(2,1)
+                    f(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break3
+                  END IF
+                END DO
+                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
+                u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
+ 
              END IF
              !IF( .FALSE. ) THEN           ! Ymin face, entire face
              IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
-                DO ii = 1,nloc
-                  IF( x(iloc(ii),1) .LE. lower  ) THEN  ! min side 
-
-                    f(iloc(ii),1) =  ( xyzlimits(1,1) - step_location ) / ( xyzlimits(1,1) - lower ) * x( iloc(ii), 1 )   
-                    IF( dim .GE. 2 )  f(iloc(ii),2) =  xyzlimits(1,2) + step_height     
-
-                  ELSE IF( x( iloc(ii),1) .LT. upper .AND. x(iloc(ii),1) .GT. lower ) THEN ! on riser
-
-                    f(iloc(ii),1) = step_location 
-                    IF( dim .GE. 2 )  f(iloc(ii),2) = (step_height) / (lower-upper) * x( iloc(ii),1 ) - (step_height) / (lower-upper) * upper + xyzlimits(1,2)
-
-                  ELSE
-
-                    f(iloc(ii),1) =  ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) * x( iloc(ii),1 ) &
-                                     + ( 1.0_pr - ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) ) * xyzlimits(2,1)
-
-                  END IF
-                  
-                END DO
-                ! Initialize boundary points 
+                f(iloc(1:nloc),1) = radius * COS(theta(iloc(1:nloc))) 
+                f(iloc(1:nloc),2) = radius * SIN(theta(iloc(1:nloc))) 
                 u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
-                IF( dim .GE. 2 ) u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
+                u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
              END IF
 
           END IF
        END IF
     END DO
     
+
+    ! Limiter
+    !WHERE ( u(:,1) .GT. 0.0_pr )
+    !  u(:,1) = MAX( radius * COS(theta(:)), u(:,1) ) 
+    !ELSEWHERE
+    !  u(:,1) = MIN( radius * COS(theta(:)), u(:,1) )  
+    !END WHERE
+    !WHERE ( u(:,2) .GT. 0.0_pr )
+    !  u(:,2) = MAX( radius * SIN(theta(:)), u(:,2) ) 
+    !ELSEWHERE
+    !  u(:,2) = MIN( radius * SIN(theta(:)), u(:,2) ) 
+    !END WHERE
+
+!    do_smooth = 0
+!    DO i = 1,nlocal
+!      IF ( SQRT( u(i,1)**2 + u(i,2)**2 ) .LT. radius ) THEN
+!        u(i,1) = radius * COS(theta(i))
+!        u(i,2) = radius * SIN(theta(i))
+!        do_smooth = 1 
+!      END IF 
+!    END DO
+!    CALL parallel_global_sum( INTEGER=do_smooth )
+!    IF( do_smooth .NE. 0 )CALL diffsmooth ( u(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
+    IF(first_call)CALL diffsmooth ( u(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
     CALL elliptic_mesh_generator( u(:,1:dim), f(:,1:dim), nlocal, tol2, j_lev, MESH_SOLVER )
 
 

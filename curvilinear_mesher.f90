@@ -20,6 +20,9 @@ MODULE curvilinear_mesher
 
   ! The elliptic mesher interface
   SUBROUTINE elliptic_mesh_generator( physical_coords, boundary_values, nlocal, tol, jlev_loc, METHSOLVE )
+    USE elliptic_mod
+    USE elliptic_vars
+    USE sizes 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION( 1:nlocal, 1:dim ), INTENT (INOUT)   :: physical_coords
@@ -29,26 +32,36 @@ MODULE curvilinear_mesher
     CHARACTER(len=*),                        INTENT(IN)     :: METHSOLVE 
 
     INTEGER, DIMENSION(dim) :: clip
+    REAL (pr), DIMENSION(dim) :: scale_loc 
 
     LOGICAL, SAVE :: first_call = .TRUE. 
 
-
     IF ( dim .NE. 2 ) THEN
        IF ( par_rank .EQ. 0 ) PRINT *, 'nonlinear mesher only set up for 2D.  Exiting...'
+       CALL parallel_finalize
        STOP
     END IF
 
+
+    clip(:) = 0
+    scale_loc(:) = 1.0_pr
+   
     IF ( first_call ) THEN  ! Solve a linear laplacian to set a smooth function as IC for the nonlinear elliptic mesh equations
       IF( par_rank .EQ. 0 )  PRINT *, 'Initial linear solve to generate a smooth IC for meshing equation...'
-      CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-2_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=METHSOLVE, verb=1 )  !
+  !    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-2_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=METHSOLVE, verb=1 )  !
+      
+      !CALL Linsolve (  physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-8_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, SCL=scale_loc )
+
       IF( par_rank .EQ. 0 )  PRINT *, '...finished IC generation.'
 
     END IF
 
-    clip(:) = 0
     
-    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , tol, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, METHOD=METHSOLVE, verb=1 )  !
+    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , tol, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, METHOD=METHSOLVE, verb=1, SCL=scale_loc )  !
     !CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , tol, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=METHSOLVE, verb=1 )  !
+
+    IF ( par_rank .EQ. 0 ) WRITE(*,'(A,I,A)') 'Mesh generated for ', nwlt_global, ' points.'
+
 
     first_call = .FALSE.
 
@@ -374,11 +387,12 @@ MODULE curvilinear_mesher
 
   END FUNCTION LinLaplace
 
-  FUNCTION LinLaplace_diag (jlev, uio, nlocal, ne_local, meth)
+  FUNCTION LinLaplace_diag (jlev, nlocal, ne_local, meth)
+  !FUNCTION LinLaplace_diag (jlev, uio, nlocal, ne_local, meth)
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT):: uio 
+    !REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT):: uio 
     REAL (pr), DIMENSION (1:nlocal*ne_local) :: LinLaplace_diag
 
     INTEGER :: i, ii, ie, shift 
