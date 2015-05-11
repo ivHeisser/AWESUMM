@@ -27,8 +27,8 @@ do_Sequential_run       = F
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min = -11.0, -16.0            #  XMIN, YMIN, ZMIN, etc
-coord_max = 21.0, 16.0   		#  XMAX, YMAX, ZMAX, etc
+coord_min = -2.75, -4.0            #  XMIN, YMIN, ZMIN, etc
+coord_max = 5.25, 4.0   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
@@ -43,10 +43,10 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 4             	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 8             	#  J_MX
+J_MX = 6             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 16,8  	#  Mx, etc
+M_vector = 8,4  	#  Mx, etc
 periodic = 1,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -135,7 +135,7 @@ Diffsmooth_IC = F   # Diffsmooth_IC: Perform an initial smoothing upon the solut
 # solver parameters
 # smoother takes kryp sweeps of Jacobian free sweeps, and
 # pre/postsmooth sweeps of nonlinear sweeps
-gama=2   # gama: 0 - two level FAS, 1 - V cycle, 2 - W cycle
+gama=1   # gama: 0 - two level FAS, 1 - V cycle, 2 - W cycle
 mgmax = 10  # maximum V cycle iteration
 kryp = 6   # iteration for Jacobian system
 presmooth=6 # pre-smoothing sweeps

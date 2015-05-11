@@ -54,7 +54,7 @@ MODULE curvilinear_mesher
     scale_loc(:) = 1.0_pr
    
     IF ( first_call ) THEN  ! Solve a linear laplacian to set a smooth function as IC for the nonlinear elliptic mesh equations
-      IF( par_rank .EQ. 0 )  PRINT *, 'Setting up additional IC treatments...'
+      IF( par_rank .EQ. 0 )  PRINT *, ''; PRINT *, 'Setting up additional IC treatments...'
       IF ( Linsolve_IC ) THEN
         IF( par_rank .EQ. 0 )  PRINT *, 'Linear Laplacian solution...'
         !CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-2_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=METHSOLVE, verb=1 )  !
@@ -64,7 +64,7 @@ MODULE curvilinear_mesher
         IF( par_rank .EQ. 0 )  PRINT *, 'Diffsmooth...'
         CALL diffsmooth ( physical_coords(1:nlocal,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.5_pr, -0.1_pr, 10.0_pr, jlev_loc, jlev_loc, 1, .TRUE. )
       END IF
-      IF( par_rank .EQ. 0 )  PRINT *, '...finished IC generation.'
+      IF( par_rank .EQ. 0 )  PRINT *, '...finished IC generation.'; PRINT *, ''
     END IF
 
     

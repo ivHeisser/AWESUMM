@@ -24,8 +24,6 @@ MODULE user_case
   !
   INTEGER n_var_pressure  ! start of pressure in u array
 
-  CHARACTER(len=64), PRIVATE :: MESH_SOLVER 
-
 CONTAINS
 
   !
@@ -51,7 +49,7 @@ CONTAINS
     IF (verb_level.GT.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE: Elliptic mesh generator' 
+       PRINT * ,'CASE: Elliptic mesh generator - Domain Fitted O Mesh ' 
        PRINT *, '*****************************************************'
     END IF
 
@@ -178,81 +176,10 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
 
-    ! Backwards facing step
-    REAL (pr) :: step_location, step_height, riser_ratio, lower, upper, slope
-
     ! o-mesh
     REAL (pr) :: radius, outer_radius
     REAL (pr), DIMENSION(nlocal) :: theta 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
-
-
-    ! Backwards-facing step parameters
-    !step_location = 0.5_pr * ( xyzlimits(2,1) + xyzlimits(1,1) )
-    !step_height = ( xyzlimits(2,2) - xyzlimits(1,2) ) / 4.0_pr
-    !riser_ratio = 4.0_pr       ! ratio of total points to riser points
-    !lower = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr - 1.0_pr/(2.0_pr * riser_ratio ) )
-    !upper = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr + 1.0_pr/(2.0_pr * riser_ratio ) )
-
-    ! Initialize solution only the first time
-    !IF( first_call ) u( 1:nlocal, 1:dim ) = 1.0_pr!x( 1:nlocal, 1:dim )
-
-    ! Boundary Conditions
-!    i_p_face(0) = 1
-!    DO idim=1,dim
-!       i_p_face(idim) = i_p_face(idim-1)*3
-!    END DO
-    
-!    DO face_type = 0, 3**dim - 1
-!       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-!       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          
-!          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          
-!          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-!             ! Default is for computational and physical boundaries to coincide
-!             IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                     
-!                f(iloc(1:nloc),1) =  x( iloc(1:nloc), 1 )              
-!                IF( dim .GE. 2 ) THEN
-!                  f(iloc(1:nloc),2) =  x( iloc(1:nloc), 2 )     
-!                END IF
-!                IF( dim .GE. 3 ) THEN
-!                  f(iloc(1:nloc),3) =  x( iloc(1:nloc), 3 )     
-!                END IF
-!             END IF
-
-             ! **** Replace non-default boundaries *******
-             ! Backwards facing step
-!             IF( face(1) .EQ. -1 ) THEN           ! Xmin face, entire face
-!                slope = step_height / ( xyzlimits(1,2) - xyzlimits(2,2) ) + 1.0_pr
-!                IF( dim .GE. 2 ) THEN
-!                  f(iloc(1:nloc),2) =  slope * x( iloc(1:nloc), 2 )  - xyzlimits(2,2) * ( slope - 1.0_pr ) 
-!
-!                  u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )              ! Initialize boundary points  
-!                END IF
-!             END IF
-!             !IF( .FALSE. ) THEN           ! Ymin face, entire face
-!             IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
-!                DO ii = 1,nloc
-!                  IF( x(iloc(ii),1) .LE. lower  ) THEN  ! min side 
-!                    f(iloc(ii),1) =  ( xyzlimits(1,1) - step_location ) / ( xyzlimits(1,1) - lower ) * x( iloc(ii), 1 )   
-!                    IF( dim .GE. 2 )  f(iloc(ii),2) =  xyzlimits(1,2) + step_height     
-!                  ELSE IF( x( iloc(ii),1) .LT. upper .AND. x(iloc(ii),1) .GT. lower ) THEN ! on riser
-!                    f(iloc(ii),1) = step_location 
-!                    IF( dim .GE. 2 )  f(iloc(ii),2) = (step_height) / (lower-upper) * x( iloc(ii),1 ) - (step_height) / (lower-upper) * upper + xyzlimits(1,2)
-!                  ELSE
-!                    f(iloc(ii),1) =  ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) * x( iloc(ii),1 ) &
-!                                     + ( 1.0_pr - ( xyzlimits(2,1) - step_location ) / ( xyzlimits(2,1) - upper ) ) * xyzlimits(2,1)
-!                  END IF
-!                END DO
-!                ! Initialize boundary points 
-!                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
-!                IF( dim .GE. 2 ) u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
-!             END IF
-!
-!          END IF
-!       END IF
-!    END DO
 
     radius = 0.5_pr
     theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
