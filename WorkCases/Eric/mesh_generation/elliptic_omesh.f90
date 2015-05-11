@@ -16,13 +16,16 @@ MODULE user_case
   USE sizes
   USE share_kry
   USE vector_util_mod
-  USE field
   USE input_file_reader
   USE debug_vars
+  USE parallel 
   !
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
+
+  INTEGER :: nfield
+  INTEGER, ALLOCATABLE, DIMENSION(:)       :: nmap   ! indices for curvilinear mapping
 
 CONTAINS
 
@@ -53,14 +56,26 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim !-- coordinates 
+    n_integrated = 1 ! dummy var 
 
     n_var_additional = 0 
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN
+      n_var_additional = n_var_additional + dim
+    !END IF
+
     n_var = n_integrated + n_var_additional !--Total number of variables
 
     n_var_exact = 0 
 
     n_var_pressure  = n_integrated   ! Dummy variable
+
+    nfield = 1
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN
+      IF ( ALLOCATED( nmap ) ) DEALLOCATE(nmap); ALLOCATE(nmap(dim))
+      DO i = 1,dim
+        nmap(i) = n_var - dim + i
+      END DO
+    !END IF  
 
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -75,9 +90,15 @@ CONTAINS
     !  user_setup_pde()
     !
     ! In integrated variables (3D)
-    IF( dim >= 1 ) WRITE (u_variable_names(1), u_variable_names_fmt) 'Xcoord  '
-    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Ycoord  '
-    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Zcoord  '
+    IF( dim <= 3 ) THEN
+      WRITE (u_variable_names(nfield), u_variable_names_fmt) 'Field  '
+
+      !IF( ANY(transform_dir(1:dim)>0) ) THEN
+        IF( dim >= 1 ) WRITE (u_variable_names(nmap(1)), u_variable_names_fmt) 'Xcoord  '
+        IF( dim >= 2 ) WRITE (u_variable_names(nmap(2)), u_variable_names_fmt) 'Ycoord  '
+        IF( dim >= 3 ) WRITE (u_variable_names(nmap(3)), u_variable_names_fmt) 'Zcoord  '
+      !END IF
+    END IF
 
     !
     ! setup logical variable mapping arrays
@@ -93,6 +114,12 @@ CONTAINS
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN
+       DO i = 1,dim
+          !IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !--Only adapt on non-periodic coordinates
+          n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !-- coordinates are continuous across periodic boundary
+       END DO
+    !END IF
 
     !--integrated variables at first time level
 
@@ -102,6 +129,10 @@ CONTAINS
     
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate(1:n_integrated,1) = .TRUE. 
+
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN
+       n_var_interpolate(nmap(1:dim),0:1) = .TRUE.  
+    !END IF
 
     !
     ! setup which components we have an exact solution for
@@ -157,7 +188,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE curvilinear_mesher
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -165,71 +195,11 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
-    LOGICAL, SAVE :: first_call = .TRUE. 
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: x_phys
 
-    INTEGER :: i,ii
+    x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
 
-    REAL (pr), DIMENSION(1:nlocal,1:dim) :: f
-    INTEGER :: idim
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nlocal) :: iloc
-
-    ! o-mesh
-    REAL (pr) :: radius, outer_radius
-    REAL (pr), DIMENSION(nlocal) :: theta 
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
-
-    radius = 0.5_pr
-    theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
-
-
-    outer_radius = SUM( ABS( xyzlimits(1:2,1:dim) ) )/(2*dim)
-
-    ! Initialize with cylindrical coordinates for o-mesh
-    IF( first_call ) THEN
-      u( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
-      u( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
-    END IF
-
-    f(:,:) = 0.0_pr
-
-    ! Boundary Conditions
-    i_p_face(0) = 1
-    DO idim=1,dim
-       i_p_face(idim) = i_p_face(idim-1)*3
-    END DO
-    
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-             IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
-                f(iloc(1:nloc),1) = radius * COS(theta(iloc(1:nloc))) 
-                f(iloc(1:nloc),2) = radius * SIN(theta(iloc(1:nloc))) 
-                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
-                u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
-             END IF
-          END IF
-       END IF
-    END DO
-    
-
-    ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
-    CALL domain_fitted_omesh( f(:,1:dim), nlocal )
-    DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
-      WHERE( ABS(f(:,idim)) > 1.0e-12_pr )
-        u(:,idim) = f(:,idim) 
-      END WHERE
-    END DO
-
-    IF(first_call)CALL diffsmooth ( u(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
-    CALL elliptic_mesh_generator( u(:,1:dim), f(:,1:dim), nlocal, tol2, j_lev )
-
-
-    first_call = .FALSE.
+    u(:,nfield) = SIN( x_phys(:,1) + x_phys(:,2) )
 
   END SUBROUTINE user_initial_conditions
 
@@ -338,6 +308,119 @@ CONTAINS
     user_chi = 0.0_pr
   END FUNCTION user_chi
 
+  FUNCTION user_mapping(nlocal, t_local, SOLVE_FLAG )
+    USE curvilinear
+    USE curvilinear_mesher
+    USE field, ONLY: u
+    IMPLICIT NONE
+    INTEGER,   INTENT(IN)           :: nlocal
+    REAL (pr), INTENT(IN)           :: t_local
+    LOGICAL,   INTENT(IN), OPTIONAL :: SOLVE_FLAG
+    REAL (pr), DIMENSION(nlocal,dim) :: user_mapping
+
+    LOGICAL, SAVE :: first_call = .TRUE., elliptic_active=.FALSE. 
+    LOGICAL :: solve_loc
+
+    INTEGER :: i,ii,idim
+
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: rhs 
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
+
+    ! o-mesh
+    REAL (pr) :: radius, outer_radius
+    REAL (pr), DIMENSION(nlocal) :: theta 
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
+
+    !TODO: make dimensionality robust - will need to pipe it all the way through the mesher
+    !TODO: accesses the stored field; will this ever be called in wavelet space? 
+
+    solve_loc = .FALSE.
+    IF ( PRESENT(SOLVE_FLAG) ) THEN
+      solve_loc = SOLVE_FLAG 
+      elliptic_active = .TRUE.  
+    END IF
+
+    !IF( .NOT. ANY(transform_dir(1:dim)>0) .OR. .NOT. elliptic_active ) THEN 
+    IF( .NOT. elliptic_active ) THEN 
+
+      user_mapping(:,1:dim) = x(:,1:dim)
+
+    ELSE
+
+      IF ( solve_loc ) THEN 
+        IF ( dim .LT. 2 ) THEN
+          IF (par_rank .EQ. 0) PRINT *, 'user mapping only set up for 2 or 3D'
+          call parallel_finalize
+          STOP
+        END IF
+
+        radius = 0.5_pr
+        theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
+        outer_radius = SUM( ABS( xyzlimits(1:2,1:dim) ) )/(2*dim)
+
+        ! solve directly in user_mapping array !TODO : check if there's anything dangerous about this approach
+        IF( first_call ) THEN  ! Initialize with cylindrical coordinates for o-mesh
+          user_mapping( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
+          user_mapping( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
+          IF ( dim .EQ. 3 ) user_mapping( 1:nlocal, 3 ) = x(:,3)
+        ELSE  ! load solution from the field 
+          DO idim = 1,dim
+            user_mapping( 1:nlocal, idim ) = u( 1:nlocal, nmap(idim) ) 
+          END DO
+        END IF
+
+        rhs(:,:) = 0.0_pr
+
+        ! Boundary Conditions
+        i_p_face(0) = 1
+        DO idim=1,dim
+          i_p_face(idim) = i_p_face(idim-1)*3
+        END DO
+    
+        DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+            CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+            IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+              IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
+                rhs(iloc(1:nloc),1) = radius * COS(theta(iloc(1:nloc))) 
+                rhs(iloc(1:nloc),2) = radius * SIN(theta(iloc(1:nloc))) 
+                user_mapping(iloc(1:nloc),1) =  rhs( iloc(1:nloc), 1 )               
+                user_mapping(iloc(1:nloc),2) =  rhs( iloc(1:nloc), 2 )     
+              END IF
+            END IF
+          END IF
+        END DO
+    
+
+        ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
+        CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )
+        DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
+          WHERE( ABS(rhs(:,idim)) > 1.0e-12_pr )
+            user_mapping(:,idim) = rhs(:,idim) 
+          END WHERE
+        END DO
+  
+        IF(first_call)CALL diffsmooth ( user_mapping(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
+        CALL elliptic_mesh_generator( user_mapping(:,1:dim), rhs(:,1:dim), nlocal, tol2, j_lev )
+
+        DO idim = 1,dim  ! update the stored variable
+          u(:,nmap(idim)) = user_mapping(:,idim)
+        END DO
+
+        first_call = .FALSE.
+      ELSE ! solver_loc
+        DO idim = 1,dim
+          user_mapping(:,idim) = u(:,nmap(idim))
+        END DO
+      END IF
+    END IF
+
+  END FUNCTION
+
 
   !
   ! Calculate any statitics
@@ -423,6 +506,10 @@ CONTAINS
     !
     use_default = .FALSE. 
     scl(1:ne_local) = 1.0_pr  ! Unit is natural scale for dimensionless length 
+
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN 
+      scl(nmap(1:dim)) = 1.0_pr  
+    !END IF
 
     !
     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.

@@ -3329,7 +3329,6 @@ CONTAINS
     END DO
     
     
-    
 #ifdef WEIGHTSDEBUG
     WRITE (DU,'("=======================================================")')
     WRITE (DU,*) 'finish calculating weights at proc', par_rank
