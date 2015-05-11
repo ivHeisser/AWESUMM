@@ -178,69 +178,48 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
 
+    ! Backwards facing step
     REAL (pr) :: step_location, step_height, riser_ratio, lower, upper, slope
 
     ! o-mesh
-    REAL (pr) :: perimeter, top_frac, side_frac, break1, break2, break3, radius, outer_radius
+    REAL (pr) :: radius, outer_radius
     REAL (pr), DIMENSION(nlocal) :: theta 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
-    INTEGER :: do_smooth
 
     ! Backwards-facing step parameters
-    step_location = 0.5_pr * ( xyzlimits(2,1) + xyzlimits(1,1) )
-    step_height = ( xyzlimits(2,2) - xyzlimits(1,2) ) / 4.0_pr
-    riser_ratio = 4.0_pr       ! ratio of total points to riser points
-    lower = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr - 1.0_pr/(2.0_pr * riser_ratio ) )
-    upper = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr + 1.0_pr/(2.0_pr * riser_ratio ) )
-
-    ! o-mesh parameters
-
-    perimeter = 2.0_pr * ( ( xyzlimits(2,1) - xyzlimits(1,1) ) + ( xyzlimits(2,2) - xyzlimits(1,2) )  )
-    top_frac = ( xyzlimits(2,1) - xyzlimits(1,1) ) / perimeter
-    side_frac  = ( xyzlimits(2,2) - xyzlimits(1,2) ) / perimeter
-    break1 = xyzlimits(1,1) + top_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
-    break2 = break1 + side_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
-    break3 = break2 + top_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
-
-    radius = 0.5_pr
-    theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
+    !step_location = 0.5_pr * ( xyzlimits(2,1) + xyzlimits(1,1) )
+    !step_height = ( xyzlimits(2,2) - xyzlimits(1,2) ) / 4.0_pr
+    !riser_ratio = 4.0_pr       ! ratio of total points to riser points
+    !lower = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr - 1.0_pr/(2.0_pr * riser_ratio ) )
+    !upper = xyzlimits(1,1) + ( xyzlimits(2,1) - xyzlimits(1,1) ) * ( 0.5_pr + 1.0_pr/(2.0_pr * riser_ratio ) )
 
     ! Initialize solution only the first time
     !IF( first_call ) u( 1:nlocal, 1:dim ) = 1.0_pr!x( 1:nlocal, 1:dim )
 
-    outer_radius = SUM( ABS( xyzlimits(1:2,1:dim) ) )/(2*dim)
-
-    IF( first_call ) THEN
-      u( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
-      u( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
-    END IF
-
-    f(:,:) = 0.0_pr
-
     ! Boundary Conditions
-    i_p_face(0) = 1
-    DO idim=1,dim
-       i_p_face(idim) = i_p_face(idim-1)*3
-    END DO
+!    i_p_face(0) = 1
+!    DO idim=1,dim
+!       i_p_face(idim) = i_p_face(idim-1)*3
+!    END DO
     
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!    DO face_type = 0, 3**dim - 1
+!       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           
-          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-             ! Default is for computational and physical boundaries to coincide
-             IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                     
-                f(iloc(1:nloc),1) =  x( iloc(1:nloc), 1 )              
-                IF( dim .GE. 2 ) THEN
-                  f(iloc(1:nloc),2) =  x( iloc(1:nloc), 2 )     
-                END IF
-                IF( dim .GE. 3 ) THEN
-                  f(iloc(1:nloc),3) =  x( iloc(1:nloc), 3 )     
-                END IF
-             END IF
+!          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+!             ! Default is for computational and physical boundaries to coincide
+!             IF( ANY( ABS( face(1:dim) ) .EQ. 1 )  ) THEN                     
+!                f(iloc(1:nloc),1) =  x( iloc(1:nloc), 1 )              
+!                IF( dim .GE. 2 ) THEN
+!                  f(iloc(1:nloc),2) =  x( iloc(1:nloc), 2 )     
+!                END IF
+!                IF( dim .GE. 3 ) THEN
+!                  f(iloc(1:nloc),3) =  x( iloc(1:nloc), 3 )     
+!                END IF
+!             END IF
 
              ! **** Replace non-default boundaries *******
              ! Backwards facing step
@@ -270,74 +249,61 @@ CONTAINS
 !                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
 !                IF( dim .GE. 2 ) u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
 !             END IF
+!
+!          END IF
+!       END IF
+!    END DO
 
-             ! O-mesh
-             IF( face(2) .EQ. 1 ) THEN           ! Ymax : outer surface 
-                DO ii = 1,nloc
-                  IF( x( iloc(ii), 1 ) .LT. break1 ) THEN 
-                    slope = ( xyzlimits(1,1) - xyzlimits(2,1) ) / ( break1 - xyzlimits(1,1) )
-                    f(iloc(ii),1) = slope * x( iloc(ii),1) + xyzlimits(1,1) - slope * break1
-                    f(iloc(ii),2) = xyzlimits(2,2)   
-                  ELSE IF( x( iloc(ii), 1 ) .LT. break2  & 
-                      .AND. x( iloc(ii), 1 ) .GE. break1 ) THEN 
-                    slope = ( xyzlimits(2,2) - xyzlimits(1,2) ) / ( break1 - break2 ) 
-                    f(iloc(ii),1) = xyzlimits(1,1)   
-                    f(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break2 
-                  ELSE IF( x( iloc(ii), 1 ) .LT. break3  & 
-                      .AND. x( iloc(ii), 1 ) .GE. break2 ) THEN 
-                    slope = ( xyzlimits(1,1) - xyzlimits(2,1) ) / ( break2 - break3 ) 
-                    f(iloc(ii),1) = slope * x( iloc(ii),1) + xyzlimits(2,1) - slope * break3
-                    f(iloc(ii),2) = xyzlimits(1,2) 
-                  ELSE IF( x( iloc(ii), 1 ) .GE. break3 ) THEN 
-                    slope = ( xyzlimits(1,2) - xyzlimits(2,2) ) / ( break3 - xyzlimits(2,1) ) 
-                    f(iloc(ii),1) = xyzlimits(2,1)
-                    f(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break3
-                  END IF
-                END DO
-                u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
-                u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
- 
-             END IF
-             !IF( .FALSE. ) THEN           ! Ymin face, entire face
+    radius = 0.5_pr
+    theta(:) = 2.0_pr * PI * ( x(:,1) - xyzlimits(1,1) ) / ( xyzlimits(2,1) - xyzlimits(1,1) ) + 0.25_pr * PI
+
+
+    outer_radius = SUM( ABS( xyzlimits(1:2,1:dim) ) )/(2*dim)
+
+    ! Initialize with cylindrical coordinates for o-mesh
+    IF( first_call ) THEN
+      u( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
+      u( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
+    END IF
+
+    f(:,:) = 0.0_pr
+
+    ! Boundary Conditions
+    i_p_face(0) = 1
+    DO idim=1,dim
+       i_p_face(idim) = i_p_face(idim-1)*3
+    END DO
+    
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
              IF( face(2) .EQ. -1 ) THEN           ! Ymin face, entire face
                 f(iloc(1:nloc),1) = radius * COS(theta(iloc(1:nloc))) 
                 f(iloc(1:nloc),2) = radius * SIN(theta(iloc(1:nloc))) 
                 u(iloc(1:nloc),1) =  f( iloc(1:nloc), 1 )               
                 u(iloc(1:nloc),2) =  f( iloc(1:nloc), 2 )     
              END IF
-
           END IF
        END IF
     END DO
     
 
-    ! Limiter
-    !WHERE ( u(:,1) .GT. 0.0_pr )
-    !  u(:,1) = MAX( radius * COS(theta(:)), u(:,1) ) 
-    !ELSEWHERE
-    !  u(:,1) = MIN( radius * COS(theta(:)), u(:,1) )  
-    !END WHERE
-    !WHERE ( u(:,2) .GT. 0.0_pr )
-    !  u(:,2) = MAX( radius * SIN(theta(:)), u(:,2) ) 
-    !ELSEWHERE
-    !  u(:,2) = MIN( radius * SIN(theta(:)), u(:,2) ) 
-    !END WHERE
+    ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
+    CALL domain_fitted_omesh( f(:,1:dim), nlocal )
+    DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
+      WHERE( ABS(f(:,idim)) > 1.0e-12_pr )
+        u(:,idim) = f(:,idim) 
+      END WHERE
+    END DO
 
-!    do_smooth = 0
-!    DO i = 1,nlocal
-!      IF ( SQRT( u(i,1)**2 + u(i,2)**2 ) .LT. radius ) THEN
-!        u(i,1) = radius * COS(theta(i))
-!        u(i,2) = radius * SIN(theta(i))
-!        do_smooth = 1 
-!      END IF 
-!    END DO
-!    CALL parallel_global_sum( INTEGER=do_smooth )
-!    IF( do_smooth .NE. 0 )CALL diffsmooth ( u(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
     IF(first_call)CALL diffsmooth ( u(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
-    CALL elliptic_mesh_generator( u(:,1:dim), f(:,1:dim), nlocal, tol2, j_lev, MESH_SOLVER )
+    CALL elliptic_mesh_generator( u(:,1:dim), f(:,1:dim), nlocal, tol2, j_lev )
 
 
     first_call = .FALSE.
+
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
@@ -465,9 +431,11 @@ CONTAINS
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE curvilinear_mesher
     IMPLICIT NONE
 
-    CALL input_string('MESH_SOLVER',MESH_SOLVER,'stop','# MESH_SOLVER: Nonlinear solver to be used for the mesh generating equations ')
+    ! Read input file and configure the AWESUMM native mesher
+    CALL elliptic_mesh_input()
 
   END SUBROUTINE user_read_input
 
