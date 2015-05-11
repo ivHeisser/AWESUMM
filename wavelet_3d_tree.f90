@@ -2939,23 +2939,23 @@ CONTAINS
           CALL parallel_global_sum (INTEGER=nwlt_tmp)
           dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_tmp
        END DO
-       DO j = 1,j_lev
-          DO jj = 1, j
-             DO wlt_type = MIN(jj-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO j_df = jj, j_lev
-                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
-                         i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
-                         iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         IF ( curvilinear_transform )  dA_level(iloc,j)= dA_level(iloc,j)/jacobian_determinant(i)
+       IF ( curvilinear_transform ) THEN
+          DO j = 1,j_lev
+             DO jj = 1, j
+                DO wlt_type = MIN(jj-1,1),2**dim-1
+                   DO face_type = 0, 3**dim - 1
+                      DO j_df = jj, j_lev
+                         DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
+                            i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
+                            iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+                            dA_level(iloc,j)= dA_level(iloc,j)/jacobian_determinant(i)
+                         END DO
                       END DO
                    END DO
                 END DO
-             END DO
+             END DO          
           END DO
-          
-       END DO
-
+       END IF
 
        !==========================================================================================
     ELSE
@@ -3026,7 +3026,11 @@ CONTAINS
                 DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j,wlt_type,face_type,j)%shift
-                   IF ( curvilinear_transform )  dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                   IF ( curvilinear_transform )  THEN
+                      dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                   ELSE
+                      dA_level(iloc,j)=dA(i)
+                   END IF
 
 #ifdef WEIGHTSDEBUG
                    ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
@@ -3270,7 +3274,11 @@ CONTAINS
                       DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         IF ( curvilinear_transform )  dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                         IF ( curvilinear_transform ) THEN
+                            dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                         ELSE
+                            dA_level(iloc,j)=dA(i)
+                         END IF
 
 #ifdef WEIGHTSDEBUG
                          ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
