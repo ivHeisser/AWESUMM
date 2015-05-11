@@ -1181,10 +1181,10 @@ CONTAINS
     do_postprocess_preinitdb = .FALSE.
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
 
-       NULLIFY (fntr)
-       NULLIFY (olen)
-       NULLIFY (utmp)
-       NULLIFY (uold)
+    NULLIFY (fntr)
+    NULLIFY (utmp)
+    NULLIFY (uold)
+    NULLIFY (olen)
 
        !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
@@ -1461,6 +1461,8 @@ CONTAINS
 !#endif
     
 
+    NULLIFY(scl_rst_file)
+    NULLIFY(indx_DB_ptr)
     NULLIFY(mxyz_tmp, prd_tmp)
 
     ! set default values:
@@ -1663,10 +1665,16 @@ CONTAINS
     
 
     
-    CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
-    CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
-    CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
-    CALL RES_READ( it_2, n_assym_updt_bnd, num_4 )   ! ...
+    CALL RES_READ( it_2, n_assym_prdct_resfile, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
+    CALL RES_READ( it_2, n_assym_updt_resfile, num_4 )       ! ...
+    CALL RES_READ( it_2, n_assym_prdct_bnd_resfile, num_4 )  ! ...
+    CALL RES_READ( it_2, n_assym_updt_bnd_resfile, num_4 )   ! ...
+    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+       n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+       n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+       n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+    END DO 
 
     CALL RES_READ( it_2, card_n_var_save, 1_4 )
     CALL RES_READ( it_2, save_vort, 1_4 )
@@ -2155,9 +2163,9 @@ CONTAINS
     CALL rearrange_indx_DB_iu (UTMP=UTMP, UOLD=UOLD, ISFIRST=isfirst, OLEN=OLEN )
     
     ! clean memory
+    IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
     IF (ASSOCIATED(mxyz_tmp)) DEALLOCATE (mxyz_tmp)
     IF (ASSOCIATED(prd_tmp)) DEALLOCATE (prd_tmp)
-    IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
 
   END SUBROUTINE read_solution_aux_1
@@ -2209,7 +2217,7 @@ CONTAINS
     USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
-    REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
+    REAL (pr), DIMENSION(:), POINTER              :: scl
     LOGICAL,                 INTENT(IN)           :: do_read_all_vars     ! if true read all vars
     INTEGER,                 INTENT(INOUT)        :: len_uvars
     INTEGER,                 INTENT(OUT)          :: ierr                 ! number of errors
@@ -2240,7 +2248,6 @@ CONTAINS
                  nwlt_tmp, len_tmp, len_old                       ! current .res file nwlt
     !                                                             ! current u -> u_ex
     !                                                             ! current indx_DB -> indx_DB_tmp
-    TYPE (indx_type_DB), POINTER           :: indx_DB_ptr         ! pointer to indx_DB element
     REAL (pr)                              :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var), do_exact, &
@@ -2255,10 +2262,10 @@ CONTAINS
 
     IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
     IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
-
-    NULLIFY(mxyz_tmp, prd_tmp) !ERIC: deallocate these as well?
-    NULLIFY(IC_mxyz_global)
+    NULLIFY(IC_mxyz_global)  
     NULLIFY(IC_prd_global)
+
+    NULLIFY(mxyz_tmp, prd_tmp) 
 
     ! set default values:
     do_part_read    = 0        ! read all the file
@@ -2482,20 +2489,26 @@ CONTAINS
 
     
     IF (par_rank.EQ.0) THEN
-       CALL RES_READ( it_2, n_assym_prdct,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
-       CALL RES_READ( it_2, n_assym_updt,      num_4 )  ! ...
-       CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
-       CALL RES_READ( it_2, n_assym_updt_bnd,  num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_prdct_resfile,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
+       CALL RES_READ( it_2, n_assym_updt_resfile,      num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_prdct_bnd_resfile, num_4 )  ! ...
+       CALL RES_READ( it_2, n_assym_updt_bnd_resfile,  num_4 )  ! ...
 
        CALL RES_READ( it_2, card_n_var_save, 1_4 )
        CALL RES_READ( it_2, save_vort, 1_4 )
     END IF
-    CALL parallel_broadcast_int_array( n_assym_prdct,     num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_updt,      num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_prdct_bnd, num_4 )   
-    CALL parallel_broadcast_int_array( n_assym_updt_bnd,  num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_prdct_resfile,     num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt_resfile,      num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_prdct_bnd_resfile, num_4 )   
+    CALL parallel_broadcast_int_array( n_assym_updt_bnd_resfile,  num_4 )   
     CALL parallel_broadcast_int( card_n_var_save )    
     CALL parallel_broadcast_int( save_vort )    
+    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+       n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+       n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+       n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+    END DO 
 
     num_4 = dim
     IF (par_rank.EQ.0) &
@@ -2805,14 +2818,13 @@ CONTAINS
                do_zero_update, &
                isfirst                                            ! true if reading the very first .res file
     INTEGER           :: alloc_stat                               ! allocation status
-    INTEGER, POINTER  :: mxyz_tmp(:), prd_tmp(:)
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
     
-
-    NULLIFY(mxyz_tmp, prd_tmp)
-    NULLIFY(scl_rst_file) 
+    NULLIFY(scl_rst_file)
+    NULLIFY(indx_DB_ptr)
+    
     ! set default values:
     do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
@@ -3297,7 +3309,9 @@ CONTAINS
     INTEGER :: ierr, len_uvars, do_partread, do_verblevel
     REAL (pr), DIMENSION(:), POINTER :: scl
     LOGICAL :: do_exact, do_ignoreinit
-    
+   
+    NULLIFY(scl)
+ 
     do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = io_verb_flag (VERBLEVEL)
     do_exact = .FALSE.; IF (PRESENT(EXACT)) do_exact = EXACT
     do_ignoreinit = .FALSE.; IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
@@ -3317,6 +3331,9 @@ CONTAINS
     
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
+
+    !IF (ASSOCIATED(scl)) DEALLOCATE (scl)   ERIC: poor use of a dummy variable.  Check if this can be cleaned up. 
+
   END SUBROUTINE  read_solution_dim
 
 
@@ -3456,6 +3473,7 @@ CONTAINS
     USE input_file_reader
     USE wavelet_filters_vars
     USE parallel                      ! par_size
+    USE curvilinear 
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
@@ -3827,6 +3845,10 @@ CONTAINS
 
     call input_integer_vector ('uniform',grid,dim,'stop', &
          '  grid(:) (0/1) 0: uniform; 1: non-uniform')
+
+    transform_dir(:) = 0
+    call input_integer_vector ('transform_dir',transform_dir,dim,'default', &
+         '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
 
     call input_integer ('i_h',i_h_inp,'stop', &
          ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')
@@ -4941,7 +4963,7 @@ CONTAINS
     INTEGER   :: n_wlt_fmly_tmp
     INTEGER   ::  version ! file format version number
     INTEGER :: alloc_stat
-    
+   
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
@@ -4992,15 +5014,23 @@ CONTAINS
           WRITE(*,'("ERROR: n_wlt_fmly_tmp > w_wlt_fmly")')
           STOP 1
        END IF
-       READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct(0:n_wlt_fmly_tmp,0),&
-            n_assym_updt(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0),&
-            n_assym_updt_bnd(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
+       READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct_resfile(0:n_wlt_fmly_tmp,0),&
+            n_assym_updt_resfile(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd_resfile(0:n_wlt_fmly_tmp,0),&
+            n_assym_updt_bnd_resfile(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
             nxyz(1:dim), mxyz_tmp(1:dim),&
             prd(1:dim), &
             grid(1:dim),&
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
            !WARNING: n_time_levels no longer in use, left for backward compatibility        
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+          n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+          n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+          n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+       END DO 
+
        ! --- WARNING ---
        ! n_updt transformation is required if we want
        ! to read data with nonzero one in parallel code
