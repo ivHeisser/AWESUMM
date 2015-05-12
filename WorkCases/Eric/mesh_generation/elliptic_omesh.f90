@@ -111,9 +111,10 @@ CONTAINS
     ! Adapt on the 3 velocity components
     !
     n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
+    !n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
 
-    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
+    !n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
+
     !IF( ANY(transform_dir(1:dim)>0) ) THEN
        DO i = 1,dim
           !IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !--Only adapt on non-periodic coordinates
@@ -397,7 +398,7 @@ CONTAINS
     
 
         ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
-        CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )
+        CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )!, ROUNDING_FACTOR=0.75_pr )
         DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
           WHERE( ABS(rhs(:,idim)) > 1.0e-12_pr )
             user_mapping(:,idim) = rhs(:,idim) 

@@ -102,11 +102,14 @@ MODULE curvilinear_mesher
   ! Set outer boundary condition for an O-mesh that is fitted to the computational domain 
   ! (O-mesh is mapped to rectilinear boundary).  The inner boundary (y-min) must be specified
   ! externally
-  SUBROUTINE domain_fitted_omesh( BC_io, nlocal )
+  SUBROUTINE domain_fitted_omesh( BC_io, nlocal, ROUNDING_FACTOR )
     USE util_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (1:nlocal,1:dim), INTENT (INOUT) :: BC_io 
+    REAL (pr), DIMENSION (1:nlocal,1:dim), INTENT (INOUT)        :: BC_io 
+    REAL (pr),                             INTENT (IN), OPTIONAL :: ROUNDING_FACTOR
+   
+    REAL (pr) :: factor_loc, min_axis, max_axis, x_rounded
 
     INTEGER :: ii
 
@@ -135,6 +138,18 @@ MODULE curvilinear_mesher
     break2 = break1 + side_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
     break3 = break2 + top_frac * (( xyzlimits(2,1) - xyzlimits(1,1) ) )
 
+    ! Optional rounding factor for xmin and xmax boundaries
+    factor_loc = 0.0_pr
+    max_axis = 0.0_pr
+    min_axis = 0.0_pr
+    x_rounded = 0.0_pr
+    IF( PRESENT( ROUNDING_FACTOR ) ) THEN
+      x_rounded = 1.0_pr
+      max_axis = 0.5_pr * ( xyzlimits(2,2) - xyzlimits(1,2) ) 
+      min_axis = ROUNDING_FACTOR * max_axis 
+      factor_loc = ROUNDING_FACTOR
+      factor_loc = MAX( 0.0_pr, factor_loc )
+    END IF
 
     ! Boundary Conditions
     i_p_face(0) = 1
@@ -162,6 +177,12 @@ MODULE curvilinear_mesher
                     slope = ( xyzlimits(2,2) - xyzlimits(1,2) ) / ( break1 - break2 ) 
                     BC_io(iloc(ii),1) = xyzlimits(1,1)   
                     BC_io(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break2 
+                    ! optional elliptise segment on x-sides
+                    BC_io(iloc(ii),1) = BC_io(iloc(ii),1) &
+                           + x_rounded * min_axis * COS( PI * ( BC_io(iloc(ii),2) -xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) + 0.5_pr * PI )
+                    BC_io(iloc(ii),2) = ( 1.0_pr - x_rounded ) * BC_io(iloc(ii),2) &
+                           + x_rounded * max_axis * SIN( PI * ( BC_io(iloc(ii),2) -xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) - 0.5_pr * PI ) &
+                           + x_rounded * 0.5_pr * ( xyzlimits(2,2) + xyzlimits(1,2) )
                   ELSE IF( x( iloc(ii), 1 ) .LT. break3  & 
                       .AND. x( iloc(ii), 1 ) .GE. break2 ) THEN 
                     slope = ( xyzlimits(1,1) - xyzlimits(2,1) ) / ( break2 - break3 ) 
@@ -171,6 +192,12 @@ MODULE curvilinear_mesher
                     slope = ( xyzlimits(1,2) - xyzlimits(2,2) ) / ( break3 - xyzlimits(2,1) ) 
                     BC_io(iloc(ii),1) = xyzlimits(2,1)
                     BC_io(iloc(ii),2) = slope * x( iloc(ii),1) + xyzlimits(1,2) - slope * break3
+                    ! optional elliptise segment on x-sides
+                    BC_io(iloc(ii),1) = BC_io(iloc(ii),1) &
+                           + x_rounded * min_axis * COS( PI * ( BC_io(iloc(ii),2) -xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) - 0.5_pr * PI )
+                    BC_io(iloc(ii),2) = ( 1.0_pr - x_rounded ) * BC_io(iloc(ii),2) &
+                           + x_rounded * max_axis * SIN( PI * ( BC_io(iloc(ii),2) -xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) - 0.5_pr * PI ) &
+                           + x_rounded * 0.5_pr * ( xyzlimits(2,2) + xyzlimits(1,2) )
                   END IF
                 END DO
              END IF
