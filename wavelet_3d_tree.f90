@@ -3304,18 +3304,22 @@ CONTAINS
        !STOP
     END IF
 
-    IF ( curvilinear_transform )  dA(:) = dA(:)/jacobian_determinant(:)
+    sumdA_computational = sum(dA)           ! calculate here to use in varies places (local)
+    sumdA_computational_global = sumdA      !                                        (global)
 
+    IF ( curvilinear_transform )  dA(:) = dA(:)/jacobian_determinant(:)
 
     sumdA = sum(dA)           ! calculate here to use in varies places (local)
     sumdA_global = sumdA      !                                        (global)
 
 #ifdef MULTIPROC
+    CALL parallel_global_sum (REAL=sumdA_computational_global)
     CALL parallel_global_sum (REAL=sumdA_global)
 #endif
     
 #ifdef WEIGHTSDEBUG
     WRITE (DU,*) 'sumdA(local)=',sumdA,'sumdA(global)=',sumdA_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
+    WRITE (DU,*) 'sumdA_comp(local)=',sumdA_computational,'sumdA_comp(global)=',sumdA_computational_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 #endif
     DO j = 1, j_lev
        sumdA = sum(dA_level(1:Nwlt_lev(j,1),j)) ! calculate here to use in varies places
