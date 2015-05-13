@@ -1,0 +1,6 @@
+sequential 2D test
+J_MX=7
+J_MN=3
+J_OBS_SAMPLE=3
+epsilon=2.5e-4 for obs sampling
+

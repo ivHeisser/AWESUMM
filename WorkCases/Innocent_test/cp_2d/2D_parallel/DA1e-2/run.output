@@ -1,0 +1,3015 @@
+Starting date: Thu Jun 20 09:02:43 MDT 2013
+Ending   date: Thu Jun 20 09:02:43 MDT 2013
+In simulator; loading simulator_namelist
+Entering set_data_dir ***********************
+tg_eep%input_dir = input
+tg_eep%output_dir = results
+Exiting set_data_dir  ***********************
+In simulator; after loading simulator_namelist
+In simulator; calling  init_solver for ASSIM
+npctl =   513
+id_nctl =   513
+In simulator ---------------------------------- 
+In simulator; after  init_solver for ASSIM
+Entering simulator_init_assim
+ In simulator_init_assim : allocating space for optimization process
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+  exchange parameters read...., par_rank=   1
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+   #INT variables in (lh_wlt) ::                  524544
+   #INT variables in (lh_diff) ::                 786816
+   #REAL variables in (wgh_DB)    ::                1549044
+   #REAL variables in (wgh_df_DB) ::                4327488
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   132832       3
+  SHAPE(u) =   398496
+  nlocal     =   132832
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   132832       3
+  SHAPE(u(:, eq1:eq2)) =   132832       1
+  SHAPE(f) =   132832       3
+  SHAPE(f(:, eq1:eq2)) =   132832       1
+  nlocal  =   132832
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   5529     3
+  SHAPE(u) =   16587
+  nlocal     =   5529
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   5529     3
+  SHAPE(u(:, eq1:eq2)) =   5529     1
+  SHAPE(f) =   5529     3
+  SHAPE(f(:, eq1:eq2)) =   5529     1
+  nlocal  =   5529
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   5529     3
+  SHAPE(u) =   16587
+  nlocal     =   5529
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   5529     3
+  SHAPE(u(:, eq1:eq2)) =   5529     1
+  SHAPE(f) =   5529     3
+  SHAPE(f(:, eq1:eq2)) =   5529     1
+  nlocal  =   5529
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+ End of Initial Conditions
+Start Time Integration
+
+Entering user_stats ++++++++++++++++++++++++++++
+  in cost --   100
+  --   200
+  --   300
+           1           2           3           4
+interpolate_forcing: par_rank=   0 * icount =  1092 * rl_ocost =   7.76620E-03
+interpolate_forcing: par_rank=   1 * icount =  2876 * rl_ocost =   9.57205E-03
+rd_cost          =>   1.73382E-02
+ = rl_ocost      =>   1.73382E-02
+In user_stat: copying the solution of the direct model
+Reading input file:proof_of_concept.inp
+********************************************************************
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+  exchange parameters read...., par_rank=   1
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+Reading Common Solution file(s): results/rt_direct.com.res   by   rank=0
+ init_DB_tree_aux     OPTION 1
+ init_DB_tree_aux     OPTION 3
+Reading Solution file(s):        results/rt_direct.p*.res   by      2 processes
+   #INT variables in (lh_wlt) ::                  524544
+   #INT variables in (lh_diff) ::                 786816
+   #REAL variables in (wgh_DB)    ::                1549044
+   #REAL variables in (wgh_df_DB) ::                4327488
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   5529     3
+  SHAPE(u) =   16587
+  nlocal     =   5529
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -9.95434E-01  * max =   4.13822E-02
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   5529     3
+  SHAPE(u(:, eq1:eq2)) =   5529     1
+  SHAPE(f) =   5529     3
+  SHAPE(f(:, eq1:eq2)) =   5529     1
+  nlocal  =   5529
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      9.3209923649E-02
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     3.85613829259E-02
+      After V-cycle   1: absolute L2 residue =     3.85613829259E-02
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     2.22225112959E-02
+      After V-cycle   2: absolute L2 residue =     2.22225112959E-02
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     8.58164621721E-03
+      After V-cycle   3: absolute L2 residue =     8.58164621721E-03
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     3.62201950318E-03
+      After V-cycle   4: absolute L2 residue =     3.62201950318E-03
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     1.72426569129E-03
+      After V-cycle   5: absolute L2 residue =     1.72426569129E-03
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     9.31873697383E-04
+      After V-cycle   6: absolute L2 residue =     9.31873697383E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     5.38663814916E-04
+      After V-cycle   7: absolute L2 residue =     5.38663814916E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.31427438072E-04
+      After V-cycle   8: absolute L2 residue =     3.31427438072E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.30819833013E-04
+      After V-cycle   9: absolute L2 residue =     2.30819833013E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     1.54480179069E-04
+      After V-cycle  10: absolute L2 residue =     1.54480179069E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.06825688327E-04
+      After V-cycle  11: absolute L2 residue =     1.06825688327E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     7.29487272806E-05
+      After V-cycle  12: absolute L2 residue =     7.29487272806E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   5529     3
+  SHAPE(u) =   16587
+  nlocal     =   5529
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -9.95434E-01  * max =   4.13822E-02
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   5529     3
+  SHAPE(u(:, eq1:eq2)) =   5529     1
+  SHAPE(f) =   5529     3
+  SHAPE(f(:, eq1:eq2)) =   5529     1
+  nlocal  =   5529
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      6.7572569004E-05
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.grad.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   5529     3
+  SHAPE(u) =   16587
+  nlocal     =   5529
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -9.95434E-01  * max =   4.13822E-02
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   5529     3
+  SHAPE(u(:, eq1:eq2)) =   5529     1
+  SHAPE(f) =   5529     3
+  SHAPE(f(:, eq1:eq2)) =   5529     1
+  nlocal  =   5529
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      6.5473377089E-05
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+ End of Initial Conditions
+Start Time Integration
+
+Entering user_stats ++++++++++++++++++++++++++++
+After the initialization of the minimizer
+Exiting simulator_init_assim 
+Before call to m1qn3, ig_niter =   10
+In m1qn3_reverse_driver
+ In simul_tools::simulator; calling routine asks for nothing 
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+In user_read_input: copying the restart file here
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+  exchange parameters read...., par_rank=   1
+In user_read_input: minimizer moving to the next iteration
+ In simul_tools::simulator; m1qn3 moving to the next iteration 
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+  exchange parameters read...., par_rank=   1
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+   #INT variables in (lh_wlt) ::                  524544
+   #INT variables in (lh_diff) ::                 786816
+   #REAL variables in (wgh_DB)    ::                1549044
+   #REAL variables in (wgh_df_DB) ::                4327488
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   132832       3
+  SHAPE(u) =   398496
+  nlocal     =   132832
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   132832       3
+  SHAPE(u(:, eq1:eq2)) =   132832       1
+  SHAPE(f) =   132832       3
+  SHAPE(f(:, eq1:eq2)) =   132832       1
+  nlocal  =   132832
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      5.2716343866E-01
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     2.70733340232E-01
+      After V-cycle   1: absolute L2 residue =     2.70733340232E-01
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     1.31425822260E-01
+      After V-cycle   2: absolute L2 residue =     1.31425822260E-01
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.58508414707E-02
+      After V-cycle   3: absolute L2 residue =     6.58508414707E-02
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     3.71544186625E-02
+      After V-cycle   4: absolute L2 residue =     3.71544186625E-02
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     2.21010303424E-02
+      After V-cycle   5: absolute L2 residue =     2.21010303424E-02
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     1.31788609282E-02
+      After V-cycle   6: absolute L2 residue =     1.31788609282E-02
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     8.27614345269E-03
+      After V-cycle   7: absolute L2 residue =     8.27614345269E-03
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     5.41967876859E-03
+      After V-cycle   8: absolute L2 residue =     5.41967876859E-03
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.60603196640E-03
+      After V-cycle   9: absolute L2 residue =     3.60603196640E-03
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.42226663586E-03
+      After V-cycle  10: absolute L2 residue =     2.42226663586E-03
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.63459097749E-03
+      After V-cycle  11: absolute L2 residue =     1.63459097749E-03
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.10893902063E-03
+      After V-cycle  12: absolute L2 residue =     1.10893902063E-03
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     7.57928922018E-04
+      After V-cycle  13: absolute L2 residue =     7.57928922018E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     5.19485641478E-04
+      After V-cycle  14: absolute L2 residue =     5.19485641478E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     3.56397077653E-04
+      After V-cycle  15: absolute L2 residue =     3.56397077653E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     2.44596924676E-04
+      After V-cycle  16: absolute L2 residue =     2.44596924676E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     1.67725483331E-04
+      After V-cycle  17: absolute L2 residue =     1.67725483331E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     1.15490724026E-04
+      After V-cycle  18: absolute L2 residue =     1.15490724026E-04
+----------------------- V-cycle Iteration  19 (0) -----------------------
+      After V-cycle  19: relative L2 residue =     7.95588956872E-05
+      After V-cycle  19: absolute L2 residue =     7.95588956872E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6418     3
+  SHAPE(u) =   19254
+  nlocal     =   6418
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.02535E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6418     3
+  SHAPE(u(:, eq1:eq2)) =   6418     1
+  SHAPE(f) =   6418     3
+  SHAPE(f(:, eq1:eq2)) =   6418     1
+  nlocal  =   6418
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      4.8489249088E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     3.04644043693E-03
+      After V-cycle   1: absolute L2 residue =     3.04644043693E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     2.32692558325E-03
+      After V-cycle   2: absolute L2 residue =     2.32692558325E-03
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     1.90007317658E-03
+      After V-cycle   3: absolute L2 residue =     1.90007317658E-03
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     1.60914436317E-03
+      After V-cycle   4: absolute L2 residue =     1.60914436317E-03
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     1.38480298361E-03
+      After V-cycle   5: absolute L2 residue =     1.38480298361E-03
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     1.19946710509E-03
+      After V-cycle   6: absolute L2 residue =     1.19946710509E-03
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     1.03604079649E-03
+      After V-cycle   7: absolute L2 residue =     1.03604079649E-03
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     9.02977970785E-04
+      After V-cycle   8: absolute L2 residue =     9.02977970785E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     7.92060854671E-04
+      After V-cycle   9: absolute L2 residue =     7.92060854671E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     6.89027495161E-04
+      After V-cycle  10: absolute L2 residue =     6.89027495161E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     5.94855078456E-04
+      After V-cycle  11: absolute L2 residue =     5.94855078456E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     5.02300955983E-04
+      After V-cycle  12: absolute L2 residue =     5.02300955983E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     4.20891847981E-04
+      After V-cycle  13: absolute L2 residue =     4.20891847981E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     3.65888802097E-04
+      After V-cycle  14: absolute L2 residue =     3.65888802097E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     3.09702331563E-04
+      After V-cycle  15: absolute L2 residue =     3.09702331563E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     2.61096364505E-04
+      After V-cycle  16: absolute L2 residue =     2.61096364505E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     2.20006343063E-04
+      After V-cycle  17: absolute L2 residue =     2.20006343063E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     1.86996947497E-04
+      After V-cycle  18: absolute L2 residue =     1.86996947497E-04
+----------------------- V-cycle Iteration  19 (0) -----------------------
+      After V-cycle  19: relative L2 residue =     1.60014499562E-04
+      After V-cycle  19: absolute L2 residue =     1.60014499562E-04
+----------------------- V-cycle Iteration  20 (0) -----------------------
+      After V-cycle  20: relative L2 residue =     1.37363848321E-04
+      After V-cycle  20: absolute L2 residue =     1.37363848321E-04
+----------------------- V-cycle Iteration  21 (0) -----------------------
+      After V-cycle  21: relative L2 residue =     1.17459627272E-04
+      After V-cycle  21: absolute L2 residue =     1.17459627272E-04
+----------------------- V-cycle Iteration  22 (0) -----------------------
+      After V-cycle  22: relative L2 residue =     1.01007413232E-04
+      After V-cycle  22: absolute L2 residue =     1.01007413232E-04
+----------------------- V-cycle Iteration  23 (0) -----------------------
+      After V-cycle  23: relative L2 residue =     8.19000984538E-05
+      After V-cycle  23: absolute L2 residue =     8.19000984538E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6196     3
+  SHAPE(u) =   18588
+  nlocal     =   6196
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.35978E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6196     3
+  SHAPE(u(:, eq1:eq2)) =   6196     1
+  SHAPE(f) =   6196     3
+  SHAPE(f(:, eq1:eq2)) =   6196     1
+  nlocal  =   6196
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      2.2641596150E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.27105143261E-03
+      After V-cycle   1: absolute L2 residue =     1.27105143261E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     9.53643791811E-04
+      After V-cycle   2: absolute L2 residue =     9.53643791811E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     7.69713440250E-04
+      After V-cycle   3: absolute L2 residue =     7.69713440250E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.51232084650E-04
+      After V-cycle   4: absolute L2 residue =     6.51232084650E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.69264574467E-04
+      After V-cycle   5: absolute L2 residue =     5.69264574467E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.98487705855E-04
+      After V-cycle   6: absolute L2 residue =     4.98487705855E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.31238509271E-04
+      After V-cycle   7: absolute L2 residue =     4.31238509271E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.77030567841E-04
+      After V-cycle   8: absolute L2 residue =     3.77030567841E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.33369224989E-04
+      After V-cycle   9: absolute L2 residue =     3.33369224989E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.94039825997E-04
+      After V-cycle  10: absolute L2 residue =     2.94039825997E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.41559975532E-04
+      After V-cycle  11: absolute L2 residue =     2.41559975532E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.01405612674E-04
+      After V-cycle  12: absolute L2 residue =     2.01405612674E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.73033956709E-04
+      After V-cycle  13: absolute L2 residue =     1.73033956709E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.49007860034E-04
+      After V-cycle  14: absolute L2 residue =     1.49007860034E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.29851137859E-04
+      After V-cycle  15: absolute L2 residue =     1.29851137859E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.11023932372E-04
+      After V-cycle  16: absolute L2 residue =     1.11023932372E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.67927642258E-05
+      After V-cycle  17: absolute L2 residue =     9.67927642258E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6246     3
+  SHAPE(u) =   18738
+  nlocal     =   6246
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.31952E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6246     3
+  SHAPE(u(:, eq1:eq2)) =   6246     1
+  SHAPE(f) =   6246     3
+  SHAPE(f(:, eq1:eq2)) =   6246     1
+  nlocal  =   6246
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.6605956910E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.08454282573E-03
+      After V-cycle   1: absolute L2 residue =     1.08454282573E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     8.33557288051E-04
+      After V-cycle   2: absolute L2 residue =     8.33557288051E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.97914083625E-04
+      After V-cycle   3: absolute L2 residue =     6.97914083625E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.08942458408E-04
+      After V-cycle   4: absolute L2 residue =     6.08942458408E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.30091664895E-04
+      After V-cycle   5: absolute L2 residue =     5.30091664895E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.63187269373E-04
+      After V-cycle   6: absolute L2 residue =     4.63187269373E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.07990446125E-04
+      After V-cycle   7: absolute L2 residue =     4.07990446125E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.57792117326E-04
+      After V-cycle   8: absolute L2 residue =     3.57792117326E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.11836992781E-04
+      After V-cycle   9: absolute L2 residue =     3.11836992781E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.72524190677E-04
+      After V-cycle  10: absolute L2 residue =     2.72524190677E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.35357708289E-04
+      After V-cycle  11: absolute L2 residue =     2.35357708289E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.05125744263E-04
+      After V-cycle  12: absolute L2 residue =     2.05125744263E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.79168097350E-04
+      After V-cycle  13: absolute L2 residue =     1.79168097350E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.55752609678E-04
+      After V-cycle  14: absolute L2 residue =     1.55752609678E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.36275269116E-04
+      After V-cycle  15: absolute L2 residue =     1.36275269116E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.11342140457E-04
+      After V-cycle  16: absolute L2 residue =     1.11342140457E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.44108727011E-05
+      After V-cycle  17: absolute L2 residue =     9.44108727011E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6238     3
+  SHAPE(u) =   18714
+  nlocal     =   6238
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32524E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6238     3
+  SHAPE(u(:, eq1:eq2)) =   6238     1
+  SHAPE(f) =   6238     3
+  SHAPE(f(:, eq1:eq2)) =   6238     1
+  nlocal  =   6238
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.6436919024E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.09725359104E-03
+      After V-cycle   1: absolute L2 residue =     1.09725359104E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     8.75436073012E-04
+      After V-cycle   2: absolute L2 residue =     8.75436073012E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     7.44901906613E-04
+      After V-cycle   3: absolute L2 residue =     7.44901906613E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.59591881812E-04
+      After V-cycle   4: absolute L2 residue =     6.59591881812E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.82927214059E-04
+      After V-cycle   5: absolute L2 residue =     5.82927214059E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     5.15372283714E-04
+      After V-cycle   6: absolute L2 residue =     5.15372283714E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.48781638442E-04
+      After V-cycle   7: absolute L2 residue =     4.48781638442E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.94307603950E-04
+      After V-cycle   8: absolute L2 residue =     3.94307603950E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.41565676421E-04
+      After V-cycle   9: absolute L2 residue =     3.41565676421E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     3.00067687234E-04
+      After V-cycle  10: absolute L2 residue =     3.00067687234E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.63198906871E-04
+      After V-cycle  11: absolute L2 residue =     2.63198906871E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.31229012168E-04
+      After V-cycle  12: absolute L2 residue =     2.31229012168E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     2.02971606459E-04
+      After V-cycle  13: absolute L2 residue =     2.02971606459E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.77893991262E-04
+      After V-cycle  14: absolute L2 residue =     1.77893991262E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.56217374800E-04
+      After V-cycle  15: absolute L2 residue =     1.56217374800E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.30396758940E-04
+      After V-cycle  16: absolute L2 residue =     1.30396758940E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     1.12609121648E-04
+      After V-cycle  17: absolute L2 residue =     1.12609121648E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     9.81492157816E-05
+      After V-cycle  18: absolute L2 residue =     9.81492157816E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32152E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      2.0158713569E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.12559855292E-03
+      After V-cycle   1: absolute L2 residue =     1.12559855292E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.85355741943E-04
+      After V-cycle   2: absolute L2 residue =     7.85355741943E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.51903573523E-04
+      After V-cycle   3: absolute L2 residue =     6.51903573523E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.61615374976E-04
+      After V-cycle   4: absolute L2 residue =     5.61615374976E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.93867856340E-04
+      After V-cycle   5: absolute L2 residue =     4.93867856340E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.37749536505E-04
+      After V-cycle   6: absolute L2 residue =     4.37749536505E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.73200976317E-04
+      After V-cycle   7: absolute L2 residue =     3.73200976317E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.24024847508E-04
+      After V-cycle   8: absolute L2 residue =     3.24024847508E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.82377020916E-04
+      After V-cycle   9: absolute L2 residue =     2.82377020916E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.49845726955E-04
+      After V-cycle  10: absolute L2 residue =     2.49845726955E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.19670630174E-04
+      After V-cycle  11: absolute L2 residue =     2.19670630174E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.94137718865E-04
+      After V-cycle  12: absolute L2 residue =     1.94137718865E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.69574945275E-04
+      After V-cycle  13: absolute L2 residue =     1.69574945275E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.49348963049E-04
+      After V-cycle  14: absolute L2 residue =     1.49348963049E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.30118568526E-04
+      After V-cycle  15: absolute L2 residue =     1.30118568526E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.14224673295E-04
+      After V-cycle  16: absolute L2 residue =     1.14224673295E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.85037516893E-05
+      After V-cycle  17: absolute L2 residue =     9.85037516893E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6224     3
+  SHAPE(u) =   18672
+  nlocal     =   6224
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32561E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6224     3
+  SHAPE(u(:, eq1:eq2)) =   6224     1
+  SHAPE(f) =   6224     3
+  SHAPE(f(:, eq1:eq2)) =   6224     1
+  nlocal  =   6224
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.5021553505E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.74828599974E-04
+      After V-cycle   1: absolute L2 residue =     9.74828599974E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.61805318013E-04
+      After V-cycle   2: absolute L2 residue =     7.61805318013E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.40925195608E-04
+      After V-cycle   3: absolute L2 residue =     6.40925195608E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.64531163238E-04
+      After V-cycle   4: absolute L2 residue =     5.64531163238E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.93422217380E-04
+      After V-cycle   5: absolute L2 residue =     4.93422217380E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.32636954129E-04
+      After V-cycle   6: absolute L2 residue =     4.32636954129E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.71163406786E-04
+      After V-cycle   7: absolute L2 residue =     3.71163406786E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.19642408548E-04
+      After V-cycle   8: absolute L2 residue =     3.19642408548E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.75110828640E-04
+      After V-cycle   9: absolute L2 residue =     2.75110828640E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.36344042378E-04
+      After V-cycle  10: absolute L2 residue =     2.36344042378E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.04122689471E-04
+      After V-cycle  11: absolute L2 residue =     2.04122689471E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.75369952939E-04
+      After V-cycle  12: absolute L2 residue =     1.75369952939E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.51582141031E-04
+      After V-cycle  13: absolute L2 residue =     1.51582141031E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.25150104836E-04
+      After V-cycle  14: absolute L2 residue =     1.25150104836E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.06736222902E-04
+      After V-cycle  15: absolute L2 residue =     1.06736222902E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     9.18085638601E-05
+      After V-cycle  16: absolute L2 residue =     9.18085638601E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32366E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.4989801000E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.58804752144E-04
+      After V-cycle   1: absolute L2 residue =     9.58804752144E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.17618058467E-04
+      After V-cycle   2: absolute L2 residue =     7.17618058467E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.14794115987E-04
+      After V-cycle   3: absolute L2 residue =     6.14794115987E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.27166858146E-04
+      After V-cycle   4: absolute L2 residue =     5.27166858146E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.50251887598E-04
+      After V-cycle   5: absolute L2 residue =     4.50251887598E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.90704623985E-04
+      After V-cycle   6: absolute L2 residue =     3.90704623985E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.32935987531E-04
+      After V-cycle   7: absolute L2 residue =     3.32935987531E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.82934074158E-04
+      After V-cycle   8: absolute L2 residue =     2.82934074158E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.40489530202E-04
+      After V-cycle   9: absolute L2 residue =     2.40489530202E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.06749384910E-04
+      After V-cycle  10: absolute L2 residue =     2.06749384910E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.77144028840E-04
+      After V-cycle  11: absolute L2 residue =     1.77144028840E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.52376732870E-04
+      After V-cycle  12: absolute L2 residue =     1.52376732870E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.31880486946E-04
+      After V-cycle  13: absolute L2 residue =     1.31880486946E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.14678809225E-04
+      After V-cycle  14: absolute L2 residue =     1.14678809225E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     9.92736085715E-05
+      After V-cycle  15: absolute L2 residue =     9.92736085715E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6231     3
+  SHAPE(u) =   18693
+  nlocal     =   6231
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32479E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6231     3
+  SHAPE(u(:, eq1:eq2)) =   6231     1
+  SHAPE(f) =   6231     3
+  SHAPE(f(:, eq1:eq2)) =   6231     1
+  nlocal  =   6231
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.7574528277E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.86518447118E-04
+      After V-cycle   1: absolute L2 residue =     9.86518447118E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.02122867740E-04
+      After V-cycle   2: absolute L2 residue =     7.02122867740E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     5.71030185651E-04
+      After V-cycle   3: absolute L2 residue =     5.71030185651E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     4.97900345032E-04
+      After V-cycle   4: absolute L2 residue =     4.97900345032E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.33721643932E-04
+      After V-cycle   5: absolute L2 residue =     4.33721643932E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.81333778061E-04
+      After V-cycle   6: absolute L2 residue =     3.81333778061E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.27389038815E-04
+      After V-cycle   7: absolute L2 residue =     3.27389038815E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.85366464886E-04
+      After V-cycle   8: absolute L2 residue =     2.85366464886E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.48477427954E-04
+      After V-cycle   9: absolute L2 residue =     2.48477427954E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.16452863636E-04
+      After V-cycle  10: absolute L2 residue =     2.16452863636E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.88551296795E-04
+      After V-cycle  11: absolute L2 residue =     1.88551296795E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.63561409030E-04
+      After V-cycle  12: absolute L2 residue =     1.63561409030E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.42716384151E-04
+      After V-cycle  13: absolute L2 residue =     1.42716384151E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.20095300738E-04
+      After V-cycle  14: absolute L2 residue =     1.20095300738E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.03871985659E-04
+      After V-cycle  15: absolute L2 residue =     1.03871985659E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     8.98130403700E-05
+      After V-cycle  16: absolute L2 residue =     8.98130403700E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6247     3
+  SHAPE(u) =   18741
+  nlocal     =   6247
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32492E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6247     3
+  SHAPE(u(:, eq1:eq2)) =   6247     1
+  SHAPE(f) =   6247     3
+  SHAPE(f(:, eq1:eq2)) =   6247     1
+  nlocal  =   6247
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.5760864955E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.59756332689E-04
+      After V-cycle   1: absolute L2 residue =     9.59756332689E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.12514874558E-04
+      After V-cycle   2: absolute L2 residue =     7.12514874558E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     5.88579501405E-04
+      After V-cycle   3: absolute L2 residue =     5.88579501405E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.04250999224E-04
+      After V-cycle   4: absolute L2 residue =     5.04250999224E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.24823576065E-04
+      After V-cycle   5: absolute L2 residue =     4.24823576065E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.65234677139E-04
+      After V-cycle   6: absolute L2 residue =     3.65234677139E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.16414368205E-04
+      After V-cycle   7: absolute L2 residue =     3.16414368205E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.70871255253E-04
+      After V-cycle   8: absolute L2 residue =     2.70871255253E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.32405794558E-04
+      After V-cycle   9: absolute L2 residue =     2.32405794558E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     1.99620556307E-04
+      After V-cycle  10: absolute L2 residue =     1.99620556307E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.72616383343E-04
+      After V-cycle  11: absolute L2 residue =     1.72616383343E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.40773147355E-04
+      After V-cycle  12: absolute L2 residue =     1.40773147355E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.18302791700E-04
+      After V-cycle  13: absolute L2 residue =     1.18302791700E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.01791037617E-04
+      After V-cycle  14: absolute L2 residue =     1.01791037617E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     8.31061184130E-05
+      After V-cycle  15: absolute L2 residue =     8.31061184130E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6231     3
+  SHAPE(u) =   18693
+  nlocal     =   6231
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32373E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6231     3
+  SHAPE(u(:, eq1:eq2)) =   6231     1
+  SHAPE(f) =   6231     3
+  SHAPE(f(:, eq1:eq2)) =   6231     1
+  nlocal  =   6231
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.4683744728E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.41298092076E-04
+      After V-cycle   1: absolute L2 residue =     9.41298092076E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.49359296529E-04
+      After V-cycle   2: absolute L2 residue =     7.49359296529E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.08687421902E-04
+      After V-cycle   3: absolute L2 residue =     6.08687421902E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.21300099439E-04
+      After V-cycle   4: absolute L2 residue =     5.21300099439E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.54782391148E-04
+      After V-cycle   5: absolute L2 residue =     4.54782391148E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.89663819821E-04
+      After V-cycle   6: absolute L2 residue =     3.89663819821E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.37600015843E-04
+      After V-cycle   7: absolute L2 residue =     3.37600015843E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.91435283387E-04
+      After V-cycle   8: absolute L2 residue =     2.91435283387E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.53188568273E-04
+      After V-cycle   9: absolute L2 residue =     2.53188568273E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.14644745123E-04
+      After V-cycle  10: absolute L2 residue =     2.14644745123E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.85255969933E-04
+      After V-cycle  11: absolute L2 residue =     1.85255969933E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.60763661887E-04
+      After V-cycle  12: absolute L2 residue =     1.60763661887E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.38720894382E-04
+      After V-cycle  13: absolute L2 residue =     1.38720894382E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.21007521727E-04
+      After V-cycle  14: absolute L2 residue =     1.21007521727E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.04632900183E-04
+      After V-cycle  15: absolute L2 residue =     1.04632900183E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     9.15734903413E-05
+      After V-cycle  16: absolute L2 residue =     9.15734903413E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32470E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.8138919141E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.74759526668E-04
+      After V-cycle   1: absolute L2 residue =     9.74759526668E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     6.83417348280E-04
+      After V-cycle   2: absolute L2 residue =     6.83417348280E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     5.65370301042E-04
+      After V-cycle   3: absolute L2 residue =     5.65370301042E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     4.90317801251E-04
+      After V-cycle   4: absolute L2 residue =     4.90317801251E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.26208588680E-04
+      After V-cycle   5: absolute L2 residue =     4.26208588680E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.68594436034E-04
+      After V-cycle   6: absolute L2 residue =     3.68594436034E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.13460553617E-04
+      After V-cycle   7: absolute L2 residue =     3.13460553617E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.71381453189E-04
+      After V-cycle   8: absolute L2 residue =     2.71381453189E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.35978581843E-04
+      After V-cycle   9: absolute L2 residue =     2.35978581843E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.05669261497E-04
+      After V-cycle  10: absolute L2 residue =     2.05669261497E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.76870674291E-04
+      After V-cycle  11: absolute L2 residue =     1.76870674291E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.53909082528E-04
+      After V-cycle  12: absolute L2 residue =     1.53909082528E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.33721505252E-04
+      After V-cycle  13: absolute L2 residue =     1.33721505252E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.16545273079E-04
+      After V-cycle  14: absolute L2 residue =     1.16545273079E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     9.41456242295E-05
+      After V-cycle  15: absolute L2 residue =     9.41456242295E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+ End of Initial Conditions
+Start Time Integration
+
+Entering user_stats ++++++++++++++++++++++++++++
+  in cost --   100
+  --   200
+  --   300
+           1           2           3           4
+interpolate_forcing: par_rank=   0 * icount =  1081 * rl_ocost =   2.27038E-03
+interpolate_forcing: par_rank=   1 * icount =  2887 * rl_ocost =   1.50014E-03
+rd_cost          =>   3.77053E-03
+ = rl_ocost      =>   3.77053E-03
+In user_stat: copying the solution of the direct model
+Reading input file:proof_of_concept.inp
+********************************************************************
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+  exchange parameters read...., par_rank=   1
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+Reading Common Solution file(s): results/rt_direct.com.res   by   rank=0
+ init_DB_tree_aux     OPTION 1
+ init_DB_tree_aux     OPTION 3
+Reading Solution file(s):        results/rt_direct.p*.res   by      2 processes
+   #INT variables in (lh_wlt) ::                  524544
+   #INT variables in (lh_diff) ::                 786816
+   #REAL variables in (wgh_DB)    ::                1549044
+   #REAL variables in (wgh_df_DB) ::                4327488
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6231     3
+  SHAPE(u) =   18693
+  nlocal     =   6231
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -5.74835E-01  * max =   3.20481E-01
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6231     3
+  SHAPE(u(:, eq1:eq2)) =   6231     1
+  SHAPE(f) =   6231     3
+  SHAPE(f(:, eq1:eq2)) =   6231     1
+  nlocal  =   6231
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      4.3713386849E-02
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     2.04868908117E-02
+      After V-cycle   1: absolute L2 residue =     2.04868908117E-02
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     1.35439354592E-02
+      After V-cycle   2: absolute L2 residue =     1.35439354592E-02
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     8.07258698454E-03
+      After V-cycle   3: absolute L2 residue =     8.07258698454E-03
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.05672194963E-03
+      After V-cycle   4: absolute L2 residue =     5.05672194963E-03
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     3.28504611301E-03
+      After V-cycle   5: absolute L2 residue =     3.28504611301E-03
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     2.20971516043E-03
+      After V-cycle   6: absolute L2 residue =     2.20971516043E-03
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     1.64075355375E-03
+      After V-cycle   7: absolute L2 residue =     1.64075355375E-03
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     1.20520325804E-03
+      After V-cycle   8: absolute L2 residue =     1.20520325804E-03
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     8.96159139747E-04
+      After V-cycle   9: absolute L2 residue =     8.96159139747E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     6.91529579299E-04
+      After V-cycle  10: absolute L2 residue =     6.91529579299E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     5.38152435334E-04
+      After V-cycle  11: absolute L2 residue =     5.38152435334E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     4.19583450023E-04
+      After V-cycle  12: absolute L2 residue =     4.19583450023E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     3.38669729170E-04
+      After V-cycle  13: absolute L2 residue =     3.38669729170E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     2.65823653918E-04
+      After V-cycle  14: absolute L2 residue =     2.65823653918E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     2.06919721291E-04
+      After V-cycle  15: absolute L2 residue =     2.06919721291E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.68865378473E-04
+      After V-cycle  16: absolute L2 residue =     1.68865378473E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     1.34613649089E-04
+      After V-cycle  17: absolute L2 residue =     1.34613649089E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     1.06879297912E-04
+      After V-cycle  18: absolute L2 residue =     1.06879297912E-04
+----------------------- V-cycle Iteration  19 (0) -----------------------
+      After V-cycle  19: relative L2 residue =     8.70970491161E-05
+      After V-cycle  19: absolute L2 residue =     8.70970491161E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -5.74835E-01  * max =   3.20481E-01
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32470E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.1574210746E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     5.52694998963E-04
+      After V-cycle   1: absolute L2 residue =     5.52694998963E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     3.28821159509E-04
+      After V-cycle   2: absolute L2 residue =     3.28821159509E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     2.29976115853E-04
+      After V-cycle   3: absolute L2 residue =     2.29976115853E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     1.67914289760E-04
+      After V-cycle   4: absolute L2 residue =     1.67914289760E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     1.20626244406E-04
+      After V-cycle   5: absolute L2 residue =     1.20626244406E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     8.76071841017E-05
+      After V-cycle   6: absolute L2 residue =     8.76071841017E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.grad.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+ Exiting adjoint_rhs  *******************************
+Laplace_rhs(:, 2) = 
+   min =  -5.74835E-01  * max =   3.20481E-01
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32451E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      8.5373820309E-05
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+ End of Initial Conditions
+Start Time Integration
+
+Entering user_stats ++++++++++++++++++++++++++++
+m1qn3_print_stat:: output from m1qn3 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+  **Number of iterations =   1
+  **Number of simulations =   2
+  **M1QN3 ends with output mode =   7
+  Non negative dot product <g,d> or <y,s>
+m1qn3_print_stat:: $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+After call to m1qn3,ig_niter =   1
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-01                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        8                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        8                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.4000000E-02           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,      16           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =       10                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-04                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+  exchange parameters read...., par_rank=   1
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        8                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_wb =  0.0000000E+00                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        4                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.1000000E+01                         # : advection velocity factor
+rg_sigma_2d =  0.2500000E-01                      # : std deviation of the Gaussian function
+nu_2d =  0.2500000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   0
+  here....    500
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+   #INT variables in (lh_wlt) ::                  524544
+   #INT variables in (lh_diff) ::                 786816
+   #REAL variables in (wgh_DB)    ::                1549044
+   #REAL variables in (wgh_df_DB) ::                4327488
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   132832       3
+  SHAPE(u) =   398496
+  nlocal     =   132832
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   132832       3
+  SHAPE(u(:, eq1:eq2)) =   132832       1
+  SHAPE(f) =   132832       3
+  SHAPE(f(:, eq1:eq2)) =   132832       1
+  nlocal  =   132832
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      5.2716343866E-01
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     2.70733340232E-01
+      After V-cycle   1: absolute L2 residue =     2.70733340232E-01
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     1.31425822260E-01
+      After V-cycle   2: absolute L2 residue =     1.31425822260E-01
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.58508414707E-02
+      After V-cycle   3: absolute L2 residue =     6.58508414707E-02
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     3.71544186625E-02
+      After V-cycle   4: absolute L2 residue =     3.71544186625E-02
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     2.21010303424E-02
+      After V-cycle   5: absolute L2 residue =     2.21010303424E-02
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     1.31788609282E-02
+      After V-cycle   6: absolute L2 residue =     1.31788609282E-02
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     8.27614345269E-03
+      After V-cycle   7: absolute L2 residue =     8.27614345269E-03
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     5.41967876859E-03
+      After V-cycle   8: absolute L2 residue =     5.41967876859E-03
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.60603196640E-03
+      After V-cycle   9: absolute L2 residue =     3.60603196640E-03
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.42226663586E-03
+      After V-cycle  10: absolute L2 residue =     2.42226663586E-03
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.63459097749E-03
+      After V-cycle  11: absolute L2 residue =     1.63459097749E-03
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.10893902063E-03
+      After V-cycle  12: absolute L2 residue =     1.10893902063E-03
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     7.57928922018E-04
+      After V-cycle  13: absolute L2 residue =     7.57928922018E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     5.19485641478E-04
+      After V-cycle  14: absolute L2 residue =     5.19485641478E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     3.56397077653E-04
+      After V-cycle  15: absolute L2 residue =     3.56397077653E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     2.44596924676E-04
+      After V-cycle  16: absolute L2 residue =     2.44596924676E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     1.67725483331E-04
+      After V-cycle  17: absolute L2 residue =     1.67725483331E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     1.15490724026E-04
+      After V-cycle  18: absolute L2 residue =     1.15490724026E-04
+----------------------- V-cycle Iteration  19 (0) -----------------------
+      After V-cycle  19: relative L2 residue =     7.95588956872E-05
+      After V-cycle  19: absolute L2 residue =     7.95588956872E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+parallel_domain_decompose  par_rank=     0 i_pt=           1          33        4257 t_max_coord=          32         128
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6418     3
+  SHAPE(u) =   19254
+  nlocal     =   6418
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.02535E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6418     3
+  SHAPE(u(:, eq1:eq2)) =   6418     1
+  SHAPE(f) =   6418     3
+  SHAPE(f(:, eq1:eq2)) =   6418     1
+  nlocal  =   6418
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      4.8489249088E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     3.04644043693E-03
+      After V-cycle   1: absolute L2 residue =     3.04644043693E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     2.32692558325E-03
+      After V-cycle   2: absolute L2 residue =     2.32692558325E-03
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     1.90007317658E-03
+      After V-cycle   3: absolute L2 residue =     1.90007317658E-03
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     1.60914436317E-03
+      After V-cycle   4: absolute L2 residue =     1.60914436317E-03
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     1.38480298361E-03
+      After V-cycle   5: absolute L2 residue =     1.38480298361E-03
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     1.19946710509E-03
+      After V-cycle   6: absolute L2 residue =     1.19946710509E-03
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     1.03604079649E-03
+      After V-cycle   7: absolute L2 residue =     1.03604079649E-03
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     9.02977970785E-04
+      After V-cycle   8: absolute L2 residue =     9.02977970785E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     7.92060854671E-04
+      After V-cycle   9: absolute L2 residue =     7.92060854671E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     6.89027495161E-04
+      After V-cycle  10: absolute L2 residue =     6.89027495161E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     5.94855078456E-04
+      After V-cycle  11: absolute L2 residue =     5.94855078456E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     5.02300955983E-04
+      After V-cycle  12: absolute L2 residue =     5.02300955983E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     4.20891847981E-04
+      After V-cycle  13: absolute L2 residue =     4.20891847981E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     3.65888802097E-04
+      After V-cycle  14: absolute L2 residue =     3.65888802097E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     3.09702331563E-04
+      After V-cycle  15: absolute L2 residue =     3.09702331563E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     2.61096364505E-04
+      After V-cycle  16: absolute L2 residue =     2.61096364505E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     2.20006343063E-04
+      After V-cycle  17: absolute L2 residue =     2.20006343063E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     1.86996947497E-04
+      After V-cycle  18: absolute L2 residue =     1.86996947497E-04
+----------------------- V-cycle Iteration  19 (0) -----------------------
+      After V-cycle  19: relative L2 residue =     1.60014499562E-04
+      After V-cycle  19: absolute L2 residue =     1.60014499562E-04
+----------------------- V-cycle Iteration  20 (0) -----------------------
+      After V-cycle  20: relative L2 residue =     1.37363848321E-04
+      After V-cycle  20: absolute L2 residue =     1.37363848321E-04
+----------------------- V-cycle Iteration  21 (0) -----------------------
+      After V-cycle  21: relative L2 residue =     1.17459627272E-04
+      After V-cycle  21: absolute L2 residue =     1.17459627272E-04
+----------------------- V-cycle Iteration  22 (0) -----------------------
+      After V-cycle  22: relative L2 residue =     1.01007413232E-04
+      After V-cycle  22: absolute L2 residue =     1.01007413232E-04
+----------------------- V-cycle Iteration  23 (0) -----------------------
+      After V-cycle  23: relative L2 residue =     8.19000984538E-05
+      After V-cycle  23: absolute L2 residue =     8.19000984538E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6196     3
+  SHAPE(u) =   18588
+  nlocal     =   6196
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.35978E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6196     3
+  SHAPE(u(:, eq1:eq2)) =   6196     1
+  SHAPE(f) =   6196     3
+  SHAPE(f(:, eq1:eq2)) =   6196     1
+  nlocal  =   6196
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      2.2641596150E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.27105143261E-03
+      After V-cycle   1: absolute L2 residue =     1.27105143261E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     9.53643791811E-04
+      After V-cycle   2: absolute L2 residue =     9.53643791811E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     7.69713440250E-04
+      After V-cycle   3: absolute L2 residue =     7.69713440250E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.51232084650E-04
+      After V-cycle   4: absolute L2 residue =     6.51232084650E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.69264574467E-04
+      After V-cycle   5: absolute L2 residue =     5.69264574467E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.98487705855E-04
+      After V-cycle   6: absolute L2 residue =     4.98487705855E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.31238509271E-04
+      After V-cycle   7: absolute L2 residue =     4.31238509271E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.77030567841E-04
+      After V-cycle   8: absolute L2 residue =     3.77030567841E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.33369224989E-04
+      After V-cycle   9: absolute L2 residue =     3.33369224989E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.94039825997E-04
+      After V-cycle  10: absolute L2 residue =     2.94039825997E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.41559975532E-04
+      After V-cycle  11: absolute L2 residue =     2.41559975532E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.01405612674E-04
+      After V-cycle  12: absolute L2 residue =     2.01405612674E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.73033956709E-04
+      After V-cycle  13: absolute L2 residue =     1.73033956709E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.49007860034E-04
+      After V-cycle  14: absolute L2 residue =     1.49007860034E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.29851137859E-04
+      After V-cycle  15: absolute L2 residue =     1.29851137859E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.11023932372E-04
+      After V-cycle  16: absolute L2 residue =     1.11023932372E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.67927642258E-05
+      After V-cycle  17: absolute L2 residue =     9.67927642258E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6246     3
+  SHAPE(u) =   18738
+  nlocal     =   6246
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.31952E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6246     3
+  SHAPE(u(:, eq1:eq2)) =   6246     1
+  SHAPE(f) =   6246     3
+  SHAPE(f(:, eq1:eq2)) =   6246     1
+  nlocal  =   6246
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.6605956910E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.08454282573E-03
+      After V-cycle   1: absolute L2 residue =     1.08454282573E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     8.33557288051E-04
+      After V-cycle   2: absolute L2 residue =     8.33557288051E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.97914083625E-04
+      After V-cycle   3: absolute L2 residue =     6.97914083625E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.08942458408E-04
+      After V-cycle   4: absolute L2 residue =     6.08942458408E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.30091664895E-04
+      After V-cycle   5: absolute L2 residue =     5.30091664895E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.63187269373E-04
+      After V-cycle   6: absolute L2 residue =     4.63187269373E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.07990446125E-04
+      After V-cycle   7: absolute L2 residue =     4.07990446125E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.57792117326E-04
+      After V-cycle   8: absolute L2 residue =     3.57792117326E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.11836992781E-04
+      After V-cycle   9: absolute L2 residue =     3.11836992781E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.72524190677E-04
+      After V-cycle  10: absolute L2 residue =     2.72524190677E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.35357708289E-04
+      After V-cycle  11: absolute L2 residue =     2.35357708289E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.05125744263E-04
+      After V-cycle  12: absolute L2 residue =     2.05125744263E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.79168097350E-04
+      After V-cycle  13: absolute L2 residue =     1.79168097350E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.55752609678E-04
+      After V-cycle  14: absolute L2 residue =     1.55752609678E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.36275269116E-04
+      After V-cycle  15: absolute L2 residue =     1.36275269116E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.11342140457E-04
+      After V-cycle  16: absolute L2 residue =     1.11342140457E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.44108727011E-05
+      After V-cycle  17: absolute L2 residue =     9.44108727011E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6238     3
+  SHAPE(u) =   18714
+  nlocal     =   6238
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32524E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6238     3
+  SHAPE(u(:, eq1:eq2)) =   6238     1
+  SHAPE(f) =   6238     3
+  SHAPE(f(:, eq1:eq2)) =   6238     1
+  nlocal  =   6238
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.6436919024E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.09725359104E-03
+      After V-cycle   1: absolute L2 residue =     1.09725359104E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     8.75436073012E-04
+      After V-cycle   2: absolute L2 residue =     8.75436073012E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     7.44901906613E-04
+      After V-cycle   3: absolute L2 residue =     7.44901906613E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     6.59591881812E-04
+      After V-cycle   4: absolute L2 residue =     6.59591881812E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     5.82927214059E-04
+      After V-cycle   5: absolute L2 residue =     5.82927214059E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     5.15372283714E-04
+      After V-cycle   6: absolute L2 residue =     5.15372283714E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     4.48781638442E-04
+      After V-cycle   7: absolute L2 residue =     4.48781638442E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.94307603950E-04
+      After V-cycle   8: absolute L2 residue =     3.94307603950E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     3.41565676421E-04
+      After V-cycle   9: absolute L2 residue =     3.41565676421E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     3.00067687234E-04
+      After V-cycle  10: absolute L2 residue =     3.00067687234E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.63198906871E-04
+      After V-cycle  11: absolute L2 residue =     2.63198906871E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     2.31229012168E-04
+      After V-cycle  12: absolute L2 residue =     2.31229012168E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     2.02971606459E-04
+      After V-cycle  13: absolute L2 residue =     2.02971606459E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.77893991262E-04
+      After V-cycle  14: absolute L2 residue =     1.77893991262E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.56217374800E-04
+      After V-cycle  15: absolute L2 residue =     1.56217374800E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.30396758940E-04
+      After V-cycle  16: absolute L2 residue =     1.30396758940E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     1.12609121648E-04
+      After V-cycle  17: absolute L2 residue =     1.12609121648E-04
+----------------------- V-cycle Iteration  18 (0) -----------------------
+      After V-cycle  18: relative L2 residue =     9.81492157816E-05
+      After V-cycle  18: absolute L2 residue =     9.81492157816E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32152E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      2.0158713569E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     1.12559855292E-03
+      After V-cycle   1: absolute L2 residue =     1.12559855292E-03
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.85355741943E-04
+      After V-cycle   2: absolute L2 residue =     7.85355741943E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.51903573523E-04
+      After V-cycle   3: absolute L2 residue =     6.51903573523E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.61615374976E-04
+      After V-cycle   4: absolute L2 residue =     5.61615374976E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.93867856340E-04
+      After V-cycle   5: absolute L2 residue =     4.93867856340E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.37749536505E-04
+      After V-cycle   6: absolute L2 residue =     4.37749536505E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.73200976317E-04
+      After V-cycle   7: absolute L2 residue =     3.73200976317E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.24024847508E-04
+      After V-cycle   8: absolute L2 residue =     3.24024847508E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.82377020916E-04
+      After V-cycle   9: absolute L2 residue =     2.82377020916E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.49845726955E-04
+      After V-cycle  10: absolute L2 residue =     2.49845726955E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.19670630174E-04
+      After V-cycle  11: absolute L2 residue =     2.19670630174E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.94137718865E-04
+      After V-cycle  12: absolute L2 residue =     1.94137718865E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.69574945275E-04
+      After V-cycle  13: absolute L2 residue =     1.69574945275E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.49348963049E-04
+      After V-cycle  14: absolute L2 residue =     1.49348963049E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.30118568526E-04
+      After V-cycle  15: absolute L2 residue =     1.30118568526E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     1.14224673295E-04
+      After V-cycle  16: absolute L2 residue =     1.14224673295E-04
+----------------------- V-cycle Iteration  17 (0) -----------------------
+      After V-cycle  17: relative L2 residue =     9.85037516893E-05
+      After V-cycle  17: absolute L2 residue =     9.85037516893E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6224     3
+  SHAPE(u) =   18672
+  nlocal     =   6224
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32561E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6224     3
+  SHAPE(u(:, eq1:eq2)) =   6224     1
+  SHAPE(f) =   6224     3
+  SHAPE(f(:, eq1:eq2)) =   6224     1
+  nlocal  =   6224
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.5021553505E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.74828599974E-04
+      After V-cycle   1: absolute L2 residue =     9.74828599974E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.61805318013E-04
+      After V-cycle   2: absolute L2 residue =     7.61805318013E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.40925195608E-04
+      After V-cycle   3: absolute L2 residue =     6.40925195608E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.64531163238E-04
+      After V-cycle   4: absolute L2 residue =     5.64531163238E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.93422217380E-04
+      After V-cycle   5: absolute L2 residue =     4.93422217380E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     4.32636954129E-04
+      After V-cycle   6: absolute L2 residue =     4.32636954129E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.71163406786E-04
+      After V-cycle   7: absolute L2 residue =     3.71163406786E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     3.19642408548E-04
+      After V-cycle   8: absolute L2 residue =     3.19642408548E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.75110828640E-04
+      After V-cycle   9: absolute L2 residue =     2.75110828640E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.36344042378E-04
+      After V-cycle  10: absolute L2 residue =     2.36344042378E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     2.04122689471E-04
+      After V-cycle  11: absolute L2 residue =     2.04122689471E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.75369952939E-04
+      After V-cycle  12: absolute L2 residue =     1.75369952939E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.51582141031E-04
+      After V-cycle  13: absolute L2 residue =     1.51582141031E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.25150104836E-04
+      After V-cycle  14: absolute L2 residue =     1.25150104836E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.06736222902E-04
+      After V-cycle  15: absolute L2 residue =     1.06736222902E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     9.18085638601E-05
+      After V-cycle  16: absolute L2 residue =     9.18085638601E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6254     3
+  SHAPE(u) =   18762
+  nlocal     =   6254
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32366E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6254     3
+  SHAPE(u(:, eq1:eq2)) =   6254     1
+  SHAPE(f) =   6254     3
+  SHAPE(f(:, eq1:eq2)) =   6254     1
+  nlocal  =   6254
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.4989801000E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.58804752144E-04
+      After V-cycle   1: absolute L2 residue =     9.58804752144E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.17618058467E-04
+      After V-cycle   2: absolute L2 residue =     7.17618058467E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     6.14794115987E-04
+      After V-cycle   3: absolute L2 residue =     6.14794115987E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.27166858146E-04
+      After V-cycle   4: absolute L2 residue =     5.27166858146E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.50251887598E-04
+      After V-cycle   5: absolute L2 residue =     4.50251887598E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.90704623985E-04
+      After V-cycle   6: absolute L2 residue =     3.90704623985E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.32935987531E-04
+      After V-cycle   7: absolute L2 residue =     3.32935987531E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.82934074158E-04
+      After V-cycle   8: absolute L2 residue =     2.82934074158E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.40489530202E-04
+      After V-cycle   9: absolute L2 residue =     2.40489530202E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.06749384910E-04
+      After V-cycle  10: absolute L2 residue =     2.06749384910E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.77144028840E-04
+      After V-cycle  11: absolute L2 residue =     1.77144028840E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.52376732870E-04
+      After V-cycle  12: absolute L2 residue =     1.52376732870E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.31880486946E-04
+      After V-cycle  13: absolute L2 residue =     1.31880486946E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.14678809225E-04
+      After V-cycle  14: absolute L2 residue =     1.14678809225E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     9.92736085715E-05
+      After V-cycle  15: absolute L2 residue =     9.92736085715E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6231     3
+  SHAPE(u) =   18693
+  nlocal     =   6231
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32479E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6231     3
+  SHAPE(u(:, eq1:eq2)) =   6231     1
+  SHAPE(f) =   6231     3
+  SHAPE(f(:, eq1:eq2)) =   6231     1
+  nlocal  =   6231
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.7574528277E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.86518447118E-04
+      After V-cycle   1: absolute L2 residue =     9.86518447118E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.02122867740E-04
+      After V-cycle   2: absolute L2 residue =     7.02122867740E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     5.71030185651E-04
+      After V-cycle   3: absolute L2 residue =     5.71030185651E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     4.97900345032E-04
+      After V-cycle   4: absolute L2 residue =     4.97900345032E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.33721643932E-04
+      After V-cycle   5: absolute L2 residue =     4.33721643932E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.81333778061E-04
+      After V-cycle   6: absolute L2 residue =     3.81333778061E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.27389038815E-04
+      After V-cycle   7: absolute L2 residue =     3.27389038815E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.85366464886E-04
+      After V-cycle   8: absolute L2 residue =     2.85366464886E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.48477427954E-04
+      After V-cycle   9: absolute L2 residue =     2.48477427954E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     2.16452863636E-04
+      After V-cycle  10: absolute L2 residue =     2.16452863636E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.88551296795E-04
+      After V-cycle  11: absolute L2 residue =     1.88551296795E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.63561409030E-04
+      After V-cycle  12: absolute L2 residue =     1.63561409030E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+      After V-cycle  13: relative L2 residue =     1.42716384151E-04
+      After V-cycle  13: absolute L2 residue =     1.42716384151E-04
+----------------------- V-cycle Iteration  14 (0) -----------------------
+      After V-cycle  14: relative L2 residue =     1.20095300738E-04
+      After V-cycle  14: absolute L2 residue =     1.20095300738E-04
+----------------------- V-cycle Iteration  15 (0) -----------------------
+      After V-cycle  15: relative L2 residue =     1.03871985659E-04
+      After V-cycle  15: absolute L2 residue =     1.03871985659E-04
+----------------------- V-cycle Iteration  16 (0) -----------------------
+      After V-cycle  16: relative L2 residue =     8.98130403700E-05
+      After V-cycle  16: absolute L2 residue =     8.98130403700E-05
+ 
+In user_initial_conditions tol2 =   1.00000E-04
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.analysis.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   6247     3
+  SHAPE(u) =   18741
+  nlocal     =   6247
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.32492E-01  1.00000E+00  1.00000E+00
+  SHAPE(u) =   6247     3
+  SHAPE(u(:, eq1:eq2)) =   6247     1
+  SHAPE(f) =   6247     3
+  SHAPE(f(:, eq1:eq2)) =   6247     1
+  nlocal  =   6247
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-04
+Initial error =      1.5760864955E-03
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-04 (stopping criteria)
+----------------------- V-cycle Iteration   1 (0) -----------------------
+      After V-cycle   1: relative L2 residue =     9.59756332689E-04
+      After V-cycle   1: absolute L2 residue =     9.59756332689E-04
+----------------------- V-cycle Iteration   2 (0) -----------------------
+      After V-cycle   2: relative L2 residue =     7.12514874558E-04
+      After V-cycle   2: absolute L2 residue =     7.12514874558E-04
+----------------------- V-cycle Iteration   3 (0) -----------------------
+      After V-cycle   3: relative L2 residue =     5.88579501405E-04
+      After V-cycle   3: absolute L2 residue =     5.88579501405E-04
+----------------------- V-cycle Iteration   4 (0) -----------------------
+      After V-cycle   4: relative L2 residue =     5.04250999224E-04
+      After V-cycle   4: absolute L2 residue =     5.04250999224E-04
+----------------------- V-cycle Iteration   5 (0) -----------------------
+      After V-cycle   5: relative L2 residue =     4.24823576065E-04
+      After V-cycle   5: absolute L2 residue =     4.24823576065E-04
+----------------------- V-cycle Iteration   6 (0) -----------------------
+      After V-cycle   6: relative L2 residue =     3.65234677139E-04
+      After V-cycle   6: absolute L2 residue =     3.65234677139E-04
+----------------------- V-cycle Iteration   7 (0) -----------------------
+      After V-cycle   7: relative L2 residue =     3.16414368205E-04
+      After V-cycle   7: absolute L2 residue =     3.16414368205E-04
+----------------------- V-cycle Iteration   8 (0) -----------------------
+      After V-cycle   8: relative L2 residue =     2.70871255253E-04
+      After V-cycle   8: absolute L2 residue =     2.70871255253E-04
+----------------------- V-cycle Iteration   9 (0) -----------------------
+      After V-cycle   9: relative L2 residue =     2.32405794558E-04
+      After V-cycle   9: absolute L2 residue =     2.32405794558E-04
+----------------------- V-cycle Iteration  10 (0) -----------------------
+      After V-cycle  10: relative L2 residue =     1.99620556307E-04
+      After V-cycle  10: absolute L2 residue =     1.99620556307E-04
+----------------------- V-cycle Iteration  11 (0) -----------------------
+      After V-cycle  11: relative L2 residue =     1.72616383343E-04
+      After V-cycle  11: absolute L2 residue =     1.72616383343E-04
+----------------------- V-cycle Iteration  12 (0) -----------------------
+      After V-cycle  12: relative L2 residue =     1.40773147355E-04
+      After V-cycle  12: absolute L2 residue =     1.40773147355E-04
+----------------------- V-cycle Iteration  13 (0) -----------------------
+--------------------------------------------------------------------------
+mpirun noticed that process rank 1 with PID 25312 on node shock.colorado.edu exited on signal 9 (Killed).
+--------------------------------------------------------------------------
+ in write_vector_for_plot_1D_rcoord -->results/assim_a_ctl_plot_plot.dat
+In simulator, get_ctlSize(tg_ep) =   513
+In simulator, get_pctlSize(tg_ep) =   513
+In simulator; set_ctlsize(tg_ep, 0)
+Starting date--time = 2013/06/20--09:02:43.847
+Ending date--time   = 2013/06/20--12:25:23.554
+End of the main program @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@

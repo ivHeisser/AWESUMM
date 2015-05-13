@@ -1,0 +1,213 @@
+#------------------------------------------------------------------#
+# General input file format                                        #
+#                                                                  #
+# comments start with # till the end of the line                   #
+# string constant are quoted by "..." or '...'                     #
+# boolean can be (T F 1 0 on off) in or without ' or " quotes      #
+# integers are integers                                            #
+# real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
+# vector elements are separated by commas                          #
+# spaces between tokens are not important                          #
+# empty or comment lines are not important                         #
+# order of lines is not important                                  #
+#------------------------------------------------------------------#
+
+file_gen = 'proof.'
+
+###############################################################################################################################################################
+#  R e s t a r t     F i l e      I n f o r m a t i o n
+#
+IC_restart_mode     = 0   #2   #1      # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+IC_restart_station  = 5 #601 #652    # it_start, restart file number to use (NOT iteration!)
+
+IC_file_fmt         = 0      # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_adapt_grid       = T      # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_SINGLE_LOOP      = F      # if .TRUE., adapts grid on initial conditions once
+Data_file_format    = F      # T = formatted, F = unformatted
+
+IC_filename  = 'results/proof.obs.0004.p0.res'
+
+###############################################################################################################################################################
+domain_meth = 3 # 3 for dynamic load balancing(with Zoltan), 0 for geometric partitioning
+
+####------------For dimension = 2, set
+dimension = 2		# dim (2,3), # of dimensions
+coord_min =  -1.0,  0.0,  0.0                 #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.0,  2.0,  2.0		 	#  XMAX, YMAX, ZMAX, etc
+coord_zone_min = -0.5e+12,  3.2e-02,  1.0e+12,  # XMINzone, default to -1.0e12, -0.5e+5, -0.5e-5, 0.5e-5
+coord_zone_max =  1.0e+12,  1.0e+12,  1.0e+12 ,	# XMAXzone, default to 1.0e12
+####------------For dimension = 3, set
+# dimension = 3		# dim (2,3), # of dimensions
+# coord_min =  -1.0, -1.0,  0.0 	          ##  XMIN, YMIN, ZMIN, etc
+# coord_max =   1.0,  1.0,  1.0		 	  ##  XMAX, YMAX, ZMAX, etc
+# coord_zone_min = -0.5e+12, -0.5e+12,  0.5e-2,  ## XMINzone, default to -0.5e+5, -0.5e+5,  0.5e-5
+# coord_zone_max =  1.0e+12,  1.0e+12,  1.0e+12 , ## XMAXzone, default to 1.0e12
+
+eps_init = 1.0e-3  	#  (1.5 they match first adapt) EPS used to adapt initial grid
+eps_run =  1.e-12  	#  EPS used in run
+eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+
+Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.0           	# scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scaleCoeff = 1 1 1 1 1 1 1 1
+j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init= 3              	#  starts adapting IC by having all the points on this level of resolution
+j_IC = 20             	# J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_MN = 3             	# J_MN
+J_MX = 7             	# J_MX
+J_FILT = 20            	# J_FILT
+j_zn = 7                # j_zn - set level of resoluiton outised the zone to j_zn
+j_mx_adjoint = 7        # j_mx_adjoint: j_IC is set to j_mx_adjoint
+j_obs_sample = 3        # level at which observations are sampled
+#J_TREE_ROOT = 2        # j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_root=j_mn
+
+M_vector = 4,4,16	# Mx, My, Mz
+periodic = 0,0,0	# prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform  = 0,0,0		# grid(:) (0/1) 0: uniform; 1: non-uniform
+
+i_h = 123456        	# order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l = 111111        	# algebraic/evolution (1/0) BC order: (lrbt)
+N_predict = 2           # N_predict
+N_predict_low_order = 1 # N_predict_low_order
+N_update = 0           	# N_update
+N_update_low_order = 0  # N_update_low_order
+N_diff = 2             	# N_diff
+
+IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type = 1,1,1        # ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+
+BNDzone = F	  	#  BNDzone
+BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+
+
+time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
+
+t_begin = 0.0000000e-00 #  tbeg  0.2500000e+00
+t_end   = 0.0000000e-00	#  tend  0.2600000e+00
+dt      = 1.0000000e-04 #  dt
+dtmax   = 1.0000000e-03 #  dtmax
+dtmin   = 1.0000000e-08 #  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 1.0000000e-02 #  dtwrite 1.0000000e-02
+t_adapt = -2.0000000e-04 #  when t > t_adapt use an adaptive time step if possible
+
+#CFL = 1.0000000e-00 	#  cfl
+cflmax = 1.0000000e-00 	#  cflmax
+cflmin = 1.0000000e-08 	#  cflmin
+###/!\ see nu_xd at the bottom nu     = 1.0000000e-02	    	#  nu 1.0000000e-03, viscosity
+nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
+Zero_Mean = T           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+
+u0 = 0.0000000e+00 	#  u0
+eta = 1.0000000e-04 	#  eta, alpha
+theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
+theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
+
+GMRESflag = T              	#  GMRESflag
+BiCGSTABflag = F              	#  BiCGSTABflag
+
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = F           # GMRES_correction
+
+kry_p = 0			#  kry_p initially 5
+kry_perturb = 0			#  kry_perturb
+kry_p_coarse = 100           	#  kry_p_coarse
+len_bicgstab = 6             	#  len_bicgstab
+len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_iter = 10             	#  len_iter
+
+W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
+W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
+W2 = 0.6666667e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor
+W_max = 1.00000e-00 	#  W_max correction factor
+
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
+itime = 3   	           	# itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
+obstacle_X = 0,0,0 		#  Xo(:)! Location of obstacle
+obstacle_U = 0,0,0		#  Uo(:)! Velocity of obstacle
+obstacle_move = 0,0,0		#  1- Obstacle allowed to move in that direction, else == 0
+
+
+diameter = 1.0		#  d diameter of cylinder as an obstacle
+k_star = 8.7400000e+00 	#  k_star
+m_star = 5.0000000e+00 	#  m_star
+b_star = 0.0000000e-03 	#  b_star
+tol1 = 1.0000000e-09 	#  tol1 used to set tolerence for non-solenoidal half-step #1.0e-5
+tol2 = 1.0000000e-09 	#  tol2 used to set tolerence for solenoidal half-step     #1.0e-5
+tol3 = 1.0000000e-09    #  used to set tolerence for time step                     #1.0e-5
+tol_gmres =  1.0e-09    # initially 1.0e-5
+tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
+
+
+dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
+Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
+
+additional_nodes_active = F
+j_additional_nodes = 6
+n_additional_patches = 0 #12                        #  n_additional_patches
+x_patches = -3.0,  2.0,  2.0, -2.0, -2.0,  2.0,  2.0, -2.0, -2.0, 2.0, 2.0, -3.0 #  x-coordinates for additioanl patches
+y_patches =  0.0,  0.0,  0.6,  0.6,  1.0,  1.0,  1.6,  1.6,  1.9, 1.9, 3.0,  3.0  #  y-coordinates for additioanl patches
+
+# bit flag to print debugging information:
+# 1  - print statistics from MAIN
+# 2  - print statistics from vector utilities and sgs_incompressible module
+# 4  - print statistics after each internal subroutine call from ADAPT_GRID
+# 8  - print info inside DB specific subroutines
+debug_level = 0
+diagnostics_elliptic = F        # If T print full diagnostic for elliptic solver
+wlog = T             	 	#  wlog
+debug_c_diff_fast = 0
+debug_force_wrk_wlt_order = F   # sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+#	debug_test_interpolation = T	# test database independent interpolation inside usercase
+
+#------------- case specific parameters
+verb_level = 0
+lg_adapt_on_direct  = T # says if the grid should be adapted based on the direct variables when solving adjoint problem
+lg_adapt_on_adjoint = F # says if the grid should be adapted based on the adjoint variables when solving adjoint problem
+rg_alpha      = 1.00e-0 #amplitude of the bell shape
+rg_omega      = 6.28318 # 2*PI
+##The interpretation of this parameter depends on the usage, when sampling obs, the formula is exp(rg_obs_scale*t)
+##when computing the cost function, the formula is exp(-rg_obs_scale*t), the sign is automatically added by the inverse covariance matrix os obs error
+rg_obs_scale  = 0.0 #this is a parameter that is used to scale the obsgap over the time dimension with exp(-rg_obs_scale*t)
+#------------ parameters relative to the dimentionality of the problem
+#--for the advection velocity
+#	1 (sinusoidal)
+#	2 (vortex)only for 2D+time
+#	3 (Rotation)only for 2D+time
+#--For dim=2
+rga_x0_2d        = 0.00e-0, 0.00e-0, 0.00e-0 #location of the center of the bell shape
+rg_v0_2d         = 5.000e-1 # advection velocity factor
+rg_sigma_2d      = 0.1e-0 # std deviation of the Gaussian function
+ig_av_config_2d  = 1      ##configuration of the advection velocity
+nu_2d            = 0.500000e-02 # diffusion coef
+#--For dim=3
+rga_x0_3d        = 0.30e-0, 0.00e-0, 0.00e-0 #location of the center of the bell shape
+rg_v0_3d         = .00e-1 # advection velocity factor
+rg_sigma_3d      = 0.1e-0 # std deviation of the Gaussian function
+ig_av_config_3d  = 3      ##configuration of the advection velocity
+nu_3d         = 1.0000000e-02 # diffusion coef
+##observation level
+#i_obs_level
+#r_sigmaR
+#regularization parameter
+rg_wb = 1.0e-5
+rg_wg = 0.0e-7
+#-----------------
+#########################
+##### Tips #############
+#kry_p :: value 0 works better for 1D+time, value 10 works better for 2D+time
+#nu::1e-2 for dim=2,
+#rg_v0 :: 5.00e-1 for dim=2, 9.00e-1 for dim=3,
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#

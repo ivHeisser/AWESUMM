@@ -1,0 +1,476 @@
+Starting date: Thu Jul 11 07:50:49 MDT 2013
+Ending   date: Thu Jul 11 07:50:49 MDT 2013
+In simulator; loading simulator_namelist
+Entering set_data_dir ***********************
+tg_eep%input_dir = input
+tg_eep%output_dir = results
+Exiting set_data_dir  ***********************
+In simulator; after loading simulator_namelist
+In simulator; calling  init_solver for ASSIM
+npctl =   257
+id_nctl =   257
+In simulator ---------------------------------- 
+In simulator; after  init_solver for ASSIM
+Entering simulator_init_assim
+ In simulator_init_assim : allocating space for optimization process
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E+00                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        3                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        3                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        3                                   # J_MN
+J_MX =        7                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        7                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.3200000E-01           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,       4           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        1,       1,       1           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+ time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        0                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-08                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-08                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-08                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-08                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        7                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+lg_interpolation = F                              # : interpole for cost function and adjoint forcing?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_bg_scale =  0.0000000E+00                      # : background scale factor
+rg_wb =  0.1000000E-04                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        3                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.5000000E+00                         # : advection velocity factor
+rg_sigma_2d =  0.1000000E+00                      # : std deviation of the Gaussian function
+nu_2d =  0.5000000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   1
+ In ncObsOpen, td_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+ In read_obs, tl_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+  exchange parameters read...., par_rank=   0
+  here....    500
+ In ncObsOpen, td_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+ In read_obs, tl_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+parallel_domain_decompose  par_rank=     0 i_pt=           1          17         289 t_max_coord=          16          16
+   #INT variables in (lh_wlt) ::                   57568
+   #INT variables in (lh_diff) ::                  86352
+   #REAL variables in (wgh_DB)    ::                 166536
+   #REAL variables in (wgh_df_DB) ::                 474936
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   7873     3
+  SHAPE(u) =   23619
+  nlocal     =   7873
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   7873     3
+  SHAPE(u(:, eq1:eq2)) =   7873     1
+  SHAPE(f) =   7873     3
+  SHAPE(f(:, eq1:eq2)) =   7873     1
+  nlocal  =   7873
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-09
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-09 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-09
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   1098     3
+  SHAPE(u) =   3294
+  nlocal     =   1098
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   1098     3
+  SHAPE(u(:, eq1:eq2)) =   1098     1
+  SHAPE(f) =   1098     3
+  SHAPE(f(:, eq1:eq2)) =   1098     1
+  nlocal  =   1098
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-09
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-09 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-09
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+Entering user_stats ++++++++++++++++++++++++++++
+ 
+ Saving Solution files: results/proof.cost.0000.p*.res, ... for    2 processors
+Entering user_initial_conditions  *******************************
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   1098     3
+  SHAPE(u) =   3294
+  nlocal     =   1098
+  ne_local   =   3
+  lg_direct  =  T
+  lg_adjoint =  F
+Exiting Laplace_rhs *********************************
+In user_initial_conditions : calling Linsolve ***2
+    scl =   1.00000E+00  1.00000E+00  1.00000E+00
+  SHAPE(u) =   1098     3
+  SHAPE(u(:, eq1:eq2)) =   1098     1
+  SHAPE(f) =   1098     3
+  SHAPE(f(:, eq1:eq2)) =   1098     1
+  nlocal  =   1098
+  il_neq  =   1
+In user_initial_conditions tol2 =   1.00000E-09
+Initial error =      0.0000000000E+00
+scl_local =      1.0000000000E+00
+absolute tol =      1.0000000000E-09 (stopping criteria)
+ 
+In user_initial_conditions tol2 =   1.00000E-09
+In user_initial_conditions : after Linsolve ***
+Exiting user_initial_conditions  *******************************
+ End of Initial Conditions
+Start Time Integration
+
+cost: par_rank=   1 * non zero iga_ctl_idx =   144 * rl_bcost =   0.00000E+00
+Entering user_stats ++++++++++++++++++++++++++++
+  in cost --   100
+  --   100
+  --   200
+  --   300
+           1           2           3           4
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% profiling obs cost %%%%%%%%%%%%%%%%%%%
+  Running time in seconds =   2.00000E-03
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% end of profiling obs cost %%%%%%%%%%%%
+cost: par_rank=   0 * non zero iga_ctl_idx =   113 * rl_bcost =   0.00000E+00
+rd_cost          =>   2.48530E-01
+ = rl_ocost      =>   2.48530E-01
+ + r_wb*rl_bcost =>   1.00000E-05 *  0.00000E+00
+In user_stat: copying the solution of the direct model
+./res2vis_db_tree_proof_of_concept.out -tvdgP results/proof.cost.0000.p0.res results/proof.cost.                                                                                                                                                               
+ IC_RES_VERSION=           5
+Reading Common Solution file(s): results/proof.cost.0000.com.res   by   rank=0
+Reading Solution file(s):        results/proof.cost.0000.p*.res   by      1 processes
+   #INT variables in (lh_wlt) ::                   57568
+   #INT variables in (lh_diff) ::                  86352
+   #REAL variables in (wgh_DB)    ::                 166536
+   #REAL variables in (wgh_df_DB) ::                 302232
+ number of nodes at levels 1:  7 is      25      56     208     146     290     578    1154
+ number of nodes at domain 0 -     1 is: 1098 1359
+Opening binary file results/proof.cost..vtk ... points ... cells ... data ... done
+Reading input file:proof_of_concept.inp
+********************************************************************
+file_gen = "proof."                               #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart_mode =        0                        #  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.2000000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E+00                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-11                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        3                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        3                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        3                                   # J_MN
+J_MX =        7                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_zn =        7                                   # j_zn, set level of resoluiton outised the zone to j_zn
+coord_zone_min = -0.5000000E+12, 0.3200000E-01           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.1000000E+13, 0.1000000E+13           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+ ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+ 
+ WARNING:
+  ignored (hardwired into the code)
+ 
+M_vector =        4,       4           #  Mx, etc
+periodic =        0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        0                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        1,       1,       1           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-02                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-01                          # dtwrite
+t_adapt = -0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive ***************************************************************************
+ *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *
+ ***************************************************************************
+Entering user_read_input, process   1
+  all input read...., par_rank=   1
+ time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        0                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-08                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-08                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-08                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-08                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = F                              # GMRES_correction
+debug_level =        0                            # debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging
+debug_c_diff_fast =        0                      #debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.
+debug_force_wrk_wlt_order = F                     #sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+verb_level =        0                             #bitwise flag to control screen output
+additional_nodes_active = F                       # include additional points  (Y/N) -> (T/F)
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+domain_meth =        3
+Entering user_read_input, process   0
+j_mx_adjoint =        7                           # j_mx_adjoint: j_IC is set to j_mx_adjoint
+lg_adapt_on_adjoint = F                           # : adap grid based on adjoint var when solving adjoint pb?
+lg_adapt_on_direct = T                            # : adap grid based on direct var when solving adjoint pb?
+lg_interpolation = F                              # : interpole for cost function and adjoint forcing?
+rg_alpha =  0.1000000E+01                         # : amplitude of the bell shape
+rg_omega =  0.6283180E+01                         # : 2*PI
+rg_obs_scale =  0.0000000E+00                     # : obsgap scale factor
+rg_bg_scale =  0.0000000E+00                      # : background scale factor
+rg_wb =  0.1000000E-04                            # : background regularization weighting term
+rg_wg =  0.0000000E+00                            # : gradient regularization weighting term
+j_obs_sample =        3                           # : observations sampling level
+rga_x0_2d =  0.0000000E+00, 0.0000000E+00           # : location of the center of the bell shape
+rg_v0_2d =  0.5000000E+00                         # : advection velocity factor
+rg_sigma_2d =  0.1000000E+00                      # : std deviation of the Gaussian function
+nu_2d =  0.5000000E-02                            # : diffusion coef
+ig_av_config_2d =        1                        # ig_av_config: configuration of the advection velocity
+  all input read...., par_rank=   0
+  exchange parameters read...., par_rank=   1
+ In ncObsOpen, td_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+ In read_obs, tl_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+  exchange parameters read...., par_rank=   0
+  here....    500
+ In ncObsOpen, td_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+ In read_obs, tl_ncfile%ra_dx =   1.25000E-01  1.25000E-01  0.00000E+00
+  
+ Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file
+  
+Exiting user_read_input ***********************************  0
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            3
+ n_var_db =            4
+ 
+ *******************************************************************************
+ 
+Reading Common Solution file(s): results/rt_direct.com.res   by   rank=0
+ init_DB_tree_aux     OPTION 1
+ init_DB_tree_aux     OPTION 3
+Reading Solution file(s):        results/rt_direct.p*.res   by      2 processes
+   #INT variables in (lh_wlt) ::                   57568
+   #INT variables in (lh_diff) ::                  86352
+   #REAL variables in (wgh_DB)    ::                 166536
+   #REAL variables in (wgh_df_DB) ::                 474936
+Entering user_initial_conditions  *******************************
+in adjoint_rhs: rg_dxyz_obs =   1.56250E-02
+in adjoint_rhs: COUNT(iga_obs_idx>0) =   119
+in adjoint_rhs: tg_obs%ra_obsgap(1:100) =  -3.43888E-14 -1.89303E-12 -7.33626E-09 -4.79230E-06 -8.16743E-04 -3.40895E-02 -3.54710E-01 -9.20318E-01 -5.95410E-01 -9.60520E-02 -3.86367E-03 -3.87059E-05 -9.52934E-08 -1.36064E-10 -3.07737E-11  2.13417E-13 -1.08769E-12 -3.95907E-09 -1.27723E-06 -2.29676E-04 -1.16038E-02 -1.67688E-01 -6.94283E-01 -8.23575E-01 -2.79901E-01 -2.72541E-02 -7.59598E-04 -5.84802E-06  9.12292E-10 -2.29230E-10 -8.38756E-13 -5.18784E-11 -9.98823E-10 -3.06030E-07 -6.42812E-05 -3.79883E-03 -7.18300E-02 -4.35920E-01 -8.49160E-01 -5.30956E-01 -1.06565E-01 -6.86490E-03 -1.41525E-04 -8.40956E-07  4.42371E-09  2.59986E-12 -5.89059E-11 -8.55065E-10 -3.51547E-07 -6.01236E-05 -3.07873E-03 -5.53429E-02 -3.50963E-01 -7.85356E-01 -6.20128E-01 -1.72787E-01 -1.69881E-02 -5.88418E-04 -6.89714E-06  9.34106E-10 -2.60929E-11  2.28650E-10 -2.29928E-09 -2.93057E-06 -2.54827E-04 -8.03696E-03 -9.66815E-02 -4.44600E-01 -7.81629E-01 -5.25342E-01 -1.34988E-01 -1.32600E-02 -4.97121E-04 -6.84631E-06 -1.41512E-08 -3.83379E-10  2.31658E-09 -4.24376E-07 -5.07587E-05 -2.06073E-03 -3.39356E-02 -2.28648E-01 -6.30818E-01 -7.12654E-01 -3.29680E-01 -6.24517E-02 -4.84315E-03 -1.53281E-04 -1.84091E-06 -6.19636E-09  3.96952E-09 -2.26339E-08 -9.49060E-06 -4.91105E-04 -1.06198E-02 -9.96371E-02 -4.06228E-01 -7.19792E-01 -5.54286E-01 -1.85503E-01
+Entering user_initial_conditions  *******************************
+Entering Laplace_rhs  *******************************
+  SHAPE(Laplace_rhs) =   1098     3
+  SHAPE(u) =   3294
+  nlocal     =   1098
+  ne_local   =   3
+  lg_direct  =  F
+  lg_adjoint =  T
+ Entering adjoint_rhs  *******************************
+ Forcing term based on obs gap
+   Computing compute_obs_idx
+in adjoint_rhs: rg_dxyz_obs =   1.56250E-02
+in adjoint_rhs: COUNT(iga_obs_idx>0) =   121
+in adjoint_rhs: tg_obs%ra_obsgap(1:100) =  -3.43888E-14 -1.89303E-12 -7.33626E-09 -4.79230E-06 -8.16743E-04 -3.40895E-02 -3.54710E-01 -9.20318E-01 -5.95410E-01 -9.60520E-02 -3.86367E-03 -3.87059E-05 -9.52934E-08 -1.36064E-10 -3.07737E-11  2.13417E-13 -1.08769E-12 -3.95907E-09 -1.27723E-06 -2.29676E-04 -1.16038E-02 -1.67688E-01 -6.94283E-01 -8.23575E-01 -2.79901E-01 -2.72541E-02 -7.59598E-04 -5.84802E-06  9.12292E-10 -2.29230E-10 -8.38756E-13 -5.18784E-11 -9.98823E-10 -3.06030E-07 -6.42812E-05 -3.79883E-03 -7.18300E-02 -4.35920E-01 -8.49160E-01 -5.30956E-01 -1.06565E-01 -6.86490E-03 -1.41525E-04 -8.40956E-07  4.42371E-09  2.59986E-12 -5.89059E-11 -8.55065E-10 -3.51547E-07 -6.01236E-05 -3.07873E-03 -5.53429E-02 -3.50963E-01 -7.85356E-01 -6.20128E-01 -1.72787E-01 -1.69881E-02 -5.88418E-04 -6.89714E-06  9.34106E-10 -2.60929E-11  2.28650E-10 -2.29928E-09 -2.93057E-06 -2.54827E-04 -8.03696E-03 -9.66815E-02 -4.44600E-01 -7.81629E-01 -5.25342E-01 -1.34988E-01 -1.32600E-02 -4.97121E-04 -6.84631E-06 -1.41512E-08 -3.83379E-10  2.31658E-09 -4.24376E-07 -5.07587E-05 -2.06073E-03 -3.39356E-02 -2.28648E-01 -6.30818E-01 -7.12654E-01 -3.29680E-01 -6.24517E-02 -4.84315E-03 -1.53281E-04 -1.84091E-06 -6.19636E-09  3.96952E-09 -2.26339E-08 -9.49060E-06 -4.91105E-04 -1.06198E-02 -9.96371E-02 -4.06228E-01 -7.19792E-01 -5.54286E-01 -1.85503E-01
+forrtl: severe (408): fort: (3): Subscript #1 of the array ADJOINT_RHS_0 has value 0 which is less than the lower bound of 1
+
+Image              PC                Routine            Line        Source             
+libintlc.so.5      00002B26C63AFA41  Unknown               Unknown  Unknown
+libintlc.so.5      00002B26C63AEA15  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B26C603C013  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B26C5FB11D0  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B26C5FAFF71  Unknown               Unknown  Unknown
+wlt_3d_parallel_p  0000000000B29C06  user_case_mp_adjo        1569  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000B2CC5C  user_case_mp_lapl        1651  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000B05A5B  user_case_mp_user         903  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000C5D6A1  MAIN__                    351  wlt_3d_main.f90
+wlt_3d_parallel_p  00000000004354AC  Unknown               Unknown  Unknown
+libc.so.6          00000039B0A1ECDD  Unknown               Unknown  Unknown
+wlt_3d_parallel_p  00000000004353A9  Unknown               Unknown  Unknown
+forrtl: severe (408): fort: (3): Subscript #1 of the array ADJOINT_RHS_0 has value 0 which is less than the lower bound of 1
+
+Image              PC                Routine            Line        Source             
+libintlc.so.5      00002B1CE67ECA41  Unknown               Unknown  Unknown
+libintlc.so.5      00002B1CE67EBA15  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B1CE6479013  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B1CE63EE1D0  Unknown               Unknown  Unknown
+libifcoremt.so.5   00002B1CE63ECF71  Unknown               Unknown  Unknown
+wlt_3d_parallel_p  0000000000B29C06  user_case_mp_adjo        1569  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000B2CC5C  user_case_mp_lapl        1651  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000B05A5B  user_case_mp_user         903  proof_of_concept.f90
+wlt_3d_parallel_p  0000000000C5D6A1  MAIN__                    351  wlt_3d_main.f90
+wlt_3d_parallel_p  00000000004354AC  Unknown               Unknown  Unknown
+libc.so.6          00000039B0A1ECDD  Unknown               Unknown  Unknown
+wlt_3d_parallel_p  00000000004353A9  Unknown               Unknown  Unknown
+--------------------------------------------------------------------------
+mpirun has exited due to process rank 1 with PID 21502 on
+node shock.colorado.edu exiting without calling "finalize". This may
+have caused other processes in the application to be
+terminated by signals sent by mpirun (as reported here).
+--------------------------------------------------------------------------
+ ---------------------------------
+ NetCDF Error            2
+ No such file or directory                                                      
+  
+ File Name = 
+ ./rt_grad.nc                                                                   
+  
+abort: 

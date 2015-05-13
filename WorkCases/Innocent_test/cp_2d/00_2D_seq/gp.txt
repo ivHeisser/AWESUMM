@@ -1,0 +1,46 @@
+#
+# M1QN3 (Version 3.3, October 2009): entry point
+#     dimension of the problem (n):           257
+#     absolute precision on x (dxmin):          1.00D-16
+#     expected decrease for f (df1):            3.10D-02
+#     relative precision on g (epsg):           1.00D-10 (two-norm)
+#     maximal number of iterations (niter):    30
+#     maximal number of simulations (nsim):    50
+#     printing level (impres):                  3
+#     reverse communication
+#
+# m1qn3: Scalar Initial Scaling mode
+#
+#     allocated memory (ndz) :     3603
+#     used memory :                3346
+#     number of updates :             5
+#     (y,s) pairs are stored in core memory
+#
+# m1qn3: cold start
+#
+#     f             =  3.10442715D-02
+#     two-norm of g =  3.64970586D+00
+#
+# -------------------------------------------------------------------------------
+#
+#  iter  simul  stepsize            f                |g|       |g|/|g0|
+     0      1  0.00E+00   3.10442715E-02     3.64970586E+00  1.0000E+00
+     1      2  1.00E+00   1.79754935645773E-03  7.03237E-01  1.9268E-01
+     2      3  1.00E+00   4.86277870903086E-04  2.81888E-01  7.7236E-02
+     3      4  1.00E+00   1.16858492710305E-04  1.10986E-01  3.0410E-02
+     4      5  1.00E+00   4.68521328976296E-05  5.78552E-02  1.5852E-02
+     5      6  1.00E+00   2.45608750847380E-05  5.04695E-02  1.3828E-02
+     6      7  1.00E+00   1.71923460949996E-05  2.80694E-02  7.6909E-03
+     7      8  1.00E+00   1.55472965974588E-05  1.31119E-02  3.5926E-03
+     8     10  2.72E-01   1.52156785255215E-05  1.07181E-02  2.9367E-03
+     9     16  1.63E-01   1.49185491432165E-05  9.03393E-03  2.4752E-03
+    10     26  3.86E-02   1.48447140455025E-05  8.66648E-03  2.3746E-03
+#
+# -------------------------------------------------------------------------------
+#
+# m1qn3: output mode is  5
+#     number of iterations:             11
+#     number of simulations:            51
+#     realized relative precision on g:  2.37D-03
+#     f             =  1.48398535D-05
+#     two-norm of g =  8.64252988D-03

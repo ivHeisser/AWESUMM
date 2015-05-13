@@ -1,0 +1,11 @@
+sequential 2D test
+J_MX=7
+J_MN=3
+non zero bg = 0.75*truth
+
+OBSERVATIONS
+J_MX=8
+J_MN=3
+J_OBS_SAMPLE=3
+epsilon=1.0e-6
+
