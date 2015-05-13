@@ -158,7 +158,7 @@ CONTAINS
        METHOD,SCL,verb, &
        FORCE_RECTILINEAR)
 
-    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian, transform_dir
     implicit none
 
     integer, intent (IN)                                :: nlocal
@@ -220,7 +220,7 @@ CONTAINS
 
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
-    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+    IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
       global_sumdA_loc = sumdA_computational_global
     ELSE 
@@ -314,7 +314,7 @@ CONTAINS
   !                 for smoothing with higher order stencil
   !
   subroutine NONLINEAR_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb, FORCE_RECTILINEAR )
-    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian, transform_dir
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -375,7 +375,7 @@ CONTAINS
 
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
-    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+    IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) 
       global_sumdA_loc = sumdA_computational_global
     ELSE 
@@ -874,7 +874,7 @@ CONTAINS
        Lulocal, Lulocal_diag,&
        SCL,verb, &
        FORCE_RECTILINEAR )
-    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian, transform_dir
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -935,7 +935,7 @@ CONTAINS
 
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
-    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+    IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
       global_sumdA_loc = sumdA_computational_global
     ELSE 
@@ -1543,7 +1543,7 @@ CONTAINS
   !       for smoothing with higher order stencil
   !                 
   subroutine NONLINEAR_FASJ (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb,FORCE_RECTILINEAR)
-    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian, transform_dir
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -1587,7 +1587,7 @@ CONTAINS
 
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
-    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+    IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
       global_sumdA_loc = sumdA_computational_global
     ELSE 
