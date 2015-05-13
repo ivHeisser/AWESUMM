@@ -1135,6 +1135,7 @@ u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)
     u(:,n_var_temp) = u(:,n_var_pressure)/u(:,1) ! Temperature
 !    u(:,n_var_visc) = visc(:)
 
+
   END SUBROUTINE user_additional_vars
 
 
