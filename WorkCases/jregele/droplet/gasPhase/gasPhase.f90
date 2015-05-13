@@ -257,7 +257,7 @@ CONTAINS
 !      p = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr/gamma)*(1.458_pr)+1.0_pr/gamma
 
 !general non-dimensional formula-----------------------------------------------------------
-rho_ratio=((gamma+1_pr)*(mach_r-mach_s)**2.0_pr)/((gamma-1.0_pr)*(mach_r-mach_s)**2+2.0_pr)
+rho_ratio= ((gamma+1_pr)*(mach_r-mach_s)**2.0_pr)/((gamma-1.0_pr)*(mach_r-mach_s)**2+2.0_pr)
 p_ratio=(2.0_pr*gamma*(mach_r-mach_s)**2.0_pr-(gamma-1.0_pr))/(gamma+1)
 u_ratio=(1.0_pr-1.0_pr/rho_ratio)*mach_s+mach_r/rho_ratio ! nondimensional velocity at left hand side
 
@@ -269,11 +269,11 @@ uL=u_ratio
 rho = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(rho_ratio-1.0_pr)+1.0_pr
 p = .5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(1.0_pr/gamma*(p_ratio-1.0_pr))+1.0_pr/gamma
 
-! Create different density gas
-fun = (1.0_pr-tanh(-(x(:,1)-0.0_pr)/delta))*0.5 
-fun = fun* (1.0-tanh((x(:,1)-0.5_pr)/delta))*0.5
-
-rho = rho+fun
+!!$! Create different density gas
+!!$fun = (1.0_pr-tanh(-(x(:,1)-0.0_pr)/delta))*0.5 
+!!$fun = fun* (1.0-tanh((x(:,1)-0.5_pr)/delta))*0.5
+!!$
+!!$rho = rho+fun
 
 
     u(:,n_var_den) = rho
@@ -796,12 +796,12 @@ u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
-    REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
-    REAL (pr), DIMENSION (ng) :: c
+    REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi, pDum
+    REAL (pr), DIMENSION (ng) :: c, cTest
     !set up for arbitrary dimensionality
 
-!!$    p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
-    p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
+    CALL user_eos (u_integrated, u_integrated, ne, ng, p, pDum, c)
+
     Yf = u_integrated(:,n_var_fuel)/u_integrated(:,1) ! Fuel mass fraction
     TT = gamma*p/u_integrated(:,1)
     Wi = w_e(u_integrated, u_integrated, ng, n_integrated, 0)
@@ -842,10 +842,7 @@ u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)
 
 
     ! Create flux limiter/diffusion for current solution iteration
-    c = user_sound_speed(u_integrated,n_integrated,ng)
     CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
-
-
     CALL hyperbolic(u_integrated, ng, user_rhs)
 
 
@@ -873,6 +870,7 @@ u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)
 
     !set up for arbitrary dimensionality
 
+    ! Krylov and CN do not work in this case
     p_b(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
     p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
                                 + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
@@ -1042,62 +1040,7 @@ u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)
     REAL (pr), DIMENSION (nwlt,dim) :: pMask
     CHARACTER (LEN=256)  :: qFileName, fileName
     INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
-!!$    CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank (p0, p1, ..., p10, p11, etc.)
-!!$    CHARACTER (LEN=par_LENSTR1) :: tmp_str
-!!$
-!!$    
-!!$    par_rank_str = ''       ! default extension for single processor mode
-!!$    IF (par_size.GT.1) THEN
-!!$       WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')' ) par_rank
-!!$       par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
-!!$    END IF
- 
-    CALL get_all_local_h (h_arr)
-!
-! Generate statisitics with variables previously defined in this module
-!
 
-!
-! Integrate chemical heat release and save in file
-!
-!!$    qChem = 0.0_pr
-!!$    DO i=1,nwlt
-!!$       area=1.0_pr
-!!$       DO idim=1,dim
-!!$          area = area * h_arr(idim,i)
-!!$       END DO
-!!$       qChem = qChem + area*u(i,n_var_reaction)
-!!$    END DO
-    areaRay(1:nwlt)=PRODUCT(h_arr(1:dim,1:nwlt),DIM=1)
-    qChem=SUM(areaRay(1:nwlt)*u(1:nwlt,n_var_reaction))
-    CALL parallel_global_sum( REAL=qChem )
-
-!    print*, '***  qChem=',qChem,' *****'
-
-    ! Create output file
-    qFileName = 'results/'//TRIM(file_gen)//'qChem.txt'
-
-if(par_rank==0) then
-    ! Write results
-    IF (startup_flag .AND. flag) THEN
-       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
-       startup_flag=0
-    ELSE
-       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
-    END IF
-
-  IF(status == 0) THEN
-!     WRITE (*,FMT=100,IOSTAT=status) t, qChem
-!!$     WRITE (UNIT=20,FMT=100) t, qChem
-!!$100 FORMAT ( es10.4, 2x, es10.4 )
-     WRITE (*,FMT='(2(es12.4,2x))') t, qChem
-     WRITE (UNIT=20,FMT='(2(es12.4,2x))') t, qChem
-!100 FORMAT ( es10.4, 2x, es10.4 )
-  END IF
-
-end if
-  
-  CLOSE (20)
 
 
   END SUBROUTINE user_stats
@@ -1170,6 +1113,7 @@ end if
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
     
+    REAL (pr), DIMENSION (nwlt) :: p, pDum
  
 !
 ! Calculate additional field variables
@@ -1183,18 +1127,11 @@ end if
 
     meth=1
 
-!!$! Dave's non-dimensionalization
-!!$    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
-!!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-! Jonathan's non-dimensionalization
-    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
-      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
+    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
+    u(:,n_var_pressure) = p 
     u(:,n_var_heat) = heat_addition(nwlt, t_local)
     We = w_e(u, u, nwlt, n_integrated, 0)
     u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
-!    u(:,n_var_temp) = u(:,n_var_fuel)/u(:,1) !u(:,n_var_pressure)/u(:,1) ! Temperature
-!!$    CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
-!!$    u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
     u(:,n_var_temp) = u(:,n_var_pressure)/u(:,1) ! Temperature
 !    u(:,n_var_visc) = visc(:)
 
@@ -1242,6 +1179,8 @@ end if
     LOGICAL  ,save :: startup_init = .TRUE.
 
     REAL (pr) :: cmax
+    
+    REAL (pr), DIMENSION (nlocal) :: p,pDum,c
     !
     ! Ignore the output of this routine and use default scales routine
     !
@@ -1261,8 +1200,11 @@ end if
 !!$     END IF
 !!$  END DO
 
-  cmax   = MAXVAL( SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2) ) )
+    CALL user_eos (u, u, ne_local, nlocal, p, pDum, c)
+    cmax = MAXVAL( SQRT( gamma*p/u(:,1)))
+
+!!$  cmax   = MAXVAL( SQRT( gamma*(gamma-1.0_pr)* &
+!!$         ( u(:,n_var_energy)*u(:,n_var_den)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2) ) )
 
 
   scl(1) = MAXVAL ( ABS( u(1:nwlt,1) ) )
@@ -1304,13 +1246,16 @@ end if
     REAL (pr), DIMENSION(nwlt) :: c
     REAL (pr) :: cMax
 
+    REAL (pr), DIMENSION (nwlt) :: p,pDum
+
     use_default = .FALSE.
 
     floor = 1e-12_pr
     cfl_out = floor
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
+!!$    c = SQRT( gamma/u(:,1)*(gamma-1.0_pr)* &
+!!$         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
     
@@ -1358,13 +1303,31 @@ end if
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+    REAL (pr), DIMENSION (nwlt) :: p,pDum
 
-    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
-           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+!!$    user_sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
+!!$           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+    CALL user_eos (u, u, neq, nwlt, p, pDum, user_sound_speed)
 
   END FUNCTION user_sound_speed
 
+  SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_prev, u
+    REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: p_prev, p, c_sound
 
+    ! Pressure for ideal gas
+    p_prev(:) = (gamma-1.0_pr)*( u_prev(:,n_var_energy)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
+
+    ! Pressure prime term for ideal gas
+    p(:) = (gamma-1.0_pr)*( u(:,n_var_energy) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
+                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
+
+    ! Calculate sound speed for ideal gas
+    c_sound = SQRT(gamma*p_prev/u_prev(:,1))
+    
+  END SUBROUTINE user_eos
 
   !******************************************************************************************
   !************************************* SGS MODEL ROUTINES *********************************
@@ -1473,17 +1436,18 @@ FUNCTION heat_addition (n, t)
 
 END FUNCTION heat_addition
 
-FUNCTION sound_speed (u, neq, nwlt)
-  IMPLICIT NONE
-  INTEGER, INTENT(IN) :: nwlt, neq
-  REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
-  REAL (pr), DIMENSION (nwlt) :: sound_speed
-
-  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
-
-
-END FUNCTION sound_speed
+! Obsolete function??? - JDR
+!!$FUNCTION sound_speed (u, neq, nwlt)
+!!$  IMPLICIT NONE
+!!$  INTEGER, INTENT(IN) :: nwlt, neq
+!!$  REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+!!$  REAL (pr), DIMENSION (nwlt) :: sound_speed
+!!$
+!!$  sound_speed(:) = SQRT( gamma/u(:,n_var_den)*(gamma-1.0_pr)* &
+!!$         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+!!$
+!!$
+!!$END FUNCTION sound_speed
 
 !******************************************************************************************
 !************************************* SGS MODEL ROUTINES *********************************
