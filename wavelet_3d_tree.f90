@@ -2948,7 +2948,7 @@ CONTAINS
                          DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
                             i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                             iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                            dA_level(iloc,j)= dA_level(iloc,j)/jacobian_determinant(i)
+                            dA_level(iloc,j)= ABS(dA_level(iloc,j)/jacobian_determinant(i))
                          END DO
                       END DO
                    END DO
@@ -3027,7 +3027,7 @@ CONTAINS
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j,wlt_type,face_type,j)%shift
                    IF ( curvilinear_transform )  THEN
-                      dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                      dA_level(iloc,j)=ABS(dA(i)/jacobian_determinant(i))
                    ELSE
                       dA_level(iloc,j)=dA(i)
                    END IF
@@ -3275,7 +3275,7 @@ CONTAINS
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
                          IF ( curvilinear_transform ) THEN
-                            dA_level(iloc,j)=dA(i)/jacobian_determinant(i)
+                            dA_level(iloc,j)=ABS(dA(i)/jacobian_determinant(i))
                          ELSE
                             dA_level(iloc,j)=dA(i)
                          END IF
@@ -3307,7 +3307,7 @@ CONTAINS
     sumdA_computational = sum(dA)                         ! calculate here to use in varies places (local)
     sumdA_computational_global = sumdA_computational      !                                        (global)
 
-    IF ( curvilinear_transform )  dA(:) = dA(:)/jacobian_determinant(:)
+    IF ( curvilinear_transform )  dA(:) = ABS( dA(:)/jacobian_determinant(:) ) ! Monotonic, negative jacobians valid
 
     sumdA = sum(dA)           ! calculate here to use in varies places (local)
     sumdA_global = sumdA      !                                        (global)
