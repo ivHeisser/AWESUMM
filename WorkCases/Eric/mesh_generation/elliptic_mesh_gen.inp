@@ -48,6 +48,7 @@ J_FILT = 20            	#  J_FILT
 
 M_vector = 8,4  	#  Mx, etc
 periodic = 1,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
+transform_dir = 1,1,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)

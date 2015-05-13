@@ -221,11 +221,13 @@ CONTAINS
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
     IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
-      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) ) 
       global_sumdA_loc = sumdA_computational_global
+print *, 'using rectilinear dA', global_sumda_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
+print *, 'using standard dA', global_sumda_loc
     END IF
 
     !
@@ -376,8 +378,9 @@ CONTAINS
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
     IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
-      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) 
+      dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) ) 
       global_sumdA_loc = sumdA_computational_global
+print *, 'using rectilinear dA', global_sumda_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
@@ -936,8 +939,9 @@ CONTAINS
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
     IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
-      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) ) 
       global_sumdA_loc = sumdA_computational_global
+print *, 'using rectilinear dA', global_sumda_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
@@ -1588,8 +1592,9 @@ CONTAINS
     do_rectilinear = .FALSE.
     IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
     IF ( FORCE_RECTILINEAR .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
-      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) )
       global_sumdA_loc = sumdA_computational_global
+print *, 'using rectilinear dA', global_sumda_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global

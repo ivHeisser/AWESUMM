@@ -3316,6 +3316,7 @@ CONTAINS
     CALL parallel_global_sum (REAL=sumdA_computational_global)
     CALL parallel_global_sum (REAL=sumdA_global)
 #endif
+print *, 'setting sumda_computational', sumdA_computational_global,sumda_global
     
 #ifdef WEIGHTSDEBUG
     WRITE (DU,*) 'sumdA(local)=',sumdA,'sumdA(global)=',sumdA_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
