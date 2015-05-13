@@ -3304,8 +3304,8 @@ CONTAINS
        !STOP
     END IF
 
-    sumdA_computational = sum(dA)           ! calculate here to use in varies places (local)
-    sumdA_computational_global = sumdA      !                                        (global)
+    sumdA_computational = sum(dA)                         ! calculate here to use in varies places (local)
+    sumdA_computational_global = sumdA_computational      !                                        (global)
 
     IF ( curvilinear_transform )  dA(:) = dA(:)/jacobian_determinant(:)
 
