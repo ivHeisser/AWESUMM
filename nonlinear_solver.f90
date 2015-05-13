@@ -29,7 +29,7 @@ MODULE nonlinear
   USE wlt_trns_mod
   USE wlt_vars
   USE elliptic_vars
-  use util_vars, only : dA, sumdA_global
+  use util_vars, only : dA, sumdA_global, sumdA_computational_global
   use pde, only : wlog
   use input_file_reader
   use parallel
@@ -155,8 +155,10 @@ CONTAINS
        !
        clip, Lulocal, Lulocal_diag,&
        !optional
-       METHOD,SCL,verb)
+       METHOD,SCL,verb, &
+       FORCE_RECTILINEAR)
 
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
     implicit none
 
     integer, intent (IN)                                :: nlocal
@@ -187,6 +189,11 @@ CONTAINS
     !         min_level will be an input parameter....
     integer, parameter  :: min_level = 1
 
+    LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
+    LOGICAL                                             :: do_rectilinear
+    REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
+    REAL (pr)                                           :: global_sumdA_loc
+
     INTERFACE
        FUNCTION Lulocal (jlev, uio, nlocal, neq, meth)
          USE precision
@@ -210,10 +217,21 @@ CONTAINS
     real (pr) :: tmp1, tmp2
 
     floor_rhs = 1.e-12_pr
+
+    do_rectilinear = .FALSE.
+    IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
+    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      global_sumdA_loc = sumdA_computational_global
+    ELSE 
+      dA_local(:) = dA(:)
+      global_sumdA_loc = sumdA_global
+    END IF
+
     !
     do ie = 1, neq !L2-norm
-       tmp1=sum(fio(:,ie)**2*dA)
-       tmp2=sum(uio(:,ie)**2*dA)
+       tmp1=sum(fio(:,ie)**2*dA_local)
+       tmp2=sum(uio(:,ie)**2*dA_local)
 #ifdef MULTIPROC
        call parallel_global_sum(REAL=tmp1)
        call parallel_global_sum(REAL=tmp2)
@@ -254,12 +272,12 @@ CONTAINS
        ! This should work for nonlinear system,
        ! which is to be tested fully.
        !
-       call NONLINEAR_FASK (uio, fio, tolh, j_lev, min_level, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1)
+       call NONLINEAR_FASK (uio, fio, tolh, j_lev, min_level, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1, FORCE_RECTILINEAR=do_rectilinear)
 
     case('FAS')
        ! Latest FAS nonlinear solver
        nsearch = 0
-       call NONLINEAR_FAS (uio, fio, tolh, j_lev, min_level, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1)
+       call NONLINEAR_FAS (uio, fio, tolh, j_lev, min_level, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1,FORCE_RECTILINEAR=do_rectilinear)
 
     case('JFNK')
        ! We can check how the smoother works on a test case.
@@ -277,7 +295,7 @@ CONTAINS
        !
        ! FAS solver using UPDATE
        !
-       call NONLINEAR_FASJ (uio, fio, tolh, j_lev, 1, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1)
+       call NONLINEAR_FASJ (uio, fio, tolh, j_lev, 1, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=1,FORCE_RECTILINEAR=do_rectilinear)
 
     case('NJACOBI')
        ! test the local Newton's method
@@ -295,7 +313,8 @@ CONTAINS
   !                 FAS is implemented using a krylov type approach
   !                 for smoothing with higher order stencil
   !
-  subroutine NONLINEAR_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb)
+  subroutine NONLINEAR_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb, FORCE_RECTILINEAR )
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -305,6 +324,12 @@ CONTAINS
     real (pr), dimension (nlocal,neq), intent (INOUT) :: fio
     real (pr), dimension (neq), intent (in), optional :: SCL
     integer, optional :: verb
+
+    LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
+    LOGICAL                                             :: do_rectilinear
+    REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
+    REAL (pr)                                           :: global_sumdA_loc
+
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
          USE precision
@@ -347,14 +372,25 @@ CONTAINS
           write(6,'(7x,"Iteration",5x,"Residual",8x,"Relative Res.",3x,"reduction factor")')
        end if
     end if
+
+    do_rectilinear = .FALSE.
+    IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
+    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) 
+      global_sumdA_loc = sumdA_computational_global
+    ELSE 
+      dA_local(:) = dA(:)
+      global_sumdA_loc = sumdA_global
+    END IF
+
     k=0
     res = fio - reshape (Lulocal (jmax, uio, nlocal, neq, HIGH_ORDER), (/nlocal,neq/))
     do ie=1,neq
-       tmp1=SUM(res(:,ie)**2*dA)
+       tmp1=SUM(res(:,ie)**2*dA_local)
 
        call parallel_global_sum(REAL=tmp1)
 
-       error0(ie) = SQRT(tmp1/sumdA_global)
+       error0(ie) = SQRT(tmp1/global_sumdA_loc)
 
     end do
 
@@ -378,8 +414,8 @@ CONTAINS
           !Apr 10, 2009
           !Neumann BC issue: 
           !check convergence on internal points only
-          tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA)/sumdA_global
-          tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA)/sumdA_global
+          tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA_local)/global_sumdA_loc
+          tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA_local)/global_sumdA_loc
 
           call parallel_global_sum(REAL=tmp1)
           call parallel_global_sum(REAL=tmp2)
@@ -836,7 +872,9 @@ CONTAINS
        jmax, jmin, &
        nlocal, neq, clip, &
        Lulocal, Lulocal_diag,&
-       SCL,verb)
+       SCL,verb, &
+       FORCE_RECTILINEAR )
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -846,6 +884,12 @@ CONTAINS
     real (pr), dimension (nlocal,neq), intent (INOUT) :: fio
     real (pr), dimension (neq), intent (in), optional :: SCL
     integer, optional :: verb
+
+    LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
+    LOGICAL                                             :: do_rectilinear
+    REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
+    REAL (pr)                                           :: global_sumdA_loc
+
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
          USE precision
@@ -888,14 +932,25 @@ CONTAINS
           write(6,'(7x,"Iteration",5x,"Residual",8x,"Relative Res.",3x,"reduction factor")')
        end if
     end if
+
+    do_rectilinear = .FALSE.
+    IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
+    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      global_sumdA_loc = sumdA_computational_global
+    ELSE 
+      dA_local(:) = dA(:)
+      global_sumdA_loc = sumdA_global
+    END IF
+
     k=0
     res = fio - reshape (Lulocal (jmax, uio, nlocal, neq, HIGH_ORDER), (/nlocal,neq/))
     do ie=1,neq
-       tmp1=SUM(res(:,ie)**2*dA)
+       tmp1=SUM(res(:,ie)**2*dA_local)
 #ifdef MULTIPROC
        call parallel_global_sum(REAL=tmp1)
 #endif
-       error0(ie) = SQRT(tmp1/sumdA_global)
+       error0(ie) = SQRT(tmp1/global_sumdA_loc)
        !print*,error0(ie)
     end do
 
@@ -919,8 +974,8 @@ CONTAINS
           !Apr 10, 2009
           !Neumann BC issue: 
           !converges on internal points only
-          tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA)/sumdA_global
-          tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA)/sumdA_global
+          tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA_local)/global_sumdA_loc
+          tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA_local)/global_sumdA_loc
 #ifdef MULTIPROC
           call parallel_global_sum(REAL=tmp1)
           call parallel_global_sum(REAL=tmp2)
@@ -1487,7 +1542,8 @@ CONTAINS
   !   FAS is implemented using a local Newton method
   !       for smoothing with higher order stencil
   !                 
-  subroutine NONLINEAR_FASJ (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb)
+  subroutine NONLINEAR_FASJ (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb,FORCE_RECTILINEAR)
+    USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -1497,6 +1553,10 @@ CONTAINS
     real (pr), dimension (nlocal,neq), intent (INOUT) :: fio
     real (pr), dimension (neq), intent (in), optional :: SCL
     integer, optional :: verb
+    LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
+    LOGICAL                                             :: do_rectilinear
+    REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
+    REAL (pr)                                           :: global_sumdA_loc
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
          USE precision
@@ -1525,6 +1585,15 @@ CONTAINS
     real(pr)        :: reduction, reduction0, cpu0,cpu1
     integer,   dimension (jmax)                 :: iclip
 
+    do_rectilinear = .FALSE.
+    IF( PRESENT( FORCE_RECTILINEAR ) ) do_rectilinear = FORCE_RECTILINEAR 
+    IF ( FORCE_RECTILINEAR )  THEN   ! TODO: make this a utility function
+      dA_local(:) = dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) 
+      global_sumdA_loc = sumdA_computational_global
+    ELSE 
+      dA_local(:) = dA(:)
+      global_sumdA_loc = sumdA_global
+    END IF
 
     do ie = 1, neq
        scl_f(ie) = maxval(abs(fio(:,ie)))!sqrt(sum(fio(:,ie)**2*dA))
@@ -1542,7 +1611,7 @@ CONTAINS
     k=0
     res = fio - reshape (Lulocal (jmax, uio, nlocal, neq, HIGH_ORDER), (/nlocal,neq/))
     do ie=1,neq
-       error0(ie) = SQRT(SUM(res(:,ie)**2*dA)/sumdA_global)
+       error0(ie) = SQRT(SUM(res(:,ie)**2*dA_local)/global_sumdA_loc)
        !print*,error0(ie)
     end do
 
@@ -1557,7 +1626,7 @@ CONTAINS
           IF(clip(ie)==1) res(1:nlocal,ie)= res(1:nlocal,ie)-res(1,ie)
        END DO
        do ie=1,neq
-          error(ie) = SQRT(SUM(res(:,ie)**2*dA)/sumdA_global)
+          error(ie) = SQRT(SUM(res(:,ie)**2*dA_local)/global_sumdA_loc)
           !print*,error(ie)
        end do
 

@@ -57,18 +57,18 @@ MODULE curvilinear_mesher
       IF( par_rank .EQ. 0 )  PRINT *, ''; PRINT *, 'Setting up additional IC treatments...'
       IF ( Linsolve_IC ) THEN
         IF( par_rank .EQ. 0 )  PRINT *, 'Linear Laplacian solution...'
-        !CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-2_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=METHSOLVE, verb=1 )  !
-        CALL Linsolve (  physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-8_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, SCL=scale_loc )
+        CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-2_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, METHOD=MESH_SOLVER, verb=1, FORCE_RECTILINEAR=.TRUE. )  !
+        !CALL Linsolve (  physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , 1.0e-8_pr, nlocal, dim, clip, LinLaplace, LinLaplace_diag, SCL=scale_loc )
       END IF
       IF ( Diffsmooth_IC ) THEN 
         IF( par_rank .EQ. 0 )  PRINT *, 'Diffsmooth...'
-        CALL diffsmooth ( physical_coords(1:nlocal,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.5_pr, -0.1_pr, 10.0_pr, jlev_loc, jlev_loc, 1, .TRUE. )
+        CALL diffsmooth ( physical_coords(1:nlocal,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.5_pr, -0.1_pr, 10.0_pr, jlev_loc, jlev_loc, 1, .TRUE., FORCE_RECTILINEAR=.TRUE.)
       END IF
       IF( par_rank .EQ. 0 )  PRINT *, '...finished IC generation.'; PRINT *, ''
     END IF
 
     
-    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , tol, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, METHOD=MESH_SOLVER, verb=1, SCL=scale_loc )  !
+    CALL NONLINEAR_SOLVER ( physical_coords(1:nlocal,1:dim ), boundary_values(:,1:dim) , tol, nlocal, dim, clip, Meshing_Poisson2D, Meshing_Poisson2D_diag, METHOD=MESH_SOLVER, verb=1, SCL=scale_loc, FORCE_RECTILINEAR=.TRUE. )  !
 
     IF ( par_rank .EQ. 0 ) WRITE(*,'(A,I,A)') 'Mesh generated for ', nwlt_global, ' points.'
 
@@ -223,7 +223,7 @@ MODULE curvilinear_mesher
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
 
-    CALL c_diff_fast (ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim)
+    CALL c_diff_fast (ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
     alpha(:) = du(1,:,2)**2 + du(2,:,2)**2
     beta(:)  = du(1,:,1)*du(1,:,2) + du(2,:,2)*du(2,:,1)
     gam(:)   = du(1,:,1)**2 + du(2,:,1)**2
@@ -243,7 +243,7 @@ MODULE curvilinear_mesher
        du_reshape(:,idim+dim) = du(2,:,idim)
     END DO
 
-    CALL c_diff_fast (du_reshape(1:nlocal,1:dim*dim), du(1:dim*dim,1:nlocal,1:dim), d2u(1:dim*dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 10, dim*dim, 1, dim*dim)
+    CALL c_diff_fast (du_reshape(1:nlocal,1:dim*dim), du(1:dim*dim,1:nlocal,1:dim), d2u(1:dim*dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 10, dim*dim, 1, dim*dim, FORCE_RECTILINEAR=.TRUE.)
 
     ! X
     ie = 1 
@@ -309,8 +309,8 @@ MODULE curvilinear_mesher
     INTEGER, DIMENSION(nlocal) :: iloc
 
 
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev_loc, nlocal, meth, meth, 11)
-    CALL c_diff_fast (ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim)
+    CALL c_diff_diag ( du_diag, d2u_diag, jlev_loc, nlocal, meth, meth, 11, FORCE_RECTILINEAR=.TRUE.)
+    CALL c_diff_fast (ulocal, du(1:dim,1:nlocal,1:dim), d2u(1:dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 11, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
     alpha(:) = du(1,:,2)**2 + du(2,:,2)**2
     beta(:)  = du(1,:,1)*du(1,:,2) + du(2,:,2)*du(2,:,1)
     gam(:)   = du(1,:,1)**2 + du(2,:,1)**2
@@ -332,7 +332,7 @@ MODULE curvilinear_mesher
        du_reshape(:,idim+dim) = du(2,:,idim)
     END DO
 
-    CALL c_diff_fast (du_reshape(1:nlocal,1:dim*dim), duSECOND(1:dim*dim,1:nlocal,1:dim), d2uSECOND(1:dim*dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 10, dim*dim, 1, dim*dim)
+    CALL c_diff_fast (du_reshape(1:nlocal,1:dim*dim), duSECOND(1:dim*dim,1:nlocal,1:dim), d2uSECOND(1:dim*dim,1:nlocal,1:dim), jlev_loc, nlocal, meth, 10, dim*dim, 1, dim*dim, FORCE_RECTILINEAR=.TRUE.)
 
     ! X
     ie = 1 
@@ -400,7 +400,7 @@ MODULE curvilinear_mesher
    !
    ! Find 2nd deriviative of u. 
    !
-   CALL c_diff_fast (ulocal, du, d2u, jlev_loc, nlocal, meth, 01, ne_local, 1, ne_local)
+   CALL c_diff_fast (ulocal, du, d2u, jlev_loc, nlocal, meth, 01, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -434,10 +434,12 @@ MODULE curvilinear_mesher
   END FUNCTION LinLaplace
 
 
-  FUNCTION LinLaplace_diag (jlev_loc, nlocal, ne_local, meth)
+  !FUNCTION LinLaplace_diag (jlev_loc, nlocal, ne_local, meth)
+  FUNCTION LinLaplace_diag (jlev_loc, uio, nlocal, ne_local, meth)
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev_loc, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: uio
     REAL (pr), DIMENSION (1:nlocal*ne_local) :: LinLaplace_diag
 
     INTEGER :: i, ii, ie, shift 

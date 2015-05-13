@@ -405,7 +405,7 @@ CONTAINS
           END WHERE
         END DO
   
-        IF(first_call)CALL diffsmooth ( user_mapping(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE. )
+        IF(first_call)CALL diffsmooth ( user_mapping(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE., FORCE_RECTILINEAR=.TRUE. )
         CALL elliptic_mesh_generator( user_mapping(:,1:dim), rhs(:,1:dim), nlocal, tol2, j_lev )
 
         DO idim = 1,dim  ! update the stored variable
