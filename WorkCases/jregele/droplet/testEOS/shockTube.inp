@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'gasShock.'
+file_gen = 'liquidShock.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 
 
@@ -129,11 +129,13 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 # Initial condition and general flow variables
-delta = 2.00000000e-04	# delta: width of initial condition
-gamma = 1.40000000e-00  # gamma: specific heat ratio
-radius = 0.40000000e-00  # radius: where initial discontinuity lies
-mach_r=0.000000e-00
-mach_s=2.000000e-00
+delta = 2.0000000e-04	# delta: width of initial condition
+gamma = 1.4000000e-00  	# gamma: specific heat ratio
+radius = 0.400000e-00  	# radius: where initial discontinuity lies
+mach_r = 0.000000e-00
+mach_s = 2.000000e-00
+#pi_inf = 0.1567000e-00	# pi_inf: for stiffened-gas EOS
+pi_inf = 0.000000e-00	# pi_inf: for stiffened-gas EOS
 
 # Reaction variables
 Bhat = 5.000000e+01	# Bhat: Reaction pre-exponential factor
