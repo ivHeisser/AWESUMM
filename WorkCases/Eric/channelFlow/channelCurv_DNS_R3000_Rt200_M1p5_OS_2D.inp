@@ -16,8 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'channelCurv_DNS_R3000_Rt200_M1p5_OS_2D.'
-results_dir = '/workspace/erbr9570/channelDNS/channelCurv_DNS_R3000_Rt200_M1p5_OS_2D/'
-#results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
+#results_dir = '/workspace/erbr9570/channelDNS/channelCurv_DNS_R3000_Rt200_M1p5_OS_2D/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -327,6 +326,10 @@ adaptAt = F                  # adaptAt: T to modify At to get effective At = inp
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
+########## CASE SPECIFIC CONFIGS ##########    
+use_OS_IC = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
+mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretched mesh
+#####################################
 
 ########## BOUNDARY CONDITIONS ##########    
 BC_perturb = F  #Boundary perturbation to aid transition
@@ -468,7 +471,8 @@ buff_thick = 0.1
 #########################################
 
 ##########Stability Controls##################
-    hyper_it_limit = 0
+    filter_field = F
+    hyper_it_limit = -5
 #########################################
 
 ##########FWH Controls##################
@@ -484,8 +488,8 @@ buff_thick = 0.1
 
 ###########Hyperbolic Module############
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
-    eps_high   = 2.000e-03     # eps_high: error upper bound
-    eps_low    = 1.000e-04     # eps_low:  error lower bound
+    eps_high   = 8.000e-03     # eps_high: error upper bound
+    eps_low    = 5.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
