@@ -241,10 +241,10 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
-    REAL (pr)  :: scl(1:n_var),scl_fltwt,rho_ratio,p_ratio,u_ratio
+    REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i,k, dir
-    REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya, fun
+    REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya
 
     IF (.NOT. IC_restart) THEN
 
@@ -252,37 +252,13 @@ CONTAINS
 !!$    p=0.7142857E+00
 
     ! Weak Shock tube problem
-
-!     rho= 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.862-1)+1
-!      p = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr/gamma)*(1.458_pr)+1.0_pr/gamma
-
-!general non-dimensional formula-----------------------------------------------------------
-rho_ratio= ((gamma+1_pr)*(mach_r-mach_s)**2.0_pr)/((gamma-1.0_pr)*(mach_r-mach_s)**2+2.0_pr)
-p_ratio=(2.0_pr*gamma*(mach_r-mach_s)**2.0_pr-(gamma-1.0_pr))/(gamma+1)
-u_ratio=(1.0_pr-1.0_pr/rho_ratio)*mach_s+mach_r/rho_ratio ! nondimensional velocity at left hand side
-
-! For boundary conditions
-rhoL=rho_ratio
-uL=u_ratio
-
-! Initialize shock wave
-rho = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(rho_ratio-1.0_pr)+1.0_pr
-p = .5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(1.0_pr/gamma*(p_ratio-1.0_pr))+1.0_pr/gamma
-
-!!$! Create different density gas
-!!$fun = (1.0_pr-tanh(-(x(:,1)-0.0_pr)/delta))*0.5 
-!!$fun = fun* (1.0-tanh((x(:,1)-0.5_pr)/delta))*0.5
-!!$
-!!$rho = rho+fun
-
+!    rho = 0.5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
+    p = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
 
     u(:,n_var_den) = rho
     u(:,n_var_fuel) = rho
-
-u(:,n_var_mom(1)) = rho*(.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta))*(u_ratio-mach_r)+mach_r)
-
-!------------------------------------------------------------------------
-   !  u(:,n_var_mom(1)) = .5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.694_pr
+    u(:,n_var_mom(1:dim)) = 0.0_pr
     u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
 
        IF (verb_level.GT.0) THEN
