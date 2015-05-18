@@ -1190,6 +1190,8 @@ PROGRAM wavelet_transform
            CALL time_adv_rk4 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
         ELSE IF (RKtype == 1) THEN 
            CALL time_adv_rk2 (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+        ELSE IF (RKtype == 0) THEN 
+           CALL time_adv_euler (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
         ELSE
            PRINT *,' Unsupported RK Type = ', RKtype
            PRINT *,' Exiting ...'
