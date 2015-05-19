@@ -113,7 +113,7 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 0.0000000e+00   	#  tbeg  
 t_end   = 2.0000000e-01		#  tend  
-dt      = 2.0000000e-02  	#  dt
+dt      = 4.0000000e-03  	#  dt
 dtmax   = 1.0000000e-00 	#  dtmax
 dtmin   = 1.0000000e-15 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 2.0000000e-02 	#  dtwrite 1.0000000e-02 

@@ -1147,17 +1147,17 @@ SUBROUTINE user_setup_pde (VERB)
 
     CALL get_all_local_h (h_arr)
 
-!!$    ! Positivity preserving cfl calculation
-!!$    cSum = 0.0_pr
-!!$    DO i=1,dim
-!!$       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,n_var_den)) + c) *dt/h_arr(i,:) )
-!!$    END DO
-!!$    cfl_out = MAX (cfl_out, cSum)
-!!$
-    ! Regular cfl calculation
-    cfl = MAXVAL(ABS(u(:,n_var_vel(1))/u(:,1) + c(:))/h_arr(1,:) +  &
-                 ABS(u(:,n_var_vel(2))/u(:,1) + c(:))/h_arr(2,:))*dt 
-    cfl_out = MAX(cfl_out, cfl)
+    ! Positivity preserving cfl calculation
+    cSum = 0.0_pr
+    DO i=1,dim
+       cSum = cSum + MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,n_var_den)) + c) *dt/h_arr(i,:) )
+    END DO
+    cfl_out = MAX (cfl_out, cSum)
+
+!!$    ! Regular cfl calculation
+!!$    cfl = MAXVAL(ABS(u(:,n_var_vel(1))/u(:,1) + c(:))/h_arr(1,:) +  &
+!!$                 ABS(u(:,n_var_vel(2))/u(:,1) + c(:))/h_arr(2,:))*dt 
+!!$    cfl_out = MAX(cfl_out, cfl)
 
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
