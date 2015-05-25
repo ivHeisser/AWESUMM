@@ -10,7 +10,7 @@ MODULE user_case_db
   INTEGER , PARAMETER :: n_var_db =  10 !3d
   !INTEGER , PARAMETER :: n_var_db = 5   !2d
   INTEGER , PARAMETER :: n_ivar_db =  2
-  INTEGER , PARAMETER :: max_dim  = 2   ! maximum dimension in DB
+  INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
 
   !
   ! NOTE: db_tree and db_tree1 will not use the above parameters, although
