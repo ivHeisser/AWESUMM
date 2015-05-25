@@ -13,12 +13,12 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'flame_shock_expansion_1_close.'
+file_gen = 'flame_shock_expansion_3_close.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
 
-IC_restart_mode 	= 2    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/flame_shock_expansion_1_close.0025.com.res'
 IC_restart_station 	= 25   #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
@@ -32,7 +32,7 @@ do_Sequential_run       = F
 startup_flag = 0                 #  flag for stats file
 
 p2p1 = 3.000000000e+00            #  Shock strength
-Lambda = 1.00000e+00            #  Shock location % of domain
+Lambda = 1.00000e+01            #  Shock location % of domain
 expan_flag = 0                  # flag for expansion/no expansion
 Tact = 3.0000000e+01            # Non-dim activation temperature
 gamma= 1.20000000e+00  		 #  gamma: Specific Heat Ratio

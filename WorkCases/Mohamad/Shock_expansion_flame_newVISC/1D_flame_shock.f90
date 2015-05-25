@@ -271,39 +271,54 @@ SUBROUTINE user_setup_pde (VERB)
        END IF
 
     IF(IC_restart_mode == 0) THEN
+       
+!!$       rho_F = 0.0_pr;
+!!$       u_F = 0.0_pr;
+!!$       e_F = 0.0_pr;
+!!$       Y_F = 0.0_pr;
 
-       !!$ FLAME PROFILE !!$
-       !!$ Density
-       rho_F = 0.5_pr*(1.0_pr - TANH(1.0_pr*(x(:,1) - xMAX*FL_R)))*(rho0 - rho_B) + rho_B 
-       u_F = u_B*(rho_B/rho_F - 1.0_pr); !! Velocity profile from mass conservation
+       DO i=1,nwlt
+          IF (x(i,1) >= 0.0_pr)THEN
+             
+             !!$ FLAME PROFILE !!$
+             !!$ Density
+             rho_F(i) = 0.5_pr*(1.0_pr - TANH(1.0_pr*(x(i,1) - xMAX*FL_R)))*(rho0 - rho_B) + rho_B 
+             u_F(i) = u_B*(rho_B/rho_F(i) - 1.0_pr); !! Velocity profile from mass conservation
+             e_F(i) = p0/(gamma - 1.0_pr) + rho_F(i)*u_F(i)*u_F(i)/2.0_pr; !! energy terms 
+             Y_F(i) = -gamma/(gamma - 1.0_pr)/qHeat*gamma* &
+                   ((1.0_pr + (gamma - 1.0_pr)/2.0_pr/gamma/p0*(u_F(i) + u_B)**2*rho_F(i))*p0/rho_F(i) - & 
+                   (1.0_pr + (gamma - 1.0_pr)/2.0_pr/gamma/p0*(u_B      )**2*rho_B)*p0/rho_B)          
+                   
+          END IF
+       END DO
 
-       e_F = p0/(gamma - 1.0_pr) + rho_F*u_F*u_F/2.0_pr; !! energy terms 
-
-       Y_F = -gamma/(gamma - 1.0_pr)/qHeat*gamma* &
-             ((1.0_pr + (gamma - 1.0_pr)/2.0_pr/gamma/p0*(u_F + u_B)**2*rho_F)*p0/rho_F - & 
-              (1.0_pr + (gamma - 1.0_pr)/2.0_pr/gamma/p0*(u_B      )**2*rho_B)*p0/rho_B)          
-            
-!!$ Imposing the shock conduitions
+!!$ Imposing the shock conditions
 
        !!rho_S= 0.5_pr*(1.0_pr - TANH(10000000.0_pr*(x(:,1) - xMAX*x_shock)))*(rho_ps - rho0) + rho0;
 
+!!$       rho_S = 0.0_pr;
+!!$       u_S   = 0.0_pr;
+!!$       p_S   = 0.0_pr;
+!!$       e_S   = 0.0_pr;
+       
        DO i=1,nwlt
           IF (x(i,1) >= xMAX*x_shock) THEN
+
              rho_S(i) = rho0
+             u_S(i)  = cs*(1.0_pr - rho0/rho_S(i)) - u_out;
+             p_S(i)  = p0 + rho0*cs*cs - rho_S(i)*(u_S(i) - cs + u_out)**2;
+             e_S(i)  = p_S(i)/(gamma - 1.0_pr) + rho_S(i)*u_S(i)*u_S(i)/2.0_pr;
+
           ELSE
              rho_S(i) = rho_ps
           END IF
        END DO
 
-       u_S  = cs*(1.0_pr - rho0/rho_S) - u_out;
-       p_S  = p0 + rho0*cs*cs - rho_S*(u_S - cs + u_out)**2;
-       e_S  = p_S/(gamma - 1.0_pr) + rho_S*u_S*u_S/2.0_pr
-
 !!$ Imposing the expansion W conditions
        x_expan = x_shock - 0.005_pr
 
        DO i=1,nwlt
-          IF (expan_flag .AND. x(i,1) .LE. xMAX*x_expan) THEN
+          IF (expan_flag .AND. x(i,1) .LE. xMAX*x_expan .AND. x(i,1) .GE. 0.0_pr) THEN
               
              u_E(i) = u_exp - u_exp/x_expan/xMAX*x(i,1)
 
@@ -322,11 +337,21 @@ SUBROUTINE user_setup_pde (VERB)
        END DO       
 
 !!$ COMBINE SHOCK and FLAME
-       u(:,1) =  rho_S + rho_F + rho_E -rho0 - rho_S                              ! Density
-       u(:,2) = u(:,1)*(u_S + u_F + u_E + u_out - U_rel - u_S)         ! Momentum    
-       u(:,3) = (p_S + p_E - p_S)/(gamma - 1.0_pr) + u(:,2)**2/u(:,1)/2.0_pr     ! Energy
-       u(:,4) = Y_F*u(:,1)                                         ! FUEL
-
+       
+       DO i=1,nwlt
+          IF (x(i,1) >= 0.0_pr) THEN
+             u(i,1) =  rho_S(i) + rho_F(i) + rho_E(i) - rho0  - rho_S(i)                    ! Density
+             u(i,2) = u(i,1)*(u_S(i) + u_F(i) + u_E(i) + u_out - U_rel - u_S(i))            ! Momentum    
+             u(i,3) = (p_S(i) + p_E(i) - p_S(i))/(gamma - 1.0_pr) + u(i,2)**2/u(i,1)/2.0_pr ! Energy
+             u(i,4) = Y_F(i)*u(i,1)                                                         ! FUEL
+          ELSE
+             u(i,1) = rho_exp 
+             u(i,2) = rho_exp*(u_bc - U_rel)
+             u(i,3) = e_exp
+             u(i,4) = rho_exp
+          END IF
+       END DO
+      
 !!$       u(:,1) =                               ! Density
 !!$       u(:,2) = u_S*rho_S                          ! Momentum    
 !!$       u(:,3) = e_S                                ! Fuel
@@ -422,18 +447,18 @@ SUBROUTINE user_setup_pde (VERB)
              IF(nloc > 0 ) THEN
                 IF( face(1) == -1 ) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN                               ! Density
-                     Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)      ! Nueman
-                     !!Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))      ! Dirichlet
+                     !!Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)      ! Nueman
+                     Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))      ! Dirichlet
                    ELSE IF (ie ==  2) THEN  ! Momentum
-                        !!Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))! - 0.1*u(denshift+iloc(1:nloc))      ! Dirichlet
-                        Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)     ! Nueman
+                        Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))! - 0.1*u(denshift+iloc(1:nloc))      ! Dirichlet
+                        !!Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)     ! Nueman
                    ELSE IF (ie ==  3) THEN                                ! Energy
-                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)     ! Nueman
-                       !!Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) 
+                       !!Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)     ! Nueman
+                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) 
                        !$!                        - u(denshift+iloc(1:nloc))*(R*T_lw/(gamma - 1.0_pr))  ! Dirichlet
                    ELSE IF (ie == 4) THEN                                ! Fuel
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)      ! Nueman
-                      !!Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet
+                      !!Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)      ! Nueman
+                        Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet
                    END IF
 
                 ELSE IF( face(1) == 1  ) THEN ! ENTIRE Xmax face
@@ -491,20 +516,20 @@ SUBROUTINE user_setup_pde (VERB)
              IF(nloc > 0 ) THEN
                 IF( face(1) == -1 ) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN                               ! Density                                     
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     ! Nueman
-                         !!Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! Dirichlet
+                         !!Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     ! Nueman
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! Dirichlet
 
                    ELSE IF (ie == 2) THEN   ! Momentum
-                           !!Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                ! Dirichlet
-                           Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)   ! Nueman
+                           Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                ! Dirichlet
+                           !1Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)   ! Nueman
 
                    ELSE IF (ie == 3) THEN                                 ! Energy
-                           Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)   ! Nueman
-                           !!Lu_diag(shift+iloc(1:nloc)) = 1.0_pr               ! Drichelet
+                           !!Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)   ! Nueman
+                           Lu_diag(shift+iloc(1:nloc)) = 1.0_pr               ! Drichelet
 
                    ELSE IF (ie ==  4) THEN                                ! Fuel
-                        !!Lu_diag(shift+iloc(1:nloc)) = 1.0_pr               ! Drichelet
-                        Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)    ! Nueman
+                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr               ! Drichelet
+                        !!Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)    ! Nueman
                    END IF
 
                 ELSE IF( face(1) == 1  ) THEN ! ENTIRE Xmax face
@@ -557,17 +582,17 @@ SUBROUTINE user_setup_pde (VERB)
 
                 IF( face(1) == -1 ) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN                               ! Density
-                      !!rhs(shift+iloc(1:nloc)) = rho_exp!!$ 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
+                      rhs(shift+iloc(1:nloc)) = rho_exp!!$ 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
+                      !!rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
                    ELSE IF (ie ==  2) THEN  ! Momentum
-                      !!rhs(shift+iloc(1:nloc)) = rho_exp*(u_bc - U_rel)  !!1.8305655_pr !!$0.0_pr  ! Dirichlet:  f = 0
-                      rhs(shift+iloc(1:nloc)) =  0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
+                      rhs(shift+iloc(1:nloc)) = rho_exp*(u_bc - U_rel)  !!1.8305655_pr !!$0.0_pr  ! Dirichlet:  f = 0
+                      !!rhs(shift+iloc(1:nloc)) =  0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
                    ELSE IF (ie == 3) THEN                                 ! Energy
-                      !!rhs(shift+iloc(1:nloc)) = e_exp!!e_exp !!6.150793650793652_pr !!$+ qHeat! Nueman:     f = 0
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
+                      rhs(shift+iloc(1:nloc)) = e_exp!!e_exp !!6.150793650793652_pr !!$+ qHeat! Nueman:     f = 0
+                      !!rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
                    ELSE IF (ie == 4) THEN                                 ! fuel
-                      !!rhs(shift+iloc(1:nloc)) = rho_exp!!rho2  ! Nueman:     f = 0
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
+                      rhs(shift+iloc(1:nloc)) = rho_exp!!rho2  ! Nueman:     f = 0
+                      !!rhs(shift+iloc(1:nloc)) = 0.0_pr !! 2.111111_pr  ! Nueman:     f = 0
                    END IF
 
                 ELSE IF( face(1) == 1) THEN ! ENTIRE Xmax face
