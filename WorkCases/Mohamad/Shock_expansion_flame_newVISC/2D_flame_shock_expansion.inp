@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'flame_shock_expansion_3_close.'
+file_gen = 'flame_shock_expansion_test.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -33,7 +33,7 @@ startup_flag = 0                 #  flag for stats file
 
 p2p1 = 3.000000000e+00            #  Shock strength
 Lambda = 1.00000e+01            #  Shock location % of domain
-expan_flag = 0                  # flag for expansion/no expansion
+expan_flag = 1                  # flag for expansion/no expansion
 Tact = 3.0000000e+01            # Non-dim activation temperature
 gamma= 1.20000000e+00  		 #  gamma: Specific Heat Ratio
 
@@ -50,12 +50,12 @@ Damp  = 0.6000000e+00  # disturbance amplitude
 
 dimension = 2				#  dim (1,2,3), # of dimensions
 coord_min = 0.0,0.0	                #  XMIN, YMIN, ZMIN, etc
-coord_max = 30.0,8.0  			#  XMAX, YMAX, ZMAX, etc
+coord_max = 30.0,4.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 5.0000000e-03 	#  EPS used to adapt initial grid  
-eps_run =  5.0000000e-03  	#  EPS used in run  
+eps_init = 1.0000000e-03 	#  EPS used to adapt initial grid  
+eps_run =  1.0000000e-03  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 #*******************************************************************#
@@ -68,14 +68,14 @@ j_mn_init = 2            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             		#  J_MN
-J_MX = 7            		#  J_MX
+J_MX = 6            		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 30,8  	#  Mx, etc
+M_vector = 30,4  	#  Mx, etc
 periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -100,14 +100,14 @@ BCtype = 0             		#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000000e+00   	#  tbeg  
-t_end   = 1.0000000e+01	        #  tend  
+t_end   = 1.0000000e+00	        #  tend  
 dt      = 1.0000000e-04  	#  dt
 dtmax   = 1.0000000e-00 	#  dtmax
 dtmin   = 1.0000000e-15 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+00      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.80000000e-00 	#  cflmax
+cflmax = 0.45000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#

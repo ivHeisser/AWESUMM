@@ -57,7 +57,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     n_integrated = 2 + dim + 1    ! 2 for density&Energy, 1 for one component (Make it number of components)
     
-    n_var_additional = 1 + 1 + 1   ! pressure + temperture + alpha1 + ...
+    n_var_additional = 1 + 1   ! pressure + temperture + alpha1 + ...
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -82,7 +82,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     !!$ Additional variables
     n_var_pressure  = n_integrated + 1;   ! Pressure
-    n_var_temp  = n_integrated + 2;   ! Temperature
+    n_var_temp      = n_integrated + 2;   ! Temperature
 
     !
     !--Allocate logical arrays
@@ -223,16 +223,16 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_den) = rho
          u(:,n_var_alphaD) = rho
          u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_eng) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=dim))/rho
+         u(:,n_var_eng) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
 
       ELSE IF (dim ==1) THEN
          rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
-         p = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*0.9_pr+0.1_pr
+         p = rho*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
          u(:,n_var_alphaD) = rho
          u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_eng) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=dim))/rho
+         u(:,n_var_eng) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho
 
          IF (verb_level.GT.0) THEN
             print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
@@ -299,64 +299,64 @@ SUBROUTINE user_setup_pde (VERB)
 		! ************* Xmin Face ****************!
                 IF(face(1) == -1) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN        				
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 2) THEN                                
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 3) THEN                                
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1) 
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1) 
 		   ELSE IF (ie == 4) THEN  			        
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 5) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 6) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    END IF
 		! ************* Xmax Face ****************!
                 ELSE IF(face(1) == 1) THEN   ! Entire Xmax face
                    IF(ie == 1) THEN        				
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 2) THEN                               
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 3) THEN                                
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1) 
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1) 
 		   ELSE IF (ie == 4) THEN  			        
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 5) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    ELSE IF (ie == 6) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
+                      Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),1)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),1)
                    END IF
                 END IF
                 IF(dim >=2) THEN
                    ! ************* Ymin Face ****************!
                    IF(face(2) == -1) THEN   ! Entire Ymin face
                       IF(ie == 1) THEN        				
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN                               
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN                                
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
                       ELSE IF (ie == 4) THEN  			        
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       END IF
                    ! ************* Ymax Face ****************!
                    ELSE IF(face(2) == 1) THEN   ! Entire Ymax face
                       IF(ie == 1) THEN        				
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN                               
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN                                
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
                       ELSE IF (ie == 4) THEN  			        
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       END IF
                    END IF
                 END IF
@@ -434,64 +434,64 @@ SUBROUTINE user_setup_pde (VERB)
 		! ************* Xmin *********************** !
                 IF( face(1) == -1 ) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN                                                     
-                     Lu_diag(shift+iloc(1:nloc))  = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                     Lu_diag(shift+iloc(1:nloc))  = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 2) THEN 
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 3) THEN  
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 4) THEN                           
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 5) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 6) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    END IF
                    ! ************* Xmax *********************** !
                 ELSE IF( face(1) == 1 ) THEN ! ENTIRE Xmax face
                    IF(ie == 1) THEN                                                     
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) =  du(iloc(1:nloc),1) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 2) THEN 
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 3) THEN  
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 4) THEN                           
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) =  du(iloc(1:nloc),1) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 5) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    ELSE IF (ie == 6) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
+                      Lu_diag(shift+iloc(1:nloc)) =  du(iloc(1:nloc),1) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),1)
                    END IF
                 END IF
                 IF (dim >=2) THEN
                    ! ************* Ymin *********************** !
                    IF( face(2) == -1 ) THEN   ! Entire Ymin face
                       IF(ie == 1) THEN                                                     
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN 
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN  
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 4) THEN                           
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       END IF
                       ! ************* Ymax *********************** !
                    ELSE IF( face(2) == 1  ) THEN ! ENTIRE Ymax face
                       IF(ie == 1) THEN                                                     
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN 
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN  
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 4) THEN                           
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       END IF
                    END IF
                 END IF
@@ -566,13 +566,13 @@ SUBROUTINE user_setup_pde (VERB)
 		! ************* Xmin *********************** !
                 IF( face(1) == -1 ) THEN   ! Entire Xmin face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 2) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 3) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr  
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -581,13 +581,13 @@ SUBROUTINE user_setup_pde (VERB)
 		! ************* Xmax *********************** !
                 ELSE IF( face(1) == 1  ) THEN ! ENTIRE Xmax face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 2) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 3) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr  
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -598,13 +598,13 @@ SUBROUTINE user_setup_pde (VERB)
                    ! ************* Ymin *********************** !
                    IF( face(2) == -1 ) THEN   ! Entire Ymin face
                       IF(ie == 1) THEN           
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 2) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 3) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       ELSE IF (ie == 4) THEN              
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr  
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr  
                       ELSE IF (ie == 5) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 6) THEN              
@@ -613,13 +613,13 @@ SUBROUTINE user_setup_pde (VERB)
                       ! ************* Ymax *********************** !
                    ELSE IF( face(2) == 1  ) THEN ! ENTIRE Ymax face
                       IF(ie == 1) THEN           
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 2) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 3) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       ELSE IF (ie == 4) THEN              
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr  
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr  
                       ELSE IF (ie == 5) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 6) THEN              
@@ -631,13 +631,13 @@ SUBROUTINE user_setup_pde (VERB)
                    ! ************* Zmin *********************** !
                    IF( face(3) == -1 ) THEN   ! Entire Zmin face
                       IF(ie == 1) THEN           
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 2) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 3) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
                       ELSE IF (ie == 4) THEN              
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr  
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr  
                       ELSE IF (ie == 5) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 6) THEN              
@@ -646,7 +646,7 @@ SUBROUTINE user_setup_pde (VERB)
                       ! ************* Zmax *********************** !
                    ELSE IF( face(3) == 1  ) THEN ! ENTIRE Zmax face
                       IF(ie == 1) THEN           
-                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 2) THEN 
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 3) THEN 
@@ -709,9 +709,18 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION (ng) :: c                   ! User speed of sound
     
     ! Setting up pressure from ideal gas assumption
+
+    IF(dim .EQ. 1) THEN
+       p(:) = (gamma - 1.0_pr)*(u_integrated(:,n_var_eng) - &
+                     0.5_pr*(u_integrated(:,2)**2)/u_integrated(:,n_var_den)) ! pressure
+    
+    ELSE
+
     p(:) = (gamma - 1.0_pr)*(u_integrated(:,n_var_eng) - &
-                     0.5_pr*(SUM(u_integrated(:,n_var_vel(1:dim))**2,DIM=dim)/u_integrated(:,n_var_den))) ! pressure
-      
+          0.5_pr*(SUM(u_integrated(:,n_var_vel(1:dim))**2.0_pr,DIM=dim)/u_integrated(:,n_var_den))) ! pressure
+
+    END IF
+    
     ! Finding the velocities and Temperature
     DO i=1,dim 
        v(:,i) = u_integrated(:,n_var_vel(i))/u_integrated(:,n_var_den) ! u_i
@@ -912,9 +921,14 @@ SUBROUTINE user_setup_pde (VERB)
     IMPLICIT NONE
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
-
+    
+    IF(dim .EQ. 1) THEN
     u(:,n_var_temp) = (gamma - 1.0_pr)*(u(:,n_var_eng)/u(:,n_var_den) &
-                       - 0.5_pr*SUM(u(:,n_var_vel(1:dim))**2,DIM=dim)/u(:,n_var_den)**2) ! Temp
+                       - 0.5_pr*u(:,n_var_vel(1))**2.0_pr/u(:,n_var_den)**2) ! Temp
+    ELSE
+     u(:,n_var_temp) = (gamma - 1.0_pr)*(u(:,n_var_eng)/u(:,n_var_den) &
+                       - 0.5_pr*SUM(u(:,n_var_vel(1:dim))**2.0_pr,DIM=dim)/u(:,n_var_den)**2) ! Temp   
+    END IF
 
     u(:,n_var_pressure) = u(:,n_var_den)*u(:,n_var_temp) ! Pressure
 
@@ -978,7 +992,12 @@ SUBROUTINE user_setup_pde (VERB)
     cfl_out = floor
 
     c = SQRT(gamma*(gamma-1.0_pr)*(u(:,n_var_eng) - & 
-           0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=dim)/u(:,n_var_den)**2)))
+           0.5_pr*(u(:,n_var_vel(1))**2.0_pr)/u(:,n_var_den)**2))
+
+
+!!$n_var_vel(1):n_var_vel(dim)
+!!$    c = SQRT(gamma*(gamma-1.0_pr)*(u(:,n_var_eng) - & 
+!!$           0.5_pr*(u(:,2)**2)/u(:,n_var_den)**2))
 
     CALL get_all_local_h (h_arr)
 
@@ -1042,7 +1061,11 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
     user_sound_speed(:) =  SQRT(gamma*(gamma-1.0_pr)*(u(:,n_var_eng) - & 
-           0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=dim)/u(:,n_var_den)**2)))
+           0.5_pr*(u(:,n_var_vel(1))**2.0_pr)/u(:,n_var_den)**2))
+
+!!$n_var_vel(1):n_var_vel(dim)
+!!$    user_sound_speed(:) =  SQRT(gamma*(gamma-1.0_pr)*(u(:,n_var_eng) - & 
+!!$           0.5_pr*((u(:,2)**2)/u(:,n_var_den)**2)))
 
   END FUNCTION user_sound_speed
 
