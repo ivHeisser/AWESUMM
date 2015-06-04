@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = '1D_Euler.'
+file_gen = '2D_Euler.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -42,11 +42,14 @@ Re = 2.0000000e+04    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
 Sc = 1.0000000e+00    #  Sc: Schmidt number
 m_visc = 0.70000e+00
+
+pi_inf = 0.000000e+00	# pi_inf: for stiffened-gas EOS
+
 #*******************************************************************#
 
 #********************* GEOMETRY INFO *******************************#
 
-dimension = 1				#  dim (1,2,3), # of dimensions
+dimension = 2				#  dim (1,2,3), # of dimensions
 coord_min = -1.0,-1.0	                #  XMIN, YMIN, ZMIN, etc
 coord_max =  1.0,1.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
@@ -111,7 +114,7 @@ dtmin   = 1.0000000e-15 	#  dtmin-if dt < dtmin then exection stops(likely blowi
 dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+00      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.4500000e-00 	#  cflmax
+cflmax = 0.800000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#
