@@ -53,7 +53,7 @@ ifeq ($(FIX_LFCR),YES)
 	$(FC77) $(F77FLAGS) -c $< -o $@
 else
 %.o : %.f90 # theParameters
-	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) -I$(HDFINC) $< -o $@
 .f.o : # theParameters
 	$(FC77) $(F77FLAGS) -c $< -o $@
 endif
@@ -230,6 +230,23 @@ FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o 
 
+DA_DIR = WorkCases/Innocent/cp_2d
+DATA_ASSIMILATION	=	$(DA_DIR)/general_constant.o \
+		$(DA_DIR)/general_tools.o \
+		$(DA_DIR)/debug_tools.o \
+                $(DA_DIR)/nctools.o \
+		$(DA_DIR)/conv_obs.o \
+		$(DA_DIR)/ncconv_obs.o \
+		$(DA_DIR)/com_tools.o \
+		$(DA_DIR)/adjoint_tools.o \
+		$(DA_DIR)/checkpoint.o \
+		$(DA_DIR)/gd_tools.o \
+		$(DA_DIR)/gd_toolsadj.o \
+		$(DA_DIR)/regul_tools.o \
+		$(DA_DIR)/regul_toolsadj.o \
+		$(DA_DIR)/com_tools.o  
+
+
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
@@ -239,8 +256,9 @@ OBJ     =       ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
-		lagrangian.o \
+		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
+		$(DATA_ASSIMILATION) \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
@@ -257,7 +275,7 @@ endif
 
 ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
 READNETCDF	=	read_netcdf.o 
-NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -L$(LIBJPEG) -ljpeg -lz $(LIBS)
+NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -lnetcdff -L$(LIBJPEG) -ljpeg -lz $(LIBS)
 else
 READNETCDF	=	read_netcdf_empty.o
 NETCDFLINK	=	read_netcdf_empty.o

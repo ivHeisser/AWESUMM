@@ -1,0 +1,2 @@
+Version that works fine with gradient regularization, 1D+time
+backup before adding external tools for regularization: regul_tools.f90 and regul_toolsadj.f90

@@ -1,2 +1,0 @@
-INCPATH=-I/usr/local/netcdf-4.1/include
-LIBPATH=-L/usr/local/netcdf-4.1/lib

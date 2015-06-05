@@ -18,6 +18,7 @@ MODULE elliptic_vars
   LOGICAL :: Jacoby_correction, multigrid_correction, GMRES_correction
   LOGICAL :: zero_mean ! T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
   LOGICAL :: set_to_zero_if_diverged ! T - set the solution of elliptic problem to zero if diverged, F - do not do anything
+  LOGICAL :: diverged
   LOGICAL :: interpolate_internal = .TRUE. ! T regular, F then uses normal interpolation including boundaries
   LOGICAL :: GS_ACTIVE = .FALSE.
 END MODULE elliptic_vars

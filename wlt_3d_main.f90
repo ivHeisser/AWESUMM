@@ -51,6 +51,7 @@ PROGRAM wavelet_transform
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
+  USE nonlinear
   USE time_int_cn_mod
   USE read_netcdf_mod
   USE field
@@ -105,7 +106,7 @@ PROGRAM wavelet_transform
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
   
-#ifdef OLEG_CONV
+#ifdef DATA_ASSIMILATION
   !OLEG: convergence test
   INTEGER :: iwrite_init
 #endif
@@ -165,6 +166,7 @@ PROGRAM wavelet_transform
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
 
+  call nonlinear_solver_input
 
   ! Finalize reading of inputs
   ! (clean reader, set assymetry, check some inputs)
@@ -572,25 +574,30 @@ PROGRAM wavelet_transform
 
      num1_tmp = 0     ! DEBUG number of adapt_grid calls
 
-
      
-#ifdef OLEG_CONV
-     !OLEG: convergence test
-     iwrite_init = iwrite
-     PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
-     EPS_LOOP: DO WHILE(eps >= eps_run) 
-        eta = eps**2
-        eta = eta_max 
-        ETA_LOOP: DO WHILE (eta >= eta_min) 
-        tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
-        tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
-        tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
-        iter = 1 
+#ifdef DATA_ASSIMILATION
+           !OLEG: convergence test
+           iwrite_init = iwrite
+           IF (par_rank.EQ.0)PRINT *, 'DATA ASSIMILATION'
+     
+!!$           EPS_LOOP: DO WHILE(iwrite < 2) 
+!!$              PRINT *, 'BEGINING OF EXTRA LOOP:', iwrite
+!!$              !PAUSE
+!!$        eta = eps**2
+!!$        eta = eta_max 
+!!$        ETA_LOOP: DO WHILE (eta >= eta_min) 
+!!$        tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+!!$        tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+!!$        tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
+!!$        iter = 1 
 #endif
 
 
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
+#ifdef DATA_ASSIMILATION
+  j_mx_adj = MIN(j_IC,j_mx)
+#endif
 
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
@@ -889,31 +896,41 @@ PROGRAM wavelet_transform
         ! then for iter>1 it is the real loop time
         CALL write_log( j_mx, j_lev, dim, -iter*1.0_pr, dt*0.0_pr, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
              n_transfer_send, n_transfer_recv, nwlt_p_ghost )
-        
+#ifdef DATA_ASSIMILATION
+        IF(lg_adjoint .AND. .NOT.n_var_adapt(2,0)) new_grid = .TRUE. 
+        IF(lg_adjoint .AND. .NOT.n_var_adapt(2,0) .AND.  iter <= j_lev+2 .AND. iter /= -1 .AND. j_mx_adj < MIN(j_IC,j_mx) .AND. IC_adapt_grid) THEN
+           j_mx_adj = MIN(j_IC,j_mx)
+#else        
         IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx .AND. IC_adapt_grid) THEN
+           j_mx_adj = j_mx
+#endif
            new_grid = .TRUE.
            iter = 1
-           j_mx_adj = j_mx
         END IF
         
         IF( BTEST(debug_level,0) ) PAUSE
 
-		IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
+        IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
+
+#ifdef DATA_ASSIMILATION
+        !WRITE(*,FMT="(A40,X,I3,X,A,X,I3,X,A,X,I3,X,A,X,I3)") 'END INITIAL_CONDITIONS_LOOOP: iter =', iter, ' iwrite=', iwrite, ' j_lev=',j_lev, ' j_zn = ', j_zn
+        iwrite = iwrite + 1
+#endif
 
      END DO INITIAL_CONDITIONS_LOOP
-     
-#ifdef OLEG_CONV
+#ifdef DATA_ASSIMILATION
+     iwrite = iwrite - 1     
+
      !OLEG: convergence test  
-     CALL user_stats(u, j_mn, -1) ! final user defined staistics output
-     iwrite = iwrite + 1
-     eta = 0.01_pr*eta !tmp
-     END DO ETA_LOOP
-     eps = 0.1_pr*eps !tmp
-  END DO EPS_LOOP
-  eps = 10.0_pr * eps
-  !  eta = 100.0_pr * eta
-  eta = eps**2
-  iwrite_init = iwrite-1
+!!$     CALL user_stats(u, j_mn, -1) ! final user defined staistics output
+!!$     iwrite = iwrite + 1
+!!$     eta = 0.01_pr*eta !tmp
+!!$     END DO ETA_LOOP
+!!$     eps = 0.1_pr*eps !tmp
+!!$  END DO EPS_LOOP
+!!$  eps = 10.0_pr * eps
+!!$  !  eta = 100.0_pr * eta
+!!$  eta = eps**2
 #endif
   
   
@@ -939,6 +956,10 @@ PROGRAM wavelet_transform
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
+#ifdef DATA_ASSIMILATION
+  j_mx_adj = MIN(j_IC,j_mx)
+#endif
+
   IF (par_rank.EQ.0) PRINT *,'End of Initial Conditions'
 
 
@@ -1003,7 +1024,7 @@ PROGRAM wavelet_transform
      twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
-#ifdef OLEG_CONV
+#ifdef OLEG_CONV  !Does this need to be changed? -SAW
      !OLEG: convergence test  
      iwrite = iwrite_init+1
 #endif

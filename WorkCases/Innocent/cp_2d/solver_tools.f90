@@ -37,14 +37,26 @@ CONTAINS
       CASE (RUN_COST, RUN_ADJOINT, RUN_GRADIENT)
         CALL debug('','Running for cost, adjoint or gradient out of assimilation process recquired special precautions')
         CALL debug('','To do so, make sure that recquired temporary data are available')
-        CALL debug('','Consider using CTRL-C to abort or ENTER to try')
-        PAUSE
+        CALL dpause('Consider using CTRL-C to abort or ENTER to try')
       CASE (RUN_ASSIM)!working with background ctl
         ala_inputfName = make_fileName(td_ep, BCTL_DATA, INPUT_FILE)
         CALL read_ctl_size(td_ep, ala_inputfName)
         CALL read_ep_data(td_ep, BCTL_DATA, INPUT_FILE )
         id_nctl = get_ctlSize(td_ep)
         td_ep%l_run_from_ctl = .TRUE.
+      CASE (RUN_ASSIM2)!working with background ctl
+        ala_inputfName = make_fileName(td_ep, ACTL_DATA, OUTPUT_FILE)
+        CALL read_ctl_size(td_ep, ala_inputfName)
+        CALL read_ep_data(td_ep, ACTL_DATA, OUTPUT_FILE )
+        
+        td_ep%ra_sigma_ctl = REAL(10**10, cp)!very large value
+        td_ep%ra_b_ctl = td_ep%ra_ctl
+        td_ep%ra_ctl   = 0.0_cp
+        WHERE( td_ep%ra_sigma_ctl > 0.0_cp ) td_ep%ra_Bm1 = 1.0_cp/td_ep%ra_sigma_ctl**2
+        
+        id_nctl = get_ctlSize(td_ep)
+        td_ep%l_run_from_ctl = .TRUE.
+        td_ep%aa_simul_action = RUN_ASSIM
       CASE (MAKE_CTL, MAKE_BG, OBS_TO_BG)!initializing from namelist
         CALL set_ctlsize(td_ep, id_nctl)
       CASE DEFAULT!unknown
@@ -84,8 +96,8 @@ CONTAINS
 		END SELECT
 		
     CALL write_ep_data(td_ep, EP_DATA, RTIME_FILE, apa_rs )
-    CALL debug('', 'Calling the solver with action = <'//TRIM(td_ep%aa_solver_action)//'>')
-    CALL SYSTEM( TRIM(td_ep%aa_solver_path) )!running the external solver
+    CALL debug('', 'run_solver: calling the solver with action = <'//TRIM(td_ep%aa_solver_action)//'>', tag=dALLWAYS)
+    CALL system_run( TRIM(td_ep%aa_solver_path) )!running the external solver
 		SELECT CASE(td_ep%aa_solver_action)
 			CASE(RUN_COSTGRAD)
 				CALL read_ep_data(td_ep, COST_DATA, RTIME_FILE )
@@ -99,7 +111,7 @@ CONTAINS
 			CASE DEFAULT !This value of indic is not supported
 			!Nothing to do
 		END SELECT
-    CALL debug('', 'Resuming run_solver for action = <'//TRIM(td_ep%aa_solver_action)//'>')
+    CALL debug('', 'Resuming run_solver for action = <'//TRIM(td_ep%aa_solver_action)//'>', tag=dALLWAYS)
   END SUBROUTINE run_solver
 
   !> \brief compute the inner product of \a rda_u et \a rda_v

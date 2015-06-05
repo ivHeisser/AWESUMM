@@ -185,6 +185,23 @@ CONTAINS
     id_a = id_b
     id_b = il_tmp
   END SUBROUTINE switch_int
+
+  !> \brief write vector in the friendly-plot format
+  !! \param[in] rda_data vector to be saved
+  !<
+  SUBROUTINE write_vector_for_plot(rda_data, ada_fName)
+    REAL(cp), DIMENSION(:), INTENT(IN) :: rda_data
+    CHARACTER(LEN=*), INTENT(IN) :: ada_fName
+    !local variables
+    INTEGER :: ibi, il_nb
+    TYPE(dyn_rVector), DIMENSION(2) :: tla_save
+    il_nb = SIZE(rda_data)
+    tla_save(1) = REAL( (/(ibi, ibi=1,il_nb)/), cp )
+    tla_save(2) = rda_data
+
+    CALL save_trj( tla_save, TRIM( make_pFileName(ada_fName) ), ld_column = .TRUE. )
+    CALL reset_drv_array( tla_save )
+  END SUBROUTINE write_vector_for_plot
   
   !> \brief assign observation data to a dynamic observation vector
   !! \param[in, out] td_dra dynamic observation vector (structure)

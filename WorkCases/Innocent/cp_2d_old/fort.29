@@ -1,0 +1,38 @@
+
+ M1QN3 (Version 3.3, October 2009): entry point
+     dimension of the problem (n):           289
+     absolute precision on x (dxmin):          1.00D-16
+     expected decrease for f (df1):            8.56D-01
+     relative precision on g (epsg):           1.00D-10 (two-norm)
+     maximal number of iterations (niter):    10
+     maximal number of simulations (nsim):    20
+     printing level (impres):                  3
+     reverse communication
+
+ m1qn3: Diagonal Initial Scaling mode
+
+     allocated memory (ndz) :     4051
+     used memory :                4051
+     number of updates :             5
+     (y,s) pairs are stored in core memory
+
+ m1qn3: cold start
+
+     f             =  1.14150238D+00
+     two-norm of g =  3.64384777D-02
+
+ -------------------------------------------------------------------------------
+
+  iter  simul  stepsize            f                |g|       |g|/|g0|
+     1     16  1.39D-02   1.09591464963305D+00  1.10071D-01  3.0207D+00
+     2     17  1.00D+00   3.62504553108874D-01  2.37582D-02  6.5201D-01
+     3     18  1.00D+00   2.58401931150537D-01  2.00301D-02  5.4970D-01
+
+ -------------------------------------------------------------------------------
+
+ m1qn3: output mode is  5
+     number of iterations:              4
+     number of simulations:            21
+     realized relative precision on g:  5.50D-01
+     f             =  2.18133371D+00
+     two-norm of g =  2.38001244D-01

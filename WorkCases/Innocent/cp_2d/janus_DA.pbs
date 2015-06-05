@@ -1,0 +1,86 @@
+#!/bin/bash
+
+# #PBS -N ST_DA    # Job Name
+# #PBS -o ST_DA.o              # Name of the output file
+# #PBS -e ST_DA.e              # Name of the error file 
+
+
+
+#PBS -l walltime=01:00:00
+#PBS -q janus-debug
+
+# Queue         Nodes   Cores           Max Walltime    Default Walltime        Description
+# janus-debug   1-480   1-5760          1:00:00         1:00:00                 Janus debugging queue, one hour maximum.
+# janus-short   1-480   1-5760          4:00:00         2:00:00                 Janus short queue. 4 hours max walltime, 5760 max cores
+# janus-long    1-80    1-960           7:00:00:00      24:00:00                Janus long queue, 7 day max walltime, only 80 nodes allocated.
+# janus-small   1-20    12-240          24:00:00        24:00:00                Janus small queue. Users must use full nodes (ppn=12)
+# janus-normal  21-80   252-960         24:00:00        24:00:00                Janus normal queue. Users must use full nodes (ppn=12)
+# janus-wide    81-480  972-5760        24:00:00        24:00:00                Janus wide queue. Users must use full nodes (ppn=12)
+# janus-jumbo   481+    5761+           24:00:00        2:00:00                 Janus Jumbo queue. Runs 2 times per month.
+# janus-admin   N/A     N/A             24:00:00        24:00:00                Queue for testing. Only RC admins can submit jobs.
+
+# Other Resources
+
+# Queue         Cores           Max Walltime    Default Walltime        Description
+# Batch         N/A             7:00:00:00      24:00:00                Default batch queue, usually forwards to VM nodes. Currently disabled.
+# VM            N/A             7:00:00:00      24:00:00                VMWare nodes, AMD based, 8 cores per node, 7 day max walltime. Currently disabled.
+# crc-serial    1-24            14:00:00:00     24:00:00                16 node blade center, jobs can only run on a single node.
+# himem         40              7:00:00:00      24:00:00                High Memory nodes, 1x 512GB/32cores and 2x 1TB/40 core nodes
+# crc-gpu       NA              4:00:00         1:00:00                 Use to reserve a GPU node
+
+#
+# Janus consists of 1368 nodes, each containing two six-core Intel Xeon Westmere-EP chips at 2.8 GHz  (Total: 2736 processors and 16416 cores)
+# The theoretical peak performance is 184 GFLOP/s. 
+# Each core has 2 GB of RAM for a total of 24 GB per node     and 32 TB of memory in the entire system   
+# #PBS -l mem=6gb,nodes=16:ppn=4
+# #PBS -l mem=3gb,nodes=8:ppn=8
+#
+#PBS -l nodes=8:ppn=4
+
+
+
+
+#
+# This sets nodes as non-shared: Set a node access policy to reserve a node, otherwise if you do not use all the cores another job might use what cores are unallocated. 
+#
+#PBS -l naccesspolicy=singleuser
+
+
+
+
+#
+# Source the Dotkit init so you can pull in extra software via the "reuse" command:
+. /curc/tools/utils/dkinit
+
+#
+# Your code goes here, typical MPI usage for example is:
+#
+# First we "reuse" to make sure nothing from the submitting environment confuses things.
+# reuse .openmpi-1.4.3_intel-12.0_ib
+# reuse .openmpi-1.4.5_intel-12.1.2
+#reuse .openmpi-1.4.3_intel-12.0_ib
+reuse .openmpi-1.4.3_ict-3.2.2.013_torque-2.5.8_ib
+$cd $PBS_O_WORKDIR
+
+# ulimit -a
+ulimit -s unlimited
+# ulimit -a
+
+MY_WORKDIR="/home/vasilyev/trunk/WorkCases/Innocent/cp_2d/pbs_run/${PBS_JOBID}"
+INPUT_DIR=${MY_WORKDIR}/input
+OUTPUT_DIR=${MY_WORKDIR}/results
+#creating the working directory
+mkdir ${MY_WORKDIR}
+#creating the input and the output directories
+mkdir ${INPUT_DIR}
+mkdir ${OUTPUT_DIR}
+#moving to the MOAB wor directory
+cd $PBS_O_WORKDIR
+#copying programs and input data
+cp -r simulator simulator_namelist *.out proof_of_concept.inp ${MY_WORKDIR}
+#copying the input data
+cp input/*.nc ${INPUT_DIR}
+#moving to the working director
+cd ${MY_WORKDIR}
+#calling the simulator
+./simulator

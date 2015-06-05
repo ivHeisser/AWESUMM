@@ -148,7 +148,7 @@ CONTAINS
 			il_nobsid, il_ndimid
 		character(len = nf90_max_name) :: lc_name
 		
-		CALL debug( TRIM(td_ncfile%fileName), 'In ncObsOpen, opening -- ' )
+		CALL debug( TRIM(td_ncfile%fileName), 'In ncObsOpen, opening -- ', tag=dNETCDF )
 
 		CALL chkerr(nf90_open(TRIM(td_ncfile%filename),NF90_NOCLOBBER,td_ncfile%ncid))
 
@@ -165,7 +165,7 @@ CONTAINS
 				il_unlimitedDimId, il_formatNum))
 
 		CALL chkerr(nf90_inquire_dimension(td_ncfile%ncid, il_unlimitedDimId, name = lc_name, len = td_ncfile%nb_record))
-		CALL debug( td_ncfile%nb_record, 'In ncObsOpen, td_ncfile%nb_record = ' )
+		CALL debug( td_ncfile%nb_record, 'In ncObsOpen, td_ncfile%nb_record = ', tag=dNETCDF )
 		CALL chkerr( nf90_inq_dimid( td_ncfile%ncid, tm_oAtt%i_nobs, il_nobsid ) )
 		CALL chkerr( nf90_inq_dimid( td_ncfile%ncid, tm_oAtt%i_ndim, il_ndimid ) )
 		CALL chkerr( nf90_inquire_dimension( td_ncfile%ncid, il_nobsid, lc_name, td_ncfile%i_nobs ) )
@@ -174,19 +174,19 @@ CONTAINS
 		CALL readatt(td_ncfile)
 		td_ncfile%isOpened = .TRUE.
     td_ncfile%i_nextRec = 1
-  CALL debug('... done')
+  CALL debug('... done', tag=dNETCDF)
 	END SUBROUTINE ncObsOpen
 
 	SUBROUTINE readatt( td_ncfile )
 		!read des attributs (param�tres) de la trajectoire
 		type(ObsOutput), INTENT(INOUT) :: td_ncfile
-		PRINT*, "In readatt, reading attributes"
+		CALL debug("In readatt, reading attributes", tag=dNETCDF )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%r_dt       , td_ncfile%r_dt       ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%aa_title   , td_ncfile%aa_title   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%aa_history , td_ncfile%aa_history ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%i_obs_level, td_ncfile%i_obs_level) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%ia_M_vector, td_ncfile%ia_M_vector) )
-		PRINT*, "End of attributes reading"
+		CALL debug("End of attributes reading", tag=dNETCDF )
 		!End of saving
 	END SUBROUTINE readatt
 
@@ -196,7 +196,7 @@ CONTAINS
 		INTEGER, DIMENSION(2) :: ila_dims2D
 		INTEGER :: il_nobs, il_ndim, il_date
 		
-		CALL debug( TRIM(td_ncfile%fileName), 'In ncObsCreate, creating -- ' )
+		CALL debug( TRIM(td_ncfile%fileName), 'In ncObsCreate, creating -- ', tag=dNETCDF )
 		CALL chkerr(nf90_create(TRIM(td_ncfile%fileName),NF90_CLOBBER	,	td_ncfile%ncid))
 		CALL chkerr(nf90_def_dim(td_ncfile%ncid, tm_oAtt%i_nobs, td_ncfile%i_nobs, il_nobs))
 		CALL chkerr(nf90_def_dim(td_ncfile%ncid, tm_oAtt%i_ndim, td_ncfile%i_ndim, il_ndim))
@@ -219,7 +219,7 @@ CONTAINS
 		CALL chkerr(nf90_enddef(td_ncfile%ncid))
 		td_ncfile%isOpened = .TRUE.
     td_ncfile%i_nextRec = 1
-		PRINT*,'... ncObsCreate -> done'
+		CALL debug( '... ncObsCreate -> done', tag=dNETCDF )
 	END SUBROUTINE ncObsCreate
 
 	SUBROUTINE saveatt(td_ncfile)
@@ -230,7 +230,7 @@ CONTAINS
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%aa_history , td_ncfile%aa_history ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%i_obs_level, td_ncfile%i_obs_level) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_oAtt%ia_M_vector, td_ncfile%ia_M_vector) )
-		PRINT*, "End of attributes recording"
+		CALL debug( "End of attributes recording", tag=dNETCDF )
 		!End of saving
 	END SUBROUTINE saveatt
 
@@ -259,7 +259,7 @@ CONTAINS
 			il_rec = td_ncfile%i_nextRec
 		END IF
 
-		CALL debug(il_rec, 'In ncObsWrite, writing '//TRIM(td_ncfile%filename)//' - record' )
+		CALL debug(il_rec, 'In ncObsWrite, writing '//TRIM(td_ncfile%filename)//' - record', tag=dNETCDF )
 		ila_start1D = (/il_rec/)
 		ila_count2D=(/td_ncfile%i_nobs, 1 /)
 		ila_start2D=(/ 1, il_rec /)
@@ -285,7 +285,7 @@ CONTAINS
       CALL chkerr(nf90_put_var(td_ncfile%ncid, td_ncfile%ra_sigmaid, td_obs%ra_sigma, start = ila_start2D, COUNT = ila_count2D))
     END IF
     td_ncfile%i_nextRec = il_rec + 1
-    CALL debug('... done')
+    CALL debug('... done', tag=dNETCDF)
 	END SUBROUTINE ncObsWrite
 
   !> \brief read obs from netcdf file
@@ -314,7 +314,7 @@ CONTAINS
 		ELSE
 			il_rec = td_ncfile%i_nextRec
 		END IF
-		CALL debug(il_rec, 'In ncObsRead, Reading '//TRIM(td_ncfile%filename)//' - record' )
+		CALL debug(il_rec, 'In ncObsRead, Reading '//TRIM(td_ncfile%filename)//' - record', tag=dNETCDF )
 		ila_start1D = (/il_rec/)
 		ila_count1D = (/1/)
 		ila_count2D = (/td_ncfile%i_nobs, 1/)
@@ -342,16 +342,16 @@ CONTAINS
       CALL chkerr(nf90_get_var(td_ncfile%ncid, td_ncfile%ra_sigmaid, td_obs%ra_sigma, start = ila_start2D, COUNT = ila_count2D))
 		END IF
     td_ncfile%i_nextRec = il_rec + 1
-    CALL debug('... done')
+    CALL debug('... done', tag=dNETCDF)
 	END SUBROUTINE ncObsRead
 
   SUBROUTINE readObs_date(td_ncfile, rda_date)
     type(ObsOutput),INTENT(IN)			:: td_ncfile
     REAL(KIND=dp), DIMENSION(:), INTENT(OUT)		:: rda_date
 
-    CALL debug(TRIM(td_ncfile%filename), 'In readObs_date : reading date from ')
+    CALL debug(TRIM(td_ncfile%filename), 'In readObs_date : reading date from ', tag=dNETCDF)
     CALL chkerr(nf90_get_var(td_ncfile%ncid, td_ncfile%r_dateid, rda_date))
-    CALL debug('... done')
+    CALL debug('... done', tag=dNETCDF)
   END SUBROUTINE readObs_date
 
   SUBROUTINE readObs_timeStep(td_ncfile, id_recNum, id_ts)
@@ -359,18 +359,18 @@ CONTAINS
     INTEGER, INTENT(IN)					:: id_recNum
     INTEGER, INTENT(OUT)				:: id_ts
 
-    CALL debug(TRIM(td_ncfile%filename), 'In readObs_timeStep : reading timeStep from ')
+    CALL debug(TRIM(td_ncfile%filename), 'In readObs_timeStep : reading timeStep from ', tag=dNETCDF)
     CALL chkerr(nf90_get_var(td_ncfile%ncid, td_ncfile%i_tsid, id_ts, start=(/id_recNum/) ))
-    CALL debug('... done')
+    CALL debug('... done', tag=dNETCDF)
   END SUBROUTINE readObs_timeStep
 
   SUBROUTINE readObs_AllTimeStep(td_ncfile, ida_ts)
     type(ObsOutput),INTENT(IN)		:: td_ncfile
     INTEGER, DIMENSION(:), INTENT(OUT):: ida_ts
 
-    CALL debug(TRIM(td_ncfile%filename), 'In readObs_AllTimeStep : reading timeStep from ')
+    CALL debug(TRIM(td_ncfile%filename), 'In readObs_AllTimeStep : reading timeStep from ', tag=dNETCDF)
     CALL chkerr(nf90_get_var(td_ncfile%ncid, td_ncfile%i_tsid, ida_ts))
-    CALL debug('... done')
+    CALL debug('... done', tag=dNETCDF)
   END SUBROUTINE readObs_AllTimeStep
 	
 END MODULE ncconv_obs

@@ -1,0 +1,139 @@
+:general notice
+:Any time a new field is added to the name list:
+: - add a description field in the head
+: - add the field itself in the apprpriate section
+: - add the corresponding field to the exchange_param (com_tools.f90)
+: - modify the routines read_ep and write_ep (com_tools.f90) accordingly
+: - for each of these routines(read_ep and write_ep):
+:    - declare the associate locale variable and add it to the NAM_ep namelist block
+:    - add the statement to copy the variable (from ep to local variable before writing or from local to ep after reading)
+: - modify the printing routine print_ep (com_tools.f90) to account for the new variable
+: - modify the routine load_namelist (simulator.f90) to account for the new variable
+:    - declare the associate locale variable and add it to the appropriate namelist block
+:    - add the statement to copy the local variable to ep after reading
+:    -
+:
+:/
+:NAMELIST for wavelet problem
+:Note : for array variables, use a space separated list of values
+:
+:--NAM_general--- general parameters
+:   aga_action = string variable specifying the action of the run:
+:     - ASSIM for assimilation,
+:     - OBS to make twin obs,
+:     - DIRECT to run direct simulation
+:     - ADJOINT to run direct simulation followed by adjoint simulation
+:     - CTL to generate a control vector
+:     - BG to generate a Background control vector
+:     - OBS2BG (pseudo) inverses observation to get background
+:   ig_nctl (integer) size of the control vector
+:   lg_solve_all_together (logical) says if the direct and adjoint problems must be solved simultaneously,
+:       It must be set to .TRUE. only if the solver supports this feature
+:   ll_restart_from_previous (logical), restart the solver from the result of the previous iteration?
+:       Set it to .TRUE. only if the solver support this option
+:   input_dir , input directory, this variable specifies the directory containing input data
+:   output_dir, output directory, this variable specifies the directory in wich the program stores results
+:   ala_solver_path = path to the solver program
+:   ctl_fName  = name of the file containing the control vector and related information
+:   obs_fName  = observation file name
+:   dmt_fName  = direct model trajectory file name
+:   bctl_fName = background ctl file name
+:   ogap_fName = obsgap file name
+:/
+:--NAM_m1qn3---
+:  rg_xmin (real) Resolution in the control vector for the l¡ç norm (positive)
+:  rg_epsg (real) Stopping criterion that is based on the norm of the gradient of the cost function
+:  aga_norm(string) Norm that is used to test optimality (see the argument rg_epsg).
+:  ig_impres (integer) variable that controls the outputs on channel io
+:  ig_m1qn3io(integer) variable that will be taken as the channel number for the outputs
+:  iga_imode (integer array) Input mode of m1qn3 that tunes its behavior.
+:  ig_niter  (integer) Maximal number of iterations accepted for m1qn3 minimization.
+:  ig_nsimul (integer) Maximal number of simulations accepted for m1qn3 minimization
+:  ig_npairs (integer) numbers of pairs to save for hessian approximation
+:  ala_reverse (string) m1qn3 communication direction ('REVERSE' or 'DIRECT')
+:/
+:--NAM_obs---
+:  il_obs_level (INTEGER) observation level
+:  il_nobs_x (integer) number of observation along the x direction
+:  il_nobs_t (integer) number of observation along the t direction
+:  rl_sigmaR (real) standard deviation in observation error
+:/
+:--NAM_control---informations on the control variables
+:  rla_ctlt (real array) True parameters(amplitude, location, sigma)
+:  rla_b_ctl (real array) Background parameters(amplitude, location, sigma)
+:  rla_sigma_ctl (real array) standard deviation in parameters error(amplitude, location, sigma)
+:  ll_amplitude (logical) says if the amplitude is controlled
+:  ll_location (logical) says if the location of the Gaussian function is controlled
+:  ll_sigma (logical) says if the sigma of the Gaussian function is controlled
+:  rla_ctl_lb (real array) lower bound of acceptable values for the control variable
+:  rla_ctl_ub (real array) upper bound of acceptable values for the control variable
+:  lla_check_ctl_lb (logical array) Check lower bound of acceptable values for the control variable
+:  lla_check_ctl_ub (logical array) Check upper bound of acceptable values for the control variable
+:/
+:--NAM_regul--regularization weighting parameters
+:  rl_wb    (real)background weighting parameter
+:  rl_wGrad(real) weighting parameter for gradient regularization
+:/
+:--NAM_CS--- compressive sensing parameters
+:  rl_max_coef (real) max value for randomly generated coefficients
+:  rl_nz_ratio (real, ]0, 1[ ratio of nonzero coefficients for randomly andomly generated control vector
+:  rl_mes_fact (real) multiplicative factor between the number of measurements and the nomber of nonzero (nb_mes = rl_mes_fact*nb_nz)
+:              this variable is use for measurements (make_obs) in compressive sensing experiments
+:  rl_cs_reg (real) regularization parameter
+:/
+:
+:  ala_solver_path = './wlt_3d_db_wrk_proof_of_concept.out proof_of_concept.inp' for sequencial
+:  ala_solver_path = 'mpirun -np 4 wlt_3d_parallel_proof_of_concept.out proof_of_concept.inp' for parallel
+:  aga_paramf_path = 'proof_of_concept.inp'
+:
+&NAM_general
+  ala_action      = 'OBS',
+  ig_nctl         = 1,
+  input_dir       = 'input',
+  output_dir      = 'results',
+  ala_solver_path = 'mpirun -np 4 wlt_3d_parallel_proof_of_concept.out proof_of_concept.inp',
+  ctl_fName  = 'ctl.nc',
+  obs_fName  = 'obs.nc',
+  dmt_fName  = 'dmt.nc',
+  bctl_fName = 'b_ctl.nc',
+  ogap_fName = 'obsgap.nc',
+  ll_run_from_ctl          = F,
+  lg_solve_all_together    = F,
+  ll_restart_from_previous = F,
+/
+&NAM_m1qn3
+  rg_xmin      = 1.0e-16,
+  rg_epsg      = 1.0e-10,
+  aga_norm     = 'two',
+  ig_impres    = 3,
+  ig_m1qn3io   = 29,
+  iga_imode    = 0 0 1,
+  ig_niter     = 10,
+  ig_nsimul    = 20,
+  ig_npairs    =  5,
+  ala_reverse  = 'REVERSE',
+/
+&NAM_obs
+  il_obs_level =  4,
+  il_nobs_x    = 10,
+  il_nobs_t    = 10,
+  rl_sigmaR    = 0.1,
+/
+&NAM_control
+  rl_sigmaB    = 0.3,
+  ll_amplitude = .TRUE.,
+  ll_location  = .FALSE.,
+  ll_sigma     = .FALSE.,
+/
+&NAM_regul
+  ll_useGD     = .FALSE.,
+  rl_wGD       = 0.00e-02,
+  rl_wb        = 0.00e-00,
+  rl_wGrad     = 0.00e-05,
+/
+&NAM_CS
+  rl_max_coef  = 3.0,
+  rl_nz_ratio  = 0.04,
+  rl_mes_fact  = 10.0,
+  rl_cs_reg    = 1.00e-5
+/

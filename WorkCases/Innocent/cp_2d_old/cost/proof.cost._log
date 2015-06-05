@@ -1,0 +1,97 @@
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:13:30.496
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  5       1694     64     64 1.0000E-02         25         81        289        963       1694
+-2.0000E+00 0.0000E+00  5       1403     64     64 1.0000E-02         25         81        289        889       1403
+-3.0000E+00 0.0000E+00  5       1357     64     64 1.0000E-02         25         81        289        889       1357
+-4.0000E+00 0.0000E+00  5       1393     64     64 1.0000E-02         25         81        289        889       1393
+-5.0000E+00 0.0000E+00  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+-6.0000E+00 0.0000E+00  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+ 0.0000E+00 1.0000E-04  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:16:37.236
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  5       1121     64     64 1.0000E-02         25         81        289        817       1121
+-2.0000E+00 0.0000E+00  5        858     64     64 1.0000E-02         25         81        289        735        858
+-3.0000E+00 0.0000E+00  5        870     64     64 1.0000E-02         25         81        289        735        870
+-4.0000E+00 0.0000E+00  5        870     64     64 1.0000E-02         25         81        289        735        870
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:06.448
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:07.693
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:08.791
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:10.895
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:12.311
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:15.008
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:15.928
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:16.311
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:16.728
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:17.128
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:17.608
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:18.071
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:18.528
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:18.974
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:19.383
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:19.791
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:20.191
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/26/2012 (UTC:  -360)     at 10:17:20.600
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 12:51:55.051
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 13:25:17.883
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 13:42:10.189
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 13:48:05.102
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 13:53:22.709
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 14:05:17.670
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+-2.0000E+00 0.0000E+00  3        289     16     16 1.0000E-02         25         81        289          0          0
+ 0.0000E+00 1.0000E-04  3        289     16     16 1.0000E-02         25         81        289          0          0
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 17:27:31.466
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  5       1694     64     64 1.0000E-02         25         81        289        963       1694
+-2.0000E+00 0.0000E+00  5       1403     64     64 1.0000E-02         25         81        289        889       1403
+-3.0000E+00 0.0000E+00  5       1357     64     64 1.0000E-02         25         81        289        889       1357
+-4.0000E+00 0.0000E+00  5       1393     64     64 1.0000E-02         25         81        289        889       1393
+-5.0000E+00 0.0000E+00  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+% Run on      1 CPUs     on 06/28/2012 (UTC:  -360)     at 17:30:11.304
+% t,  dt,  j_lev,  nwlt,  nxyz(1),  nxyz(2),  eps,  nwlt(j=1),  nwlt(j=2),  nwlt(j=3),  nwlt(j=4),  nwlt(j=5)
+-1.0000E+00 0.0000E+00  5       1694     64     64 1.0000E-02         25         81        289        963       1694
+-2.0000E+00 0.0000E+00  5       1403     64     64 1.0000E-02         25         81        289        889       1403
+-3.0000E+00 0.0000E+00  5       1357     64     64 1.0000E-02         25         81        289        889       1357
+-4.0000E+00 0.0000E+00  5       1393     64     64 1.0000E-02         25         81        289        889       1393
+-5.0000E+00 0.0000E+00  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+-6.0000E+00 0.0000E+00  5       1379     64     64 1.0000E-02         25         81        289        889       1379
+ 0.0000E+00 1.0000E-04  5       1379     64     64 1.0000E-02         25         81        289        889       1379

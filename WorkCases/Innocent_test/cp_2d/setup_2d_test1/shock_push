@@ -1,2 +1,0 @@
-#!/bin/sh
-rsync -avz --cvs-exclude ./ vasilyev@shock.colorado.edu:/home/vasilyev/test_trunk/WorkCases/Innocent/cp_2d/setup_2d_test1/

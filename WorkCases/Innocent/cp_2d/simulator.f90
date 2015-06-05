@@ -218,16 +218,17 @@ IMPLICIT NONE
   
   !REAL(cp) :: rg_mu, rg_sigma, rg_v0, rg_omega, rg_alpha
   TYPE(exchange_param) :: tg_ep
+  INTEGER, SAVE :: im_iterCount, im_simulCount
 
   CHARACTER(LEN=*), PARAMETER :: ala_namelist = "simulator_namelist"
   CHARACTER(LEN=ip_snl) :: ala_inputfName
 
-  CALL debug( "In simulator; loading "//TRIM(ala_namelist) )
+  CALL debug( "In simulator; loading "//TRIM(ala_namelist), tag=dALLWAYS )
   CALL load_namelist(ala_namelist)
-  CALL debug( "In simulator; after loading "//TRIM(ala_namelist) )
+  CALL debug( "In simulator; after loading "//TRIM(ala_namelist), tag=dALLWAYS )
   !!!!!
   CALL init_solver(tg_ep, ig_nctl) !Initialize the solver
-  CALL debug( "In simulator; after  init_solver" )
+  CALL debug( "In simulator; after  init_solver", tag=dALLWAYS )
 !
   SELECT CASE(tg_ep%aa_simul_action)
     CASE (RUN_ASSIM) !data assimilation experiment
@@ -240,9 +241,9 @@ IMPLICIT NONE
       !WRITE(*, *) 'nothing to do for <'//TRIM(tg_ep%aa_solver_action)//'>'
     CASE (MAKE_OBS) !make observations for twin experiments
       tg_ep%aa_solver_action=MAKE_OBS
-			CALL debug( "In simulator; Calling run_solver -> MAKE_OBS" )
+      CALL debug( "In simulator; calling run_solver -> MAKE_OBS", tag=dALLWAYS )
       CALL run_solver(tg_ep)
-			CALL debug( "In simulator; after run_solver -> MAKE_OBS" )
+      CALL debug( "In simulator; after run_solver   -> MAKE_OBS", tag=dALLWAYS )
     CASE (RUN_DIRECT) ! direct model run recquired
       tg_ep%aa_solver_action=RUN_DIRECT
       CALL run_solver(tg_ep)
@@ -258,13 +259,12 @@ IMPLICIT NONE
       tg_ep%aa_solver_action=MAKE_BG
       CALL run_solver(tg_ep)
     CASE DEFAULT
-      WRITE(*, *) 'Unknow action <'//TRIM(tg_ep%aa_solver_action)//'>'
+      CALL debug('Unknow action <'//TRIM(tg_ep%aa_solver_action)//'>', tag=dALLWAYS)
       STOP
   END SELECT
   CALL set_ctlsize(tg_ep, 0)
-  WRITE(*, *) 'End of the main program @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@'
-  !STOP
-  !PAUSE
+  CALL debug('End of the main program @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@', tag=dALLWAYS)
+  
 CONTAINS
   
   SUBROUTINE load_namelist(fName)
@@ -274,7 +274,7 @@ CONTAINS
 
     REAL(cp) :: rl_sigmaR
     REAL(cp) :: rl_max_coef, rl_nz_ratio, rl_mes_fact, rl_cs_reg!CS parameters
-    REAL(cp) :: rl_wGD, rl_wb, rl_wGrad !regularization weighting parameters
+    REAL(cp) :: rl_wGD, rl_wb, rl_wGrad, rl_sigmaB !regularization weighting parameters
     LOGICAL  :: ll_amplitude, ll_location, ll_sigma, ll_restart_from_previous, ll_run_from_ctl, ll_useGD
     CHARACTER(LEN=ip_snl) :: dmt_fName, obs_fName, ogap_fName, ctl_fName, bctl_fName, input_dir, output_dir, ala_reverse
     CHARACTER(LEN=ip_snl) :: ala_action, ala_solver_path
@@ -313,6 +313,7 @@ CONTAINS
       rl_sigmaR
 
     NAMELIST/NAM_control/&
+      rl_sigmaB    ,&
       ll_amplitude ,&
       ll_location  ,&
       ll_sigma
@@ -359,6 +360,7 @@ CONTAINS
 
     tg_ep%aa_solver_path  = TRIM(ala_solver_path)
     tg_ep%aa_simul_action = TRIM(ala_action)
+    tg_ep%r_sigmaB    = rl_sigmaB
     tg_ep%l_amplitude = ll_amplitude
     tg_ep%l_location  = ll_location
     tg_ep%l_sigma     = ll_sigma
@@ -391,38 +393,39 @@ CONTAINS
     array_rformat = "(A,"//TRIM( NUM2STR(ig_nctl) )//RFORMAT//")"
     array_iformat = "(A,"//TRIM( NUM2STR(ig_nctl) )//IFORMAT//")"
 
-    CALL debug( ''             , 'Print_namelist_variables------------------' )
-    CALL debug( ''             , ' NAM_general *****************************' )
-    CALL debug( ''             , ' NAM_m1qn3 *******************************' )
-    CALL debug( rg_xmin        , '   rg_xmin   = ' )
-    CALL debug( rg_epsg        , '   rg_epsg   = ' )
-    CALL debug( aga_norm       , '   aga_norm  = ' )
-    CALL debug( ig_impres      , '   ig_impres = ' ) 
-    CALL debug( ig_m1qn3io     , '   ig_m1qn3io= ' ) 
-    CALL debug( iga_imode      , '   iga_imode = ' )
-    CALL debug( ig_niter       , '   ig_niter  = ' )
-    CALL debug( ig_nsimul      , '   ig_nsimul = ' )
-    CALL debug( ig_npairs      , '   ig_npairs = ' )
-    CALL debug( ''             , ' NAM_obs *********************************' )
-    !CALL debug( ig_nobs_x      , '   ig_nobs_x = ' )
-    !CALL debug( ig_nobs_t      , '   ig_nobs_t = ' )
-    !CALL debug( rg_sigmaR      , '   rg_sigmaR = ' )
-    CALL debug( ''             , ' NAM_control *****************************' )
-    CALL debug( ig_nctl        , '   ig_nctl       = ' )
-    !CALL debug( rga_ctlt       , '   rga_ctlt      = ' )
-    !CALL debug( rga_b_ctl      , '   rga_b_ctl     = ' )
-    !CALL debug( rga_sigma_ctl  , '   rga_sigma_ctl = ' )
-    !CALL debug( lg_amplitude   , '   lg_amplitude  = ' )
-    !CALL debug( lg_location    , '   lg_location   = ' )
-    !CALL debug( lg_sigma       , '   lg_sigma      = ' )
-    CALL debug( ''             ,' NAM_model *******************************' )
-    !CALL debug( rg_mu          , '   rg_mu    = ' )
-    !CALL debug( rg_sigma       , '   rg_sigma = ' )
-    !CALL debug( rg_v0          , '   rg_v0    = ' )
-    !CALL debug( rg_omega       , '   rg_omega = ' )
-    CALL debug( ''             ,' Other *******************************' )
-    CALL debug( lg_solve_all_together       , '   lg_solve_all_together = ' )
-    CALL debug( ''             , 'End of print_namelist_variables ##########' )
+    CALL debug( ''             , 'Print_namelist_variables------------------', tag=dALLWAYS )
+    CALL debug( ''             , ' NAM_general *****************************', tag=dALLWAYS )
+    CALL debug( ''             , ' NAM_m1qn3 *******************************', tag=dALLWAYS )
+    CALL debug( rg_xmin        , '   rg_xmin   = ', tag=dALLWAYS )
+    CALL debug( rg_epsg        , '   rg_epsg   = ', tag=dALLWAYS )
+    CALL debug( aga_norm       , '   aga_norm  = ', tag=dALLWAYS )
+    CALL debug( ig_impres      , '   ig_impres = ', tag=dALLWAYS )
+    CALL debug( ig_m1qn3io     , '   ig_m1qn3io= ', tag=dALLWAYS )
+    CALL debug( iga_imode      , '   iga_imode = ', tag=dALLWAYS )
+    CALL debug( ig_niter       , '   ig_niter  = ', tag=dALLWAYS )
+    CALL debug( ig_nsimul      , '   ig_nsimul = ', tag=dALLWAYS )
+    CALL debug( ig_npairs      , '   ig_npairs = ', tag=dALLWAYS )
+    CALL debug( ''             , ' NAM_obs *********************************', tag=dALLWAYS )
+    !CALL debug( ig_nobs_x      , '   ig_nobs_x = ', tag=dALLWAYS )
+    !CALL debug( ig_nobs_t      , '   ig_nobs_t = ', tag=dALLWAYS )
+    !CALL debug( rg_sigmaR      , '   rg_sigmaR = ', tag=dALLWAYS )
+    CALL debug( ''             , ' NAM_control *****************************', tag=dALLWAYS )
+    CALL debug( ig_nctl        , '   ig_nctl       = ', tag=dALLWAYS )
+    !CALL debug( rga_ctlt       , '   rga_ctlt      = ', tag=dALLWAYS )
+    !CALL debug( rga_b_ctl      , '   rga_b_ctl     = ', tag=dALLWAYS )
+    !CALL debug( rga_sigma_ctl  , '   rga_sigma_ctl = ', tag=dALLWAYS )
+    !CALL debug( rl_sigmaB      , '   rl_sigmaB     = ', tag=dALLWAYS )
+    !CALL debug( lg_amplitude   , '   lg_amplitude  = ', tag=dALLWAYS )
+    !CALL debug( lg_location    , '   lg_location   = ', tag=dALLWAYS )
+    !CALL debug( lg_sigma       , '   lg_sigma      = ', tag=dALLWAYS )
+    !CALL debug( ''             ,' NAM_model *******************************', tag=dALLWAYS )
+    !CALL debug( rg_mu          , '   rg_mu    = ', tag=dALLWAYS )
+    !CALL debug( rg_sigma       , '   rg_sigma = ', tag=dALLWAYS )
+    !CALL debug( rg_v0          , '   rg_v0    = ', tag=dALLWAYS )
+    !CALL debug( rg_omega       , '   rg_omega = ', tag=dALLWAYS )
+    CALL debug( ''             ,' Other *******************************', tag=dALLWAYS )
+    CALL debug( lg_solve_all_together       , '   lg_solve_all_together = ', tag=dALLWAYS )
+    CALL debug( ''             , 'End of print_namelist_variables ##########', tag=dALLWAYS )
   END SUBROUTINE print_namelist_variables
   
   !> run data assimilation experiment
@@ -433,11 +436,14 @@ CONTAINS
     CALL init_assim()
     OPEN(UNIT=ip_ctl_out, FILE='rt_ctl_evolution.dat', STATUS='REPLACE',FORM='FORMATTED')
     OPEN(UNIT=ip_grad_out,FILE='rt_grad_evolution.dat',STATUS='REPLACE',FORM='FORMATTED')
+    OPEN(UNIT=ip_cost_evol, FILE='rt_cost_all_evol.dat', STATUS='REPLACE',FORM='FORMATTED')
 
+		im_iterCount = 0
+		im_simulCount= -1 !to account for the initialization
     !initialization of the minimizer
     ig_indic = SIMUL_COSTGRAD
     CALL simulator(ig_indic, ig_nctl, rga_ctl, rg_cost, rga_grad, iga_wa, rga_wa, dga_wa )
-    CALL debug('', 'After initialization of the minimizer')
+    CALL debug('', 'After initialization of the minimizer', tag=dALLWAYS)
     !CALL dpause()
     SELECT CASE (ig_indic)
     CASE (SIMUL_IMPOSSIBLE)!impossible to compute the cost function and/or its gradient at the given ctl
@@ -451,21 +457,22 @@ CONTAINS
     !
     END SELECT
 
-    CALL debug(ig_niter, 'Before call to m1qn3,ig_niter = ')
+    CALL debug(ig_niter, 'Before call to m1qn3,ig_niter = ', tag=dALLWAYS)
 !!$    CALL dpause()
-    rg_df1 = rg_cost*0.75_cp
+    rg_df1 = rg_cost!*0.75_cp
     SELECT CASE(ig_reverse)
       CASE(M1QN3_REVERSE)
         CALL m1qn3_reverse_driver()
       CASE(M1QN3_DIRECT)
         CALL m1qn3_direct_driver()
     END SELECT
-    CALL debug(ig_niter, 'After call to m1qn3,ig_niter = ')
+    CALL debug(ig_niter, 'After call to m1qn3,ig_niter = ', tag=dALLWAYS)
 !!$    CALL dpause()
     CLOSE(ip_ctl_out)
     CLOSE(ip_grad_out)
+    CLOSE(ip_cost_evol)
     CALL clean_assim()
-    CALL debug('', 'After clean_assim ')
+    CALL debug('', 'After clean_assim ', tag=dALLWAYS)
     CALL write_ep_data(tg_ep, ACTL_DATA, OUTPUT_FILE, 'Simulator for ANALYSIS') !saving the analysed ctl
     CALL write_ep_data(tg_ep, BCTL_DATA, OUTPUT_FILE, 'Simulator for BACKGROUND')! saving the background
     !Saving the analysed trajectory
@@ -509,7 +516,7 @@ CONTAINS
     !2 - computing the cost function and its gradient at the initial control variable
     !CALL init_assim
 
-    CALL debug('', 'In M1QN3_driver')
+    CALL debug('', 'In M1QN3_driver', tag=dALLWAYS)
 
     !Setting the communication mode
     ig_reverse = M1QN3_REVERSE !set reverse communication on
@@ -596,14 +603,18 @@ CONTAINS
           END IF
        END IF!(il_nb_outOfBound/=0)
        tg_ep%l_first_simul = .FALSE.
+       im_simulCount = im_simulCount+1
+       WRITE(ip_cost_evol, *)"Iter ", im_iterCount, "Simul ", im_simulCount, ": cots = ", tg_ep%r_cost
     CASE(SIMUL_NOTHING)! m1qn3 is moving to the next iteration
       WRITE(ip_ctl_out, FMT=array_format)rda_ctl+tg_ep%ra_b_ctl, tg_ep%r_cost
       WRITE(ip_grad_out, FMT=array_format)rda_grad
-      CALL debug('', ' In simulator::simulator; m1qn3 moving to the next iteration ')
+      CALL debug('', ' In simulator::simulator; m1qn3 moving to the next iteration ', tag=dALLWAYS)
       tg_ep%aa_solver_action = RUN_NOTHING
       CALL run_solver(tg_ep)
+      im_iterCount = im_iterCount+1
+      WRITE(ip_cost_evol, *)"Moving to the nex iteration ---------------------- "
     CASE DEFAULT !This value of indic is not supported
-      CALL debug(id_indic, ' In simulator::simulator; indic value not supported: ')
+      CALL debug(id_indic, ' In simulator::simulator; indic value not supported: ', tag=dALLWAYS)
       STOP
     END SELECT!( id_indic == M1QN3_COSTGRAD)
 
@@ -619,13 +630,13 @@ CONTAINS
     !REAL(cp), DIMENSION(:, :), ALLOCATABLE :: rla_obs
     !INTEGER :: il_nbCol
     
-    CALL debug('', 'Entering init_assim')
+    CALL debug('', 'Entering init_assim', tag=dALLWAYS)
     IF(ig_nctl<=0)THEN
        WRITE(*,*) ' In init_assim : zero or negative size control vector'
        STOP
     END IF
     ig_ndz = 4*ig_nctl + ig_npairs*( 2*ig_nctl + 1 )
-    CALL debug('', ' In init_assim : allocating space for optimization process')
+    CALL debug('', ' In init_assim : allocating space for optimization process', tag=dALLWAYS)
     ALLOCATE(&
          rga_ctl (ig_nctl),&
          rga_grad(ig_nctl),&
@@ -634,60 +645,60 @@ CONTAINS
     
     rga_ctl = tg_ep%ra_ctl
     
-    CALL debug('', 'Exiting init_assim ')
+    CALL debug('', 'Exiting init_assim ', tag=dALLWAYS)
   END SUBROUTINE init_assim
   
   SUBROUTINE clean_assim()
-    CALL debug('', ' In clean_assim : deallocating assim variables')
+    CALL debug('', ' In clean_assim : deallocating assim variables', tag=dALLWAYS)
     DEALLOCATE(rga_ctl, rga_grad, rga_dz)
   END SUBROUTINE clean_assim
 
   SUBROUTINE m1qn3_print_stat(id_omode, id_niter, id_nsim)
     INTEGER, INTENT(IN) :: id_omode, id_niter, id_nsim
-    CALL debug('', 'm1qn3_print_stat:: output from m1qn3 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$')
-    CALL debug(id_niter, '  **Number of iterations = ')
-    CALL debug(id_nsim , '  **Number of simulations = ')
-    CALL debug(id_omode, '  **M1QN3 ends with output mode = ')
+    CALL print_var('', 'm1qn3_print_stat:: output from m1qn3 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$')
+    CALL print_var(id_niter, '  **Number of iterations = ')
+    CALL print_var(id_nsim , '  **Number of simulations = ')
+    CALL print_var(id_omode, '  **M1QN3 ends with output mode = ')
     SELECT CASE(id_omode)
     CASE (0)
-       CALL debug('', '  The simulator ask to stop by returning the value indic = 0')
+       CALL print_var('', '  The simulator ask to stop by returning the value indic = 0')
     CASE (1)
-       CALL debug('', '  Normal way of stopping for m1qn3: the test on the gradient is satisfied')
+       CALL print_var('', '  Normal way of stopping for m1qn3: the test on the gradient is satisfied')
     CASE (2)
-       CALL debug('', '  One of the input arguments is not well initialized')
-       !CALL debug('', '    - n <= 0, niter <= 0, nsim <= 0, dxmin <= 0.0 or epsg not in ]0, 1[;')
+       CALL print_var('', '  One of the input arguments is not well initialized')
+       !CALL print_var('', '    - n <= 0, niter <= 0, nsim <= 0, dxmin <= 0.0 or epsg not in ]0, 1[;')
        IF(ig_nctl<=0)&
-            CALL debug(ig_nctl,   '     * n <= 0, current value = ')
+            CALL print_var(ig_nctl,   '     * n <= 0, current value = ')
        IF(ig_niter<=0)&
-            CALL debug(ig_niter,  '     * niter <= 0, current value = ')
+            CALL print_var(ig_niter,  '     * niter <= 0, current value = ')
        IF(ig_nsimul<=0)&
-            CALL debug(ig_nsimul, '     * nsim <= 0, current value = ')
+            CALL print_var(ig_nsimul, '     * nsim <= 0, current value = ')
        IF(rg_xmin<=0)&
-            CALL debug(rg_xmin,   '     * dxmin <= 0, current value = ')
+            CALL print_var(rg_xmin,   '     * dxmin <= 0, current value = ')
        IF(rg_epsg<=0)&
-            CALL debug(rg_epsg,   '     * epsg not in ]0, 1[, current value = ')
+            CALL print_var(rg_epsg,   '     * epsg not in ]0, 1[, current value = ')
        IF( (iga_imode(1)==0).AND.(ig_ndz< 6*ig_nctl+1) )THEN!DIS mode
-          CALL debug('', '    - Running DIS mode: this mode assumes ndz < 6n + 1')
-          CALL debug((/ig_ndz, 6*ig_nctl+1/), '     * actual values, ndz, 6n+1 = ')
+          CALL print_var('', '    - Running DIS mode: this mode assumes ndz < 6n + 1')
+          CALL print_var((/ig_ndz, 6*ig_nctl+1/), '     * actual values, ndz, 6n+1 = ')
        ELSE IF( (iga_imode(1)==1).AND.(ig_ndz< 6*ig_nctl+1) )THEN!SIS mode
-          CALL debug('', '    - Running SIS mode: this mode assumes ndz < 5n + 1')
-          CALL debug((/ig_ndz, 5*ig_nctl+1/), '     * actual values, ndz, 5n+1 = ')
+          CALL print_var('', '    - Running SIS mode: this mode assumes ndz < 5n + 1')
+          CALL print_var((/ig_ndz, 5*ig_nctl+1/), '     * actual values, ndz, 5n+1 = ')
        END IF
-       CALL debug('', '    - the contents of iz is not good for a warm restart,')
-       CALL debug('', '    - the starting point is almost optimal')
+       CALL print_var('', '    - the contents of iz is not good for a warm restart,')
+       CALL print_var('', '    - the starting point is almost optimal')
     CASE (3)
-       CALL debug('', '  The line search is blocked on tmax')
+       CALL print_var('', '  The line search is blocked on tmax')
     CASE (4)
-       CALL debug('', '  The maximal number of iterations is reached')
+       CALL print_var('', '  The maximal number of iterations is reached')
     CASE (5)
-       CALL debug('', '  The maximal number of simulation is reached')
+       CALL print_var('', '  The maximal number of simulation is reached')
     CASE (6)
-       CALL debug('', '  Stop on dxmin during the line-search')
+       CALL print_var('', '  Stop on dxmin during the line-search')
     CASE (7)
-       CALL debug('', '  Non negative dot product <g,d> or <y,s>')
+       CALL print_var('', '  Non negative dot product <g,d> or <y,s>')
     CASE DEFAULT
-       CALL debug('', '  Unknown output mode')
+       CALL print_var('', '  Unknown output mode')
     END SELECT
-    CALL debug('', 'm1qn3_print_stat:: $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$')
+    CALL print_var('', 'm1qn3_print_stat:: $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$')
   END SUBROUTINE m1qn3_print_stat
 END PROGRAM simul

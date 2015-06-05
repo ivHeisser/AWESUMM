@@ -1,0 +1,90 @@
+Entering init_assim
+ In init_assim : allocating space for optimization process
+Exiting init_assim 
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  0.00000E+00
+  Control vector           (ctl) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Gradient of the cost fnc(grad) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+forrtl: No such file or directory
+forrtl: severe (29): file not found, unit 69, file /panfs/storage.local/genacc/home/isouopgui/trunk/WorkCases/Innocent/concept_problem/test_moab/runtime_obs.dat
+Image              PC                Routine            Line        Source             
+model_test         00000000004A3E5A  Unknown               Unknown  Unknown
+model_test         00000000004A29D5  Unknown               Unknown  Unknown
+model_test         000000000045A836  Unknown               Unknown  Unknown
+model_test         0000000000418B05  Unknown               Unknown  Unknown
+model_test         00000000004182C1  Unknown               Unknown  Unknown
+model_test         0000000000421D8D  Unknown               Unknown  Unknown
+model_test         0000000000405D11  Unknown               Unknown  Unknown
+model_test         0000000000403C83  Unknown               Unknown  Unknown
+model_test         0000000000402B9C  Unknown               Unknown  Unknown
+libc.so.6          000000340B81EC9D  Unknown               Unknown  Unknown
+model_test         0000000000402A99  Unknown               Unknown  Unknown
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  0.00000E+00
+  Control vector           (ctl) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Gradient of the cost fnc(grad) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+forrtl: No such file or directory
+forrtl: severe (29): file not found, unit 69, file /panfs/storage.local/genacc/home/isouopgui/trunk/WorkCases/Innocent/concept_problem/test_moab/runtime_obsgap.dat
+Image              PC                Routine            Line        Source             
+model_test         00000000004A3E5A  Unknown               Unknown  Unknown
+model_test         00000000004A29D5  Unknown               Unknown  Unknown
+model_test         000000000045A836  Unknown               Unknown  Unknown
+model_test         0000000000418B05  Unknown               Unknown  Unknown
+model_test         00000000004182C1  Unknown               Unknown  Unknown
+model_test         0000000000421D8D  Unknown               Unknown  Unknown
+model_test         0000000000408116  Unknown               Unknown  Unknown
+model_test         000000000040313C  Unknown               Unknown  Unknown
+model_test         0000000000402B9C  Unknown               Unknown  Unknown
+libc.so.6          000000340B81EC9D  Unknown               Unknown  Unknown
+model_test         0000000000402A99  Unknown               Unknown  Unknown
+Resuming run_direct
+In M1QN3_driver
+ m1qn3_print_stat:: output from m1qn3 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+  **Number of iterations =     0
+  **Number of simulations =     1
+  **M1QN3 ends with output mode =     2
+   One of the input arguments is not well initialized. This can be:
+     - n <= 0, niter <= 0, nsim <= 0, dxmin <= 0.0 or epsg mot in ]0, 1[;
+     - ndz < 5n + 1 (in SIS mode) or ndz < 6n + 1 (in DIS mode)
+     - the contents of iz is not correct for a warm restart,
+     - the starting point is almost optimal
+ m1qn3_print_stat:: $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+ In clean_assim : deallocating assim variables
+After clean_assim 
+ In free_ep : deallocating exchange parameter structure
+ End of the main program @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@

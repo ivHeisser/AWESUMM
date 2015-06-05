@@ -117,8 +117,102 @@ IMPLICIT NONE
     MODULE PROCEDURE infCount_sp_real_array1D
     MODULE PROCEDURE infCount_dp_real_array1D
  END INTERFACE
-
+ 
+	INTEGER, PARAMETER, PRIVATE :: NB_DTAG = 7
+	LOGICAL, DIMENSION (NB_DTAG), SAVE :: iga_dflags = (/&
+		.TRUE.,&  !> flag for debug message that are allways displayed
+		.TRUE.,& !> flag for debug message with no tag
+		.FALSE.,& !> io flag
+		.FALSE.,& !> memory flag
+		.FALSE.,& !> netcdf flag
+		.FALSE.,& !> results flag
+		.FALSE.& !> trace flag
+	/)
+	!> global flags to control the debug messages
+	INTEGER, PARAMETER :: &
+		dALLWAYS= 1,& !>index of the debug massage that are allways displayed
+		dNOTAG  = 2,& !>index of the debug with no tag
+		dIO     = 3,& !>index of the debug tag for IO
+		dMEMORY = 4,& !>index of the debug tag for memory
+		dNETCDF = 5,& !>index of the debug tag for netcdf
+		dRESULT = 6,& !>index of the debug tag for result
+		dTRACE  = 7   !>index of the debug tag for trace, to control the trace at run
+		
 CONTAINS
+
+	!> \brief Sends a command to the shell as if it had been typed at the command line.
+	!! PARAM[in] ada_command command to run
+	!! PARAM[in] id_status optional argument to ruturn the running status
+	!! If the id_status is present, it contains the running status of the command. Otherwise, the program aborts if the running status is different from 0
+	!<
+	SUBROUTINE system_run(ada_command, id_status)
+    !USE IFPORT
+    CHARACTER(LEN=*), INTENT(IN)   :: ada_command
+    INTEGER, INTENT(OUT), OPTIONAL :: id_status
+		!local var
+		INTEGER(4) il_status, il_errnum
+		
+		CALL debug('Entering system_run ...................')
+		CALL debug(TRIM(ada_command), '  command = ')
+		CALL SYSTEM( TRIM(ada_command))
+		il_status = 0
+		SELECT CASE (il_status)
+			CASE (0) !success, nothing to do
+			CASE (-1) !
+				CALL debug(TRIM(ada_command), '  error running the command: ', tag=dALLWAYS)
+				!il_errnum = ierrno( )
+				!CALL debug(il_errnum, '  the error number is: ', tag=dALLWAYS)
+			CASE DEFAULT
+				CALL debug(TRIM(ada_command), '  abnormal things hapenned while running the command: ', tag=dALLWAYS)
+		END SELECT
+		
+		IF( PRESENT(id_status) ) THEN
+			id_status = il_status
+		ELSE
+			IF(il_status .NE. 0) THEN
+				CALL debug(il_status, '  the return status is : ', tag=dALLWAYS)
+				CALL ABORT()
+			END IF
+		END IF
+		CALL debug('Exiting system_run ...................')
+		
+	END SUBROUTINE system_run
+
+	
+	!> \brief set the debug flags
+	!! PARAM[in] notag flag of debug message with no tag
+	!! PARAM[in] io flag of debug message tagged as IO
+	!! PARAM[in] mem flag of debug message tagged as memory
+	!! PARAM[in] nc flag of debug message tagged as netcdf
+	!! PARAM[in] res flag of debug message tagged as result
+	!! PARAM[in] tr flag of debug message tagged as trace
+	!<
+	SUBROUTINE set_debugFlag(notag, io, mem, nc, res, tr)
+		LOGICAL, OPTIONAL, INTENT(IN) :: notag, io, mem, nc, res, tr
+		IF ( PRESENT( notag) ) iga_dflags(dNOTAG) = notag
+		IF ( PRESENT( io   ) ) iga_dflags(dIO) = io
+		IF ( PRESENT( mem  ) ) iga_dflags(dMEMORY) = mem
+		IF ( PRESENT( nc   ) ) iga_dflags(dNETCDF) = nc
+		IF ( PRESENT( res  ) ) iga_dflags(dRESULT) = res
+		IF ( PRESENT( tr   ) ) iga_dflags(dTRACE) = tr
+	END SUBROUTINE set_debugFlag
+
+	!> \brief get the debug flag associated with a tag
+	!! 
+	!<
+	FUNCTION debug_flag(id_tag) RESULT(ll_flag)
+		INTEGER, OPTIONAL, INTENT(IN) :: id_tag
+		!local vars
+		INTEGER :: il_tag
+		LOGICAL :: ll_flag
+
+		IF( PRESENT(id_tag) )THEN
+			il_tag = MIN(id_tag, NB_DTAG)
+		ELSE
+			il_tag = dNOTAG
+		END IF
+		ll_flag = iga_dflags(il_tag)
+	END FUNCTION debug_flag
 
   !>pause function
   SUBROUTINE dpause(ada_val)
@@ -473,87 +567,99 @@ CONTAINS
   END SUBROUTINE print_dp_real_array2D
   
 !debug routines
-  SUBROUTINE debug_string_val(ada_val)
+  SUBROUTINE debug_string_val(ada_val, tag)
     CHARACTER(LEN=*), INTENT(IN) :: ada_val
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_string('', ada_val)
+    IF( debug_flag(tag) ) CALL print_string('', ada_val)
   END SUBROUTINE debug_string_val
   
-  SUBROUTINE debug_string(ada_val, ada_description)
+  SUBROUTINE debug_string(ada_val, ada_description, tag)
     CHARACTER(LEN=*), INTENT(IN) :: ada_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_string(ada_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_string(ada_val, ada_description)
   END SUBROUTINE debug_string
   
-  SUBROUTINE debug_integer(id_val, ada_description)
+  SUBROUTINE debug_integer(id_val, ada_description, tag)
     INTEGER, INTENT(IN) :: id_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_integer(id_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_integer(id_val, ada_description)
   END SUBROUTINE debug_integer
   
-  SUBROUTINE debug_sp_real(rd_val, ada_description)
+  SUBROUTINE debug_sp_real(rd_val, ada_description, tag)
     REAL(sp), INTENT(IN) :: rd_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_sp_real(rd_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_sp_real(rd_val, ada_description)
   END SUBROUTINE debug_sp_real
   
-  SUBROUTINE debug_dp_real(rd_val, ada_description)
+  SUBROUTINE debug_dp_real(rd_val, ada_description, tag)
     REAL(dp), INTENT(IN) :: rd_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_dp_real(rd_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_dp_real(rd_val, ada_description)
   END SUBROUTINE debug_dp_real
   
-  SUBROUTINE debug_logical(ld_val, ada_description)
+  SUBROUTINE debug_logical(ld_val, ada_description, tag)
     LOGICAL, INTENT(IN) :: ld_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_logical(ld_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_logical(ld_val, ada_description)
   END SUBROUTINE debug_logical
   
-  SUBROUTINE debug_integer_array1D(ida_val, ada_description)
+  SUBROUTINE debug_integer_array1D(ida_val, ada_description, tag)
     INTEGER, DIMENSION(:), INTENT(IN) :: ida_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
 
-    IF(LP_DEBUG) CALL print_integer_array1D(ida_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_integer_array1D(ida_val, ada_description)
   END SUBROUTINE debug_integer_array1D
   
-  SUBROUTINE debug_sp_real_array1D(rda_val, ada_description)
+  SUBROUTINE debug_sp_real_array1D(rda_val, ada_description, tag)
     REAL(sp), DIMENSION(:), INTENT(IN) :: rda_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_sp_real_array1D(rda_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_sp_real_array1D(rda_val, ada_description)
   END SUBROUTINE debug_sp_real_array1D
   
-  SUBROUTINE debug_dp_real_array1D(rda_val, ada_description)
+  SUBROUTINE debug_dp_real_array1D(rda_val, ada_description, tag)
     REAL(dp), DIMENSION(:), INTENT(IN) :: rda_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_dp_real_array1D(rda_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_dp_real_array1D(rda_val, ada_description)
   END SUBROUTINE debug_dp_real_array1D
   
-  SUBROUTINE debug_integer_array2D(ida_val, ada_description)
+  SUBROUTINE debug_integer_array2D(ida_val, ada_description, tag)
     INTEGER, DIMENSION(:,:), INTENT(IN) :: ida_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
 
-    IF(LP_DEBUG) CALL print_integer_array2D(ida_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_integer_array2D(ida_val, ada_description)
   END SUBROUTINE debug_integer_array2D
   
-  SUBROUTINE debug_sp_real_array2D(rda_val, ada_description)
+  SUBROUTINE debug_sp_real_array2D(rda_val, ada_description, tag)
     REAL(sp), DIMENSION(:,:), INTENT(IN) :: rda_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
 
-    IF(LP_DEBUG) CALL print_sp_real_array2D(rda_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_sp_real_array2D(rda_val, ada_description)
   END SUBROUTINE debug_sp_real_array2D
   
-  SUBROUTINE debug_dp_real_array2D(rda_val, ada_description)
+  SUBROUTINE debug_dp_real_array2D(rda_val, ada_description, tag)
     REAL(dp), DIMENSION(:,:), INTENT(IN) :: rda_val
     CHARACTER(LEN=*), INTENT(IN) :: ada_description
+		INTEGER, OPTIONAL, INTENT(IN) :: tag
     
-    IF(LP_DEBUG) CALL print_dp_real_array2D(rda_val, ada_description)
+    IF( debug_flag(tag) ) CALL print_dp_real_array2D(rda_val, ada_description)
   END SUBROUTINE debug_dp_real_array2D
 
   !NOTHINg interface

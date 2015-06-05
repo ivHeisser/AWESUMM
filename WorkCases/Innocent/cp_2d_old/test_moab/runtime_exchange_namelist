@@ -1,0 +1,23 @@
+ &NAM_INFO
+ IL_NCTL =           3,
+ OBS_FILENAME    = runtime_obs.dat                                                                 ,
+ OBSGAP_FILENAME = runtime_obsgap.dat                                                              
+ /
+ &NAM_EP
+ ALA_ACTION      = GRAD      ,
+ RL_MU   =   1.00000000000000     ,
+ RL_SIGMA        =  0.100000000000000     ,
+ RL_V0   =  0.500000000000000     ,
+ RL_OMEGA        =   6.28318000000000     ,
+ LL_AMPLITUDE    = F,
+ LL_LOCATION     = F,
+ LL_SIGMA        = T,
+ IL_NOBS_X       =          10,
+ IL_NOBS_T       =          10,
+ RL_SIGMAR       =  0.100000000000000     ,
+ RL_COST =  0.750000001581554     ,
+ RLA_CTL =  0.499956179191237     ,  0.500013303939788     ,  0.000000000000000E+000,
+ RLA_GRAD        = -9.545959631884759E-005, -1.721292918593909E-004,  0.000000000000000E+000,
+ RLA_B_CTL       =   1.00000000000000     ,  0.000000000000000E+000,  0.150000000000000     ,
+ RLA_SIGMA_CTL   = 2*0.000000000000000E+000  ,   1.00000000000000     
+ /

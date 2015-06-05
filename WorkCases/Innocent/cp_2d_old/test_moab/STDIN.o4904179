@@ -1,0 +1,794 @@
+Entering init_assim
+ In init_assim : allocating space for optimization process
+Exiting init_assim 
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  0.00000E+00
+  Control vector           (ctl) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Gradient of the cost fnc(grad) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.00000E+00
+  rl_alpha =  0.00000E+00
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  4.50000E+00
+In cost: writing obsgap, tg_obs%ra_obsgap =  0.00000E+00-2.00000E+00-1.00000E+00-2.00000E+00
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  4.50000E+00
+  Control vector           (ctl) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Gradient of the cost fnc(grad) =  0.00000E+00 0.00000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -5.00000E+00-1.50000E+01 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+In M1QN3_driver
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  4.50000E+00
+  Control vector           (ctl) =  1.35000E-01 4.05000E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -5.00000E+00-1.50000E+01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.13500E+00
+  rl_alpha =  4.05000E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  1.28767E+00
+In cost: writing obsgap, tg_obs%ra_obsgap =  1.35000E-01-1.46000E+00-5.50000E-02-6.50000E-01
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  1.28767E+00
+  Control vector           (ctl) =  1.35000E-01 4.05000E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -5.00000E+00-1.50000E+01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -2.03000E+00-5.55000E+00 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  1.28767E+00
+  Control vector           (ctl) =  2.26725E-01 6.43029E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.03000E+00-5.55000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.22673E+00
+  rl_alpha =  6.43029E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  8.08042E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  2.26725E-01-1.13025E+00 5.12784E-01 1.55813E-01
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  8.08042E-01
+  Control vector           (ctl) =  2.26725E-01 6.43029E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.03000E+00-5.55000E+00 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -2.34923E-01 1.27837E-01 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  8.08042E-01
+  Control vector           (ctl) =  2.36915E-01 6.38244E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.34923E-01 1.27837E-01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.23691E+00
+  rl_alpha =  6.38244E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  8.03988E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  2.36915E-01-1.12484E+00 5.13402E-01 1.51646E-01
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  8.03988E-01
+  Control vector           (ctl) =  2.36915E-01 6.38244E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.34923E-01 1.27837E-01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -2.22879E-01 1.34021E-01 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  8.03988E-01
+  Control vector           (ctl) =  5.69500E-01 4.61415E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.22879E-01 1.34021E-01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.56950E+00
+  rl_alpha =  4.61415E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.53992E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  5.69500E-01-9.69085E-01 4.92330E-01-4.62543E-02
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.53992E-01
+  Control vector           (ctl) =  5.69500E-01 4.61415E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -2.22879E-01 1.34021E-01 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb =  4.64905E-02-7.66967E-02 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.53992E-01
+  Control vector           (ctl) =  4.94557E-01 5.03353E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  4.64905E-02-7.66967E-02 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49456E+00
+  rl_alpha =  5.03353E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50028E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.94557E-01-1.00209E+00 5.01263E-01 4.61567E-03
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50028E-01
+  Control vector           (ctl) =  4.94557E-01 5.03353E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  4.64905E-02-7.66967E-02 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -1.65455E-03 1.26280E-02 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50028E-01
+  Control vector           (ctl) =  5.00923E-01 4.99467E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.65455E-03 1.26280E-02 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.50092E+00
+  rl_alpha =  4.99467E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50001E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  5.00923E-01-9.99610E-01 4.99858E-01-6.75033E-04
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50001E-01
+  Control vector           (ctl) =  5.00923E-01 4.99467E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.65455E-03 1.26280E-02 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb =  4.96377E-04-1.42282E-03 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50001E-01
+  Control vector           (ctl) =  5.00080E-01 4.99957E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  4.96377E-04-1.42282E-03 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.50008E+00
+  rl_alpha =  4.99957E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  5.00080E-01-9.99963E-01 4.99993E-01-5.00607E-05
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  5.00080E-01 4.99957E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  4.96377E-04-1.42282E-03 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb =  6.03456E-05-6.62930E-05 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99983E-01 4.99987E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  6.03456E-05-6.62930E-05 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49998E+00
+  rl_alpha =  4.99987E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.99983E-01-1.00003E+00 4.99957E-01-5.61805E-05
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99983E-01 4.99987E-01 0.00000E+00
+  Gradient of the cost fnc(grad) =  6.03456E-05-6.62930E-05 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -1.45715E-04-4.30127E-04 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99867E-01 5.00056E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.45715E-04-4.30127E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49987E+00
+  rl_alpha =  5.00056E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.99867E-01-1.00008E+00 4.99979E-01 3.45342E-05
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99867E-01 5.00056E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.45715E-04-4.30127E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -1.97766E-04-2.14496E-04 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99965E-01 4.99998E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.97766E-04-2.14496E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49996E+00
+  rl_alpha =  4.99998E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.99965E-01-1.00004E+00 4.99960E-01-4.19290E-05
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99965E-01 4.99998E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.97766E-04-2.14496E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -1.53892E-04-3.96250E-04 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99943E-01 5.00036E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.53892E-04-3.96250E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49994E+00
+  rl_alpha =  5.00036E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.99943E-01-1.00002E+00 5.00016E-01 5.18931E-05
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99943E-01 5.00036E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -1.53892E-04-3.96250E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -9.69769E-06 1.56814E-04 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <COST>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = COST      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99956E-01 5.00013E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -9.69769E-06 1.56814E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In init_cost, calling read_obs
+In init_cost, read_obs completed
+In cost: starting %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+In direct 
+  rl_x0,   =  1.49996E+00
+  rl_alpha =  5.00013E-01
+SIZE(rda_traj) =     4
+In direct ending 
+In cost: rd_cost =  7.50000E-01
+In cost: writing obsgap, tg_obs%ra_obsgap =  4.99956E-01-1.00003E+00 4.99983E-01-3.90899E-06
+In cost: ending %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ Ending model program  *******************
+Resuming run_direct
+Calling the solver with action = <GRAD>
+ Mytools::print_ep : exchange_param-----------------------
+  Action to be taken (action)    = GRAD      
+  Observation file name......... = runtime_obs.dat                                                                 
+  Obsgap file Name .......... = runtime_obsgap.dat                                                              
+  Diffusion coefficient (mu)     =  1.00000E+00
+  Bell shape sigma      (sigma)  =  1.00000E-01
+  Vvelocity parameter    (v0)    =  5.00000E-01
+  Velocity oscillation  (omega)  =  6.28318E+00
+  Bell shape amplitude (amplitu) =  F
+  Bell shape location (location) =  F
+  B. shape sigma control?        =  T
+  Obs count along x direction    =    10
+  Obs count along time direction =    10
+  Obs standard deviation(sigmaR) =  1.00000E-01
+  Size of the control vector     =     3
+  Value of the cost function     =  7.50000E-01
+  Control vector           (ctl) =  4.99956E-01 5.00013E-01 0.00000E+00
+  Gradient of the cost fnc(grad) = -9.69769E-06 1.56814E-04 0.00000E+00
+  Background of C.vector (b_ctl) =  1.00000E+00 0.00000E+00 1.50000E-01
+  ctl STD            (sigma_ctl) =  0.00000E+00 0.00000E+00 1.00000E+00
+In costb: starting >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+In costb: rda_ctlb = -9.54596E-05-1.72129E-04 0.00000E+00
+In costb: ending <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+ Ending model program  *******************
+Resuming run_direct
+ m1qn3_print_stat:: output from m1qn3 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+  **Number of iterations =    10
+  **Number of simulations =    13
+  **M1QN3 ends with output mode =     4
+   The maximal number of iterations is reached
+ m1qn3_print_stat:: $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+ In clean_assim : deallocating assim variables
+After clean_assim 
+ In free_ep : deallocating exchange parameter structure
+ End of the main program @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@

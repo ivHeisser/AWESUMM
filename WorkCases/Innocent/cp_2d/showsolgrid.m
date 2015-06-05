@@ -22,7 +22,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,sl
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     casefoldersup = 0; %number of folders to climb up to get to the root of the case
-    ppfoldersup = 3;   %number of folder to climb up to get to the trunk of the code
+    ppfoldersup = 5;   %number of folder to climb up to get to the trunk of the code
     default_nargin = 5;
     if (nargin < (default_nargin+1))
        slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes

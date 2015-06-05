@@ -87,7 +87,7 @@
 :  aga_paramf_path = 'proof_of_concept.inp'
 :
 &NAM_general
-  ala_action      = 'ASSIM',
+  ala_action      = 'OBS',
   ig_nctl         = 1,
   input_dir       = 'input',
   output_dir      = 'results',
@@ -114,7 +114,7 @@
   ala_reverse  = 'REVERSE',
 /
 &NAM_obs
-  il_obs_level =  2,
+  il_obs_level =  3,
   il_nobs_x    = 10,
   il_nobs_t    = 10,
   rl_sigmaR    = 0.1,
@@ -125,10 +125,10 @@
   ll_sigma     = .FALSE.,
 /
 &NAM_regul
-  ll_useGD     = .TRUE.,
+  ll_useGD     = .FALSE.,
   rl_wGD       = 0.00e-02,
   rl_wb        = 0.00e-00,
-  rl_wGrad     = 0.00e-05,
+  rl_wGrad     = 2.50e-05,
 /
 &NAM_CS
   rl_max_coef  = 3.0,

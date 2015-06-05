@@ -1,3 +1,0 @@
-#!/bin/sh
-cd ../../..
-gmake DB=db_tree CASE=WorkCases/Innocent/cp_2d/proof_of_concept vis

@@ -1,0 +1,96 @@
+:NAMELIST for wavelet problem
+:Note : for array variables, use a space separated list of values
+:
+:---NAM_general--- general parameters
+:   aga_action string variable specifying the action of the run:
+:     - ASSIM for assimilation,
+:     - OBS to make twin obs,
+:     - DIRECT to run direct simulation
+:     - ADJOINT to run direct simulation followed by adjoint simulation
+:   il_max_ctl (integer) maximum size for the control vector, used to allocate vectors variables in reading namelist
+:   aga_solver_path path to the solver program
+:   aga_paramf_path  path to the param file for the solver program
+:/
+:--NAM_m1qn3---
+:  rg_xmin (real) Resolution in the control vector for the l¡ç norm (positive)
+:  rg_epsg (real) Stopping criterion that is based on the norm of the gradient of the cost function
+:  aga_norm(string) Norm that is used to test optimality (see the argument rg_epsg).
+:  ig_impres (integer) variable that controls the outputs on channel io
+:  ig_m1qn3io(integer) variable that will be taken as the channel number for the outputs
+:  iga_imode (integer array) Input mode of m1qn3 that tunes its behavior.
+:  ig_niter  (integer) Maximal number of iterations accepted for m1qn3 minimization.
+:  ig_nsimul (integer) Maximal number of simulations accepted for m1qn3 minimization
+:  ig_npairs (integer) numbers of pairs to save for hessian approximation
+:/
+:--NAM_obs---
+:  il_nobs_x (integer) number of observation along the x direction
+:  il_nobs_t (integer) number of observation along the t direction
+:  rl_sigmaR (real) standard deviation in observation error
+:/
+:--NAM_control---informations on the control variables
+:  ig_nctl (integer) size of the control vector
+:  rla_ctlt (real array) True parameters(amplitude, location, sigma)
+:  rla_b_ctl (real array) Background parameters(amplitude, location, sigma)
+:  rla_sigma_ctl (real array) standard deviation in parameters error(amplitude, location, sigma)
+:  ll_amplitude (logical) says if the amplitude is controlled
+:  ll_location (logical) says if the location of the Gaussian function is controlled
+:  ll_sigma (logical) says if the sigma of the Gaussian function is controlled
+:  rla_ctl_lb (real array) lower bound of acceptable values for the control variable
+:  rla_ctl_ub (real array) upper bound of acceptable values for the control variable
+:  lla_check_ctl_lb (logical array) Check lower bound of acceptable values for the control variable
+:  lla_check_ctl_ub (logical array) Check upper bound of acceptable values for the control variable
+:/
+:--NAM_model---model parameters
+:  rl_mu    (real) diffusion coefficient
+:  rl_sigma (real) parameter of the Gaussian function
+:  rl_v0    (real) advection velocity factor
+:  rl_omega (real) 2*PI
+:/
+:
+:  aga_solver_path = './model_test'
+:  aga_solver_path = './wlt_3d_db_wrk_proof_of_concept.out proof_of_concept.inp'
+:  aga_paramf_path = 'proof_of_concept.inp'
+:
+&NAM_general
+  aga_action      = 'ASSIM',
+  il_max_ctl      = 3,
+  aga_solver_path = './model_test'
+  aga_paramf_path = 'proof_of_concept.inp',
+  obs_fileName    = 'runtime_obs.dat'
+  obsgap_fileName = 'runtime_obsgap.dat'
+/
+&NAM_m1qn3
+  rg_xmin       = 1.0e-16,
+  rg_epsg       = 1.0e-10,
+  aga_norm      = 'two',
+  ig_impres     = 3, 
+  ig_m1qn3io    = 29,
+  iga_imode     = 1 0 0,
+  ig_niter      = 10,
+  ig_nsimul     = 20,
+  ig_npairs     =  5,
+/
+&NAM_obs
+  il_nobs_x     = 10,
+  il_nobs_t     = 10,
+  rl_sigmaR     = 0.1,
+/
+&NAM_control
+  ig_nctl       = 3,
+  rla_ctlt      = 0.0 0.0 0.10,
+  rla_b_ctl     = 1.0 0.0 0.15,
+  rla_sigma_ctl = 0.0 0.0 1.00,
+  ll_amplitude  = .FALSE.,
+  ll_location   = .FALSE.,
+  ll_sigma      = .TRUE.,
+  rla_ctl_lb    = 0.0 0.0 0.0
+  rla_ctl_ub    = 0.0 0.0 1.0
+  lla_check_ctl_lb = F F T
+  lla_check_ctl_ub = F F T
+/
+&NAM_model
+  rl_mu         = 1.00e-0,
+  rl_sigma      = 0.10e-0,
+  rl_v0         = 5.00e-1,
+  rl_omega      = 6.28318,
+/

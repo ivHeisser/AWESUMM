@@ -58,7 +58,7 @@ MODULE user_case
        aga_restart_com_fName, aga_direct_com_fName, aga_cand_com_fName
   REAL(pr) :: rg_costb
   INTEGER, PARAMETER, PRIVATE :: ip_gd_niter = 50
-  REAL(pr), PRIVATE :: rg_sigma, rg_v0, rg_omega, rg_alpha
+  REAL(pr), PRIVATE :: rg_sigma, rg_v0, rg_omega, rg_alpha, rg_umin
   INTEGER :: j_mx_adjoint,&!>maximul level for adjoint model
              j_ctl       ,&!>level for the control vector
              ig_av_config  !>configuration of the advection velocity
@@ -70,6 +70,10 @@ MODULE user_case
              lg_adapt_on_direct    !> says if the grid should be adapted based on the direct variables when solving adjoint problem
 
   REAL(pr), PRIVATE, DIMENSION(3) :: rga_x0
+  !>size of the ctl vector in each dimension of the physical space
+  !!this var is used for regularization and change of variable
+  !<
+  INTEGER , PRIVATE, DIMENSION(3) :: iga_nxyzctl
   !the variable rga_ctl is introduced for the purpose of the change of variable
   REAL(pr), PRIVATE, ALLOCATABLE, DIMENSION(:) :: rga_ctl, rga_ctlb, rga_obsgap
   INTEGER , PRIVATE, ALLOCATABLE, DIMENSION(:) :: iga_obs_idx !> observation indices
@@ -270,7 +274,7 @@ CONTAINS
     call input_logical ('lg_adapt_on_direct',  lg_adapt_on_direct,  'stop', ' : adap grid based on direct var when solving adjoint pb?')
     call input_real ('rg_alpha', rg_alpha, 'stop', ' : amplitude of the bell shape')
     call input_real ('rg_omega', rg_omega, 'stop', ' : 2*PI')
-    
+    rg_umin = 0.0_pr!to be read from input file if necessary
     !Parameters relative to the dimentionality of the problem
     SELECT CASE(dim)
        CASE (2)
@@ -286,12 +290,15 @@ CONTAINS
           call input_real ('nu_3d', nu, 'stop', ' : diffusion coef')
           call input_integer ('ig_av_config_3d',ig_av_config,'default', ' ig_av_config: configuration of the advection velocity')
     END SELECT
-    
+    CALL debug(par_rank, '  all input read...., par_rank= ')
     j_ctl = min(j_zn,j_mx)
+    iga_nxyzctl(1:dim) = Mxyz(1:dim)*2**(j_zn-1)+1-prd(1:dim)
+
     !call input_real ('', , 'stop', ' : obs error standard deviation')
     !CALL input_real_vector ('', , , 'stop', ' : control params')!model
 
     CALL read_ep_data(tg_ep, EP_DATA, RTIME_FILE)
+    CALL debug(par_rank, '  exchange parameters read...., par_rank= ')
 !!$    CALL print_ep(tg_ep)
 !!$    CALL dpause()
     il_ctlSize = SIZE(tg_ep%ra_ctl)
@@ -330,7 +337,8 @@ CONTAINS
     tg_obs%obs_fName  = make_fileName(tg_ep, OBS_DATA,  INPUT_FILE)
     tg_obs%ogap_fName = make_fileName(tg_ep, OGAP_DATA, RTIME_FILE)
 
-    
+    IF(par_rank==0) CALL debug(500, '  here....  ')
+
     lg_direct  = .FALSE.
     lg_adjoint = .FALSE.
     SELECT CASE(tg_ep%aa_solver_action)
@@ -495,7 +503,7 @@ CONTAINS
              dummy = dummy + ( x(:, idim) - rga_x0(idim) )**2
           END DO
           WHERE(iga_ctl_idx > 0)
-             rda_u(iga_ctl_idx) = rg_alpha*exp(-dummy(iga_ctl_idx)/(2.0_pr * rg_sigma**2) )
+             rda_u(iga_ctl_idx) = rg_umin + rg_alpha*exp(-dummy(iga_ctl_idx)/(2.0_pr * rg_sigma**2) )
           END WHERE
        END IF
     END IF
@@ -1471,11 +1479,12 @@ CONTAINS
                    DO ibi=1,SIZE(iga_ctl_idx)
                       CALL parallel_global_sum( REAL=tl_ep%ra_ctl(ibi) )
                    END DO
-                   !u(iga_ctl_idx, 1)
+                   !CALL make_default_bg(tl_ep)
                    IF( par_rank==0 ) THEN
-                      CALL debug('', 'saving ctl')
+                      CALL debug('', 'saving true ctl', tag=dALLWAYS)
                       CALL write_ep_data(tl_ep, CTL_DATA, RTIME_FILE, 'CTL from scalar parameters' )
                       tl_ep%ra_b_ctl = 0.5*tl_ep%ra_ctl
+                      CALL debug('', 'saving default b_ctl', tag=dALLWAYS)
                       CALL write_ep_data(tl_ep, BCTL_DATA, RTIME_FILE, 'B_CTL from scalar parameters' )
                    END IF
                 END IF
@@ -1980,13 +1989,11 @@ CONTAINS
     REAL(KIND=cp) :: rl_ocost, rl_bcost, rl_reg_grad_cost, rl_reg_gd_cost
     REAL(KIND=cp) :: rl_beq, rl_geq, rl_gdeq
     INTEGER :: il_nctl, il_nobs, il_pos, ibi
-    INTEGER, DIMENSION(dim) :: ila_nxyzctl
     !statements
     IF(par_rank==0) CALL debug('', 'Entering cost ++++++++++++++++++++++++++++')
     IF(par_rank==0) CALL debug(100, '  in cost -- ')
     CALL extract_ctl_idx(j_lev)!computes iga_ctl_idx
     il_nctl = SIZE( iga_ctl_idx) !
-    ila_nxyzctl(1:dim) = Mxyz(1:dim)*2**(j_zn-1)+1-prd(1:dim)
     il_nobs = get_obsSize(tg_obs)
     rl_beq  = REAL( il_nobs, pr )/REAL( il_nctl, pr ) ! balance factor for the background term
     rl_geq  = rl_beq                                  ! balance factor for the gradient regularization term
@@ -2026,7 +2033,7 @@ CONTAINS
        CASE (3)!2D + time
           IF( tg_ep%r_wGrad>0.0_pr )THEN 
              CALL debug(659, '  in cost -- ')
-             rl_reg_grad_cost = grad_regul(rla_ctl, ila_nxyzctl(1), ila_nxyzctl(2), CENTERED, 1.0_cp, 1.0_cp)!new version
+             rl_reg_grad_cost = grad_regul(rla_ctl, iga_nxyzctl(1), iga_nxyzctl(2), CENTERED, 1.0_cp, 1.0_cp)!new version
              CALL debug(660, '  in cost -- ')
           END IF
        END SELECT
@@ -2137,7 +2144,6 @@ CONTAINS
     REAL(KIND=cp) :: rl_ocostb, rl_bcostb, rl_reg_grad_costb, rl_reg_gd_costb
     REAL(KIND=cp) :: rl_beq, rl_geq, rl_gdeq
     INTEGER :: il_nctl, il_nobs, il_pos, ibi
-    INTEGER, DIMENSION(dim) :: ila_nxyzctl
 
     !statements
     IF(par_rank==0) CALL debug('', 'Entering costb *************************************')
@@ -2164,7 +2170,6 @@ CONTAINS
     rl_reg_gd_costb   = rl_reg_gd_costb   + rl_gdeq*tg_ep%r_wGD*rl_beq*rd_costb
     rd_costb          = 0.0_pr
     
-    ila_nxyzctl(1:dim) = Mxyz(1:dim)*2**(j_zn-1)+1-prd(1:dim)
     IF ( par_rank==0 ) THEN
        SELECT CASE (dim)
        CASE(2)!1D + time
@@ -2174,7 +2179,7 @@ CONTAINS
           END IF
        CASE (3)!2D+time
           IF( tg_ep%r_wGrad>0.0_pr )THEN 
-             CALL grad_regulAdj(rla_ctl, rla_ctlb, ila_nxyzctl(1), ila_nxyzctl(2), CENTERED, 1.0_cp, 1.0_cp, rl_reg_grad_costb)!new version
+             CALL grad_regulAdj(rla_ctl, rla_ctlb, iga_nxyzctl(1), iga_nxyzctl(2), CENTERED, 1.0_cp, 1.0_cp, rl_reg_grad_costb)!new version
           END IF
           IF(par_rank==0) CALL debug('','In costb: no regularization for 2D + time')
        END SELECT
@@ -2351,9 +2356,9 @@ CONTAINS
     INTEGER, ALLOCATABLE, DIMENSION(:) :: ila_obs_pos
     
     rda_phi = 1.0_pr
-    il_obs_level = tg_ep%i_obs_level
-    il_nobs_x = Mxyz(1)*2**(il_obs_level-1) - 1
-    ALLOCATE( ila_obs_pos(il_nobs_x) )
+!!$    il_obs_level = tg_ep%i_obs_level
+!!$    il_nobs_x = Mxyz(1)*2**(il_obs_level-1) - 1
+!!$    ALLOCATE( ila_obs_pos(il_nobs_x) )
 !!$    ila_obs_pos = ( 2**(j_zn-il_obs_level) )*(/(ibi, ibi=1, il_nobs_x)/)-2
 !!$    rda_phi = 0.20_pr
 !!$    rda_phi( ila_obs_pos ) = 0.9_pr
@@ -2400,9 +2405,6 @@ CONTAINS
     REAL(KIND=cp), DIMENSION( SIZE(rda_u) ) :: rla_phi
     REAL(KIND=cp), DIMENSION( :, : ), ALLOCATABLE :: rla_u2d, rla_gd2d, rla_phi2d
     REAL(KIND=cp) :: rl_dx, rl_dy
-    INTEGER, DIMENSION(dim) :: ila_nxyzctl
-    
-    ila_nxyzctl(1:dim) = Mxyz(1:dim)*2**(j_zn-1)+1-prd(1:dim)
 
     rl_dx = 1.0_cp!make it simple for now
     rl_dy = 1.0_cp!make it simple for now
@@ -2411,11 +2413,11 @@ CONTAINS
        CALL default_phi_1d(rla_phi)!make it simple for now
        CALL gd_projection(rda_u, rda_gd, rla_phi, rl_dx, ip_gd_niter)
     CASE (3)!2D+time
-       ALLOCATE( rla_u2d  ( ila_nxyzctl(1),ila_nxyzctl(2) ),&
-                 rla_gd2d ( ila_nxyzctl(1),ila_nxyzctl(2) ),&
-                 rla_phi2d( ila_nxyzctl(1),ila_nxyzctl(2) ) &
+       ALLOCATE( rla_u2d  ( iga_nxyzctl(1),iga_nxyzctl(2) ),&
+                 rla_gd2d ( iga_nxyzctl(1),iga_nxyzctl(2) ),&
+                 rla_phi2d( iga_nxyzctl(1),iga_nxyzctl(2) ) &
             )
-       rla_u2d = RESHAPE( rda_u, ila_nxyzctl(1:2) )
+       rla_u2d = RESHAPE( rda_u, iga_nxyzctl(1:2) )
        CALL default_phi_2d(rla_phi2d)!make it simple for now
        CALL gd_projection(rla_u2d, rla_gd2d, rla_phi2d, rl_dx, rl_dy, ip_gd_niter)
        rda_gd = RESHAPE( rla_gd2d, SHAPE(rda_gd) )
@@ -2461,9 +2463,7 @@ CONTAINS
     REAL(KIND=cp), DIMENSION( :, : ), ALLOCATABLE :: rla_u2d, rla_gd2d, rla_phi2d
     REAL(KIND=cp), DIMENSION( :, : ), ALLOCATABLE :: rla_u2db, rla_gd2db
     REAL(KIND=cp) :: rl_dx, rl_dy
-    INTEGER, DIMENSION(dim) :: ila_nxyzctl
     !recomputing
-    ila_nxyzctl(1:dim) = Mxyz(1:dim)*2**(j_zn-1)+1-prd(1:dim)
     IF(par_rank==0) CALL debug('100','In gd_var_changeb --- ')
     rl_dx = 1.0_cp!make it simple for now
     rl_dy = 1.0_cp!make it simple for now
@@ -2476,9 +2476,9 @@ CONTAINS
        !end of recomputing
        CALL gd_projectionadj(rda_u, rda_ub, rda_gdb, rla_phi, rl_dx, ip_gd_niter)
     CASE (3)!2D+time
-       ALLOCATE( rla_u2d  ( ila_nxyzctl(1),ila_nxyzctl(2) ), rla_u2db  ( ila_nxyzctl(1),ila_nxyzctl(2) ),&
-                 rla_gd2d ( ila_nxyzctl(1),ila_nxyzctl(2) ), rla_gd2db ( ila_nxyzctl(1),ila_nxyzctl(2) ),&
-                 rla_phi2d( ila_nxyzctl(1),ila_nxyzctl(2) ) &
+       ALLOCATE( rla_u2d  ( iga_nxyzctl(1),iga_nxyzctl(2) ), rla_u2db  ( iga_nxyzctl(1),iga_nxyzctl(2) ),&
+                 rla_gd2d ( iga_nxyzctl(1),iga_nxyzctl(2) ), rla_gd2db ( iga_nxyzctl(1),iga_nxyzctl(2) ),&
+                 rla_phi2d( iga_nxyzctl(1),iga_nxyzctl(2) ) &
             )
        !zeroing local adjoint variables
        rla_u2db  = 0.0_pr
@@ -2486,7 +2486,7 @@ CONTAINS
        !end of zeroing
        !recomputing
        IF(par_rank==0) CALL debug('500','In gd_var_changeb --- ')
-       rla_u2d = RESHAPE( rda_u, ila_nxyzctl(1:2) )
+       rla_u2d = RESHAPE( rda_u, iga_nxyzctl(1:2) )
        IF(par_rank==0) CALL debug('600','In gd_var_changeb --- ')
        CALL default_phi_2d(rla_phi2d)!make it simple for now
        IF(par_rank==0) CALL debug('700','In gd_var_changeb --- ')
@@ -2617,6 +2617,45 @@ CONTAINS
     END IF
   END SUBROUTINE make_zero_ctl
   
+  !> \brief Generates a default background control vector
+  !! \param[inout] td_ep exchange parameter
+  !! this subroutine does not save data
+  !<
+  SUBROUTINE make_default_bg(td_ep)
+    USE parallel
+    IMPLICIT NONE
+    TYPE(exchange_param), INTENT(INOUT) :: td_ep
+    !local var
+    INTEGER :: idim, ibi
+    REAL(KIND=pr), DIMENSION(dim)  :: rla_mid, rla_pos, rla_frac
+    REAL(KIND=pr), DIMENSION(nwlt) :: dummy
+
+    IF(par_rank==0) CALL debug('', 'Entering make_default_bg *******************************', tag=dALLWAYS)
+    CALL extract_ctl_idx(j_lev)
+    rla_mid = ( xyzlimits(1,:) + xyzlimits(2,:) )/2.0_pr
+    rla_frac = ABS( xyzlimits(1,:) - xyzlimits(2,:) )/7.0_pr
+    dummy = 0.0_pr
+    WHERE( ABS( rga_x0-rla_mid ).GT.rla_frac )
+       rla_pos = rla_mid - (rga_x0-rla_mid)
+    ELSEWHERE
+       rla_pos = rla_mid - SIGN( rla_frac, rga_x0-rla_mid )
+    END WHERE
+    
+    DO idim = 1, dim-1
+       dummy = dummy + ( x(:, idim) - rla_pos(idim) )**2
+    END DO
+    td_ep%ra_b_ctl = 0.0_pr
+    td_ep%ra_sigma_ctl = REAL(10**10, pr)
+    WHERE(iga_ctl_idx > 0)
+       td_ep%ra_b_ctl = 0.5*rg_alpha*exp(-dummy(iga_ctl_idx)/(2.0_pr * rg_sigma**2) )
+    END WHERE
+    !Gathering informations from every processes, this approach is time consumming
+    DO ibi=1,SIZE(iga_ctl_idx)
+       CALL parallel_global_sum( REAL=td_ep%ra_b_ctl(ibi) )
+    END DO
+    IF(par_rank==0) CALL debug('', 'Exiting make_default_bg  *******************************', tag=dALLWAYS)
+  END SUBROUTINE make_default_bg
+  
   !> \brief Generates a zero background control vector
   !! \param[inout] td_ep exchange parameter
   !<
@@ -2627,7 +2666,7 @@ CONTAINS
 
     IF(par_rank==0) CALL debug('', 'Entering make_zero_bg *******************************')
     CALL set_ctlsize(td_ep, PRODUCT( mxyz(1:dim-1)*2**(j_zn-1)+1-prd(1:dim-1) ) )
-    td_ep%ra_ctl          = 0.0_cp
+    td_ep%ra_sigma_ctl = REAL(10**10, pr)!very large value
     td_ep%ra_b_ctl        = 0.0_cp
     !saving by the MASTER processor
     IF( par_rank==0 ) THEN
@@ -2645,11 +2684,14 @@ CONTAINS
     IMPLICIT NONE
     TYPE(exchange_param), INTENT(INOUT) :: td_ep
     REAL(pr), INTENT(IN) :: rd_scale
+    !local vars
+    !REAL(pr), INTENT(IN) :: rda_scale
 
     IF(par_rank==0) CALL debug('', 'Entering make_bg_from_ctl *******************************')
     CALL set_ctlsize(td_ep, PRODUCT( mxyz(1:dim-1)*2**(j_zn-1)+1-prd(1:dim-1) ) )
     CALL read_ep_data(td_ep, CTL_DATA, INPUT_FILE)
-    td_ep%ra_b_ctl = rd_scale*td_ep%ra_ctl
+    td_ep%ra_sigma_ctl = td_ep%r_sigmaB
+    td_ep%ra_b_ctl = rd_scale*td_ep%ra_ctl !+ td_ep%rl_sigmaB
     !saving by the MASTER processor
     IF( par_rank==0 ) THEN
        CALL write_ep_data(td_ep, BCTL_DATA, OUTPUT_FILE, 'make_bg_from_ctl' )

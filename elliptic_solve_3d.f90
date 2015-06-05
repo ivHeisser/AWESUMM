@@ -77,8 +77,9 @@ CONTAINS
     END INTERFACE
     
     INTEGER ::nlocal_global, m_global
-    REAL(pr) :: tmp1, tmp2, tmp3
-    
+    REAL(pr) :: tmp1, tmp2, tmp3, tmp4
+    REAL(pr) :: res_norm_before_V_cycle, res_norm_after_V_cycle    
+
     IF(diagnostics_elliptic) THEN
        PRINT *,' '
        PRINT *,'------------------------'
@@ -422,7 +423,17 @@ CONTAINS
           
        END DO
 
-       
+#ifdef DATA_ASSIMILATION
+       tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
+       tmp4 = SUM(SUM(res(:,:,j_lev-1)**2,DIM=2)*dA)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp3 )
+       CALL parallel_global_sum( REAL=tmp4 )
+#endif
+       res_norm_before_V_cycle = SQRT(tmp3)
+       res_norm_after_V_cycle  = SQRT(tmp4)
+#endif
+     
        IF(diagnostics_elliptic) THEN
           PRINT *, 'MIN/MAX(u)=',MINVAL(u_local), MAXVAL(u_local), &
 		           'MIN/MAX(f)=',MINVAL(f_local), MAXVAL(f_local)
@@ -647,6 +658,14 @@ CONTAINS
           IF(par_rank.EQ.0) WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
        END IF
+
+#ifdef DATA_ASSIMILATION
+       IF(1.0E+02_pr*res_norm_before_V_cycle < res_norm_after_V_cycle ) THEN
+          diverged = .TRUE.
+       ELSE
+          diverged = .FALSE.
+       END IF
+#endif
 
        IF(k >kmax .AND. set_to_zero_if_diverged) THEN
           WRITE(*,'("WARNING: the solution of eliptic problem did not converge and set to zero")')

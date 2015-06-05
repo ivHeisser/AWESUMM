@@ -49,7 +49,8 @@ IMPLICIT NONE
        SOLVER_PROGRAM = 1111  !>value corresponding to the solver
 
   INTEGER, PARAMETER ::&
-       ip_ctl_out  = 43,&!>id of the output file for the gradientcontrol vector
+       ip_ctl_out  = 43,&!>id of the output file for the control vector
+       ip_cost_evol= 45,&!>id of the output file for the evolution of the cost function
        ip_grad_out = 47  !>id of the output file for the gradient
 
   !> \brief action value for make obs simulation
@@ -63,6 +64,9 @@ IMPLICIT NONE
   !> \brief action value for data assimilation
   !<
   CHARACTER(LEN=*), PARAMETER :: RUN_ASSIM   = "ASSIM"
+  !> \brief action value for data assimilation, starting from the result of previous run, used the previous analysis as background
+  !<
+  CHARACTER(LEN=*), PARAMETER :: RUN_ASSIM2   = "ASSIM2"
   !> \brief Action value for direct simulation
   !<
   CHARACTER(LEN=*), PARAMETER :: RUN_DIRECT  = "DIRECT"
@@ -157,6 +161,7 @@ IMPLICIT NONE
      REAL(cp) :: r_wGrad !weighting parameter for gradient regularization
 
      !informations on control parameters
+     REAL(cp):: r_sigmaB !> standard deviation of error in the background, used for synthetic background
      LOGICAl :: l_amplitude !>
      LOGICAl :: l_location  !>
      LOGICAl :: l_sigma     !>
@@ -192,7 +197,6 @@ IMPLICIT NONE
           la_check_ctl_lb => NULL(),& !>Check lower bound of acceptable values for the control variable
           la_check_ctl_ub => NULL()   !>Check upper bound of acceptable values for the control variable
   END TYPE exchange_param
-
 
   TYPE exchange_param_components
      CHARACTER(LEN=ip_cnl) ::& !, PRIVATE (removed for compatibility with old compilers)
@@ -241,6 +245,7 @@ IMPLICIT NONE
 
      !informations on control parameters
      CHARACTER(LEN=ip_cnl) ::&
+				r_sigmaB    = "r_sigmaB",&
 				l_amplitude = "l_amplitude",&
 				l_location = "l_location",&
 				l_sigma = "l_sigma"
@@ -276,7 +281,7 @@ IMPLICIT NONE
 				ra_gradln  = "Gradient of the cost function at the control vector",&
 				ra_b_ctl   = "ra_b_ctl",&
 				ra_b_ctlu  = "",&
-				ra_b_ctlln = "Backgroung estimation of the control vector",&
+				ra_b_ctlln = "background estimation of the control vector",&
 				ra_sigma_ctl   = "ra_sigma_ctl",&
 				ra_sigma_ctlu  = "N/A",&
 				ra_sigma_ctlln = "Standard deviation of the error in the control vector",&
@@ -365,7 +370,7 @@ CONTAINS
 		INTEGER :: il_nDimensions, il_nVariables, il_nAttributes, il_unlimitedDimId, il_formatNum,&
 			il_nctlid, il_nothing
 		character(len = nf90_max_name) :: lc_name
-		CALL debug(TRIM(td_ncfile%filename), 'In ncEPOpen, opening ')
+		CALL debug(TRIM(td_ncfile%filename), 'In ncEPOpen, opening ', tag=dNETCDF)
 
 		CALL chkerr(nf90_open(TRIM(td_ncfile%filename),NF90_NOCLOBBER,td_ncfile%ncid))
 		CALL chkerr( nf90_inq_varid( td_ncfile%ncid, tm_epAtt%r_cost          , td_ncfile%r_costid          ) )
@@ -389,7 +394,7 @@ CONTAINS
 		!PRINT*, "getting attributres"
 		IF( PRESENT(td_ep) ) CALL read_ep_att(td_ncfile, td_ep)
 		td_ncfile%isOpened = .TRUE.
-		CALL debug('... done')
+		CALL debug('... done', tag=dNETCDF)
 	END SUBROUTINE ncEPOpen
 
 	SUBROUTINE read_ep_att( td_ncfile, td_ep )
@@ -399,7 +404,7 @@ CONTAINS
     INTEGER :: il_simul_diverged, il_from_previous, il_first_simul, il_run_from_ctl,&
 				il_useGD, il_amplitude, il_location, il_sigma
     
-		CALL debug("  In read_ep_att, reading attributes")
+		CALL debug("  In read_ep_att, reading attributes", tag=dNETCDF)
 		CALL set_ctlsize(td_ep, td_ncfile%i_nctl)
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%aa_title   , td_ncfile%aa_title   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%aa_history , td_ncfile%aa_history ) )
@@ -450,13 +455,17 @@ CONTAINS
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_obs_level, td_ep%i_obs_level) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_nobs_x   , td_ep%i_nobs_x   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_nobs_t   , td_ep%i_nobs_t   ) )
+		!this attribute has been added later and may not be present in every file
+		IF( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_sigmaB, td_ep%r_sigmaB)/= NF90_NOERR )&
+			td_ep%r_sigmaB = REAL(10**10, cp)!very large value
+		!CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_sigmaB   , td_ep%r_sigmaB   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_sigmaR   , td_ep%r_sigmaR   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_max_coef , td_ep%r_max_coef ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_nz_ratio , td_ep%r_nz_ratio ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_mes_fact , td_ep%r_mes_fact ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_cs_reg   , td_ep%r_cs_reg   ) )
 		CALL chkerr( nf90_get_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_ctl_lev  , td_ep%i_ctl_lev  ) )
-		CALL debug("  ... Done")
+		CALL debug("  ... Done", tag=dNETCDF)
 		!End of saving
 	END SUBROUTINE read_ep_att
 
@@ -467,7 +476,7 @@ CONTAINS
 		INTEGER, DIMENSION(0) :: ila_empty
 		INTEGER :: il_nctl
 
-		CALL debug( TRIM(td_ncfile%filename), 'In ncEPCreate: creating ' )
+		CALL debug( TRIM(td_ncfile%filename), 'In ncEPCreate: creating ', tag=dNETCDF )
 		CALL chkerr( nf90_create( TRIM(td_ncfile%fileName), NF90_CLOBBER, td_ncfile%ncid ) )
 		CALL chkerr( nf90_def_dim( td_ncfile%ncid, tm_epAtt%i_nctl, td_ncfile%i_nctl, il_nctl ) )
     CALL chkerr(nf90_def_var(td_ncfile%ncid, tm_epAtt%ra_ctl       , NF90_DOUBLE, il_nctl, td_ncfile%ra_ctlid  ) )
@@ -487,7 +496,7 @@ CONTAINS
 		CALL save_ep_att(td_ncfile, td_ep)
 		CALL chkerr(nf90_enddef(td_ncfile%ncid))
 		td_ncfile%isOpened = .TRUE.
-		CALL debug('... ncEPCreate -> done')
+		CALL debug('... ncEPCreate -> done', tag=dNETCDF)
 	END SUBROUTINE ncEPCreate
 
 	SUBROUTINE save_ep_att( td_ncfile, td_ep )
@@ -497,7 +506,7 @@ CONTAINS
     INTEGER :: il_simul_diverged, il_from_previous, il_first_simul, il_run_from_ctl,&
 				il_useGD, il_amplitude, il_location, il_sigma
 
-		CALL debug("  Saving attributes")
+		CALL debug("  Saving attributes", tag=dNETCDF)
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%aa_title   , td_ncfile%aa_title   ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%aa_history , td_ncfile%aa_history ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%ep_fName   , td_ep%ep_fName ) )
@@ -547,13 +556,14 @@ CONTAINS
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_obs_level, td_ep%i_obs_level) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_nobs_x   , td_ep%i_nobs_x   ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_nobs_t   , td_ep%i_nobs_t   ) )
+		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_sigmaB   , td_ep%r_sigmaB   ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_sigmaR   , td_ep%r_sigmaR   ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_max_coef , td_ep%r_max_coef ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_nz_ratio , td_ep%r_nz_ratio ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_mes_fact , td_ep%r_mes_fact ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%r_cs_reg   , td_ep%r_cs_reg   ) )
 		CALL chkerr( nf90_put_att( td_ncfile%ncid, NF90_GLOBAL, tm_epAtt%i_ctl_lev  , td_ep%i_ctl_lev  ) )
-		CALL debug("  ...Done")
+		CALL debug("  ...Done", tag=dNETCDF)
 		!End of saving
 	END SUBROUTINE save_ep_att
   
@@ -825,23 +835,6 @@ CONTAINS
       td_ep%ra_sigma_ctl    = 1.0_cp
     END IF
   END SUBROUTINE set_default_ctl_param
-  
-  !> \brief write ctl in the friendly-plot format
-  !! \param[in] rda_data vector to be saved
-  !<
-  SUBROUTINE write_vector_for_plot(rda_data, ada_fName)
-    REAL(cp), DIMENSION(:), INTENT(IN) :: rda_data
-    CHARACTER(LEN=*), INTENT(IN) :: ada_fName
-    !local variables
-    INTEGER :: ibi, il_nb
-    TYPE(dyn_rVector), DIMENSION(2) :: tla_save
-    il_nb = SIZE(rda_data)
-    tla_save(1) = REAL( (/(ibi, ibi=1,il_nb)/), cp )
-    tla_save(2) = rda_data
-    
-    CALL save_trj( tla_save, TRIM( make_pFileName(ada_fName) ), ld_column = .TRUE. )
-    CALL reset_drv_array( tla_save )
-  END SUBROUTINE write_vector_for_plot
   
   !> \brief read exchange parameters between the solver and the minimization driver
   !! \param[in, out] td_ep, exchange parameter, contains the name of the file as input
@@ -1322,7 +1315,8 @@ CONTAINS
     CALL print_var(td_ep%r_wGD         , '  GD weight                      = ')
     CALL print_var(td_ep%r_wb          , '  Weighting param for the bg     = ')
     CALL print_var(td_ep%r_wGrad       , '  Weighting param for grad regul = ')
-    
+
+    CALL print_var(td_ep%r_sigmaB      , '  bg standard deviation(sigmaB)  = ')
     CALL print_var(td_ep%l_amplitude   , '  Bell shape amplitude (amplitu) = ')
     CALL print_var(td_ep%l_location    , '  Bell shape location (location) = ')
     CALL print_var(td_ep%l_sigma       , '  B. shape sigma control?        = ')

@@ -1,5 +1,0 @@
-parallel 2D test
-J_MX=8
-J_MN=4
-J_OBS_SAMPLE=4
-eps_init = 2.5e-4 for observations

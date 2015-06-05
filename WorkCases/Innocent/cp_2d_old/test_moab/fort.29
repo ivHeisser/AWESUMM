@@ -1,0 +1,47 @@
+
+ M1QN3 (Version 3.3, October 2009): entry point
+     dimension of the problem (n):             3
+     absolute precision on x (dxmin):          1.00D-16
+     expected decrease for f (df1):            3.38D+00
+     relative precision on g (epsg):           1.00D-10 (two-norm)
+     maximal number of iterations (niter):    10
+     maximal number of simulations (nsim):    20
+     printing level (impres):                  3
+     reverse communication
+
+ m1qn3: Scalar Initial Scaling mode
+
+     allocated memory (ndz) :       47
+     used memory :                  44
+     number of updates :             5
+     (y,s) pairs are stored in core memory
+
+ m1qn3: cold start
+
+     f             =  4.50000000D+00
+     two-norm of g =  1.58113883D+01
+
+ -------------------------------------------------------------------------------
+
+  iter  simul  stepsize            f                |g|       |g|/|g0|
+     1      2  1.00D+00   1.28767500000000D+00  5.90960D+00  3.7376D-01
+     2      3  1.00D+00   8.08041972775594D-01  2.67453D-01  1.6915D-02
+     3      4  1.00D+00   8.03987658081010D-01  2.60070D-01  1.6448D-02
+     4      5  1.00D+00   7.53992099721808D-01  8.96870D-02  5.6723D-03
+     5      6  1.00D+00   7.50028446585239D-01  1.27359D-02  8.0549D-04
+     6      7  1.00D+00   7.50000740360166D-01  1.50692D-03  9.5306D-05
+     7      8  1.00D+00   7.50000005170917D-01  8.96457D-05  5.6697D-06
+     8      9  1.00D+00   7.50000003087587D-01  4.54138D-04  2.8722D-05
+     9     11  1.57D-01   7.50000002973625D-01  4.25085D-04  2.6885D-05
+    10     13  4.05D-01   7.50000001581554D-01  1.96827D-04  1.2448D-05
+
+ >>> m1qn3 (iteration 10): maximal number of iterations
+
+ -------------------------------------------------------------------------------
+
+ m1qn3: output mode is  4
+     number of iterations:             10
+     number of simulations:            13
+     realized relative precision on g:  1.24D-05
+     f             =  7.50000002D-01
+     two-norm of g =  1.96827406D-04

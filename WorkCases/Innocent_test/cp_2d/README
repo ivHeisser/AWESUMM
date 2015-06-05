@@ -1,6 +1,0 @@
-# 
-essential:
-nohup  ./simulator > assim.output 2>&1
-
-mpirun -np 1 ./res2vis_db_tree_proof_of_concept.out -tvdgP results/proof.analysis.0000.p0.res 10 1
-./res2vis_db_tree_proof_of_concept.out -tvdgP 2D_test_0.1/results/proof.analysis.0010.p0.res 10 1
