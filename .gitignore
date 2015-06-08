@@ -1,0 +1,26 @@
+# data files
+*.res
+*.vtk
+*.dat
+
+# results folder, excludes everything in it, at any level of deepness
+results
+*.log
+
+# images
+*.png
+*.jpg
+
+# build files
+*.o
+*.i
+*.i90
+*.mod
+*.out
+
+# svn related files
+.svn
+
+# Swap-files (such as files open in vim)
+*~
+
