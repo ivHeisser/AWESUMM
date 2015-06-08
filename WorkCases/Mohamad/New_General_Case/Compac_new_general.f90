@@ -35,7 +35,7 @@ MODULE user_case
   REAL (pr) :: delta, xL, xR, radius
   REAL (pr) :: pi_inf
 
-  INTEGER :: n_var_eng, n_var_den , n_var_pressure , n_var_alphaD, n_var_temp
+  INTEGER :: n_var_eng,n_var_den,n_var_pressure,n_var_alpha1D1,n_var_temp,n_var_alpha1,n_var_alpha2D2
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel 
 
 CONTAINS
@@ -56,9 +56,9 @@ SUBROUTINE user_setup_pde (VERB)
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 2 + dim + 1    ! 2 for density&Energy, 1 for one component (Make it number of components)
+    n_integrated = 2 + dim + 2    ! 2 for density&Energy + dim ( velocity) + 2 for one component (alpha1D1 and alpha1)
     
-    n_var_additional = 1 + 1   ! pressure + temperture + alpha1 + ...
+    n_var_additional = 1 + 1 + 1   ! pressure + temperture + alpha2D2 + ...
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -78,12 +78,14 @@ SUBROUTINE user_setup_pde (VERB)
     END IF
 
     !!$ Integrated variables
-    n_var_eng     = 1 + dim      + 1;   ! Energy term
-    n_var_alphaD  = n_var_eng    + 1;   ! Density*alpha
+    n_var_eng      = 1 + dim    + 1     ! Energy term
+    n_var_alpha1D1 = n_var_eng + 1      ! alpha1*Density
+    n_var_alpha1   = n_var_alpha1D1 + 1 ! alpha1
 
     !!$ Additional variables
-    n_var_pressure  = n_integrated + 1;   ! Pressure
-    n_var_temp      = n_integrated + 2;   ! Temperature
+    n_var_pressure  = n_integrated + 1   ! Pressure
+    n_var_temp      = n_integrated + 2   ! Temperature
+    n_var_alpha2D2  = n_integrated + 3   ! alpha2*Density
 
     !
     !--Allocate logical arrays
@@ -91,27 +93,33 @@ SUBROUTINE user_setup_pde (VERB)
     CALL alloc_variable_mappings 
 
     IF( dim == 3 ) THEN
-       WRITE (u_variable_names(n_var_den   ), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(n_var_vel(1)), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(n_var_vel(2)), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(n_var_vel(3)), u_variable_names_fmt) 'Z-Momentum  '
-       WRITE (u_variable_names(n_var_eng   ), u_variable_names_fmt) 'Energy  '
-       WRITE (u_variable_names(n_var_alphaD), u_variable_names_fmt) 'alpha*Density  '
-    ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(n_var_den   ), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(n_var_vel(1)), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(n_var_vel(2)), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(n_var_eng   ), u_variable_names_fmt) 'Energy  '
-       WRITE (u_variable_names(n_var_alphaD), u_variable_names_fmt) 'alpha*Density  '
-    ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(n_var_den   ), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(n_var_vel(1)), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(n_var_eng   ), u_variable_names_fmt) 'Energy  '
-       WRITE (u_variable_names(n_var_alphaD), u_variable_names_fmt) 'alpha*Density  '
-    END IF
+       WRITE (u_variable_names(n_var_den     ), u_variable_names_fmt) 'Density  '
+       WRITE (u_variable_names(n_var_vel(1)  ), u_variable_names_fmt) 'X-Momentum  '
+       WRITE (u_variable_names(n_var_vel(2)  ), u_variable_names_fmt) 'Y-Momentum  '
+       WRITE (u_variable_names(n_var_vel(3)  ), u_variable_names_fmt) 'Z-Momentum  '
+       WRITE (u_variable_names(n_var_eng     ), u_variable_names_fmt) 'Energy  '
+       WRITE (u_variable_names(n_var_alpha1D1), u_variable_names_fmt) 'alpha1*Density1'
+       WRITE (u_variable_names(n_var_alpha1  ), u_variable_names_fmt) 'alpha1'
 
+    ELSE IF(dim == 2) THEN
+       WRITE (u_variable_names(n_var_den     ), u_variable_names_fmt) 'Density  '
+       WRITE (u_variable_names(n_var_vel(1)  ), u_variable_names_fmt) 'X-Momentum  '
+       WRITE (u_variable_names(n_var_vel(2)  ), u_variable_names_fmt) 'Y-Momentum  '
+       WRITE (u_variable_names(n_var_eng     ), u_variable_names_fmt) 'Energy  '
+       WRITE (u_variable_names(n_var_alpha1D1), u_variable_names_fmt) 'alpha1*Density1'
+       WRITE (u_variable_names(n_var_alpha1  ), u_variable_names_fmt) 'alpha1'
+
+    ELSE IF(dim == 1) THEN
+       WRITE (u_variable_names(n_var_den     ), u_variable_names_fmt) 'Density  '
+       WRITE (u_variable_names(n_var_vel(1)  ), u_variable_names_fmt) 'X-Momentum  '
+       WRITE (u_variable_names(n_var_eng     ), u_variable_names_fmt) 'Energy  '
+       WRITE (u_variable_names(n_var_alpha1D1), u_variable_names_fmt) 'alpha1*Density1  '
+       WRITE (u_variable_names(n_var_alpha1  ), u_variable_names_fmt) 'alpha1'
+
+    END IF
     WRITE (u_variable_names(n_var_pressure),u_variable_names_fmt) 'Pressure'
-    WRITE (u_variable_names(n_var_temp),u_variable_names_fmt) 'Temperature'
+    WRITE (u_variable_names(n_var_temp    ),u_variable_names_fmt) 'Temperature'
+    WRITE (u_variable_names(n_var_alpha2D2),u_variable_names_fmt) 'alpha2D2'
 
     !
     !--Setup which components we will base grid adaptation on.
@@ -120,6 +128,14 @@ SUBROUTINE user_setup_pde (VERB)
     n_var_adapt = .FALSE. !intialize
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
+
+
+    n_var_adapt(2:3,0)     = .FALSE. !--Initially adapted variables at first time level
+    n_var_adapt(2:3,1)     = .FALSE. !--After first time step adapt on 
+
+
+    n_var_adapt(6,0)     = .FALSE. !--Initially adapted variables at first time level
+    n_var_adapt(6,1)     = .FALSE. !--After first time step adapt on 
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -211,35 +227,54 @@ SUBROUTINE user_setup_pde (VERB)
 !!$ ----------- TEST 1D and 2D shock problem ------------- !!$
       IF (dim ==2) THEN
          ! Weak Shock tube problem
-         fun = 0.0_pr
+!!$         fun = 0.0_pr
+!!$         DO i=1,nlocal
+!!$            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
+!!$               fun(i)=1.0_pr
+!!$            END IF
+!!$         END DO
+!!$
+!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!!$         p = fun*0.9_pr+0.1_pr
+!!$
+!!$         u(:,n_var_den) = rho
+!!$         u(:,n_var_alpha1D1) = rho
+!!$         u(:,n_var_vel(1:dim)) = 0.0_pr
+!!$         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+!!$         u(:,n_var_alpha1) = 1.0_pr
+         
+      ELSE IF (dim ==1) THEN
+!!$         rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
+!!$         p = rho*0.9_pr+0.1_pr
+!!$
+!!$         u(:,n_var_den) = rho
+!!$         u(:,n_var_alpha1D1) = rho
+!!$         u(:,n_var_vel(1:dim)) = 0.0_pr
+!!$         u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho
+!!$         u(:,n_var_alpha1) = 1.0_pr
+         
          DO i=1,nlocal
-            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
-               fun(i)=1.0_pr
+            IF( x(i,1) >= 0.0_pr ) THEN
+               u(i,n_var_den) = 1.0_pr;
+               u(i,n_var_alpha1D1) = 0.0_pr;
+               u(i,n_var_alpha1) = 0.0_pr;
+
+            ELSE
+               u(i,n_var_den) = 1.204_pr*0.001_pr
+               u(i,n_var_alpha1D1) = 1.204_pr*0.001_pr
+               u(i,n_var_alpha1) = 1.0_pr;
             END IF
          END DO
 
-         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
-         p = fun*0.9_pr+0.1_pr
+         u(:,n_var_vel(1)) = u(:,n_var_den)*0.01_pr;
 
-         u(:,n_var_den) = rho
-         u(:,n_var_alphaD) = rho
-         u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+         u(:,n_var_eng) = (4.819_pr*0.00001_pr +gamma*pi_inf) /(gamma - 1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/u(:,n_var_den)
 
-      ELSE IF (dim ==1) THEN
-         rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
-         p = rho*0.9_pr+0.1_pr
-
-         u(:,n_var_den) = rho
-         u(:,n_var_alphaD) = rho
-         u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho
-
-         IF (verb_level.GT.0) THEN
-            print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
-
-            WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-         END IF
+!!$         IF (verb_level.GT.0) THEN
+!!$            print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
+!!$
+!!$            WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+!!$         END IF
       END IF
    END IF
                       
@@ -697,7 +732,7 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER :: i, j, ie, shift
     INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (n_integrated,ng,dim+2) :: du, d2u
+    REAL (pr), DIMENSION (dim+2,ng,dim) :: du, d2u
 
     !
     ! User defined variables
@@ -732,7 +767,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     v(:,dim+1) = p(:)/u_integrated(:,n_var_den)  ! Temperature
 
-    v(:,dim+2) = u_integrated(:,n_var_alphaD)/u_integrated(:,n_var_den)  ! alpha
+    v(:,dim+2) = u_integrated(:,n_var_alpha1)  ! alpha1
 
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
@@ -741,7 +776,7 @@ SUBROUTINE user_setup_pde (VERB)
     DO j = 1,dim
        !!$ MASS CONSERVATION EQUATION:
        F(:,n_var_den  ,j) = u_integrated(:,j+1) ! Mass Cons. Eq. X,Y,Z
-       F(:,n_var_alphaD,j) = u_integrated(:,n_var_alphaD)*u_integrated(:,j+1)/u_integrated(:,1) ! alpha component convective term X,Y,Z
+       F(:,n_var_alpha1D1,j) = u_integrated(:,n_var_alpha1D1)*u_integrated(:,j+1)/u_integrated(:,1) ! alpha component convective term X,Y,Z
        !!$ MOM. CONSERVATION EQUATION:
        DO i = 1,dim
           F(:,i+1,j) = u_integrated(:,i+1)*u_integrated(:,j+1)/u_integrated(:,n_var_den)
@@ -749,7 +784,11 @@ SUBROUTINE user_setup_pde (VERB)
        F(:,j+1,j) = F(:,j+1,j) + p(:) !! add pressure term
        !!$$ ENG. CONSERVATION EQUATION:
        F(:,n_var_eng,j) = ( u_integrated(:,n_var_eng) + p(:) )*u_integrated(:,j+1)/u_integrated(:,n_var_den)
+       !!$$ advection equation:
+       F(:,n_var_alpha1,j) = 0.0_pr;
     END DO
+
+!!$       F(:,n_var_alpha1,:) = 0.0_pr;
 
 !!$    !!$ MASS CONSERVATION EQUATION:
 !!$    F(:,1,1) = u_integrated(:,2) ! rho*u_j : Mass Cons. Eq. X
@@ -772,13 +811,19 @@ SUBROUTINE user_setup_pde (VERB)
 !!$    F(:,5,1) = u_integrated(:,5)*u_integrated(:,2)/u_integrated(:,1) ! Fuel convective term X
 !!$    F(:,5,2) = u_integrated(:,5)*u_integrated(:,3)/u_integrated(:,1) ! Fuel convective term Y
     
+    !! find the derivatives of velocities and temperature and alpha
+    CALL c_diff_fast(v, du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1,dim+2) ! du_i/dx_j
+
+    
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
 
+    S(:,n_var_alpha1) = - SUM(u(:,n_var_vel(1):n_var_vel(dim))*du(dim+2,:,1:dim),DIM=2)
+
     user_rhs = 0.0_pr
     DO j = 1, dim
-       CALL c_diff_fast(F(:,1:dim+3,j), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, ng, meth, 10, dim+3, 1, dim+3) ! du(i,:,k)=dF_ij/dx_k
-       DO i = 1, dim+3
+       CALL c_diff_fast(F(:,1:dim+4,j), du(1:dim+4,:,:), d2u(1:dim+4,:,:), j_lev, ng, meth, 10, dim+4, 1, dim+4) ! du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+4
           shift=(i-1)*ng
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j) + S(:,i)  ! - dF_ij/dx_j
        END DO
@@ -930,6 +975,7 @@ SUBROUTINE user_setup_pde (VERB)
     u(:,n_var_pressure) = p(:)
     u(:,n_var_temp)     = u(:,n_var_pressure)/u(:,n_var_den)
     
+    u(:,n_var_alpha2D2) = u(:,n_var_den) - u(:,n_var_alpha1D1) 
     
 !!$    IF(dim .EQ. 1) THEN
 !!$    u(:,n_var_temp) = (gamma - 1.0_pr)*(u(:,n_var_eng)/u(:,n_var_den) &
