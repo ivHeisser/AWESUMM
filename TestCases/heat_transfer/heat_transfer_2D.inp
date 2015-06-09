@@ -12,17 +12,18 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'conduction.'
+file_gen = 'IMEX.'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/conduction.0000.res'
-IC_restart_station 	= 81    #  it_start, restart file number to use (NOT iteration!)
+IC_filename 		= 'results/IMEX.0001.res'
+IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+#IC_single_loop       = T
+#IC_repartition      = T
 do_Sequential_run       = F
 #***************************************************************************************
-
 
 dimension = 2		#  dim (2,3), # of dimensions
 
@@ -65,15 +66,21 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 4 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
+                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                            # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
+                            # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
-t_begin = 5.0000e-03    	#  tbeg  0.2500000e+00
+t_begin = 1.0000e-02    	#  tbeg  0.2500000e+00
 t_end = 1.00000e+01	#  tend  1.50000e+00
-dt = 1.0000000e-06	    #  dt
+dt = 5.0000000e-04	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
-t_adapt = 0.e+10        # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
+	  		# NO time adaptation for RK and IMEX methods
 
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -119,9 +126,9 @@ diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
-tol1 = 1.0000000e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.0000000e-06 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.0e-6           #  tol3 used to set tolerence for time step
+tol1 = 1.0000000e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.0000000e-08 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.0000000e-8           #  tol3 used to set tolerence for time step
 tol_gmres = 1.0e-4        #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T              	#  wlog

@@ -11,7 +11,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     el_jcs = 0:20;
-    el_j_mx = 20;,
+    el_j_mx = 20;
     el_watchit = 0;
     el_saveit = 0;
 %
@@ -83,7 +83,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             POSTPROCESS_DIR = [POSTPROCESS_DIR pl '..' ];
         end
         POSTPROCESS_DIR = [POSTPROCESS_DIR pl 'post_process'];
-        path(path,POSTPROCESS_DIR)
+        path(path,POSTPROCESS_DIR)     
         
         eps=0.0;
         j_range=[0 20];
@@ -260,7 +260,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         
         station_num=iter;
         
-        plot_component='Density_rho';
+        plot_component='x';
         foundjmx=0;
         jmxiter=1;
         
@@ -422,6 +422,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 else
                     if dim==2
                         plot(xstm,ystm,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+                        asp=[xasp,yasp,zasp]
+                        xmx=[xmin,xmax]
+                        ymx=[ymin,ymax]
                         set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
                         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                     else

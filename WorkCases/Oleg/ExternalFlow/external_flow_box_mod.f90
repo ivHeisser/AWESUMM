@@ -303,7 +303,7 @@ CONTAINS
     END IF
     IF( saveVort ) THEN       ! added by Giuliano
        n_var_additional = n_var_additional + 3 - MOD(dim,3)
-       n_var_vorticity    = n_integrated + 1 ! vorticity components
+       n_var_vorticity    = n_integrated  + n_var_additional - (3 - MOD(dim,3)) + 1 ! vorticity components 
     END IF
 
 

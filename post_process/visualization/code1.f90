@@ -38,7 +38,7 @@ PROGRAM res2vis
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str           ! generic file number
   CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
        output_file_name, tmp, &                         !
-       par_name                                         !
+       par_name, case_name, last_dir_name, all_dir_name !
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
@@ -85,16 +85,30 @@ PROGRAM res2vis
   DO station_num = begin_station_num, end_station_num, step_station_num
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num)   PRINT *, 'Process station_num ',station_num
      
-     
      IF ( SINGLE_FILE ) THEN
         IC_filename = TRIM(input_file_name)
         tmp = TRIM( TRIM(output_file_name)//TRIM(par_rank_str) )
      ELSE
+        WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+        case_name = input_file_name( 1+INDEX(input_file_name,'/',BACK=.TRUE.):LEN_TRIM(input_file_name) ) // file_num_str
+        all_dir_name = input_file_name( 1:INDEX(input_file_name,'/',BACK=.TRUE.)-1) 
+        last_dir_name = all_dir_name(1+INDEX(all_dir_name,'/',BACK=.TRUE.):LEN_TRIM(all_dir_name)) 
+
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
-        tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
-     END IF
-     
+       
+ 
+        IF (last_dir_name == case_name) THEN
+
+           IC_filename = TRIM ( TRIM(all_dir_name(1:INDEX(all_dir_name,'.',BACK=.TRUE.))) // file_num_str //'/'// &
+                                TRIM(case_name(1:INDEX(case_name,'.',BACK=.TRUE.))) // file_num_str//TRIM(par_name)//'.res'  )
+           tmp         = TRIM ( TRIM(all_dir_name(1:INDEX(all_dir_name,'.',BACK=.TRUE.))) // file_num_str //'/'// &
+                                TRIM(case_name(1:INDEX(case_name,'.',BACK=.TRUE.))) // file_num_str//TRIM(par_rank_str) )
+
+        ELSE
+           IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
+           tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
+        END IF
+     END IF 
      
 
      CALL read_solution_version( IC_filename )
@@ -334,7 +348,7 @@ PROGRAM res2vis
           CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
 
      IF (ENSGHT_OUTPUT) &
-          CALL DB_amr_ensght_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )  
+          CALL DB_amr_ensght_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )  
      
      
      ! clean the memory

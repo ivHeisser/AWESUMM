@@ -17,8 +17,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
 %
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
-    casefoldersup = 1; %number of folders to climb up to get to the root of the case
-    ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
+    casefoldersup = 0; %number of folders to climb up to get to the root of the case
+    ppfoldersup = 3;   %number of folder to climb up to get to the trunk of the code
         
     slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
                                                %with pauses in between, and plot3d for grid
@@ -27,8 +27,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
     colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc   = 'EastOutside';  %location of legend, set to 0 to not display legend
 %___________________________________________________________________________________________
-    close all
-    figure
+    %close all
+    %figure()
     if solgrid==3
         subplot(1,2,2)
     elseif solgrid==4
@@ -64,7 +64,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         %slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes with pauses in between
         %dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0
         %
-        docont=2; %set 1 to use mycontourf, set 0 to use surf
+        docont=1; %set 1 to use contourf, set 0 to use surf
         %
         %colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
         %___________________________________________________________________________________________
@@ -95,6 +95,19 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             cd('..')
         end
         [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
+        %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
+        %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
+        %[X,Y]=meshgrid(x,y);
+         
+        
+        %if myplot_comp=='U'
+        %    u_var = u_var + 1.0;
+        %end
+        if myplot_comp=='P'
+            u_var = u_var - u_var(1);
+        end
+
+        
         cd(local_dir)
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -152,9 +165,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 end
             end
             if docont==1
-                mycontourf(x_plot,y_plot,u_var_plot);
+                contourf(x_plot,y_plot,u_var_plot,100,'Linecolor','none')
             else
                 surface(x_plot,y_plot,u_var_plot);
+                %surface(X+ux,Y+uy,u_var_plot);
                 shading interp;
             end
             view(az,el);
@@ -241,7 +255,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         bounds=0;
         az=0;
         el=90;
-        x0=[0 0 0 2];
+        x0=[0 0 0 100];
         n0=[[0 1 1]' [0 1 -1]'];
         
         station_num=iter;
@@ -257,8 +271,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             for i=1:casefoldersup
                 cd('..')
             end
-            [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+            [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
+                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
             if slicenum>0 && dim==3
                 if dimtoslice==1
                     stmsrt=sort(xstm);
@@ -386,8 +400,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 for i=1:casefoldersup
                     cd('..')
                 end
-                [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+                [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
+                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
                 cd(local_dir)
                 
                 if zmax == zmin

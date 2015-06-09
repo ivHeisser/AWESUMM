@@ -21,6 +21,7 @@
 ! tree
 MODULE wlt_trns_mod
   USE wlt_trns_vars
+  USE shared_functions
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -843,7 +844,7 @@ CONTAINS
     ! passing through the type-level list of the DB
     ! Set j_lev and the correspondent nxyz, xx, h
     
-    IF( (do_Adp_Eps_Spatial==.TRUE.) .OR. (do_Adp_Eps_Spatial_Evol==.TRUE.) ) THEN
+    IF( (do_Adp_Eps_Spatial .EQV. .TRUE.) .OR. (do_Adp_Eps_Spatial_Evol .EQV. .TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
        CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .TRUE., nwlt, &
@@ -1606,7 +1607,7 @@ CONTAINS
   !
   RECURSIVE SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file, &
-       SECOND_CALL)
+       SECOND_CALL, POST_PROCESS)
     USE precision
     USE user_case_db            ! max_dim, n_var_db
     USE pde                     ! n_var, nwlt
@@ -1627,8 +1628,9 @@ CONTAINS
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file  ! true if restart or IC from restart file
     LOGICAL, INTENT (IN), OPTIONAL :: SECOND_CALL     ! true if n_prdct has to be changed
+    LOGICAL, INTENT (IN), OPTIONAL :: POST_PROCESS    ! true if called from from res2vis 
     INTEGER :: wlt_fmly, trnsf_type, ireg, i, jmn
-    LOGICAL :: mask(1:n_var), is_second_call
+    LOGICAL :: mask(1:n_var), is_second_call, is_post_process
     INTEGER :: ii, j, ie, k
     INTEGER :: flag, wlt_type, face_type, id, id1, proc
 
@@ -1650,6 +1652,9 @@ CONTAINS
 
     LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
     
+    ! To ensure that set_max_assymetry is properly set up for visualization from restart file 
+    is_post_process = .FALSE.
+    IF (PRESENT(POST_PROCESS)) is_post_process = POST_PROCESS
     
     ! n_prdct change during restart will cause the second call of init_DB
     is_second_call = .FALSE.
@@ -1665,7 +1670,7 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
-       CALL set_max_assymetry
+       CALL set_max_assymetry(is_post_process)
     END IF
     
     
@@ -1880,7 +1885,7 @@ CONTAINS
           n_updt_resfile = n_updt_inp
           CALL init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
                j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file, &
-               SECOND_CALL=.TRUE.)
+               SECOND_CALL=.TRUE., POST_PROCESS = is_post_process)
           IF ( BTEST(debug_level,2) ) PRINT *, 'init_DB: return after second call completion'
           RETURN
        END IF
@@ -2570,8 +2575,13 @@ CONTAINS
                       c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       CALL DB_get_id_by_pointer( c_pointer, id)
+#ifdef GFORTRAN_COMPILE
+                      id1=(1-logical2int(i_in(1,i)))*IBCLR(id,pos_in) + logical2int(i_in(1,i))*IBSET(id,pos_in)
+                      id =(1-logical2int(i_in(2,i)))*IBCLR(id1,pos_in_old) + logical2int(i_in(2,i))*IBSET(id1,pos_in_old)
+#else
                       id1=(1-i_in(1,i))*IBCLR(id,pos_in) + i_in(1,i)*IBSET(id,pos_in)
                       id =(1-i_in(2,i))*IBCLR(id1,pos_in_old) + i_in(2,i)*IBSET(id1,pos_in_old)
+#endif
                       CALL DB_set_id_by_pointer (c_pointer,id)
                       IF( (BTEST(id,pos_old) .AND. .NOT.BTEST(id,pos_in_old)) .OR. (.NOT.BTEST(id,pos_old) .AND. BTEST(id,pos_in_old)) ) THEN !checks if pos_old dos not correspond to pos_in_old
                          WRITE(*,'("WARNING (write): pos_old /= pos_in_old")')
@@ -3466,7 +3476,6 @@ CONTAINS
 #endif
 
   END SUBROUTINE delta_from_mask
-
 
 END MODULE wlt_trns_mod
 !**************************************************************************

@@ -100,6 +100,9 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              
+             ! Save unmodified scale for temporal filtering
+             scl_old(ie) = scl(ie) !save scl for this time step
+
              ! multiply scale coefficient read in from input file
              scl(ie) = scaleCoeff(ie) * scl(ie)
              
@@ -110,7 +113,6 @@ CONTAINS
              END IF
           END IF
        END DO
-       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
        
@@ -143,7 +145,7 @@ CONTAINS
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
-    REAL (pr), DIMENSION (dim) :: cfl
+    REAL (pr), DIMENSION (dim) :: cfl_all
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
 
@@ -156,8 +158,8 @@ CONTAINS
        CALL get_all_local_h (h_arr)
 
        DO i = 1, nwlt
-          cfl(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-          cfl_out = MAX (cfl_out, MAXVAL(cfl))
+          cfl_all(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+          cfl_out = MAX (cfl_out, MAXVAL(cfl_all))
        END DO
     END IF ! IF( use_default )
 
@@ -352,6 +354,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER chk_n_var_db, i, ii
 
+    n_var_save = (n_var_req_restart .OR. n_var_save)
+    DO i = 1, n_var
+       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
+       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
+    END DO
+
+
     !Find the maximum index of the variable for which the code adaptes: n_var_adapt_max
     n_var_adapt_max = 0
     DO i = 1,n_var
@@ -452,11 +461,6 @@ CONTAINS
     
     !Checks sanity of n_var_save and n_var_req_restart
 
-    n_var_save = (n_var_req_restart .OR. n_var_save)
-!!$    DO i = 1, n_var
-!!$       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
-!!$       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
-!!$    END DO
 
   END SUBROUTINE check_setup_pde
   

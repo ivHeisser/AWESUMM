@@ -46,10 +46,8 @@ MODULE pde
   ! Supported time integration methods
   INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
                            TIME_INT_Crank_Nicholson = 2, & !
-                           TIME_INT_RK2             = 3, & !
-                           TIME_INT_RK4             = 4, & !
-                           TIME_INT_RK2TVD          = 5, & !
-                           TIME_INT_RK3TVD          = 6    !
+                           TIME_INT_RK              = 3, & !
+                           TIME_INT_IMEX            = 4    !
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -149,6 +147,8 @@ MODULE penalization
   INTEGER :: ndist=0
   LOGICAL :: interpolate_dist, use_dist
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
+  REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
+  INTEGER, DIMENSION(:), ALLOCATABLE :: penal_color
 END MODULE penalization
 
 
@@ -175,7 +175,12 @@ MODULE share_kry
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_for_BCs 
   REAL (pr) :: t_adapt  ! up to this time the delta t is non-adaptive
+  INTEGER :: IMEXswitch = 0 ! during IMEX, this switch will represent IM (=1) or EX (=-1)
+  INTEGER :: RKtype, IMEXtype, imsteps, exsteps
+  REAL (pr), DIMENSION (4,4) :: aim, aex
+  REAL (pr), DIMENSION (4) :: bim, bex
 END MODULE share_kry
 
 !*********************************************************************************
@@ -243,6 +248,25 @@ MODULE unused ! module of variables NO LONGER IN USE, but left for backward coma
   INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
   INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
 END MODULE unused
+
+MODULE shared_functions
+  IMPLICIT NONE
+
+  PUBLIC :: logical2int
+
+CONTAINS
+
+  FUNCTION logical2int(a)
+
+    LOGICAL :: a
+    INTEGER :: logical2int
+    
+    logical2int = a
+    logical2int = -1*abs(logical2int)
+    
+  END FUNCTION logical2int
+
+END MODULE shared_functions
 
 
 !**************************************************************
