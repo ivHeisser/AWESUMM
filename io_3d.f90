@@ -173,7 +173,7 @@ CONTAINS
   ! IF you change what is written to the log file MAKE SURE you change the log file header
   ! above in SUBROUTINE write_log_header
   SUBROUTINE write_log( j_max, j_loc, dim_local, t_loc, dt_loc, nxyz_loc, Nwlt_lev_local, nwlt_tot, nwlt_local, epsilon, &
-       n_transfer_send, n_transfer_recv, nwlt_p_ghost_local )
+       n_transfer_send_loc, n_transfer_recv_loc, nwlt_p_ghost_local )
     USE parallel
     USE io_3D_vars
     USE debug_vars         ! timers
@@ -184,8 +184,8 @@ CONTAINS
          Nwlt_lev_local(1:j_max), &              ! Nwlt_lev(:,1)
          nwlt_tot, &                             ! nwlt_global
          nwlt_local, &                           ! nwlt
-         n_transfer_send, &                      ! number of sig/adj nodes to be sent to others by the current processor
-         n_transfer_recv, &                      ! number of sig/adj nodes to be received by the current processor
+         n_transfer_send_loc, &                      ! number of sig/adj nodes to be sent to others by the current processor
+         n_transfer_recv_loc, &                      ! number of sig/adj nodes to be received by the current processor
          nwlt_p_ghost_local                      ! number of ghost points on the current processor
          
     REAL(pr), INTENT(IN) :: epsilon, &           ! eps
@@ -239,8 +239,8 @@ CONTAINS
     
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
-    num_array(3) = 1.0_pr* n_transfer_send
-    num_array(4) = 1.0_pr* n_transfer_recv
+    num_array(3) = 1.0_pr* n_transfer_send_loc
+    num_array(4) = 1.0_pr* n_transfer_recv_loc
     CALL parallel_gather( num_array, num_array, 4 )
     
     IF ( par_rank.EQ.0 ) THEN !(min, max, mean, stdev)
@@ -267,8 +267,8 @@ CONTAINS
     
     num_array(1) = 1.0_pr* nwlt_local
     num_array(2) = 1.0_pr* nwlt_p_ghost_local
-    num_array(3) = 1.0_pr* n_transfer_send
-    num_array(4) = 1.0_pr* n_transfer_recv
+    num_array(3) = 1.0_pr* n_transfer_send_loc
+    num_array(4) = 1.0_pr* n_transfer_recv_loc
     CALL parallel_gather( num_array, num_array, 4 )
     
     IF ( par_rank.EQ.0 ) THEN
@@ -511,6 +511,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -769,6 +771,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux_common (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -941,6 +945,8 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_wlt (global)
        CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
+    cur_file_wlt = res_file_out 
+    saved_one = .TRUE. 
     
     
     
@@ -2252,9 +2258,11 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
-    
 
-    NULLIFY(mxyz_tmp, prd_tmp)
+    IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
+    IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
+
+    NULLIFY(mxyz_tmp, prd_tmp) !ERIC: deallocate these as well?
     NULLIFY(IC_mxyz_global)
     NULLIFY(IC_prd_global)
 
@@ -3436,9 +3444,9 @@ CONTAINS
   ! case_name is in string file_name read from command line
   ! in read_command_line_input()
   !
-  SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
+  SUBROUTINE read_input(eps_init_loc,eps_run_loc,eps_adapt_steps_loc, &
        scl_fltwt, &
-       cflmax,cflmin,dtwrite,  &
+       cflmax_loc,cflmin_loc,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
@@ -3455,8 +3463,8 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+    REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
+    INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
@@ -3465,6 +3473,7 @@ CONTAINS
     INTEGER :: alloc_stat, io_status, tmp_int, seqrun_status
     INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
+    REAL (pr) :: IMEXgamma, IMEXdelta, xhi, xlo, xnu, fhi, flo, fnu, curerr
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -3545,7 +3554,7 @@ CONTAINS
     IC_adapt_grid = .TRUE.
     IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
-    IC_restart_station = 0
+    IC_restart_station = -1
     IF (IC_restart.OR.IC_from_file) THEN
        ! IC_restart and IC_from_file are multually exclusive
        IF (IC_restart.AND.IC_from_file) CALL error ('IC_restart and IC_from_file are multually exclusive')
@@ -3619,13 +3628,13 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    call input_real ('eps_init',eps_init,'stop', &
+    call input_real ('eps_init',eps_init_loc,'stop', &
          '  EPS used to adapt initial grid')
 
-    call input_real ('eps_run',eps_run,'stop', &
+    call input_real ('eps_run',eps_run_loc,'stop', &
          '  EPS used in run')
 
-    eps_expl = eps_run 
+    eps_expl = eps_run_loc 
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
     
@@ -3635,13 +3644,13 @@ CONTAINS
        WRITE(*,'("* !!! WARNING !!!                                                       *")')
        WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
        WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
-            eps_init, eps_run, eps_expl
+            eps_init_loc, eps_run_loc, eps_expl
        WRITE(*,'("*                                                                       *")')
        WRITE(*,'("*************************************************************************")')
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
     
-    call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
+    call input_integer ('eps_adapt_steps',eps_adapt_steps_loc,'stop', &
          ' how many time steps to adapt from eps_init to eps_run')
     
     call input_integer ('Scale_Meth',Scale_Meth,'stop', &
@@ -3867,11 +3876,210 @@ CONTAINS
     call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
          '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
 
+    dosymm(:) = 0 
+    call input_integer_vector ('dosymm',dosymm(1:3),3,'default', &
+         '  dosymm(1:3) => set to 1 to enforce symmetric grid in each direction')
+
     call input_logical ('BNDzone',BNDzone,'stop', &
          ' BNDzone')
 
     call input_integer ('time_integration_method',time_integration_method, 'stop', &
-         '  0- meth2, 1 -krylov, 2 - Crank Nicolson ')
+         '  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX ')
+
+    RKtype = 3
+    IMEXtype = 7
+    call input_integer ('RKtype',RKtype, 'default', '  1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4 ')
+    call input_integer ('IMEXtype',IMEXtype, 'default', &
+          '  1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T0), 11=(332)LTVD(T2)')
+           ! 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 
+           ! 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T0), 11=(332)LTVD(T2)
+           ! (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+           ! A = A-stable implicit method (R_inf follows in parentheses); L = L-stable implicit method (R_inf = 0)
+           ! TVD = explicit scheme is TVD
+           ! (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems, (T0) - neither 
+    aex = 0.0_pr; aim = 0.0_pr; bex = 0.0_pr; bim = 0.0_pr
+    IF (IMEXtype == 1) THEN
+       imsteps = 1
+       exsteps = 1
+       aim(1,1) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       bim(1)   = aim(1,1)
+       bex(1)   = aex(1,1)
+    !ELSEIF (IMEXtype == 0) THEN
+    !   imsteps = 1
+    !   exsteps = 1
+    !   aim(1,1) = 0.5_pr
+    !   aex(1,1) = 0.5_pr
+    !   bim(1)   = aim(1,1)
+    !   bex(1)   = aex(1,1)
+    ELSEIF (IMEXtype == 2) THEN
+       imsteps = 1
+       exsteps = 2
+       aim(1,1) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       bim(1)   = aim(1,1)
+       bex(1)   = 0.0_pr
+       bex(2)   = bim(1)
+    ELSEIF (IMEXtype == 3) THEN
+       imsteps = 1
+       exsteps = 2
+       aim(1,1) = 1.0_pr/2.0_pr
+       aex(1,1) = 1.0_pr/2.0_pr
+       bim(1)   = 1.0_pr
+       bex(1)   = 0.0_pr
+       bex(2)   = bim(1)
+    ELSEIF (IMEXtype == 4) THEN
+       IMEXgamma = (3.0_pr+SQRT(3.0_pr))/6.0_pr
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-2.0_pr*IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXgamma-1.0_pr
+       aex(2,2) = 2.0_pr*(1.0_pr-IMEXgamma)
+       bim(1:2) = 1.0_pr/2.0_pr
+       bex(1)   = 0.0_pr
+       bex(2:3) = bim(1:2)
+    ELSEIF (IMEXtype == 5) THEN
+       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
+       IMEXdelta = -2.0_pr*SQRT(2.0_pr)/3.0_pr
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXdelta
+       aex(2,2) = 1.0_pr-IMEXdelta
+       bim(1:2) = aim(2,1:2)
+       bex(1)   = 0.0_pr
+       bex(2:3) = bim(1:2)
+    ELSEIF (IMEXtype == 6) THEN
+       IMEXgamma = (2.0_pr-SQRT(2.0_pr))/2.0_pr
+       IMEXdelta = 1.0_pr-1.0_pr/2.0_pr/IMEXgamma
+       imsteps = 2
+       exsteps = 2
+       aim(1,1) = IMEXgamma
+       aim(2,1) = 1.0_pr-IMEXgamma
+       aim(2,2) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(2,1) = IMEXdelta
+       aex(2,2) = 1.0_pr-IMEXdelta
+       bim(1:2) = aim(2,1:2)
+       bex(1:2) = aex(2,1:2)
+    ELSEIF (IMEXtype == 7) THEN
+       xlo = 1.0_pr-SQRT(2.0_pr)/2.0_pr
+       xhi = 1.0_pr+SQRT(2.0_pr)/2.0_pr
+       flo = 6.0_pr*xlo**3.0_pr-18.0_pr*xlo**2.0_pr+9.0_pr*xlo-1.0_pr
+       fhi = 6.0_pr*xhi**3.0_pr-18.0_pr*xhi**2.0_pr+9.0_pr*xhi-1.0_pr
+       curerr=1.0_pr
+       DO WHILE (curerr>1.0e-12_pr)
+          xnu=xlo-flo*(xhi-xlo)/(fhi-flo);
+          fnu = 6.0_pr*xnu**3.0_pr-18.0_pr*xnu**2.0_pr+9.0_pr*xnu-1.0_pr
+          IF (fnu>0.0_pr) THEN
+             curerr=ABS(xnu-xlo) 
+             xlo=xnu
+             flo=fnu
+          ELSE
+             curerr=ABS(xnu-xhi) 
+             xhi=xnu
+             fhi=fnu
+          END IF
+       END DO
+       IMEXgamma = xnu 
+       imsteps = 3
+       exsteps = 4
+       aim(1,1) = IMEXgamma
+       aim(2,1) = (1.0_pr-IMEXgamma)/2.0_pr
+       aim(2,2) = IMEXgamma
+       aim(3,1) = -3.0_pr/2.0_pr*IMEXgamma**2.0_pr+4.0_pr*IMEXgamma-1.0_pr/4.0_pr
+       aim(3,2) =  3.0_pr/2.0_pr*IMEXgamma**2.0_pr-5.0_pr*IMEXgamma+5.0_pr/4.0_pr
+       aim(3,3) = IMEXgamma
+       aex(1,1) = IMEXgamma
+       aex(3,2) = 1.0_pr/2.0_pr
+       aex(3,3) = 1.0_pr/2.0_pr
+       aex(3,1) = 1.0_pr - aex(3,2) - aex(3,3) 
+       aex(2,1) = (1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2.0_pr)*aex(3,2) + &
+                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) - &
+                  7.0_pr/2.0_pr + 13.0_pr*IMEXgamma-9.0_pr/2.0_pr*IMEXgamma**2.0_pr
+       aex(2,2) = -(1.0_pr-9.0_pr/2.0_pr*IMEXgamma+3.0_pr/2.0_pr*IMEXgamma**2)*aex(3,2) - &
+                  (11.0_pr/4.0_pr-21.0_pr/2.0_pr*IMEXgamma+15.0_pr/4.0_pr*IMEXgamma**2.0_pr)*aex(3,3) + &
+                  4.0_pr-25.0_pr/2.0_pr*IMEXgamma+9.0_pr/2.0_pr*IMEXgamma**2
+       bim(1:3) = aim(3,1:3)
+       bex(1)   = 0.0_pr
+       bex(2:4) = bim(1:3)
+    ELSEIF (IMEXtype == 8) THEN
+       imsteps = 4
+       exsteps = 4
+       aim(1,1) = 1.0_pr/2.0_pr
+       aim(2,1) = 1.0_pr/6.0_pr
+       aim(2,2) = 1.0_pr/2.0_pr
+       aim(3,1) =-1.0_pr/2.0_pr
+       aim(3,2) = 1.0_pr/2.0_pr
+       aim(3,3) = 1.0_pr/2.0_pr
+       aim(4,1) = 3.0_pr/2.0_pr
+       aim(4,2) =-3.0_pr/2.0_pr
+       aim(4,3) = 1.0_pr/2.0_pr
+       aim(4,4) = 1.0_pr/2.0_pr
+       aex(1,1) = 1.0_pr/2.0_pr
+       aex(2,1) =11.0_pr/18.0_pr
+       aex(2,2) = 1.0_pr/18.0_pr
+       aex(3,1) = 5.0_pr/6.0_pr
+       aex(3,2) =-5.0_pr/6.0_pr
+       aex(3,3) = 1.0_pr/2.0_pr
+       aex(4,1) = 1.0_pr/4.0_pr
+       aex(4,2) = 7.0_pr/4.0_pr
+       aex(4,3) = 3.0_pr/4.0_pr
+       aex(4,4) =-7.0_pr/4.0_pr
+       bim(1:4) = aim(4,1:4)
+       bex(1:4) = aex(4,1:4)
+    ELSEIF (IMEXtype == 9) THEN
+       imsteps = 2
+       exsteps = 2
+       aim(1,1) = 0.0_pr
+       aim(2,1) = 1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr/2.0_pr
+       aex(1,1) = 0.0_pr
+       aex(2,1) = 0.0_pr
+       aex(2,2) = 1.0_pr
+       bim(1:2) = aim(2,1:2)
+       bex(1:2) = aex(2,1:2)
+    ELSEIF (IMEXtype == 10) THEN
+       imsteps = 2
+       exsteps = 3
+       aim(1,1) = 1.0_pr
+       aim(2,1) = -1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       aex(2,1) = 1.0_pr/4.0_pr
+       aex(2,2) = 1.0_pr/4.0_pr
+       bim(1)   = 0.0_pr
+       bim(2)   = 1.0_pr
+       bex(1:2) = 1.0_pr/6.0_pr
+       bex(3)   = 2.0_pr/3.0_pr 
+    ELSEIF (IMEXtype == 11) THEN
+       imsteps = 3
+       exsteps = 3
+       aim(1,1) = 1.0_pr
+       aim(2,1) = -1.0_pr/2.0_pr
+       aim(2,2) = 1.0_pr
+       aim(3,1) = -1.0_pr
+       aim(3,2) = 1.0_pr
+       aim(3,3) = 1.0_pr
+       aex(1,1) = 1.0_pr
+       aex(2,1) = 1.0_pr/4.0_pr
+       aex(2,2) = 1.0_pr/4.0_pr
+       aex(3,1) = 1.0_pr/6.0_pr
+       aex(3,2) = 1.0_pr/6.0_pr
+       aex(3,3) = 2.0_pr/3.0_pr
+       bim(1:3) = aim(3,1:3)
+       bex(1:3) = aex(3,1:3)
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'INVALID IMEXtype:', IMEXtype
+       IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
+       CALL parallel_finalize; STOP                 
+    END IF
 
     call input_real ('t_begin',t_begin,'stop', &
          ' tbeg')
@@ -3909,10 +4117,10 @@ CONTAINS
     call input_real ('t_adapt',t_adapt,'stop', &
          ' t_adapt, when t > t_adapt use an adaptive time step if possible')
 
-    call input_real ('cflmax',cflmax,'stop', &
+    call input_real ('cflmax',cflmax_loc,'stop', &
          ' cflmax')
 
-    call input_real ('cflmin',cflmin,'stop', &
+    call input_real ('cflmin',cflmin_loc,'stop', &
          ' cflmin')
 
     call input_logical ('Zero_Mean',zero_mean,'stop', &
@@ -4311,9 +4519,9 @@ CONTAINS
   !
   ! After reading in any user or special module inputs.
   !
-  SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
+  SUBROUTINE read_input_finalize(eps_init_loc,eps_run_loc,eps_adapt_steps_loc, &
        scl_fltwt, &
-       cflmax,cflmin,dtwrite,  &
+       cflmax_loc,cflmin_loc,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
@@ -4327,8 +4535,8 @@ CONTAINS
     USE debug_vars            ! error
     USE parallel              ! par_rank
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+    REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
+    INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
@@ -4358,7 +4566,7 @@ CONTAINS
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
     !PRINT *,'ibnd:',ibnd,'ibc:',ibc
-    tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
+    tol =MAX(1.e-3_pr*eps_run_loc,1.e-12_pr)
     IF(prd(1) == 1) THEN
        ibc(1)=0
        ibc(2)=0
@@ -4399,10 +4607,10 @@ CONTAINS
 
     
     ! set eps to eps init to begin with
-    eps = eps_init
+    eps = eps_init_loc
     
     !check inputs
-    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx, VERB=verb_ )
+    CALL check_inputs(scl_fltwt, eps_run_loc,j_mn, j_mx, VERB=verb_ )
     
 
   END SUBROUTINE read_input_finalize
@@ -5490,6 +5698,7 @@ CONTAINS
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
+    USE io_3D_vars
     USE parallel                  ! IC_par_proc_tree & IC_Nwlt_per_Tree
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
@@ -5515,8 +5724,10 @@ CONTAINS
     IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE( IC_Nwlt_per_Tree ) 
-    IF (ALLOCATED(procbuffer))       DEALLOCATE( procbuffer )
-    
+
+    IF ( ASSOCIATED( IC_mxyz_global ) ) DEALLOCATE( IC_mxyz_global )
+    IF ( ASSOCIATED( IC_prd_global ) ) DEALLOCATE( IC_prd_global )
+
   END SUBROUTINE read_solution_free
   
 
