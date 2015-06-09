@@ -137,7 +137,7 @@ Diffsmooth_IC = F   # Diffsmooth_IC: Perform an initial smoothing upon the solut
 # smoother takes kryp sweeps of Jacobian free sweeps, and
 # pre/postsmooth sweeps of nonlinear sweeps
 gama=1   # gama: 0 - two level FAS, 1 - V cycle, 2 - W cycle
-mgmax = 10  # maximum V cycle iteration
+mgmax = 40  # maximum V cycle iteration
 kryp = 6   # iteration for Jacobian system
 presmooth=6 # pre-smoothing sweeps
 postsmooth=6 # post-smoothing sweeps
