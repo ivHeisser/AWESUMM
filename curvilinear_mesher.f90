@@ -453,7 +453,7 @@ MODULE curvilinear_mesher
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
-       CALL c_diff_diag ( du, d2u, jlev_loc, nlocal, meth, meth, 11)
+       CALL c_diff_diag ( du, d2u, jlev_loc, nlocal, meth, meth, 11, FORCE_RECTILINEAR=.TRUE.)
        
        LinLaplace_diag(shift+1:shift+Nwlt_lev(jlev_loc,0)) = d2u(1:Nwlt_lev(jlev_loc,0),1)
        DO i=2,dim

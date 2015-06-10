@@ -539,7 +539,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
    
-    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
+    IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
     transform_mapping = user_mapping(nlocal, t_local)
     CALL c_diff_fast (transform_mapping, du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
@@ -587,8 +587,6 @@ CONTAINS
       PRINT *, 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).  EXITING...'; STOP
     END IF
    
-
-    
 
   END FUNCTION form_curvilinear_jacobian
 

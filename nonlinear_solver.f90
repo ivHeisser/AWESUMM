@@ -192,7 +192,7 @@ CONTAINS
     LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
-    REAL (pr)                                           :: global_sumdA_loc
+    REAL (pr)                                           :: global_sumdA_loc, tmp_loc
 
     INTERFACE
        FUNCTION Lulocal (jlev, uio, nlocal, neq, meth)
@@ -223,7 +223,10 @@ CONTAINS
     IF ( do_rectilinear .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) ) 
       global_sumdA_loc = sumdA_computational_global
-print *, 'using rectilinear dA', global_sumda_loc
+
+      tmp_loc = sum(da_local)
+      call parallel_global_sum( REAL=tmp_loc)
+print *, 'using rectilinear dA', global_sumda_loc, tmp_loc 
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
@@ -317,6 +320,7 @@ print *, 'using standard dA', global_sumda_loc
   !
   subroutine NONLINEAR_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb, FORCE_RECTILINEAR )
     USE curvilinear, ONLY : calc_jacobian_determinant, curvilinear_jacobian, transform_dir
+    USE sizes, ONLY : nwlt_global 
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
     integer,                          intent (IN)    :: jmin, jmax
@@ -330,7 +334,7 @@ print *, 'using standard dA', global_sumda_loc
     LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
-    REAL (pr)                                           :: global_sumdA_loc
+    REAL (pr)                                           :: global_sumdA_loc, tmp_loc
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
@@ -380,7 +384,9 @@ print *, 'using standard dA', global_sumda_loc
     IF ( do_rectilinear .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) ) 
       global_sumdA_loc = sumdA_computational_global
-print *, 'using rectilinear dA', global_sumda_loc
+      tmp_loc = sum(da_local)
+      call parallel_global_sum( REAL=tmp_loc)
+print *, 'using rectilinear dA', global_sumda_loc, tmp_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
@@ -390,10 +396,13 @@ print *, 'using rectilinear dA', global_sumda_loc
     res = fio - reshape (Lulocal (jmax, uio, nlocal, neq, HIGH_ORDER), (/nlocal,neq/))
     do ie=1,neq
        tmp1=SUM(res(:,ie)**2*dA_local)
+       !tmp1=SUM(res(:,ie)**2)
 
        call parallel_global_sum(REAL=tmp1)
+       !call parallel_global_sum(REAL=tmp1)
 
        error0(ie) = SQRT(tmp1/global_sumdA_loc)
+       !error0(ie) = SQRT(tmp1/nwlt_global)
 
     end do
 
@@ -419,6 +428,9 @@ print *, 'using rectilinear dA', global_sumda_loc
           !check convergence on internal points only
           tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA_local)/global_sumdA_loc
           tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA_local)/global_sumdA_loc
+
+          !tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2)/nwlt_global
+          !tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2)/nwlt_global
 
           call parallel_global_sum(REAL=tmp1)
           call parallel_global_sum(REAL=tmp2)
@@ -457,7 +469,7 @@ print *, 'using rectilinear dA', global_sumda_loc
           ! TODO:line search algorithm may used in this case
           !
           if(par_rank==0) write(6,'(5x,"WARNING: residual is not reduced")')
-          exit
+          !exit
 
        end if
 
@@ -891,7 +903,7 @@ print *, 'using rectilinear dA', global_sumda_loc
     LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
-    REAL (pr)                                           :: global_sumdA_loc
+    REAL (pr)                                           :: global_sumdA_loc, tmp_loc
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
@@ -941,7 +953,9 @@ print *, 'using rectilinear dA', global_sumda_loc
     IF ( do_rectilinear .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) ) 
       global_sumdA_loc = sumdA_computational_global
-print *, 'using rectilinear dA', global_sumda_loc
+      tmp_loc = sum(da_local)
+      call parallel_global_sum( REAL=tmp_loc)
+print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global
@@ -1560,7 +1574,7 @@ print *, 'using rectilinear dA', global_sumda_loc
     LOGICAL, INTENT (IN), OPTIONAL                      :: FORCE_RECTILINEAR ! Use solver in the rectilinear computational coordinate system
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
-    REAL (pr)                                           :: global_sumdA_loc
+    REAL (pr)                                           :: global_sumdA_loc, tmp_loc
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
          USE precision
@@ -1594,7 +1608,9 @@ print *, 'using rectilinear dA', global_sumda_loc
     IF ( do_rectilinear .AND. ANY( transform_dir(1:dim) > 0 )  )  THEN   ! TODO: make this a utility function
       dA_local(:) = ABS( dA(:) * calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal) )
       global_sumdA_loc = sumdA_computational_global
-print *, 'using rectilinear dA', global_sumda_loc
+      tmp_loc = sum(da_local)
+      call parallel_global_sum( REAL=tmp_loc)
+print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
     ELSE 
       dA_local(:) = dA(:)
       global_sumdA_loc = sumdA_global

@@ -28,6 +28,8 @@ MODULE user_case
   INTEGER :: nfield
   INTEGER, ALLOCATABLE, DIMENSION(:)       :: nmap   ! indices for curvilinear mapping
 
+  LOGICAL :: doassym
+
 CONTAINS
 
   !
@@ -49,6 +51,7 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF (verb_level.GT.0) THEN
        PRINT * ,''
@@ -170,6 +173,60 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+   ! Set stencils asymmetry for stability on curvilinear meshes
+   IF ( ANY( transform_dir(:) .EQ. 1 ) ) THEN
+     !**************** Predefine maximum assymetry allowed
+     !***********************************
+     !CALL set_max_assymetry   ! from wlt_vars module
+
+     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+     !**********************************************************************************
+
+     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
+    ELSE IF (doassym) THEN
+       !**************** Predefine maximum assymetry allowed ***********************************
+       !CALL set_max_assymetry   ! from wlt_vars module
+    
+       nd_assym_high        = 2 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 3 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 4 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
+       !**********************************************************************************
+    
+       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF    
+
   END SUBROUTINE  user_setup_pde
   !
   ! Set the exact solution for comparison to the simulated solution
@@ -200,8 +257,12 @@ CONTAINS
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: x_phys
 
     x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
+    x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
+    CALL check_coordinates(nlocal)
+
 
     u(:,nfield) = SIN( x_phys(:,1) + x_phys(:,2) )
+
 
   END SUBROUTINE user_initial_conditions
 
@@ -362,7 +423,7 @@ CONTAINS
         user_mapping( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
         user_mapping( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
         IF ( dim .EQ. 3 ) user_mapping( 1:nlocal, 3 ) = x(:,3)
-
+        print *, 'INITIALIZE MAPPING FROM X'
       ELSE  ! Can use custom elliptic mesh 
         IF ( solve_loc ) THEN ! run the solver 
           IF ( dim .LT. 2 ) THEN
@@ -377,10 +438,12 @@ CONTAINS
             user_mapping( 1:nlocal, 1 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius ) * COS(theta(:))
             user_mapping( 1:nlocal, 2 ) = ( ( x(:,2) - xyzlimits(1,2) ) / ( xyzlimits(2,2) - xyzlimits(1,2) ) * ( outer_radius - radius ) + radius) * SIN(theta(:))
             IF ( dim .EQ. 3 ) user_mapping( 1:nlocal, 3 ) = x(:,3)
+        print *, '2 INITIALIZE MAPPING FROM X'
           ELSE  ! load solution from the field 
             DO idim = 1,dim
               user_mapping( 1:nlocal, idim ) = u( 1:nlocal, nmap(idim) ) 
             END DO
+        print *, 'LOAD MAPPING FROM U'
           END IF
   
           rhs(:,:) = 0.0_pr
@@ -408,15 +471,20 @@ CONTAINS
       
   
           ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
-          CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )!, ROUNDING_FACTOR=0.75_pr )
+          CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )!, ROUNDING_FACTOR=0.05_pr )
           DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
             WHERE( ABS(rhs(:,idim)) > 1.0e-12_pr )
-              user_mapping(:,idim) = rhs(:,idim) 
+              !user_mapping(:,idim) = rhs(:,idim) 
             END WHERE
           END DO
+        print *, 'OMESH BCS'
     
-          IF(first_call)CALL diffsmooth ( user_mapping(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE., FORCE_RECTILINEAR=.TRUE. )
+          IF(first_call) THEN
+            CALL diffsmooth ( user_mapping(:,1:dim ), nlocal, dim, HIGH_ORDER, 01, 0, 0.1_pr, -0.1_pr, 10.0_pr, j_lev, j_lev, 1, .TRUE., FORCE_RECTILINEAR=.TRUE. )
+        print *, 'DIFFSMOOTH ICS'
+          END IF
           CALL elliptic_mesh_generator( user_mapping(:,1:dim), rhs(:,1:dim), nlocal, tol2, j_lev )
+        print *, 'SOLVE DONE'
   
           DO idim = 1,dim  ! update the stored variable
             u(:,nmap(idim)) = user_mapping(:,idim)
@@ -427,6 +495,7 @@ CONTAINS
           DO idim = 1,dim
             user_mapping(:,idim) = u(:,nmap(idim))
           END DO
+        print *, 'LOAD MAPPING FROM U'
         END IF
 
       END IF ! elliptic active
@@ -457,6 +526,9 @@ CONTAINS
   SUBROUTINE user_read_input()
     USE curvilinear_mesher
     IMPLICIT NONE
+
+    doassym = .FALSE.
+    call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
 
     ! Read input file and configure the AWESUMM native mesher
     CALL elliptic_mesh_input()
@@ -601,5 +673,28 @@ END SUBROUTINE  user_sgs_force
     IMPLICIT NONE
     
   END SUBROUTINE user_post_process
+
+  SUBROUTINE check_coordinates( nlocal )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal) :: jac_local
+    INTEGER :: positive, negative
+    ! Test
+    jac_local(:) = calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal ) 
+    positive = COUNT( jac_local .GT. 0.0_pr )
+    negative = COUNT( jac_local .LT. 0.0_pr )
+    CALL parallel_global_sum( INTEGER=positive )
+    CALL parallel_global_sum( INTEGER=negative )
+    IF ( positive .NE. 0 .AND. negative .NE. 0 ) THEN
+      IF ( par_rank .EQ. 0 ) THEN
+        PRINT *, "WARNING: coordinate system is non-monotonic"
+      END IF
+    END IF
+
+  END SUBROUTINE check_coordinates
+
+
+
+
 
 END MODULE user_case
