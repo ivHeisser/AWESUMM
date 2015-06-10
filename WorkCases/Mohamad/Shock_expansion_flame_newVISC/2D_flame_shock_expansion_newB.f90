@@ -229,8 +229,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     REAL (pr), DIMENSION(nlocal) :: rho_F,u_F,e_F,u_Fx,u_Fy,Y_F,rho_S,u_S,p_S,e_S,rho_E,u_E,p_E,e_E
     REAL (pr), DIMENSION(dim) :: lMAX
-    
-    
+     
     lMAX =  xyzlimits(2,1:dim);
     x_shock = Lambda/lMAX(1) + 0.005_pr    !! Expansion Wavelength "input = L_exp/Lf"
 !!$ Unburnt, undisturbed conditions:
@@ -254,9 +253,11 @@ SUBROUTINE user_setup_pde (VERB)
        u_ps = 1.0_pr/gamma*Dpp1
        u_ps = u_ps*SQRT(2.0_pr*gamma/(gamma+1.0_pr))
        u_ps = u_ps/SQRT(p2p1 + (gamma - 1.0_pr)/(gamma + 1.0_pr))
-
-       U_rel = 0.8_pr*u_ps !! relavite velocity decreased from the whole domain
        
+       U_rel = 0.0_pr; 
+       IF(expan_flag .EQ. 0.0_pr) THEN
+          U_rel = 0.8_pr*u_ps !! relavite velocity decreased from the whole domain for shock case only
+       END IF
        !! post shock density
        rho_ps = 1.0_pr + (gamma + 1.0_pr)/(gamma - 1.0_pr)*p2p1
        rho_ps = rho_ps/((gamma + 1.0_pr)/(gamma - 1.0_pr) + p2p1)
@@ -318,7 +319,7 @@ SUBROUTINE user_setup_pde (VERB)
 !!$ Imposing the shock W conditions
 
        DO i=1,nwlt
-          IF (x(i,1) >= lMAX(1)*x_shock) THEN
+          IF (x(i,1) .GE. lMAX(1)*x_shock) THEN
              rho_S(i) = rho0
           ELSE
              rho_S(i) = rho_ps
@@ -333,7 +334,7 @@ SUBROUTINE user_setup_pde (VERB)
        x_expan = x_shock - 0.005_pr
 
        DO i=1,nwlt
-          IF (expan_flag .AND. x(i,1) .LE. lMAX(1)*x_expan) THEN
+          IF (expan_flag .AND. x(i,1) .LE. lMAX(1)*x_expan .AND. x(i,1) .GE. 0.0_pr) THEN
               
              u_E(i) = u_exp - u_exp/x_expan/lMAX(1)*x(i,1)
 
@@ -353,22 +354,31 @@ SUBROUTINE user_setup_pde (VERB)
 
        
 !!$ COMBINE Expansion, SHOCK and FLAME
- 
-       
-       
+       DO i = 1,nwlt
+          IF (x(i,1) .GE. 0.0_pr ) THEN
+             u(i,1) = rho_S(i) + rho_F(i) + rho_E(i) - rho0 - rho_S(i)    ! Density
+             u(i,2) = u(i,1)*(u_S(i) + u_F(i) + u_E(i) + u_out - U_rel - u_S(i)) ! X-Momentum  
 
-       u(:,1) = rho_S + rho_F + rho_E - rho0 - rho_S    ! Density
-       u(:,2) = u(:,1)*(u_S + u_F + u_E + u_out - U_rel - u_S) ! X-Momentum  
-      
-       !! Y-Z Momentums
-       DO i=3,dim+1
-          u(:,i) = 0.0_pr
+             !! Y-Z Momentums
+             DO j=3,dim+1
+                u(i,j) = 0.0_pr
+             END DO
+
+             u(i,dim+2) = (p_S(i) + p_E(i) - p_S(i))/(gamma - 1.0_pr) + u(i,2)**2/u(i,1)/2.0_pr     ! Energy
+             u(i,dim+3) = Y_F(i)*u(i,1)                                         ! FUEL
+
+          ELSE
+             u(i,1) = rho_exp  
+             u(i,2) = rho_exp*(u_bc - U_rel)
+             !! Y-Z Momentums
+             DO j=3,dim+1
+                u(i,j) = 0.0_pr
+             END DO
+             u(i,dim+2) = e_exp;
+             u(i,dim+3) = rho_exp
+       
+          END IF
        END DO
-
-       u(:,dim+2) = (p_S + p_E - p_S)/(gamma - 1.0_pr) + u(:,2)**2/u(:,1)/2.0_pr     ! Energy
-       u(:,dim+3) = Y_F*u(:,1)                                         ! FUEL
-
-     
     END IF
     
 !!$     print* ,'****---INITIAL CONDITION VARIABLES---****' 

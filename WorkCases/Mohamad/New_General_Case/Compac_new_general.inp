@@ -60,8 +60,8 @@ coord_max =  1.0,1.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-04 	#  EPS used to adapt initial grid  
-eps_run =  1.0000000e-04  	#  EPS used in run  
+eps_init = 5.0000000e-04 	#  EPS used to adapt initial grid  
+eps_run =  5.0000000e-04  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 #*******************************************************************#

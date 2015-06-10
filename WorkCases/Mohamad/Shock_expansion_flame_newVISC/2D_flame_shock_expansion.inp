@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'flame_shock_expansion_test.'
+file_gen = 'flame_shock_expansion_newB.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -32,7 +32,7 @@ do_Sequential_run       = F
 startup_flag = 0                 #  flag for stats file
 
 p2p1 = 3.000000000e+00            #  Shock strength
-Lambda = 1.00000e+01            #  Shock location % of domain
+Lambda = 1.00000e+01            #  Shock location in flame thickness units
 expan_flag = 1                  # flag for expansion/no expansion
 Tact = 3.0000000e+01            # Non-dim activation temperature
 gamma= 1.20000000e+00  		 #  gamma: Specific Heat Ratio
@@ -49,7 +49,7 @@ Damp  = 0.6000000e+00  # disturbance amplitude
 #********************* GEOMETRY INFO *******************************#
 
 dimension = 2				#  dim (1,2,3), # of dimensions
-coord_min = 0.0,0.0	                #  XMIN, YMIN, ZMIN, etc
+coord_min = -10.0,0.0	                #  XMIN, YMIN, ZMIN, etc
 coord_max = 30.0,4.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
@@ -75,7 +75,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 30,4  	#  Mx, etc
+M_vector = 40,4  	#  Mx, etc
 periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
