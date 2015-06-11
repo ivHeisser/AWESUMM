@@ -19,22 +19,24 @@ CGNSINC = /usr/local/cgnslib/include/
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L/turquoise/usr/projects/packages/Zoltan/common/lib/ -lzoltan
-ZOLTANINC= -I/turquoise/usr/projects/packages/Zoltan/common/include/
+ZOLTANLIB= -L/turquoise/usr/projects/packages/Zoltan/mustang/lib/ -lzoltan
+ZOLTANINC= -I/turquoise/usr/projects/packages/Zoltan/mustang/include/
 
 # MPI library (standard compilation)
-###MPIINC   = -I/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.6.5-intel-14/include
-MPIINC	= -I/usr/projects/hpcsoft/toss2/common/intel-clusterstudio/2015.0.0.022/impi_5.0.1/intel64/include
+MPIINC   = -I/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.4.5-intel-12/include
 #MPIINC   = -I/opt/OpenMPI/openmpi-1.4.-intel/include  
-###MPILIB   = -L/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.6.5-intel-14/lib -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
-MPILIB	= -L/usr/projects/hpcsoft/toss2/common/intel-clusterstudio/2015.0.0.022/impi_5.0.1/intel64/lib
+#  $(MPI_COMPILE_FLAGS) => -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64
+MPILIB   = -L/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.4.5-intel-12/lib -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
+#MPILIB   = -L/opt/OpenMPI/openmpi-1.4.3-intel/lib64 -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
+#  $(MPI_LD_FLAGS)      => -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 
+#                           -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
 MPIFLAGS = -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 ############################
-FC      =       mpiifort
+FC      =       ifort
 FC77    =       $(FC)
-CC      =       mpiicc
+CC      =       icc
 LINK    =       $(FC)
 LINKLIB =      -lstdc++ -shared-intel #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 

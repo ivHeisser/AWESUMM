@@ -19,24 +19,22 @@ CGNSINC = /usr/local/cgnslib/include/
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L/turquoise/usr/projects/packages/Zoltan/mustang/lib/ -lzoltan
-ZOLTANINC= -I/turquoise/usr/projects/packages/Zoltan/mustang/include/
+ZOLTANLIB= -L/turquoise/usr/projects/packages/Zoltan/common/lib/ -lzoltan
+ZOLTANINC= -I/turquoise/usr/projects/packages/Zoltan/common/include/
 
 # MPI library (standard compilation)
-MPIINC   = -I/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.4.5-intel-12/include
+###MPIINC   = -I/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.6.5-intel-14/include
+MPIINC	= -I/usr/projects/hpcsoft/toss2/common/intel-clusterstudio/2015.0.0.022/impi_5.0.1/intel64/include
 #MPIINC   = -I/opt/OpenMPI/openmpi-1.4.-intel/include  
-#  $(MPI_COMPILE_FLAGS) => -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64
-MPILIB   = -L/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.4.5-intel-12/lib -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
-#MPILIB   = -L/opt/OpenMPI/openmpi-1.4.3-intel/lib64 -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
-#  $(MPI_LD_FLAGS)      => -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 
-#                           -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
+###MPILIB   = -L/usr/projects/hpcsoft/toss2.2/mustang/openmpi/1.6.5-intel-14/lib -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -ldl -lnsl -lutil
+MPILIB	= -L/usr/projects/hpcsoft/toss2/common/intel-clusterstudio/2015.0.0.022/impi_5.0.1/intel64/lib
 MPIFLAGS = -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 ############################
-FC      =       ifort
+FC      =       mpiifort
 FC77    =       $(FC)
-CC      =       icc
+CC      =       mpiicc
 LINK    =       $(FC)
 LINKLIB =      -lstdc++ -shared-intel #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -47,7 +45,7 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
   #FFLAGS   =   -O3 -ipo0  -fpp -DPTR_INTEGER8 -xW
   #F77FLAGS =   -O3 -ipo0  -fpp -xW
   #CCFLAG   =   -O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
-  FFLAGS   =    -O3 -fpp -DPTR_INTEGER8 -DUSE_DEBUG_TIMERS -DCOM_ONE2ONE_RKL ###-DCOP_1 ####-DCOM_ONE2ONE_RKL
+  FFLAGS   =    -O3 -fpp -warn nousage -DPTR_INTEGER8 -DUSE_DEBUG_TIMERS -DCOM_ONE2ONE_RKL ###-DCOP_1 ####-DCOM_ONE2ONE_RKL
   F77FLAGS =    -O3 -fpp
   CCFLAG   =    -O3 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
 else
