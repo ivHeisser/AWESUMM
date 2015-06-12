@@ -680,7 +680,7 @@ CONTAINS
            IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
               CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
               IF(nloc > 0 ) THEN 
-                 IF( face(2)) == -1 THEN  !Left and Right - Full
+                 IF( face(2) == -1 ) THEN  !Left and Right - Full
                    IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN  !Momentums
                       u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
                    ELSE IF(ie == neng) THEN
