@@ -114,7 +114,7 @@ CONTAINS
   SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
