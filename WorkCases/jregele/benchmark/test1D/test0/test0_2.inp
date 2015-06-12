@@ -75,7 +75,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2           		#  J_MN
-J_MX = 2            		#  J_MX
+J_MX = 4            		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
@@ -113,14 +113,14 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000000e+00   	#  tbeg  
-t_end   = 2.0000000e-01	        #  tend  
-dt      = 1.0000000e-01  	#  dt
+t_end   = 4.0000000e-01	        #  tend  
+dt      = 2.0000000e-02  	#  dt
 dtmax   = 1.0000000e-01 	#  dtmax
 dtmin   = 1.0000000e-15 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 5.0000000e-01 	#  dtwrite 1.0000000e-02 
+dtwrite = 2.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.9000000e-00 	#  cflmax
+cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#
@@ -181,7 +181,7 @@ hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 1.00000e-04	# eps_low: lower bound error threshold
 eps_high = 2.0000e-03	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
-limiter_type = 3	# limiter_type: Minbee=1, van Leer=2, Superbee=3
+limiter_type = 2	# limiter_type: Minbee=1, van Leer=2, Superbee=3
 min_wall_type = 0,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
