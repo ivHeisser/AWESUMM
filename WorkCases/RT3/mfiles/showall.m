@@ -16,10 +16,10 @@ el_xslice = 0.0;
 el_watchit = 0; % watchit   - set 1 to pause at all color levels so that the levels can be "watched"... set 0 to do all color levels (no pausing)
 el_saveit  = 1;  % saveit    - set 1 to save .fig... set 0 to not save figure
 savestr = el_myplot;  %savestr: label to add to the filenames for saving
-savefld = 'plots/Long2d/';  %savestr: label to add to the filenames for saving
+savefld = 'plots/';  %savestr: label to add to the filenames for saving
 
 casefoldersup = 1; %number of folders to climb up to get to the root of the case
-ppfoldersup = 4;   %number of folder to climb up to get to the trunk of the code
+ppfoldersup = 3;   %number of folder to climb up to get to the trunk of the code
 
 slicenum = 1;  %for 3d cases, slice number to plot
 dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0
@@ -32,8 +32,8 @@ legendloc      = 'EastOutside';  %location of legend, set to 0 to not display le
 domlegendloc   = 'EastOutside';  %location of legend for domain, set to 0 to not display legend
 docont = 0; %set 1 to use contourf, set 2 to use mycontourf, set 0 to use surf
 
-posfrac = [0.9 0.85];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
-axesshift = [-0.085 0.00 0.02 0.00];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
+posfrac = [1 1];         %Percentage of screen size to set figure size... [horizontal vertical]... less than 1
+axesshift = [0.00 0.00 0.00 0.00]% %[-0.085 0.00 0.02 0.00];  %relative shift applied to axes if centerting is needed... [left bottom width height]... normalized units, so width=1 uses the entire figure
 
 bounds = [xmin xmax 0 1 0 1];
 j_maxes = 4; %j_mx for scalar and vector zeros are reset to 20
@@ -175,7 +175,7 @@ cmax=1;
 numplots=0;
 
 scrsz = get(0,'ScreenSize');
-scrsz=[0 0 1600 1200];
+%scrsz=[0 0 1600 1200];
 if length(axesshift)~=4
     axesshift=[0 0 0 0];
 end
@@ -184,7 +184,7 @@ if length(posfrac)==2
         posfrac(ii)=max(min(posfrac(ii),1),0);
     end
 else
-    posfrac=[0.5 0.5];
+    posfrac=[1 1];
 end
 
 [el_myplot_comps] = varlist(el_myplot);
@@ -252,7 +252,8 @@ if docoef<2
 end
 
 if el_cleanup==1 && forceno2Dplots==0 && el_saveit==1
-    figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+    figure('Visible','off','Position',[0 0  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+    %figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
 else
     if forceno2Dplots==0
         figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
@@ -339,13 +340,13 @@ end
 
 if forceno2Dplots==0
     for ii=1:numplots
-        if el_cleanup==1
+        %if el_cleanup==1
             if suby2D>0
                 subplot(subx,suby,ii)
             else
                 whichsubplot(nrp,nop,deltasub,stackhorz,0,ii)
             end
-        end
+        %end
         showsol_gen(xs, ys, u_var_use(:,:,ii),0,1,0)
         %if ii>1
         %    set(gca,'XTickLabel',[])
@@ -394,7 +395,7 @@ if forceno2Dplots==0
                 if colorbarloc~=0
                     cbh=colorbar(colorbarloc,'XTick',[clo cmd chi],'FontSize',16);
                     %set(cbh,'Position',get(cbh,'Position')-[0 0.0 0 0])
-                    cbfreeze(cbh)
+                    %cbfreeze(cbh)
                 end
             elseif strcmp(vartitles(ii),'Mass Fraction') || strcmp(vartitles(ii),'Mole Fraction') 
                 speciesmap
@@ -409,7 +410,7 @@ if forceno2Dplots==0
                 if colorbarloc~=0
                     cbh=colorbar(colorbarloc,'XTick',[clo cmd chi],'FontSize',16);
                     %set(cbh,'Position',get(cbh,'Position')-[0 0.0 0 0])
-                    cbfreeze(cbh)
+                    %cbfreeze(cbh)
                 end
             elseif  strcmp(vartitles(ii),'Density') || ...
                     strcmp(vartitles(ii),'Enstrophy (\Omega)') || ...
@@ -425,6 +426,8 @@ if forceno2Dplots==0
                     strcmp(vartitles(ii),'log(P)') || ...
                     strcmp(vartitles(ii),'Temperature')
                 densitymap
+                valus=get(gca,'clim');
+                set(gca,'clim',[-max(abs(valus)) max(abs(valus))])
                 freezeColors
                 cvals=get(gca,'clim');
                 Lc=cvals(2)-cvals(1);
@@ -435,7 +438,7 @@ if forceno2Dplots==0
                 if colorbarloc~=0
                     cbh=colorbar(colorbarloc,'XTick',[clo cmd chi],'FontSize',16);
                     %set(cbh,'Position',get(cbh,'Position')-[0 0.0 0 0])
-                    cbfreeze(cbh)
+                    %cbfreeze(cbh)
                 end
             elseif      strcmp(vartitles(ii),'u_{irr}') || ...
                         strcmp(vartitles(ii),'v_{irr}') || ...
@@ -475,7 +478,7 @@ if forceno2Dplots==0
                 if colorbarloc~=0
                     cbh=colorbar(colorbarloc,'XTick',[clo cmd chi],'FontSize',16);
                     %set(cbh,'Position',get(cbh,'Position')-[0 0.0 0 0])
-                    cbfreeze(cbh)
+                    %cbfreeze(cbh)
                 end
             else
                 colormap('jet')
@@ -489,7 +492,7 @@ if forceno2Dplots==0
                 if colorbarloc~=0
                     cbh=colorbar(colorbarloc,'XTick',[clo cmd chi],'FontSize',16);
                     %set(cbh,'Position',get(cbh,'Position')-[0 0.0 0 0])
-                    cbfreeze(cbh)
+                    %cbfreeze(cbh)
                 end
             end
         end
@@ -587,6 +590,7 @@ if forceno2Dplots==0
     end
     
     if dogrid==1
+        hold all
         %subplot(subx,suby,numplots+addvec+docoef+dodom+dogrid)
         whichsubplot(nrp,nop,deltasub,stackhorz,0,numplots+addvec+docoef+dodom+dogrid)
         showgrid_gen(el_jcs,el_watchit,el_spm,el_filebase,el_station_num,el_gen_var)
@@ -727,10 +731,11 @@ if forceno2Dplots==0
         
         
         
-         % savefig(curstr, 'eps')
-        %savefig(curstr, 'png', '-r120') %use this if doing from mac
-        savefig(curstr, 'png', '-r120') %use this if doing on sporti
-        savefig([curstr, 'hi'], 'png', '-r300') %use this if doing on sporti
+         % savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png', '-r120') %use this if doing from mac
+        %savefig_e(curstr, 'png')%, '-r120') %use this if doing on sporti
+        %savefig_e([curstr, 'hi'], 'png')%, '-r300') %use this if doing on sporti
+        savefig(curstr)
         % print ('-depsc2', [curstr, '.eps' ])
         
     end
@@ -745,7 +750,8 @@ if avexline==1
         suby=linesuby;
     end
     if el_cleanup==1 && forceno2Dplots==0 && el_saveit==1
-        figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        figure('Visible','off','Position',[0 0  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        %figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     else
         if forceno2Dplots==0
             figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
@@ -787,14 +793,15 @@ if avexline==1
         %    print('-dpng',curstr)
         %print('-dpng',[curstr,'.png'],'-r120')
         %print ('-depsc2', [curstr, '.eps' ])
-        %savefig(curstr, 'png', '-r72')
+        %savefig_e(curstr, 'png', '-r72')
         %print ('-dpng', [curstr, '.png' ])
-        %savefig(curstr, 'eps')
-        savefig(curstr, 'png', '-r240') %use this if doing from mac
-          %savefig(curstr, 'png', '-r120') %use this if doing on sporti
+        %savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png')%, '-r240') %use this if doing from mac
+        savefig(curstr)
+          %savefig_e(curstr, 'png', '-r120') %use this if doing on sporti
         %  saveas(gcf,[curstr,'.fig'])
-        %savefig(curstr, 'eps')
-        %savefig(curstr, 'png', '-r120')
+        %savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png', '-r120')
     end
     
 end
@@ -808,7 +815,8 @@ if aveyline==1
         suby=linesuby;
     end
     if el_cleanup==1 && forceno2Dplots==0 && el_saveit==1
-        figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        figure('Visible','off','Position',[0 0  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        %figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     else
         if forceno2Dplots==0
             figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
@@ -850,14 +858,15 @@ if aveyline==1
         %    print('-dpng',curstr)
         %print('-dpng',[curstr,'.png'],'-r120')
         %print ('-depsc2', [curstr, '.eps' ])
-        %savefig(curstr, 'png', '-r72')
+        %savefig_e(curstr, 'png', '-r72')
         %print ('-dpng', [curstr, '.png' ])
-         %       savefig(curstr, 'eps')
-        savefig(curstr, 'png', '-r240') %use this if doing from mac
-        %  savefig(curstr, 'png', '-r120') %use this if doing on sporti
+         %       savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png')%, '-r240') %use this if doing from mac
+        savefig(curstr)
+        %  savefig_e(curstr, 'png', '-r120') %use this if doing on sporti
         %  saveas(gcf,[curstr,'.fig'])
-        %savefig(curstr, 'eps')
-        %savefig(curstr, 'png', '-r120')
+        %savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png', '-r120')
     end
     
 end
@@ -872,7 +881,8 @@ if numxlines>0
         suby=linesuby;
     end
     if el_cleanup==1 && forceno2Dplots==0 && el_saveit==1
-        figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        figure('Visible','off','Position',[0 0  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        %figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     else
         if forceno2Dplots==0
             figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
@@ -945,14 +955,15 @@ if numxlines>0
         %    print('-dpng',curstr)
         %print('-dpng',[curstr,'.png'],'-r120')
         %print ('-depsc2', [curstr, '.eps' ])
-        %savefig(curstr, 'png', '-r72')
+        %savefig_e(curstr, 'png', '-r72')
         %print ('-dpng', [curstr, '.png' ])
          %       savefig(curstr, 'eps')
-        savefig(curstr, 'png', '-r240') %use this if doing from mac
-        %  savefig(curstr, 'png', '-r120') %use this if doing on sporti
+        %savefig_e(curstr, 'png')%, '-r240') %use this if doing from mac
+        savefig(curstr)
+        %  savefig_e(curstr, 'png', '-r120') %use this if doing on sporti
         %  saveas(gcf,[curstr,'.fig'])
-        %savefig(curstr, 'eps')
-        %savefig(curstr, 'png', '-r120')
+        %savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png', '-r120')
     end
     
 end
@@ -966,7 +977,8 @@ if numylines>0
         suby=linesuby;
     end
     if el_cleanup==1 && forceno2Dplots==0 && el_saveit==1
-        figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        figure('Visible','off','Position',[0 0  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
+        %figure('Visible','off','Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
     else
         if forceno2Dplots==0
             figure('Position',[scrsz(3)*(1.0-posfrac(1))/2 scrsz(4)*(1.0-posfrac(2))/2  scrsz(3)*posfrac(1) scrsz(4)*posfrac(2)])
@@ -1018,13 +1030,14 @@ if numylines>0
         %    print('-dpng',curstr)
         
         %print ('-depsc2', [curstr, '.eps' ])
-        %        savefig(curstr, 'eps')
-        savefig(curstr, 'png', '-r240') %use this if doing from mac
-        %  savefig(curstr, 'png', '-r120') %use this if doing on sporti
+        %        savefig_e(curstr, 'eps')
+        %savefig(curstr, 'png')%, '-r240') %use this if doing from mac
+        savefig(curstr)
+        %  savefig_e(curstr, 'png', '-r120') %use this if doing on sporti
         %  saveas(gcf,[curstr,'.fig'])
-        %savefig(curstr, 'eps')
-        %savefig(curstr, 'png', '-r120')
-        %savefig(curstr, 'png', '-r72')
+        %savefig_e(curstr, 'eps')
+        %savefig_e(curstr, 'png', '-r120')
+        %savefig_e(curstr, 'png', '-r72')
         
     end
 end
@@ -1135,8 +1148,13 @@ end
         elseif strcmp(listname,'temp')
             list_out={'Density_rho', 'Species_Scalar_1','Pressure'};
             scalarnum = 0;
+        elseif strcmp(listname,'RTP')
+            list_out={'Density_rho', 'Temperature','Pressure'};
+            %vartitles={'Density', 'Temperature','Pressure'}
+            scalarnum = 0;
         elseif strcmp(listname,'adaptvars')
             list_out={'Temperature', 'X_Velocity','Y_Velocity','Mass_Frac_1','MagVort','NormS','GradY_1'};
+            vartitles={'Temperature', 'X Velocity','Y Velocity','Mass Frac','MagVort','NormS','GradY'};
             scalarnum = 0;
         elseif strcmp(listname,'allrhovars')
             list_out={'Density_rho', 'X_Momentum','Y_Momentum','E_Total','Species_Scalar_1','Pressure'};
@@ -1219,8 +1237,8 @@ end
             dogrid = 1;
             vartitles ={'Mole Fraction','Vorticity','Temperature','Grid'};
             Xcont = [0 0 0 0 0];
-            varmaxes = [1  30  0.665];
-            varmines = [0 -30  0.275];
+            %varmaxes = [1 30 10];%[1  30  0.665];
+            %varmines = [1 -30 -10];%[0 -30  0.275];
         elseif strcmp(listname,'XVdivuG')
             list_out={'Density_rho','X_Momentum','Y_Momentum','Species_Scalar_1'};
             scalarnum = 0;
@@ -1688,7 +1706,7 @@ end
                 end
             elseif strcmp(listname,'KE3D')
                 u_var_out(:,:,1) = u_vars_in(:,:,2).^2 + u_vars_in(:,:,3).^2 + u_vars_in(:,:,4).^2;
-            elseif strcmp(listname,'allrhovars') || strcmp(listname,'adaptvars') || strcmp(listname,'myYVG')
+            elseif strcmp(listname,'allrhovars') || strcmp(listname,'adaptvars') || strcmp(listname,'myYVG')|| strcmp(listname,'RTP')
                 u_var_out(:,:,:) = u_vars_in(:,:,:);
             elseif strcmp(listname,'allvars')
                 u_var_out(:,:,1) = u_vars_in(:,:,1);

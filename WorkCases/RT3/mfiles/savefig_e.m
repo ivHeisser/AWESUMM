@@ -1,6 +1,6 @@
-function savefig(fname, varargin)
+function savefig_e(fname, varargin)
 	
-% Usage: savefig(filename, fighdl, options)
+% Usage: savefig_e(filename, fighdl, options)
 %
 % Saves a pdf, eps, png, jpeg, and/or tiff of the contents of the fighandle's (or current) figure.
 % It saves an eps of the figure and the uses Ghostscript to convert to the other formats.
