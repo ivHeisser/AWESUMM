@@ -203,7 +203,7 @@ CONTAINS
     phi=2.0_pr
     phiMin=2.0_pr
     DO idim=1,dim
-       DO ieq=1,neq !dim+2 !neq ! JDR Testing
+       DO ieq=1,neq 
           ! Don't base flux limiter on momentum equations
           if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
 
