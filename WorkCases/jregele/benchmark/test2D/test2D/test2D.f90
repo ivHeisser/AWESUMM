@@ -259,8 +259,8 @@ CONTAINS
     rho = fun*(1.0_pr-0.125_pr)+0.125_pr
     p = fun*0.9_pr+0.1_pr
 
-    u(:,n_var_den) = rho
-    u(:,n_var_fuel) = rho
+    u(:,n_var_den) = rho 
+    u(:,n_var_fuel) = rho*fun
     u(:,n_var_mom(1:dim)) = 0.0_pr
     u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
 
@@ -1191,9 +1191,10 @@ end if
 !!$! Jonathan's non-dimensionalization
 !!$    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
 !!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-    u(:,n_var_heat) = heat_addition(nwlt, t_local)
+    u(:,n_var_heat) = u(:,n_var_fuel)/u(:,n_var_den)
     We = w_e(u, u, nwlt, n_integrated, 0)
     u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
+
 !    u(:,n_var_temp) = u(:,n_var_fuel)/u(:,1) !u(:,n_var_pressure)/u(:,1) ! Temperature
 !!$    CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
 !!$    u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
