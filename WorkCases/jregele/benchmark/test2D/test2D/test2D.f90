@@ -1186,11 +1186,11 @@ end if
     meth=1
 
 ! Dave's non-dimensionalization
-    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
-      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
-!!$! Jonathan's non-dimensionalization
-!!$    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
+!!$    u(:,n_var_pressure) = gamma*(gamma-1.0_pr)*( u(:,n_var_energy) &
 !!$      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
+! Jonathan's non-dimensionalization
+    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
+      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
     u(:,n_var_heat) = u(:,n_var_fuel)/u(:,n_var_den)
     We = w_e(u, u, nwlt, n_integrated, 0)
     u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
