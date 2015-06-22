@@ -200,8 +200,9 @@ SUBROUTINE user_setup_pde (VERB)
   !
   
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
+    USE PDE
+    USE parallel
     IMPLICIT NONE
-
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
@@ -210,22 +211,42 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i,j,k
     REAL (pr), DIMENSION(dim) :: lMAX !! size of the domain
-    REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya, fun
+    REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya, fun, dist
+
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (dim) :: hh
+    REAL (pr) :: epsH
 
     IF (.NOT. IC_restart) THEN
        
 !!$ ----------- TEST 1D and 2D shock problem ------------- !!$
       IF (dim ==2) THEN
-         ! Weak Shock tube problem
-         fun = 0.0_pr
-         DO i=1,nlocal
-            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
-               fun(i)=1.0_pr
-            END IF
-         END DO
+!!$         ! Weak Shock tube problem
+!!$         fun = 0.0_pr
+!!$         DO i=1,nlocal
+!!$            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
+!!$               fun(i)=1.0_pr
+!!$            END IF
+!!$         END DO
+!!$
+!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!!$         p = fun*0.9_pr+0.1_pr
+
+!!$         CALL get_all_local_h (h_arr)
+!!$         DO i=1,dim
+!!$            hh(i) = MINVAL(h_arr(i,:))
+!!$            CALL parallel_global_sum( REALMINVAL=hh(i) )
+!!$         END DO             
+!!$         epsH = minval(hh)
+
+         epsH = 0.01_pr
+ 
+         ! Advection problem
+         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
+         fun  = 1/(1+exp(-dist/epsH))
 
          rho = fun*(1.0_pr-0.125_pr)+0.125_pr
-         p = fun*0.9_pr+0.1_pr
+         p = 1.0_pr ! fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
          u(:,n_var_alpha1D1) = rho * fun
@@ -1144,39 +1165,53 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr), DIMENSION (nwlt,dim) :: n
     INTEGER :: meth0, meth1
 
-!    alpha = u_integrated(:,n_var_alpha1D1)/u_integrated(:,n_var_den)  ! alpha1
     alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)  ! alpha1
 
     ! Calculate psi
-!!$    alpha_w = 0.1_pr
-!!$    alpha = max(alpha,1.0E-6_pr)-1.0E-6
-!!$    psi = alpha**alpha_w/(alpha**alpha_w + (1-alpha)**alpha_w)
-    psi = alpha ! psi function isn't working properly, use alpha for now 
+    alpha_w = 0.1_pr
+    alpha = max(alpha,1.0E-6_pr)-1.0E-6
+    psi = alpha**alpha_w/(alpha**alpha_w + (1-alpha)**alpha_w)
+!!$    psi = alpha ! psi function isn't working properly, use alpha for now 
+
+    ! Filter noise with low pass filter
+    DO j=1,2
+       CALL local_lowpass_filt (psi(1:nwlt), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+    END DO
 
     !! find the derivatives of velocities and temperature and alpha
     meth0=0
     meth1=1
     ! Use higher order derivative
-     CALL c_diff_fast(psi, du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth0, 10, 1, 1, 1) ! du_i/dx_j
+     CALL c_diff_fast(psi, du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth1, 10, 1, 1, 1) ! du_i/dx_j
 
     ! Calculate normal vector 
     myNorm(1:nwlt) = sqrt( SUM( du(1,1:nwlt,1:dim)**2,DIM=2) )
-!    myNorm(1:nwlt) = abs( du(1,1:nwlt,1))
-!    myNorm(1:nwlt) = sqrt( du(1,1:nwlt,1)**2)
     
     DO j=1,dim
        n(1:nwlt,j) = du(1,1:nwlt,j)/(myNorm+1E-10_pr)
     END DO
 
+    ! Filter noise with low pass filter
+    DO j=1,2
+       CALL local_lowpass_filt (n(1:nwlt,1:dim), j_lev, nwlt, dim, 1, dim, 1, 1, .FALSE. )
+    END DO
+
     ! Calculate curvature
     ! Use 2nd order central difference derivative
-     CALL c_diff_fast(n(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth0, 10, dim, 1, 1) ! du_i/dx_j
+     CALL c_diff_fast(n(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth1, 10, dim, 1, 1) ! du_i/dx_j
      kappa = 0.0_pr
      DO j=1,dim
-        kappa = kappa + du(j,1:nwlt,j)
+        kappa = kappa - du(j,1:nwlt,j)
      END DO
 
-     curvature = kappa
+     curvature = kappa !n(:,2) !du(1,1:nwlt,1) ! n(:,1)*alpha*(1.0_pr-alpha) ! kappa
+
+
+!!$       ! Smooth the viscosity function
+!!$       visc = MAX(0.0_pr*visc,visc)
+!!$       DO i=1,2
+!!$          CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
+!!$       END DO
 
   END FUNCTION curvature
 
