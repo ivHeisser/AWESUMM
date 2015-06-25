@@ -232,6 +232,7 @@ CONTAINS
     vMask = 0.0_pr
     DO i=1,dim
        vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+!       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1)))*(1.0_pr-phi(1:n,i))
     END DO
     
     ! Test directional instability
