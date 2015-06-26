@@ -416,7 +416,8 @@ CONTAINS
        visc_tail_thickness = 2.0_pr
        q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
-       
+
+! Commented the following lines out in previous commit, gives memory error at following line       
 !!$       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
 !!$       CALL parallel_global_sum( LOGICALOR=tmpl )
 !!$       IF(tmpl) THEN
