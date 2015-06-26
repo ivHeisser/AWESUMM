@@ -45,7 +45,7 @@ LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 # -traceback = provide source file traceback information when severe errors occur at run time
 # -check bounds = reports an error if access array outside bounds
 
-LOCAL_COMPILE_MODE=0
+LOCAL_COMPILE_MODE=2
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging
@@ -61,9 +61,9 @@ ifeq ($(LOCAL_COMPILE_MODE),1)
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized with debugging
- FFLAGS   =    -O0 -g -fpp -DPTR_INTEGER8 -nofixed -traceback -check bounds
- F77FLAGS =    -O0 -g -fpp -traceback -check bounds
- CCFLAG   =    -O0 -g  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE
+ FFLAGS   =    -O2 -g -fpp -DPTR_INTEGER8 -nofixed -traceback -check bounds
+ F77FLAGS =    -O2 -g -fpp -traceback -check bounds
+ CCFLAG   =    -O2 -g  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
   #extra run time checks, check everything

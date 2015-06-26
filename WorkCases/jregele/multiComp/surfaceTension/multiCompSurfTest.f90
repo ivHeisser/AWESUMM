@@ -251,7 +251,7 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_den) = rho
          u(:,n_var_alpha1D1) = rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_vel(1)) = 0.0_pr !rho * 1.0_pr !0.0_pr
+         u(:,n_var_vel(1)) = rho * 1.0_pr !0.0_pr
          u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
          
       ELSE IF (dim ==1) THEN
@@ -1139,6 +1139,11 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
     alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)  ! alpha1
 
+    ! Filter noise with low pass filter
+    DO j=1,2
+       CALL local_lowpass_filt (alpha, j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+    END DO
+
     ! Calculate psi
     alpha_w = 0.1_pr
     alpha = max(alpha,1.0E-6_pr)-1.0E-6
@@ -1146,7 +1151,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 !!$    psi = alpha ! psi function isn't working properly, use alpha for now 
 
     ! Filter noise with low pass filter
-    DO j=1,1!2
+    DO j=1,2
        CALL local_lowpass_filt (psi(1:nwlt), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
     END DO
 
@@ -1164,7 +1169,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     END DO
 
     ! Filter noise with low pass filter
-    DO j=1,1!2
+    DO j=1,10
        CALL local_lowpass_filt (n(1:nwlt,1:dim), j_lev, nwlt, dim, 1, dim, 1, 1, .FALSE. )
     END DO
 
@@ -1174,6 +1179,11 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
      kappa = 0.0_pr
      DO j=1,dim
         kappa = kappa - du(j,1:nwlt,j)
+     END DO
+
+     ! Filter noise with low pass filter
+     DO j=1,10
+        CALL local_lowpass_filt (kappa, j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
      END DO
 
      curvature = kappa !n(:,2) !du(1,1:nwlt,1) ! n(:,1)*alpha*(1.0_pr-alpha) ! kappa

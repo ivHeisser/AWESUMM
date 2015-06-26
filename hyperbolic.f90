@@ -417,12 +417,12 @@ CONTAINS
        q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
-       CALL parallel_global_sum( LOGICALOR=tmpl )
-       IF(tmpl) THEN
-          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
-          IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
-       END IF
+!!$       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
+!!$       CALL parallel_global_sum( LOGICALOR=tmpl )
+!!$       IF(tmpl) THEN
+!!$          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+!!$          IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
+!!$       END IF
 
     END IF
 
