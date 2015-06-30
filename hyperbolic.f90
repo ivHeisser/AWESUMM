@@ -230,9 +230,17 @@ CONTAINS
     ! Use (1-phi) because we are adding viscosity instead of subtracting it
     ! as conventionally done in flux limited methods
     vMask = 0.0_pr
+    ! Use different viscosity in different directions
     DO i=1,dim
        vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
     END DO
+    ! Use maximum viscosity in all directions
+!!$    DO i=1,dim
+!!$       uTemp = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+!!$       vMask(1:n,i) = max(vMask(1:n,i),uTemp(1:n))
+!!$    END DO
+
+    
     
     ! Test directional instability
     ! x-direction
@@ -248,6 +256,12 @@ CONTAINS
     v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
     CALL shift_by(vMask, phiTemp, n, -1)
     v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+
+!!$    ! Take average viscosity for i+1/2, i-1/2 locations
+!!$    CALL shift_by(vMask, phiTemp, n, 1)
+!!$    v_for(1:n,1:dim) = (vMask(1:n,1:dim) + phiTemp(1:n,1:dim))*0.5_pr
+!!$    CALL shift_by(vMask, phiTemp, n, -1)
+!!$    v_back(1:n,1:dim) = (vMask(1:n,1:dim) + phiTemp(1:n,1:dim))*0.5_pr
 
   END SUBROUTINE set_diffusion2
 
@@ -275,6 +289,10 @@ CONTAINS
           limiter = max(zero,min(max(min(2.0_pr*r_,one),r_),2.0_pr*one))
        CASE(4) ! Ultra Bee
           limiter = max(min(2_pr*r_,2.0_pr*one),zero)
+       CASE(5) ! van Albada 2
+          limiter = max(zero,max(2.0_pr*r_/(r_**2+one),min(r_,one)))
+!          limiter = max(zero,2.0_pr*r_/(r_**2+one))
+!          limiter = 2.0_pr*r_/(r_**2+one)
        END SELECT
   END FUNCTION limiter
 
