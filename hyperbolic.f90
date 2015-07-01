@@ -235,7 +235,7 @@ CONTAINS
        vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
 !       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1)))*(1.0_pr-phi(1:n,i))
     END DO
-    ! Use maximum viscosity in all directions
+!!$    ! Use maximum viscosity in all directions
 !!$    DO i=1,dim
 !!$       uTemp = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
 !!$       vMask(1:n,i) = max(vMask(1:n,i),uTemp(1:n))

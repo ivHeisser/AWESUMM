@@ -217,7 +217,7 @@ SUBROUTINE user_setup_pde (VERB)
        p = fun*0.9_pr+0.1_pr
        
        u(:,n_var_den) = rho
-       u(:,n_var_fuel) = rho
+       u(:,n_var_fuelD) = rho
        u(:,n_var_mom(1:dim)) = 0.0_pr
        u(:,n_var_eng) = p(:)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/rho
        
@@ -694,8 +694,8 @@ SUBROUTINE user_setup_pde (VERB)
     END DO
 
     ! Create flux limiter/diffusion for current solution iteration
-!!$    c = user_sound_speed(u_integrated,n_integrated,ng)
-!!$    CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
+    c = user_sound_speed(u_integrated,n_integrated,ng)
+    CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
     CALL hyperbolic(u_integrated, ng, user_rhs)
 
   END FUNCTION user_rhs

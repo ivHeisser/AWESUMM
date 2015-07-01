@@ -17,8 +17,8 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-%POSTPROCESS_DIR = '/home/jregele/Research/wlt_git/post_process'
-POSTPROCESS_DIR = '/Users/jregele/Research/wlt_git/post_process'
+POSTPROCESS_DIR = '/home/jregele/Research/wlt_git/post_process'
+%POSTPROCESS_DIR = '/Users/jregele/Research/wlt_git/post_process'
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
@@ -65,6 +65,6 @@ c_wlt_3d( ...
 , 0 ...% fignum,
 , [0 0 0 1000]...% x0,
 , [[0 1 0]' [1 0 0]']... % n0
-,'s') % spm 
+,'p') % spm 
 %set(gca,'View',[0 90])
 
