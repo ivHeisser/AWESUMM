@@ -469,7 +469,7 @@ print *, 'using rectilinear dA', global_sumda_loc, tmp_loc
           ! TODO:line search algorithm may used in this case
           !
           if(par_rank==0) write(6,'(5x,"WARNING: residual is not reduced")')
-          !exit
+          exit
 
        end if
 
