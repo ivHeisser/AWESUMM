@@ -220,51 +220,51 @@ SUBROUTINE user_setup_pde (VERB)
     IF (.NOT. IC_restart) THEN
        
 !!$ ----------- TEST 1D and 2D shock problem ------------- !!$
-      IF (dim ==2) THEN
-!!$         ! Weak Shock tube problem
-!!$         fun = 0.0_pr
-!!$         DO i=1,nlocal
-!!$            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
-!!$               fun(i)=1.0_pr
-!!$            END IF
-!!$         END DO
-!!$
-!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
-!!$         p = fun*0.9_pr+0.1_pr
-
-!!$         CALL get_all_local_h (h_arr)
-!!$         DO i=1,dim
-!!$            hh(i) = MINVAL(h_arr(i,:))
-!!$            CALL parallel_global_sum( REALMINVAL=hh(i) )
-!!$         END DO             
-!!$         epsH = minval(hh)
-
-         epsH = 0.01_pr
  
-         ! Advection problem
+      IF (dim ==2) THEN
+         ! Weak Shock tube problem
+         epsH = 0.01_pr
          DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
          fun  = 1/(1+exp(-dist/epsH))
-
-         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
-         p = 1.0_pr ! fun*0.9_pr+0.1_pr
-
-         u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = rho * fun
-         u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_vel(1)) = rho * 1.0_pr !0.0_pr
-         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
-         
-      ELSE IF (dim ==1) THEN
-          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
-
-!         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
          rho = fun*(1.0_pr-0.125_pr)+0.125_pr
          p = fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = rho * fun
+         u(:,n_var_alpha1D1) = fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
+         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+
+!!$         ! Advection problem
+!!$         epsH = 0.01_pr
+!!$         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
+!!$         fun  = 1/(1+exp(-dist/epsH))
+!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!!$         p = 1.0_pr 
+!!$
+!!$         u(:,n_var_den) = rho
+!!$         u(:,n_var_alpha1D1) = fun
+!!$         u(:,n_var_vel(1:dim)) = 0.0_pr
+!!$         u(:,n_var_vel(1)) = rho * 1.0_pr
+!!$         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+         
+      ELSE IF (dim ==1) THEN
+         ! 1-D shock tube problem
+         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
+         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+         p = fun*0.9_pr+0.1_pr
+         u(:,n_var_den) = rho
+         u(:,n_var_alpha1D1) = fun
+         u(:,n_var_vel(1)) = 0.0_pr
          u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho         
+
+!!$         ! 1-D advection problem
+!!$         fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
+!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!!$         p = 1.0_pr 
+!!$         u(:,n_var_den) = rho
+!!$         u(:,n_var_alpha1D1) = fun
+!!$         u(:,n_var_vel(1)) = 1.0_pr * rho 
+!!$         u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho         
        
 !!$         IF (verb_level.GT.0) THEN
 !!$            print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
@@ -742,7 +742,7 @@ SUBROUTINE user_setup_pde (VERB)
     
     ! Curvature calculation variables
     REAL (pr) :: alpha_w
-    REAL (pr), DIMENSION (nwlt) :: psi, alpha, myNorm, kappa
+    REAL (pr), DIMENSION (nwlt) :: psi, alpha, uTemp, kappa, one
     REAL (pr), DIMENSION (ng,dim) :: n
     INTEGER :: meth0, meth1
     REAL (pr), DIMENSION (ng,dim) :: duST, d2uST
@@ -757,7 +757,9 @@ SUBROUTINE user_setup_pde (VERB)
 
     v(:,dim+1) = p(:)/u_integrated(:,n_var_den)  ! Temperature
 
-    alpha = u_integrated(:,n_var_alpha1D1)/u_integrated(:,n_var_den)  ! alpha1
+!    alpha = u_integrated(:,n_var_alpha1D1)/u_integrated(:,n_var_den)  ! alpha1
+
+
 
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
@@ -780,6 +782,17 @@ SUBROUTINE user_setup_pde (VERB)
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
 
+    ! Create divergence term for advection equation source term
+     CALL c_diff_fast(v(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth, 10, dim, 1, dim) ! du_i/dx_j
+     uTemp = 0.0_pr
+     DO j = 1, dim
+        uTemp = uTemp + du(j,:,j)
+     END DO
+     one = 1.0_pr
+     S(:,n_var_alpha1D1) = uTemp*min(u(:,n_var_alpha1D1),one) 
+!!$     S(:,n_var_alpha1D1) = u(:,n_var_alpha1D1)*du(1,:,1)
+!     S(:,n_var_alpha1D1) = u(:,n_var_alpha1D1)*du(2,:,2)
+ 
     ! Create right hand side
     user_rhs = 0.0_pr
     DO j = 1, dim
@@ -790,14 +803,14 @@ SUBROUTINE user_setup_pde (VERB)
        END DO
     END DO
 
-    ! Create surface tension source term
-    kappa = curvature()
-    CALL c_diff_fast(alpha, duST(:,:), d2uST(:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du_i/dx_j
-    DO j = 1, dim
-       i = n_var_vel(j) 
-       shift = (i-1)*ng
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + 1.0E-3_pr*kappa*duST(:,j)
-    END DO
+!!$    ! Create surface tension source term
+!!$    kappa = curvature()
+!!$    CALL c_diff_fast(alpha, duST(:,:), d2uST(:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du_i/dx_j
+!!$    DO j = 1, dim
+!!$       i = n_var_vel(j) 
+!!$       shift = (i-1)*ng
+!!$       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) !+ 1.0E-3_pr*kappa*duST(:,j)
+!!$    END DO
     
 
     ! Create flux limiter/diffusion for current solution iteration
@@ -958,7 +971,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     u(:,n_var_kappa)    = curvature() 
 
-    u(:,n_var_temp) = 1.0E-3_pr*u(:,n_var_kappa)*test(u)
+    u(:,n_var_temp) = test(u)
    
   END SUBROUTINE user_additional_vars
 
@@ -1111,15 +1124,33 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr), DIMENSION (nwlt) :: test
     INTEGER :: i, j, ie, shift
     INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
+!    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
 !    REAL (pr), DIMENSION (nwlt,1) :: duT, d2uT
-    REAL (pr), DIMENSION (nwlt) :: alpha
-
-    alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)
-!    CALL c_diff_fast(phi, duT(:,1), d2uT(:,1), j_lev, nwlt, meth, 10, 1, 1, 1) ! du_i/dx_j
-    CALL c_diff_fast(alpha, du(:,1:dim), d2u(:,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1) ! du_i/dx_j
+    REAL (pr), DIMENSION (nwlt) :: alpha, uTemp
     
-    test = du(:,1)
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt,dim) :: duT, d2uT
+    REAL (pr), DIMENSION (nwlt,dim) :: v
+
+
+!!$    alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)
+!!$!    CALL c_diff_fast(phi, duT(:,1), d2uT(:,1), j_lev, nwlt, meth, 10, 1, 1, 1) ! du_i/dx_j
+!!$    CALL c_diff_fast(alpha, du(:,1:dim), d2u(:,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1) ! du_i/dx_j
+
+    ! Create divergence term for advection equation source term
+    DO i=1,dim 
+       v(:,i) = u(:,n_var_vel(i))/u(:,n_var_den) ! u_i
+    END DO
+    
+    CALL c_diff_fast(v(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth, 10, dim, 1, dim) ! du_i/dx_j
+    uTemp = 0.0_pr
+    DO j = 1, dim
+       uTemp = uTemp + du(j,:,j)
+    END DO
+!    S(:,n_var_alpha1D1) = uTemp*u(:,n_var_alpha1D1) 
+
+    
+    test = u(:,n_var_alpha1D1)*du(1,:,1)
 
   END FUNCTION test
 
@@ -1197,6 +1228,14 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
+    
+    REAL (pr), DIMENSION (nwlt) :: one, alpha
+
+    one = 1.0_pr
+    alpha = u(:,n_var_alpha1D1)
+
+    u(:,n_var_alpha1D1) = min(one,alpha)
+    
 
   END SUBROUTINE user_post_process
 
