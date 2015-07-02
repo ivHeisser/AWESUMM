@@ -257,7 +257,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: x_phys
 
     x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
-    x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
+    !x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
     CALL check_coordinates(nlocal)
 
 
@@ -471,7 +471,7 @@ CONTAINS
       
   
           ! Generate the outer boundary condition for a domain fitted (outer rectangle) o-mesh
-          CALL domain_fitted_omesh( rhs(:,1:dim), nlocal )!, ROUNDING_FACTOR=0.05_pr )
+          CALL domain_fitted_omesh( rhs(:,1:dim), nlocal , ROUNDING_FACTOR=1.0_pr )
           DO idim = 1,dim  ! match solution to boundary conditions NOTE: not the most robust approach
             WHERE( ABS(rhs(:,idim)) > 1.0e-12_pr )
               !user_mapping(:,idim) = rhs(:,idim) 
