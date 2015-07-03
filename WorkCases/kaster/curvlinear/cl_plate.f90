@@ -1573,7 +1573,7 @@ CONTAINS
     CHARACTER(LEN=8) :: specnum  !4extra
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
-    n_patches = 5
+    n_patches = 6
     ALLOCATE(patches_ind(n_patches))
 
     locnvar = dim+Nspec+1
@@ -2355,7 +2355,7 @@ CONTAINS
        DO i = 1, patches_ind(1)
           Lu(shift+patches(1, i)) = u(shift+patches(1, i))
        END DO
-       ! 2nd patch, bottom before the wedge, Neumann
+       ! 2nd patch, bottom before the wedge, reflecting
        DO i = 1, patches_ind(2)
           IF (ie == nvel(2)) THEN
              Lu(shift+patches(2, i)) = u(shift+patches(2, i))
@@ -2364,8 +2364,23 @@ CONTAINS
           END IF
        END DO
        ! 3rd patch, wedge, evolution on projected solution
-       ! 4th patch - evolution, right boundary
+       ! 4th patch - flat part, reflecting
+       DO i = 1, patches_ind(4)
+          IF (ie == nvel(2)) THEN
+             Lu(shift+patches(4, i)) = u(shift+patches(4, i))
+          ELSE
+             Lu(shift+patches(4, i)) = du(ie, shift+patches(4, i), 2)
+          END IF
+       END DO
        ! 5th patch - evolution
+       ! 6th patch - reflection
+       DO i = 1, patches_ind(6)
+          IF (ie == nvel(2)) THEN
+             Lu(shift+patches(6, i)) = u(shift+patches(6, i))
+          ELSE
+             Lu(shift+patches(6, i)) = du(ie, shift+patches(6, i), 2)
+          END IF
+       END DO
     END DO
 
     !variable thresholding if Evolution eps is used, penalization generally uses interpolation
@@ -2467,7 +2482,22 @@ CONTAINS
        END DO
        ! 3rd patch, wedge, evolution on projected solution
        ! 4th patch - evolution, right boundary
+       DO i = 1, patches_ind(4)
+          IF (ie == nvel(2)) THEN
+             Lu_diag(shift+patches(4, i)) = 1.0_pr
+          ELSE
+             Lu_diag(shift+patches(4, i)) = du_diag(shift+patches(4, i), 2)
+          END IF
+       END DO
        ! 5th patch - evolution
+       ! 6th patch - reflection
+       DO i = 1, patches_ind(6)
+          IF (ie == nvel(2)) THEN
+             Lu_diag(shift+patches(6, i)) = 1.0_pr
+          ELSE
+             Lu_diag(shift+patches(6, i)) = du_diag(shift+patches(6, i), 2)
+          END IF
+       END DO
     END DO
 
     !varibale thresholding for evolution eps
@@ -2578,7 +2608,22 @@ CONTAINS
        END DO
        ! 3rd patch, wedge, evolution on projected solution
        ! 4th patch - evolution, right boundary
+       DO i = 1, patches_ind(4)
+          IF (ie == nvel(2)) THEN
+             rhs(shift+patches(4, i)) = 0.0_pr
+          ELSE
+             rhs(shift+patches(4, i)) = 0.0_pr
+          END IF
+       END DO
        ! 5th patch - evolution
+       ! 6th patch - reflection
+       DO i = 1, patches_ind(6)
+          IF (ie == nvel(2)) THEN
+             rhs(shift+patches(6, i)) = 0.0_pr
+          ELSE
+             rhs(shift+patches(6, i)) = 0.0_pr
+          END IF
+       END DO
     END DO
 
     !variable thresholding for evolution eps
@@ -3117,13 +3162,10 @@ CONTAINS
        z1(i) = cl_z1(z(i))
        t(i) = cl_t(z1(i), q, 3.0_pr)
        w(i) = cl_slope(t(i), q)
-!!$       tmp = CMPLX(xyzlimits(2, 1), 0.0_pr)
-!!$       tmp = cl_slope( cl_t( cl_z1( tmp  ), q, 3.0_pr  ), q  )
-!!$       w(i) = cl_translate(tmp, w(i))
-!!$       tmp = CMPLX(xyzlimits(2, 1), 0.0_pr)
-!!$       tmp = AIMAG(cl_slope( cl_t( cl_z1( tmp  ), q, 3.0_pr  ), q  )) * (0.0_pr, 1.0_pr)
-!!$       w(i) = cl_translate(tmp, w(i))
-!!$       w(i) = cl_scale(0.5_pr, 1.0_pr / 3.0_pr, w(i))
+       tmp = LOG(q**3) + CMPLX(0.0_pr, xyzlimits(1, 2))
+       tmp = cl_slope( cl_t( cl_z1( tmp ), q, 3.0_pr  ), q  )
+       w(i) = cl_translate(tmp, w(i))
+       w(i) = cl_scale(0.5_pr, 1.0_pr / 3.0_pr, w(i))
        ! mapping complex number to x, y
        user_mapping(i, 1) = REAL(w(i))
        user_mapping(i, 2) = AIMAG(w(i))
@@ -3172,7 +3214,7 @@ CONTAINS
     COMPLEX (pr), INTENT(IN) :: z
     COMPLEX (pr), INTENT(IN) :: z0
 
-    w = z0 + z
+    w = z - z0
     
   END FUNCTION cl_translate
 
@@ -4383,7 +4425,7 @@ CONTAINS
     
        ! change momentum in patch 3
        ! up to the non zero point
-    DO i = 1, MINLOC(patches(3, :), DIM=1)-1
+    DO i = 1, patches_ind(3)
 !!$       project_U(patches(3, i), nvel(1):nvel(dim)) = vel(patches(3, i), 1:dim)
        project_U(patches(3, i), nvel(1):nvel(dim)) = UU(patches(3, i), nvel(1):nvel(dim)) - veln(patches(3, i), 1:dim)
 !!$          project_U(patches(3, i), neng) = U(patches(3, i), neng) - 0.5_pr*U(patches(3, i), nden)*SUM(veln(patches(3, i), :)**2, DIM = 1)
@@ -5710,23 +5752,26 @@ CONTAINS
        ind = iloc_all(i)
        xxx = x(ind, 1)
        yyy = x(ind, 2)
-       IF (xxx == -1.0_pr) THEN ! left boundary, patch 1
+       IF (xxx == xyzlimits(1, 1)) THEN ! left boundary, patch 1
           patches_ind(1) = patches_ind(1) + 1
           patches(1, patches_ind(1)) = ind
-       ELSE IF (yyy == 0.0_pr) THEN ! bottom boundary
-          IF (xxx < 0.0_pr) THEN ! before the wedge, patch 2
+       ELSE IF (yyy == xyzlimits(1, 2)) THEN ! bottom boundary
+          IF (xxx < LOG(0.7_pr**3)) THEN ! before the wedge, patch 2
              patches_ind(2) = patches_ind(2) + 1
              patches(2, patches_ind(2)) = ind
-          ELSE IF (xxx >= 0.0_pr) THEN ! wedge, patch 3
+          ELSE IF (xxx <= 0.0_pr) THEN ! wedge, patch 3
              patches_ind(3) = patches_ind(3) + 1
              patches(3, patches_ind(3)) = ind
+          ELSE ! flat part of the wedge, patch 4
+             patches_ind(4) = patches_ind(4) + 1
+             patches(4, patches_ind(4)) = ind
           END IF
-       ELSE IF (xxx == 1.0_pr) THEN ! right boundary, patch 4
-          patches_ind(4) = patches_ind(4) + 1
-          patches(4, patches_ind(4)) = ind
-       ELSE IF (yyy == 1.0_pr) THEN ! top boundary, patch 5
+       ELSE IF (xxx == xyzlimits(2, 1)) THEN ! right boundary, patch 5
           patches_ind(5) = patches_ind(5) + 1
           patches(5, patches_ind(5)) = ind
+       ELSE IF (yyy == xyzlimits(2, 2)) THEN ! top boundary, patch 6
+          patches_ind(6) = patches_ind(6) + 1
+          patches(6, patches_ind(6)) = ind
        END IF
     END DO
     
