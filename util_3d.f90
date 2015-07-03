@@ -39,6 +39,22 @@ CONTAINS
   !
   ! Calculate the current wlt compression
   !
+  COMPLEX (pr) FUNCTION myatanh(z) RESULT(w)
+    IMPLICIT NONE
+    COMPLEX (pr), INTENT(IN) :: z
+    w = 0.5_pr * (Log(z + 1.0_pr) - Log(z - 1.0_pr))
+  END FUNCTION myatanh
+
+  COMPLEX (pr) FUNCTION myatan(z) RESULT (w)
+    IMPLICIT NONE
+    COMPLEX (pr), INTENT(IN) :: z
+    COMPLEX (pr) :: i1
+
+    i1 = (0.0_pr, 1.0_pr)
+    
+    w = (0.5_pr, 0.0_pr) * i1 * Log((i1 + z)/(i1 - z))
+  END FUNCTION myatan
+  
   FUNCTION wlt_comp(nlocal)
     USE sizes
     IMPLICIT NONE
