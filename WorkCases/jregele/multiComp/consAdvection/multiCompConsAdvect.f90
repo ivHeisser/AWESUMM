@@ -223,7 +223,7 @@ SUBROUTINE user_setup_pde (VERB)
  
       IF (dim ==2) THEN
          ! Weak Shock tube problem
-         epsH = 0.01_pr
+         epsH = 0.0001_pr
          DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
          fun  = 1/(1+exp(-dist/epsH))
          rho = fun*(1.0_pr-0.125_pr)+0.125_pr
@@ -742,7 +742,7 @@ SUBROUTINE user_setup_pde (VERB)
     
     ! Curvature calculation variables
     REAL (pr) :: alpha_w
-    REAL (pr), DIMENSION (nwlt) :: psi, alpha, uTemp, kappa, one
+    REAL (pr), DIMENSION (nwlt) :: psi, alpha, uTemp, kappa, one, zero
     REAL (pr), DIMENSION (ng,dim) :: n
     INTEGER :: meth0, meth1
     REAL (pr), DIMENSION (ng,dim) :: duST, d2uST
@@ -757,9 +757,11 @@ SUBROUTINE user_setup_pde (VERB)
 
     v(:,dim+1) = p(:)/u_integrated(:,n_var_den)  ! Temperature
 
-!    alpha = u_integrated(:,n_var_alpha1D1)/u_integrated(:,n_var_den)  ! alpha1
-
-
+    ! Clip intermediate overshoot values for levelset
+    one   = 1.0_pr
+    zero  = 0.0_pr
+!    alpha = max(min(u_integrated(:,n_var_alpha1D1),one),zero)
+    alpha = u_integrated(:,n_var_alpha1D1)
 
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
@@ -776,22 +778,20 @@ SUBROUTINE user_setup_pde (VERB)
        ! ENG. CONSERVATION EQUATION:
        F(:,n_var_eng,j) = ( u_integrated(:,n_var_eng) + p(:) )*u_integrated(:,j+1)/u_integrated(:,n_var_den)
        ! Conservative Level set advection equation
-       F(:,n_var_alpha1D1,j) =  u_integrated(:,n_var_alpha1D1)*u_integrated(:,j+1)/u_integrated(:,1) ! alpha component convective term X,Y,Z u_integrated(:,j+1)! 0.0_pr 
+       F(:,n_var_alpha1D1,j) =  alpha*u_integrated(:,j+1)/u_integrated(:,1) ! alpha component convective term X,Y,Z u_integrated(:,j+1)! 0.0_pr 
     END DO
 
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
 
     ! Create divergence term for advection equation source term
-     CALL c_diff_fast(v(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth, 10, dim, 1, dim) ! du_i/dx_j
-     uTemp = 0.0_pr
-     DO j = 1, dim
-        uTemp = uTemp + du(j,:,j)
-     END DO
-     one = 1.0_pr
-     S(:,n_var_alpha1D1) = uTemp*min(u(:,n_var_alpha1D1),one) 
-!!$     S(:,n_var_alpha1D1) = u(:,n_var_alpha1D1)*du(1,:,1)
-!     S(:,n_var_alpha1D1) = u(:,n_var_alpha1D1)*du(2,:,2)
+    CALL c_diff_fast(v(1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u(1:dim,1:nwlt,1:dim), j_lev, nwlt, meth, 10, dim, 1, dim) ! du_i/dx_j
+    uTemp = 0.0_pr
+    DO j = 1, dim
+       uTemp = uTemp + du(j,:,j)
+    END DO
+    S(:,n_var_alpha1D1) = uTemp*alpha
+
  
     ! Create right hand side
     user_rhs = 0.0_pr
@@ -1150,7 +1150,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 !    S(:,n_var_alpha1D1) = uTemp*u(:,n_var_alpha1D1) 
 
     
-    test = u(:,n_var_alpha1D1)*du(1,:,1)
+    test = (1.0_pr-u(:,n_var_alpha1D1))*u(:,n_var_alpha1D1)*du(1,:,1)
 
   END FUNCTION test
 
@@ -1168,10 +1168,10 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr), DIMENSION (nwlt,dim) :: n
     INTEGER :: meth0, meth1
 
-    alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)  ! alpha1
+    alpha = u(:,n_var_alpha1D1)
 
     ! Filter noise with low pass filter
-    DO j=1,2
+    DO j=1,10
        CALL local_lowpass_filt (alpha, j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
     END DO
 
@@ -1200,7 +1200,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     END DO
 
     ! Filter noise with low pass filter
-    DO j=1,10
+    DO j=1,2
        CALL local_lowpass_filt (n(1:nwlt,1:dim), j_lev, nwlt, dim, 1, dim, 1, 1, .FALSE. )
     END DO
 
@@ -1213,11 +1213,11 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
      END DO
 
      ! Filter noise with low pass filter
-     DO j=1,10
+     DO j=1,2
         CALL local_lowpass_filt (kappa, j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
      END DO
 
-     curvature = kappa !n(:,2) !du(1,1:nwlt,1) ! n(:,1)*alpha*(1.0_pr-alpha) ! kappa
+     curvature = kappa !du(1,1:nwlt,1) ! n(:,1)*alpha*(1.0_pr-alpha) ! kappa
 
   END FUNCTION curvature
 
@@ -1234,7 +1234,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     one = 1.0_pr
     alpha = u(:,n_var_alpha1D1)
 
-    u(:,n_var_alpha1D1) = min(one,alpha)
+!    u(:,n_var_alpha1D1) = min(one,alpha)
     
 
   END SUBROUTINE user_post_process
