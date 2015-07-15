@@ -373,7 +373,7 @@ CONTAINS
   
 !!$ END SUBROUTINE resolved_stats
 
-SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
+SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit, FORCE_RECTILINEAR)
     !diffsmooth uses explicit solver of the diffusion eqn to smooth fields
     !written by Scott Reckinger
     !
@@ -391,6 +391,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     !   j_st_in      - level to set dx, dy, and dz for stability
     !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
     !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
+    !   FORCE_RECTILINEAR - optional argument to force smoothing in the rectilinear computational coordinate system
     !
     USE parallel
     USE share_consts
@@ -402,6 +403,8 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     INTEGER, INTENT(IN) :: diffdir !0=diff all direction, 1,2,3=diff direction
     LOGICAL, INTENT(IN) :: boundit !TRUE to bound solution by initial max and min
     REAL(pr), INTENT(IN) :: Dfac_loc, delta_loc, deltadel_loc
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR
+    LOGICAL :: do_rectilinear
     REAL (pr) :: diffdt, difft, curt, mydelta
     REAL (pr), DIMENSION (ne_local) :: umax,umin
     REAL (pr), DIMENSION (dim) :: delxyz_sm, delxyz_st
@@ -413,7 +416,10 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
-    
+   
+    do_rectilinear = .FALSE.
+    IF( PRESENT(FORCE_RECTILINEAR) ) do_rectilinear = FORCE_RECTILINEAR
+ 
 !        PRINT *, 'diffsmooth: start'
         IF (boundit) THEN
           DO i=1,ne_local
@@ -444,7 +450,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
        DO WHILE(curt.lt.difft)
           curt=curt+diffdt
           tstp=tstp+1
-          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
+          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local, FORCE_RECTILINEAR=do_rectilinear)
 
           DO i=1,ne_local
              i_p_face(0) = 1

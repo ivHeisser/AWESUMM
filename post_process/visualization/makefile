@@ -46,7 +46,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
-		$(DOMAIN_DECOMPOSITION) \
+		$(DOMAIN_DECOMPOSITION) curvilinear.o \
 		autoCAD_geometry.o wavelet_3d.o parallel.o additional_nodes.o \
 		coord_mapping.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \

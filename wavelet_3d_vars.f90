@@ -52,6 +52,7 @@ MODULE wlt_vars
   INTEGER                          :: maxval_n_prdct, maxval_n_updt !defined as maxval(n_prdct),maxval(n_updt) in io_3d:read_input()
   INTEGER, DIMENSION(3) :: mxyz, prd, grid     ! Oleg: dimensionality should not be hardwired
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
+  INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct_resfile, n_assym_updt_resfile,n_assym_prdct_bnd_resfile,n_assym_updt_bnd_resfile
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
   INTEGER, DIMENSION(0:n_df) ::  backward_bias = (/0,0,1,1,0,0/), forward_bias = (/0,0,0,0,1,1/) !Note if backward_bias=1, forward_bias=0 or vise versa
   INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_backward_bias = (/0,0/), wlt_forward_bias = (/0,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
@@ -137,6 +138,8 @@ CONTAINS
          nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
     LOGICAL :: do_postprocess
 
+    INTEGER :: i
+
     do_postprocess = .FALSE.
     IF (PRESENT(POSTPROCESS)) do_postprocess = POSTPROCESS
     
@@ -165,4 +168,44 @@ CONTAINS
     
   END SUBROUTINE set_max_assymetry
   
+  ! Set the maximum asymmetry in the wavelet and derivative stencils based upon the 
+  SUBROUTINE set_max_assymetry_from_resfile ( POSTPROCESS )
+    IMPLICIT NONE
+    LOGICAL, OPTIONAL, INTENT(IN) :: POSTPROCESS     ! false by default
+    !                                                ! If true - set the derivative asymmetry 
+    !                                                ! (in post-processing calls)
+    INTEGER :: i
+    INTEGER :: trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+    LOGICAL :: do_postprocess
+
+    ! Set asymmetry from resfile for a correct inverse wavelet transform
+    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+      n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
+      n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
+      n_assym_updt(:,i)      = n_assym_updt_resfile(:,0)
+      n_assym_updt_bnd(:,i)  = n_assym_updt_bnd_resfile(:,0)
+    END DO
+
+    do_postprocess = .FALSE.
+    IF (PRESENT(POSTPROCESS)) do_postprocess = POSTPROCESS
+    IF ( do_postprocess ) THEN 
+      nd_assym_high        = 2*n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+      nd_assym_bnd_high    = 2*n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+      nd2_assym_high       = 2*n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+      nd2_assym_bnd_high   = 2*n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+      nd_assym_low         = 2*n_diff +3 !  Nd_assym_low                                      %
+      nd_assym_bnd_low     = 2*n_diff +3 !  Nd_assym_bnd_low                                  %
+      nd2_assym_low        = 2*n_diff +3 !  Nd2_assym_low                                     %
+      nd2_assym_bnd_low    = 2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+      
+      nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+      nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+      nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+      nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+    END IF
+
+  END SUBROUTINE set_max_assymetry_from_resfile
+
 END MODULE wlt_vars

@@ -827,6 +827,7 @@ CONTAINS
   SUBROUTINE sgs_model_setup( nlocal )
     USE wlt_trns_vars      ! indx_DB 
     USE wlt_trns_mod       ! delta_from_mask
+    USE curvilinear
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
@@ -897,6 +898,12 @@ CONTAINS
        CALL delta_from_mask(delta,u_g_mdl_gridfilt_mask,nlocal)
     END IF
     
+
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+       delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta
+    END IF
+    
+
     
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( delta(:) )
