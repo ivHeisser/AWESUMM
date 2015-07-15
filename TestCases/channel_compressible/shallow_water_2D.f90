@@ -744,7 +744,8 @@ CONTAINS
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-             scl = scaleCoeff * scl
+             scl_old(ie) = scl(ie) !save scl for this time step
+             scl(ie) = scaleCoeff(ie) * scl(ie)
              IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scaling on vector(1:dim) magnitude")')
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
@@ -754,7 +755,6 @@ CONTAINS
           END IF
        END DO
        
-       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF 
