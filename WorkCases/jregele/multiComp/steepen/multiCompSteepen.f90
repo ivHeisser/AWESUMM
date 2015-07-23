@@ -213,7 +213,7 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION(dim) :: lMAX !! size of the domain
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy,Ux,Ya, fun, dist
 
-    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr) :: epsH
 
@@ -232,14 +232,14 @@ SUBROUTINE user_setup_pde (VERB)
 !!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
 !!$         p = fun*0.9_pr+0.1_pr
 
-!!$         CALL get_all_local_h (h_arr)
-!!$         DO i=1,dim
-!!$            hh(i) = MINVAL(h_arr(i,:))
-!!$            CALL parallel_global_sum( REALMINVAL=hh(i) )
-!!$         END DO             
-!!$         epsH = minval(hh)
+         CALL get_all_local_h (h_arr)
+         DO i=1,dim
+            hh(i) = MINVAL(h_arr(i,:))
+            CALL parallel_global_sum( REALMINVAL=hh(i) )
+         END DO             
+         epsH = minval(hh)
 
-         epsH = 0.01_pr
+!!$         epsH = 0.01_pr
  
          ! Advection problem
          DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
@@ -255,14 +255,27 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
          
       ELSE IF (dim ==1) THEN
-          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
+         CALL get_all_local_h (h_arr)
+         DO i=1,dim
+            hh(i) = MINVAL(h_arr(i,:))
+            CALL parallel_global_sum( REALMINVAL=hh(i) )
+         END DO             
+         epsH = minval(hh)
+
+         epsH = epsH
+!         epsH = 0.01_pr
+
+         ! Advection problem
+         DIST = x(:,1) -epsH/2_pr !- sqrt( SUM((x(:,1:dim)-epsH/2)**2,DIM=2) )
+         fun  = 1/(1+exp(dist/epsH))
+!!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
          rho = fun*(1.0_pr-0.125_pr)+0.125_pr
          p = fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = rho * fun
+         u(:,n_var_alpha1D1) = fun !rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
          u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho         
        
@@ -742,7 +755,7 @@ SUBROUTINE user_setup_pde (VERB)
     
     ! Curvature calculation variables
     REAL (pr) :: alpha_w
-    REAL (pr), DIMENSION (nwlt) :: psi, alpha, myNorm, kappa
+    REAL (pr), DIMENSION (ng) :: psi, alpha, myNorm, kappa
     REAL (pr), DIMENSION (ng,dim) :: n
     INTEGER :: meth0, meth1
 
@@ -758,38 +771,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     alpha = u_integrated(:,n_var_alpha1D1)/u_integrated(:,n_var_den)  ! alpha1
 
-    ! Calculate psi
-!!$    alpha_w = 0.1_pr
-!!$    alpha = max(alpha,1.0E-6_pr)-1.0E-6
-!!$    psi = alpha**alpha_w/(alpha**alpha_w + (1-alpha)**alpha_w)
-
-!!$    psi = alpha ! psi function isn't working properly, use alpha for now 
-!!$
-!!$    v(:,dim+2) = psi
-!!$
-!!$    !! find the derivatives of velocities and temperature and alpha
-!!$    meth0=0
-!!$    meth1=1
-!!$    ! Use higher order derivative
-!!$     CALL c_diff_fast(psi, du(1,:,:), d2u(1,:,:), j_lev, ng, meth1, 10, 1, 1, 1) ! du_i/dx_j
-!!$
-!!$    ! Calculate normal vector 
-!!$    myNorm(1:ng) = SUM( du(1,1:ng,1:dim)**2,DIM=2)
-!!$    DO j=1,dim
-!!$       n(1:ng,j) = du(1,1:ng,j)/myNorm
-!!$    END DO
-!!$
-!!$    ! Calculate curvature
-!!$    ! Use 2nd order central difference derivative
-!!$     CALL c_diff_fast(n(1:ng,1:dim), du(1:dim,1:ng,1:dim), d2u(1:dim,1:ng,1:dim), j_lev, ng, meth0, 10, dim, 1, 1) ! du_i/dx_j
-!!$     kappa = 0.0_pr
-!!$     DO j=1,dim
-!!$        kappa = kappa + du(j,1:ng,j)
-!!$     END DO
-
-     kappa = test(u_integrated(1:ng,1:n_integrated))
-!     kappa = curvature(u_integrated)!, scalar)
-     kappa = curvature()!, scalar)
+     kappa = curvature()
      u(:,n_var_kappa) = kappa*alpha*(1.0_pr-alpha)
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
@@ -829,6 +811,8 @@ SUBROUTINE user_setup_pde (VERB)
        CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
        CALL hyperbolic(u_integrated, ng, user_rhs)
     END IF
+
+    user_rhs = 0.0_pr
 
   END FUNCTION user_rhs
 
@@ -971,12 +955,16 @@ SUBROUTINE user_setup_pde (VERB)
 !!$    INTEGER, PARAMETER :: meth=0
 !!$    REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, d2u
 !!$    REAL (pr), DIMENSION (ng,n_integrated) :: F  ! Flux terms
+    REAL (pr), DIMENSION (2,nwlt,dim) :: var
+    REAL (pr), DIMENSION (nwlt,dim) :: normal
 
 
     CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
 
     u(:,n_var_pressure) = p(:)
-    u(:,n_var_temp)     = u(:,n_var_pressure)/u(:,n_var_den)
+    normal = normal_vector(u(:,n_var_alpha1D1))
+!    var = steepen_flux(u(:,n_var_alpha1D1),u(:,n_var_den))
+    u(:,n_var_temp)     = normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
     u(:,n_var_alpha1)   = u(:,n_var_alpha1D1)/u(:,n_var_den)
 
     ! Calculate psi
@@ -1217,6 +1205,182 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
   SUBROUTINE  user_post_process
     IMPLICIT NONE
 
+    ! Steepen density and alpha
+!    call steepen
+
   END SUBROUTINE user_post_process
+
+  SUBROUTINE steepen 
+    IMPLICIT NONE
+    ! Primitive variables
+    REAL (pr), DIMENSION (nwlt) :: rho, alpha, p
+    REAL (pr), DIMENSION (nwlt,dim) :: vel
+    REAL (pr), DIMENSION (nwlt) :: psi, myNorm, kappa, pDum, c
+    REAL (pr), DIMENSION (nwlt,dim) :: normal
+    REAL (pr), DIMENSION (2,nwlt,dim) :: F ! flux vector
+    INTEGER :: i
+    REAL (pr) :: cfl
+
+    ! Obtain primitive variables
+    rho = u(:,n_var_den)
+    alpha = u(:,n_var_alpha1D1)!/rho 
+    DO i=1,dim
+       vel(1:nwlt,i) = u(:,n_var_mom(i))/rho
+    END DO
+    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
+    
+    ! Calculate the normal vector
+    normal = normal_vector(alpha)
+!    normal = -1.0_pr
+
+    ! Calculate the flux for rho and alpha
+    F = steepen_flux(alpha,rho)
+
+    ! Calculate dt
+    cfl = 0.5_pr
+    dt = steepen_dt(cfl)
+    
+    ! Steepen rho and alpha
+    alpha = alpha - dt*normal(:,1)*F(1,:,1)
+    rho = rho - dt*normal(:,1)*F(2,:,1)
+
+    u(:,n_var_alpha1D1) = alpha!*rho
+    u(:,n_var_den) = rho
+
+!!!  CALL project_BC (alpha,0)
+
+    
+
+
+  END SUBROUTINE steepen
+
+  SUBROUTINE project_BC (Uvec, meth)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (n), INTENT(INOUT) :: Uvec
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (n) :: rhs, RK_diag
+    INTEGER :: ie, shift
+    
+    rhs = 0.0_pr  
+    CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
+    RK_diag = 0.0_pr
+    CALL user_algebraic_BC (RK_diag, Uvec, ng, ne, j_lev, meth)
+    rhs = rhs - RK_diag !f-Lu
+    
+    DO ie = 1, ne
+       shift = nwlt*(ie-1)
+       RK_diag(shift+nwlt_intrnl+1:shift+nwlt) = 1.0_pr
+    END DO
+    CALL user_algebraic_BC_diag (RK_diag, nwlt, ne, j_lev, meth)
+    DO ie = 1, ne
+       shift = nwlt*(ie-1)
+       Uvec(shift+nwlt_intrnl+1:shift+nwlt)  = Uvec(shift+nwlt_intrnl+1:shift+nwlt) + rhs(shift+nwlt_intrnl+1:shift+nwlt)/RK_diag(shift+nwlt_intrnl+1:shift+nwlt)  
+       !u_new = u_old + (f-Lu)/diag ... assumes that diagonal term is correct and there is no coupling
+    END DO
+  
+  END SUBROUTINE project_BC
+
+
+  FUNCTION steepen_flux(alpha,rho)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (2,nwlt,dim) :: steepen_flux
+!    REAL (pr), DIMENSION (nwlt,2) :: u_vec
+    INTEGER :: i, j, ie, shift
+    INTEGER, PARAMETER :: meth=0
+    REAL (pr), DIMENSION (2,nwlt,dim) :: du, d2u, du_for, du_back
+    REAL (pr), DIMENSION (nwlt,2) :: F  ! Flux terms
+    REAL (pr), DIMENSION (nwlt) :: c                   ! User speed of sound
+    REAL (pr), DIMENSION (nwlt) :: alpha, rho
+    REAL (pr), DIMENSION (nwlt,dim) :: normal
+
+    ! Calculate second order central flux
+    F(:,1) = alpha*(1-alpha)
+    F(:,2) = rho
+    CALL c_diff_fast(F, du(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 2, 1, 2) ! du_i/dx_j
+
+    ! Calculate forward and backward fluxes
+    CALL c_diff_fast(alpha, du_back(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 2, 1, 2) 
+    CALL c_diff_fast(alpha,du_for(:,1:nwlt,1:dim),d2u(:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 2, 1, 2) 
+
+    ! alpha flux 
+    steepen_flux(1,1:nwlt,:) = -du(1,1:nwlt,:) + 0.5_pr*abs(du_for(1,1:nwlt,:)) - 0.5_pr*abs(du_back(1,1:nwlt,:)) 
+
+    ! rho flux
+    normal = normal_vector(alpha)
+!    normal = -1.0_pr
+    DO i=1,dim
+       steepen_flux(2,1:nwlt,i) = -(1-2*alpha)*du(2,1:nwlt,i) + 0.5_pr*normal(1:nwlt,i)*du_for(2,1:nwlt,i) &
+            - 0.5_pr*normal(1:nwlt,i)*du_back(2,1:nwlt,i) 
+    END DO
+
+
+
+  END FUNCTION steepen_flux
+
+  FUNCTION normal_vector(alpha)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,dim) :: normal_vector
+    REAL (pr), DIMENSION (nwlt) :: alpha
+
+    INTEGER :: i, j, ie, shift
+    INTEGER, PARAMETER :: meth=0
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: du, d2u
+    REAL (pr) :: alpha_w
+    REAL (pr), DIMENSION (nwlt) :: psi, myNorm, kappa
+    REAL (pr), DIMENSION (nwlt,dim) :: normal
+
+    ! Calculate psi
+    alpha_w = 0.1_pr
+    alpha = min(alpha,1-1E-10_pr)
+    alpha = max(alpha,1E-10_pr)
+    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w)
+!    psi = alpha
+
+    DO i=1,nwlt
+       IF (ISNAN(psi(i))) print*, 'nan psi: alpha = ', alpha(i)
+    END DO
+
+    !! find the derivatives of velocities and temperature and alpha
+    ! Use higher order derivative
+     CALL c_diff_fast(psi, du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) ! du_i/dx_j
+
+    ! Calculate normal vector 
+    myNorm(1:nwlt) = sqrt( SUM( du(1,1:nwlt,1:dim)**2,DIM=2) )
+!    myNorm(1:nwlt) =  abs(du(1,1:nwlt,1))
+    
+    DO j=1,dim
+       normal_vector(1:nwlt,j) = -du(1,1:nwlt,j)/(myNorm+1E-10_pr)
+    END DO
+
+
+  END FUNCTION normal_vector
+
+  FUNCTION steepen_dt(cfl)
+    USE precision
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    REAL (pr) :: steepen_dt
+    REAL (pr) :: cfl
+    INTEGER                    :: i
+    REAL (pr)                  :: cSum, ddx
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+
+!!$    ddx = 0.0_pr
+!!$    cSum = 0.0_pr
+!!$    DO i=1,dim
+!!$       cSum = cSum + MAXVAL( 1/h_arr(i,:) )
+!!$    END DO
+!!$    ddx = MAX (ddx, cSum)
+!!$    CALL parallel_global_sum( REALMAXVAL=ddx )
+
+    ! 1-D only
+    ddx = MINVAL(h_arr(1,:))
+    steepen_dt = cfl*ddx
+
+  END FUNCTION steepen_dt
+
 
  END MODULE user_case
