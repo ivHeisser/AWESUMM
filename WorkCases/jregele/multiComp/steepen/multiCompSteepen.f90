@@ -267,11 +267,12 @@ SUBROUTINE user_setup_pde (VERB)
 
          ! Advection problem
          DIST = x(:,1) -epsH/2_pr !- sqrt( SUM((x(:,1:dim)-epsH/2)**2,DIM=2) )
-         fun  = 1/(1+exp(dist/epsH))
+         fun  = 1/(1+exp(-dist/epsH))
 !!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
-         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+         rho = fun*(1.0_pr-0.2_pr)+0.2_pr ! Testing
          p = fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
@@ -963,8 +964,8 @@ SUBROUTINE user_setup_pde (VERB)
 
     u(:,n_var_pressure) = p(:)
     normal = normal_vector(u(:,n_var_alpha1D1))
-!    var = steepen_flux(u(:,n_var_alpha1D1),u(:,n_var_den))
-    u(:,n_var_temp)     = normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
+    var = steepen_flux(u(:,n_var_alpha1D1),u(:,n_var_den))
+    u(:,n_var_temp)     = var(2,:,1) ! normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
     u(:,n_var_alpha1)   = u(:,n_var_alpha1D1)/u(:,n_var_den)
 
     ! Calculate psi
@@ -1231,54 +1232,22 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     
     ! Calculate the normal vector
     normal = normal_vector(alpha)
-!    normal = -1.0_pr
 
     ! Calculate the flux for rho and alpha
     F = steepen_flux(alpha,rho)
 
     ! Calculate dt
-    cfl = 0.5_pr
+    cfl = 1.0_pr
     dt = steepen_dt(cfl)
     
     ! Steepen rho and alpha
     alpha = alpha - dt*normal(:,1)*F(1,:,1)
-    rho = rho - dt*normal(:,1)*F(2,:,1)
+    rho = rho + dt*normal(:,1)*F(2,:,1)
 
     u(:,n_var_alpha1D1) = alpha!*rho
     u(:,n_var_den) = rho
 
-!!!  CALL project_BC (alpha,0)
-
-    
-
-
   END SUBROUTINE steepen
-
-  SUBROUTINE project_BC (Uvec, meth)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (n), INTENT(INOUT) :: Uvec
-    INTEGER, INTENT(IN) :: meth
-    REAL (pr), DIMENSION (n) :: rhs, RK_diag
-    INTEGER :: ie, shift
-    
-    rhs = 0.0_pr  
-    CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
-    RK_diag = 0.0_pr
-    CALL user_algebraic_BC (RK_diag, Uvec, ng, ne, j_lev, meth)
-    rhs = rhs - RK_diag !f-Lu
-    
-    DO ie = 1, ne
-       shift = nwlt*(ie-1)
-       RK_diag(shift+nwlt_intrnl+1:shift+nwlt) = 1.0_pr
-    END DO
-    CALL user_algebraic_BC_diag (RK_diag, nwlt, ne, j_lev, meth)
-    DO ie = 1, ne
-       shift = nwlt*(ie-1)
-       Uvec(shift+nwlt_intrnl+1:shift+nwlt)  = Uvec(shift+nwlt_intrnl+1:shift+nwlt) + rhs(shift+nwlt_intrnl+1:shift+nwlt)/RK_diag(shift+nwlt_intrnl+1:shift+nwlt)  
-       !u_new = u_old + (f-Lu)/diag ... assumes that diagonal term is correct and there is no coupling
-    END DO
-  
-  END SUBROUTINE project_BC
 
 
   FUNCTION steepen_flux(alpha,rho)
@@ -1298,21 +1267,21 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     F(:,2) = rho
     CALL c_diff_fast(F, du(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 2, 1, 2) ! du_i/dx_j
 
-    ! Calculate forward and backward fluxes
-    CALL c_diff_fast(alpha, du_back(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 2, 1, 2) 
-    CALL c_diff_fast(alpha,du_for(:,1:nwlt,1:dim),d2u(:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 2, 1, 2) 
+    ! Calculate forward and backward fluxes for diffusion terms
+    F(:,1) = alpha
+    F(:,2) = rho
+    CALL c_diff_fast(F, du_back(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 2, 1, 2) 
+    CALL c_diff_fast(F,du_for(:,1:nwlt,1:dim),d2u(:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 2, 1, 2) 
 
     ! alpha flux 
     steepen_flux(1,1:nwlt,:) = -du(1,1:nwlt,:) + 0.5_pr*abs(du_for(1,1:nwlt,:)) - 0.5_pr*abs(du_back(1,1:nwlt,:)) 
 
     ! rho flux
     normal = normal_vector(alpha)
-!    normal = -1.0_pr
     DO i=1,dim
-       steepen_flux(2,1:nwlt,i) = -(1-2*alpha)*du(2,1:nwlt,i) + 0.5_pr*normal(1:nwlt,i)*du_for(2,1:nwlt,i) &
+       steepen_flux(2,1:nwlt,i) = (1-2*alpha)*du(2,1:nwlt,i) + 0.5_pr*normal(1:nwlt,i)*du_for(2,1:nwlt,i) &
             - 0.5_pr*normal(1:nwlt,i)*du_back(2,1:nwlt,i) 
     END DO
-
 
 
   END FUNCTION steepen_flux
@@ -1331,11 +1300,13 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
     ! Calculate psi
     alpha_w = 0.1_pr
-    alpha = min(alpha,1-1E-10_pr)
-    alpha = max(alpha,1E-10_pr)
+!!$    alpha = min(alpha,1-1E-10_pr)
+!!$    alpha = max(alpha,1E-10_pr)
+    alpha = min(alpha,1.0_pr)
+    alpha = max(alpha,0.0_pr)
     psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w)
-!    psi = alpha
 
+    ! Debugging 
     DO i=1,nwlt
        IF (ISNAN(psi(i))) print*, 'nan psi: alpha = ', alpha(i)
     END DO
@@ -1346,7 +1317,6 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
     ! Calculate normal vector 
     myNorm(1:nwlt) = sqrt( SUM( du(1,1:nwlt,1:dim)**2,DIM=2) )
-!    myNorm(1:nwlt) =  abs(du(1,1:nwlt,1))
     
     DO j=1,dim
        normal_vector(1:nwlt,j) = -du(1,1:nwlt,j)/(myNorm+1E-10_pr)
