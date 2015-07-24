@@ -35,7 +35,7 @@ MODULE user_case
   REAL (pr) :: delta, xL, xR, radius
   REAL (pr) :: pi_inf
 
-  INTEGER :: n_var_eng,n_var_den,n_var_pressure,n_var_alpha1D1,n_var_temp,n_var_alpha1,n_var_kappa
+  INTEGER :: n_var_eng,n_var_den,n_var_pressure,n_var_alpha1D1,n_var_temp,n_var_alpha1,n_var_kappa, n_var_p
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel 
 
 CONTAINS
@@ -80,6 +80,9 @@ SUBROUTINE user_setup_pde (VERB)
     !!$ Integrated variables
     n_var_eng      = 1 + dim    + 1     ! Energy term
     n_var_alpha1D1 = n_var_eng + 1      ! alpha1*Density
+
+    ! For primitive variable vectors
+    n_var_p = n_var_eng
 
     !!$ Additional variables
     n_var_pressure  = n_integrated + 1   ! Pressure
@@ -276,7 +279,7 @@ SUBROUTINE user_setup_pde (VERB)
          p = fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = fun !rho * fun
+         u(:,n_var_alpha1D1) = rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
          u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho         
        
@@ -948,7 +951,7 @@ SUBROUTINE user_setup_pde (VERB)
     IMPLICIT NONE
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
-    REAL (pr), DIMENSION (nwlt) :: p,pDum,c
+    REAL (pr), DIMENSION (nwlt) :: p,pDum,c, alpha
 
 !!$    ! Curvature calculation variables
 !!$    REAL (pr) :: alpha_w
@@ -962,10 +965,12 @@ SUBROUTINE user_setup_pde (VERB)
 
     CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
 
+    alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)
+
     u(:,n_var_pressure) = p(:)
-    normal = normal_vector(u(:,n_var_alpha1D1))
-    var = steepen_flux(u(:,n_var_alpha1D1),u(:,n_var_den))
-    u(:,n_var_temp)     = var(2,:,1) ! normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
+!!$    normal = normal_vector(u(:,n_var_alpha1D1)/u(:,n_var_den))
+!!$    var = steepen_flux(u(:,n_var_alpha1D1)/u(:,n_var_den),u(:,n_var_den))
+    u(:,n_var_temp)     =  tanh((alpha*(1-alpha)/1E-4)**2) !var(2,:,1) ! normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
     u(:,n_var_alpha1)   = u(:,n_var_alpha1D1)/u(:,n_var_den)
 
     ! Calculate psi
@@ -1214,41 +1219,64 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
   SUBROUTINE steepen 
     IMPLICIT NONE
     ! Primitive variables
-    REAL (pr), DIMENSION (nwlt) :: rho, alpha, p
+    REAL (pr), DIMENSION (nwlt) :: rho, alpha, p, H
     REAL (pr), DIMENSION (nwlt,dim) :: vel
     REAL (pr), DIMENSION (nwlt) :: psi, myNorm, kappa, pDum, c
     REAL (pr), DIMENSION (nwlt,dim) :: normal
     REAL (pr), DIMENSION (2,nwlt,dim) :: F ! flux vector
-    INTEGER :: i
+    REAL (pr), DIMENSION (nwlt,n_integrated) :: u_prim
+    INTEGER :: i, nIter
     REAL (pr) :: cfl
 
     ! Obtain primitive variables
-    rho = u(:,n_var_den)
-    alpha = u(:,n_var_alpha1D1)!/rho 
-    DO i=1,dim
-       vel(1:nwlt,i) = u(:,n_var_mom(i))/rho
-    END DO
-    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
-    
-    ! Calculate the normal vector
-    normal = normal_vector(alpha)
+!!$    rho = u(:,n_var_den)
+!!$    alpha = u(:,n_var_alpha1D1)/rho 
+!!$    DO i=1,dim
+!!$       vel(1:nwlt,i) = u(:,n_var_mom(i))/rho
+!!$    END DO
+!!$    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
 
-    ! Calculate the flux for rho and alpha
-    F = steepen_flux(alpha,rho)
+    CALL conservative_to_primitive (u, u_prim)
+    rho = u_prim(:,n_var_den)
+    vel(:,1:dim) = u_prim(:,n_var_vel(1:dim))
+    p = u_prim(:,n_var_p)
+    alpha = u_prim(:,n_var_alpha1D1)
 
-    ! Calculate dt
-    cfl = 1.0_pr
-    dt = steepen_dt(cfl)
-    
     ! Steepen rho and alpha
-    alpha = alpha - dt*normal(:,1)*F(1,:,1)
-    rho = rho + dt*normal(:,1)*F(2,:,1)
+    nIter = 5
+    DO i=1,nIter
+       ! Calculate the normal vector
+       normal = normal_vector(alpha)
+       
+       ! Calculate the flux for rho and alpha
+       F = steepen_flux(alpha,rho)
+       
+       ! Calculate H
+       H = tanh((alpha*(1-alpha)/1E-4)**2);
 
-    u(:,n_var_alpha1D1) = alpha!*rho
+       ! Calculate dt
+       cfl = 1.0_pr
+       dt = steepen_dt(cfl)
+       
+       ! Evaluate new alpha and rho
+       alpha = alpha - dt*normal(:,1)*F(1,:,1)
+       rho = rho + dt*H*normal(:,1)*F(2,:,1)
+
+    END DO
+
+    ! Condition alpha so that 0 <= alpha <= 1
+    alpha = min(alpha,1.0_pr)
+    alpha = max(alpha,0.0_pr)
+
+    ! Convert primitive variables back to conservative
     u(:,n_var_den) = rho
+    DO i=1,dim
+       u(:,n_var_vel(i)) = rho*vel(:,i)
+    END DO
+    u(:,n_var_eng) = (p + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+    u(:,n_var_alpha1D1) = alpha*rho
 
   END SUBROUTINE steepen
-
 
   FUNCTION steepen_flux(alpha,rho)
     IMPLICIT NONE
@@ -1351,6 +1379,34 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     steepen_dt = cfl*ddx
 
   END FUNCTION steepen_dt
+
+  SUBROUTINE conservative_to_primitive (u_cons, u_prim)
+    IMPLICIT NONE
+    INTEGER :: i
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_cons
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(OUT) :: u_prim
+    REAL (pr), DIMENSION (nwlt) :: rho, alpha, p, pDum, c
+    REAL (pr), DIMENSION (nwlt,dim) :: vel
+
+    ! Calculate primitive variables
+    rho = u_cons(:,n_var_den)
+    DO i=1,dim
+       vel(:,i) = u(:,n_var_vel(i))/rho
+    END DO
+    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum, c)
+    alpha = u(:,n_var_alpha1D1)/rho
+
+    ! Export primitive variables
+    u_prim(:,1) = rho
+    u_prim(:,n_var_vel(1:dim)) = vel(:,1:dim)
+    u_prim(:,n_var_p) = p
+    u_prim(:,n_var_alpha1D1) = alpha
+
+    
+    
+
+
+  END SUBROUTINE conservative_to_primitive
 
 
  END MODULE user_case
