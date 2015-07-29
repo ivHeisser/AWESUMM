@@ -242,11 +242,14 @@ SUBROUTINE user_setup_pde (VERB)
          END DO             
          epsH = minval(hh)
 
-!!$         epsH = 0.01_pr
- 
-         ! Advection problem
-         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
-         fun  = 1/(1+exp(-dist/epsH))
+
+!!$         ! Advection problem
+!!$         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
+!!$         fun  = 1/(1+exp(-dist/epsH))
+
+        ! Y-direction IC problem
+         DIST = x(:,2) -epsH/2_pr 
+         fun  = 1/(1+exp(dist/epsH))
 
          rho = fun*(1.0_pr-0.125_pr)+0.125_pr
          p = 1.0_pr ! fun*0.9_pr+0.1_pr
@@ -254,7 +257,7 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_den) = rho
          u(:,n_var_alpha1D1) = rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
-         u(:,n_var_vel(1)) = rho * 1.0_pr !0.0_pr
+!         u(:,n_var_vel(1)) = rho * 1.0_pr !0.0_pr
          u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
          
       ELSE IF (dim ==1) THEN
@@ -265,12 +268,10 @@ SUBROUTINE user_setup_pde (VERB)
          END DO             
          epsH = minval(hh)
 
-         epsH = epsH
-!         epsH = 0.01_pr
 
          ! Advection problem
-         DIST = x(:,1) -epsH/2_pr !- sqrt( SUM((x(:,1:dim)-epsH/2)**2,DIM=2) )
-         fun  = 1/(1+exp(-dist/epsH))
+         DIST = x(:,1) -epsH/2_pr 
+         fun  = 1/(1+exp(dist/epsH))
 !!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
@@ -1225,7 +1226,8 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr), DIMENSION (nwlt,dim) :: normal
     REAL (pr), DIMENSION (2,nwlt,dim) :: F ! flux vector
     REAL (pr), DIMENSION (nwlt,n_integrated) :: u_prim
-    INTEGER :: i, nIter
+    REAL (pr), DIMENSION (nwlt,2) :: rhs
+    INTEGER :: i,j, nIter
     REAL (pr) :: cfl
 
     ! Obtain primitive variables
@@ -1258,9 +1260,20 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
        cfl = 1.0_pr
        dt = steepen_dt(cfl)
        
+       ! Evaluate right hand side
+       rhs = 0.0_pr
+       DO j=1,dim
+          rhs(:,1) = rhs(:,1) + normal(:,j)*F(1,:,j)
+          rhs(:,2) = rhs(:,2) + normal(:,j)*F(2,:,j)
+       END DO
+
        ! Evaluate new alpha and rho
-       alpha = alpha - dt*normal(:,1)*F(1,:,1)
-       rho = rho + dt*H*normal(:,1)*F(2,:,1)
+       alpha = alpha - dt*rhs(:,1)
+       rho = rho + dt*H*rhs(:,2)
+
+
+!!$       alpha = alpha - dt*normal(:,1)*F(1,:,1) - dt*normal(:,2)*F(1,:,2)
+!!$       rho = rho + dt*H*normal(:,1)*F(2,:,1) + dt*H*normal(:,2)*F(2,:,2)
 
     END DO
 
