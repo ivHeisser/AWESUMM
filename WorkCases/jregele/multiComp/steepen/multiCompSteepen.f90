@@ -249,9 +249,10 @@ SUBROUTINE user_setup_pde (VERB)
 
         ! Y-direction IC problem
          DIST = x(:,2) -epsH/2_pr 
-         fun  = 1/(1+exp(dist/epsH))
+         fun  = 1/(1+exp(-dist/epsH))
+         rho = fun*(1.0_pr-0.2_pr)+0.2_pr
 
-         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
          p = 1.0_pr ! fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
@@ -271,7 +272,7 @@ SUBROUTINE user_setup_pde (VERB)
 
          ! Advection problem
          DIST = x(:,1) -epsH/2_pr 
-         fun  = 1/(1+exp(dist/epsH))
+         fun  = 1/(1+exp(-dist/epsH))
 !!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))

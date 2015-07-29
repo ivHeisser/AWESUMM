@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = '1D_steepen.'
+file_gen = 'negative-X.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -74,7 +74,7 @@ j_mn_init = 2            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             		#  J_MN
-J_MX = 2           		#  J_MX
+J_MX = 3           		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
