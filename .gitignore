@@ -2,6 +2,7 @@
 *.res
 *.vtk
 *.dat
+
 # results folder, excludes everything in it, at any level of deepness
 results
 *.log
@@ -9,6 +10,10 @@ results
 # images
 *.png
 *.jpg
+*.pdf
+*.eps
+*.ps
+*.gif
 
 # build files
 *.o
@@ -17,10 +22,22 @@ results
 *.mod
 *.out
 
+# archives
+*.rar
+*.zip
+*.tar
+*.gz
+*.bz2
+*.7z
+
 # swap files
 *~
 
 # svn
 svn
 *.svn
+
+# mist
+.DS_Store
+vorticity3
 

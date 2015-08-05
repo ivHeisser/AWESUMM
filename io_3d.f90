@@ -3331,9 +3331,6 @@ CONTAINS
     
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
-
-    !IF (ASSOCIATED(scl)) DEALLOCATE (scl)   ERIC: poor use of a dummy variable.  Check if this can be cleaned up. 
-
   END SUBROUTINE  read_solution_dim
 
 
