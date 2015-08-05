@@ -2,7 +2,6 @@
 *.res
 *.vtk
 *.dat
-vorticity3
 
 # results folder, excludes everything in it, at any level of deepness
 results
@@ -11,6 +10,10 @@ results
 # images
 *.png
 *.jpg
+*.pdf
+*.eps
+*.ps
+*.gif
 
 # build files
 *.o
@@ -19,15 +22,25 @@ results
 *.mod
 *.out
 
-# svn related files
-.svn
+# archives
+*.rar
+*.zip
+*.tar
+*.gz
+*.bz2
+*.7z
+
+# swap files
+*~
+
+# svn
+svn
+*.svn
 
 # git patch files
 *.patch
 
-# Swap-files (such as files open in vim)
-*~
-*.swp
-
-# MAC files
+# mist
 .DS_Store
+vorticity3
+

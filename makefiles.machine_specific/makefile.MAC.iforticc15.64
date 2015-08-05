@@ -5,7 +5,7 @@
 ######################################################################################
 
 # Lapack library
-LIB_LAPACK = #-L/Users/Eric/Documents/research/LAPACK/lapack-3.4.2 -llapack -lblas
+LIB_LAPACK =
 
 # set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF	=	NO
@@ -84,9 +84,9 @@ ifeq ($(LOCAL_COMPILE_MODE),3)
 else
 ifeq ($(LOCAL_COMPILE_MODE),33)
   #optimized + profile
-  FFLAGS   =  -O1 -p -g -fpp -DPTR_INTEGER8 -warn nousage -DDISTANCE_FUNCTION
-  F77FLAGS =	-O1 -p -g -fpp -warn nousage -DDISTANCE_FUNCTION
-  CCFLAG   =	-O1 -p -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -O1 -p -fpp -DPTR_INTEGER8 -warn nousage
+  F77FLAGS =	-O1 -p -fpp -warn nousage
+  CCFLAG   =	-O1 -p -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),4)
