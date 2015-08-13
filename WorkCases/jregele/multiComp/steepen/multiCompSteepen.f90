@@ -243,20 +243,21 @@ SUBROUTINE user_setup_pde (VERB)
          epsH = minval(hh)
 
 
-!!$         ! Advection problem
-!!$         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
+         ! Advection problem
+         DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
+         fun  = 1/(1+exp(-dist/epsH))
+
+!!$        ! Y-direction IC problem
+!!$         DIST = x(:,2) -epsH/2_pr 
 !!$         fun  = 1/(1+exp(-dist/epsH))
 
-        ! Y-direction IC problem
-         DIST = x(:,2) -epsH/2_pr 
-         fun  = 1/(1+exp(-dist/epsH))
          rho = fun*(1.0_pr-0.2_pr)+0.2_pr
 
 !!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
          p = 1.0_pr ! fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = rho * fun
+         u(:,n_var_alpha1D1) = fun ! rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
 !         u(:,n_var_vel(1)) = rho * 1.0_pr !0.0_pr
          u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
@@ -272,7 +273,7 @@ SUBROUTINE user_setup_pde (VERB)
 
          ! Advection problem
          DIST = x(:,1) -epsH/2_pr 
-         fun  = 1/(1+exp(-dist/epsH))
+         fun  = 1/(1+exp(dist/epsH))
 !!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
@@ -281,7 +282,7 @@ SUBROUTINE user_setup_pde (VERB)
          p = fun*0.9_pr+0.1_pr
 
          u(:,n_var_den) = rho
-         u(:,n_var_alpha1D1) = rho * fun
+         u(:,n_var_alpha1D1) = fun !rho * fun
          u(:,n_var_vel(1:dim)) = 0.0_pr
          u(:,n_var_eng) = (p(:)+gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*u(:,n_var_vel(1))**2/rho         
        
@@ -955,9 +956,9 @@ SUBROUTINE user_setup_pde (VERB)
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     REAL (pr), DIMENSION (nwlt) :: p,pDum,c, alpha
 
-!!$    ! Curvature calculation variables
-!!$    REAL (pr) :: alpha_w
-!!$    REAL (pr), DIMENSION (nwlt) :: psi, alpha
+    ! Curvature calculation variables
+    REAL (pr) :: alpha_w
+    REAL (pr), DIMENSION (nwlt) :: psi
 !!$    INTEGER, PARAMETER :: meth=0
 !!$    REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, d2u
 !!$    REAL (pr), DIMENSION (ng,n_integrated) :: F  ! Flux terms
@@ -967,21 +968,23 @@ SUBROUTINE user_setup_pde (VERB)
 
     CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
 
-    alpha = u(:,n_var_alpha1D1)/u(:,n_var_den)
-
-    u(:,n_var_pressure) = p(:)
-!!$    normal = normal_vector(u(:,n_var_alpha1D1)/u(:,n_var_den))
-!!$    var = steepen_flux(u(:,n_var_alpha1D1)/u(:,n_var_den),u(:,n_var_den))
-    u(:,n_var_temp)     =  tanh((alpha*(1-alpha)/1E-4)**2) !var(2,:,1) ! normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
-    u(:,n_var_alpha1)   = u(:,n_var_alpha1D1)/u(:,n_var_den)
+    alpha = u(:,n_var_alpha1D1)!/u(:,n_var_den)
 
     ! Calculate psi
-!!$    alpha_w = 0.2_pr
-!!$    alpha = max(u(:,n_var_alpha1),1.0E-6_pr)-1.0E-6
-!!$    psi = alpha**alpha_w/(alpha**alpha_w + (1-alpha)**alpha_w)
-!    psi = u(:,n_var_alpha1)
+    alpha_w = 0.1_pr
+    alpha = min(alpha,1.0_pr)
+    alpha = max(alpha,0.0_pr)
+    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w)
 
-!    u(:,n_var_kappa)    = test(u(:,1:n_integrated)) !kappa !psi
+
+    u(:,n_var_pressure) = p(:)
+    normal = normal_vector(u(:,n_var_alpha1D1))!/u(:,n_var_den))
+!!$    var = steepen_flux(u(:,n_var_alpha1D1)/u(:,n_var_den),u(:,n_var_den))
+    u(:,n_var_temp)     =  psi ! normal(:,1)
+!!$    u(:,n_var_temp)     =  psi ! tanh((alpha*(1-alpha)/1E-4)**2) !var(2,:,1) ! normal(:,1) ! u(:,n_var_pressure)/u(:,n_var_den)
+    u(:,n_var_alpha1)   = u(:,n_var_alpha1D1)!/u(:,n_var_den)
+
+
 
     u(:,n_var_kappa)    = curvature() 
    
@@ -1140,7 +1143,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 !    REAL (pr), DIMENSION (nwlt,1) :: duT, d2uT
     REAL (pr), DIMENSION (nwlt) :: phi
 
-    phi = u(:,n_var_alpha1D1)/u(:,n_var_den)
+    phi = u(:,n_var_alpha1D1)!/u(:,n_var_den)
 !    CALL c_diff_fast(phi, duT(:,1), d2uT(:,1), j_lev, nwlt, meth, 10, 1, 1, 1) ! du_i/dx_j
     CALL c_diff_fast(phi, du(:,1:dim), d2u(:,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1) ! du_i/dx_j
     
@@ -1213,8 +1216,6 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
   SUBROUTINE  user_post_process
     IMPLICIT NONE
 
-    ! Steepen density and alpha
-!    call steepen
 
   END SUBROUTINE user_post_process
 
@@ -1232,24 +1233,21 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr) :: cfl
 
     ! Obtain primitive variables
-!!$    rho = u(:,n_var_den)
-!!$    alpha = u(:,n_var_alpha1D1)/rho 
-!!$    DO i=1,dim
-!!$       vel(1:nwlt,i) = u(:,n_var_mom(i))/rho
-!!$    END DO
-!!$    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
-
     CALL conservative_to_primitive (u, u_prim)
     rho = u_prim(:,n_var_den)
     vel(:,1:dim) = u_prim(:,n_var_vel(1:dim))
     p = u_prim(:,n_var_p)
-    alpha = u_prim(:,n_var_alpha1D1)
+!    alpha = u_prim(:,n_var_alpha1D1)
+    alpha = u(:,n_var_alpha1D1)
 
+    ! Calculate the normal vector
+    normal = normal_vector(alpha)
+       
     ! Steepen rho and alpha
-    nIter = 5
+    nIter = 3
     DO i=1,nIter
-       ! Calculate the normal vector
-       normal = normal_vector(alpha)
+!!$       ! Calculate the normal vector
+!!$       normal = normal_vector(alpha)
        
        ! Calculate the flux for rho and alpha
        F = steepen_flux(alpha,rho)
@@ -1272,15 +1270,11 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
        alpha = alpha - dt*rhs(:,1)
        rho = rho + dt*H*rhs(:,2)
 
-
-!!$       alpha = alpha - dt*normal(:,1)*F(1,:,1) - dt*normal(:,2)*F(1,:,2)
-!!$       rho = rho + dt*H*normal(:,1)*F(2,:,1) + dt*H*normal(:,2)*F(2,:,2)
-
     END DO
 
     ! Condition alpha so that 0 <= alpha <= 1
-    alpha = min(alpha,1.0_pr)
-    alpha = max(alpha,0.0_pr)
+!!$    alpha = min(alpha,1.0_pr)
+!!$    alpha = max(alpha,0.0_pr)
 
     ! Convert primitive variables back to conservative
     u(:,n_var_den) = rho
@@ -1288,7 +1282,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
        u(:,n_var_vel(i)) = rho*vel(:,i)
     END DO
     u(:,n_var_eng) = (p + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
-    u(:,n_var_alpha1D1) = alpha*rho
+    u(:,n_var_alpha1D1) = alpha!*rho
 
   END SUBROUTINE steepen
 
@@ -1342,10 +1336,8 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
     ! Calculate psi
     alpha_w = 0.1_pr
-!!$    alpha = min(alpha,1-1E-10_pr)
-!!$    alpha = max(alpha,1E-10_pr)
-    alpha = min(alpha,1.0_pr)
-    alpha = max(alpha,0.0_pr)
+!!$    alpha = min(alpha,1.0_pr)
+!!$    alpha = max(alpha,0.0_pr)
     psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w)
 
     ! Debugging 
