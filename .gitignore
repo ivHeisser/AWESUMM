@@ -2,8 +2,11 @@
 *.res
 *.vtk
 *.dat
+
 # results folder, excludes everything in it, at any level of deepness
 results
+*results
+
 # images and documents
 *.png
 *.jpg
@@ -11,6 +14,7 @@ results
 *.eps
 *.ps
 *.gif
+
 # archives
 *.rar
 *.zip
@@ -18,11 +22,15 @@ results
 *.gz
 *.bz2
 *.7z
+
 # output, object, module files
 *.out
 *.o
 *.mod
+*.i
+*.i90
 *.log
+
 .DS_Store
 vorticity3
 .svn
