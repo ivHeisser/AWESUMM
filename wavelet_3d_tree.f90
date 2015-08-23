@@ -418,11 +418,16 @@ CONTAINS
     INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: METH_VECT
 
     LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
-    LOGICAL :: skip_transform  
+    LOGICAL :: do_curvilinear 
  
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
+    
+    do_curvilinear = ANY(transform_dir(1:dim) .EQ. 1)
+    IF( PRESENT( FORCE_RECTILINEAR ) .AND. do_curvilinear ) THEN
+      do_curvilinear = .NOT. ( FORCE_RECTILINEAR )
+    END IF
 
-    IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
+    IF( do_curvilinear .AND. (MOD(id,10) .NE. 0)) THEN  ! Check for second derivative curvilinear
        CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
        DO i = 1,dim
           DO ii = 1, ie

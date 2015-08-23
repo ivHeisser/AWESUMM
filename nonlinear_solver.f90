@@ -95,6 +95,7 @@ MODULE nonlinear
   !   -- this rquires a call from the main program.
   !
   integer, private :: presmooth, postsmooth, mgmax, gama, kryp
+  integer, private :: residual_growth_tol 
   real (pr), private :: jfnk
 
   !   -- Two public routines
@@ -121,6 +122,11 @@ CONTAINS
     call input_integer ('gama',gama,'default', &
          ' gama')
     if(gama < 0 .or. gama > 2) stop 'ERROR: invalid choice of gama.'
+
+    residual_growth_tol = 0
+    call input_integer ('residual_growth_tol', residual_growth_tol,'default', &
+         ' reduction_growth_tol: number of times the residual can grow before solver exits')
+
     presmooth = 2
     call input_integer ('presmooth',presmooth,'default', &
          ' presmooth ')
@@ -335,6 +341,7 @@ print *, 'using standard dA', global_sumda_loc
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
     REAL (pr)                                           :: global_sumdA_loc, tmp_loc
+    INTEGER :: n_growth
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
@@ -407,6 +414,7 @@ print *, 'using rectilinear dA', global_sumda_loc, tmp_loc
     end do
 
     reduction0=0.0_pr
+    n_growth = 0
     do 
        k=k+1
        call FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
@@ -468,8 +476,11 @@ print *, 'using rectilinear dA', global_sumda_loc, tmp_loc
        if(reduction0 >= reduction) then
           ! TODO:line search algorithm may used in this case
           !
-          if(par_rank==0) write(6,'(5x,"WARNING: residual is not reduced")')
-          exit
+          n_growth = n_growth + 1
+          if ( n_growth > residual_growth_tol ) then
+            if(par_rank==0) write(6,'(5x,"WARNING: residual is not reduced")')
+            exit
+          end if
 
        end if
 
@@ -904,6 +915,7 @@ print *, 'using rectilinear dA', global_sumda_loc, tmp_loc
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
     REAL (pr)                                           :: global_sumdA_loc, tmp_loc
+    INTEGER :: n_growth
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
@@ -973,6 +985,7 @@ print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
     end do
 
     reduction0=0.0_pr
+    n_growth = 0
     do 
        k=k+1
        call FASK (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
@@ -1024,9 +1037,12 @@ print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
        if(reduction0 >= reduction) then
           ! TODO:line search algorithm may used in this case
           !
-          if(par_rank==0) then
-             write(6,'(5x, "WARNNING: residual is not reduced")')
-             exit
+          n_growth = n_growth + 1
+          if ( n_growth > residual_growth_tol ) then
+            if(par_rank==0) then
+               write(6,'(5x, "WARNNING: residual is not reduced")')
+            end if
+            exit
           end if
        end if
        reduction0=reduction
@@ -1575,6 +1591,7 @@ print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
     LOGICAL                                             :: do_rectilinear
     REAL (pr), DIMENSION(1:nlocal)                      :: dA_local
     REAL (pr)                                           :: global_sumdA_loc, tmp_loc
+    INTEGER :: n_growth
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, neq, meth)
          USE precision
@@ -1637,6 +1654,7 @@ print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
     end do
 
     reduction0=0.0_pr
+    n_growth = 0
     do 
        k=k+1
        call NJACOBI_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
@@ -1664,8 +1682,11 @@ print *, 'using rectilinear dA', global_sumda_loc,tmp_loc
           exit
        end if
        if(reduction0 >= reduction) then
-          write(6,'(5x, "WARNNING: residual is not reduced")')
-          exit
+          n_growth = n_growth + 1
+          if ( n_growth > residual_growth_tol ) then
+            if (par_rank .EQ. 0) write(6,'(5x, "WARNNING: residual is not reduced")')
+            exit
+          end if
        end if
        reduction0=reduction
     end do

@@ -258,7 +258,7 @@ CONTAINS
 
     x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
     !x_phys = user_mapping( nlocal,t_local, SOLVE_FLAG=.TRUE. )
-    !CALL check_coordinates(nlocal)
+    CALL check_coordinates(nlocal)
 
 
     u(:,nfield) = SIN( x_phys(:,1) + x_phys(:,2) )
@@ -460,10 +460,17 @@ CONTAINS
                 IF( face(1) .EQ. 1 ) THEN           ! XMax face: stretch outward 
                   rhs(iloc(1:nloc),1) = stretch_ratio * ( xyzlimits(2,1) - xyzlimits(1,1) ) + xyzlimits(1,1)
                   user_mapping(iloc(1:nloc),1) =  rhs( iloc(1:nloc), 1 )               
+                ELSE IF( face(1) .EQ. -1 ) THEN           ! XMin face: affix
+                  rhs(iloc(1:nloc),1) = xyzlimits(1,1)
+                  user_mapping(iloc(1:nloc),1) =  rhs( iloc(1:nloc), 1 )               
                 ELSE IF( ABS( face(2) ) .EQ. 1 ) THEN           ! XMax face: stretch outward 
                   rhs(iloc(1:nloc),1) = stretch_ratio * ( x(iloc(1:nloc),1) - xyzlimits(1,1) ) + xyzlimits(1,1)
                   user_mapping(iloc(1:nloc),1) =  rhs( iloc(1:nloc), 1 )               
                 END IF
+                DO idim = 2, dim
+                  rhs(iloc(1:nloc),idim) = x(:,idim)
+                  user_mapping(iloc(1:nloc),idim) =  rhs( iloc(1:nloc), idim )               
+                END DO
               END IF
             END IF
           END DO
