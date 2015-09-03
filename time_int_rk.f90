@@ -210,9 +210,50 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk3tvd
 
+SUBROUTINE time_adv_euler (u, p,  nwlt_in, ddt, t_local)
+  USE debug_vars
+  USE parallel
+  IMPLICIT NONE
+  
+  INTEGER, INTENT (IN) :: nwlt_in
+  REAL (pr) :: ddt, t_local
+  REAL (pr), DIMENSION (nwlt_in*n_integrated), INTENT(INOUT) :: u  !1D flat version of integrated variables without BC
+  REAL (pr), DIMENSION (nwlt_in), INTENT (INOUT) :: p   
+
+  INTEGER :: j, j_p, m, nttl
+  REAL (pr), DIMENSION (nwlt_in*n_integrated) :: currhs, curu
+  INTEGER, PARAMETER :: meth = 1
+  INTEGER :: alloc_stat
+
+  told = t_local
+  nttl = nwlt_in*n_integrated
+  
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep in rk2_time_step',nttl )
+  u_prev_timestep = u
+
+  n = nttl
+  ne = n_integrated
+  ng = nttl/ne
+
+  ! first order accurte in time Explicit Euler
+  currhs = RK_rhs (u_prev_timestep,p)  !f_n
+  u      = u_prev_timestep + ddt*currhs !u_n+1  
+  u_for_BCs = u
+  CALL project_BC (u, meth)
+  
+  t_local = t_local + dt
+
+  !--Projection step
+  CALL user_project (u, p, nwlt_in, meth)
+
+END SUBROUTINE time_adv_euler
+
 FUNCTION RK_rhs (Uvec,scalar)
   IMPLICIT NONE
-  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
+  REAL (pr), DIMENSION (n), INTENT(INOUT) :: Uvec 
+  !!REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
   REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
   REAL (pr), DIMENSION (n) :: RK_rhs
   RK_rhs = user_rhs (Uvec,scalar)

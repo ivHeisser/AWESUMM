@@ -130,12 +130,12 @@ SUBROUTINE user_setup_pde (VERB)
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
 
 
-    n_var_adapt(2:3,0)     = .FALSE. !--Initially adapted variables at first time level
-    n_var_adapt(2:3,1)     = .FALSE. !--After first time step adapt on 
-
-
-    n_var_adapt(6,0)     = .FALSE. !--Initially adapted variables at first time level
-    n_var_adapt(6,1)     = .FALSE. !--After first time step adapt on 
+!!$    n_var_adapt(2:3,0)     = .FALSE. !--Initially adapted variables at first time level
+!!$    n_var_adapt(2:3,1)     = .FALSE. !--After first time step adapt on 
+!!$
+!!$
+!!$    n_var_adapt(6,0)     = .FALSE. !--Initially adapted variables at first time level
+!!$    n_var_adapt(6,1)     = .FALSE. !--After first time step adapt on 
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -227,21 +227,21 @@ SUBROUTINE user_setup_pde (VERB)
 !!$ ----------- TEST 1D and 2D shock problem ------------- !!$
       IF (dim ==2) THEN
          ! Weak Shock tube problem
-!!$         fun = 0.0_pr
-!!$         DO i=1,nlocal
-!!$            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
-!!$               fun(i)=1.0_pr
-!!$            END IF
-!!$         END DO
-!!$
-!!$         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
-!!$         p = fun*0.9_pr+0.1_pr
-!!$
-!!$         u(:,n_var_den) = rho
-!!$         u(:,n_var_alpha1D1) = rho
-!!$         u(:,n_var_vel(1:dim)) = 0.0_pr
-!!$         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
-!!$         u(:,n_var_alpha1) = 1.0_pr
+         fun = 0.0_pr
+         DO i=1,nlocal
+            IF ( SUM(x(i,1:dim)**2) .LT. xR**2 ) THEN
+               fun(i)=1.0_pr
+            END IF
+         END DO
+
+         rho = fun*(1.0_pr-0.125_pr)+0.125_pr
+         p = fun*0.9_pr+0.1_pr
+
+         u(:,n_var_den) = rho
+         u(:,n_var_alpha1D1) = rho
+         u(:,n_var_vel(1:dim)) = 0.0_pr
+         u(:,n_var_eng) = (p(:) + gamma*pi_inf)/(gamma-1.0_pr) + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/rho
+         u(:,n_var_alpha1) = 1.0_pr
          
       ELSE IF (dim ==1) THEN
 !!$         rho = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))*(1.0_pr-0.125_pr)+0.125_pr
@@ -732,7 +732,7 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER :: i, j, ie, shift
     INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (dim+2,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+4,ng,dim) :: du, d2u
 
     !
     ! User defined variables
@@ -818,7 +818,7 @@ SUBROUTINE user_setup_pde (VERB)
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
 
-    S(:,n_var_alpha1) = - SUM(u(:,n_var_vel(1):n_var_vel(dim))*du(dim+2,:,1:dim),DIM=2)
+    S(:,n_var_alpha1) = - SUM(v(:,1:dim)*du(dim+2,:,1:dim),DIM=2)
 
     user_rhs = 0.0_pr
     DO j = 1, dim
@@ -832,6 +832,7 @@ SUBROUTINE user_setup_pde (VERB)
     ! Create flux limiter/diffusion for current solution iteration
     IF (hypermodel /= 0) THEN
        c = user_sound_speed(u_integrated,n_integrated,ng)
+       CALL hyper_pre_process (u_integrated,ng,n_integrated,c)		
        CALL hyperbolic(u_integrated, ng, user_rhs)
     END IF
 
@@ -1144,15 +1145,15 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 !!$ p_prev(:) = (gamma-1.0_pr)*( u_prev(:,n_var_eng)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! ideal gas
 
 !!$ ! Pressure for Stiffened gas
-    p_prev(:) = (gamma-1.0_pr)*( u_prev(:,n_var_eng)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) - gamma*pi_inf 
+    p_prev(:) = (gamma-1.0_pr)*( u_prev(:,n_var_eng)-0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))**2,DIM=2)/u_prev(:,1) ) - gamma*pi_inf 
 
 !!$    ! Pressure prime term for ideal gas
 !!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
 !!$                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
 
 !!$    ! Pressure prime term for stiffened gas should be same because gamma and pi_inf are constants for single phase
-    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
-                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
+    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,1) &
+                                + 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
 
     ! Calculate sound speed for ideal gas
     c_sound = SQRT( gamma * (p_prev+pi_inf)/u_prev(:,1) )

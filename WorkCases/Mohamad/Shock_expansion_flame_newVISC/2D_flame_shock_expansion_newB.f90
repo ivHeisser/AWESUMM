@@ -863,7 +863,7 @@ SUBROUTINE user_setup_pde (VERB)
     ! Create flux limiter/diffusion for current solution iteration
     IF (hypermodel /= 0) THEN
        c = user_sound_speed(u_integrated,n_integrated,ng)
-       !!CALL hyper_pre_process (u_integrated,ng,n_var,c)
+       CALL hyper_pre_process (u_integrated,ng,n_var,c)
        CALL hyperbolic(u_integrated, ng, user_rhs)
     END IF
 
