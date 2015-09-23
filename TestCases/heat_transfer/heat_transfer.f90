@@ -180,8 +180,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE mod1
-    USE mod2
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -192,10 +190,6 @@ CONTAINS
     INTEGER :: i
     DOUBLE PRECISION :: DERF
     EXTERNAL :: DERF
-
-    i=disp_message1()
-    i=disp_message2()
-
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
