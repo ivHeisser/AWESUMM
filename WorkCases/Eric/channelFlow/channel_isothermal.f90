@@ -2687,7 +2687,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
           !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
        END DO
-       viscStability = MAXVAL( visc_timescale(:,:) )
+       viscStability = MAXVAL( visc_timescale(1:dim,1:nwlt) )
        CALL parallel_global_sum( REALMAXVAL=viscStability )
        cfl_out = MAX( viscStability, cfl_out )
     END IF
