@@ -104,7 +104,8 @@ MODULE user_case
   REAL (pr) ::  tempscl, specscl
   INTEGER ::  locnvar
   LOGICAL ::  adaptden, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, convcfl
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp
+  LOGICAL :: convcfl, strainratecfl
 
   REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
@@ -1928,6 +1929,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    call input_logical ('strainratecfl',strainratecfl,'stop', 'strainratecfl: T to use mod of strain rate |S| as timescale in cfl condition')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
@@ -2587,16 +2589,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i, imap
+    INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
     REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
+    REAL (pr), DIMENSION(nwlt)     :: Smod 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr)                  :: min_h
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr) :: min_w, max_w
-    REAL (pr) :: viscStability 
+    REAL (pr) :: viscStability, CFLstrain 
 
     IF (it>0) dt_original = mydt_orig
 
@@ -2675,17 +2679,33 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
+
+    ! Von Neumann stability number
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
        DO i=1,dim
-          visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
        END DO
-       viscStability = MAXVAL(cfl(:,:))
-       CALL parallel_global_sum(REALMAXVAL=viscStability)
+       viscStability = MAXVAL( visc_timescale(:,:) )
+       CALL parallel_global_sum( REALMAXVAL=viscStability )
        cfl_out = MAX( viscStability, cfl_out )
     END IF
 
-    !calculate current Re_tau
+    ! Strain rate timescale
+    IF( strainrateCFL ) THEN
+       DO idim = 1,dim
+          v(:,idim) = ulocal(:,nvel(idim)) / ulocal(:,nden)
+       END DO
+       CALL Sij( v, nwlt, S_ij, Smod, .TRUE.)
+       cfl(:,1) = Smod * dt  
+
+       CFLstrain   = MAXVAL( cfl(:,1) )
+       CALL parallel_global_sum( REALMAXVAL=CFLstrain )
+       cfl_out = MAX( CFLstrain, cfl_out )
+    END IF
+
+
 
     IF(dim .EQ. 3) THEN
        min_w = MINVAL(ulocal(:,nvel(3))/ulocal(:,nden))
@@ -2701,7 +2721,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
-       PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou
+       PRINT *, 'CFLconv= ', CFLconv,       'CFLacou   = ', CFLacou
+       PRINT *, 'VonNeum= ', viscStability, 'CFLstrain = ', CFLstrain
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
        !PRINT *, 'Re_tau = ', Re_tau
        !PRINT *, 'it     = ', it,             '  t       = ', t
