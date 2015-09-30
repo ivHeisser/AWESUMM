@@ -24,10 +24,9 @@ MODULE equations_compressible
   !
 
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, CFLdiff, maxsos, mydt_orig
-  REAL (pr) :: peakchange, Amp_in, mytol, maxMa, layertop, layerbot, input_dt, cfldt
-  REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
-  REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
+  REAL (pr) :: peakchange, maxMa, layertop, layerbot, input_dt, cfldt
+  REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureR, pureg, YR
   REAL (pr) :: e0top, e0bot, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
@@ -439,38 +438,6 @@ CONTAINS
        pd_diag(:) = du_diag(:,1)
     END IF
   END SUBROUTINE dpdx_diag
-
-  SUBROUTINE shiftindices(uwlt, f, jlev, nlocal, ne_local)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local
-    REAL (pr), DIMENSION (nwlt,ne_local), INTENT (IN)    :: uwlt
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: f 
-
-    INTEGER :: nloc, ixyz, ixyz_jlev, i
-    INTEGER :: j, j_df, face_type, wlt_type, shift
-    INTEGER :: mysum
-
-       mysum = 0
-
-       DO j = 1, jlev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
-                   nloc = indx_DB(j_df,wlt_type,face_type,j)%length
-                   mysum=mysum+nloc
-                   IF(nloc > 0) THEN
-                      shift = indx_DB(jlev,wlt_type,face_type,j)%shift
-                      DO i =1, nloc
-                         ixyz = indx_DB(j_df,wlt_type,face_type,j)%p(i)%i 
-                         ixyz_jlev = ixyz+shift
-                         f(ixyz_jlev,:) = uwlt(ixyz,:)
-                      END DO
-                   END IF
-               END DO
-             END DO
-          END DO
-       END DO
-  END SUBROUTINE shiftindices
 
 !--********************************  
   ! Arguments
@@ -1348,18 +1315,15 @@ CONTAINS
     ALLOCATE(MW_in(1:Nspec))
     ALLOCATE(gamm(1:Nspec))
     ALLOCATE(ks(1:dim-1))
-    ALLOCATE(pureX(1:Nspec), pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), puregamma(1:Nspec), YR(1:Nspec))
+    ALLOCATE(pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), YR(1:Nspec))
 
     call input_real ('At',At,'stop',' At: Atwood Number')
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('Amp_in',Amp_in,'stop', 'Amp_in: initial amplitude for sine wave')
     call input_real ('icerfdelta',icerfdelta,'stop', 'icerfdelta: delta to be used in IC inside DERF')
     call input_real ('ictanhdelta',ictanhdelta,'stop', 'ictanhdelta: delta to be used in IC inside TANH')
     call input_real_vector ('ks',ks(1:dim-1),dim-1,'stop', 'ks: y&z-direction perturbation wavenumber')
-    call input_real ('mytol',mytol,'stop', 'mytol: tolerance used in my PDEs solved with Linsolve')
-    call input_real ('newtontol',newtontol,'stop', 'newtontol: tolerance used in my Newton solver')
     call input_real ('threshforpts',threshforpts,'stop', 'threshforpts: treshold to tell whether a point counts')
     call input_real ('dellen',dellen,'stop', 'dellen: delta length for IC mixing layer height')
     call input_real ('buffBeta',buffBeta,'stop', 'bufBeta: polynomial exponent for buff/convect BC')
@@ -1386,15 +1350,6 @@ CONTAINS
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
-    call input_real ('sm_dfac',sm_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
-    call input_real ('pert_dfac',pert_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
-    call input_real ('smTP_dfac',smTP_dfac,'stop', 'dfac: fraction to apply to diffusion dt in ic - stability vs. speed')
-    call input_real ('sm_delta',sm_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
-    call input_real ('pert_delta',pert_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
-    call input_real ('smTP_delta',smTP_delta,'stop', 'delta: diffusion width after smoothing, set <0 to use deltadel')
-    call input_real ('sm_deltadel',sm_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
-    call input_real ('pert_deltadel',pert_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
-    call input_real ('smTP_deltadel',smTP_deltadel,'stop', 'sm_deltadel = 1.00000e-01  # deltadel: delta/deltaxyz ratio')
     call input_real ('tempsig',tempsig,'stop', 'tempsig: sigma for temperature hump')
     call input_real ('tempamp',tempamp,'stop', 'tempamp: amplitude for temperature hump')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
