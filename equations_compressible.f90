@@ -33,7 +33,7 @@ MODULE equations_compressible
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, YR
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureX, YR
   INTEGER :: methpd
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -1203,6 +1203,8 @@ CONTAINS
     Tconst = 1.0/Ma**2
     Pint = 1.0/Ma**2
 
+    pureX(1)=1.0_pr-peakchange
+    pureX(2)=1.0_pr-pureX(1)
     pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
 
     ptsdiffy=1
