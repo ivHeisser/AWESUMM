@@ -18,7 +18,6 @@ MODULE equations_compressible
   USE vector_util_mod
   USE input_file_reader
   USE parallel
-  USE hyperbolic_solver
   !
   ! case specific variables
   !
@@ -33,7 +32,6 @@ MODULE equations_compressible
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: globalY, globalrho
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff, buffdfd, buffdff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz, diffvisc, diffcfl, difffac
@@ -54,21 +52,23 @@ MODULE equations_compressible
   INTEGER :: smdir, smTPdir, pertdir
   LOGICAL :: doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
-  LOGICAL :: usedellen, evolBC, buffBC, cnvtBC, diffBC
+  LOGICAL :: evolBC, buffBC, cnvtBC, diffBC
   LOGICAL :: polybuffRe, polydiff, polykine, pBrink
-  INTEGER :: dervFlux, PLpinf, ICbasetype, hydropic 
-  REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
+  INTEGER :: dervFlux, PLpinf
+  REAL (pr) :: buffBeta, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: ComboIMEXRK
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: docent, boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
-  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kineviscbuff, kinevisctran
-  INTEGER :: chartype, locnvar, hydrosolver, hydrotype, kinevisc
+  LOGICAL :: boundY, modczn, splitFBpress, stepsplit, hydrofull, savepardom
+  REAL (pr) :: waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kineviscbuff, kinevisctran
+
+  INTEGER :: kinevisc
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, savetmp, adapttmp, addmixu, smoothT, smoothP, getrho, convcfl, temphump, bonusCFL
+  LOGICAL :: adaptvelonly, adaptspconly, savetmp, adapttmp
+  LOGICAL :: convcfl, bonusCFL
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -79,18 +79,17 @@ MODULE equations_compressible
     compressible_post_process,
     compressible_cal_cfl, 
     compressible_read_input,
-    compressible_scales
+    compressible_scales,
+    compressible_initialize   ! Required to call at the beginning during ICs, regardless of IC mode
 
 CONTAINS
 
    SUBROUTINE  compressible_setup_pde ( VERB ) 
-    USE hyperbolic_solver
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, l   !4extra
     CHARACTER(LEN=8) :: specnum  !4extra
  
-    locnvar = dim+Nspec+1
  
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -102,10 +101,6 @@ CONTAINS
     n_integrated = dim + 1 + Nspec      
 
     n_var_additional = 1
-
-        !IF(hypermodel .NE. 0) THEN
-        !   n_var_additional = n_var_additional + 1
-        !END IF
 
     IF (adapttmp .OR. savetmp) n_var_additional = n_var_additional + 1
     nton = n_integrated + n_var_additional
@@ -343,24 +338,6 @@ CONTAINS
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 
-    IF(hypermodel .NE. 0) THEN
-       IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
-       ALLOCATE(n_var_hyper(1:n_var))
-       n_var_hyper = .TRUE.
-       !n_var_hyper(nden) = .TRUE.
-       !n_var_hyper(neng) = .TRUE.
-       !n_var_hyper = .TRUE.
-       !n_var_hyper(nspc(1)) = .TRUE. !calculate visc on species scalar
-
-       IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
-       ALLOCATE(n_var_hyper_active(1:n_integrated))
-       n_var_hyper_active = .FALSE.  !if all false, will not apply visc
-       ! n_var_hyper_active(nden) = .TRUE.
-       !       n_var_hyper_active(neng) = .TRUE.
-       !n_var_hyper_active(nspc(1)) = .TRUE. !add visc on species scalar
-
-    END IF
- 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        PRINT *, 'n_var = ',n_var 
@@ -372,6 +349,11 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
   END SUBROUTINE  compressible_setup_pde
+
+  SUBROUTINE compressible_initialize()
+    IMPLICIT NONE
+
+  END SUBROUTINE compressible_initialize()
 
   SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IMPLICIT NONE
@@ -439,38 +421,6 @@ CONTAINS
        pd_diag(:) = du_diag(:,1)
     END IF
   END SUBROUTINE dpdx_diag
-
-  SUBROUTINE shiftindices(uwlt, f, jlev, nlocal, ne_local)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local
-    REAL (pr), DIMENSION (nwlt,ne_local), INTENT (IN)    :: uwlt
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: f 
-
-    INTEGER :: nloc, ixyz, ixyz_jlev, i
-    INTEGER :: j, j_df, face_type, wlt_type, shift
-    INTEGER :: mysum
-
-       mysum = 0
-
-       DO j = 1, jlev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
-                   nloc = indx_DB(j_df,wlt_type,face_type,j)%length
-                   mysum=mysum+nloc
-                   IF(nloc > 0) THEN
-                      shift = indx_DB(jlev,wlt_type,face_type,j)%shift
-                      DO i =1, nloc
-                         ixyz = indx_DB(j_df,wlt_type,face_type,j)%p(i)%i 
-                         ixyz_jlev = ixyz+shift
-                         f(ixyz_jlev,:) = uwlt(ixyz,:)
-                      END DO
-                   END IF
-               END DO
-             END DO
-          END DO
-       END DO
-  END SUBROUTINE shiftindices
 
 !--********************************  
   ! Arguments
@@ -1241,11 +1191,6 @@ CONTAINS
     END IF
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF (cnvtBC .AND. (IMEXswitch .LE. 0)) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-    IF (buffBC .AND. (IMEXswitch .LE. 0)) CALL user_bufferzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-
-   IF(hypermodel .NE. 0) CALL hyperbolic(u_integrated,ng,user_rhs)
 
   END FUNCTION user_rhs
 
@@ -1261,11 +1206,7 @@ CONTAINS
     END IF
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (cnvtBC .AND. (IMEXswitch .LE. 0)) CALL user_convectzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
-    IF (buffBC .AND. (IMEXswitch .LE. 0)) CALL user_bufferzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
-    IF (hypermodel .NE. 0 ) CALL hyperbolic(u_p,ng,user_Drhs)
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
@@ -1286,11 +1227,6 @@ CONTAINS
     END IF
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-    IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-    IF (cnvtBC .AND. (IMEXswitch .LE. 0)) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-    IF (buffBC .AND. (IMEXswitch .LE. 0)) CALL user_bufferzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
-
-    IF(hypermodel .NE. 0 ) CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
 
@@ -1323,12 +1259,8 @@ CONTAINS
     call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
     call input_integer ('ptsacross',ptsacross,'stop', '  ptsacross: number of points across interface')
     call input_integer ('j_ptsacross',j_ptsacross,'stop', '  j_ptsacross: level used for computing delta')
-    call input_integer ('chartype',chartype,'stop', 'chartype: 1 for wall, 2 for no-slip wall, 3 for non-refl, 4 for refl')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
-    call input_integer ('hydrosolver',hydrosolver,'stop', 'hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby')
-    call input_integer ('ICbasetype',ICbasetype,'stop', 'ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from dpdx')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
-    call input_integer ('hydropic',hydropic,'stop', 'hydropic: 1 to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC, 2 to use hypersolver')
     call input_integer ('ptsdiff',ptsdiff,'stop', 'ptsdiff: points in y and z to calc diffusion layer height')
     call input_integer ('sm_j',sm_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('pert_j',pert_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
@@ -1363,8 +1295,6 @@ CONTAINS
     call input_real ('threshforpts',threshforpts,'stop', 'threshforpts: treshold to tell whether a point counts')
     call input_real ('dellen',dellen,'stop', 'dellen: delta length for IC mixing layer height')
     call input_real ('buffBeta',buffBeta,'stop', 'bufBeta: polynomial exponent for buff/convect BC')
-    call input_real ('buffU0',buffU0,'stop', 'buffU0: scale for convect BC')
-    call input_real ('buffSig',buffSig,'stop', 'buffSig: scale for buff BC')
     call input_real ('buffOff',buffOff,'stop', 'buffOff: x-offset used in tanh for buff BC')
     call input_real ('buffFac',buffFac,'stop', 'buffFac: multiplication factor in tanh for buff BC')
     call input_real ('pBsig',pBsig,'stop', 'pBsig: sigma used in coefficient for pressure Brinkman term')
@@ -1372,8 +1302,6 @@ CONTAINS
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
     call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
-    call input_real ('cuttopat',cuttopat,'stop', 'cuttopat: location to cut solution for hydropic-FB/BB for heavy fluid')
-    call input_real ('cutbotat',cutbotat,'stop', 'cutbotat: location to cut solution for hydropic-FB/BB for light fluid')
     call input_real ('waitrat',waitrat,'stop', 'waitrat: fraction to wait beyond acoustic speed travel time')
     call input_real_vector ('buffRed',buffRed(1:5),5,'stop', 'buffRed: buffRe distances')
     call input_real_vector ('buffRef',buffRef(1:5),5,'stop', 'buffRef: buffRe distance fractions')
@@ -1420,7 +1348,6 @@ CONTAINS
     call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
     call input_logical ('pertuseY',pertuseY,'stop', 'pertuseY: T to use Y distribution to smooth perturbation for IC')
     call input_logical ('compdelta',compdelta,'stop', 'compdelta: T to calculate delta to get ptsacross, F to use input delta')
-    call input_logical ('usedellen',usedellen,'stop', 'usedellen: T to use dellen for ptsacross, F to use ptsacross')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use a diffusion zone ')
@@ -1431,8 +1358,6 @@ CONTAINS
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
     call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
-    call input_logical ('cuttop',cuttop,'stop', 'cuttop: to cut solution for hydropic-FB/BB for heavy fluid')
-    call input_logical ('cutbot',cutbot,'stop', 'cutbot: to cut solution for hydropic-FB/BB for light fluid')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
     call input_logical ('buffRe',buffRe,'stop', 'buffRe: T to change Reynolds number near boundaries')
@@ -1449,15 +1374,9 @@ CONTAINS
     call input_logical ('buffRewait',buffRewait,'stop', 'buffRewait: T to wait until acoustic waves reach boundaries to do buffRe')
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
-    call input_logical ('addmixu',addmixu,'stop', 'addmixu: T to add velocity due to pre-IC mixing')
-    call input_logical ('smoothT',smoothT,'stop', 'smoothT: T to smooth temperature after pert added')
-    call input_logical ('getrho',getrho,'stop', 'getrho: T to calc rho after smoothT, F to calc pressure')
-    call input_logical ('smoothP',smoothP,'stop', 'smoothP: T to smooth pressure after pert added')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
-    call input_logical ('temphump',temphump,'stop', 'temphump: T to add temperature hump')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
     call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
-    CALL input_logical ('docent',docent,'stop', 'docent: T to save cents')
     CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
@@ -1659,8 +1578,6 @@ CONTAINS
     IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdfd=', buffdfd
     IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdff=', buffdff
 
-    buffDomFrac = MIN(buffcvf(1),buffbff(1),buffdff(1))
-
     pertdir = 1
     smdir   = 1
     smTPdir = 1
@@ -1668,9 +1585,6 @@ CONTAINS
     IF (sm_alldir)   smdir   = 0
     IF (smTP_alldir) smTPdir = 0
     
-    IF (NOT(cuttop)) cuttopat=1.0e12_pr
-    IF (NOT(cutbot)) cutbotat=-1.0e12_pr
-
     IF (cent_j .LE. 0) cent_j = j_mx + cent_j
     cent_n = mxyz(1)*2**(cent_j-1) + 1
     cent_dx = (xyzlimits(2,1)-xyzlimits(1,1))/REAL(cent_n-1,pr)
