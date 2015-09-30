@@ -33,23 +33,19 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff, buffdfd, buffdff
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz, diffvisc, diffcfl, difffac
+  REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, diffvisc, diffcfl, difffac
   INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec, diffstab, adddifftype, adddiffvisc, adddiffhiord
-  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
-  INTEGER :: ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
-  INTEGER :: sm_j, smTP_j, pert_j
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
+  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, ptsacross, j_ptsacross, delpts
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
-  LOGICAL :: diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
-  LOGICAL :: adaptAt, AmpisInt, useerf, pertuseerf, hydroln, compdelta, TICconst
+  LOGICAL :: adaptAt, TICconst
   LOGICAL :: evolBC, buffBC, cnvtBC, diffBC
   LOGICAL :: polybuffRe, polydiff, polykine, pBrink
   INTEGER :: dervFlux, PLpinf
-  REAL (pr) :: buffBeta, buffOff, buffFac, pBcoef, pBsig
-  LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
+  REAL (pr) :: buffBeta, buffOff, buffFac
+  LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: ComboIMEXRK
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
@@ -1248,16 +1244,11 @@ CONTAINS
     call input_integer ('methpdic',methpdic,'stop','  methpdic: meth for taking IC pressure derivative')
     call input_integer ('mykry',mykry,'stop','  mykry: kry for gmres in IC')
     call input_integer ('mylen',mylen,'stop','  mylen: len for BiCGSTAB in IC')
-    call input_integer ('BCver',BCver,'stop','  BCver: version for BC')
-    call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
     call input_integer ('ptsacross',ptsacross,'stop', '  ptsacross: number of points across interface')
     call input_integer ('j_ptsacross',j_ptsacross,'stop', '  j_ptsacross: level used for computing delta')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     call input_integer ('ptsdiff',ptsdiff,'stop', 'ptsdiff: points in y and z to calc diffusion layer height')
-    call input_integer ('sm_j',sm_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
-    call input_integer ('pert_j',pert_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
-    call input_integer ('smTP_j',smTP_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('diffstab',diffstab,'stop', 'diffstab: diffusion definition type for stability')
     call input_integer ('adddifftype',adddifftype,'stop', 'adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)')
     call input_integer ('adddiffvisc',adddiffvisc,'stop', 'adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val')
@@ -1271,22 +1262,15 @@ CONTAINS
     ALLOCATE(cp_in(1:Nspec))
     ALLOCATE(MW_in(1:Nspec))
     ALLOCATE(gamm(1:Nspec))
-    ALLOCATE(ks(1:dim-1))
     ALLOCATE(pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), YR(1:Nspec))
 
     call input_real ('At',At,'stop',' At: Atwood Number')
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('icerfdelta',icerfdelta,'stop', 'icerfdelta: delta to be used in IC inside DERF')
-    call input_real ('ictanhdelta',ictanhdelta,'stop', 'ictanhdelta: delta to be used in IC inside TANH')
-    call input_real_vector ('ks',ks(1:dim-1),dim-1,'stop', 'ks: y&z-direction perturbation wavenumber')
-    call input_real ('threshforpts',threshforpts,'stop', 'threshforpts: treshold to tell whether a point counts')
-    call input_real ('dellen',dellen,'stop', 'dellen: delta length for IC mixing layer height')
     call input_real ('buffBeta',buffBeta,'stop', 'bufBeta: polynomial exponent for buff/convect BC')
     call input_real ('buffOff',buffOff,'stop', 'buffOff: x-offset used in tanh for buff BC')
     call input_real ('buffFac',buffFac,'stop', 'buffFac: multiplication factor in tanh for buff BC')
-    call input_real ('pBsig',pBsig,'stop', 'pBsig: sigma used in coefficient for pressure Brinkman term')
     call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -1315,14 +1299,6 @@ CONTAINS
     CALL input_real ('kinevisctran',kinevisctran,'stop', 'kinevisctran: size of transition for kinevisc')
 
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
-    call input_logical ('AmpisInt',AmpisInt,'stop', 'AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp')
-    call input_logical ('useerf',useerf,'stop', 'useerf: T to use ERF to smooth IC, F to use TANH')
-    call input_logical ('pertuseerf',pertuseerf,'stop', 'pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH')
-    call input_logical ('stepic',stepic,'stop', 'stepic: T to use step interface for IC, F to smooth')
-    call input_logical ('pertstepic',pertstepic,'stop', 'pertstepic: T to use step interface for IC perturbation, F to smooth')
-    call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
-    call input_logical ('pertuseY',pertuseY,'stop', 'pertuseY: T to use Y distribution to smooth perturbation for IC')
-    call input_logical ('compdelta',compdelta,'stop', 'compdelta: T to calculate delta to get ptsacross, F to use input delta')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use a diffusion zone ')
@@ -1386,15 +1362,6 @@ CONTAINS
 
     IF (NOT(evolBC)) dervFlux = 0
 
-    Ypert=.FALSE.
-    ppert=.FALSE.
-    rhopert=.FALSE.
-    upert=.FALSE.
-    IF (ICver==2 .OR. ICver==4) Ypert=.TRUE.
-    IF (ICver==2) rhopert=.TRUE.
-    IF (ICver==4) ppert=.TRUE.
-    IF (ICver==3) upert=.TRUE.
-
     IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
        IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
        At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
@@ -1429,7 +1396,6 @@ CONTAINS
 
     Tconst = 1.0/Ma**2
     Pint = 1.0/Ma**2
-    pBcoef=pBsig
 
     ptsdiffy=1
     ptsdiffz=1
@@ -1451,7 +1417,6 @@ CONTAINS
     ELSE
        diffdelz=0.0_pr
     END IF
-    ptsdifftot = ptsdiffy*ptsdiffz
 
     IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
     IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
