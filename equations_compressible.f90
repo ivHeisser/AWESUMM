@@ -26,10 +26,8 @@ MODULE equations_compressible
   REAL (pr) :: peakchange, maxMa, layertop, layerbot, input_dt, cfldt
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureR, pureg, YR
-  REAL (pr), DIMENSION (2) :: c0
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
-  REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff, buffdfd, buffdff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, diffvisc, diffcfl, difffac
   INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec, diffstab, adddifftype, adddiffvisc, adddiffhiord
@@ -39,10 +37,9 @@ MODULE equations_compressible
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
   LOGICAL :: adaptAt, TICconst
-  LOGICAL :: evolBC, buffBC, cnvtBC, diffBC
-  LOGICAL :: polybuffRe, polydiff, polykine, pBrink
+  LOGICAL :: evolBC, cnvtBC, diffBC
+  LOGICAL :: polydiff, polykine, pBrink
   INTEGER :: dervFlux, PLpinf
-  REAL (pr) :: buffBeta, buffOff, buffFac
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: ComboIMEXRK
@@ -50,10 +47,10 @@ MODULE equations_compressible
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: boundY, modczn, splitFBpress, stepsplit, hydrofull, savepardom
-  REAL (pr) :: waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kineviscbuff, kinevisctran
+  REAL (pr) :: waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kinevisctran
 
   INTEGER :: kinevisc
-  LOGICAL :: dobuffRe, buffRe, buffRewait, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
+  LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs 
   LOGICAL :: adaptvelonly, adaptspconly, savetmp, adapttmp
   LOGICAL :: convcfl, bonusCFL
 
@@ -468,9 +465,6 @@ CONTAINS
     INTEGER , INTENT (IN) :: mynloc
     REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: kinefunc
     REAL (pr), DIMENSION (mynloc), INTENT(IN) :: u_dens
-    REAL (pr), DIMENSION (mynloc,2) :: mod_dens
-    REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr), DIMENSION (5) :: buffknd
 
     kinefunc(:) = u_dens(:)
     IF ( kinevisc .GE. 1) THEN
@@ -1139,22 +1133,11 @@ CONTAINS
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('buffBeta',buffBeta,'stop', 'bufBeta: polynomial exponent for buff/convect BC')
-    call input_real ('buffOff',buffOff,'stop', 'buffOff: x-offset used in tanh for buff BC')
-    call input_real ('buffFac',buffFac,'stop', 'buffFac: multiplication factor in tanh for buff BC')
     call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
     call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
     call input_real ('waitrat',waitrat,'stop', 'waitrat: fraction to wait beyond acoustic speed travel time')
-    call input_real_vector ('buffRed',buffRed(1:5),5,'stop', 'buffRed: buffRe distances')
-    call input_real_vector ('buffRef',buffRef(1:5),5,'stop', 'buffRef: buffRe distance fractions')
-    call input_real_vector ('buffcvd',buffcvd(1:5),5,'stop', 'buffcvd: convect zone distances')
-    call input_real_vector ('buffcvf',buffcvf(1:5),5,'stop', 'buffcvf: convect zone distance fractions')
-    call input_real_vector ('buffbfd',buffbfd(1:5),5,'stop', 'buffbfd: buffer zone distances')
-    call input_real_vector ('buffbff',buffbff(1:5),5,'stop', 'buffbff: buffer zone distance fractions')
-    call input_real_vector ('buffdfd',buffdfd(1:5),5,'stop', 'buffdfd: diffusion zone distances')
-    call input_real_vector ('buffdff',buffdff(1:5),5,'stop', 'buffdff: diffusion zone distance fractions')
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
@@ -1166,15 +1149,12 @@ CONTAINS
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_real ('difffac',difffac,'stop', ' difffac : factor to multiply diffvisc by')
     call input_real ('diffvisc',diffvisc,'stop', 'diffvisc: diffusion coef., only used if diffstab=-10')
-    CALL input_real ('kineviscbuff',kineviscbuff,'stop', 'kineviscbuff: size of buffer until kinevisc is used beyond layertop/bot')
     CALL input_real ('kinevisctran',kinevisctran,'stop', 'kinevisctran: size of transition for kinevisc')
 
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
-    call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use a diffusion zone ')
     call input_logical ('polydiff',polydiff,'stop', 'polydiff: T to use polynomials for diff zone BCs,  F to use tanh')
-    call input_logical ('polybuffRe',polybuffRe,'stop', 'polybuffRe: T to use polynomials for buffRe,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
     call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
@@ -1182,7 +1162,6 @@ CONTAINS
     call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
-    call input_logical ('buffRe',buffRe,'stop', 'buffRe: T to change Reynolds number near boundaries')
     call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
     call input_logical ('savetmp',savetmp,'stop', 'savetmp: T to save temperature')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
@@ -1192,7 +1171,6 @@ CONTAINS
     call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
     call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
-    call input_logical ('buffRewait',buffRewait,'stop', 'buffRewait: T to wait until acoustic waves reach boundaries to do buffRe')
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
@@ -1219,9 +1197,6 @@ CONTAINS
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
 
-    IF (buffRe) imask_obstacle=.TRUE.
-    dobuffRe = buffRe
-    IF (buffRewait) dobuffRe = .FALSE.
 
     IF (Nspec<2) adaptspc=.FALSE. 
     IF (Nspec<2) adaptspconly=.FALSE. 
@@ -1292,113 +1267,8 @@ CONTAINS
     pi=4.0_pr*ATAN(1.0_pr)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
-    IF (buffRed(1)<0.0_pr) THEN
-       buffRed(1)=halfdomsize*buffRef(1)
-    ELSE
-       buffRef(1)=buffRed(1)/halfdomsize
-    END IF
-    IF (ANY(buffRed(2:4)<0.0_pr)) THEN
-       buffRef(2)=MAX(0.0_pr,MIN(1.0_pr,buffRef(2)))
-       buffRef(3)=MAX(0.0_pr,MIN(1.0_pr-buffRef(2),buffRef(3)))
-       buffRef(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffRef(2:3)),buffRef(4)))
-       buffRef(5)=MAX(0.0_pr,    1.0_pr-SUM(buffRef(2:4)))
-       buffRed(2:5)=buffRef(2:5)*buffRed(1)
-    ELSE
-       buffRed(2)=MIN(buffRed(2),buffRed(1))
-       buffRed(3)=MIN(buffRed(3),buffRed(1)-buffRed(2))
-       buffRed(4)=MIN(buffRed(4),buffRed(1)-SUM(buffRed(2:3)))
-       buffRed(5)=MAX(0.0_pr  ,buffRed(1)-SUM(buffRed(2:4)))
-       buffRef(2:5)=buffRed(2:5)/buffRed(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffRed=', buffRed
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffRef=', buffRef
-
-    IF (buffcvd(1)<0.0_pr) THEN
-       buffcvd(1)=halfdomsize*buffcvf(1)
-    ELSE
-       buffcvf(1)=buffcvd(1)/halfdomsize
-    END IF
-    IF (ANY(buffcvd(2:4)<0.0_pr)) THEN
-       buffcvf(2)=MAX(0.0_pr,MIN(1.0_pr,buffcvf(2)))
-       buffcvf(3)=MAX(0.0_pr,MIN(1.0_pr-buffcvf(2),buffcvf(3)))
-       buffcvf(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffcvf(2:3)),buffcvf(4)))
-       buffcvf(5)=MAX(0.0_pr,    1.0_pr-SUM(buffcvf(2:4)))
-       buffcvd(2:5)=buffcvf(2:5)*buffcvd(1)
-    ELSE
-       buffcvd(2)=MIN(buffcvd(2),buffcvd(1))
-       buffcvd(3)=MIN(buffcvd(3),buffcvd(1)-buffcvd(2))
-       buffcvd(4)=MIN(buffcvd(4),buffcvd(1)-SUM(buffcvd(2:3)))
-       buffcvd(5)=MAX(0.0_pr  ,buffcvd(1)-SUM(buffcvd(2:4)))
-       buffcvf(2:5)=buffcvd(2:5)/buffcvd(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvd=', buffcvd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvf=', buffcvf
-
-    IF (buffbfd(1)<0.0_pr) THEN
-       buffbfd(1)=halfdomsize*buffbff(1)
-    ELSE
-       buffbff(1)=buffbfd(1)/halfdomsize
-    END IF
-    IF (ANY(buffbfd(2:4)<0.0_pr)) THEN
-       buffbff(2)=MAX(0.0_pr,MIN(1.0_pr,buffbff(2)))
-       buffbff(3)=MAX(0.0_pr,MIN(1.0_pr-buffbff(2),buffbff(3)))
-       buffbff(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffbff(2:3)),buffbff(4)))
-       buffbff(5)=MAX(0.0_pr,    1.0_pr-SUM(buffbff(2:4)))
-       buffbfd(2:5)=buffbff(2:5)*buffbfd(1)
-    ELSE
-       buffbfd(2)=MIN(buffbfd(2),buffbfd(1))
-       buffbfd(3)=MIN(buffbfd(3),buffbfd(1)-buffbfd(2))
-       buffbfd(4)=MIN(buffbfd(4),buffbfd(1)-SUM(buffbfd(2:3)))
-       buffbfd(5)=MAX(0.0_pr  ,buffbfd(1)-SUM(buffbfd(2:4)))
-       buffbff(2:5)=buffbfd(2:5)/buffbfd(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbfd=', buffbfd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbff=', buffbff
-
-    IF (buffdfd(1)<0.0_pr) THEN
-       buffdfd(1)=halfdomsize*buffdff(1)
-    ELSE
-       buffdff(1)=buffdfd(1)/halfdomsize
-    END IF
-    IF (ANY(buffdfd(2:4)<0.0_pr)) THEN
-       buffdff(2)=MAX(0.0_pr,MIN(1.0_pr,buffdff(2)))
-       buffdff(3)=MAX(0.0_pr,MIN(1.0_pr-buffdff(2),buffdff(3)))
-       buffdff(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffdff(2:3)),buffdff(4)))
-       buffdff(5)=MAX(0.0_pr,    1.0_pr-SUM(buffdff(2:4)))
-       buffdfd(2:5)=buffdff(2:5)*buffdfd(1)
-    ELSE
-       buffdfd(2)=MIN(buffdfd(2),buffdfd(1))
-       buffdfd(3)=MIN(buffdfd(3),buffdfd(1)-buffdfd(2))
-       buffdfd(4)=MIN(buffdfd(4),buffdfd(1)-SUM(buffdfd(2:3)))
-       buffdfd(5)=MAX(0.0_pr  ,buffdfd(1)-SUM(buffdfd(2:4)))
-       buffdff(2:5)=buffdfd(2:5)/buffdfd(1)
-    END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdfd=', buffdfd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdff=', buffdff
 
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
-
-    IF (diffstab.NE.-10) THEN
-       delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-       cfldt = MIN(  mydt_orig,cflmax*MINVAL(delxyz)/MAXVAL(SQRT( gamm(:)*Tconst/MW_in(:) ))  )
-       IF (diffstab .GT. 0) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(diffstab-1),pr)  !delxyz = L/N in every direction on diffstab
-       ELSEIF (diffstab .EQ. -1) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-       ELSEIF (diffstab .EQ. -2) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-2),pr)  !delxyz = L/N in every direction on j_mx-1
-       ELSEIF (diffstab .EQ. -3) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn  ),pr)  !delxyz = L/N in every direction on j_mn+1
-       ELSEIF (diffstab .EQ. -4) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn-1),pr)  !delxyz = L/N in every direction on j_mn
-       ELSE
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-       END IF
-       diffvisc = difffac/2.0_pr/cfldt/SUM(1.0_pr/delxyz**2)
-    ELSE
-       diffvisc = MAX(diffvisc,0.0_pr)
-    END IF
-    IF (par_rank .EQ. 0) PRINT *, ' Using diffvisc=', diffvisc
     IF (NOT(diffBC)) diffcfl=-1.0_pr
 
     CFLnonl=0.1_pr
@@ -1534,10 +1404,6 @@ CONTAINS
                 IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
              END IF
           END IF  
-       END IF
-
-       IF (buffRe .AND. buffRewait) THEN
-          IF ( (t>xyzlimits(1,1)/c0(2)*(1.0_pr+waitrat)) .AND. (t>xyzlimits(2,1)/c0(1)*(1.0_pr+waitrat)) ) dobuffRe = .TRUE.
        END IF
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
