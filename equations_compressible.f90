@@ -26,9 +26,7 @@ MODULE equations_compressible
   REAL (pr) :: peakchange, maxMa, layertop, layerbot, input_dt, cfldt
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureR, pureg, YR
-  REAL (pr) :: e0top, e0bot, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot 
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
-  REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
+  REAL (pr), DIMENSION (2) :: c0
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff, buffdfd, buffdff
@@ -1468,17 +1466,8 @@ CONTAINS
     ptsdifftot = ptsdiffy*ptsdiffz
 
     IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
-    IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
-
-    IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
-    IF (NOT(ALLOCATED(Y0bot))) ALLOCATE(Y0bot(1:Nspec))
-    IF (NOT(ALLOCATED(rhoYtopBC))) ALLOCATE(rhoYtopBC(1:Nspecm))
-    IF (NOT(ALLOCATED(rhoYbotBC))) ALLOCATE(rhoYbotBC(1:Nspecm))
-    IF (NOT(ALLOCATED(rhoYtop))) ALLOCATE(rhoYtop(1:Nspecm))
-    IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
 
     pi=4.0_pr*ATAN(1.0_pr)
-    Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
     IF (buffRed(1)<0.0_pr) THEN
