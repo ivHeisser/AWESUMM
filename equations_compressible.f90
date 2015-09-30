@@ -465,7 +465,7 @@ CONTAINS
     REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flxfunc
     REAL (pr), DIMENSION (mynloc) :: myflxfunc
     INTEGER :: i,j
-       CALL user_bndfunc(myflxfunc, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
+       CALL bndfunc(myflxfunc, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
        DO j=1,dim
           DO i=1,dim
              IF ((i.ne.j) .AND. (j.eq.1)) THEN
@@ -580,7 +580,7 @@ CONTAINS
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
        END DO
        IF (dervFlux==1) THEN
-          CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+          CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
@@ -641,7 +641,7 @@ CONTAINS
        END DO
        F(:,dim+Nspec) = -u_integrated(:,nden)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
        CALL c_diff_fast(F(:,1:dim+Nspec), du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec)  !du(i,:,k)=dF_ij/dx_k
-       CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
        DO i=2,dim
           shift=(nvel(i)-1)*ng
@@ -775,7 +775,7 @@ CONTAINS
           p(:) = p(:) + du(vshift+i,:,i) !du'_i/dx_i
        END DO
        IF (dervFlux==1) THEN
-          CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+          CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
@@ -882,7 +882,7 @@ CONTAINS
 
        tempintd = 2*vshift
        CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)
-       CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
        DO i=2,dim
           shift=(nvel(i)-1)*ng
@@ -979,7 +979,7 @@ CONTAINS
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
        CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
        IF (dervFlux==1) THEN
-          CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+          CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
@@ -1011,7 +1011,7 @@ CONTAINS
     END DO
 
     IF (NS .AND. NSdiag .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-       CALL user_flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
        DO i = 2, dim
           shift=(nvel(i)-1)*ng
