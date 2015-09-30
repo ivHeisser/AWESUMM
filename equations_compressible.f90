@@ -22,32 +22,41 @@ MODULE equations_compressible
   ! case specific variables
   !
 
+  ! Public variables
+  INTEGER, PUBLIC :: n_var_pressure  ! start of pressure in u array
+  REAL (pr), PUBLIC :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
+  INTEGER, PUBLIC :: Nspec, Nspecm
+  REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) :: bD_in, gr_in
+  INTEGER, PUBLIC :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton
+  INTEGER, ALLOCATABLE, PUBLIC :: nvel(:), nspc(:), nvon(:), nson(:) 
+
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
-  REAL (pr) :: peakchange, maxMa, layertop, layerbot, input_dt, cfldt
+  REAL (pr) :: peakchange
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, YR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, diffvisc, diffcfl, difffac
-  INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec, diffstab, adddifftype, adddiffvisc, adddiffhiord
   INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, ptsacross, j_ptsacross, delpts
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
+  INTEGER :: methpd
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
-  LOGICAL :: adaptAt, TICconst
-  LOGICAL :: evolBC, cnvtBC, diffBC
-  LOGICAL :: polydiff, polykine, pBrink
+  LOGICAL :: adaptAt
+  LOGICAL :: evolBC
+  LOGICAL :: polykine
   INTEGER :: dervFlux, PLpinf
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: ComboIMEXRK
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
-  REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
+  REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: boundY, modczn, splitFBpress, stepsplit, hydrofull, savepardom
-  REAL (pr) :: waitrat, maskscl, tempscl, specscl, tempsig, tempamp, visccfl, imexcfl, kinevisctran
+  REAL (pr) :: tempscl, specscl, visccfl, imexcfl
 
   INTEGER :: kinevisc
   LOGICAL :: adaptden, adaptvel, adapteng, adaptspc, adaptprs 
@@ -1101,25 +1110,15 @@ CONTAINS
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
-    call input_real ('Rebnd',Rebnd,'stop',' Rebnd: Reynolds Number on boundaries')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
-    call input_integer ('methpdic',methpdic,'stop','  methpdic: meth for taking IC pressure derivative')
-    call input_integer ('mykry',mykry,'stop','  mykry: kry for gmres in IC')
-    call input_integer ('mylen',mylen,'stop','  mylen: len for BiCGSTAB in IC')
-    call input_integer ('ptsacross',ptsacross,'stop', '  ptsacross: number of points across interface')
-    call input_integer ('j_ptsacross',j_ptsacross,'stop', '  j_ptsacross: level used for computing delta')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     call input_integer ('ptsdiff',ptsdiff,'stop', 'ptsdiff: points in y and z to calc diffusion layer height')
-    call input_integer ('diffstab',diffstab,'stop', 'diffstab: diffusion definition type for stability')
-    call input_integer ('adddifftype',adddifftype,'stop', 'adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)')
-    call input_integer ('adddiffvisc',adddiffvisc,'stop', 'adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val')
-    call input_integer ('adddiffhiord',adddiffhiord,'stop', 'adddiffhiord: diff zone order; 0=lo, 1=hi')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
@@ -1135,31 +1134,19 @@ CONTAINS
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('layerthresh',layerthresh,'stop', 'layerthresh: threshold for layer width calculation')
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
     call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
-    call input_real ('waitrat',waitrat,'stop', 'waitrat: fraction to wait beyond acoustic speed travel time')
-    call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
-    call input_real ('tempsig',tempsig,'stop', 'tempsig: sigma for temperature hump')
-    call input_real ('tempamp',tempamp,'stop', 'tempamp: amplitude for temperature hump')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
     call input_real ('diffcfl',diffcfl,'stop', '|diffcfl|: cfl to impose on diff zone, set <0 to not check in time')
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
-    call input_real ('difffac',difffac,'stop', ' difffac : factor to multiply diffvisc by')
-    call input_real ('diffvisc',diffvisc,'stop', 'diffvisc: diffusion coef., only used if diffstab=-10')
-    CALL input_real ('kinevisctran',kinevisctran,'stop', 'kinevisctran: size of transition for kinevisc')
 
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
-    call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use a diffusion zone ')
-    call input_logical ('polydiff',polydiff,'stop', 'polydiff: T to use polynomials for diff zone BCs,  F to use tanh')
-    call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
     call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
-    call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
     call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -1174,7 +1161,6 @@ CONTAINS
     call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
-    call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
     call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
@@ -1195,7 +1181,6 @@ CONTAINS
     IF (bonusCFL) saveMagVort = .TRUE.
     IF (bonusCFL) saveNormS   = .TRUE.
 
-    input_dt = dt
     IF (mydt_orig < 0.0_pr) mydt_orig = dt
     IF (IC_restart_mode==1) dt_original = mydt_orig
 
@@ -1271,7 +1256,6 @@ CONTAINS
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
 
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
-    IF (NOT(diffBC)) diffcfl=-1.0_pr
 
     CFLnonl=0.1_pr
   END SUBROUTINE compressible_read_input
@@ -1365,6 +1349,57 @@ CONTAINS
        END IF
     END IF
 
+<<<<<<< HEAD
+=======
+
+
+
+       IF (modczn) THEN
+          IF (t>tczn) THEN
+             modczn=.FALSE.
+             xyzzone(1,1) = czn_min
+             xyzzone(2,1) = czn_max            
+            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+             PRINT *, '*****************************************************'
+             PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+          END IF
+       ELSE  
+          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
+             itczn=t_end*10.0_pr
+             czn_min = xyzzone(1,1)
+             czn_max = xyzzone(2,1)
+             xyzzone(1,1) = -Lczn
+             xyzzone(2,1) =  Lczn
+             cczn = MINVAL(SQRT(gamm/MW_in*Tconst))
+             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+             PRINT *, '*****************************************************'
+             PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
+             PRINT *, 'MINIMUM WAVE SPEED: ', cczn
+             PRINT *, 'MAXIMUM DISTANCE: ', MAXVAL(ABS(xyzlimits(:,1)))
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
+             PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+             IF (t<tczn) THEN
+                modczn = .TRUE.
+             ELSE
+                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
+             END IF
+          END IF  
+       END IF
+
+
+
+>>>>>>> e7e6bc44e77c3b68e185c945bab2d137785fcb4b
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   END SUBROUTINE user_additional_vars
 
@@ -1617,6 +1652,7 @@ CONTAINS
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt,2) :: bigU
     REAL (pr), DIMENSION (nwlt) :: tmpArray
+    REAL (pr) :: maxMa
 
     IF (it>0) dt_original = mydt_orig
 
@@ -1693,7 +1729,6 @@ CONTAINS
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
        IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
-       IF (diffcfl>0.0_pr) CFLtemp = MAX(CFLtemp)
        IF (CFLtemp .GT. imexcfl) THEN
           time_integration_method = TIME_INT_IMEX
        ELSE
