@@ -40,18 +40,12 @@ MODULE equations_compressible
   INTEGER :: ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
   INTEGER :: sm_j, smTP_j, pert_j
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: centrho, centrhoY, centY, centX, centxs, centA
-  INTEGER  , ALLOCATABLE, DIMENSION (:) :: centN
-  INTEGER :: cent_j, cent_n, iwriteclean
-  REAL (pr) :: cent_dx, centrhoval, centrhoYval, centYval, centXval, centxrhoval, centxrhoYval, centxYval, centxXval
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
-  LOGICAL :: sm_alldir, smTP_alldir, pert_alldir
-  INTEGER :: smdir, smTPdir, pertdir
-  LOGICAL :: doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
-  LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
+  LOGICAL :: diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
+  LOGICAL :: adaptAt, AmpisInt, useerf, pertuseerf, hydroln, compdelta, TICconst
   LOGICAL :: evolBC, buffBC, cnvtBC, diffBC
   LOGICAL :: polybuffRe, polydiff, polykine, pBrink
   INTEGER :: dervFlux, PLpinf
@@ -1265,7 +1259,6 @@ CONTAINS
     call input_integer ('sm_j',sm_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('pert_j',pert_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
     call input_integer ('smTP_j',smTP_j,'stop', 'j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1')
-    call input_integer ('cent_j',cent_j,'stop', 'j: level for centerline resolution, <=0 to set equal to  j_mx-cent_j')
     call input_integer ('diffstab',diffstab,'stop', 'diffstab: diffusion definition type for stability')
     call input_integer ('adddifftype',adddifftype,'stop', 'adddifftype: diff zone type; 0=f/b low-order, 1=d(nu*du), 2=nu*d2_c(u), 3=nu*d2_fb(u)')
     call input_integer ('adddiffvisc',adddiffvisc,'stop', 'adddiffvisc: diff zone visc type; 1=interp neighbor vals to apporx nu_(i +/- 1/2), 0=just use local nu val')
@@ -1338,11 +1331,6 @@ CONTAINS
     call input_logical ('AmpisInt',AmpisInt,'stop', 'AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp')
     call input_logical ('useerf',useerf,'stop', 'useerf: T to use ERF to smooth IC, F to use TANH')
     call input_logical ('pertuseerf',pertuseerf,'stop', 'pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH')
-    call input_logical ('doicdiff',doicdiff,'stop', 'doicdiff: T to diffuse IC, F to use ERF or TANH')
-    call input_logical ('pertdoicdiff',pertdoicdiff,'stop', 'pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH')
-    call input_logical ('sm_alldir',sm_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
-    call input_logical ('pert_alldir',pert_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
-    call input_logical ('smTP_alldir',smTP_alldir,'stop', 'alldir: T to diffuse IC in all directions, F to do just in x')
     call input_logical ('stepic',stepic,'stop', 'stepic: T to use step interface for IC, F to smooth')
     call input_logical ('pertstepic',pertstepic,'stop', 'pertstepic: T to use step interface for IC perturbation, F to smooth')
     call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
@@ -1412,13 +1400,11 @@ CONTAINS
     IF (NOT(evolBC)) dervFlux = 0
 
     Ypert=.FALSE.
-    perturbIC=.FALSE.
     ppert=.FALSE.
     rhopert=.FALSE.
     upert=.FALSE.
     IF (ICver==2 .OR. ICver==4) Ypert=.TRUE.
     IF (ICver==2) rhopert=.TRUE.
-    IF (ICver==3 .OR. ICver==4) perturbIC=.TRUE.
     IF (ICver==4) ppert=.TRUE.
     IF (ICver==3) upert=.TRUE.
 
@@ -1577,36 +1563,6 @@ CONTAINS
     END IF
     IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdfd=', buffdfd
     IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdff=', buffdff
-
-    pertdir = 1
-    smdir   = 1
-    smTPdir = 1
-    IF (pert_alldir) pertdir = 0
-    IF (sm_alldir)   smdir   = 0
-    IF (smTP_alldir) smTPdir = 0
-    
-    IF (cent_j .LE. 0) cent_j = j_mx + cent_j
-    cent_n = mxyz(1)*2**(cent_j-1) + 1
-    cent_dx = (xyzlimits(2,1)-xyzlimits(1,1))/REAL(cent_n-1,pr)
-    IF (ALLOCATED(centrho))   DEALLOCATE(centrho)
-    IF (ALLOCATED(centrhoY))  DEALLOCATE(centrhoY)
-    IF (ALLOCATED(centY))     DEALLOCATE(centY)
-    IF (ALLOCATED(centX))     DEALLOCATE(centX)
-    IF (ALLOCATED(centA))     DEALLOCATE(centA)
-    IF (ALLOCATED(centN))     DEALLOCATE(centN)
-    IF (ALLOCATED(centxs))    DEALLOCATE(centxs)
-    ALLOCATE(centrho(cent_n),centrhoY(cent_n),centY(cent_n),centX(cent_n),centA(cent_n),centN(cent_n),centxs(cent_n))
-    DO i=1,cent_n
-       centxs(i) = REAL(i-1,pr)*cent_dx + xyzlimits(1,1)
-    END DO 
-    centrhoval  = 1.0_pr
-    centrhoYval = (1.0_pr + At)/2.0_pr 
-    centYval    = (1.0_pr + At)/2.0_pr 
-    centXval    = 0.5_pr
-    centxrhoval  = 0.0_pr
-    centxrhoYval = 0.0_pr 
-    centxYval    = 0.0_pr 
-    centxXval    = 0.0_pr
 
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
 
