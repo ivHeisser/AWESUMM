@@ -60,30 +60,30 @@ MODULE equations_compressible
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
   PUBLIC :: &
-    compressible_setup_pde,
-    compressible_pre_process,
-    compressible_post_process,
-    compressible_cal_cfl, 
-    compressible_read_input,
-    compressible_scales,
-    compressible_initialize   ! Required to call at the beginning during ICs, regardless of IC mode
-    compressible_rhs
-    compressible_drhs
-    compressible_drhs_diag
+    compressible_setup_pde, &
+    compressible_pre_process, & 
+    compressible_post_process, &
+    compressible_cal_cfl,  &
+    compressible_read_input, &
+    compressible_scales, &
+    compressible_initialize,  &  ! Required to call at the beginning during ICs, regardless of IC mode
+    compressible_rhs, &
+    compressible_drhs, &
+    compressible_drhs_diag, &
     compressible_additional_vars
 
 
   ! Private
   PRIVATE :: &
-    dpdx,
-    dpdx_diag,
-    bndfunc,
-    flxfunc,
-    buffkine
-    internal_rhs,
-    internal_drhs,
-    internal_drhs_diag
-    bonusvars_vel
+    dpdx, &
+    dpdx_diag, &
+    bndfunc, &
+    flxfunc, &
+    buffkine, &
+    internal_rhs, &
+    internal_drhs, &
+    internal_drhs_diag, &
+    bonusvars_vel, &
     bonusvars_spc
 
 CONTAINS
