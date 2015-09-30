@@ -455,19 +455,19 @@ CONTAINS
     END DO
   END SUBROUTINE bndfunc 
 
-  SUBROUTINE flxfunc (flxfunc, mynloc, myjl)
+  SUBROUTINE flxfunc ( flx_func, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
-    REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flxfunc
-    REAL (pr), DIMENSION (mynloc) :: myflxfunc
+    REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flx_func
+    REAL (pr), DIMENSION (mynloc) :: myflx_func
     INTEGER :: i,j
-       CALL bndfunc(myflxfunc, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
+       CALL bndfunc(myflx_func, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
        DO j=1,dim
           DO i=1,dim
              IF ((i.ne.j) .AND. (j.eq.1)) THEN
-                flxfunc(i,:,j) = 1.0_pr - myflxfunc(:)
+                flx_func(i,:,j) = 1.0_pr - myflx_func(:)
              ELSE
-                flxfunc(i,:,j) = 1.0_pr
+                flx_func(i,:,j) = 1.0_pr
              END IF
           END DO
        END DO
@@ -1029,37 +1029,37 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs_diag
 
-  FUNCTION compressible_rhs (u_integrated,scalar)
+  SUBROUTINE compressible_rhs (comp_rhs, u_integrated,scalar)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
-    REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)  :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng),    INTENT(IN)  :: scalar
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_rhs
     INTEGER, PARAMETER :: meth=1
     IF (evolBC) THEN
-       CALL internal_rhs(user_rhs,u_integrated,1)
+       CALL internal_rhs(comp_rhs,u_integrated,1)
     ELSE
-       CALL internal_rhs(user_rhs,u_integrated,0)
+       CALL internal_rhs(comp_rhs,u_integrated,0)
     END IF
 
-  END FUNCTION compressible_rhs
+  END SUBROUTINE compressible_rhs
 
-  FUNCTION compressible_Drhs (u_p, u_prev, meth)
+  FUNCTION compressible_Drhs (comp_drhs, u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs
     IF (evolBC) THEN
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,1)
+       CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth,1)
     ELSE
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0)
+       CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth,0)
     END IF
 
   END FUNCTION compressible_Drhs
 
-  FUNCTION compressible_Drhs_diag (meth)
+  FUNCTION compressible_Drhs_diag (comp_drhs_diag,meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
     DO ie = 1, ne
@@ -1068,9 +1068,9 @@ CONTAINS
     END DO
 
     IF (evolBC) THEN
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,1)
+       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth,1)
     ELSE
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
+       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth,0)
     END IF
 
   END FUNCTION compressible_Drhs_diag
@@ -1225,8 +1225,6 @@ CONTAINS
     ELSE
        diffdelz=0.0_pr
     END IF
-
-    IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
 
     pi=4.0_pr*ATAN(1.0_pr)
 
