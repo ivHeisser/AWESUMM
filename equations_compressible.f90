@@ -1043,7 +1043,7 @@ CONTAINS
 
   END SUBROUTINE compressible_rhs
 
-  FUNCTION compressible_Drhs (comp_drhs, u_p, u_prev, meth)
+  SUBROUTINE compressible_Drhs (comp_drhs, u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -1054,9 +1054,9 @@ CONTAINS
        CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth,0)
     END IF
 
-  END FUNCTION compressible_Drhs
+  END SUBROUTINE compressible_Drhs
 
-  FUNCTION compressible_Drhs_diag (comp_drhs_diag,meth)
+  SUBROUTINE compressible_Drhs_diag (comp_drhs_diag,meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs_diag
@@ -1073,7 +1073,7 @@ CONTAINS
        CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth,0)
     END IF
 
-  END FUNCTION compressible_Drhs_diag
+  END SUBROUTINE compressible_Drhs_diag
 
   !
   ! Read input from "case_name"_pde.inp file
