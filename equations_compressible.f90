@@ -423,76 +423,6 @@ CONTAINS
   ! y0
   !--******************************** 
 
-
-  SUBROUTINE user_bufferfunc (bigU, mynloc, buffd,locpoly)
-    IMPLICIT NONE
-    INTEGER , INTENT (IN) :: mynloc
-    REAL (pr), DIMENSION (mynloc,2), INTENT(INOUT) :: bigU
-    REAL (pr), DIMENSION (5), INTENT(IN) :: buffd
-    LOGICAL, INTENT(IN) :: locpoly
-
-    REAL (pr), DIMENSION (mynloc,2) :: bigU2
-    INTEGER :: ie, i, shift, stri, stpi
-    REAL (pr) :: topbnd, botbnd, buffsize, maxu, minu
-
-    bigU(:,:)=0.0_pr
-    bigU2(:,:)=0.0_pr
-
-    buffsize=buffd(2)
-    botbnd=xyzlimits(1,1)+buffd(1)
-    topbnd=xyzlimits(2,1)-buffd(1)
-    IF (buffsize>0.0_pr) THEN
-       IF (locpoly) THEN
-          bigU(:,1)=((botbnd-MIN(botbnd,MAX(botbnd-buffd(2),x(:,1))))/buffsize)**buffBeta;
-          bigU(:,2)=((MAX(topbnd,MIN(topbnd+buffd(2),x(:,1)))-topbnd)/buffsize)**buffBeta;
-       ELSE
-          bigU(:,1)=(TANH(((botbnd-MIN(botbnd,MAX(botbnd-buffd(2),x(:,1))))/buffsize - buffOff)*buffFac) + 1.0_pr)/2.0_pr;
-          bigU(:,2)=(TANH(((MAX(topbnd,MIN(topbnd+buffd(2),x(:,1)))-topbnd)/buffsize - buffOff)*buffFac) + 1.0_pr)/2.0_pr;
-       END IF
-       maxu=MAXVAL(bigU(:,1))
-       minu=MINVAL(bigU(:,1))
-       CALL parallel_global_sum (REALMAXVAL=maxu)
-       CALL parallel_global_sum (REALMINVAL=minu)
-       bigU(:,1)=(bigU(:,1)-minu)/(maxu-minu);
-       maxu=MAXVAL(bigU(:,2))
-       minu=MINVAL(bigU(:,2))
-       CALL parallel_global_sum (REALMAXVAL=maxu)
-       CALL parallel_global_sum (REALMINVAL=minu)
-       bigU(:,2)=(bigU(:,2)-minu)/(maxu-minu);
-    ELSEIF (botbnd>xyzlimits(1,1)) THEN
-       bigU(:,:)=1.0_pr
-       bigU(:,1)=(SIGN(bigU(:,1),botbnd-x(:,1)) + 1.0_pr)/2.0_pr;
-       bigU(:,2)=(SIGN(bigU(:,2),x(:,1)-topbnd) + 1.0_pr)/2.0_pr; 
-    END IF
-    buffsize=buffd(4);
-    botbnd=xyzlimits(1,1)+(buffd(1)-buffd(2)-buffd(3));
-    topbnd=xyzlimits(2,1)-(buffd(1)-buffd(2)-buffd(3));
-    IF (buffsize>0.0_pr) THEN
-       IF (locpoly) THEN
-           bigU2(:,1)=((buffd(4)-(botbnd-MIN(botbnd,MAX(botbnd-buffd(4),x(:,1)))))/buffsize)**buffBeta - 1.0_pr;
-           bigU2(:,2)=((buffd(4)-(MAX(topbnd,MIN(topbnd+buffd(4),x(:,1)))-topbnd))/buffsize)**buffBeta - 1.0_pr;
-       ELSE
-           bigU2(:,1)=(TANH(-((botbnd-MIN(botbnd,MAX(botbnd-buffd(4),x(:,1))))/buffsize - buffOff)*buffFac) - 1.0_pr)/2.0_pr;
-           bigU2(:,2)=(TANH(-((MAX(topbnd,MIN(topbnd+buffd(4),x(:,1)))-topbnd)/buffsize - buffOff)*buffFac) - 1.0_pr)/2.0_pr;
-       END IF
-       maxu=MAXVAL(bigU2(:,1))
-       minu=MINVAL(bigU2(:,1))
-       CALL parallel_global_sum (REALMAXVAL=maxu)
-       CALL parallel_global_sum (REALMINVAL=minu)
-       bigU2(:,1)=(bigU2(:,1)-minu)/(maxu-minu)-1.0_pr;
-       maxu=MAXVAL(bigU2(:,2))
-       minu=MINVAL(bigU2(:,2))
-       CALL parallel_global_sum (REALMAXVAL=maxu)
-       CALL parallel_global_sum (REALMINVAL=minu)
-       bigU2(:,2)=(bigU2(:,2)-minu)/(maxu-minu)-1.0_pr;
-    ELSEIF (botbnd>xyzlimits(1,1)) THEN
-       bigU2(:,:)=1.0_pr
-       bigU2(:,1)=-(SIGN(bigU2(:,1),botbnd-x(:,1)) + 1.0_pr)/2.0_pr;
-       bigU2(:,2)=-(SIGN(bigU2(:,2),x(:,1)-topbnd) + 1.0_pr)/2.0_pr; 
-    END IF
-    bigU(:,:) = bigU(:,:) + bigU2(:,:)
-  END SUBROUTINE user_bufferfunc 
-
   SUBROUTINE user_bndfunc (bndonly, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
@@ -547,51 +477,14 @@ CONTAINS
     REAL (pr), DIMENSION (mynloc,2) :: bigU
     REAL (pr), DIMENSION (5) :: buffknd
 
-    IF (kinevisc.EQ.1) THEN
-       kinefunc(:) = u_dens(:)
-    ELSE
-       kinefunc(:) = 1.0_pr
-       IF (layertop.GT.0.0_pr) THEN
-          buffknd(1) = MAX(xyzlimits(2,1)-layertop-kineviscbuff,0.0_pr)
-          buffknd(2) = MIN(kinevisctran,buffknd(1))
-          buffknd(3) = buffknd(1)-buffknd(2)
-          buffknd(4:5) = 0.0_pr
-          CALL user_bufferfunc(bigU, mynloc, buffknd, polykine)  !bigU is 1 in zone, 0 outside of zone; bigU(:,1) is for bot, bigU(:,2) is for top 
-          IF (kinevisc.EQ.2) THEN
-             kinefunc(:) = kinefunc(:) + bigU(:,2)*(u_dens(:)-1.0_pr)
-          ELSE
-             kinefunc(:) = kinefunc(:) + bigU(:,2)*(u_dens(:)/(Pint/pureR(1)/Tconst*EXP(-pureg(1)*(layertop+kineviscbuff+kinevisctran)/pureR(1)/Tconst))-1.0_pr)
-          END IF
-       END IF
-       IF (layerbot.LT.0.0_pr) THEN
-          buffknd(1) = MAX(layerbot-kineviscbuff-xyzlimits(1,1),0.0_pr)
-          buffknd(2) = MIN(kinevisctran,buffknd(1))
-          buffknd(3) = buffknd(1)-buffknd(2)
-          buffknd(4:5) = 0.0_pr
-          CALL user_bufferfunc(bigU, mynloc, buffknd, polykine)  !bigU is 1 in zone, 0 outside of zone; bigU(:,1) is for bot, bigU(:,2) is for top 
-          IF (kinevisc.EQ.2) THEN
-             kinefunc(:) = kinefunc(:) + bigU(:,1)*(u_dens(:)-1.0_pr)
-          ELSE
-             kinefunc(:) = kinefunc(:) + bigU(:,1)*(u_dens(:)/(Pint/pureR(2)/Tconst*EXP(-pureg(2)*(layerbot-kineviscbuff-kinevisctran)/pureR(2)/Tconst))-1.0_pr)
-          END IF
-       END IF
+    kinefunc(:) = u_dens(:)
+    IF ( kinevisc .GE. 1) THEN
+       WRITE(*,'("************************ ERROR **************************")')
+       WRITE(*,'("*******   KINEVIS IS ONLY FUNCTIONAL AS 1 OR 0   ********")')
+       WRITE(*,'(************************* ERROR **************************")')
     END IF
+  
   END SUBROUTINE user_buffkine 
-
-  SUBROUTINE user_bufferRe (ReU, mynloc)
-    IMPLICIT NONE
-    INTEGER , INTENT (IN) :: mynloc
-    REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: ReU
-    REAL (pr), DIMENSION (mynloc,2) :: bigU
-
-    IF (dobuffRe) THEN
-       CALL user_bufferfunc(bigU, mynloc, buffRed, polybuffRe)
-       ReU(:) = bigU(:,1) + bigU(:,2)
-       ReU(:) = 1.0_pr + (Re/Rebnd-1.0_pr)*ReU(:)
-    ELSE
-       ReU(:) = 1.0_pr
-    END IF
-  END SUBROUTINE user_bufferRe 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
     IMPLICIT NONE
@@ -1177,8 +1070,6 @@ CONTAINS
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
-    IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -1191,8 +1082,6 @@ CONTAINS
     ELSE
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
-
-    IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
 
   END FUNCTION user_Drhs
 
@@ -1212,8 +1101,6 @@ CONTAINS
     ELSE
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
-
-    IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
 
   END FUNCTION user_Drhs_diag
 
@@ -2004,17 +1891,6 @@ CONTAINS
     END DO
     CFLbffs = MAXVAL(2.0_pr*dt*ReU(:)*props1(:)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
     CALL parallel_global_sum(REALMAXVAL=CFLbffs)
-
-    CALL user_bufferfunc(bigU, nwlt, buffdfd, polydiff)  !bigU is 1 in zone, 0 outside of zone; bigU(:,1) is for bot, bigU(:,2) is for top 
-    IF (diffstab .EQ. 0) THEN
-       ReU = difffac/2.0_pr/MAX(MIN(cflmax/CFLnonl*dt,mydt_orig),dt)/SUM(1.0_pr/h_arr**2,DIM=1)*(bigU(:,1) + bigU(:,2)) !visc(x,y,z)
-    ELSE
-       ReU = diffvisc*(bigU(:,1) + bigU(:,2)) !visc(x,y,z)
-    END IF
-
-    CFLdiff=MAXVAL(2.0_pr*ReU(:)*dt*SUM(1.0_pr/h_arr(:,:)**2,DIM=1))
-    CALL parallel_global_sum(REALMAXVAL=CFLdiff)
-    IF (NOT(diffBC)) CFLdiff = 0.0_pr 
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
