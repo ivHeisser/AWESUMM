@@ -523,7 +523,7 @@ CONTAINS
     DO i = 1, dim
        v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
     END DO
-    IF ( ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  
+    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
        du(1,:,1) = p(:)
        CALL dpdx (du(1,:,1),ng,v(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
        shift = (nvel(1)-1)*ng   
@@ -550,7 +550,7 @@ CONTAINS
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
-    IF ( ((methpd .ne. 0) .OR. splitFBpress)) THEN  
+    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
        F(:,nvel(1)) = F(:,nvel(1)) - p(:)
        F(:,neng)    = F(:,neng)    - p(:)*v(:,1)
     END IF
@@ -704,7 +704,7 @@ CONTAINS
        v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
        v_prev(:,vshift+i) = u_p(:,nvel(i))/u_prev(:,nden) - u_prev(:,nvel(i))*u_p(:,nden)/u_prev(:,nden)**2  !u_i
     END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN 
+    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
        du(1,:,1) = p(:)
        du(1,:,2) = p_prev(:)
        CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
@@ -735,7 +735,7 @@ CONTAINS
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u_p(:,nvel(j))
        END DO
     END DO
-    IF ( ((methpd .ne. 0) .OR. splitFBpress)) THEN 
+    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
        F(:,nvel(1)) = F(:,nvel(1)) - p(:)
        F(:,neng)    = F(:,neng)    - p_prev(:)*v_prev(:,vshift+1) - p(:)*v_prev(:,1)
     END IF
@@ -944,7 +944,7 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
-    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  
+    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
        CALL c_diff_fast(u_prev(:,nvel(1))/u_prev(:,nden), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
        CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
        shift = (nvel(1)-1)*ng
@@ -968,7 +968,7 @@ CONTAINS
           F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)
        END DO
     END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN  
+    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
        F(:,nvel(1),1) = F(:,nvel(1),1) + u_prev(:,nvel(j))/u_prev(:,nden)*(props_prev(:,3)-1.0_pr)
        F(:,neng,1) = F(:,neng,1) - (props_prev(:,3)-1.0_pr)*u_prev(:,nvel(1))/u_prev(:,nden)
     END IF
