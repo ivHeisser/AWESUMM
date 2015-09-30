@@ -3,8 +3,6 @@ MODULE equations_compressible
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
-  USE elliptic_mod
-  USE elliptic_vars
   USE wlt_trns_mod
   USE wlt_trns_vars
   USE wlt_trns_util_mod
@@ -26,8 +24,8 @@ MODULE equations_compressible
   INTEGER, PUBLIC :: n_var_pressure  ! start of pressure in u array
   REAL (pr), PUBLIC :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
   INTEGER, PUBLIC :: Nspec, Nspecm
-  REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
-  REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) :: bD_in, gr_in
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC :: bD_in, gr_in
   INTEGER, PUBLIC :: nden, neng, nprs, ndpx, nboy, nmsk, nton
   INTEGER, ALLOCATABLE, PUBLIC :: nvel(:), nspc(:), nvon(:), nson(:) 
   INTEGER, PUBLIC :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
@@ -349,7 +347,7 @@ CONTAINS
 
      pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
 
-  END SUBROUTINE compressible_initialize()
+  END SUBROUTINE compressible_initialize
 
   SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IMPLICIT NONE
