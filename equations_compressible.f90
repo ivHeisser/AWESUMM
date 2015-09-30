@@ -33,7 +33,7 @@ MODULE equations_compressible
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, YR
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureX, YR
   INTEGER :: methpd
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -1098,7 +1098,6 @@ CONTAINS
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
-    call input_integer ('ptsdiff',ptsdiff,'stop', 'ptsdiff: points in y and z to calc diffusion layer height')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
@@ -1203,28 +1202,9 @@ CONTAINS
     Tconst = 1.0/Ma**2
     Pint = 1.0/Ma**2
 
+    pureX(1)=1.0_pr-peakchange
+    pureX(2)=1.0_pr-pureX(1)
     pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
-
-    ptsdiffy=1
-    ptsdiffz=1
-    IF (ptsdiff.LE.0) THEN
-       diffdely=(xyzlimits(2,2)-xyzlimits(1,2))/REAL(mxyz(2),pr)
-       ptsdiffy=mxyz(2)
-    ELSE
-       diffdely=(xyzlimits(2,2)-xyzlimits(1,2))/REAL(ptsdiff,pr)
-       ptsdiffy=ptsdiff
-    END IF
-    IF (dim==3) THEN
-       IF (ptsdiff.LE.0) THEN
-          diffdelz=(xyzlimits(2,3)-xyzlimits(1,3))/REAL(mxyz(3),pr)
-          ptsdiffz=mxyz(3)
-       ELSE
-          diffdelz=(xyzlimits(2,3)-xyzlimits(1,3))/REAL(ptsdiff,pr)
-          ptsdiffz=ptsdiff
-       END IF
-    ELSE
-       diffdelz=0.0_pr
-    END IF
 
     pi=4.0_pr*ATAN(1.0_pr)
 
