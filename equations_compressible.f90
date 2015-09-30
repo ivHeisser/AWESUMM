@@ -483,7 +483,7 @@ CONTAINS
     IF ( kinevisc .GE. 1) THEN
        WRITE(*,'("************************ ERROR **************************")')
        WRITE(*,'("*******   KINEVIS IS ONLY FUNCTIONAL AS 1 OR 0   ********")')
-       WRITE(*,'(************************* ERROR **************************")')
+       WRITE(*,'("************************ ERROR **************************")')
     END IF
   
   END SUBROUTINE buffkine 
