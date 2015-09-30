@@ -347,8 +347,6 @@ CONTAINS
   SUBROUTINE compressible_initialize()
     IMPLICIT NONE
 
-     pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
-
   END SUBROUTINE compressible_initialize()
 
   SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
@@ -1206,6 +1204,8 @@ CONTAINS
 
     Tconst = 1.0/Ma**2
     Pint = 1.0/Ma**2
+
+    pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
 
     ptsdiffy=1
     ptsdiffz=1
