@@ -58,7 +58,7 @@ MODULE equations_compressible
 
 
   ! Function lists - All functions must be explicitly listed either public or
-  ! private for clarity
+  ! public for clarity
   PUBLIC :: &
     compressible_setup_pde,
     compressible_pre_process,
@@ -67,6 +67,24 @@ MODULE equations_compressible
     compressible_read_input,
     compressible_scales,
     compressible_initialize   ! Required to call at the beginning during ICs, regardless of IC mode
+    compressible_rhs
+    compressible_drhs
+    compressible_drhs_diag
+    compressible_additional_vars
+
+
+  ! Private
+  PRIVATE :: &
+    dpdx,
+    dpdx_diag,
+    bndfunc,
+    flxfunc,
+    buffkine
+    internal_rhs,
+    internal_drhs,
+    internal_drhs_diag
+    bonusvars_vel
+    bonusvars_spc
 
 CONTAINS
 
@@ -414,7 +432,7 @@ CONTAINS
   ! y0
   !--******************************** 
 
-  SUBROUTINE user_bndfunc (bndonly, mynloc, myjl)
+  SUBROUTINE bndfunc (bndonly, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
     REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: bndonly
@@ -439,9 +457,9 @@ CONTAINS
           END IF
        END IF
     END DO
-  END SUBROUTINE user_bndfunc 
+  END SUBROUTINE bndfunc 
 
-  SUBROUTINE user_flxfunc (flxfunc, mynloc, myjl)
+  SUBROUTINE flxfunc (flxfunc, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
     REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flxfunc
@@ -457,9 +475,9 @@ CONTAINS
              END IF
           END DO
        END DO
-  END SUBROUTINE user_flxfunc
+  END SUBROUTINE flxfunc
 
-  SUBROUTINE user_buffkine (kinefunc, u_dens, mynloc)
+  SUBROUTINE buffkine (kinefunc, u_dens, mynloc)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc
     REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: kinefunc
@@ -472,13 +490,12 @@ CONTAINS
        WRITE(*,'(************************* ERROR **************************")')
     END IF
   
-  END SUBROUTINE user_buffkine 
+  END SUBROUTINE buffkine 
 
-  SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
+  SUBROUTINE internal_rhs (int_rhs,u_integrated,addingon)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ie, shift, tempintd, jshift
@@ -506,7 +523,7 @@ CONTAINS
     DO i = 1, dim
        v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF ( ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  
        du(1,:,1) = p(:)
        CALL dpdx (du(1,:,1),ng,v(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
        shift = (nvel(1)-1)*ng   
@@ -521,7 +538,7 @@ CONTAINS
     !
     F(:,:) = 0.0_pr
  IF (IMEXswitch .LE. 0) THEN
-   DO j = 1+doBC, dim
+   DO j = 1, dim
        jshift=ne*(j-1)
        F(:,nden+jshift) = F(:,nden+jshift) + u_integrated(:,nvel(j)) ! rho*u_j
        DO i = 1, dim
@@ -533,14 +550,9 @@ CONTAINS
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF ( ((methpd .ne. 0) .OR. splitFBpress)) THEN  
        F(:,nvel(1)) = F(:,nvel(1)) - p(:)
        F(:,neng)    = F(:,neng)    - p(:)*v(:,1)
-    END IF
-    IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
-       CALL c_diff_fast(props(:,1)/props(:,2), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       shift = (neng-1)*ng   
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*v(:,1)*p(:) !pu*d(gamma/(gamma-1))/dx
     END IF
   END IF
     !
@@ -650,12 +662,11 @@ CONTAINS
     END IF
   END SUBROUTINE internal_rhs
 
-  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,doBC,addingon)
+  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,addingon)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ie, shift, vshift, jshift, tempintd
@@ -693,7 +704,7 @@ CONTAINS
        v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
        v_prev(:,vshift+i) = u_p(:,nvel(i))/u_prev(:,nden) - u_prev(:,nvel(i))*u_p(:,nden)/u_prev(:,nden)**2  !u_i
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN 
        du(1,:,1) = p(:)
        du(1,:,2) = p_prev(:)
        CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
@@ -712,7 +723,7 @@ CONTAINS
     !
     F(:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
-    DO j = 1+doBC, dim
+    DO j = 1, dim
        jshift=ne*(j-1)
        F(:,nden+jshift) = F(:,nden+jshift) + u_p(:,nvel(j)) ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
@@ -724,18 +735,9 @@ CONTAINS
           F(:,nspc(l)+jshift) = F(:,nspc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u_p(:,nvel(j))
        END DO
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF ( ((methpd .ne. 0) .OR. splitFBpress)) THEN 
        F(:,nvel(1)) = F(:,nvel(1)) - p(:)
        F(:,neng)    = F(:,neng)    - p_prev(:)*v_prev(:,vshift+1) - p(:)*v_prev(:,1)
-    END IF
-    IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
-       shift = (neng-1)*ng
-       props_prev(:,3)=props_prev(:,1)/props_prev(:,2)  !gamma/(gamma-1)0
-       CALL c_diff_fast(props_prev(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*(v_prev(:,1)*p(:)+v_prev(:,vshift+1)*p_prev(:)) !pu*d(gamma/(gamma-1))/dx
-       props(:,3)=((props(:,1)*props_prev(:,2)-props_prev(:,1)*props(:,2))/props_prev(:,2)**2) !gamma/(gamma-1)'
-       CALL c_diff_fast(props(:,3), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)*p_prev(:) !pu*d(gamma/(gamma-1))/dx
     END IF
   END IF
     !
@@ -909,12 +911,11 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs
 
-  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
+  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,addingon)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
-    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
     INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ll, ie, shift
@@ -943,7 +944,7 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN  
        CALL c_diff_fast(u_prev(:,nvel(1))/u_prev(:,nden), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
        CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
        shift = (nvel(1)-1)*ng
@@ -957,7 +958,7 @@ CONTAINS
     !
     F(:,:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
-    DO j = 1+doBC, dim
+    DO j = 1, dim
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)
        END DO
@@ -967,14 +968,9 @@ CONTAINS
           F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)
        END DO
     END DO
-    IF ((doBC .eq. 0) .AND. ((methpd .ne. 0) .OR. splitFBpress)) THEN  !IF doBC>0, these terms are done inside LODI subroutines
+    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN  
        F(:,nvel(1),1) = F(:,nvel(1),1) + u_prev(:,nvel(j))/u_prev(:,nden)*(props_prev(:,3)-1.0_pr)
        F(:,neng,1) = F(:,neng,1) - (props_prev(:,3)-1.0_pr)*u_prev(:,nvel(1))/u_prev(:,nden)
-    END IF
-    IF (doBC .ne. 0) THEN  !Missing term from LODI assumps... gamma=constant
-       shift = (neng-1)*ng
-       CALL c_diff_fast(props_prev(:,1)/props_prev(:,2), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1)  !d(gamma/(gamma-1))/dx
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng)-du(1,:,1)*u_prev(:,nvel(1))/u_prev(:,nden)*(props_prev(:,3)-1.0_pr) !pu*d(gamma/(gamma-1))/dx
     END IF
   END IF
     !
@@ -1037,34 +1033,34 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs_diag
 
-  FUNCTION user_rhs (u_integrated,scalar)
+  FUNCTION compressible_rhs (u_integrated,scalar)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
     IF (evolBC) THEN
-       CALL internal_rhs(user_rhs,u_integrated,0,1)
+       CALL internal_rhs(user_rhs,u_integrated,1)
     ELSE
-       CALL internal_rhs(user_rhs,u_integrated,0,0)
+       CALL internal_rhs(user_rhs,u_integrated,0)
     END IF
 
-  END FUNCTION user_rhs
+  END FUNCTION compressible_rhs
 
-  FUNCTION user_Drhs (u_p, u_prev, meth)
+  FUNCTION compressible_Drhs (u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     IF (evolBC) THEN
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
+       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,1)
     ELSE
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
+       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0)
     END IF
 
-  END FUNCTION user_Drhs
+  END FUNCTION compressible_Drhs
 
-  FUNCTION user_Drhs_diag (meth)
+  FUNCTION compressible_Drhs_diag (meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -1076,12 +1072,12 @@ CONTAINS
     END DO
 
     IF (evolBC) THEN
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,1)
+       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,1)
     ELSE
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
+       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
     END IF
 
-  END FUNCTION user_Drhs_diag
+  END FUNCTION compressible_Drhs_diag
 
   !
   ! Read input from "case_name"_pde.inp file
@@ -1252,7 +1248,7 @@ CONTAINS
   !
   ! These additiona variables are calculated and left in real space.
   !
-  SUBROUTINE user_additional_vars( t_local, flag )
+  SUBROUTINE compressible_additional_vars( t_local, flag )
     USE field
     IMPLICIT NONE
 
@@ -1332,7 +1328,7 @@ CONTAINS
        END IF
     END IF
 
-  END SUBROUTINE user_additional_vars
+  END SUBROUTINE compressible_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
     USE field
@@ -1386,18 +1382,6 @@ CONTAINS
        END DO
     END IF
   END SUBROUTINE bonusvars_spc
-
-  !
-  ! calculate any additional scalar variables
-  ! 
-  ! arg 
-  ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
-  !
-  SUBROUTINE user_scalar_vars( flag )
-    IMPLICIT NONE
-    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-
-  END SUBROUTINE user_scalar_vars
 
   !
   !************ Calculating Scales ***************************
