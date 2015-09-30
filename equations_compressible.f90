@@ -25,7 +25,7 @@ MODULE equations_compressible
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange, maxMa, layertop, layerbot, input_dt, cfldt
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, pureR, pureg, YR
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, YR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -331,6 +331,8 @@ CONTAINS
 
   SUBROUTINE compressible_initialize()
     IMPLICIT NONE
+
+     pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
 
   END SUBROUTINE compressible_initialize()
 
@@ -1127,7 +1129,7 @@ CONTAINS
     ALLOCATE(cp_in(1:Nspec))
     ALLOCATE(MW_in(1:Nspec))
     ALLOCATE(gamm(1:Nspec))
-    ALLOCATE(pureY(1:Nspec), pureR(1:Nspec), pureg(1:Nspec), YR(1:Nspec))
+    ALLOCATE(pureY(1:Nspec),  YR(1:Nspec))
 
     call input_real ('At',At,'stop',' At: Atwood Number')
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
@@ -1362,49 +1364,6 @@ CONTAINS
           IF( dt < dt_original) dt_changed = .TRUE.
        END IF
     END IF
-
-       IF (modczn) THEN
-          IF (t>tczn) THEN
-             modczn=.FALSE.
-             xyzzone(1,1) = czn_min
-             xyzzone(2,1) = czn_max            
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-             PRINT *, '*****************************************************'
-             PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
-             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
-             PRINT *, 'TIME: ', t
-             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
-             PRINT *, '*****************************************************'
-            END IF
-          END IF
-       ELSE  
-          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
-             itczn=t_end*10.0_pr
-             czn_min = xyzzone(1,1)
-             czn_max = xyzzone(2,1)
-             xyzzone(1,1) = -Lczn
-             xyzzone(2,1) =  Lczn
-             cczn = MINVAL(SQRT(gamm/MW_in*Tconst))
-             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-             PRINT *, '*****************************************************'
-             PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
-             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
-             PRINT *, 'MINIMUM WAVE SPEED: ', cczn
-             PRINT *, 'MAXIMUM DISTANCE: ', MAXVAL(ABS(xyzlimits(:,1)))
-             PRINT *, 'TIME: ', t
-             PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
-             PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
-             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
-             PRINT *, '*****************************************************'
-            END IF
-             IF (t<tczn) THEN
-                modczn = .TRUE.
-             ELSE
-                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
-             END IF
-          END IF  
-       END IF
 
        IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   END SUBROUTINE user_additional_vars
