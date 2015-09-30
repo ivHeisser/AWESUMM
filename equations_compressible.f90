@@ -28,19 +28,14 @@ MODULE equations_compressible
   INTEGER, PUBLIC :: Nspec, Nspecm
   REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION, PUBLIC (:) :: bD_in, gr_in
-  INTEGER, PUBLIC :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton
+  INTEGER, PUBLIC :: nden, neng, nprs, ndpx, nboy, nmsk, nton
   INTEGER, ALLOCATABLE, PUBLIC :: nvel(:), nspc(:), nvon(:), nson(:) 
+  INTEGER, PUBLIC :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
 
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
   REAL (pr) :: peakchange
   REAL (pr) :: Tconst, Pint, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureY, YR
-  REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
-  INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, diffvisc, diffcfl, difffac
-  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, ptsacross, j_ptsacross, delpts
-  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   INTEGER :: methpd
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -52,10 +47,8 @@ MODULE equations_compressible
   LOGICAL :: adaptbuoy, savebuoys
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
   LOGICAL :: ComboIMEXRK
-  INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
-  REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: boundY, modczn, splitFBpress, stepsplit, hydrofull, savepardom
+  LOGICAL :: boundY, splitFBpress, stepsplit
   REAL (pr) :: tempscl, specscl, visccfl, imexcfl
 
   INTEGER :: kinevisc
@@ -117,9 +110,6 @@ CONTAINS
     IF (savebuoys) n_var_additional = n_var_additional + 2
     ndpx = n_integrated + n_var_additional - 1
     nboy = n_integrated + n_var_additional
-
-    IF (savepardom) n_var_additional = n_var_additional + 1
-    ndom = n_integrated + n_var_additional
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) n_var_additional = n_var_additional + 1
@@ -217,7 +207,6 @@ CONTAINS
        WRITE (u_variable_names(ndpx), u_variable_names_fmt) 'dPdx  '
        WRITE (u_variable_names(nboy), u_variable_names_fmt) 'Buoy  '
     END IF
-    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
     
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
@@ -301,7 +290,6 @@ CONTAINS
     IF (adapttmp .OR. savetmp) n_var_save(nton) = .TRUE.
     IF (savebuoys) n_var_save(ndpx)    = .TRUE.
     IF (savebuoys) n_var_save(nboy)    = .TRUE.
-    IF (savepardom)  n_var_save(ndom)  = .TRUE.
     IF (adaptvelonly) n_var_save(nvon(1):nvon(dim))     = .TRUE.
     IF (adaptspconly) n_var_save(nson(1):nson(Nspecm)) = .TRUE.
 
@@ -1134,13 +1122,9 @@ CONTAINS
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
-    call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
-    call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
     call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
     call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
-    call input_real ('diffcfl',diffcfl,'stop', '|diffcfl|: cfl to impose on diff zone, set <0 to not check in time')
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
 
@@ -1160,7 +1144,6 @@ CONTAINS
     call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
     call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
-    call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
     call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
@@ -1349,58 +1332,6 @@ CONTAINS
        END IF
     END IF
 
-<<<<<<< HEAD
-=======
-
-
-
-       IF (modczn) THEN
-          IF (t>tczn) THEN
-             modczn=.FALSE.
-             xyzzone(1,1) = czn_min
-             xyzzone(2,1) = czn_max            
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-             PRINT *, '*****************************************************'
-             PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
-             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
-             PRINT *, 'TIME: ', t
-             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
-             PRINT *, '*****************************************************'
-            END IF
-          END IF
-       ELSE  
-          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
-             itczn=t_end*10.0_pr
-             czn_min = xyzzone(1,1)
-             czn_max = xyzzone(2,1)
-             xyzzone(1,1) = -Lczn
-             xyzzone(2,1) =  Lczn
-             cczn = MINVAL(SQRT(gamm/MW_in*Tconst))
-             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
-            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-             PRINT *, '*****************************************************'
-             PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
-             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
-             PRINT *, 'MINIMUM WAVE SPEED: ', cczn
-             PRINT *, 'MAXIMUM DISTANCE: ', MAXVAL(ABS(xyzlimits(:,1)))
-             PRINT *, 'TIME: ', t
-             PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
-             PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
-             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
-             PRINT *, '*****************************************************'
-            END IF
-             IF (t<tczn) THEN
-                modczn = .TRUE.
-             ELSE
-                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
-             END IF
-          END IF  
-       END IF
-
-
-
->>>>>>> e7e6bc44e77c3b68e185c945bab2d137785fcb4b
-       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   END SUBROUTINE user_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
