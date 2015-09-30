@@ -58,7 +58,7 @@ MODULE equations_compressible
 
 
   ! Function lists - All functions must be explicitly listed either public or
-  ! private for clarity
+  ! public for clarity
   PUBLIC :: &
     compressible_setup_pde,
     compressible_pre_process,
@@ -67,6 +67,24 @@ MODULE equations_compressible
     compressible_read_input,
     compressible_scales,
     compressible_initialize   ! Required to call at the beginning during ICs, regardless of IC mode
+    compressible_rhs
+    compressible_drhs
+    compressible_drhs_diag
+    compressible_additional_vars
+
+
+  ! Private
+  PRIVATE :: &
+    dpdx,
+    dpdx_diag,
+    bndfunc,
+    flxfunc,
+    buffkine
+    internal_rhs,
+    internal_drhs,
+    internal_drhs_diag
+    bonusvars_vel
+    bonusvars_spc
 
 CONTAINS
 
@@ -414,7 +432,7 @@ CONTAINS
   ! y0
   !--******************************** 
 
-  SUBROUTINE user_bndfunc (bndonly, mynloc, myjl)
+  SUBROUTINE bndfunc (bndonly, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
     REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: bndonly
@@ -439,9 +457,9 @@ CONTAINS
           END IF
        END IF
     END DO
-  END SUBROUTINE user_bndfunc 
+  END SUBROUTINE bndfunc 
 
-  SUBROUTINE user_flxfunc (flxfunc, mynloc, myjl)
+  SUBROUTINE flxfunc (flxfunc, mynloc, myjl)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
     REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flxfunc
@@ -457,9 +475,9 @@ CONTAINS
              END IF
           END DO
        END DO
-  END SUBROUTINE user_flxfunc
+  END SUBROUTINE flxfunc
 
-  SUBROUTINE user_buffkine (kinefunc, u_dens, mynloc)
+  SUBROUTINE buffkine (kinefunc, u_dens, mynloc)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc
     REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: kinefunc
@@ -472,7 +490,7 @@ CONTAINS
        WRITE(*,'(************************* ERROR **************************")')
     END IF
   
-  END SUBROUTINE user_buffkine 
+  END SUBROUTINE buffkine 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated,addingon)
     IMPLICIT NONE
@@ -1015,7 +1033,7 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs_diag
 
-  FUNCTION user_rhs (u_integrated,scalar)
+  FUNCTION compressible_rhs (u_integrated,scalar)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1027,9 +1045,9 @@ CONTAINS
        CALL internal_rhs(user_rhs,u_integrated,0)
     END IF
 
-  END FUNCTION user_rhs
+  END FUNCTION compressible_rhs
 
-  FUNCTION user_Drhs (u_p, u_prev, meth)
+  FUNCTION compressible_Drhs (u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -1040,9 +1058,9 @@ CONTAINS
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0)
     END IF
 
-  END FUNCTION user_Drhs
+  END FUNCTION compressible_Drhs
 
-  FUNCTION user_Drhs_diag (meth)
+  FUNCTION compressible_Drhs_diag (meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -1059,7 +1077,7 @@ CONTAINS
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
     END IF
 
-  END FUNCTION user_Drhs_diag
+  END FUNCTION compressible_Drhs_diag
 
   !
   ! Read input from "case_name"_pde.inp file
@@ -1230,7 +1248,7 @@ CONTAINS
   !
   ! These additiona variables are calculated and left in real space.
   !
-  SUBROUTINE user_additional_vars( t_local, flag )
+  SUBROUTINE compressible_additional_vars( t_local, flag )
     USE field
     IMPLICIT NONE
 
@@ -1310,7 +1328,7 @@ CONTAINS
        END IF
     END IF
 
-  END SUBROUTINE user_additional_vars
+  END SUBROUTINE compressible_additional_vars
 
   SUBROUTINE bonusvars_vel(velvec)   !4extra - this whole subroutine
     USE field
@@ -1364,18 +1382,6 @@ CONTAINS
        END DO
     END IF
   END SUBROUTINE bonusvars_spc
-
-  !
-  ! calculate any additional scalar variables
-  ! 
-  ! arg 
-  ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
-  !
-  SUBROUTINE user_scalar_vars( flag )
-    IMPLICIT NONE
-    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-
-  END SUBROUTINE user_scalar_vars
 
   !
   !************ Calculating Scales ***************************
