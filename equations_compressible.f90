@@ -27,7 +27,7 @@ MODULE equations_compressible
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, layertop, layerbot, input_dt, cfldt
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR, olddifftop, difftop, olddiffbot, diffbot, difflay, ydifflay, zdifflay
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
   REAL (pr) :: e0top, e0bot, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Y0top, Y0bot, rhoYtopBC, rhoYbotBC, rhoYtop, rhoYbot, Lxyz
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
@@ -39,7 +39,7 @@ MODULE equations_compressible
   REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz, diffvisc, diffcfl, difffac
   INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec, diffstab, adddifftype, adddiffvisc, adddiffhiord
   INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
-  INTEGER :: limitj_pts, minpts, ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
+  INTEGER :: ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
   INTEGER :: sm_j, smTP_j, pert_j
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: centrho, centrhoY, centY, centX, centxs, centA
@@ -54,14 +54,13 @@ MODULE equations_compressible
   INTEGER :: smdir, smTPdir, pertdir
   LOGICAL :: doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
-  LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC, diffBC
+  LOGICAL :: usedellen, evolBC, buffBC, cnvtBC, diffBC
   LOGICAL :: polybuffRe, polydiff, polykine, pBrink
   INTEGER :: dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
-  LOGICAL :: same_filename, erase_old, ComboIMEXRK
-  CHARACTER (LEN=64)  ::  stat_filebase
+  LOGICAL :: ComboIMEXRK
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -79,7 +78,8 @@ MODULE equations_compressible
     compressible_pre_process,
     compressible_post_process,
     compressible_cal_cfl, 
-    compressible_read_input
+    compressible_read_input,
+    compressible_scales
 
 CONTAINS
 
@@ -1301,10 +1301,8 @@ CONTAINS
   ! 
   SUBROUTINE compressible_read_input()
     IMPLICIT NONE
-    INTEGER :: i, j, ind
-    CHARACTER(LEN=64)::stat_filebase_temp
+    INTEGER :: i, j
     CHARACTER(LEN=8):: numstrng
-    INTEGER :: myiter
     LOGICAL :: checkit 
     REAL (pr) :: halfdomsize
     REAL (pr), DIMENSION (dim) :: delxyz
@@ -1325,8 +1323,6 @@ CONTAINS
     call input_integer ('ICver',ICver,'stop','  ICver: version for IC')
     call input_integer ('ptsacross',ptsacross,'stop', '  ptsacross: number of points across interface')
     call input_integer ('j_ptsacross',j_ptsacross,'stop', '  j_ptsacross: level used for computing delta')
-    call input_integer ('limitj_pts', limitj_pts,'stop',  '  limitj_pts: 0 to use input, 1 to use MIN(input, j_mx-1), 2 to use MIN(input, j_mx), 3 to use MIN(j_lev_init)')
-    call input_integer ('minpts',minpts,'stop', '  minpts: minimum number of points across interface at j_lev')
     call input_integer ('chartype',chartype,'stop', 'chartype: 1 for wall, 2 for no-slip wall, 3 for non-refl, 4 for refl')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
     call input_integer ('hydrosolver',hydrosolver,'stop', 'hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby')
@@ -1425,7 +1421,6 @@ CONTAINS
     call input_logical ('pertuseY',pertuseY,'stop', 'pertuseY: T to use Y distribution to smooth perturbation for IC')
     call input_logical ('compdelta',compdelta,'stop', 'compdelta: T to calculate delta to get ptsacross, F to use input delta')
     call input_logical ('usedellen',usedellen,'stop', 'usedellen: T to use dellen for ptsacross, F to use ptsacross')
-    call input_logical ('useminpts',useminpts,'stop', 'useminpts: T to use minpts')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('diffBC',diffBC,'stop', 'diffBC: T to use a diffusion zone ')
@@ -1436,8 +1431,6 @@ CONTAINS
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
     call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
-    call input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
-    call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
     call input_logical ('cuttop',cuttop,'stop', 'cuttop: to cut solution for hydropic-FB/BB for heavy fluid')
     call input_logical ('cutbot',cutbot,'stop', 'cutbot: to cut solution for hydropic-FB/BB for light fluid')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -1478,8 +1471,6 @@ CONTAINS
     call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
- 
-    call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
  
     IF (bonusCFL) saveMagVort = .TRUE.
     IF (bonusCFL) saveNormS   = .TRUE.
@@ -1570,75 +1561,18 @@ CONTAINS
     END IF
     ptsdifftot = ptsdiffy*ptsdiffz
 
-    IF (ALLOCATED(olddifftop)) DEALLOCATE(olddifftop)
-    IF (ALLOCATED(olddiffbot)) DEALLOCATE(olddiffbot)
-    IF (ALLOCATED(difftop)) DEALLOCATE(difftop)
-    IF (ALLOCATED(diffbot)) DEALLOCATE(diffbot)
-    IF (ALLOCATED(difflay)) DEALLOCATE(difflay)
-    IF (ALLOCATED(ydifflay)) DEALLOCATE(ydifflay)
-    IF (ALLOCATED(zdifflay)) DEALLOCATE(zdifflay)
-    ALLOCATE(difftop(ptsdifftot),diffbot(ptsdifftot),olddifftop(ptsdifftot),olddiffbot(ptsdifftot),difflay(ptsdifftot),ydifflay(ptsdifftot),zdifflay(ptsdifftot))
+    IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
+    IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
-    DO j=1,ptsdiffz
-       DO i=1,ptsdiffy
-          ind = i + (j-1)*ptsdiffy
-          ydifflay(ind) = diffdely*(i-1)
-          zdifflay(ind) = diffdelz*(j-1)
-       END DO
-    END DO
+    IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
+    IF (NOT(ALLOCATED(Y0bot))) ALLOCATE(Y0bot(1:Nspec))
+    IF (NOT(ALLOCATED(rhoYtopBC))) ALLOCATE(rhoYtopBC(1:Nspecm))
+    IF (NOT(ALLOCATED(rhoYbotBC))) ALLOCATE(rhoYbotBC(1:Nspecm))
+    IF (NOT(ALLOCATED(rhoYtop))) ALLOCATE(rhoYtop(1:Nspecm))
+    IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
 
-    IF (IC_restart_mode==1) erase_old=.TRUE.
-    IF (same_filename) stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
-    myiter=0
-    stat_filebase_temp=stat_filebase
-    IF (erase_old) THEN
-       IF (par_rank==0) THEN
-          INQUIRE(FILE=TRIM(stat_filebase)//".stats.txt",EXIST=checkit)
-          IF (checkit) THEN
-             IF (IC_restart_mode.NE.1) THEN
-                PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
-                OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt")
-                WRITE(55,ADVANCE='YES',  FMT='( '' % check for order of stats in rt.f90 '')')
-                CLOSE(55)
-             END IF
-          END IF
-       END IF
-    ELSE
-       IF (par_rank==0) THEN
-          checkit=.TRUE.
-          DO WHILE (checkit)
-             INQUIRE(FILE=TRIM(stat_filebase)//".stats.txt",EXIST=checkit)
-             IF (checkit) THEN
-                myiter=myiter+1
-                PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//".stats.txt" 
-                WRITE (numstrng,'(I8)') myiter
-                stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
-                PRINT *, 'USING:  ',TRIM(stat_filebase)//".stats.txt"
-             END IF
-          END DO
-          PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
-          OPEN(unit=55,file=TRIM(stat_filebase)//".stats.txt")
-          WRITE(55,ADVANCE='YES',  FMT='( '' % check for order of stats in rt.f90 '')')
-          CLOSE(55)
-       END IF
-       CALL parallel_global_sum(INTEGERMAXVAL=myiter)
-       WRITE (numstrng,'(I8)') myiter
-       IF (myiter>0) stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
-    END IF
-    IF (same_filename) file_gen = stat_filebase(7:LEN_TRIM(stat_filebase))//"."
-
-     IF (NOT(ALLOCATED(lams))) ALLOCATE(lams(1:dim-1))
-     IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
-
-     IF (NOT(ALLOCATED(Y0top))) ALLOCATE(Y0top(1:Nspec))
-     IF (NOT(ALLOCATED(Y0bot))) ALLOCATE(Y0bot(1:Nspec))
-     IF (NOT(ALLOCATED(rhoYtopBC))) ALLOCATE(rhoYtopBC(1:Nspecm))
-     IF (NOT(ALLOCATED(rhoYbotBC))) ALLOCATE(rhoYbotBC(1:Nspecm))
-     IF (NOT(ALLOCATED(rhoYtop))) ALLOCATE(rhoYtop(1:Nspecm))
-     IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
-
-     pi=4.0_pr*ATAN(1.0_pr)
-     Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
+    pi=4.0_pr*ATAN(1.0_pr)
+    Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
     IF (buffRed(1)<0.0_pr) THEN
@@ -1904,7 +1838,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr) :: cp, R, mygr, cmax, uval
-    INTEGER :: l, i, j, myiter
+    INTEGER :: l, i, j
     REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
@@ -2106,7 +2040,7 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
@@ -2266,7 +2200,7 @@ CONTAINS
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
-  END SUBROUTINE user_scales
+  END SUBROUTINE compressible_scales
 
   SUBROUTINE compressible_cal_cfl (use_default, ulocal, cfl_out)
     USE precision
