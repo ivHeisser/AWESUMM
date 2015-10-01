@@ -414,10 +414,10 @@ CONTAINS
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
        tmp1 = MAXVAL(visc)
        CALL parallel_global_sum( REALMAXVAL=tmp1 )
-       IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) .OR. n_var_den .EQ. 0) THEN
+       IF(.NOT.ALLOCATED(n_mom) .OR. ( ALLOCATED(n_mom) .AND. MAXVAL(ABS(n_mom) ) == 0) .OR. n_den .EQ. 0) THEN  ! Compressible variables not defined
           visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
        ELSE
-          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,n_var_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          visc = MAX(SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
        END IF
        
        visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
