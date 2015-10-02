@@ -402,13 +402,13 @@ CONTAINS
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
        DO i = 1,dim
-          IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(1:dim),0:1)     = .TRUE. !--Only adapt on non-periodic coordinates
+!          IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(i),0:1)     = .TRUE. !effective on non-periodic coordinates
+          IF( transform_dir(i)>0 ) n_var_adapt(nmap(i),0:1)     = .TRUE. !on effectively transformed coordinates
        END DO
     END IF
 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
-    
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
@@ -418,9 +418,12 @@ CONTAINS
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       n_var_interpolate(nmap(1:dim),0:1) = .TRUE.  
+       DO i = 1,dim
+!          IF( prd(i) .EQ. 0 ) n_var_interpolate(nmap(i),0:1)     = .TRUE. !effective on non-periodic coordinates
+          IF( transform_dir(i)>0 ) n_var_interpolate(nmap(i),0:1)     = .TRUE. !on effectively transformed coordinates
+       END DO
     END IF
-
+    
     IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
     IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
     IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2-MOD(dim,3),:) = .TRUE.      !by Giuliano
@@ -470,7 +473,7 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-!    scaleCoeff(n_var_Mask) = 1.0e-1_pr     ! Giuliano Nov 2011 (it was 10)
+    scaleCoeff(n_var_Mask) = 10.0_pr  !1.0e-1_pr     ! Giuliano Nov 2011 (it was 10)
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
     Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
@@ -1984,63 +1987,69 @@ END SUBROUTINE user_read_command_line_input
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    REAL (pr) :: box_half_width
+    REAL (pr), DIMENSION (dim)  :: box_half_width
 
     ! Tensorial stretching variables
-    REAL (pr) :: stretch_factor, central_stretch_factor
-    REAL (pr) :: in_A, in_B
-    REAL (pr) :: out_A, out_B, out_C, out_D 
-    REAL (pr) :: limit, trans_width, tmp
+    REAL (pr), DIMENSION (dim)  :: stretch_factor, central_stretch_factor
+!    REAL (pr), DIMENSION (dim)  :: homogeneous_stretch_factor
+    REAL (pr), DIMENSION (dim)  :: in_A, in_B
+    REAL (pr), DIMENSION (dim)  :: out_A, out_B, out_C, out_D 
+    REAL (pr), DIMENSION (dim)  :: limit, trans_width, tmp
     REAL (pr) :: ilimit, idim 
 
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
-
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-      box_half_width = 0.5_pr  ! half width of the square prism
+      box_half_width(1) = 2.5_pr  ! half length of the rectangular prism
+      box_half_width(2) = 0.5_pr  ! half height of the rectangular prism
 
       ! Tensorial 
-      trans_width = 5.0_pr  ! Square transition zone surrounding the obstacle. Surface normal distance over which the stretched mesh relaxes to the unaltered rectilinear mesh 
-      stretch_factor = 0.5_pr  ! Stretching factor at the surface. Surface cells have this aspect ratio (normal:tangential).  Less than one indicates increased resolution in the wall normal direction 
-      central_stretch_factor = 1.1_pr  ! Stretching factor in the center of the square, to reduce resolution ( factor > 1 ) at the center and increase resolution at the inner surface of the obstacle
+      trans_width = 10.0_pr  ! Transition zone surrounding the obstacle. Surface normal distance over which the stretched mesh relaxes to the unaltered rectilinear mesh 
+      stretch_factor = 0.25_pr  ! Stretching factor at the surface. Surface cells have this aspect ratio (normal:tangential).  Less than one indicates increased resolution in the wall normal direction 
+      central_stretch_factor = 1.0_pr  ! Stretching factor in the center of the prism, to reduce resolution ( factor > 1 ) at the center and increase resolution at the inner surface of the obstacle
+!      homogeneous_stretch_factor = 10.0_pr  ! Uniform stretching factor in the homogeneous spanwise direction ( factor > 1 )
 
       ! Polynomial coefficients
       in_A = ( stretch_factor + central_stretch_factor - 2.0_pr ) / ( box_half_width * box_half_width ) 
       in_B = ( 3.0_pr - 2.0_pr*central_stretch_factor - stretch_factor ) / box_half_width
 
       DO idim = 1,dim
-        IF ( transform_dir(idim) > 0 ) THEN
-           ! Mesh stretching within square cylinder
-           WHERE( x(:,idim) .LT. box_half_width .AND. x(:,idim) .GE. 0.0_pr ) 
-             user_mapping(:,idim) = in_A * x(:,idim)**3 + in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
-           ELSE WHERE( x(:,idim) .GT. -box_half_width .AND. x(:,idim) .LT. 0.0_pr ) 
-             user_mapping(:,idim) = in_A * x(:,idim)**3 - in_B * x(:,idim)**2 + central_stretch_factor*x(:,idim)
-           END WHERE
+       IF( transform_dir(idim) .EQ. 1 ) THEN
+        ! Mesh stretching within rectangular cylinder
+        WHERE( x(:,idim) .LT. box_half_width(idim) .AND. x(:,idim) .GE. 0.0_pr ) 
+          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 + in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
+        ELSE WHERE( x(:,idim) .GT. -box_half_width(idim) .AND. x(:,idim) .LT. 0.0_pr ) 
+          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 - in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
+        END WHERE
 
-           DO ilimit = 1,2
-             limit = MIN( box_half_width + trans_width, ABS(xyzlimits(ilimit,idim)) )
-             PRINT *, 'mapping:', idim, ilimit, limit
-   
-             tmp = limit**2 - 2.0_pr * limit * box_half_width + box_half_width**2
+        DO ilimit = 1,2
+          limit(idim) = MIN( box_half_width(idim) + trans_width(idim), ABS(xyzlimits(ilimit,idim)) )
 
-             out_A = ( stretch_factor - 1.0_pr ) / tmp
-             out_B = ( -2.0_pr*stretch_factor*limit - stretch_factor*box_half_width + 2.0_pr*limit + box_half_width ) / tmp
-             out_C = ( stretch_factor*limit**2 + 2.0_pr*stretch_factor*limit*box_half_width - 4.0_pr*limit*box_half_width + box_half_width**2 ) / tmp
-             out_D = -limit**2*box_half_width*( stretch_factor - 1.0_pr ) / tmp
+          tmp(idim) = limit(idim)**2 - 2.0_pr * limit(idim) * box_half_width(idim) + box_half_width(idim)**2
 
-             IF ( ilimit .EQ. 2 ) THEN
-               WHERE( x(:,idim) .GE. box_half_width .AND. x(:,idim) .LE. limit ) 
-                 user_mapping(:,idim) = out_A * x(:,idim)**3 + out_B * x(:,idim)**2 + out_C * x(:,idim) + out_D
-               END WHERE
-             ELSE IF ( ilimit .EQ. 1 ) THEN
-               WHERE( x(:,idim) .LE. -box_half_width .AND. x(:,idim) .GE. - limit )
-                 user_mapping(:,idim) = out_A * x(:,idim)**3 - out_B * x(:,idim)**2 + out_C * x(:,idim) - out_D
-               END WHERE
-             END IF
-           END DO
-         END IF
+          out_A(idim) = ( stretch_factor(idim) - 1.0_pr ) / tmp(idim)
+          out_B(idim) = ( -2.0_pr*stretch_factor(idim)*limit(idim) - stretch_factor(idim)*box_half_width(idim) + 2.0_pr*limit(idim) + box_half_width(idim) ) /tmp(idim)
+          out_C(idim) = ( stretch_factor(idim)*limit(idim)**2 + 2.0_pr*stretch_factor(idim)*limit(idim)*box_half_width(idim) - 4.0_pr*limit(idim)*box_half_width(idim) + box_half_width(idim)**2 ) /tmp(idim)
+          out_D(idim) = -limit(idim)**2*box_half_width(idim)*( stretch_factor(idim) - 1.0_pr ) / tmp(idim)
+
+          IF ( ilimit .EQ. 2 ) THEN
+            WHERE( x(:,idim) .GE. box_half_width(idim) .AND. x(:,idim) .LE. limit(idim) ) 
+              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 + out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) + out_D(idim)
+            END WHERE
+          ELSE IF ( ilimit .EQ. 1 ) THEN
+            WHERE( x(:,idim) .LE. -box_half_width(idim) .AND. x(:,idim) .GE. - limit(idim) )
+              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 - out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) - out_D(idim)
+            END WHERE
+          END IF
+        END DO
+       END IF
+        ! Uniform mesh stretching along spanwise direction
+!       IF( transform_dir(idim) .EQ. 2 ) THEN
+!          user_mapping(:,idim) =  homogeneous_stretch_factor(idim) * x(:,idim)
+!       END IF
       END DO
+
 
     END IF ! transform_dir
 
@@ -2377,7 +2386,7 @@ END SUBROUTINE user_read_command_line_input
     u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       u(:,nmap(1:dim)) = user_mapping(nwlt, t_local )
+       u(:,nmap(1:dim)) = user_mapping(nwlt, t_local)
     END IF
 
 !    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptationdd
