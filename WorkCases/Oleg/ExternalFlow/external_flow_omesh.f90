@@ -2001,55 +2001,9 @@ END SUBROUTINE user_read_command_line_input
     user_mapping(:,1:dim) = x(:,1:dim)
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-      box_half_width(1) = 2.5_pr  ! half length of the rectangular prism
-      box_half_width(2) = 0.5_pr  ! half height of the rectangular prism
 
-      ! Tensorial 
-      trans_width = 10.0_pr  ! Transition zone surrounding the obstacle. Surface normal distance over which the stretched mesh relaxes to the unaltered rectilinear mesh 
-      stretch_factor = 0.25_pr  ! Stretching factor at the surface. Surface cells have this aspect ratio (normal:tangential).  Less than one indicates increased resolution in the wall normal direction 
-      central_stretch_factor = 1.0_pr  ! Stretching factor in the center of the prism, to reduce resolution ( factor > 1 ) at the center and increase resolution at the inner surface of the obstacle
-!      homogeneous_stretch_factor = 10.0_pr  ! Uniform stretching factor in the homogeneous spanwise direction ( factor > 1 )
-
-      ! Polynomial coefficients
-      in_A = ( stretch_factor + central_stretch_factor - 2.0_pr ) / ( box_half_width * box_half_width ) 
-      in_B = ( 3.0_pr - 2.0_pr*central_stretch_factor - stretch_factor ) / box_half_width
-
-      DO idim = 1,dim
-       IF( transform_dir(idim) .EQ. 1 ) THEN
-        ! Mesh stretching within rectangular cylinder
-        WHERE( x(:,idim) .LT. box_half_width(idim) .AND. x(:,idim) .GE. 0.0_pr ) 
-          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 + in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
-        ELSE WHERE( x(:,idim) .GT. -box_half_width(idim) .AND. x(:,idim) .LT. 0.0_pr ) 
-          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 - in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
-        END WHERE
-
-        DO ilimit = 1,2
-          limit(idim) = MIN( box_half_width(idim) + trans_width(idim), ABS(xyzlimits(ilimit,idim)) )
-
-          tmp(idim) = limit(idim)**2 - 2.0_pr * limit(idim) * box_half_width(idim) + box_half_width(idim)**2
-
-          out_A(idim) = ( stretch_factor(idim) - 1.0_pr ) / tmp(idim)
-          out_B(idim) = ( -2.0_pr*stretch_factor(idim)*limit(idim) - stretch_factor(idim)*box_half_width(idim) + 2.0_pr*limit(idim) + box_half_width(idim) ) /tmp(idim)
-          out_C(idim) = ( stretch_factor(idim)*limit(idim)**2 + 2.0_pr*stretch_factor(idim)*limit(idim)*box_half_width(idim) - 4.0_pr*limit(idim)*box_half_width(idim) + box_half_width(idim)**2 ) /tmp(idim)
-          out_D(idim) = -limit(idim)**2*box_half_width(idim)*( stretch_factor(idim) - 1.0_pr ) / tmp(idim)
-
-          IF ( ilimit .EQ. 2 ) THEN
-            WHERE( x(:,idim) .GE. box_half_width(idim) .AND. x(:,idim) .LE. limit(idim) ) 
-              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 + out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) + out_D(idim)
-            END WHERE
-          ELSE IF ( ilimit .EQ. 1 ) THEN
-            WHERE( x(:,idim) .LE. -box_half_width(idim) .AND. x(:,idim) .GE. - limit(idim) )
-              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 - out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) - out_D(idim)
-            END WHERE
-          END IF
-        END DO
-       END IF
-        ! Uniform mesh stretching along spanwise direction
-!       IF( transform_dir(idim) .EQ. 2 ) THEN
-!          user_mapping(:,idim) =  homogeneous_stretch_factor(idim) * x(:,idim)
-!       END IF
-      END DO
-
+       user_mapping(:,1) = x(:,1)*COS(x(:,2)) 
+       user_mapping(:,2) = x(:,1)*SIN(x(:,2))
 
     END IF ! transform_dir
 
