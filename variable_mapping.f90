@@ -4,20 +4,23 @@
 
 
 MODULE variable_mapping
+  USE pde
+  USE parallel
   IMPLICIT NONE
 
   ! Variable register
   TYPE, PRIVATE :: VARIABLE_REGISTER 
     CHARACTER (LEN=u_variable_name_len) :: var_name
-    LOGICAL :: integrate
-    LOGICAL :: adapt
-    LOGICAL :: interpolate
+    LOGICAL :: integrated
+    LOGICAL :: adapt(0:1)
+    LOGICAL :: interpolate(0:1)
+    LOGICAL :: exact(0:1)
     LOGICAL :: saved
     LOGICAL :: req_restart
   END TYPE VARIABLE_REGISTER
 
   ! Private variables for registering variables
-  VARIABLE_REGISTER, ALLOCATABLE, DIMENSION(:), PRIVATE :: variableRegisterArray
+  TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:), PRIVATE :: variableRegisterArray
   INTEGER, PRIVATE :: n_vars_registered = 0   ! Number of variables registered in the array
   INTEGER, PRIVATE :: array_size = 0          ! Total allocated array size
 
@@ -27,17 +30,21 @@ MODULE variable_mapping
   PUBLIC :: &
     registerVar, &    ! Register a new AWCM variable
     getIndice, &      ! Get the corresponding indice for a variable
-    setupMapping      ! Setup the mappings and arrays and lock variable registration
+    setupMapping, &      ! Setup the mappings and arrays and lock variable registration
+    print_variable_registers
 
   PRIVATE :: &
-    check_size        ! Check the size of the variable register array and re-allocate as necessary
+    check_size, &        ! Check the size of the variable register array and re-allocate as necessary
     search_registers  ! search the register array by name for a given variable 
 
 CONTAINS
 
   ! Register a new AWCM variable
-  SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, saved, req_restart )
+  SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart )
     IMPLICIT NONE
+    CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
+    LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
+    
 
     ! Ensure that the mapping has not already been set
     IF( indicesReady ) THEN
@@ -50,13 +57,15 @@ CONTAINS
       CALL check_size
 
       ! put a new variable in the register array
+      ! TODO: make sure that adapted are also interpolated, etc.
       n_vars_registered = n_vars_registered + 1
-      variableRegisterArray(n_vars_registered)%var_name    =     var_name 
-      variableRegisterArray(n_vars_registered)%integrated  =     integrated
-      variableRegisterArray(n_vars_registered)%adapt       =     adapt
-      variableRegisterArray(n_vars_registered)%interpolate =     interpolate
-      variableRegisterArray(n_vars_registered)%saved       =     saved
-      variableRegisterArray(n_vars_registered)%req_restart =     req_restart
+      variableRegisterArray(n_vars_registered)%var_name         =     var_name 
+      variableRegisterArray(n_vars_registered)%integrated       =     integrated
+      variableRegisterArray(n_vars_registered)%adapt(0:1)       =     adapt(0:1)
+      variableRegisterArray(n_vars_registered)%interpolate(0:1) =     interpolate(0:1)
+      variableRegisterArray(n_vars_registered)%exact(0:1)       =     exact(0:1)
+      variableRegisterArray(n_vars_registered)%saved            =     saved
+      variableRegisterArray(n_vars_registered)%req_restart      =     req_restart
 
     END IF
 
@@ -65,8 +74,9 @@ CONTAINS
   ! Get the indice corresponding to a variable
   FUNCTION getIndice( var_name )
     IMPLICIT NONE
+    INTEGER :: getIndice
     CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
-
+    
 
     ! Ensure that the mapping has been set
     IF( .NOT. indicesReady ) THEN
@@ -74,13 +84,84 @@ CONTAINS
       CALL parallel_finalize(); STOP 
     END IF
 
+    getIndice = search_registers( var_name )
+
   END FUNCTION
  
 
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
   SUBROUTINE setupMapping()
+    USE util_mod
     IMPLICIT NONE
+    INTEGER :: i, n_var_next, n_var_backfill
+    TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: sorted_registers
+      
   
+    ! Sort the registered variables  ! TODO: make this a stable sort.  The backfilling is reversing the order
+    ALLOCATE( sorted_registers( n_vars_registered ) )
+
+    ! Separate integrated from additional
+    n_var_next = 1
+    n_var_backfill = n_vars_registered
+    DO i = 1,n_vars_registered
+      IF ( variableRegisterArray(n_vars_registered)%integrated ) THEN
+        sorted_registers(n_var_next) = variableRegisterArray(i)  
+        n_var_next = n_var_next + 1 
+      ELSE
+        sorted_registers(n_var_backfill) = variableRegisterArray(i)  
+        n_var_backfill = n_var_backfill - 1
+      END IF    
+    END DO
+    variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+
+    ! sort interpolated from non-interpolated additional
+    n_var_backfill = n_vars_registered
+    DO i = n_var_next,n_vars_registered
+      IF ( COUNT( variableRegisterArray(n_vars_registered)%interpolate(0:1) ) .GT. 0 ) THEN
+        sorted_registers(n_var_next) = variableRegisterArray(i)  
+        n_var_next = n_var_next + 1 
+      ELSE
+        sorted_registers(n_var_backfill) = variableRegisterArray(i)  
+        n_var_backfill = n_var_backfill - 1
+      END IF    
+    END DO
+    variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+
+    ! Get counts to allocate mappings and set globals
+    n_var = n_vars_registered
+    n_integrated = 0
+    n_var_additional = 0
+    DO i = 1,n_vars_registered
+      IF ( variableRegisterArray(n_vars_registered)%integrated ) THEN
+        n_integrated = n_integrated + 1
+      ELSE
+        n_var_additional = n_var_additional + 1 
+      END IF
+    END DO
+
+    ! Allocate the mappings
+    CALL alloc_variable_mappings
+
+    ! Initialize the mappings
+    n_var_adapt(:,0:1)          = .FALSE. 
+    n_var_interpolate(:,0:1)    = .FALSE.
+    n_var_exact_soln(:,0:1)     = .FALSE. 
+    n_var_save                  = .FALSE. 
+    n_var_req_restart           = .FALSE. 
+
+
+    DO i = 1,n_vars_registered
+
+       WRITE (u_variable_names(i), u_variable_names_fmt) variableRegisterArray(n_vars_registered)%var_name
+       n_var_adapt(i,0:1)          = .FALSE. 
+       n_var_interpolate(i,0:1)    = .FALSE.
+       n_var_exact_soln(i,0:1)     = .FALSE. 
+       n_var_save(i)               = .FALSE. 
+       n_var_req_restart(i)        = .FALSE. 
+
+    END DO
+
+    ! Lock in the variables
     indicesReady = .TRUE.
 
   END SUBROUTINE setupMapping
@@ -88,7 +169,7 @@ CONTAINS
   ! Check the size of the variable register array and re-allocate as necessary
   SUBROUTINE check_size()
     IMPLICIT NONE
-    VARIABLE_REGISTER, ALLOCATABLE, DIMENSION(:) :: tmpRegisters
+    TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: tmpRegisters
     INTEGER, PARAMETER :: grow_size = 10      ! Number of elements to add when growing array
 
 
@@ -120,6 +201,7 @@ CONTAINS
   FUNCTION search_registers( var_name )
     IMPLICIT NONE
     CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
+    INTEGER :: search_registers
 
     INTEGER :: i
 
@@ -141,17 +223,19 @@ CONTAINS
   SUBROUTINE print_variable_registers( FULL )
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: FULL
+
     LOGICAL :: print_full = .FALSE.
+    INTEGER :: i
 
     IF ( PRESENT(FULL) ) print_full = FULL
 
     IF ( par_rank .EQ. 0 ) THEN
       PRINT *, '*************** Variables Registered ***************'
-      IF( print_full ) WRITE(*,'(30A, 8A,8A,8A,8A,8A)') 'Name','INTGRT', 'ADPT', 'INTERP', 'SAVED', 'RESTART' 
+      IF( print_full ) WRITE(*,'(A30, 5L8 )') 'Name','INTGRT', 'ADPT', 'INTERP', 'SAVED', 'RESTART' 
       DO i = 1,n_vars_registered
         IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
-          WRITE (*, u_variable_names_fmt)         &
-            variableRegisterArray(i)%var_name,    & 
+          WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
+          WRITE (*, '(5L8)') & 
             variableRegisterArray(i)%integrated,  &  
             variableRegisterArray(i)%adapt,       &       
             variableRegisterArray(i)%interpolate, & 
@@ -164,7 +248,7 @@ CONTAINS
       PRINT *, '****************************************************'
     END IF
 
-  END SUBROUTINE print_variable_registers( FULL )
+  END SUBROUTINE print_variable_registers
 
 
 END MODULE 
