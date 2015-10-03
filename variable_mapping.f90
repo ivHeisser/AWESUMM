@@ -17,6 +17,7 @@ MODULE variable_mapping
     LOGICAL :: exact(0:1)
     LOGICAL :: saved
     LOGICAL :: req_restart
+    LOGICAL :: front_load          ! Send the variable to the front of its resepected block
   END TYPE VARIABLE_REGISTER
 
   ! Private variables for registering variables
@@ -35,16 +36,21 @@ MODULE variable_mapping
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
-    search_registers  ! search the register array by name for a given variable 
+    search_registery, &  ! search the variable registery array by name for a given variable 
+    sort_registery       ! sort the registry array for optimized interaction with the database 
 
 CONTAINS
 
   ! Register a new AWCM variable
-  SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart )
+  SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     IMPLICIT NONE
     CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
-    
+    LOGICAL, OPTIONAL, INTENT(IN) :: FRONT_LOAD
+
+    LOGICAL :: do_front_load = .FALSE.
+
+    IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
     ! Ensure that the mapping has not already been set
     IF( indicesReady ) THEN
@@ -52,7 +58,7 @@ CONTAINS
       CALL parallel_finalize(); STOP 
     END IF
 
-    IF( search_registers( var_name ) .NE. 0 ) THEN  ! variable name currently not registered
+    IF( search_registery( var_name ) .NE. 0 ) THEN  ! variable name currently not registered
  
       CALL check_size
 
@@ -66,6 +72,7 @@ CONTAINS
       variableRegisterArray(n_vars_registered)%exact(0:1)       =     exact(0:1)
       variableRegisterArray(n_vars_registered)%saved            =     saved
       variableRegisterArray(n_vars_registered)%req_restart      =     req_restart
+      variableRegisterArray(n_vars_registered)%front_load       =     do_front_load 
 
     END IF
 
@@ -84,19 +91,17 @@ CONTAINS
       CALL parallel_finalize(); STOP 
     END IF
 
-    getIndice = search_registers( var_name )
+    getIndice = search_registery( var_name )
 
   END FUNCTION
- 
 
-  ! Setup the mappings and allocate all AWCM adaptation/save arrays
-  SUBROUTINE setupMapping()
-    USE util_mod
+  SUBROUTINE sort_registery() 
     IMPLICIT NONE
-    INTEGER :: i, n_var_next, n_var_backfill
     TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: sorted_registers
-      
-  
+    INTEGER :: i, j, block_start
+    INTEGER :: n_var_next, n_var_backfill, n_int, n_interp, n_add
+    INTEGER :: block_size(1:3)
+
     ! Sort the registered variables  ! TODO: make this a stable sort.  The backfilling is reversing the order
     ALLOCATE( sorted_registers( n_vars_registered ) )
 
@@ -104,7 +109,7 @@ CONTAINS
     n_var_next = 1
     n_var_backfill = n_vars_registered
     DO i = 1,n_vars_registered
-      IF ( variableRegisterArray(n_vars_registered)%integrated ) THEN
+      IF ( variableRegisterArray(i)%integrated ) THEN
         sorted_registers(n_var_next) = variableRegisterArray(i)  
         n_var_next = n_var_next + 1 
       ELSE
@@ -112,12 +117,17 @@ CONTAINS
         n_var_backfill = n_var_backfill - 1
       END IF    
     END DO
+    n_int = n_var_next - 1 
+
     variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+    DO i = n_var_next,n_vars_registered
+      variableRegisterArray(i) = sorted_registers(n_vars_registered - i + n_var_next)  ! correct order from backfill 
+    END DO
 
     ! sort interpolated from non-interpolated additional
     n_var_backfill = n_vars_registered
     DO i = n_var_next,n_vars_registered
-      IF ( COUNT( variableRegisterArray(n_vars_registered)%interpolate(0:1) ) .GT. 0 ) THEN
+      IF ( COUNT( variableRegisterArray(i)%interpolate(0:1) ) .GT. 0 ) THEN
         sorted_registers(n_var_next) = variableRegisterArray(i)  
         n_var_next = n_var_next + 1 
       ELSE
@@ -126,6 +136,45 @@ CONTAINS
       END IF    
     END DO
     variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+    DO i = n_var_next,n_vars_registered
+      variableRegisterArray(i) = sorted_registers(n_vars_registered - i + n_var_next)  ! correct order from backfill 
+    END DO
+    n_interp = n_var_next - 1 - n_int
+    n_add = n_vars_registered - n_var_next + 1
+
+    ! Front load each section by flag
+    block_size(1:3) = (/n_int, n_interp, n_add/)
+    block_start = 1
+    n_var_next = 1
+    DO j = 1,3
+      DO i = block_start, block_start + block_size(j) - 1
+        IF ( variableRegisterArray(i)%front_load ) THEN
+          sorted_registers(n_var_next) = variableRegisterArray(i)  
+          n_var_next = n_var_next + 1 
+        END IF    
+      END DO
+      DO i = block_start, block_start + block_size(j) - 1
+        IF ( .NOT. variableRegisterArray(i)%front_load ) THEN
+          sorted_registers(n_var_next) = variableRegisterArray(i)  
+          n_var_next = n_var_next + 1 
+        END IF    
+      END DO
+      block_start = block_start + block_size(j)
+    END DO
+
+
+  END SUBROUTINE sort_registery
+
+
+
+  ! Setup the mappings and allocate all AWCM adaptation/save arrays
+  SUBROUTINE setupMapping()
+    USE util_mod
+    IMPLICIT NONE
+    INTEGER :: i
+     
+    CALL sort_registery() 
+  
 
     ! Get counts to allocate mappings and set globals
     n_var = n_vars_registered
@@ -198,19 +247,19 @@ CONTAINS
   END SUBROUTINE
 
   ! search the register array by name for a given variable 
-  FUNCTION search_registers( var_name )
+  FUNCTION search_registery( var_name )
     IMPLICIT NONE
     CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
-    INTEGER :: search_registers
+    INTEGER :: search_registery
 
     INTEGER :: i
 
-    search_registers = 0  ! Default value indicating failure
+    search_registery = 0  ! Default value indicating failure
 
     ! Do a linear search through all vars
     DO i = 1, n_vars_registered
       IF( var_name == variableRegisterArray(i)%var_name ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
-        search_registers = i
+        search_registery = i
         EXIT
       END IF
     END DO
