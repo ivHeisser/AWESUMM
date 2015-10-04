@@ -1421,7 +1421,7 @@ void AMR::create_box_tree (const bool flag) {
   Node* c [8];                                                    // box corners, 2 or 3-D
   for ( int i = f->get_number_of_trees()-1; i >= 0; --i ) {
     
-    c[0] = (f->get_trees())[i]->get_root();                   // node 0 or the box:
+    c[0] = (f->get_trees()).at(i)->get_root();                   // node 0 or the box:
     int  c0c[3] = { c[0]->ii[0], c[0]->ii[1], 0 };            // node c[0] coordinates
     int upl[3] = { g->FINEST_MESH[0], g->FINEST_MESH[1], 1 }; // upper domain limits
     if (g->DIM_NUM == 3) {
@@ -1949,7 +1949,7 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
   for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
     //for (int si=0; si<f->get_number_of_trees(); ++si ) {
     int main_index = 0;
-    path_node   [0] = (f->get_trees())[si]->get_root();
+    path_node   [0] = (f->get_trees()).at(si)->get_root();
     path_cindex [0] = 0;
     Node *node = path_node [0];
 
@@ -2066,7 +2066,7 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
   
   for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
     int main_index = 0;
-    path_node   [0] = (f->get_trees())[si]->get_root();
+    path_node   [0] = (f->get_trees()).at(si)->get_root();
     path_cindex [0] = 0;
     Node *node = path_node [0];
 
@@ -2149,7 +2149,7 @@ void AMR::set_points_ensght (FILE *file, const bool binary, const int val_index,
   
   for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
     int main_index = 0;
-    path_node   [0] = (f->get_trees())[si]->get_root();
+    path_node   [0] = (f->get_trees()).at(si)->get_root();
     path_cindex [0] = 0;
     Node *node = path_node [0];
 
@@ -2388,7 +2388,7 @@ void AMR::fill_record_vector () {
     
     for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
       int main_index = 0;
-      path_node   [0] = (f->get_trees())[si]->get_root();
+      path_node   [0] = (f->get_trees()).at(si)->get_root();
       path_cindex [0] = 0;
       Node *node = path_node [0];
 

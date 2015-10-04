@@ -355,7 +355,7 @@ Forest::Forest ( const int* const x, Global_variables* gl, Memory_management* mm
   int i, coord[DIM_MAX];                    // temporary coordinates
   for ( i=0; i<DIM_NUM; ++i) coord[i] = 0;
   
-  trees = new Tree* [number_of_trees];               /* populate the forest */
+  //trees = new Tree* [number_of_trees];               /* populate the forest */
   for (int si=0; si<number_of_trees; ++si)
   {  
     int a_proc = par_rank;                                 // set processor number to
@@ -428,7 +428,10 @@ void Forest::addTree( const int treeID, const int coord[], const int a_proc )
 #endif //TREE_VERSION
       
   set_type_level (a, a_proc);
-  trees[treeID] = new Tree (a,x_space,g,this,m,a_proc);  // grow tree from that root
+  //trees[treeID] = new Tree (a,x_space,g,this,m,a_proc);  // grow tree from that root
+
+  //! Only add a tree if it doesn't already exist
+  if ( treeMap.find(treeID) == treeMap.end() ) treeMap[treeID] = new Tree (a,x_space,g,this,m,a_proc);  // grow tree from that root
       
 }
 
@@ -438,13 +441,19 @@ Forest::~Forest()
   delete_the_forest();     // delete as much nodes as possible
   //                       //  through depth first tree search
   
-  for (int i=0; i<this->number_of_trees; ++i) {
+  /*for (int i=0; i<this->number_of_trees; ++i) {
     if ( trees[i] ) {
       delete trees[i];     // delete each tree separately
       trees[i] = 0;
     }
+  }*/
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++)
+  {
+    delete itr->second;
   }
-  delete[] trees;          // delete array of pointers to trees
+
+  //delete[] trees;          // delete array of pointers to trees
+  treeMap.clear();
   delete[] PERIODIC;       //  and other arrays ...
 
 #ifndef FIX_OPT1_FACTOR_DATABASE_TREE
@@ -483,11 +492,11 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
   
   for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
     
-    if (trees[si]->get_proc() != this->par_rank) continue;      // skip trees of the other processors
+    if ( treeMap[si]->get_proc() != this->par_rank) continue;      // skip trees of the other processors
     tree_LB_weight[si] = 0;                                     // write tree statistics
     
     main_index = 0;                                             // to which position path_...[] is filled
-    Node *node = path_node[0] = trees[si]->get_root();          // initialize path's beginning
+    Node *node = path_node[0] = treeMap[si]->get_root();          // initialize path's beginning
     path_cindex[0] = 0;                                         // ...
 
     
@@ -543,19 +552,19 @@ void Forest::update_proc_info (const int*const new_procs) {
   
   for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
     
-    if (trees[si]->get_proc() == new_procs[si] ) continue;
+    if (treeMap[si]->get_proc() == new_procs[si] ) continue;
     // skip trees which do not change owner processor
     // and update the others:
     
     
     // 1) tree->proc
-    old_proc = trees[si]->get_proc();
-    trees[si]->set_proc( new_procs[si] );
+    old_proc = treeMap[si]->get_proc();
+    treeMap[si]->set_proc( new_procs[si] );
     
     
     // 2) link-lists for each node
     main_index = 0;                                             // to which position path_...[] is filled
-    Node *node = path_node[0] = trees[si]->get_root();          // initialize path's beginning
+    Node *node = path_node[0] = treeMap[si]->get_root();          // initialize path's beginning
     path_cindex[0] = 0;                                         // ...
     
     while (true) {                                  // the main cycle ===============================
@@ -632,7 +641,8 @@ int Forest::get_proc_by_coordinates (const int x[], const int xlevel) const
   }
   
   //return index_in_tree_array;
-  return trees[index_in_tree_array]->get_proc();
+  //return treeMap[index_in_tree_array]->get_proc();
+  return treeMap.at(index_in_tree_array)->get_proc();
 }
 
 int Forest::add_by_coordinates (const int x[], const int xlevel,
@@ -676,7 +686,7 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
 #endif
   
   
-  return trees[index_in_tree_array]->
+  return treeMap[index_in_tree_array]->
     add_by_coordinates (index_on_finest_mesh, output_node, id_in, front_tll_marker);
   
 }
@@ -710,7 +720,7 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   
 
   return
-    trees[index_in_tree_array]->
+    treeMap[index_in_tree_array]->
     test_by_coordinates_1 (index_on_finest_mesh);
   
   //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
@@ -722,8 +732,8 @@ Node* Forest::get_root_by_jmax_coordinates (const int x[]) {
   while (dim--) {
     index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
   }
-  return trees[index_in_tree_array]->get_root();
-//    return trees[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->get_root();
+  return treeMap[index_in_tree_array]->get_root();
+//    return treeMap[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->get_root();
 }
 
 
@@ -759,7 +769,7 @@ void Forest::get_function_by_jmax_coordinates (const int* const x,
 #endif
   
   // the required function values are here
-  Value* vals = trees[index_in_tree_array]->test_by_coordinates_nonzero (x);
+  Value* vals = treeMap[index_in_tree_array]->test_by_coordinates_nonzero (x);
 //  Value* vals = trees[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->test_by_coordinates_nonzero (x);
 
   for (int pos=*i_low-1; pos < *i_high; ++pos)
@@ -1878,7 +1888,7 @@ bool Forest::search_smallest_amr (Node** box, int& side,
 void Forest::make_amr_box (const int tree_number, Node**box,
 			   const std::vector< int > & i_p, const std::vector< int > & xyz)
 {
-  box[0] = trees[tree_number]->get_root ();
+  box[0] = treeMap[tree_number]->get_root ();
   
   for (int i=1; i<=g->LEAVES; ++i) {          // 00 01 10 11
     std::vector< int > xyz_copy = xyz;
@@ -1890,7 +1900,7 @@ void Forest::make_amr_box (const int tree_number, Node**box,
     }
     //printf ("\tbox[%d] <-> tree %d\n",i,tree_number_copy);
     box[i] =
-      trees[tree_number_copy]->get_root ();
+      treeMap[tree_number_copy]->get_root ();
     //printf ("\tcoord= %d %d\n",box[i]->ii[0],box[i]->ii[1]);
   }
 }
@@ -2116,7 +2126,7 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
 void Forest::clean_the_forest ()
 {
   //print_info(1,0);
-  if (trees==NULL) return;                                   // there are no trees -----------------
+  if (treeMap.empty()) return;                                   // there are no trees -----------------
   
   int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
   vector <Node*> path_node (depth, (Node*) 0);               // current path
@@ -2126,7 +2136,7 @@ void Forest::clean_the_forest ()
   for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
     
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( !(path_node[0]->id & (significant_id | adjacent_id | ghost_id))) { // treat tree roots
@@ -2248,9 +2258,9 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
     
     int main_index = 0;                                        // to which position path_...[] is filled
     if (mode)
-      path_node[0] = trees[t_num[2*i]-1]->get_root();         // initialize path's beginning
+      path_node[0] = treeMap[t_num[2*i]-1]->get_root();         // initialize path's beginning
     else
-      path_node[0] = trees[t_num[i]-1]->get_root();
+      path_node[0] = treeMap[t_num[i]-1]->get_root();
     
     path_cindex [0] = 0;       // 0-x, 1-y, 3-z, i.e. direction-1
     Node *node = path_node [0];
@@ -2335,13 +2345,13 @@ void Forest::delete_the_forest (int proc_to_exempt)
   
 
   for (int si=0; si < number_of_trees; ++si )               // for each tree ----------------------
-    if (trees[si]->get_proc() != proc_to_exempt) {
+    if (treeMap[si]->get_proc() != proc_to_exempt) {
       //bool verb=1;
       //if (par_rank !=0 ) verb = false;
       //if (verb) printf ("# proc=%d, tree number %d, proc=%d, proc_to_exempt=%d\n",par_rank,si,trees[si]->get_proc(),proc_to_exempt);
       //if (si!=0) verb = 0;
       int main_index = 0;                                        // to which position path_...[] is filled
-      path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+      path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
       path_cindex [0] = 0;                                        // ...
       Node *node = path_node [0];
       
@@ -2389,11 +2399,11 @@ void Forest::delete_the_forest (int proc_to_exempt)
 	path_cindex [i] = 0;                                      // ...
       }
       
-      if ( trees[si]->get_root()->get_tlp() )
+      if ( treeMap[si]->get_root()->get_tlp() )
 	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
-	trees[si]->get_root()->get_tlp()->tlp_node_exclude (trees[si]->get_root());
-      trees[si]->get_root()->id = intermediate_id;
-      trees[si]->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+	treeMap[si]->get_root()->get_tlp()->tlp_node_exclude (treeMap[si]->get_root());
+      treeMap[si]->get_root()->id = intermediate_id;
+      treeMap[si]->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
     }
   //   for each tree ----------------------
 #else //TREE_VERSION
@@ -2485,7 +2495,7 @@ void Forest::print_info (bool verb, int print_tree_number)
 {
 #ifdef EBUG_SAFE
   std::cout << "Database info: (tree) at processor" << par_rank << "\n";
-  if (trees==NULL) {                                         // there are no trees -----------------
+  if (treeMap.empty()) {                                         // there are no trees -----------------
     cout << " There are no trees\n";
     return;
   }
@@ -2507,7 +2517,7 @@ void Forest::print_info (bool verb, int print_tree_number)
     if (verb) printf ("#  tree number %d\n",si);
     
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if (verb) {
@@ -2704,7 +2714,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 //   printf ("looking at node (");
 //   for (int i=0; i<DIM_NUM; ++i ) printf (" %d ",node->ii[i]); printf (")\n");
   
-  int current_size = trees[0]->tsize >> node->level;
+  int current_size = treeMap[0]->tsize >> node->level;
   int max_child_level = 0;
   for ( int ch_num=node->num_leaves-1; ch_num >= 0; --ch_num )
     if ( ( node->leaves[ch_num] != 0 ) &&
@@ -2834,7 +2844,7 @@ void Forest::add_central_amr_nodes () {
   
   for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
 
@@ -2932,7 +2942,7 @@ void Forest::add_central_amr_nodes () {
 //   using depth-first search and adding all the roots
 void Forest::make_amr () {
 #if TREE_VERSION == 0
-  if (trees==NULL) return;  // there are no trees
+  if (treeMap.empty()) return;  // there are no trees
   
   join_sig_path_for_amr ();
   add_central_amr_nodes ();
@@ -2983,12 +2993,12 @@ void Forest::join_sig_path_for_amr () {
   
   for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( (node->id == intermediate_id) ||                           // treat tree roots
 	 (node->id == zero_id) ) {
-      trees[si]->
+      treeMap[si]->
 	add_by_coordinates( node->ii, tmp,                          // add root as a normal node
 			    id_of_added_amr, front_of_added );
       num_sig_added ++;
@@ -3049,7 +3059,7 @@ void Forest::join_sig_path_for_amr () {
 	      *sig_tlp = &f_sig;                                    // ...
 	    
 	    if (node_tlp == 0) {
-	      set_type_level (node, trees[si]->get_proc());
+	      set_type_level (node, treeMap[si]->get_proc());
 	    } else {
 	      node_tlp->tlp_node_exclude (node);                  // than move it into 
 	    }
@@ -3102,7 +3112,7 @@ void Forest::count_nodes_to_visualize () {
   
   for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     stat_nnodes ++;
@@ -3214,7 +3224,7 @@ void Forest::reshuffle () {
   return;
 
   for (int si=0; si<number_of_trees; ++si)
-    trees[si]->reshuffle(trees[si]->get_root());
+    treeMap[si]->reshuffle(treeMap[si]->get_root());
 }
 
 void Tree::reshuffle (Node* root) {

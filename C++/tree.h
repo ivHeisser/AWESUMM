@@ -27,6 +27,7 @@ typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 
 #endif
 
 #include <vector>
+#include <map>
 #include <bitset>
 using std::vector;
 
@@ -467,7 +468,8 @@ class Forest
   inline int get_stat_nnodes () const { return stat_nnodes; }
   void count_nodes_to_visualize ();
   inline int get_number_of_trees () const { return number_of_trees; }
-  inline Tree** get_trees () const { return trees; }
+  //inline Tree** get_trees () const { return trees; }
+  inline const std::map<int, Tree*> &get_trees () const { return treeMap; }  //! Pass by reference TODO: might not be able to pass as const
   inline int get_x_space () const { return x_space; }
 
   bool found_nonzero_child_link (const Node*, int&, const int&, int&);
@@ -510,7 +512,8 @@ class Forest
   Global_variables *g;
   const Memory_management *m;  //! ERIC: made constant
   int number_of_trees;
-  Tree **trees;                   // the trees of the forest be stored here
+  //Tree **trees;                   // the trees of the forest be stored here
+  std::map<int, Tree*> treeMap;     // the trees of the forest be stored here
   int stat_nnodes;                // total number of nodes to visualize
   
   
