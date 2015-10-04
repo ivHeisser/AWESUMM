@@ -44,7 +44,7 @@ CONTAINS
   ! Register a new AWCM variable
   SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     IMPLICIT NONE
-    CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
+    CHARACTER (LEN=*), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
     LOGICAL, OPTIONAL, INTENT(IN) :: FRONT_LOAD
 
@@ -58,7 +58,7 @@ CONTAINS
       CALL parallel_finalize(); STOP 
     END IF
 
-    IF( search_registery( var_name ) .NE. 0 ) THEN  ! variable name currently not registered
+    IF( search_registery( var_name ) .EQ. 0 ) THEN  ! variable name currently not registered
  
       CALL check_size
 
@@ -82,7 +82,7 @@ CONTAINS
   FUNCTION getIndice( var_name )
     IMPLICIT NONE
     INTEGER :: getIndice
-    CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
+    CHARACTER (LEN=*), INTENT(IN) :: var_name
     
 
     ! Ensure that the mapping has been set
@@ -161,6 +161,8 @@ CONTAINS
       END DO
       block_start = block_start + block_size(j)
     END DO
+    variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+
 
 
   END SUBROUTINE sort_registery
@@ -180,11 +182,15 @@ CONTAINS
     n_var = n_vars_registered
     n_integrated = 0
     n_var_additional = 0
+    n_var_exact = 0
     DO i = 1,n_vars_registered
-      IF ( variableRegisterArray(n_vars_registered)%integrated ) THEN
+      IF ( variableRegisterArray(i)%integrated ) THEN
         n_integrated = n_integrated + 1
       ELSE
         n_var_additional = n_var_additional + 1 
+      END IF
+      IF ( COUNT( variableRegisterArray(i)%exact(0:1) ) .GT. 0 ) THEN
+        n_var_exact = n_var_exact + 1
       END IF
     END DO
 
@@ -201,7 +207,7 @@ CONTAINS
 
     DO i = 1,n_vars_registered
 
-       WRITE (u_variable_names(i), u_variable_names_fmt) variableRegisterArray(n_vars_registered)%var_name
+       WRITE (u_variable_names(i), u_variable_names_fmt) variableRegisterArray(i)%var_name
        n_var_adapt(i,0:1)          = .FALSE. 
        n_var_interpolate(i,0:1)    = .FALSE.
        n_var_exact_soln(i,0:1)     = .FALSE. 
@@ -249,13 +255,12 @@ CONTAINS
   ! search the register array by name for a given variable 
   FUNCTION search_registery( var_name )
     IMPLICIT NONE
-    CHARACTER (LEN=u_variable_name_len), INTENT(IN) :: var_name
+    CHARACTER (LEN=*), INTENT(IN) :: var_name
     INTEGER :: search_registery
 
     INTEGER :: i
 
     search_registery = 0  ! Default value indicating failure
-
     ! Do a linear search through all vars
     DO i = 1, n_vars_registered
       IF( var_name == variableRegisterArray(i)%var_name ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
@@ -271,7 +276,7 @@ CONTAINS
   !     FULL: Print out all array information
   SUBROUTINE print_variable_registers( FULL )
     IMPLICIT NONE
-    LOGICAL, OPTIONAL :: FULL
+    LOGICAL, OPTIONAL, INTENT(IN) :: FULL
 
     LOGICAL :: print_full = .FALSE.
     INTEGER :: i
@@ -280,11 +285,11 @@ CONTAINS
 
     IF ( par_rank .EQ. 0 ) THEN
       PRINT *, '*************** Variables Registered ***************'
-      IF( print_full ) WRITE(*,'(A30, 5L8 )') 'Name','INTGRT', 'ADPT', 'INTERP', 'SAVED', 'RESTART' 
+      IF( print_full ) WRITE(*,'(A30, 5A8 )') 'Name','INTGRT', 'ADPT', 'INTERP', 'SAVED', 'RESTART' 
       DO i = 1,n_vars_registered
         IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
           WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
-          WRITE (*, '(5L8)') & 
+          WRITE (*, '(8L8)') & 
             variableRegisterArray(i)%integrated,  &  
             variableRegisterArray(i)%adapt,       &       
             variableRegisterArray(i)%interpolate, & 
