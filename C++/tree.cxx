@@ -294,18 +294,21 @@ void Node::zero_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
 /*--------------------------------------------------------------------------------------------*/
 // x[]+1 (non periodic), or x[] (periodic) gives the number of point on edge, from which trees will grow
 // procs[number_of_trees] - to which processor each tree belong (not defined for single processor case)
-Forest::Forest (const int* const x,
-		Global_variables* gl,
-		Memory_management* mm,
-		const int*const procs )
-  :  g(gl), m(mm),
-     DIM_NUM(gl->DIM_NUM), J_MAX(gl->J_MAX),
-     J_TREE(gl->J_TREE), VAL_NUM(gl->VAL_NUM), VAL_NUM_I(gl->VAL_NUM_I),
+Forest::Forest ( const int* const x, Global_variables* gl, Memory_management* mm, const int * const procs ) :  
+  g(gl), 
+  m(mm),
+  DIM_NUM(gl->DIM_NUM), 
+  J_MAX(gl->J_MAX),
+  J_TREE(gl->J_TREE), 
+  VAL_NUM(gl->VAL_NUM), 
+  VAL_NUM_I(gl->VAL_NUM_I),
 #if TREE_VERSION == 1
-     QUAD(1<<DIM_NUM),
+  QUAD(1<<DIM_NUM),
 #endif //TREE_VERSION
-     par_rank(gl->par_rank), par_size(gl->par_size),
-     f_sig(gl), f_gho(gl)
+  par_rank(gl->par_rank), 
+  par_size(gl->par_size),
+  f_sig(gl), 
+  f_gho(gl)
 {
   
   PERIODIC = new int [DIM_NUM];
@@ -349,58 +352,27 @@ Forest::Forest (const int* const x,
     opt1_factor [dim+1] = opt1_factor [dim] * ((FINEST_MESH[dim] >> x_space_pos) + 1 - PERIODIC[dim]);
   //                                                     // ..............................
   
-
   int i, coord[DIM_MAX];                    // temporary coordinates
   for ( i=0; i<DIM_NUM; ++i) coord[i] = 0;
   
   trees = new Tree* [number_of_trees];               /* populate the forest */
-  
-  
   for (int si=0; si<number_of_trees; ++si)
-    {  
-#if TREE_VERSION == 0
-      Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root      
-      int a_proc = par_rank;                                 // set processor number to
-      if (par_size > 1) a_proc = procs[si];                  //  which the root belongs
-      
-      a->set_value_vector (VAL_NUM, VAL_NUM_I);
-      
-      //       if (!g->par_rank) {
-      // 	printf ("### tree %d: [ ",si+1);
-      // 	for ( i=0; i<DIM_NUM; ++i) printf ("%d ",coord[i]);
-      // 	printf ("] \t-> proc %d\n",a_proc);
-      //       }
-      
-#elif TREE_VERSION == 1
-      
-#ifdef EBUG_MM
-      printf ("$ creating root\n");
-#endif
-      Node *a = m->allocate_node ();           // MM analog ---------
-      a->data_ptr = 1;
-      a->id = intermediate_id;
-      int a_proc = par_rank;                                 // set processor number to
-      if (par_size > 1) a_proc = procs[si];                  //  which the root belongs
-      int dim = DIM_NUM;
-      do {
-	dim --;
-	a->ii [dim] = coord [dim];
-      } while (dim);                           // MM analog ---------
-      
-      
-#endif //TREE_VERSION
-      
-      set_type_level (a, a_proc);
-      trees[si] = new Tree (a,x_space,g,this,mm,a_proc);  // grow tree from that root
-      
-      coord[0] += x_space;                                        // lowest bit iteration step
-      for ( i=0; i<DIM_NUM-1; i++) {                     // upgrade the highest bits
-	if (coord[i] == x_space * (x[i]+1-PERIODIC[i]) ) {
-	  coord[i] = 0;
-	  coord[i+1] += x_space;
-	}
+  {  
+    int a_proc = par_rank;                                 // set processor number to
+    if (par_size > 1) a_proc = procs[si];              //  which the root belongs
+
+    addTree( si, coord, a_proc );
+
+    // Update coordinate for next tree
+    coord[0] += x_space;                                        // lowest bit iteration step
+    for ( i=0; i<DIM_NUM-1; i++) {                     // upgrade the highest bits
+	    if (coord[i] == x_space * (x[i]+1-PERIODIC[i]) ) {
+	      coord[i] = 0;
+  	    coord[i+1] += x_space;
       }
     }
+
+  }
   
   // allocate array of zero values
   zero_val = new Value [VAL_NUM];
@@ -422,7 +394,43 @@ Forest::Forest (const int* const x,
 }
 
 
-
+//! Add a tree to the forest
+//  treeID = tree id number
+//  proc = processor that this tree belongs to 
+void Forest::addTree( const int treeID, const int coord[], const int a_proc )
+{
+#if TREE_VERSION == 0
+  Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root      
+      
+  a->set_value_vector (VAL_NUM, VAL_NUM_I);
+      
+  //       if (!g->par_rank) {
+  // 	printf ("### tree %d: [ ",si+1);
+  // 	for ( i=0; i<DIM_NUM; ++i) printf ("%d ",coord[i]);
+  // 	printf ("] \t-> proc %d\n",a_proc);
+  //       }
+      
+#elif TREE_VERSION == 1
+      
+#ifdef EBUG_MM
+  printf ("$ creating root\n");
+#endif
+  Node *a = m->allocate_node ();           // MM analog ---------
+  a->data_ptr = 1;
+  a->id = intermediate_id;
+  int dim = DIM_NUM;
+  do {
+    dim --;
+    a->ii [dim] = coord [dim];
+  } while (dim);                           // MM analog ---------
+      
+      
+#endif //TREE_VERSION
+      
+  set_type_level (a, a_proc);
+  trees[treeID] = new Tree (a,x_space,g,this,m,a_proc);  // grow tree from that root
+      
+}
 
 
 Forest::~Forest()
@@ -983,13 +991,13 @@ Tree::Tree (Node* new_root,
 	    const int s,                 // ... max number of points on edge in the finest_mesh system
 	    Global_variables* gl,
 	    Forest* forest,
-	    Memory_management* mm, const int& proc_) :
-  proc(proc_), root(new_root)
+	    const Memory_management* mm, const int& proc_) :
+  root(new_root), proc(proc_)
 {
   // static members re-initialization
   f = forest;
   g = gl;
-  m = mm;
+  m = const_cast<Memory_management*>(mm);  //!< ERIC: const_cast is inappropriate
   tsize = s;
   tsize_pos = 0;
 
@@ -3324,7 +3332,7 @@ Memory_management::Memory_management (const int& dim, const int& f_num, const in
 }
 Memory_management::~Memory_management () {}
 inline Node* Memory_management::allocate_node () {}
-inline void Memory_management::deallocate_node (Node* n) {}
+inline void Memory_management::deallocate_node (Node* n) const {}
 
 #elif TREE_VERSION == 1
 
@@ -3433,7 +3441,7 @@ inline Node* Memory_management::allocate_nodes  // allocate regular group of the
 inline void Memory_management::deallocate_nodes   // delete regular nodes (clean_forest usage only!)
 ( Node* n,                                        // the main node to delete
   const int& n_lev                                // the level of the node to delete
-  )
+  ) const
 {
   if (IS_ODD == (n_lev & 1)) {
 #ifdef EBUG_MM
@@ -3473,8 +3481,8 @@ inline void Memory_management::deallocate_nodes   // delete regular nodes (clean
   }
 }
 
-inline void Memory_management::deallocate_nodes (Node* n) {}  // dummy function for childclustering_MM
-inline void Memory_management::deallocate_node (Node* n) { delete [] n; }  // delete tree root (~Tree usage only!)
+inline void Memory_management::deallocate_nodes (Node* n) const {}  // dummy function for childclustering_MM
+inline void Memory_management::deallocate_node (Node* n) const { delete [] n; }  // delete tree root (~Tree usage only!)
 
 
 #endif //TREE_VERSION
@@ -3657,7 +3665,7 @@ inline Node* Memory_management::allocate_node () {
   return n;
 }
 
-inline void Memory_management::deallocate_node (Node* n) {
+inline void Memory_management::deallocate_node (Node* n) const {
   delete n;
 }
 

@@ -110,17 +110,17 @@ class Memory_management
 #endif
  public:
   
-  inline void deallocate_node (Node*);
+  inline void deallocate_node (Node*) const;
   inline Node* allocate_node ();
   Memory_management (const int&, const int&, const int&, const int&, const int&);
   ~Memory_management ();
 
 #if TREE_VERSION == 1
  public:
-  inline void deallocate_nodes (Node*);
+  inline void deallocate_nodes (Node*) const;
   inline Node* allocate_nodes ();
 #ifdef childclustering_MM
-  inline void deallocate_nodes (Node*, const int&);
+  inline void deallocate_nodes (Node*, const int&) const;
   inline Node* allocate_nodes (const int&, Node*&, const int root_ch_index=0);
 #endif
  private:
@@ -283,7 +283,7 @@ class Tree
   static int tsize;                           // largest spacing (in finest_mesh units)
   static int tsize_pos;                       // ...
   
-  Tree (Node*, const int, Global_variables*, Forest*, Memory_management*, const int&);
+  Tree (Node*, const int, Global_variables*, Forest*, const Memory_management*, const int&);
   ~Tree ();
   int add_by_coordinates (const int[], Node*&, const int&, const int);
   P_SIZE test_by_coordinates_1 (const int[]);
@@ -459,6 +459,7 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
+  void addTree( const int treeID, const int coord[], const int a_proc );
   void delete_the_forest (int proc_to_exempt=-1);
 
   void print_info (bool verb=0, int print_tree_number=-1);
@@ -507,7 +508,7 @@ class Forest
   int x_space_pos,                // ...
     x_space;                      // ... spacing in the grid of tree roots
   Global_variables *g;
-  Memory_management *m;
+  const Memory_management *m;  //! ERIC: made constant
   int number_of_trees;
   Tree **trees;                   // the trees of the forest be stored here
   int stat_nnodes;                // total number of nodes to visualize
