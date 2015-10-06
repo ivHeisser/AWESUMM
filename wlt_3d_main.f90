@@ -407,7 +407,7 @@ PROGRAM wavelet_transform
      END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
-     
+
      CALL scales(flag,u, nwlt, n_var, n_var_adapt(:,flag),&
           n_var_index(:), scl, scl_fltwt)
 

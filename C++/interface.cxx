@@ -759,21 +759,21 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 //	printf ("DB_get_function_by_pointer()   PTR_LONGLONG  NOT  Defined   \n");
 //#endif
 
-#ifdef EBUG_SAFE
+//#ifdef EBUG_SAFE
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = (Value) 0.0;
-    printf ("WARNING: DB_get_function_by_pointer()\n");
-    printf ("DEBUG_SAFE forces zeroes into the function values for a zero pointer\n");
+    //printf ("WARNING: DB_get_function_by_pointer()\n");
+    //printf ("DEBUG_SAFE forces zeroes into the function values for a zero pointer\n");
   } else {                                                          // return function values
-#endif
+//#endif
     // ----- normal operational mode ------
     Value* vals = ((Node*) *p_in)->get_values();
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = vals [pos];
-#ifdef EBUG_SAFE
+//#ifdef EBUG_SAFE
   }
-#endif
+//#endif
 
 
 #ifdef monitor

@@ -460,6 +460,7 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
+  void clean_tree_map ();
   void addTree( const int treeID, const int coord[], const int a_proc );
   void delete_the_forest (int proc_to_exempt=-1);
 
@@ -514,6 +515,7 @@ class Forest
   int number_of_trees;
   //Tree **trees;                   // the trees of the forest be stored here
   std::map<int, Tree*> treeMap;     // the trees of the forest be stored here
+  vector<int> _procMap;       // internal copy of the procs.  Needed since sparse representation of the forest no longer has global data 
   int stat_nnodes;                // total number of nodes to visualize
   
   

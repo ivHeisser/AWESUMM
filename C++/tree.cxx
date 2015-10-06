@@ -310,7 +310,9 @@ Forest::Forest ( const int* const x, Global_variables* gl, Memory_management* mm
   f_sig(gl), 
   f_gho(gl)
 {
-  
+ 
+  printf("TEST: Forest Constructor...\n"); 
+
   PERIODIC = new int [DIM_NUM];
 #ifndef FIX_FINEST_MESH_DATABASE_TREE
   FINEST_MESH = new int [DIM_NUM];
@@ -355,9 +357,15 @@ Forest::Forest ( const int* const x, Global_variables* gl, Memory_management* mm
   int i, coord[DIM_MAX];                    // temporary coordinates
   for ( i=0; i<DIM_NUM; ++i) coord[i] = 0;
   
+  // Create a local copy of the processor map
+  _procMap.reserve( number_of_trees );
+  for (int si=0; si<number_of_trees; ++si) {
+    _procMap.push_back( procs[si] );
+  } 
+ 
   //trees = new Tree* [number_of_trees];               /* populate the forest */
-  for (int si=0; si<number_of_trees; ++si)
-  {  
+  //! add all trees initially.  This could be optimized for only the needed trees
+  for (int si=0; si<number_of_trees; ++si) {  
     int a_proc = par_rank;                                 // set processor number to
     if (par_size > 1) a_proc = procs[si];              //  which the root belongs
 
@@ -399,6 +407,7 @@ Forest::Forest ( const int* const x, Global_variables* gl, Memory_management* mm
 //  proc = processor that this tree belongs to 
 void Forest::addTree( const int treeID, const int coord[], const int a_proc )
 {
+  printf("TEST: Forest addtree...\n"); 
 #if TREE_VERSION == 0
   Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root      
       
@@ -478,7 +487,7 @@ Forest::~Forest()
 // (it may be different on another processor)
 //------------------------------------------------------------------------------------------------------
 int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
-  
+ printf("TEST: set_nwlt_per_tree...\n"); 
   if (number_of_trees != this->number_of_trees) return 1;
   
   int main_index,
@@ -490,13 +499,14 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
   vector <int>   path_cindex (depth,  0);                    // current child index
   
   
-  for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
-    
-    if ( treeMap[si]->get_proc() != this->par_rank) continue;      // skip trees of the other processors
+  //for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
+    if ( treeMap.at(si)->get_proc() != this->par_rank) continue;      // skip trees of the other processors
     tree_LB_weight[si] = 0;                                     // write tree statistics
     
     main_index = 0;                                             // to which position path_...[] is filled
-    Node *node = path_node[0] = treeMap[si]->get_root();          // initialize path's beginning
+    Node *node = path_node[0] = treeMap.at(si)->get_root();          // initialize path's beginning
     path_cindex[0] = 0;                                         // ...
 
     
@@ -505,21 +515,20 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
       totc = 0;
 
       if (found_nonzero_child_link (node,ci,ilow,totc)) {
-	main_index ++;
-	node = path_node [main_index] = node->get_child( ci );
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	//if (si==36) printf ("$NWLT$ - found_link   path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
-
+        main_index ++;
+        node = path_node [main_index] = node->get_child( ci );
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
+        //if (si==36) printf ("$NWLT$ - found_link   path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
       } else {
-	if (node->id & (significant_id | adjacent_id) ) tree_LB_weight[si]++;
-	//if (si==36) printf ("$NWLT$   path_node[%d] : %d %d, weight=%d\n",main_index,node->ii[0],node->ii[1],tree_LB_weight[si]);
-	main_index --;
-	if (main_index < 0) break;
+        if (node->id & (significant_id | adjacent_id) ) tree_LB_weight[si]++;
+        //if (si==36) printf ("$NWLT$   path_node[%d] : %d %d, weight=%d\n",main_index,node->ii[0],node->ii[1],tree_LB_weight[si]);
+        main_index --;
+        if (main_index < 0) break;
 	
-	path_node   [main_index+1] = 0;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
+        path_node   [main_index+1] = 0;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
       }
     }                                               // the main cycle ===============================
     
@@ -529,6 +538,7 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
     }
   }                                                 // for each tree -------------------------------
   
+  printf("TEST: set_nwlt_per_tree...DONE\n"); 
   return 0;
 }
 
@@ -536,10 +546,12 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
 
 //------------------------------------------------------------------------------------------------------
 // update tree-per-proc info:
+//  ERIC: appears to be a global operation (depending on the nature of new_procs, if that is a global map of which tree object migration).  This may cause some problems, since we can only see trees that are initialized on this current proc.  Will that have been updated at this point?  This could be an issue if other objects are expected to update.
 // 1) tree->proc, 2) link-lists for each node
 //------------------------------------------------------------------------------------------------------
 void Forest::update_proc_info (const int*const new_procs) {
   
+  printf("TEST: update_proc_info\n"); 
   int main_index,
     ilow,
     ci,
@@ -548,23 +560,29 @@ void Forest::update_proc_info (const int*const new_procs) {
     depth = g->J_MAX - g->J_TREE + 1;                        // max path length
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
+ 
+  // Update the dense processor map 
+  for (int si=0; si<number_of_trees; ++si) {
+    _procMap.push_back( new_procs[si] );
+  } 
   
-  
-  for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
+  //for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     
-    if (treeMap[si]->get_proc() == new_procs[si] ) continue;
+    if (treeMap.at(si)->get_proc() == new_procs[si] ) continue;  // ERIC: trees that do not exist in the sparse forest are not updated in anything....is this ok? 
     // skip trees which do not change owner processor
     // and update the others:
     
     
     // 1) tree->proc
-    old_proc = treeMap[si]->get_proc();
-    treeMap[si]->set_proc( new_procs[si] );
+    old_proc = treeMap.at(si)->get_proc();
+    treeMap.at(si)->set_proc( new_procs[si] );
     
     
     // 2) link-lists for each node
     main_index = 0;                                             // to which position path_...[] is filled
-    Node *node = path_node[0] = treeMap[si]->get_root();          // initialize path's beginning
+    Node *node = path_node[0] = treeMap.at(si)->get_root();          // initialize path's beginning
     path_cindex[0] = 0;                                         // ...
     
     while (true) {                                  // the main cycle ===============================
@@ -572,25 +590,24 @@ void Forest::update_proc_info (const int*const new_procs) {
       totc = 0;
       
       if (found_nonzero_child_link (node,ci,ilow,totc)) {
-	main_index ++;
-	node = path_node [main_index] = node->get_child( ci );
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	
+        main_index ++;
+        node = path_node [main_index] = node->get_child( ci );
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
       } else {
-	{
-	  Type_level *the_list = node->get_tlp();
-	  if (the_list) the_list->tlp_node_exclude (node);                 // exclude
-	  update_type_level ( node, old_proc, new_procs[si] );             // update proc
-	  if (the_list) the_list->tlp_node_include_f (node);               // include
-	}
+        {
+          Type_level *the_list = node->get_tlp();
+          if (the_list) the_list->tlp_node_exclude (node);                 // exclude
+          update_type_level ( node, old_proc, new_procs[si] );             // update proc
+          if (the_list) the_list->tlp_node_include_f (node);               // include
+        }
 	
-	main_index --;
-	if (main_index < 0) break;
+        main_index --;
+        if (main_index < 0) break;
 	
-	path_node   [main_index+1] = 0;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
+        path_node   [main_index+1] = 0;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
       }
     }                                               // the main cycle ===============================
     
@@ -633,6 +650,7 @@ void Forest::update_proc_info (const int*const new_procs) {
 
 int Forest::get_proc_by_coordinates (const int x[], const int xlevel) const
 {
+  //printf("TEST: Forest proc_by_coords...\n"); 
   int
     index_in_tree_array = 0,
     dim = DIM_NUM;
@@ -641,10 +659,11 @@ int Forest::get_proc_by_coordinates (const int x[], const int xlevel) const
   }
   
   //return index_in_tree_array;
-  //return treeMap[index_in_tree_array]->get_proc();
   return treeMap.at(index_in_tree_array)->get_proc();
 }
 
+
+//! ERIC: will need to add tree if it doesn't exists on this proc
 int Forest::add_by_coordinates (const int x[], const int xlevel,
 				Node*& output_node,
 				const int& id_in, const bool front)
@@ -684,20 +703,36 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
     exit (1);
   }
 #endif
+ 
+  // Add tree if it doesn't exist ERIC: optimize to one map search for both check and coordinate add
+  if ( treeMap.find(index_in_tree_array) == treeMap.end() ) {
+    // coord?
+    int root_coord[DIM_MAX];
+    int idim = DIM_NUM;
+    while (idim--) {
+      int signLoc = 1;                          //! For safety in the bitshift ERIC: optimize out?
+      if ( x[idim] < 0 ) signLoc = -1;
+      root_coord[idim] = abs(x[idim])<<(J_TREE - xlevel);  // Convert to root-level coordinate
+      root_coord[idim] *= signLoc * x_space;               // Re-introduce sign and convert to finest coordinates
+    }
+    int a_proc = par_rank;                                              // set processor number to
+    if (par_size > 1) a_proc = _procMap[index_in_tree_array];              //  which the root belongs
+    addTree( index_in_tree_array, root_coord, a_proc );                 // ERIC: potential error if root_coord is on the wrong level
+  }
   
-  
-  return treeMap[index_in_tree_array]->
+  return treeMap.at(index_in_tree_array)->
     add_by_coordinates (index_on_finest_mesh, output_node, id_in, front_tll_marker);
   
 }
 
 
-
+//! ERIC: Do not need to add tree to forest, only check if it exists
 P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   /* test the presence of the node                                           */
   /* return 1 and the pointer to it if the node is present,                  */
   /* 0 and NULL if not present (or intermediate)                             */
 {
+  //printf("TEST: Forest test_by_coords...\n"); 
   int index_in_tree_array = 0;
   {
     int dim = DIM_NUM;
@@ -719,25 +754,34 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
 #endif
   
 
-  return
-    treeMap[index_in_tree_array]->
-    test_by_coordinates_1 (index_on_finest_mesh);
+  // Check if tree exists ERIC: optimize to one map search for both check and coordinate add
+  if ( treeMap.find(index_in_tree_array) == treeMap.end() ) {
+    return
+      treeMap.at(index_in_tree_array)->
+      test_by_coordinates_1 (index_on_finest_mesh);
+  } else {
+    return (P_SIZE) 0; 
+  }
   
   //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
   //return res;
 }
+
+//! ERIC: add for safety, or simply check tree existance? PRILIMINARY CHECK AND THROW, SINCE THIS IS ONLY LOOKED AT IN THE VIS, AND WE CAN'T VIS NONEXISTANT DATA 
 Node* Forest::get_root_by_jmax_coordinates (const int x[]) {
+  printf("TEST: Forest root_by_jmax_coords...\n"); 
   int index_in_tree_array = 0;
   int dim = DIM_NUM;
   while (dim--) {
     index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
   }
-  return treeMap[index_in_tree_array]->get_root();
-//    return treeMap[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->get_root();
+  return treeMap.at(index_in_tree_array)->get_root();  // Will throw if the tree doesn't exist
+//    return treeMap.at(templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos))->get_root();
 }
 
 
 
+//! ERIC: add or check tree existance?
 void Forest::get_function_by_jmax_coordinates (const int* const x,
 					       const int*const i_low, const int*const i_high,
 					       Value* f_out)
@@ -745,6 +789,7 @@ void Forest::get_function_by_jmax_coordinates (const int* const x,
   /* return function and the pointer to it if the node is present,                  */
   /* 0 and NULL if not present (or intermediate)                             */
 {
+  //printf("TEST: Forest function_by_jmax_coords...\n"); 
   int index_in_tree_array = 0;
 #ifndef FIX_DIM_LOOPS_DATABASE_TREE
   int dim = DIM_NUM;
@@ -769,7 +814,7 @@ void Forest::get_function_by_jmax_coordinates (const int* const x,
 #endif
   
   // the required function values are here
-  Value* vals = treeMap[index_in_tree_array]->test_by_coordinates_nonzero (x);
+  Value* vals = treeMap.at(index_in_tree_array)->test_by_coordinates_nonzero (x);  // Throw if the tree doesn't exist
 //  Value* vals = trees[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->test_by_coordinates_nonzero (x);
 
   for (int pos=*i_low-1; pos < *i_high; ++pos)
@@ -1379,6 +1424,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 void Forest::interpolate (const Value*const x, Value* f, const int xsize, const int*const vars, const int vsize,
 			  const std::vector< std::vector<float> >& xx, const int order)
 {
+  printf("TEST: Forest interpolate...\n"); 
 #if TREE_VERSION == 0
   int
     ii = 0,                              // index of x[] ( x1,y1,z1, x2,y2,z2, ... )
@@ -1528,6 +1574,7 @@ void Forest::interpolate_to_box_h (const Value*const u,   // u(1:nwlt, 1:n_var)
 				   int& iii,                                       // global index in f
 				   Value* f)                                       // output values f(1:vsize,1:xsize)
 {
+  printf("TEST: Forest interpolate_to_box_h...\n"); 
 #if TREE_VERSION == 0
 #ifdef EBUG1
   printf ("interpolate_to_box_h () --------------- START ------------\n");
@@ -1632,6 +1679,7 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
 				 const std::vector< float >& fxyz, const std::vector< std::vector<float> >& xx,
 				 int& iii, Value* f)
 {
+  printf("TEST: Forest interpolate_to_box...\n"); 
 #if TREE_VERSION == 0
 #ifdef EBUG1
   printf ("interpolate_to_box () --------------- START ------------\n");
@@ -1885,10 +1933,11 @@ bool Forest::search_smallest_amr (Node** box, int& side,
 #if TREE_VERSION == 0
 // called from Forest::interpolate
 // locate bounding box at level 0
+//! ERIC: add or check tree existance?
 void Forest::make_amr_box (const int tree_number, Node**box,
 			   const std::vector< int > & i_p, const std::vector< int > & xyz)
 {
-  box[0] = treeMap[tree_number]->get_root ();
+  box[0] = treeMap.at(tree_number)->get_root ();
   
   for (int i=1; i<=g->LEAVES; ++i) {          // 00 01 10 11
     std::vector< int > xyz_copy = xyz;
@@ -1900,7 +1949,7 @@ void Forest::make_amr_box (const int tree_number, Node**box,
     }
     //printf ("\tbox[%d] <-> tree %d\n",i,tree_number_copy);
     box[i] =
-      treeMap[tree_number_copy]->get_root ();
+      treeMap.at(tree_number_copy)->get_root ();
     //printf ("\tcoord= %d %d\n",box[i]->ii[0],box[i]->ii[1]);
   }
 }
@@ -2122,9 +2171,11 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
 // The nodes marked by ID==to_be_deleted or ID==intermediate_id
 // will be deleted from tlp lists and be deleted completely, if possible.
 // Tree roots will be deleted from tlp lists only.
+//! ERIC: is this where we can purge any trees that are empty? 
 //------------------------------------------------------------------------------------------------------
 void Forest::clean_the_forest ()
 {
+  printf("TEST: Forest clean_the_forest...\n"); 
   //print_info(1,0);
   if (treeMap.empty()) return;                                   // there are no trees -----------------
   
@@ -2133,10 +2184,12 @@ void Forest::clean_the_forest ()
   vector <int>   path_cindex (depth,  0);                    // current child index
   
   
-  for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+  //for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( !(path_node[0]->id & (significant_id | adjacent_id | ghost_id))) { // treat tree roots
@@ -2145,7 +2198,7 @@ void Forest::clean_the_forest ()
 	// (path_node[0]->id == intermediate_id) ||
 	// (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
-	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
+      path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
       path_node[0]->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
       
@@ -2159,62 +2212,62 @@ void Forest::clean_the_forest ()
       int ci;
       int totc = 0;
       if (found_nonzero_child_link (node,ci,ilow,totc)) {
-	main_index ++;
-	path_node [main_index] = node->get_child( ci );
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	node = node->get_child( ci );
+        main_index ++;
+        path_node [main_index] = node->get_child( ci );
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
+        node = node->get_child( ci );
 
 #ifdef EBUG_MM
 	printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
 #endif
 	
       } else {
-	//num_nodes++;
-	//printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
-	if ( ( totc == 0 ) && ( main_index > 0 ) &&
-             ( !(node->id & (significant_id | adjacent_id | ghost_id)) )
+        //num_nodes++;
+        //printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
+        if ( ( totc == 0 ) && ( main_index > 0 ) &&
+          ( !(node->id & (significant_id | adjacent_id | ghost_id)) )
              //O+A+AR 04.23.2011: logical bug fixed
-	     // ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
-	     ) {
+	          // ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
+          ) {
 #if TREE_VERSION == 0
-	  //printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
-	  //printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
-	  m->deallocate_node (node);                                                  // delete node
-	  path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
+          //printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
+          //printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+          m->deallocate_node (node);                                                  // delete node
+          path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
 #elif TREE_VERSION == 1
-	  // delete node
+          // delete node
           // If QUAD of nodes to be deleted, they functions has to be zeroed.
           // Currently, we zero data_ptr, and zero functions afterwards
           // inside add_by_coordinates
 #ifdef childclustering_MM
 #ifdef EBUG_MM
-	  printf ("$ deleting node [%d, %d] of internal level %d ",node->ii[0],node->ii[1],main_index);
-	  printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
-	  //printf ("J_TREE=%d, J_MAX=%d,FINEST_MESH=%d %d\n",J_TREE,J_MAX,g->FINEST_MESH[0],g->FINEST_MESH[1]);
-	  //exit(1);
+          printf ("$ deleting node [%d, %d] of internal level %d ",node->ii[0],node->ii[1],main_index);
+          printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+          //printf ("J_TREE=%d, J_MAX=%d,FINEST_MESH=%d %d\n",J_TREE,J_MAX,g->FINEST_MESH[0],g->FINEST_MESH[1]);
+          //exit(1);
 #endif //EBUG_MM
-	  m->deallocate_nodes (node, main_index);
+          m->deallocate_nodes (node, main_index);
 #else //childclustering_MM
 #ifdef EBUG_MM
-	  printf ("$ deleting node %x [%d, %d] of internal level %d ",node,node->ii[0],node->ii[1],main_index);
-	  printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+          printf ("$ deleting node %x [%d, %d] of internal level %d ",node,node->ii[0],node->ii[1],main_index);
+          printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
 #endif //EBUG_MM
-	  m->deallocate_nodes (node);
-	  
+          m->deallocate_nodes (node);
+          
 #endif //childclustering_MM
-	  
+          
 #endif //TREE_VERSION
-	}
+        }
 
-	//printf ("here: main_index=%d\n",main_index);
-	main_index --;
-	if (main_index < 0) break;
+        //printf ("here: main_index=%d\n",main_index);
+        main_index --;
+        if (main_index < 0) break;
 
-	path_node   [main_index+1] = NULL;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
-	//printf ("here2: node=%x\n", node);
+        path_node   [main_index+1] = NULL;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
+        //printf ("here2: node=%x\n", node);
       }
     }                                               // the main cycle ===============================
     
@@ -2223,6 +2276,31 @@ void Forest::clean_the_forest ()
       path_cindex [i] = 0;                                      // ...
     }
   }                                                          // for each tree ----------------------
+
+ 
+  clean_tree_map(); //! Remove any empty trees from the sparse forest representation 
+
+}
+
+
+// Remove any empty trees from the sparse forest representation
+void Forest::clean_tree_map() {
+  printf("TEST: Forest clean_tree_map...\n"); 
+  // Do a search for any remaining empty trees: ERIC: should be able to combine with above loop, might even be able to deallocate any empty tree with above logic then just delete empty trees
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
+
+    int ilow = 0; 
+    int ci;
+    int totc = 0;
+    if ( found_nonzero_child_link ( treeMap.at(si)->get_root(), ci, ilow, totc ) ) {    // Check if tree is empty, and delete it if it is
+      if ( totc == 0 ) {
+        delete itr->second;     // Deallocate the tree
+        treeMap.erase( itr );   // Remove the tree from the forest
+      }
+    }
+  }
+
 }
 
 
@@ -2234,7 +2312,11 @@ void Forest::clean_the_forest ()
 // t_num - t_num_size pairs of (tree number, direction) - MODE1 // tree numbers - MODE0
 // out_nodes in MODE 0 is pair (1D coord, ID)
 // direction: 1,2,4, ... - which boundary, 0 - whole tree
+//! ERIC: should only need to test tree existance, but must double check that
+//! ERIC: out_nodes is [] for nonexistant trees 
+//! ERIC: out_vals is [] for nonexistant trees 
 void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, long* out_nodes, Value* out_vals, const int mode) {  //!AR 2/27/2011!  int* out_nodes  changed to  long* out_nodes
+  printf("TEST: Forest count_tree_nodes...\n"); 
 #if TREE_VERSION == 0
   
   int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
@@ -2257,11 +2339,16 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
     
     
     int main_index = 0;                                        // to which position path_...[] is filled
-    if (mode)
-      path_node[0] = treeMap[t_num[2*i]-1]->get_root();         // initialize path's beginning
-    else
-      path_node[0] = treeMap[t_num[i]-1]->get_root();
-    
+    if (mode) {
+      int treeID = t_num[2*i]-1;
+      if ( !( treeMap.find(treeID) == treeMap.end() ) ) continue; // Cycle if this root doesn't exist in the sparse forest 
+      path_node[0] = treeMap.at(treeID)->get_root();         // initialize path's beginning
+    } else {
+      int treeID = t_num[i]-1;
+      if ( !( treeMap.find(treeID) == treeMap.end() ) ) continue; // Cycle if this root doesn't exist in the sparse forest 
+      path_node[0] = treeMap.at(treeID)->get_root();
+    }
+
     path_cindex [0] = 0;       // 0-x, 1-y, 3-z, i.e. direction-1
     Node *node = path_node [0];
     
@@ -2274,44 +2361,42 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
       
       
       if (found_nonzero_child_link_bnd (node,ci,ilow,direction)) {
-	main_index ++;
-	path_node [main_index] = node->leaves [ci];
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	node = node->leaves [ci];
-	
+        main_index ++;
+        path_node [main_index] = node->leaves [ci];
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
+        node = node->leaves [ci];
       } else {
- 	if ( (mode && (node->id & significant_id)) ||                              // visualization mode
- 	     (!mode && (node->id & (significant_id | adjacent_id | old_id))) ) {   // tree migration mode
-	  //	if ( node->id & significant_id) {
+        if ( (mode && (node->id & significant_id)) ||                              // visualization mode
+          (!mode && (node->id & (significant_id | adjacent_id | old_id))) ) {   // tree migration mode
+	        //	if ( node->id & significant_id) {
 	  
-	  if (out_nodes) {               // writing mode
-	    if (mode) {
-	      out_nodes[out_count] = 1;
-	      for ( ii=0; ii<g->DIM_NUM; ++ii )
-		out_nodes[out_count] += node->ii[ii] * i_p[ii];
-	    } else {
-	      out_nodes[2*out_count] = 1;
-	      for ( ii=0; ii<g->DIM_NUM; ++ii )
-		out_nodes[2*out_count] += node->ii[ii] * i_p[ii];
-	      out_nodes[2*out_count+1] = node->id;
-	    }
-	    for ( ii=out_count*g->VAL_NUM, iii=0; iii<g->VAL_NUM; ++ii, ++iii )
-	      out_vals[ii] = node->val[iii];
-	    // if (verb) printf (" node [%d %d] <--> %d\n",node->ii[0],node->ii[1],out_nodes[out_count]);
-	    out_count ++;
-	  } else {                       // counting mode
-	    ++out_num[i];
-	  }
-
-	}
+          if (out_nodes) {               // writing mode
+            if (mode) {
+              out_nodes[out_count] = 1;
+              for ( ii=0; ii<g->DIM_NUM; ++ii )
+                out_nodes[out_count] += node->ii[ii] * i_p[ii];
+            } else {
+              out_nodes[2*out_count] = 1;
+              for ( ii=0; ii<g->DIM_NUM; ++ii )
+                out_nodes[2*out_count] += node->ii[ii] * i_p[ii];
+              out_nodes[2*out_count+1] = node->id;
+            }
+            for ( ii=out_count*g->VAL_NUM, iii=0; iii<g->VAL_NUM; ++ii, ++iii )
+              out_vals[ii] = node->val[iii];
+            // if (verb) printf (" node [%d %d] <--> %d\n",node->ii[0],node->ii[1],out_nodes[out_count]);
+            out_count ++;
+          } else {                       // counting mode
+            ++out_num[i];
+          }
+        }
+        
+        main_index --;
+        if (main_index < 0) break;
 	
-	main_index --;
-	if (main_index < 0) break;
-	
-	path_node   [main_index+1] = 0;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
+        path_node   [main_index+1] = 0;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
       }
     }                                               // the main cycle ===============================
     
@@ -2334,8 +2419,10 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 // Tree roots will be deleted from tlp lists only.
 // The only tree to remain are the one belonging to proc_to_exempt (which is -1 by default)
 //------------------------------------------------------------------------------------------------------
+// ERIC: how does this differ from a clean_the_forest? where we think we can delete?
 void Forest::delete_the_forest (int proc_to_exempt)
 {
+  printf("TEST: Forest delete_the_forest...\n"); 
 
 #if TREE_VERSION == 0
   
@@ -2344,71 +2431,75 @@ void Forest::delete_the_forest (int proc_to_exempt)
   vector <int>   path_cindex (depth,  0);                    // current child index
   
 
-  for (int si=0; si < number_of_trees; ++si )               // for each tree ----------------------
-    if (treeMap[si]->get_proc() != proc_to_exempt) {
+  //for (int si=0; si < number_of_trees; ++si )               // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
+    if (treeMap.at(si)->get_proc() != proc_to_exempt) {
       //bool verb=1;
       //if (par_rank !=0 ) verb = false;
       //if (verb) printf ("# proc=%d, tree number %d, proc=%d, proc_to_exempt=%d\n",par_rank,si,trees[si]->get_proc(),proc_to_exempt);
       //if (si!=0) verb = 0;
       int main_index = 0;                                        // to which position path_...[] is filled
-      path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+      path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
       path_cindex [0] = 0;                                        // ...
       Node *node = path_node [0];
       
       
       while (true) {                                  // the main cycle ===============================
-	int ilow = path_cindex [main_index];
-	int ci;
-	int totc = 0;
-	if (found_nonzero_child_link (node,ci,ilow,totc)) {
-	  main_index ++;
-	  path_node [main_index] = node->leaves [ci];
-// 	  path_node [main_index] = node->ptr + ci;
-	  path_cindex [main_index-1] = ci+1;
-	  path_cindex [main_index]   = 0;
-	  node = node->leaves [ci];
-// 	  node = node->ptr + ci;
-	  //if (verb) printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
-	} else {
-	  //if (verb) printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
-	  if (( totc == 0 )&&( main_index > 0 )) {
-	    //if (verb) printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
-	    //if (verb) printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
-	    m->deallocate_node (node);                                                  // delete node
-	    path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
-	    //
+        int ilow = path_cindex [main_index];
+        int ci;
+        int totc = 0;
+        if (found_nonzero_child_link (node,ci,ilow,totc)) {
+          main_index ++;
+          path_node [main_index] = node->leaves [ci];
+          // 	  path_node [main_index] = node->ptr + ci;
+          path_cindex [main_index-1] = ci+1;
+          path_cindex [main_index]   = 0;
+          node = node->leaves [ci];
+          //node = node->ptr + ci;
+          //if (verb) printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
+        } else {
+          //if (verb) printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
+          if (( totc == 0 )&&( main_index > 0 )) {
+            //if (verb) printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
+            //if (verb) printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+            m->deallocate_node (node);                                                  // delete node
+            path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
+            //
             // something to be done here instead of using leaves for db_tree1
-	    // path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
-	    //
-	    //
-	  }
-	  //if (verb) printf ("here: main_index=%d\n",main_index);
-	  main_index --;
-	  if (main_index < 0) break;
+            // path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
+          }
+          //if (verb) printf ("here: main_index=%d\n",main_index);
+          main_index --;
+          if (main_index < 0) break;
 	  
-	  path_node   [main_index+1] = NULL;
-	  path_cindex [main_index+1] = 0;
-	  node = path_node [main_index];
-	  //if (verb) printf ("here2: node=%x\n", node);
-	}
+          path_node   [main_index+1] = NULL;
+          path_cindex [main_index+1] = 0;
+          node = path_node [main_index];
+          //if (verb) printf ("here2: node=%x\n", node);
+        }
       }                                               // the main cycle ===============================
       
       int i;
       for ( i=1; i< depth; i++) {                              // clear the path
-	path_node   [i] = NULL;                                   // ...
-	path_cindex [i] = 0;                                      // ...
+        path_node   [i] = NULL;                                   // ...
+        path_cindex [i] = 0;                                      // ...
       }
       
-      if ( treeMap[si]->get_root()->get_tlp() )
-	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
-	treeMap[si]->get_root()->get_tlp()->tlp_node_exclude (treeMap[si]->get_root());
-      treeMap[si]->get_root()->id = intermediate_id;
-      treeMap[si]->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
+      if ( treeMap.at(si)->get_root()->get_tlp() )
+        //if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
+        treeMap.at(si)->get_root()->get_tlp()->tlp_node_exclude (treeMap.at(si)->get_root());
+      treeMap.at(si)->get_root()->id = intermediate_id;
+      treeMap.at(si)->get_root()->zero_value_vector (g->VAL_NUM, g->VAL_NUM_I);
     }
-  //   for each tree ----------------------
+  } //   for each tree ----------------------
 #else //TREE_VERSION
   terminate ("Forest::delete_the_forest()");
 #endif //TREE_VERSION
+
+  //! Finally, deallocate and remove all empty trees
+  clean_tree_map();
+  
 }
 
 
@@ -2491,6 +2582,7 @@ bool Forest::found_nonzero_child_link_bnd (const Node* node, int& link_index,
 
 //------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------
+// ERIC: likely a diagnostic
 void Forest::print_info (bool verb, int print_tree_number)
 {
 #ifdef EBUG_SAFE
@@ -2506,7 +2598,9 @@ void Forest::print_info (bool verb, int print_tree_number)
   vector <int> num_nodes (depth, 0);           // total number of nodes
   vector <int> num_linked_nodes (depth, 0);    // ... without intermediate ones
   
-  for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  //for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     if (verb) {
       printf ("num_nodes[0:%d] = [ ",depth-1);
       for (int j=0; j<depth; ++j)
@@ -2517,7 +2611,7 @@ void Forest::print_info (bool verb, int print_tree_number)
     if (verb) printf ("#  tree number %d\n",si);
     
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if (verb) {
@@ -2692,7 +2786,7 @@ void Forest::bisect_amr_cell (Node* origin_node, const int origin_halfsize, cons
     if ( unity_present ) {                                // add the node
       for ( i=0; i<DIM_NUM; ++i )
 	coord [i] = origin_node->ii [i] + index [i] * origin_halfsize;
-
+      // ERIC: need procs!
       add_by_coordinates( coord,J_MAX,tmp,id_of_added_amr,false );
       
 //       for (int i=DIM_NUM-1; i>=0; --i )
@@ -2709,12 +2803,14 @@ void Forest::bisect_amr_cell (Node* origin_node, const int origin_halfsize, cons
 
 
 #if TREE_VERSION == 0
+//ERIC: should trees be added? or are they assumed to exist?
 void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vector <bool> &ch_typev, vector <bool> &mask) {
 
 //   printf ("looking at node (");
 //   for (int i=0; i<DIM_NUM; ++i ) printf (" %d ",node->ii[i]); printf (")\n");
   
-  int current_size = treeMap[0]->tsize >> node->level;
+  //int current_size = treeMap.at(0)->tsize >> node->level;
+  int current_size = treeMap.begin()->second->tsize >> node->level;
   int max_child_level = 0;
   for ( int ch_num=node->num_leaves-1; ch_num >= 0; --ch_num )
     if ( ( node->leaves[ch_num] != 0 ) &&
@@ -2831,6 +2927,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 //  Add central nodes to the cells which should be bisected during AMR creation
 //   leaves will be bisected first
 //  Set total number of tree nodes to be visualized: stat_nnodes
+// ERIC: should trees be added, or are they assumed to exist?
 void Forest::add_central_amr_nodes () {
 
   int *coord = new int [DIM_NUM];
@@ -2842,9 +2939,11 @@ void Forest::add_central_amr_nodes () {
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
   
-  for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  //for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
 
@@ -2854,25 +2953,25 @@ void Forest::add_central_amr_nodes () {
       int totc = 0;
       if (found_nonzero_child_link (node,ci,ilow,totc)) { //!!!
 
-	if ( !(node->id & id_of_bisected_amr) ) {
-	  add_central_amr_nodes_aux (node,coord,delta,ch_typev,mask);
-	  node->id |= id_of_bisected_amr;
-	}
+        if ( !(node->id & id_of_bisected_amr) ) {
+          add_central_amr_nodes_aux (node,coord,delta,ch_typev,mask);
+          node->id |= id_of_bisected_amr;
+        }
 
-	main_index ++;
-	path_node [main_index] = node->leaves [ci];
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	node = node->leaves [ci];
+        main_index ++;
+        path_node [main_index] = node->leaves [ci];
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
+        node = node->leaves [ci];
 
       } else {                                      // =============================================
 
-	main_index --;                              // =============================================
-	if (main_index < 0) break;
+        main_index --;                              // =============================================
+        if (main_index < 0) break;
 
-	path_node   [main_index+1] = NULL;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
+        path_node   [main_index+1] = NULL;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
 
       }
     }                                               // the main cycle ===============================
@@ -2980,6 +3079,7 @@ void Forest::get_coord_by_child_index (const Node* node, const int index, int co
 //  add sig children of the same wlt_type for all coarser levels
 //   If "MAKE_SIG_PATH" is defined  - ID is changed to sig and the node is added into sig list.
 //   Otherwise, ID |= id_of_added_amr and the node is not in any lists.
+//! ERIC: what to do, if anything, for the forest?
 void Forest::join_sig_path_for_amr () {
 
 #define MAKE_SIG_PATH
@@ -2991,15 +3091,16 @@ void Forest::join_sig_path_for_amr () {
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
   
-  for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  //for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( (node->id == intermediate_id) ||                           // treat tree roots
-	 (node->id == zero_id) ) {
-      treeMap[si]->
-	add_by_coordinates( node->ii, tmp,                          // add root as a normal node
+      (node->id == zero_id) ) {
+      treeMap.at(si)->add_by_coordinates( node->ii, tmp,                          // add root as a normal node
 			    id_of_added_amr, front_of_added );
       num_sig_added ++;
     }
@@ -3009,75 +3110,74 @@ void Forest::join_sig_path_for_amr () {
       int ci;
       int totc = 0;
       if (found_nonzero_child_link (node,ci,ilow,totc)) {
-	main_index ++;
-	path_node [main_index] = node->leaves [ci];
-	path_cindex [main_index-1] = ci+1;
-	path_cindex [main_index]   = 0;
-	node = node->leaves [ci];
+        main_index ++;
+        path_node [main_index] = node->leaves [ci];
+        path_cindex [main_index-1] = ci+1;
+        path_cindex [main_index]   = 0;
+        node = node->leaves [ci];
       } else {                                      // =============================================
-	if ( totc > 0 ) {                              // there are some children for that node
-	  // make significant path
-	  // ... check if there are significant children (or if there are any amr_added nodes)
-	  bool there_are_sig_children = false;
-	  for (int cn=0; cn<node->num_leaves; ++cn) {
-	    if ( ( node->leaves[cn] ) && 
-		 ((node->leaves[cn]->id & significant_id) 
+        if ( totc > 0 ) {                              // there are some children for that node
+          // make significant path
+          // ... check if there are significant children (or if there are any amr_added nodes)
+          bool there_are_sig_children = false;
+          for (int cn=0; cn<node->num_leaves; ++cn) {
+            if ( ( node->leaves[cn] ) && 
+              ((node->leaves[cn]->id & significant_id) 
 #ifndef MAKE_SIG_PATH
-		  || (node->leaves[cn]->id & id_of_added_amr)
+              || (node->leaves[cn]->id & id_of_added_amr)
 #endif
-		  )
-		 ) {
-	      there_are_sig_children = true;
-	      break;
-	    }
-	  }
-	  // ... add as sig to the cosrser level the same wlt_type
-	  if ( there_are_sig_children )
-	    for (int ch_lev=node->num_leaves/g->LEAVES-1; ch_lev > 0; --ch_lev) {  // for all higher levels
-// 	      printf ("node->num_leaves=%d, ch_lev=%d\n",node->num_leaves,ch_lev);
-	      for (int wlt_type=0; wlt_type<g->LEAVES-1; ++wlt_type) {   // for all noncentral types
-		int test_index = ch_lev*g->LEAVES + wlt_type;
-		if ( (node->leaves[test_index]) &&
-		     (node->leaves[test_index]->id & significant_id) ) { // add sig of other levels
-		  for (int add_lev=0; add_lev<ch_lev; ++add_lev) {       //  for all other levels
-		    int add_index = add_lev*g->LEAVES + wlt_type;
-		    if ( (!(node->leaves[add_index])) ||
-			 (!(node->leaves[add_index]->id & significant_id)) ) {
-		      get_coord_by_child_index (node,add_index,coord);
-		      add_by_coordinates( coord,J_MAX,tmp,significant_id,false );
-// 		      printf ("sig_path added: %d %d, index=%d\n",coord[0],coord[1],add_index);
-		      num_sig_added ++;
-		    }
-		  }
-		}
-	      }
-	    }
-	  // ... change the node's ID to sig
-	  if ( (there_are_sig_children) && (!(node->id & significant_id)) ) {
+              ) ) {
+              there_are_sig_children = true;
+              break;
+            }
+          }
+          // ... add as sig to the cosrser level the same wlt_type
+          if ( there_are_sig_children )
+          for (int ch_lev=node->num_leaves/g->LEAVES-1; ch_lev > 0; --ch_lev) {  // for all higher levels
+            //       printf ("node->num_leaves=%d, ch_lev=%d\n",node->num_leaves,ch_lev);
+            for (int wlt_type=0; wlt_type<g->LEAVES-1; ++wlt_type) {   // for all noncentral types
+              int test_index = ch_lev*g->LEAVES + wlt_type;
+              if ( (node->leaves[test_index]) &&
+                (node->leaves[test_index]->id & significant_id) ) { // add sig of other levels
+                for (int add_lev=0; add_lev<ch_lev; ++add_lev) {       //  for all other levels
+                  int add_index = add_lev*g->LEAVES + wlt_type;
+                  if ( (!(node->leaves[add_index])) ||
+                    (!(node->leaves[add_index]->id & significant_id)) ) {
+                    get_coord_by_child_index (node,add_index,coord);
+                    add_by_coordinates( coord,J_MAX,tmp,significant_id,false );
+                    //       printf ("sig_path added: %d %d, index=%d\n",coord[0],coord[1],add_index);
+                    num_sig_added ++;
+                  }
+                }
+              }
+            }
+          }
+          // ... change the node's ID to sig
+          if ( (there_are_sig_children) && (!(node->id & significant_id)) ) {
 #ifdef MAKE_SIG_PATH
-	    Type_level *node_tlp = node->get_tlp(),                 // ...
-	      *sig_tlp = &f_sig;                                    // ...
-	    
-	    if (node_tlp == 0) {
-	      set_type_level (node, treeMap[si]->get_proc());
-	    } else {
-	      node_tlp->tlp_node_exclude (node);                  // than move it into 
-	    }
-	    sig_tlp->tlp_node_include_b (node);                   // sig_adj link-list
-	    node->id  |= significant_id;
+            Type_level *node_tlp = node->get_tlp(),                 // ...
+            *sig_tlp = &f_sig;                                    // ...
+             
+            if (node_tlp == 0) {
+              set_type_level (node, treeMap.at(si)->get_proc());  // index si should still be valid, but this is just in case
+            } else {
+              node_tlp->tlp_node_exclude (node);                  // than move it into 
+            }
+            sig_tlp->tlp_node_include_b (node);                   // sig_adj link-list
+            node->id  |= significant_id;
 #else
-	    node->id  |= id_of_added_amr;
+            node->id  |= id_of_added_amr;
 #endif
-	    num_sig_added ++;
-	  }
-	}
-	main_index --;                              // =============================================
-	if (main_index < 0) break;
+            num_sig_added ++;
+          }
+        }
+        main_index --;                              // =============================================
+        if (main_index < 0) break;
 
-	path_node   [main_index+1] = NULL;
-	path_cindex [main_index+1] = 0;
-	node = path_node [main_index];
-	
+        path_node   [main_index+1] = NULL;
+        path_cindex [main_index+1] = 0;
+        node = path_node [main_index];
+
       }
     }                                               // the main cycle ===============================
     
@@ -3098,7 +3198,7 @@ void Forest::join_sig_path_for_amr () {
 
 
 
-
+//! ERIC: should be able to skip, since all we are doing is counting nodes
 void Forest::count_nodes_to_visualize () {
   
   stat_nnodes = 0;          // total number of nodes to visualize
@@ -3110,9 +3210,11 @@ void Forest::count_nodes_to_visualize () {
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
   
-  for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+  //for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
     int main_index = 0;                                        // to which position path_...[] is filled
-    path_node   [0] = treeMap[si]->get_root();                    // initialize path's beginning
+    path_node   [0] = treeMap.at(si)->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     stat_nnodes ++;
@@ -3217,14 +3319,18 @@ int Forest::find_node_tree_level (int* coord) {
 //---------------------------------------------------------------------------------//
 // MEMORY
 //---------------------------------------------------------------------------------//
+//! TODO: how to account for memory reshuffling in the tree?  the pointers should be updated as normal, but check traversal
 void Forest::reshuffle () {
 #ifdef system_MM
   return;
 #endif
   return;
 
-  for (int si=0; si<number_of_trees; ++si)
-    treeMap[si]->reshuffle(treeMap[si]->get_root());
+  //for (int si=0; si<number_of_trees; ++si)
+  for(std::map<int, Tree*>::iterator itr = treeMap.begin(); itr != treeMap.end(); itr++) { // for each tree in forest-------------------------------
+    int si = itr->first;                                        // Get tree ID from the forest, allows sparse operations
+    treeMap.at(si)->reshuffle(treeMap.at(si)->get_root());
+  }
 }
 
 void Tree::reshuffle (Node* root) {
