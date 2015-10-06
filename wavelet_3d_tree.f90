@@ -1651,7 +1651,7 @@ CONTAINS
 #endif
 
     LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
-    
+
     ! To ensure that set_max_assymetry is properly set up for visualization from restart file 
     is_post_process = .FALSE.
     IF (PRESENT(POST_PROCESS)) is_post_process = POST_PROCESS
@@ -1659,6 +1659,7 @@ CONTAINS
     ! n_prdct change during restart will cause the second call of init_DB
     is_second_call = .FALSE.
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
+   PRINT *, 'ERIC: CALL INIT DB', is_post_process, is_second_call
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
        IF( BTEST(debug_level,2) ) PRINT *,'is_second_call = ',is_second_call

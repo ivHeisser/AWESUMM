@@ -185,7 +185,7 @@ PROGRAM res2vis
 
      
      ! IN SERIAL   :   The Only Call  (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  ) + (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
-     ! IN PARALLEL :   First Call     (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  )
+     ! IN PARALLEL :   First Call     (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  )  Only limited functionality
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.TRUE. )
      
      
@@ -213,8 +213,8 @@ PROGRAM res2vis
      ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
-     IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
-     CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
+     !IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
+     !CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
 
      
 
@@ -241,6 +241,7 @@ PROGRAM res2vis
      WRITE(*,'(A, 2I6, 2F)') '   par_rank  nwlt   MINVAL/MAXVAL(u(:,1)) : ', par_rank, nwlt,  MINVAL(u(:,1)), MAXVAL(u(:,2))
                                                    
      ! Second Call   (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
+     ! This will read the p*.res files
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.FALSE. )
 
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)   
@@ -248,6 +249,12 @@ PROGRAM res2vis
 #else
 #endif     
 
+    ! ERIC: moved here
+     ! initialize tree database for AMR building purposes, if required
+     ! ( this tree is the visualization tree,
+     !   differrent from the tree for the inverse transform )
+     IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
+     CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
      
      WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
      

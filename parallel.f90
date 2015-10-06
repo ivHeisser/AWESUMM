@@ -1139,6 +1139,7 @@ CONTAINS
     
     REAL(pr), ALLOCATABLE :: value_to_send(:,:), value_to_send_tmp(:,:)  ! value_to_send_tmp 
     INTEGER*8          :: MPIALLTOALL_counter(1:3)
+    INTEGER            :: n_var_allocate
 #ifdef COMMDEBUG_comm_bnd
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_bnd()'
@@ -1227,7 +1228,9 @@ CONTAINS
     ! Values for the nodes the processor will send has to be written
     size_to_send = SUM(num_nodes)
     ALLOCATE( index_to_send(size_to_send), value_to_send(1:n_var,size_to_send) )
-    ALLOCATE( value_to_send_tmp(1:n_var_DB,size_to_send) )     ! DB_write_tree_nodes writes full n_var_DB
+
+    CALL DB_get_n_values ( n_var_allocate )
+    ALLOCATE( value_to_send_tmp(1:n_var_allocate,size_to_send) )     ! DB_write_tree_nodes writes full number of vars in DB 
     ! index_to_send in MODE 1 is ionteger, 1D coord
     CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send_tmp, 1 ) ! Writes n_var_DB to output values
     value_to_send(1:n_var,1:size_to_send) = value_to_send_tmp(1:n_var,1:size_to_send)        ! only need n_var variables
@@ -2538,7 +2541,7 @@ CONTAINS
 #endif
     
     ! get n_var from the database
-    CALL DB_get_parameter (n_var_DB)
+    CALL DB_get_n_values (n_var_DB)
     
     ! write/allocate the nodes to send/receive
     ALLOCATE( index_to_send(SUM(sbuff)*2), value_to_send(1:n_var_DB,SUM(sbuff)), &

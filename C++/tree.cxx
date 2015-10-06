@@ -427,6 +427,7 @@ Forest::Forest (const int* const x,
 
 Forest::~Forest()
 {
+  
   delete_the_forest();     // delete as much nodes as possible
   //                       //  through depth first tree search
   
@@ -663,6 +664,10 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
     for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ",x[jjj]); printf ("], %d)\n", xlevel);
     printf ("  total number of trees: %d\n", number_of_trees);
     printf ("  tree number requested: %d\n",index_in_tree_array);
+          void *array[10];
+          size_t size;
+          size = backtrace(array, 10);// get void*'s for all entries on the stack
+          backtrace_symbols_fd(array, size, STDERR_FILENO);
     exit (1);
   }
 #endif
@@ -942,7 +947,7 @@ void Type_level::tlp_node_exclude (Node* node)
 	prev_node->next_tlp = next_node;
       } else {
 	/* this-> is the first node in the sequence            */
-#ifdef DEBUG_SAFE
+#ifdef EBUG_SAFE
 	if ( node != tlp_begin[node->tlp_index] ) {
 	  cout <<"exclude ERROR" << endl; exit(1);
 	}
@@ -954,7 +959,7 @@ void Type_level::tlp_node_exclude (Node* node)
 	next_node->prev_tlp = prev_node;
       } else {
 	/* this-> is the last element                           */
-#ifdef DEBUG_SAFE
+#ifdef EBUG_SAFE
 	if ( node != tlp_end[node->tlp_index] ) {
 	  cout << "exclude ERROR 2" << endl; exit(1);
 	}
@@ -2231,7 +2236,7 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
   //                                                // so it will be non-periodic Fortran's i_p(0:dim)
   
   
-  
+ printf("ERIC: within database, number of vars: %d\n\n\n",g->VAL_NUM); 
   for ( i=0; i<t_num_size; ++i ) {  // for each tree t_num[i] (Fortran's numbering)
     
     if (!out_nodes)           // reset in counting mode only
@@ -2271,11 +2276,11 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 	    if (mode) {
 	      out_nodes[out_count] = 1;
 	      for ( ii=0; ii<g->DIM_NUM; ++ii )
-		out_nodes[out_count] += node->ii[ii] * i_p[ii];
+          out_nodes[out_count] += node->ii[ii] * i_p[ii];
 	    } else {
 	      out_nodes[2*out_count] = 1;
 	      for ( ii=0; ii<g->DIM_NUM; ++ii )
-		out_nodes[2*out_count] += node->ii[ii] * i_p[ii];
+	        out_nodes[2*out_count] += node->ii[ii] * i_p[ii];
 	      out_nodes[2*out_count+1] = node->id;
 	    }
 	    for ( ii=out_count*g->VAL_NUM, iii=0; iii<g->VAL_NUM; ++ii, ++iii )

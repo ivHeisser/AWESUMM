@@ -266,6 +266,7 @@ CONTAINS
         CALL pre_init_DB
         
 #ifdef MULTIPROC
+        ! Stop at pre-initialization
         RETURN
 #endif     
     END IF
@@ -347,7 +348,7 @@ CONTAINS
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
-    INTEGER*8 :: ii, i_p(0:dim), i_pm(0:dim)                                                                           !AR 2/23/2011! added by AR
+    INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                                      !AR 2/23/2011! added by AR
           
          
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
@@ -478,12 +479,13 @@ CONTAINS
 
     
     ! initialize i_p array for 1d into 3d coordinate transform
-    i_p(0) = 1
-    i_pm(0) = 1
+    i_p(0)    = 1
+    i_p_db(0) = 1
+    i_pm(0)   = 1
     DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
-!!$       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
-       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
+       i_p(i)    = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
+       i_p_db(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
+       i_pm(i)   = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
     END DO
     lev_stat(1:j_lev) = 0
     dom_stat = 0
@@ -642,7 +644,14 @@ CONTAINS
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
+    ! ERIC: are boundary nodes sent?
+    !  All to all communication: j_max_to_consider not used
+    !  Returns add_coord in db_j_max coordinates
     CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
+                   PRINT *, 'ERIC: j_max_to_consider', j_max_to_consider, 'add_size', add_size 
+                   PRINT *, 'ERIC: i_p_db',i_p_db, "nxyz", nxyz 
+                   PRINT *, 'ERIC: j_mx',j_mx,'j_lev', j_lev, 'db_j_max',db_j_max
+                   PRINT *, 'var_add_mode',var_add_mode
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0
@@ -650,12 +659,16 @@ CONTAINS
     ! add boundary nodes to the current database
     ! (with zero level)
     DO iwlt=1,add_size
-       xyz(1:dim) = INT(MOD(add_coord(iwlt)-1,i_pm(1:dim))/i_pm(0:dim-1))        ! 3D coordinate \in [0..N-1]
+       ! ERIC: these could be on the current j_max_db, NEED TO GENERALLY CLEAN UP THE USE OF J_MAX AND GLOBALS
+       ! xyz is in db_j_max, and i_pm is in j_mx, though i_p is in j_lev (eq db_j_max?)
+       xyz(1:dim) = INT( MOD( add_coord(iwlt)-1,i_p_db(1:dim) )/i_p_db(0:dim-1))        ! 3D coordinate \in [0..N-1]
        
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var) = add_u(1:n_var,iwlt)
        
-       CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
+       !            PRINT *, 'ERIC: adding bnd node: xyz=',xyz,"add_coord", add_coord(iwlt),"rank", par_rank
+       !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
+       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
        
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN

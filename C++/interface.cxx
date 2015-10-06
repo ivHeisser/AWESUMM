@@ -1007,9 +1007,9 @@ void DB_FINALIZE ()
 }
 
 /*----------------------------------------------------------------------
-  Returns the value of the parameter */
-void DB_GET_PARAMETER (int* par) {
-  *par = g->VAL_NUM;
+  Returns the value of the parameter VAL_NUM (number of values in DB) */
+void DB_GET_N_VALUES (int* n_vals ) {
+  *n_vals = g->VAL_NUM;
 }
 
 /*----------------------------------------------------------------------
