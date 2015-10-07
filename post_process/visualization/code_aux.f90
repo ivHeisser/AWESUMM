@@ -644,14 +644,9 @@ CONTAINS
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
-    ! ERIC: are boundary nodes sent?
     !  All to all communication: j_max_to_consider not used
     !  Returns add_coord in db_j_max coordinates
     CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
-                   PRINT *, 'ERIC: j_max_to_consider', j_max_to_consider, 'add_size', add_size 
-                   PRINT *, 'ERIC: i_p_db',i_p_db, "nxyz", nxyz 
-                   PRINT *, 'ERIC: j_mx',j_mx,'j_lev', j_lev, 'db_j_max',db_j_max
-                   PRINT *, 'var_add_mode',var_add_mode
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0
@@ -666,7 +661,6 @@ CONTAINS
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var) = add_u(1:n_var,iwlt)
        
-       !            PRINT *, 'ERIC: adding bnd node: xyz=',xyz,"add_coord", add_coord(iwlt),"rank", par_rank
        !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
        CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
        

@@ -2236,7 +2236,6 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
   //                                                // so it will be non-periodic Fortran's i_p(0:dim)
   
   
- printf("ERIC: within database, number of vars: %d\n\n\n",g->VAL_NUM); 
   for ( i=0; i<t_num_size; ++i ) {  // for each tree t_num[i] (Fortran's numbering)
     
     if (!out_nodes)           // reset in counting mode only
