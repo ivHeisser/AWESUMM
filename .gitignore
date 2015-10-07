@@ -5,22 +5,15 @@
 
 # results folder, excludes everything in it, at any level of deepness
 results
-*.log
+*results
 
-# images
+# images and documents
 *.png
 *.jpg
 *.pdf
 *.eps
 *.ps
 *.gif
-
-# build files
-*.o
-*.i
-*.i90
-*.mod
-*.out
 
 # archives
 *.rar
@@ -30,14 +23,18 @@ results
 *.bz2
 *.7z
 
-# swap files
-*~
+# output, object, module files
+*.out
+*.o
+*.mod
+*.i
+*.i90
+*.log
 
-# svn
-svn
-*.svn
-
-# mist
 .DS_Store
 vorticity3
-
+svn
+.svn
+*.svn
+*~
+*.swp
