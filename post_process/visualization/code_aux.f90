@@ -832,6 +832,8 @@ CONTAINS
        WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
        WRITE (*,'("       res2vis [OPTIONS] [IN_FILE] [TIME_END] [TIME_STEP]")')
        WRITE (*,'("       [mpirun -np [N_PROC]] res2vis -m [PARTITION METHOD] [OPTIONS] ...")')
+       WRITE (*,'(" ")')
+       WRITE (*,'(" ")')
        WRITE (*,'("Convert data from .res file(s) to a visualizable format.")')
        WRITE (*,'(" ")')
        WRITE (*,'("Help options:")')
@@ -843,7 +845,7 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            Required for parallel execution, ignored in serial: ")')
+       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
        WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
        WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
@@ -1146,10 +1148,12 @@ CONTAINS
        IF( par_rank .EQ. 0 ) THEN
           WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")') 
           WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")') 
-          WRITE (*,'("  res2vis to be run on the same number of processors). See help for other options")')
+          WRITE (*,'("  res2vis to be run on the same number of processors).")')
+          WRITE (*,'(" ")')
+          WRITE (*,'("  See res2vis --help for other options")')
           WRITE (*,'(" ")')
        END IF
-       CALL usage_res2vis
+       !CALL usage_res2vis
     END IF
 #endif
     ! --- WARNING ---
