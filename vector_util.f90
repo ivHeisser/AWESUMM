@@ -60,6 +60,51 @@ SUBROUTINE cal_vort (u, w, nlocal)
   w = curl ( u , nlocal, j_lev, meth)
 END SUBROUTINE cal_vort
 
+! Calculate the vorticity from the gradient of u; an optimization for performing
+! multiple computations without repeated derivatives
+SUBROUTINE cal_vort_velgrad (grad_u, w, nlocal)
+  USE precision
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: nlocal  
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: grad_u
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
+  INTEGER, PARAMETER :: meth=1
+
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: vorticity is not defined in one dimension'
+      STOP
+  ELSE IF(dim==2) THEN
+     w(:,1) = grad_u(2,:,1) - grad_u(1,:,2)
+  ELSE IF(dim==3) THEN
+     w(:,1) =  grad_u(3,:,2) - grad_u(2,:,3)   
+     w(:,2) =  grad_u(1,:,3) - grad_u(3,:,1)
+     w(:,3) =  grad_u(2,:,1) - grad_u(1,:,2)
+  END IF
+END SUBROUTINE cal_vort_velgrad
+
+! Calculate the magnitude of vorticity from the gradient of u; an optimization for performing
+! multiple computations without repeated derivatives
+SUBROUTINE cal_magvort_velgrad (grad_u, wmod, nlocal)
+  USE precision
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: nlocal  
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: grad_u
+  REAL (pr), DIMENSION (nlocal), INTENT (OUT) :: wmod 
+  INTEGER, PARAMETER :: meth=1
+
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: vorticity is not defined in one dimension'
+      STOP
+  ELSE IF(dim==2) THEN
+     wmod(:) = ABS( grad_u(2,:,1) - grad_u(1,:,2) )
+  ELSE IF(dim==3) THEN
+     wmod(:) = SQRT( ( grad_u(3,:,2) - grad_u(2,:,3) ) * ( grad_u(3,:,2) - grad_u(2,:,3) ) &
+                + ( grad_u(1,:,3) - grad_u(3,:,1) ) * ( grad_u(1,:,3) - grad_u(3,:,1) ) &
+                + ( grad_u(2,:,1) - grad_u(1,:,2) ) * ( grad_u(2,:,1) - grad_u(1,:,2) ) ) 
+  END IF
+
+END SUBROUTINE cal_magvort_velgrad
+
 FUNCTION curl ( f, nlocal, jlev, meth)
   USE precision
   USE pde
@@ -75,7 +120,7 @@ FUNCTION curl ( f, nlocal, jlev, meth)
 
   IF(dim==1) THEN
       PRINT *, 'ERROR: curl is not defined in one dimension'
-	  STOP
+      STOP
   ELSE IF(dim==2) THEN
      !
      ! find first derivative
@@ -165,8 +210,6 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
-  INTEGER :: i,j,k, idim, nS
-  REAL(pr) :: tmp1, tmp2
   
   IF( BTEST(debug_level,1) ) THEN
      IF (par_rank.EQ.0) THEN
@@ -175,16 +218,56 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
      END IF
   END IF
   
-  nS = dim*(dim+1)/2
   ! dui/dxj
   CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)  
 
+  ! Compute the strain rate tensor from the gradient of u
+  CALL Sij_velgrad( du, nlocal, s, smod, traceless)
+  
+END SUBROUTINE Sij
+
+
+!
+! Calculate 6 unique components of Sij from gradient of u: optimization to
+! combine multiple computations without repeated derivatives
+!
+! return result in s
+! s(:,1) = s_11
+! s(:,2) = s_22
+! s(:,3) = s_33
+! s(:,4) = s_12
+! s(:,5) = s_13
+! s(:,6) = s_23
+!
+! smon(:) == ||S||
+SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless) 
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:dim,1:nlocal,1:dim) , INTENT (IN) :: grad_u
+  LOGICAL, INTENT(IN) :: traceless
+  REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
+
+  INTEGER :: i,j,k, idim, nS
+  REAL(pr) :: tmp1, tmp2
+  
+  IF( BTEST(debug_level,1) ) THEN
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Sij_velgrad()" 
+     END IF
+  END IF
+  
+  nS = dim*(dim+1)/2
+
   k = 0
   DO i = 1, dim
-     s(:,i) = du(i,:,i) ! s_ii
+     s(:,i) = grad_u(i,:,i) ! s_ii
      DO j = i+1, dim
         k= k + 1
-        s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
+        s(:,dim+k) = 0.5_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
   
@@ -220,8 +303,41 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
      END IF
   END IF
   
-END SUBROUTINE Sij
+END SUBROUTINE Sij_velgrad
 
+!
+! Calculate modu of Sij from gradient of u: optimization to
+! combine multiple computations without repeated derivatives
+!
+! smod(:) == ||S||
+SUBROUTINE modSij_velgrad( grad_u, nlocal, smod, traceless) 
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:dim,1:nlocal,1:dim) , INTENT (IN) :: grad_u
+  LOGICAL, INTENT(IN) :: traceless
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
+
+  REAL (pr), DIMENSION (1:nlocal) :: smod_trace
+  INTEGER :: i,j,k
+
+  Smod(:) = 0.0_pr
+  Smod_trace = 0.0_pr
+  IF(traceless) THEN
+     DO i = 1, dim
+        Smod_trace(:) = Smod_trace(:) + grad_u(i,:,i) / REAL( dim, pr ) 
+     END DO
+  END IF 
+  DO i = 1, dim
+     Smod(:) = Smod(:) + 2.0_pr * ( grad_u(i,:,i) - Smod_trace(:) ) * ( grad_u(i,:,i) - Smod_trace(:) )  ! Diagonal terms
+     DO j = i+1, dim
+        Smod(:) = Smod(:) + 1.0_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) * ( grad_u(i,:,j) + grad_u(j,:,i) ) 
+     END DO
+  END DO
+  Smod(:) = SQRT( Smod(:) )
+
+END SUBROUTINE modSij_velgrad
 
 !
 ! Calculate 3 unique components of Wij

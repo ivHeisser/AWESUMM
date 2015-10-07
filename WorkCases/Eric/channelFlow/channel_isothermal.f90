@@ -104,7 +104,8 @@ MODULE user_case
   REAL (pr) ::  tempscl, specscl
   INTEGER ::  locnvar
   LOGICAL ::  adaptden, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, convcfl
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp
+  LOGICAL :: convcfl, strainratecfl, vorticityCFL
 
   REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
@@ -1928,6 +1929,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    call input_logical ('strainratecfl',strainratecfl,'stop', 'strainratecfl: T to use mod of strain rate |S| as timescale in cfl condition')
+    call input_logical ('vorticitycfl', vorticitycfl,'stop', 'vorticitycfl: T to use mod of vorticity |omega| as timescale in cfl condition')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
@@ -2587,16 +2590,18 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i, imap
+    INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
     REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
+    REAL (pr), DIMENSION(nwlt)     :: Smod 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr)                  :: min_h
     REAL (pr), DIMENSION(nwlt) :: gam, sos
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr) :: min_w, max_w
-    REAL (pr) :: viscStability 
+    REAL (pr) :: viscStability, inv_vortex_timescale, cfl_vortex
 
     IF (it>0) dt_original = mydt_orig
 
@@ -2675,17 +2680,33 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
+
+    ! Von Neumann stability number
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
        DO i=1,dim
-          visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
        END DO
-       viscStability = MAXVAL(cfl(:,:))
-       CALL parallel_global_sum(REALMAXVAL=viscStability)
+       viscStability = MAXVAL( visc_timescale(1:nwlt,1:dim) )
+       CALL parallel_global_sum( REALMAXVAL=viscStability )
        cfl_out = MAX( viscStability, cfl_out )
     END IF
 
-    !calculate current Re_tau
+    ! Strain rate timescale
+    cfl_vortex = 1.0e-12_pr 
+    IF( strainrateCFL .OR. vorticityCFL ) THEN
+       DO idim = 1,dim
+          v(:,idim) = ulocal(:,nvel(idim)) / ulocal(:,nden)
+       END DO
+       CALL calc_inv_vortex_timescales( v, nwlt, inv_vortex_timescale ) 
+       cfl_vortex = inv_vortex_timescale * dt  
+
+       CALL parallel_global_sum( REALMAXVAL=cfl_vortex )
+       cfl_out = MAX( cfl_vortex, cfl_out )
+    END IF
+
+
 
     IF(dim .EQ. 3) THEN
        min_w = MINVAL(ulocal(:,nvel(3))/ulocal(:,nden))
@@ -2701,7 +2722,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'CFL    = ', cfl_out
-       PRINT *, 'CFLconv= ', CFLconv, 'CFLacou= ', CFLacou
+       PRINT *, 'CFLconv= ', CFLconv,       'CFLacou   = ', CFLacou
+       PRINT *, 'VonNeum= ', viscStability, 'CFLvortex = ', cfl_vortex
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
        !PRINT *, 'Re_tau = ', Re_tau
        !PRINT *, 'it     = ', it,             '  t       = ', t
@@ -2969,7 +2991,35 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END SUBROUTINE calc_total_KE
 
+  SUBROUTINE calc_inv_vortex_timescales( velocity, nlocal, inv_vortex_timescale )
+    USE vector_util_mod
+    IMPLICIT NONE
+    INTEGER,                        INTENT(IN)  :: nlocal
+    REAL (pr), DIMENSION(nlocal,dim), INTENT(IN)  :: velocity
+    REAL (pr),                      INTENT(OUT) :: inv_vortex_timescale
 
+    REAL (pr), DIMENSION ( dim, 1:nlocal, dim ) ::du, d2u
+    REAL (pr), DIMENSION ( 1:nlocal )           :: smod, wmod
+    INTEGER, PARAMETER                          :: meth=1 ! used meth=1 to match calc_vort()
+
+    ! Default to very low value, indicates very slow/long timescale
+    inv_vortex_timescale = 1.0e-12_pr
+
+    IF ( strainrateCFL .OR. vorticityCFL ) THEN
+       ! dui/dxj
+       CALL c_diff_fast ( velocity, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)  
+
+       IF ( strainrateCFL ) THEN
+          CALL modSij_velgrad( du, nlocal, smod, .TRUE. )
+          inv_vortex_timescale = MAX( inv_vortex_timescale, MAXVAL(smod) )
+       END IF
+       IF ( vorticityCFL ) THEN
+          CALL cal_magvort_velgrad ( du, wmod, nlocal)
+          inv_vortex_timescale = MAX( inv_vortex_timescale, MAXVAL(wmod) )
+       END IF
+    END IF
+
+  END SUBROUTINE calc_inv_vortex_timescales
 
 
 END MODULE user_case
