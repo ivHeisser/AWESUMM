@@ -305,6 +305,39 @@ SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless)
   
 END SUBROUTINE Sij_velgrad
 
+!
+! Calculate modu of Sij from gradient of u: optimization to
+! combine multiple computations without repeated derivatives
+!
+! smod(:) == ||S||
+SUBROUTINE modSij_velgrad( grad_u, nlocal, smod, traceless) 
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:dim,1:nlocal,1:dim) , INTENT (IN) :: grad_u
+  LOGICAL, INTENT(IN) :: traceless
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
+
+  REAL (pr), DIMENSION (1:nlocal) :: smod_trace
+  INTEGER :: i,j,k
+
+  Smod(:) = 0.0_pr
+  Smod_trace = 0.0_pr
+  IF(traceless) THEN
+     DO i = 1, dim
+        Smod_trace(:) = Smod_trace(:) + grad_u(i,:,i) / REAL( dim, pr ) 
+     END DO
+  END IF 
+  DO i = 1, dim
+     Smod(:) = Smod(:) + 2.0_pr * ( grad_u(i,:,i) - Smod_trace(:) ) * ( grad_u(i,:,i) - Smod_trace(:) )  ! Diagonal terms
+     DO j = i+1, dim
+        Smod(:) = Smod(:) + 1.0_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) * ( grad_u(i,:,j) + grad_u(j,:,i) ) 
+     END DO
+  END DO
+  Smod(:) = SQRT( Smod(:) )
+
+END SUBROUTINE modSij_velgrad
 
 !
 ! Calculate 3 unique components of Wij
