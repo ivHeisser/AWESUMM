@@ -277,7 +277,7 @@ CONTAINS
     DO i=1,dim
         xyzlimits(1,i) = xx(0,i)
         xyzlimits(2,i) = xx(nxyz(i),i)
-        IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
+        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
     END DO
     
         
@@ -285,7 +285,7 @@ CONTAINS
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
             j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
-    WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
+    !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
 
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
@@ -707,32 +707,34 @@ CONTAINS
     
     
     ! statistics
-    IF (i_level.GT.0) THEN
-       ii = j_lev
-       kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+    IF ( par_rank .EQ. 0 ) THEN
+      IF ( par_size .GT. 1 ) PRINT *, 'Proc0 Stats:'
+      IF (i_level.GT.0) THEN
+         ii = j_lev
+         kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+  
+         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
 
-       WRITE(WRITE_NUM_FMT,'(I)') ii
-       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+         WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
+        !WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+              '  number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+      END IF
+      IF (i_domain.GT.0) THEN
+         ii = par_size                                                     ! active length of dom_stat
+         IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
+         kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
 
-       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
-      !WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
-            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+  
+         WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
+              '  number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
+      END IF
+      IF (add_size.GT.0) THEN
+         WRITE (*,'("  number of boundary nodes:",I8)') add_size
+      END IF
     END IF
-    IF (i_domain.GT.0) THEN
-       ii = par_size                                                     ! active length of dom_stat
-       IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
-       kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
-
-       WRITE(WRITE_NUM_FMT,'(I)') ii
-       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
-
-       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
-            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
-    END IF
-    IF (add_size.GT.0) THEN
-       WRITE (*,'(" number of boundary nodes:",I8)') add_size
-    END IF
-
     
     ! clean locals
     IF (ALLOCATED(dom_stat)) DEALLOCATE (dom_stat)

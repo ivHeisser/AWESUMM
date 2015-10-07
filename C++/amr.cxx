@@ -326,12 +326,14 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
     fprintf(stderr,  "Error: opening file: %s\n", q_file.c_str());
     exit(1);
   }
-  
-  printf ("Opening ");
-  if ( is_binary ) printf ("binary ");
-  else             printf ("ASCI ");
-  printf ("files %s.[xyz,q] ... ",c);
-  fflush (stdout);
+ 
+  if ( g->par_rank == 0 ) { 
+    printf ("Opening ");
+    if ( is_binary ) printf ("binary ");
+    else             printf ("ASCI ");
+    printf ("files %s.[xyz,q] ... ",c);
+    fflush (stdout);
+  }
   
   // count the number of points
   set_points_plot3d (0);
@@ -529,11 +531,16 @@ void AMR::write_amr (const char* c, const char* file_type) {
     fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
     exit(1);
   }
-  printf ("Opening ");
-  if ( is_binary ) printf ("binary ");
-  else             printf ("ASCI ");
-  printf ("file %s ... ",filename.c_str());
-  fflush (stdout);
+  if ( g->par_rank == 0 ) { 
+    printf ("Opening ");
+    if ( is_binary ) printf ("binary ");
+    else             printf ("ASCI ");
+    printf ("file %s ... ",filename.c_str());
+#ifdef MULTIPROC
+    printf(" (%d processes). Proc0: ", g->par_size );
+#endif
+    fflush (stdout);
+  }
   
   fprintf (f, "# vtk DataFile Version 3.0\n");            // write VTK header
   fprintf (f,  "# %s\n",string_header.c_str());           // ...
@@ -552,9 +559,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
     fprintf (f,  "POINTS %10d float\n", size);            // Assume real coordinates
   set_points (f, is_binary);                              // write VTK points, set size
 #ifdef EBUG_AMR
-  printf ("%d ",size);
+  if ( g->par_rank == 0 ) printf ("%d ",size);
 #endif
-  printf ("points ... ");
+  if ( g->par_rank == 0 ) printf ("points ... ");
   fflush (stdout);
   fgetpos (f,&end_pos);
   fsetpos (f,&points_pos);
@@ -584,12 +591,12 @@ void AMR::write_amr (const char* c, const char* file_type) {
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);    // print actual number of cells
   fsetpos (f,&end_pos);                                      // continue
 #ifdef EBUG_AMR
-  printf ("%d ",cells);
+  if ( g->par_rank == 0 ) printf ("%d ",cells);
 #endif
-  printf ("cells ... ");
+  if ( g->par_rank == 0 ) printf ("cells ... ");
   fflush (stdout);
 
-  printf ("data ... ");
+  if ( g->par_rank == 0 ) printf ("data ... ");
   fflush (stdout);
   set_point_data (f, is_binary);
   
@@ -599,7 +606,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
   box_list.clear ();
   next_box_list.clear ();
 
-  printf ("done\n");
+  if ( g->par_rank == 0 ) {
+    printf ("done\n");
+  }
   fflush (stdout);
   // Set internal AMR state ready for another writing
   size = 0;

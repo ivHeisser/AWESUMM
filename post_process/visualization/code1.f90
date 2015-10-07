@@ -210,15 +210,6 @@ PROGRAM res2vis
      END DO
 
      
-     ! initialize tree database for AMR building purposes, if required
-     ! ( this tree is the visualization tree,
-     !   differrent from the tree for the inverse transform )
-     !IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
-     !CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
-
-     
-
-
 #ifdef MULTIPROC
      DO_APPEND = .TRUE.                            !AR 10/22/2013!     !!!!!!!! NOT SURE   ---  .TRUE.  or  .FALSE.    In AdaptiveSpectrum  .TRUE. is working!
      CALL read_solution( scl, &
@@ -238,7 +229,6 @@ PROGRAM res2vis
                                                                  ! ERIC: verify
                                                                  ! this flag 
 
-     WRITE(*,'(A, 2I6, 2F)') '   par_rank  nwlt   MINVAL/MAXVAL(u(:,1)) : ', par_rank, nwlt,  MINVAL(u(:,1)), MAXVAL(u(:,2))
                                                    
      ! Second Call   (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
      ! This will read the p*.res files
@@ -249,14 +239,13 @@ PROGRAM res2vis
 #else
 #endif     
 
-    ! ERIC: moved here
      ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
      IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
      CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
      
-     WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
+     !WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
      
      
      ! set variable names and real coordinates inside visualization tree;

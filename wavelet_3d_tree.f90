@@ -1659,7 +1659,6 @@ CONTAINS
     ! n_prdct change during restart will cause the second call of init_DB
     is_second_call = .FALSE.
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
-   PRINT *, 'ERIC: CALL INIT DB', is_post_process, is_second_call
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
        IF( BTEST(debug_level,2) ) PRINT *,'is_second_call = ',is_second_call
