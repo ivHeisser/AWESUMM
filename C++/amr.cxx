@@ -606,9 +606,8 @@ void AMR::write_amr (const char* c, const char* file_type) {
   box_list.clear ();
   next_box_list.clear ();
 
-  if ( g->par_rank == 0 ) {
-    printf ("done\n");
-  }
+  printf ("Proc %d/%d done\n", g->par_rank, g->par_size );
+  
   fflush (stdout);
   // Set internal AMR state ready for another writing
   size = 0;
