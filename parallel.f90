@@ -74,8 +74,9 @@ MODULE parallel
        parallel_gather,                  & ! gather values to proc 0
        parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
        parallel_gather_rank,             &                                     
-       test_error                          ! terminate if nonzero input
-  
+       test_error,                       & ! terminate if nonzero input
+       parallel_sync                       ! synchronize across the communicator
+
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs - GLOBAL -
        Nwlt_per_Tree(:), &                         ! active wavelets per tree on current processor - LOCAL -
        IC_par_proc_tree(:), &                      !  same for .res file (may be different)
@@ -3241,6 +3242,8 @@ CONTAINS
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE(IC_Nwlt_per_Tree )  !OLEG: 07.14.2011 for beter load balancing of restart files
     
     IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
+print *, "Waiting for finalize on proc", par_rank
+    CALL MPI_BARRIER( MPI_COMM_WORLD )
     CALL MPI_FINALIZE(ierror)
     
   END SUBROUTINE parallel_finalize
@@ -3397,7 +3400,15 @@ CONTAINS
     STOP
   END SUBROUTINE test_error
   
+  ! provides a way to synchronize the communicator
+  SUBROUTINE parallel_sync ()
+    IMPLICIT NONE
 
+#ifdef MULTIPROC
+    CALL MPI_BARRIER( MPI_COMM_WORLD )
+#endif
+    
+  END SUBROUTINE parallel_sync
 
 
 END MODULE parallel

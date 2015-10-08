@@ -997,13 +997,13 @@ void DB_FINALIZE ()
 //   printf ("Warninig: DB_finalize has not been tested,\n");
 //   printf ("          memory leaks might occur!\n");
 
-  delete amr;           // OK
-  delete f;             // OK, tree roots are deleted through stack
+  if( amr ) delete amr;           // OK
+  if( f ) delete f;             // OK, tree roots are deleted through stack
 #ifdef xgraphics
-  delete XG;            // OK
+  if( XG ) delete XG;            // OK
 #endif
-  delete m;             // OK
-  delete g;             // OK
+  if( m ) delete m;             // OK
+  if( g ) delete g;             // OK
 }
 
 /*----------------------------------------------------------------------

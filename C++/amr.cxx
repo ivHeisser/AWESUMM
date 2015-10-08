@@ -521,7 +521,7 @@ void AMR::write_amr (const char* c, const char* file_type) {
 
 
 
-  std::string filename = c;
+  std::string filename ( c );
   filename += ".vtk";                         // VTK extension
   const bool
     is_binary = ( file_type[0] == 'b' );
@@ -585,7 +585,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
       MULT = 9;             // VTK_VOXEL
   
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);
+printf("about to set cells on proc %d/n", g->par_rank);
   set_cells (f, is_binary);                               // write VTK cells, count them
+printf("FINISH set cells on proc %d", g->par_rank);
   fgetpos (f,&end_pos);
   fsetpos (f,&cells_pos);
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);    // print actual number of cells
@@ -972,7 +974,7 @@ inline int AMR::htonl( int a ) {
 // call from AMR::interpolate (format==3)
 // Ensight Gold format (format==4)
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
-  
+
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))           // called from 2-3D section only
     return;
   
@@ -983,6 +985,8 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     create_box_tree(1);                                  // compute tll_info
   else
     create_box_tree();                                   // create boxes, set AMR::cells
+  box_list.clear ();
+  next_box_list.clear ();
 
 #ifdef EBUG_AMR
   int a=0;

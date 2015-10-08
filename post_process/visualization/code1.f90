@@ -339,11 +339,14 @@ PROGRAM res2vis
      
      
      ! clean the memory
+     CALL parallel_sync()
      IF ( .NOT. SINGLE_FILE ) CALL DB_finalize
 
      
   END DO
-  DEALLOCATE (xx_c, u_variable_names_tmp)
+  CALL release_memory_DB()
+  IF( ALLOCATED( xx_c ) ) DEALLOCATE (xx_c)
+  IF( ALLOCATED( u_variable_names_tmp ) )DEALLOCATE ( u_variable_names_tmp )
 !!$  PAUSE 'terminating'
   CALL parallel_finalize
   

@@ -1023,6 +1023,10 @@ CONTAINS
     RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     ! default values -------
 
+    ! Initialize, domain splitting
+    domain_split(:) = 1
+    domain_split(2) = 0
+
     i = 1
     name_counter = 0
     DO WHILE ( i.LE.iargc() )
@@ -1154,6 +1158,8 @@ CONTAINS
           WRITE (*,'(" ")')
        END IF
        !CALL usage_res2vis
+        CALL parallel_finalize
+        STOP 1
     END IF
 #endif
     ! --- WARNING ---
