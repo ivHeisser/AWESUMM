@@ -3243,7 +3243,7 @@ CONTAINS
     
     IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
 print *, "Waiting for finalize on proc", par_rank
-    CALL MPI_BARRIER( MPI_COMM_WORLD )
+    CALL MPI_BARRIER( MPI_COMM_WORLD, ierror )
     CALL MPI_FINALIZE(ierror)
     
   END SUBROUTINE parallel_finalize
@@ -3403,9 +3403,10 @@ print *, "Waiting for finalize on proc", par_rank
   ! provides a way to synchronize the communicator
   SUBROUTINE parallel_sync ()
     IMPLICIT NONE
+    INTEGER :: ierror
 
 #ifdef MULTIPROC
-    CALL MPI_BARRIER( MPI_COMM_WORLD )
+    CALL MPI_BARRIER( MPI_COMM_WORLD, ierror )
 #endif
     
   END SUBROUTINE parallel_sync
