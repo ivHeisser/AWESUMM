@@ -75,7 +75,7 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       }
       // allocate coordinates
       // xx.resize(g->DIM_NUM);
-      for ( i=0; i<g->DIM_NUM; ++i) xx[i] = 0;
+      for ( i=0; i<g->DIM_NUM; ++i) xx[i] = NULL;
       break;
     }
   default:
@@ -85,7 +85,7 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 
 //-----------------------------------------------------------------------------------
 AMR::~AMR () {
-  for (int i=0; i<DIM_MAX; ++i) {
+  for (int i=0; i<g->DIM_NUM; ++i) {
     if( xx[i] ) {
       delete [] xx[i];
       xx[i] = NULL;
