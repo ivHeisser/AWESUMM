@@ -1023,9 +1023,11 @@ CONTAINS
     RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     ! default values -------
 
+#ifdef MULTIPROC
     ! Initialize, domain splitting
     domain_split(:) = 1
     domain_split(2) = 0
+#endif
 
     i = 1
     name_counter = 0

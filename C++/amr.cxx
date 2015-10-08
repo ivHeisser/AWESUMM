@@ -85,10 +85,15 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 
 //-----------------------------------------------------------------------------------
 AMR::~AMR () {
-  for (int i=0; i<g->DIM_NUM; ++i)
-    delete [] xx[i];
-  if (ielem)
-    delete [] ielem;
+  for (int i=0; i<DIM_MAX; ++i) {
+    if( xx[i] ) {
+      delete [] xx[i];
+      xx[i] = NULL;
+    }
+  }
+
+  if (ielem) delete [] ielem;
+  ielem = NULL;
 }
 
 //-----------------------------------------------------------------------------------
