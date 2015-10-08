@@ -16,6 +16,7 @@ MODULE VT !variable_thresholding
   USE util_vars
   USE share_consts
   USE pde
+  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod

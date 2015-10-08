@@ -473,6 +473,7 @@ CONTAINS
   SUBROUTINE place_pt_wlt_space(j_local)
     USE precision
     USE pde
+    USE variable_mapping   ! n_var
     USE sizes
     USE field
     USE wlt_vars                 ! j_lev

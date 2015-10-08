@@ -401,7 +401,8 @@ CONTAINS
   ! PUBLIC
   ! write .res file
   SUBROUTINE save_solution( nlocal, ieq, scl, it_local, VERBLEVEL, NAME, EXACT )
-    USE pde                ! n_var   
+    USE pde                
+    USE variable_mapping   ! n_var
     USE field              ! u 
     USE wlt_trns_mod       ! update_u_from_db_noidices()
     USE wlt_trns_vars      ! TYPE_DB
@@ -474,7 +475,8 @@ CONTAINS
   !
   SUBROUTINE  save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
@@ -735,6 +737,7 @@ CONTAINS
   SUBROUTINE  save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
@@ -907,7 +910,8 @@ CONTAINS
   !
   SUBROUTINE  save_solution_aux_2( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
@@ -1404,7 +1408,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
        EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -2199,7 +2204,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_2common( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
                                         EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -2756,7 +2762,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_2( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
                                   EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -4911,6 +4918,7 @@ CONTAINS
   SUBROUTINE read_solution_aux_0( scl, do_restart, filename, do_read_all_vars, len_uvars )
     USE PRECISION
     USE pde
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field
     USE wlt_vars
@@ -5682,6 +5690,7 @@ CONTAINS
   ! clean allocated in read_solution()
   SUBROUTINE read_solution_free (scl, KEEP_U, KEEP_NAMES)
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
+    USE variable_mapping          ! n_var 
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
     USE io_3D_vars

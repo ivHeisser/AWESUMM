@@ -8,6 +8,44 @@ MODULE variable_mapping
   USE parallel
   IMPLICIT NONE
 
+  ! external globals TODO: make protected once integrated into the modules
+  INTEGER  :: n_integrated !--number of equations integrated in time
+  INTEGER  :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
+  INTEGER  :: n_var !-- total number of component variables
+  INTEGER  :: n_var_adapt_max !-- number of last component variables for which the code adapts.
+  INTEGER  :: n_var_exact !--number of variables with exact solution available
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+                                                            ! wavelet adaptation
+                                                            ! thresholding to determine new adaptive grid
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_interpolate ! Logical map into Variables in u(,)
+                                                            ! that must be interpolated to
+                                                            ! the new grid each time step.
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_exact_soln  ! Logical map into Variables in u(,)
+                                                            ! that should be checked against an exact solution
+
+  LOGICAL, DIMENSION(:), ALLOCATABLE  ::  n_var_save         ! Logical map into Variables in u(,)
+                                                            ! that are saved to restart/result file
+
+  LOGICAL, DIMENSION(:), ALLOCATABLE  ::  n_var_req_restart  ! Logical map into Variables in u(,)
+                                                            ! that are required for a restart from a result file
+
+  ! ERIC: could these just be moved to the hyperbolic module?
+  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper        ! Logical map into Variables in u(,)
+                                                           ! that should be used for calculation of numerical
+                                                           ! viscosity if hypermodel == 1 
+
+  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper_active ! Logical map into Variables in u(,)
+                                                           ! that indicates for which evolution equations apply numerical
+                                                           ! viscosity if hypermodel == 1 
+  ! These are indices that map the locations of variables at each time step TODO: make protected.  How to mesh with io_3d? 
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
+
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
+
+
   ! Variable register
   TYPE, PRIVATE :: VARIABLE_REGISTER 
     CHARACTER (LEN=u_variable_name_len) :: var_name
@@ -29,20 +67,21 @@ MODULE variable_mapping
   LOGICAL, PRIVATE :: indicesReady = .FALSE.  ! Flag determining the current state of the mapping, if new variables are being accepted
 
   PUBLIC :: &
-    registerVar, &    ! Register a new AWCM variable
-    getIndice, &      ! Get the corresponding indice for a variable
-    setupMapping, &      ! Setup the mappings and arrays and lock variable registration
-    print_variable_registers
+    register_var, &    ! Register a new AWCM variable
+    get_indice, &      ! Get the corresponding indice for a variable
+    setup_mapping, &      ! Setup the mappings and arrays and lock variable registration
+    print_variable_registery
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
     search_registery, &  ! search the variable registery array by name for a given variable 
-    sort_registery       ! sort the registry array for optimized interaction with the database 
+    sort_registery,       & ! sort the registry array for optimized interaction with the database 
+    alloc_variable_mappings
 
 CONTAINS
 
   ! Register a new AWCM variable
-  SUBROUTINE registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+  SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
@@ -54,8 +93,8 @@ CONTAINS
 
     ! Ensure that the mapping has not already been set
     IF( indicesReady ) THEN
-      IF ( par_rank .EQ. 0 ) PRINT *, 'AWCM variable mappings have already been set, so no new variables can be registered'
-      CALL parallel_finalize(); STOP 
+      IF( par_rank .EQ. 0) PRINT *, 'WARNING: AWCM variable mappings have already been set, so no new variables can be registered'
+      CALL parallel_finalize(); STOP
     END IF
 
     IF( search_registery( var_name ) .EQ. 0 ) THEN  ! variable name currently not registered
@@ -76,12 +115,12 @@ CONTAINS
 
     END IF
 
-  END SUBROUTINE registerVar
+  END SUBROUTINE register_var
 
   ! Get the indice corresponding to a variable
-  FUNCTION getIndice( var_name )
+  FUNCTION get_indice( var_name )
     IMPLICIT NONE
-    INTEGER :: getIndice
+    INTEGER :: get_indice
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     
 
@@ -91,7 +130,7 @@ CONTAINS
       CALL parallel_finalize(); STOP 
     END IF
 
-    getIndice = search_registery( var_name )
+    get_indice = search_registery( var_name )
 
   END FUNCTION
 
@@ -170,8 +209,7 @@ CONTAINS
 
 
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
-  SUBROUTINE setupMapping()
-    USE util_mod
+  SUBROUTINE setup_mapping()
     IMPLICIT NONE
     INTEGER :: i
      
@@ -219,7 +257,7 @@ CONTAINS
     ! Lock in the variables
     indicesReady = .TRUE.
 
-  END SUBROUTINE setupMapping
+  END SUBROUTINE setup_mapping
 
   ! Check the size of the variable register array and re-allocate as necessary
   SUBROUTINE check_size()
@@ -274,7 +312,7 @@ CONTAINS
 
   ! Diagnostic, to print out the current variable register array
   !     FULL: Print out all array information
-  SUBROUTINE print_variable_registers( FULL )
+  SUBROUTINE print_variable_registery( FULL )
     IMPLICIT NONE
     LOGICAL, OPTIONAL, INTENT(IN) :: FULL
 
@@ -302,7 +340,158 @@ CONTAINS
       PRINT *, '****************************************************'
     END IF
 
-  END SUBROUTINE print_variable_registers
+  END SUBROUTINE print_variable_registery
+
+
+  SUBROUTINE alloc_variable_mappings
+    USE pde
+    USE debug_vars
+    USE penalization
+    USE unused
+    IMPLICIT NONE
+
+    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
+    IF(interpolate_dist .AND. ndist == 0) THEN
+       n_var_additional = n_var_additional + 1
+       n_var = n_integrated + n_var_additional !--Total number of variables
+       ndist = n_var
+    END IF
+    IF(hypermodel /= 0) THEN
+       n_var_additional = n_var_additional + 1
+       n_var = n_integrated + n_var_additional !--Total number of variables
+    END IF
+
+    ! Spatial Adaptive Epsilon
+    IF (verb_level.GT.1) THEN
+       PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+       PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+       PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+       !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+       PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+    END IF
+    
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial ) THEN 
+       IF   ( n_var_additional >= 1 ) THEN 
+                                            n_var_additional   = n_var_additional + 1                  ! Epsilon &  Others
+       ELSE                                
+                                            n_var_additional   = 1                                     ! Just Epsilon 
+       END IF
+        
+       n_var          = n_var + 1                                            
+       n_var_Epsilon  = n_integrated + n_var_additional                                                            
+      !n_var_Epsilon  = n_integrated + 1  !n_integrated + n_var_additional                  !n_integrated + 1
+       
+    END IF
+
+    IF (verb_level.GT.1) THEN
+       PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+       PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+       PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+       !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+       PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+    END IF
+
+
+
+
+
+    ALLOCATE (n_var_adapt(1:n_var,0:1))
+    ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    ALLOCATE (n_var_exact_soln(1:n_var,0:1))
+    ALLOCATE (n_var_save(1:n_var))
+    ALLOCATE (n_var_index(1:n_var))
+    ALLOCATE (n_var_req_restart(1:n_var))
+    ALLOCATE (n_var_wlt_fmly(1:n_var))
+    n_var_wlt_fmly = 0
+    n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
+    n_var_req_restart = .TRUE. ! require all by default
+    n_var_index = 0 
+    ALLOCATE (u_variable_names(1:n_var) )
+    u_variable_names(:) = ' '
+
+    ! make format for writing 
+    WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+
+    IF(ndist > 0) THEN
+        ! Fill in variable-name for ndist variable
+       WRITE (u_variable_names(ndist),   u_variable_names_fmt)  'Dist  '
+    END IF
+    IF(interpolate_dist .AND. ndist > 0) THEN
+       n_var_interpolate(ndist,:) = .TRUE.
+    END IF
+
+
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial )  THEN
+
+    
+        ! Fill in variable-name for Epsilon 
+         WRITE (u_variable_names(n_var_Epsilon),   u_variable_names_fmt)  'Epsilon  '
+
+
+        !Adapt on  Additional Variable(n_var_epsilon)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_Epsilon,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_epsilon)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_Epsilon,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+
+        
+
+    END IF
+
+
+
+   ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+    
+        ! Fill in variable-name for Epsilon_Evolution 
+!!$         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'EpsilonEvolution  '
+         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'Evolution  '
+         IF (verb_level.GT.1) &
+              PRINT *, 'n_var_EpsilonEvol   (( alloc_variable_mappings  )) ::::  ',    n_var_EpsilonEvol 
+
+
+        !Adapt on  Additional Variable(n_var_EpsilonEvol)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_EpsilonEvol,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        IF( .not. ALLOCATED(n_var_adapt_eps) ) & 
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_EpsilonEvol)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_EpsilonEvol,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+        
+
+    END IF
+
+
+
+  END SUBROUTINE alloc_variable_mappings
+
+
 
 
 END MODULE 

@@ -13,6 +13,7 @@ MODULE user_case
   USE util_vars
   USE share_consts
   USE pde
+  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -59,9 +60,12 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    !registerVar( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL registerVar( 'T ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
-    CALL registerVar( 'pressure ', .FALSE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
+    !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    CALL register_var( 'T1 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
+    CALL register_var( 'T2 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
+    CALL register_var( 'T3 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
+    CALL register_var( 'T ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'pressure ', .FALSE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
     !n_integrated = 1
 
     !n_var_additional = 1 !-- heat flux pressure
@@ -77,14 +81,12 @@ CONTAINS
     !
     !CALL alloc_variable_mappings
     !CALL print_variable_registers( FULL=.TRUE.)
-    CALL setupMapping()
-    CALL print_variable_registers( FULL=.TRUE.)
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_pressure  = getIndice('pressure ')  
-    n_var_temp      = getIndice('T ')  
+    n_var_pressure  = get_indice('pressure ')  
+    n_var_temp      = get_indice('T ')  
 
-    PRINT *, 'n_var_pressure', n_var_pressure
-    PRINT *, 'n_var_temp', n_var_temp
     !
     ! Fill in variable names for default variables for integration meth 2
     ! These may be changed in the call to the user specified routine

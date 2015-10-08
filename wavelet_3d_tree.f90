@@ -110,6 +110,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE variable_mapping 
     USE db_tree
     USE wlt_vars
     USE debug_vars
@@ -750,6 +751,7 @@ CONTAINS
     USE precision
     USE share_consts
     USE pde
+    USE variable_mapping 
     USE sizes            ! nwlt
     USE field
     USE db_tree          ! ..._DB
@@ -1611,6 +1613,7 @@ CONTAINS
     USE precision
     USE user_case_db            ! max_dim, n_var_db
     USE pde                     ! n_var, nwlt
+    USE variable_mapping 
     USE share_consts
     USE field
     USE wlt_vars                ! nxyz, n_prdct
@@ -2027,6 +2030,7 @@ CONTAINS
     USE wlt_trns_util_mod
     USE debug_vars
     USE pde               ! n_var, nwlt
+    USE variable_mapping 
     USE field             ! U
     USE parallel          ! par_size
     IMPLICIT NONE

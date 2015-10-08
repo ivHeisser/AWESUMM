@@ -7,6 +7,7 @@ MODULE SGS_incompressible
   USE input_file_reader
   USE io_3D_vars
   USE pde
+  USE variable_mapping 
   USE share_consts
   USE share_kry
   USE util_mod

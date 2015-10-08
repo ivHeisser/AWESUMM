@@ -65,11 +65,11 @@ MODULE pde
   REAL (pr) :: tol_gmres ! tol used in gmres iterations
   LOGICAL   :: tol_gmres_stop_if_larger ! If true stop iterating in gmres solver if error of last iteration was smalle
   LOGICAL :: first_loop_after_restart   ! true for first main time integration loop after restart
-  INTEGER :: n_integrated !--number of equations integrated in time
-  INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
-  INTEGER :: n_var !-- total number of component variables
-  INTEGER :: n_var_adapt_max !-- number of last component variables for which the code adapts.
-  INTEGER :: n_var_exact !--number of variables with exact solution available
+  !INTEGER :: n_integrated !--number of equations integrated in time
+  !INTEGER :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
+  !INTEGER :: n_var !-- total number of component variables
+  !INTEGER :: n_var_adapt_max !-- number of last component variables for which the code adapts.
+  !INTEGER :: n_var_exact !--number of variables with exact solution available
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
   REAL (pr) :: dtmin !minimum time step
@@ -78,35 +78,35 @@ MODULE pde
 
   REAL (pr), DIMENSION (:,:), POINTER :: u_old 
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+!  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in 
                                                             ! wavelet adaptation
                                                             ! thresholding to determine new adaptive grid
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate ! Logical map into Variables in u(,)
                                                             ! that must be interpolated to
                                                             ! the new grid each time step.
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_exact_soln  ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_exact_soln  ! Logical map into Variables in u(,)
                                                             ! that should be checked against an exact solution
 
-  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_save         ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_save         ! Logical map into Variables in u(,)
                                                             ! that are saved to restart/result file
 
-  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_req_restart  ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_req_restart  ! Logical map into Variables in u(,)
                                                             ! that are required for a restart from a result file
 														  
-  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper        ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper        ! Logical map into Variables in u(,)
                                                            ! that should be used for calculation of numerical
                                                            ! viscosity if hypermodel == 1 
 
-  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper_active ! Logical map into Variables in u(,)
+!  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper_active ! Logical map into Variables in u(,)
                                                            ! that indicates for which evolution equations apply numerical
                                                            ! viscosity if hypermodel == 1 
 
   ! These are indices that map the locations of variables at each time step 
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
+!  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
+!  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
 
   INTEGER ,PARAMETER :: u_variable_name_len = 32
   INTEGER   ::  Scale_Meth !1- Linf, 2-L2 vector, 3 - L2 in physical space 
