@@ -3294,6 +3294,7 @@ CONTAINS
   SUBROUTINE release_memory_DB
     USE precision
     USE field
+    USE db_tree
     USE util_vars               ! x
     USE additional_nodes        ! free_additional_nodes
     IMPLICIT NONE
@@ -3312,6 +3313,7 @@ CONTAINS
     
     ! clean other modules
     CALL free_additional_nodes
+    CALL clean_db_tree
 
     !--- WARNING ---
     ! there are still some variables to clean

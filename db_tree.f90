@@ -46,7 +46,7 @@ MODULE db_tree
   INTEGER*8, DIMENSION(:), ALLOCATABLE :: i_p     
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: ivec
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
-  INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
+  INTEGER, ALLOCATABLE, PRIVATE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx_DB, h_DB
 #ifdef COP_1
   ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
@@ -55,8 +55,8 @@ MODULE db_tree
   PRIVATE :: wgh_df_DB 
 #else
   !         default is undefined and wgh_DB() is an allocatable array
-  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:)
-  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)  
+  REAL(pr), ALLOCATABLE, PRIVATE :: wgh_DB(:,:,:,:,:,:)
+  REAL(pr), ALLOCATABLE, PRIVATE :: wgh_df_DB(:,:,:,:,:,:)  
 #endif
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
@@ -125,8 +125,9 @@ MODULE db_tree
        diagnostics_list_id,    & ! used to check IDs on a given list
        add_plane_DB,           & ! adds plane
        add_line_DB,            & ! adds line
-       add_point_DB              ! adds point
-     
+       add_point_DB,           & ! adds point
+       clean_DB_tree     
+
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
@@ -5198,6 +5199,16 @@ CONTAINS
 #endif
    
   END SUBROUTINE diagnostics_list_id
+
+  SUBROUTINE clean_db_tree()
+    IMPLICIT NONE
+    
+    IF (ALLOCATED(wgh_DB)) DEALLOCATE( wgh_DB )
+    IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
+    IF (ALLOCATED(lh_diff) ) DEALLOCATE(lh_diff)
+    IF (ALLOCATED(lh_wlt) ) DEALLOCATE(lh_wlt)
+
+  END SUBROUTINE clean_db_tree
 
 END MODULE db_tree
 
