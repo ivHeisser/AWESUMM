@@ -44,11 +44,10 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  hyper_setup (ireg) 
+  SUBROUTINE  hyper_setup () 
     USE PDE
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: ireg
     
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -57,33 +56,34 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    IF(ireg == 0) THEN
-       IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
-       ALLOCATE(n_var_mom(1:dim))
-       n_var_mom = 0
-    ELSE
-       n_visc = n_var
-       WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_interpolate(n_visc,:) = .TRUE.  
-       n_var_adapt(n_visc,:)       = .FALSE. 
-       IF(savevisc) THEN
-          n_var_save(n_visc) = .TRUE.
-       ELSE
-          n_var_save(n_visc) = .FALSE.
-       END IF
-       IF(.NOT.ALLOCATED(n_var_hyper)) THEN
-          ALLOCATE(n_var_hyper(1:n_var))
-          n_var_hyper = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
-       IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
-          ALLOCATE(n_var_hyper_active(1:n_integrated))
-          n_var_hyper_active = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
-    END IF
+    IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
+    ALLOCATE(n_var_mom(1:dim))
+    n_var_mom = 0
+
+    ! TODO: are all saved variables required for restart?
+    CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
   END SUBROUTINE hyper_setup
+
+  ! Called after all variables and mappings and counts are established
+  SUBROUTINE  hyper_finalize_setup () 
+    USE PDE
+    USE parallel
+    IMPLICIT NONE
+    
+     n_visc = get_indice('visc            ')
+     IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+        ALLOCATE(n_var_hyper(1:n_var))
+        n_var_hyper = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+     IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
+        ALLOCATE(n_var_hyper_active(1:n_integrated))
+        n_var_hyper_active = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
+
+  END SUBROUTINE hyper_finalize_setup
   !
   ! read variables from input file for this user case 
   !

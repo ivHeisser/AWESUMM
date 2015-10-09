@@ -17,11 +17,11 @@ MODULE SGS_incompressible
   USE spectra_module
   USE SGS_util
 
-  INTEGER, PUBLIC :: n_var_Ilm       ! location of Ilm  in u array
-  INTEGER, PUBLIC :: n_var_Imm       ! location of Imm  in u array
+  INTEGER, PROTECTED :: n_var_Ilm       ! location of Ilm  in u array
+  INTEGER, PROTECTED :: n_var_Imm       ! location of Imm  in u array
   
 
-  INTEGER   :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
+  INTEGER, PROTECTED :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 
   INTEGER   :: mdl_form
   INTEGER   :: Ceps_model                        ! 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano-like scaling
@@ -96,151 +96,95 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  SGS_setup (ireg)
+  SUBROUTINE  SGS_setup ()
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: ireg
     
     INTEGER :: i
     
-    
-    IF(ireg == 0) THEN
-        IF( sgsmodel == sgsmodel_LDM ) THEN
-          n_var_SGS = 2 ! two scalars Ilm, Imm
-        ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          n_var_SGS = 1 ! additional equation for Ksgs
-        ELSE
+    !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    IF( sgsmodel == sgsmodel_LDM ) THEN
+      n_var_SGS = 2 ! two scalars Ilm, Imm
+      CALL register_var( 'Ilm            ', .TRUE., adapt=(/.FALSE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'Imm            ', .TRUE., adapt=(/.FALSE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+      n_var_SGS = 1 ! additional equation for Ksgs
+      CALL register_var( 'Ksgs           ', .TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    ELSE
           n_var_SGS = 0
-        END IF    
-        
-    ELSE      
-       IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
-       IF( sgsmodel == sgsmodel_LDM ) THEN
-          n_var_Ilm       = n_integrated - 1
-          n_var_Imm       = n_integrated        
-       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          n_var_K = n_integrated 
-       END IF
-       !no point to use 1-st order semi-implicit with LDM model with implicit calculation of Ilm and Imm forcing
-       IF(sgsmodel == sgsmodel_LDM .AND. mdl_form > 1 )  THEN
-          N_SGS_TimeIntegration = n_integrated - n_var_SGS
-       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG .AND. mdl_form >= 1 )  THEN
-          N_SGS_TimeIntegration = n_integrated - n_var_SGS
-       ELSE
-          N_SGS_TimeIntegration = n_integrated
-       END IF
-       IF( sgsmodel == sgsmodel_LDM )   THEN
-          WRITE (u_variable_names(n_var_Ilm), u_variable_names_fmt) 'Ilm            '
-          WRITE (u_variable_names(n_var_Imm), u_variable_names_fmt) 'Imm            '
-       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          WRITE (u_variable_names(n_var_K), u_variable_names_fmt)   'Ksgs           '
-       END IF
-       !
-       ! setup logical variable mapping arrays
-       ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-       ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-       !
-       IF( sgsmodel == sgsmodel_LDM .AND. adaptIlm  ) n_var_adapt(n_var_Ilm ,1)  = .TRUE. !adapt on Ilm
-       IF( sgsmodel == sgsmodel_LDM .AND. adaptImm  ) n_var_adapt(n_var_Imm ,1)  = .TRUE. !adapt on Imm
-       IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG) .AND. adaptK ) n_var_adapt(n_var_K ,1)  = .TRUE. !adapt on k too
-       
-       !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-       IF( sgsmodel == sgsmodel_LDM )   THEN
-          n_var_interpolate(n_var_Ilm,:) = .TRUE. 
-          n_var_interpolate(n_var_Imm,:) = .TRUE. 
-       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          n_var_interpolate(n_var_K,:) = .TRUE. 
-       END IF
+    END IF    
 
-       ! if we are doign the lagrangian model then we want to restart with the Ilm and Imm scalars,
-       ! but if we are starting  from an IC file we do nto want to require Ilm Imm from that file
-       IF( sgsmodel == sgsmodel_LDM .AND. IC_restart ) THEN
-          n_var_req_restart(n_var_Ilm)	= .TRUE. 
-          n_var_req_restart(n_var_Imm)	= .TRUE. 
-       END IF
-       IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG) .AND. IC_restart ) THEN
-          n_var_req_restart(n_var_K)	= .TRUE. 
-       END IF
-
-       !
-       ! setup which variables we will save the solution
-       !
-       IF( sgsmodel == sgsmodel_LDM )   THEN
-          n_var_save(n_var_Ilm) = .TRUE. 
-          n_var_save(n_var_Imm) = .TRUE. 
-       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          n_var_save(n_var_K) = .TRUE. 
-       END IF
-          
-       ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-       ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-       !
-       IF(  sgsmodel == sgsmodel_LDM)   THEN
-          scaleCoeff(n_var_Ilm)  = 0.1_pr
-          scaleCoeff(n_var_Imm)  = 0.1_pr
-       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          scaleCoeff(n_var_K)  = 0.1_pr
-       END IF
- 
- 
- 
-       ! Spatial Adaptive Epsilon
-       IF( do_Adp_Eps_Spatial ) THEN
-          n_var_SGSD = n_var - 2
-          n_var_RD   = n_var - 1    ! Becasue n_var_Epsilon  is the last n_var
-       ELSE IF( do_Adp_Eps_Spatial_Evol ) THEN
-          n_var_SGSD = n_var - 1
-          n_var_RD   = n_var        ! Becasue n_var_Epsilon  is the last n_var
-       ENDIF
-          
-       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-
-          n_var_interpolate(n_var_SGSD,:) = .TRUE.
-          n_var_interpolate(n_var_RD,:)   = .TRUE.
-
-          IF( saveSGSD ) THEN     
-             n_var_save(n_var_SGSD) = .TRUE.
-             n_var_save(n_var_RD)   = .TRUE.
-             WRITE (u_variable_names(n_var_SGSD), u_variable_names_fmt) 'SGSD  '
-             WRITE (u_variable_names(n_var_RD),   u_variable_names_fmt) 'RD  '
-          ENDIF
-
-       ENDIF
- 
-       IF (par_rank.EQ.0) THEN
-          PRINT * ,''; PRINT * ,''
-          PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
-          PRINT *, '************** Setting up SGS module ****************'
-          PRINT * ,' SGS module'
-          PRINT *, '*****************************************************'
-          PRINT *, 'n_var_SGS         = ',  n_var_SGS
-          IF( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. saveSGSD ) THEN
-          PRINT *, 'n_var_SGSD        = ',  n_var_SGSD
-          PRINT *, 'n_var_RD          = ',  n_var_RD
-          END IF
-          PRINT *, '- - - - - - - - - - - - - - - - - -'
-          PRINT *, 'n_integrated      = ',n_integrated 
-!          PRINT *, 'n_time_levels     = ',n_time_levels !no longer in use, left for backward compatibility        
-!          PRINT *, 'n_var_time_levels = ',n_var_time_levels !no longer in use, left for backward compatibility        
-          PRINT *, 'n_var_additional  = ',n_var_additional   
-          PRINT *, 'n_var             = ',n_var 
-          PRINT *, 'n_var_exact       = ',n_var_exact 
-          PRINT *, '*******************Variable Names*******************'
-          DO i = 1,n_var
-             WRITE (*, u_variable_names_fmt) u_variable_names(i)
-          END DO
-          PRINT *, '****************************************************'
-       END IF
-
-
- 
-    END IF   ! IF(ireg == 0)
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN   !!!! TODO: req_restart?
+      CALL register_var( 'SGSD           ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=saveSGSD, req_restart=.FALSE. )
+      CALL register_var( 'RD             ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=saveSGSD, req_restart=.FALSE. )
+    ENDIF
+    
     
   END SUBROUTINE SGS_setup
 
+  ! get the indices alloted to sgs variables
+  SUBROUTINE  SGS_finalize_setup ()
+    USE parallel
+    IMPLICIT NONE
+    INTEGER :: i
 
+    IF(  sgsmodel == sgsmodel_LDM)   THEN
+      n_var_Ilm = get_indice('Ilm            ' )
+      n_var_Imm = get_indice('Imm            ' )
+    ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+      n_var_K = get_indice('Ksgs           ' )
+    END IF
 
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN   !!!! TODO: req_restart?
+      n_var_SGSD = get_indice( 'SGSD           ')
+      n_var_RD   = get_indice( 'RD             ')
+    ENDIF
 
+    IF(  sgsmodel == sgsmodel_LDM)   THEN
+      scaleCoeff(n_var_Ilm)  = 0.1_pr
+      scaleCoeff(n_var_Imm)  = 0.1_pr
+    ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+      scaleCoeff(n_var_K)  = 0.1_pr
+    END IF
+
+    ! set up semi-implicit integration: TODO: get Oleg's sign off
+    IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
+    !no point to use 1-st order semi-implicit with LDM model with implicit calculation of Ilm and Imm forcing
+    IF(sgsmodel == sgsmodel_LDM .AND. mdl_form > 1 )  THEN
+      N_SGS_TimeIntegration = n_integrated - n_var_SGS
+    ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG .AND. mdl_form >= 1 )  THEN
+      N_SGS_TimeIntegration = n_integrated - n_var_SGS
+    ELSE
+      N_SGS_TimeIntegration = n_integrated
+    END IF
+
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''; PRINT * ,''
+       PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
+       PRINT *, '************** Setting up SGS module ****************'
+       PRINT * ,' SGS module'
+       PRINT *, '*****************************************************'
+       PRINT *, 'n_var_SGS         = ',  n_var_SGS
+       IF( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. saveSGSD ) THEN
+       PRINT *, 'n_var_SGSD        = ',  n_var_SGSD
+       PRINT *, 'n_var_RD          = ',  n_var_RD
+       END IF
+       PRINT *, '- - - - - - - - - - - - - - - - - -'
+       PRINT *, 'n_integrated      = ',n_integrated 
+!       PRINT *, 'n_time_levels     = ',n_time_levels !no longer in use, left for backward compatibility        
+!       PRINT *, 'n_var_time_levels = ',n_var_time_levels !no longer in use, left for backward compatibility        
+       PRINT *, 'n_var_additional  = ',n_var_additional   
+       PRINT *, 'n_var             = ',n_var 
+       PRINT *, 'n_var_exact       = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
+
+  
+  END SUBROUTINE SGS_finalize_setup
 
   !
   ! read variables from input file for this user case 
