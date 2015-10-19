@@ -1,7 +1,7 @@
 MODULE equations_compressible_vars 
 
   ! Variable indices
-  INTEGER,              PUBLIC :: &
+  INTEGER,              PROTECTED :: &
     n_den   = 0, &  ! Density
     n_eng   = 0, &  ! Energy
     n_prs   = 0, &  ! Pressure
@@ -11,14 +11,14 @@ MODULE equations_compressible_vars
     n_mvort = 0, &  ! Magnitude of vorticity
     n_mvel  = 0, &  ! Magnitude of velocity
     n_mods  = 0     ! Modulus of strain rate
-  INTEGER, ALLOCATABLE, PUBLIC :: &
+  INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom(:), &     ! Momentum vector
     n_spc(:), &     ! Species mass fraction array
     n_son(:), &     ! Species fraction array ( rho * phi / rho )
     n_vel(:), &     ! Velocity
     n_cvort(:)      ! Components of vorticity
-  INTEGER,              PUBLIC :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
-  INTEGER,              PUBLIC :: n_var_pressure  ! start of pressure in u array
+  INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
+  INTEGER,              PROTECTED :: n_var_pressure  ! start of pressure in u array
 
 
 END MODULE equations_compressible_vars  
@@ -48,21 +48,21 @@ MODULE equations_compressible
 
   ! Public variables
   ! Array indices identifying integrated variables within the solution array
-  INTEGER, PRIVATE:: &
+  INTEGER, PROTECTED :: &
        n_var_compressible = 0,            &  ! Total number of variables introduced in the compressible equations 
        n_var_integrated_compressible = 0, &  ! Number of integrated compressible variables
        n_var_additional_compressible = 0     ! Number of additional compressible variables
 
   ! Nondimensional numbers
-  REAL (pr), PUBLIC :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
+  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   ! Properties
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC ::  mu_in, kk_in, cp_in, MW_in, gamm  
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC :: bD_in, gr_in
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
 
-  LOGICAL, PUBLIC, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
-  LOGICAL, PUBLIC, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  LOGICAL, PUBLIC, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
+  LOGICAL, PROTECTED, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
+  LOGICAL, PROTECTED, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
+  LOGICAL, PROTECTED, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
 
   ! Private variables
   REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
@@ -120,6 +120,149 @@ MODULE equations_compressible
     bonusvars_spc
 
 CONTAINS
+
+  !
+  ! Read input from "case_name"_pde.inp file
+  ! case_name is in string file_name read from command line
+  ! in read_command_line_input()
+  ! 
+  SUBROUTINE compressible_read_input()
+    IMPLICIT NONE
+    INTEGER :: i, j
+    CHARACTER(LEN=8):: numstrng
+    LOGICAL :: checkit 
+    REAL (pr), DIMENSION (dim) :: delxyz
+
+    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
+    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
+    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    call input_real ('At',At,'stop',' At: Atwood Number')
+    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
+    call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
+    call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
+    call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
+    call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
+    CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
+  
+    ALLOCATE(gr_in(1:Nspec*dim))  
+    ALLOCATE(bD_in(1:Nspec))
+    ALLOCATE(mu_in(1:Nspec))
+    ALLOCATE(kk_in(1:Nspec))
+    ALLOCATE(cp_in(1:Nspec))
+    ALLOCATE(MW_in(1:Nspec))
+    ALLOCATE(gamm(1:Nspec))
+    ALLOCATE(pureY(1:Nspec),  YR(1:Nspec))
+
+    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
+    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
+    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
+
+    ! CFL control
+    call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
+    call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
+    call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+
+    call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
+    call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
+    call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
+    call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
+    call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
+    call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
+    CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
+
+    ! Variables control
+    call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
+    call input_logical ('savetmp',savetmp,'stop', 'savetmp: T to save temperature')
+    call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
+    call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
+    call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
+    call input_logical ('adaptvel',adaptvel,'stop', 'adapt on momentum')
+    call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
+    call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
+    call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
+    call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
+    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
+    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
+    call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
+
+    IF ( dim .GE. 2 ) THEN ! Vorticity not defined in one dimension
+      call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
+      call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
+      call input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
+      call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
+    END IF
+
+    call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
+    call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
+    call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
+    call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
+    call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
+    call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
+ 
+    IF (bonusCFL) saveMagVort = .TRUE.
+    IF (bonusCFL) saveNormS   = .TRUE.
+
+    IF (mydt_orig < 0.0_pr) mydt_orig = dt
+    IF (IC_restart_mode==1) dt_original = mydt_orig
+
+
+    IF (Nspec<2) adaptspc=.FALSE. 
+    IF (Nspec<2) adaptspconly=.FALSE. 
+    IF (Nspec<2) adaptGradY=.FALSE. 
+    IF (Nspec<2) saveGradY=.FALSE. 
+    Nspecm = Nspec - 1
+
+    IF (NOT(evolBC)) dervFlux = 0
+
+    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
+       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
+       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
+       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+    END IF
+
+    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
+    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
+    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'Using Re=', Re     
+       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
+       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
+    END IF
+
+    gr_in(:) = 0.0_pr  !g's by species, then dimension
+    IF (GRAV) gr_in(1:Nspec) = 1.0_pr
+    gr_in(:) = gr_in(:)/Fr**2
+
+    MW_in(1) = 1.0_pr+At
+    MW_in(2) = 1.0_pr-At
+    YR(1) = MW_in(1) / SUM(MW_in(:))
+    YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm))
+    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
+    mu_in(:) = 1.0_pr/Re
+    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
+    bD_in(:) = 1.0_pr/Re/Sc
+
+    Tconst = 1.0/Ma**2
+    Pint = 1.0/Ma**2
+
+    pureX(1)=1.0_pr-peakchange
+    pureX(2)=1.0_pr-pureX(1)
+    pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
+
+    pi=4.0_pr*ATAN(1.0_pr)
+
+    IF (IC_restart_mode .EQ. 1) eps_init=eps_run
+
+    CFLnonl=0.1_pr
+  END SUBROUTINE compressible_read_input
+
 
 
    !  Setup the compressible pde equations: obtain variable counts
@@ -579,6 +722,7 @@ CONTAINS
        CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du/dx
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p*du/dx
     END IF
+
     !
     !--Form right hand side of Euler Equations
     !
@@ -660,8 +804,10 @@ CONTAINS
          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,n_mom(j))*gr_in(Nspec*j)
       END DO
     END IF
+
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
@@ -1079,10 +1225,9 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs_diag
 
-  SUBROUTINE compressible_rhs (comp_rhs, u_integrated,scalar)
+  SUBROUTINE compressible_rhs (comp_rhs, u_integrated)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)  :: u_integrated !1D flat version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng),    INTENT(IN)  :: scalar
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_rhs
     INTEGER, PARAMETER :: meth=1
     IF (evolBC) THEN
@@ -1124,148 +1269,6 @@ CONTAINS
     END IF
 
   END SUBROUTINE compressible_Drhs_diag
-
-  !
-  ! Read input from "case_name"_pde.inp file
-  ! case_name is in string file_name read from command line
-  ! in read_command_line_input()
-  ! 
-  SUBROUTINE compressible_read_input()
-    IMPLICIT NONE
-    INTEGER :: i, j
-    CHARACTER(LEN=8):: numstrng
-    LOGICAL :: checkit 
-    REAL (pr), DIMENSION (dim) :: delxyz
-
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
-    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
-    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
-    call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
-    call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
-    call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
-    call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
-    CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
-  
-    ALLOCATE(gr_in(1:Nspec*dim))  
-    ALLOCATE(bD_in(1:Nspec))
-    ALLOCATE(mu_in(1:Nspec))
-    ALLOCATE(kk_in(1:Nspec))
-    ALLOCATE(cp_in(1:Nspec))
-    ALLOCATE(MW_in(1:Nspec))
-    ALLOCATE(gamm(1:Nspec))
-    ALLOCATE(pureY(1:Nspec),  YR(1:Nspec))
-
-    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
-    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
-
-    ! CFL control
-    call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
-    call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
-    call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
-
-    call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
-    call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
-    call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
-    call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
-    call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
-    call input_logical ('bonusCFL',bonusCFL,'stop', 'bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity')
-    CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
-
-    ! Variables control
-    call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
-    call input_logical ('savetmp',savetmp,'stop', 'savetmp: T to save temperature')
-    call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
-    call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
-    call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
-    call input_logical ('adaptvel',adaptvel,'stop', 'adapt on momentum')
-    call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
-    call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
-    call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
-    call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
-    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
-    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
-    call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
-
-    IF ( dim .GE. 2 ) THEN ! Vorticity not defined in one dimension
-      call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
-      call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
-      call input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
-      call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
-    END IF
-
-    call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
-    call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
-    call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
-    call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
-    call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
-    call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
- 
-    IF (bonusCFL) saveMagVort = .TRUE.
-    IF (bonusCFL) saveNormS   = .TRUE.
-
-    IF (mydt_orig < 0.0_pr) mydt_orig = dt
-    IF (IC_restart_mode==1) dt_original = mydt_orig
-
-
-    IF (Nspec<2) adaptspc=.FALSE. 
-    IF (Nspec<2) adaptspconly=.FALSE. 
-    IF (Nspec<2) adaptGradY=.FALSE. 
-    IF (Nspec<2) saveGradY=.FALSE. 
-    Nspecm = Nspec - 1
-
-    IF (NOT(evolBC)) dervFlux = 0
-
-    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
-       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
-       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
-       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
-    END IF
-
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
-    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re     
-       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
-       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
-    END IF
-
-    gr_in(:) = 0.0_pr  !g's by species, then dimension
-    IF (GRAV) gr_in(1:Nspec) = 1.0_pr
-    gr_in(:) = gr_in(:)/Fr**2
-
-    MW_in(1) = 1.0_pr+At
-    MW_in(2) = 1.0_pr-At
-    YR(1) = MW_in(1) / SUM(MW_in(:))
-    YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm))
-    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
-    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
-    mu_in(:) = 1.0_pr/Re
-    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
-    bD_in(:) = 1.0_pr/Re/Sc
-
-    Tconst = 1.0/Ma**2
-    Pint = 1.0/Ma**2
-
-    pureX(1)=1.0_pr-peakchange
-    pureX(2)=1.0_pr-pureX(1)
-    pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
-
-    pi=4.0_pr*ATAN(1.0_pr)
-
-    IF (IC_restart_mode .EQ. 1) eps_init=eps_run
-
-    CFLnonl=0.1_pr
-  END SUBROUTINE compressible_read_input
 
 
   !
@@ -1621,9 +1624,9 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     DO i=1,dim
-       cfl(:,i)      = ( ABS(ulocal(:,n_mom(i))/ulocal(:,n_den))+sos(:) ) * dt/h_arr(i,:)
        cfl_conv(:,i) = ( ABS(ulocal(:,n_mom(i))/ulocal(:,n_den))        ) * dt/h_arr(i,:)
        cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
+       cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
     CFLnonl = MAXVAL(cfl(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
