@@ -1670,6 +1670,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
+
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
     CALL internal_rhs(user_rhs,u_integrated,0,0)
 
     !IF( do_Adp_Eps_Spatial_Evol )  THEN 
@@ -1678,6 +1680,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
+      !hyper_mask = set_hyper_mask(ng) 
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
@@ -1691,6 +1694,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
 
     CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
@@ -1700,7 +1704,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !   CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
     !END IF
 
-    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic(u_p,ng,user_Drhs)
+    END IF
 
   END FUNCTION user_Drhs
 
@@ -1712,6 +1719,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
     REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
 
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -1725,10 +1733,29 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
     !   CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
     !END IF
-    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic_diag(user_Drhs_diag, ng)
+    END IF
 
 
   END FUNCTION user_Drhs_diag
+
+  ! Local function to define the mask for the hyperbolic viscosity
+  !FUNCTION set_hyper_mask( nlocal )
+  !  IMPLICIT NONE
+  !  INTEGER, INTENT(IN) :: nlocal
+  !  REAL (pr), DIMENSION(nlocal) :: set_hyper_mask
+  !
+  ! WHERE( ABS( x(:,2) ) .GT. 0.95_pr )  ! The boundary regions
+  !    set_hyper_mask = 0.0_pr 
+  ! ELSEWHERE
+  !    set_hyper_mask = 1.0_pr 
+  ! END WHERE
+  !
+  !END FUNCTION set_hyper_mask
+
+
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     IMPLICIT NONE
@@ -2866,6 +2893,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !variable thresholding
     !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
 
   END SUBROUTINE user_post_process
