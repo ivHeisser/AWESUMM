@@ -19,8 +19,6 @@ MODULE equations_compressible_vars
     n_cvort(:), &   ! Components of vorticity
     n_gdy(:)        ! Gradient of species fraction 
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
-  INTEGER,              PROTECTED :: n_var_pressure  ! start of pressure in u array
-
 
 END MODULE equations_compressible_vars  
 
@@ -102,7 +100,8 @@ MODULE equations_compressible
     compressible_rhs, &
     compressible_drhs, &
     compressible_drhs_diag, &
-    compressible_additional_vars
+    compressible_additional_vars, &
+    set_body_force
 
 
   ! Private
@@ -245,8 +244,10 @@ CONTAINS
     END IF
 
     gr_in(:) = 0.0_pr  !g's by species, then dimension
-    IF (GRAV) gr_in(1:Nspec) = 1.0_pr
-    gr_in(:) = gr_in(:)/Fr**2
+
+    ! ERIC: these are removed because they are case specific 
+    !IF (GRAV) gr_in(1:Nspec) = 1.0_pr
+    !gr_in(:) = gr_in(:)/Fr**2
 
 
     ! ERIC: need to generalize for multispecies flows other than RT
@@ -397,7 +398,6 @@ CONTAINS
 
       ! Additional variables
       n_prs = start_additional 
-      n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
       WRITE (u_variable_names(n_prs), u_variable_names_fmt) 'Pressure  '
       IF (adaptprs) n_var_adapt(n_prs,:)                  = .TRUE.
       n_var_interpolate(n_prs,:)                          = .TRUE.
@@ -1817,5 +1817,21 @@ CONTAINS
     IMPLICIT NONE
     CALL compressible_pre_process
   END SUBROUTINE compressible_post_process
+
+  ! Accessor to set the body force coefficient
+  SUBROUTINE set_body_force( coeff, species, direction ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species, direction
+    REAL (pr), INTENT(IN) :: coeff
+
+    IF ( species .LE. Nspec .AND. direction .LE. dim  ) THEN 
+       gr_in( species + Nspec * (direction-1) ) = coeff
+    ELSE
+      IF( par_rank .EQ. 0)  "ERROR: out of bounds setting of body force"
+      CALL parallel_finalize()
+      STOP
+    END IF
+
+  END SUBROUTINE set_body_force
 
 END MODULE equations_compressible 
