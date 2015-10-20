@@ -16,7 +16,8 @@ MODULE equations_compressible_vars
     n_spc(:), &     ! Species mass fraction array
     n_son(:), &     ! Species fraction array ( rho * phi / rho )
     n_vel(:), &     ! Velocity
-    n_cvort(:)      ! Components of vorticity
+    n_cvort(:), &   ! Components of vorticity
+    n_gdy(:)        ! Gradient of species fraction 
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
   INTEGER,              PROTECTED :: n_var_pressure  ! start of pressure in u array
 
@@ -48,21 +49,21 @@ MODULE equations_compressible
 
   ! Public variables
   ! Array indices identifying integrated variables within the solution array
-  INTEGER, PROTECTED :: &
+  INTEGER, PRIVATE :: &
        n_var_compressible = 0,            &  ! Total number of variables introduced in the compressible equations 
        n_var_integrated_compressible = 0, &  ! Number of integrated compressible variables
        n_var_additional_compressible = 0     ! Number of additional compressible variables
 
-  ! Nondimensional numbers
+  ! Nondimensional numbers: ERIC: should all of these be private?
   REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   ! Properties
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
 
-  LOGICAL, PROTECTED, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
-  LOGICAL, PROTECTED, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  LOGICAL, PROTECTED, PARAMETER :: GRAV=.TRUE. ! if GRAV=.TRUE. - include gravit
+  LOGICAL, PROTECTED :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
+  LOGICAL, PROTECTED :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
+  LOGICAL, PROTECTED :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
 
   ! Private variables
   REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
@@ -70,11 +71,10 @@ MODULE equations_compressible
   REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: pureY, pureX, YR
   INTEGER, PRIVATE :: methpd
-  LOGICAL, PRIVATE :: evolBC
+  LOGICAL, PRIVATE :: evolBC  ! ERIC: is this appropriate to include anymore?
   LOGICAL, PRIVATE :: polykine
   INTEGER, PRIVATE :: dervFlux
   LOGICAL, PRIVATE :: ComboIMEXRK
-  INTEGER, ALLOCATABLE, PRIVATE :: ngdy(:) !4extra - this whole line
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
   REAL (pr), PRIVATE :: tempscl, specscl, visccfl, imexcfl
 
@@ -99,7 +99,6 @@ MODULE equations_compressible
     compressible_cal_cfl,  &
     compressible_read_input, &
     compressible_scales, &
-    compressible_initialize,  &       ! Required to call at the beginning during ICs, regardless of IC mode
     compressible_rhs, &
     compressible_drhs, &
     compressible_drhs_diag, &
@@ -132,6 +131,10 @@ CONTAINS
     CHARACTER(LEN=8):: numstrng
     LOGICAL :: checkit 
     REAL (pr), DIMENSION (dim) :: delxyz
+
+    call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
+    call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
+    call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
@@ -525,18 +528,18 @@ CONTAINS
 
       ! Grad species
       IF( ( adaptGradY   .OR. saveGradY ) .AND. Nspec > 1 ) THEN 
-        IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
-        ALLOCATE(ngdy(Nspecm))
+        IF (ALLOCATED(n_gdy)) DEALLOCATE(n_gdy)
+        ALLOCATE(n_gdy(Nspecm))
         DO l=1,Nspecm
-          ngdy(l) = n_var_next
+          n_gdy(l) = n_var_next
           n_var_next = n_var_next + 1
           WRITE (specnum,'(I8)') l
-          WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
+          WRITE (u_variable_names(n_gdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
         END DO
-        IF( adaptGradY   ) n_var_adapt(ngdy(1):ngdy(Nspecm),:)        = .TRUE.
-        IF( saveGradY   ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)   = .TRUE.
-        IF( saveGradY   ) n_var_save(ngdy(1):ngdy(Nspecm))            = .TRUE.
-        IF( saveGradY   ) n_var_req_restart(ngdy(1):ngdy(Nspecm))     = .TRUE.
+        IF( adaptGradY   ) n_var_adapt(n_gdy(1):n_gdy(Nspecm),:)        = .TRUE.
+        IF( saveGradY   ) n_var_interpolate(n_gdy(1):n_gdy(Nspecm),:)   = .TRUE.
+        IF( saveGradY   ) n_var_save(n_gdy(1):n_gdy(Nspecm))            = .TRUE.
+        IF( saveGradY   ) n_var_req_restart(n_gdy(1):n_gdy(Nspecm))     = .TRUE.
       END IF
 
       IF (par_rank.EQ.0) THEN
@@ -696,14 +699,13 @@ CONTAINS
   
   END SUBROUTINE buffkine 
 
-  SUBROUTINE internal_rhs (int_rhs,u_integrated,addingon)
+  SUBROUTINE internal_rhs (int_rhs,u_integrated, meth )
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
-    INTEGER, INTENT(IN) :: addingon 
+    INTEGER, INTENT(IN) :: meth 
 
     INTEGER :: i, j, l, ie, shift, tempintd, jshift
-    INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
@@ -888,12 +890,11 @@ CONTAINS
     END IF
   END SUBROUTINE internal_rhs
 
-  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth,addingon)
+  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ie, shift, vshift, jshift, tempintd
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
@@ -1160,12 +1161,11 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs
 
-  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,addingon)
+  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
-    INTEGER, INTENT(IN) :: addingon 
 
     INTEGER :: i, j, l, ll, ie, shift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
@@ -1286,16 +1286,13 @@ CONTAINS
     END IF
   END SUBROUTINE internal_Drhs_diag
 
-  SUBROUTINE compressible_rhs (comp_rhs, u_integrated)
+  SUBROUTINE compressible_rhs (comp_rhs, u_integrated, meth)
     IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)  :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_rhs
-    INTEGER, PARAMETER :: meth=1
-    IF (evolBC) THEN
-       CALL internal_rhs(comp_rhs,u_integrated,1)
-    ELSE
-       CALL internal_rhs(comp_rhs,u_integrated,0)
-    END IF
+
+       CALL internal_rhs(comp_rhs,u_integrated, meth )
 
   END SUBROUTINE compressible_rhs
 
@@ -1304,30 +1301,19 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs
-    IF (evolBC) THEN
-       CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth,1)
-    ELSE
-       CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth,0)
-    END IF
+
+      CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth )
 
   END SUBROUTINE compressible_Drhs
 
-  SUBROUTINE compressible_Drhs_diag (comp_drhs_diag,meth)
+  SUBROUTINE compressible_Drhs_diag (comp_drhs_diag, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs_diag
-    REAL (pr), DIMENSION (ng,ne) :: u_prev
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     INTEGER :: ie, shift
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
-    END DO
 
-    IF (evolBC) THEN
-       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth,1)
-    ELSE
-       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth,0)
-    END IF
+       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth )
 
   END SUBROUTINE compressible_Drhs_diag
 
@@ -1485,7 +1471,7 @@ CONTAINS
     IF( adaptGradY .OR. saveGradY) THEN
        CALL c_diff_fast(spcvec(:,1:Nspecm), du(1:Nspecm,:,:), d2u(1:Nspecm,:,:), j_lev, nwlt,meth, 10, Nspecm, 1, Nspecm)  !dY/dx
        DO i=1,Nspecm
-          u(:,ngdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|
+          u(:,n_gdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|
        END DO
     END IF
   END SUBROUTINE bonusvars_spc
