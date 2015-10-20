@@ -1,4 +1,47 @@
-MODULE equations_compressible_vars 
+!MODULE equations_compressible_vars 
+!
+!  ! Variable indices
+!  INTEGER,              PROTECTED :: &
+!    n_den   = 0, &  ! Density
+!    n_eng   = 0, &  ! Energy
+!    n_prs   = 0, &  ! Pressure
+!    n_dpdx  = 0, &  ! dp/dx
+!    n_buoy  = 0, &  ! Buoyancy
+!    n_temp  = 0, &  ! Temperature
+!    n_mvort = 0, &  ! Magnitude of vorticity
+!    n_mvel  = 0, &  ! Magnitude of velocity
+!    n_mods  = 0     ! Modulus of strain rate
+!  INTEGER, ALLOCATABLE, PROTECTED :: &
+!    n_mom(:), &     ! Momentum vector
+!    n_spc(:), &     ! Species mass fraction array
+!    n_son(:), &     ! Species fraction array ( rho * phi / rho )
+!    n_vel(:), &     ! Velocity
+!    n_cvort(:), &   ! Components of vorticity
+!    n_gdy(:)        ! Gradient of species fraction 
+!  INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
+!
+!END MODULE equations_compressible_vars  
+
+MODULE equations_compressible  
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE input_file_reader
+  USE parallel
+  !USE equations_compressible_vars
+
 
   ! Variable indices
   INTEGER,              PROTECTED :: &
@@ -20,31 +63,6 @@ MODULE equations_compressible_vars
     n_gdy(:)        ! Gradient of species fraction 
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
 
-END MODULE equations_compressible_vars  
-
-MODULE equations_compressible  
-
-  USE precision
-  USE wlt_vars
-  USE wavelet_filters_mod
-  USE wlt_trns_mod
-  USE wlt_trns_vars
-  USE wlt_trns_util_mod
-  USE io_3d_vars
-  USE util_mod
-  USE util_vars
-  USE share_consts
-  USE pde
-  USE sizes
-  USE share_kry
-  USE vector_util_mod
-  USE input_file_reader
-  USE parallel
-  USE equations_compressible_vars
-  !
-  ! case specific variables
-  !
-
   ! Public variables
   ! Array indices identifying integrated variables within the solution array
   INTEGER, PRIVATE :: &
@@ -56,7 +74,7 @@ MODULE equations_compressible
   REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   ! Properties
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
 
   LOGICAL, PROTECTED :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -153,6 +171,7 @@ CONTAINS
     ALLOCATE(mu_in(1:Nspec))
     ALLOCATE(kk_in(1:Nspec))
     ALLOCATE(cp_in(1:Nspec))
+    ALLOCATE(cv_in(1:Nspec))
     ALLOCATE(MW_in(1:Nspec))
     ALLOCATE(gamm(1:Nspec))
     ALLOCATE(pureY(1:Nspec))
@@ -256,6 +275,7 @@ CONTAINS
     YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))                                    ! ERIC: what is this
     IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm))
     cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)                       ! Specific heat
+    cv_in(:) = cp_in(:) / gamm(:) 
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   ! ERIC: what is this?
     mu_in(:) = 1.0_pr/Re                                                      ! Dynamic viscosity
     kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)                             ! Thermal conductivity
@@ -780,7 +800,7 @@ CONTAINS
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
        IF (kinevisc .GT. 0) THEN
-          CALL user_buffkine (p, u_integrated(:,n_den), ng)
+          CALL buffkine (p, u_integrated(:,n_den), ng)
           props(:,1) = props(:,1)*p(:)
           props(:,2) = props(:,2)*p(:)
        END IF
@@ -994,8 +1014,8 @@ CONTAINS
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
        IF (kinevisc .GT. 0) THEN
-          CALL user_buffkine (p_prev, u_prev(:,n_den), ng)
-          CALL user_buffkine (p,      u_p(:,n_den),    ng)
+          CALL buffkine (p_prev, u_prev(:,n_den), ng)
+          CALL buffkine (p,      u_p(:,n_den),    ng)
           props_prev(:,1) = props_prev(:,1)*p_prev(:)
           props_prev(:,2) = props_prev(:,2)*p_prev(:)
           props(:,1) = props(:,1)*p_prev(:) + props_prev(:,1)*p(:) 
@@ -1111,7 +1131,7 @@ CONTAINS
           F(:,i-1) = F(:,i-1) + props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
        END DO
        F(:,dim) = F(:,dim) + props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
-       IF (Nspec>1)
+       IF (Nspec>1) THEN
           DO l=1,Nspecm
              F(:,dim+l) = F(:,dim+l) + (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*du(dim+1+l,:,1)
           END DO
@@ -1188,7 +1208,7 @@ CONTAINS
        props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
     IF (kinevisc .GT. 0) THEN
-       CALL user_buffkine (props_prev(:,3), u_prev(:,n_den), ng)
+       CALL buffkine (props_prev(:,3), u_prev(:,n_den), ng)
        props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
@@ -1372,7 +1392,7 @@ CONTAINS
              u(:,n_spc(i)) = u(:,n_spc(i))*u(:,n_den)
           END DO
        ELSE
-          CALL dpdx (u(:,ndpx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
+          CALL dpdx (u(:,n_dpdx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
        END IF
        IF (Nspec>1) THEN
           DO i=1,nwlt
@@ -1712,7 +1732,7 @@ CONTAINS
        props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
     END DO
     IF (kinevisc .GT. 0) THEN
-       CALL user_buffkine (gam(:), ulocal(:,n_den), ng)
+       CALL buffkine (gam(:), ulocal(:,n_den), ng)
        props1(:) = props1(:)*gam(:)
     END IF
     CFLbffv = MAXVAL(2.0_pr*dt*props1(:)/ulocal(:,n_den)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
@@ -1827,7 +1847,7 @@ CONTAINS
     IF ( species .LE. Nspec .AND. direction .LE. dim  ) THEN 
        gr_in( species + Nspec * (direction-1) ) = coeff
     ELSE
-      IF( par_rank .EQ. 0)  "ERROR: out of bounds setting of body force"
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of body force"
       CALL parallel_finalize()
       STOP
     END IF

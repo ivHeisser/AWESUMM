@@ -348,22 +348,22 @@ CONTAINS
 !
 ! Calculate wavelet based artificial viscosity
 !
-  SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
-    USE equations_compressible_vars 
+  SUBROUTINE set_diffusion (u, nlocal, ieq, c) !--Set Localized diffusion
+    USE equations_compressible
     USE PDE
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT (IN)  :: n, ieq
-    REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
+    INTEGER, INTENT (IN)  :: nlocal, ieq
+    REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
     INTEGER :: i
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
-    REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
+    REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(n) :: c
-    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION(nlocal) :: c
+    REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
-    REAL (pr), DIMENSION (n,dim) :: phiTemp
+    REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
@@ -375,12 +375,12 @@ CONTAINS
     ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
-       IF(SIZE(visc) /= n) THEN
+       IF(SIZE(visc) /= nlocal) THEN
           DEALLOCATE(visc)
-          ALLOCATE(visc(1:n))
+          ALLOCATE(visc(1:nlocal))
        END IF
     ELSE
-       ALLOCATE(visc(1:n))
+       ALLOCATE(visc(1:nlocal))
     END IF
 
     ! --------------- Add diffusion on the finest scale
