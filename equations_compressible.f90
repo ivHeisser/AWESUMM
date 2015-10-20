@@ -92,17 +92,21 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: dervFlux
   LOGICAL, PRIVATE :: ComboIMEXRK
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
-  REAL (pr), PRIVATE :: tempscl, specscl, visccfl, imexcfl
+  REAL (pr), PRIVATE :: visccfl, imexcfl
+  LOGICAL, PRIVATE :: convcfl, bonusCFL
 
   INTEGER, PRIVATE :: kinevisc
 
   LOGICAL, PRIVATE :: adaptAt
-  LOGICAL, PRIVATE :: adaptbuoy, savebuoys
-  LOGICAL, PRIVATE :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
-  LOGICAL, PRIVATE :: adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL, PRIVATE :: adaptvelonly, adaptspconly, savetmp, adapttmp
 
-  LOGICAL, PRIVATE :: convcfl, bonusCFL
+  ! Variables control
+  INTEGER, PRIVATE :: adaptMagVort, adaptComVort, adaptMagVel, adaptNormS, adaptGradY, adaptbuoy
+  INTEGER, PRIVATE :: adaptden, adaptmom, adapteng, adaptspc, adaptprs, adapttmp
+  LOGICAL, PRIVATE :: adaptvelonly, adaptspconly, adaptengonly                   
+  REAL (pr), PRIVATE :: magVortScale, comVortScale, magVelScale, normSScale, gradYScale, buoyScale
+  REAL (pr), PRIVATE :: denScale, momScale, engScale, specScale, prsScale, tempScale
+  LOGICAL, PRIVATE :: saveMagVort, saveComVort, saveMagVel, saveNormS, saveGradY, savebuoys, savetmp  !!!!
+
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -148,6 +152,7 @@ CONTAINS
     CHARACTER(LEN=8):: numstrng
     LOGICAL :: checkit 
     REAL (pr), DIMENSION (dim) :: delxyz
+    LOGICAL :: fail
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
@@ -197,33 +202,64 @@ CONTAINS
     CALL input_logical ('ComboIMEXRK',ComboIMEXRK,'stop', 'ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise')
 
     ! Variables control
-    call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
-    call input_logical ('savetmp',savetmp,'stop', 'savetmp: T to save temperature')
-    call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
-    call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
-    call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
-    call input_logical ('adaptvel',adaptvel,'stop', 'adapt on momentum')
-    call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
-    call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
-    call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
-    call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
-    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
-    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default, set =0 to bottom bound by velocity scale')
-    call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
 
+    call input_integer ('adaptden',adaptden,'stop',         'adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
+    call input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
+    call input_logical ('adaptvelonly',adaptvelonly,'stop', '   adaptvelonly: T to adapt on velocity instead of momentum')
+    call input_integer ('adapteng',adapteng,'stop',         'adapt on energy: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('engScale',engScale,'stop',         '   engScale: scale/coefficient for energy')
+    call input_logical ('adaptengonly',adaptengonly,'stop', '   adaptengonly: T to adapt on specific energy instead of total')
+    call input_integer ('adaptspc',adaptspc,'stop',         'adapt on species: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('specScale',specScale,'stop',       '   specScale: scale/coefficient for species')
+    call input_logical ('adaptspconly',adaptspconly,'stop', '   adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
+    call input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
+    call input_integer ('adapttmp',adapttmp,'stop',         'adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
+    call input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
+
+    call input_logical ('adaptbuoy',adaptbuoy,'stop',       'adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('buoyScale',buoyScale,'stop',       '   buoyScale: scale/coefficient for buoyancy term')
+    call input_logical ('savebuoys',savebuoys,'stop',       'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
+    call input_integer ('adaptMagVel',adaptMagVel,'stop',   'adaptMagVel: Adapt on the magnitude of velocity: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('magVelScale',magVelScale,'stop',   '   magVelScale: scale/coefficient for velocity magnitude')
+    call input_logical ('saveMagVel',saveMagVel,'stop',     'saveMagVel: if T adds and saves magnitude of velocity')
+    call input_integer ('adaptNormS',adaptNormS,'stop',     'adaptNormS: Adapt on the L2 of Sij: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('normSScale',normSScale,'stop',     '   normSScale: scale/coefficient for |S|')
+    call input_logical ('saveNormS',saveNormS,'stop',       'saveNormS: if T adds and saves magnitude of strain rate')
+    call input_integer ('adaptGradY',adaptGradY,'stop',     'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('gradYScale',gradYScale,'stop',     '   gradYScale: scale/coefficient for species grad term')
+    call input_logical ('saveGradY',saveGradY,'stop',       'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     IF ( dim .GE. 2 ) THEN ! Vorticity not defined in one dimension
-      call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
-      call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
-      call input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
-      call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
+      call input_integer ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale')
+      call input_real    ('magVortScale',magVortScale,'stop','   magVortScale: scale/coefficient for magnitude of vorticity')
+      call input_logical ('saveMagVort',saveMagVort,'stop',  'saveMagVort: if T adds and saves magnitude of vorticity')
+      call input_integer ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale')
+      call input_real    ('comVortScale',comVortScale,'stop','   comVortScale: scale/coefficient for components of vorticity')
+      call input_logical ('saveComVort',saveComVort,'stop',  'saveComVort: if T adds and saves components of vorticity')
     END IF
 
-    call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
-    call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
-    call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
-    call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
-    call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
-    call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
+    ! Sanity checks
+    fail = .FALSE.
+    IF ( adaptden .LT. 0 .OR. adaptden .GT 2 ) fail = .TRUE. 
+    IF ( adaptmom .LT. 0 .OR. adaptmom .GT 2 ) fail = .TRUE. 
+    IF ( adapteng .LT. 0 .OR. adapteng .GT 2 ) fail = .TRUE. 
+    IF ( adaptspc .LT. 0 .OR. adaptspc .GT 2 ) fail = .TRUE. 
+    IF ( adaptprs .LT. 0 .OR. adaptprs .GT 2 ) fail = .TRUE. 
+    IF ( adapttmp .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptNormS .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptGradY .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptbuoy .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( fail ) THEN
+       IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
+       CALL parallel_finalize()
+       EXIT
+    END IF
  
     IF (bonusCFL) saveMagVort = .TRUE.
     IF (bonusCFL) saveNormS   = .TRUE.
@@ -326,31 +362,34 @@ CONTAINS
       n_var_additional_compressible = 1
 
       ! Temperature
-      IF (adapttmp .OR. savetmp) n_var_additional_compressible = n_var_additional_compressible + 1
+      IF (adapttmp .GT. 0 .OR. savetmp) n_var_additional_compressible = n_var_additional_compressible + 1
 
       ! Velocities
-      IF (adaptvelonly) n_var_additional_compressible = n_var_additional_compressible + dim
+      IF ( adaptmom .GT. 0 .AND. adaptvelonly) n_var_additional_compressible = n_var_additional_compressible + dim
+
+      ! Specific energy
+      IF ( adapteng .GT. 0 .AND. adaptengonly) n_var_additional_compressible = n_var_additional_compressible + 1 
 
       ! Magnitude of velocity
-      IF( adaptMagVel  .OR. saveMagVel  ) n_var_additional_compressible = n_var_additional_compressible + 1
+      IF( adaptMagVel .GT. 0  .OR. saveMagVel  ) n_var_additional_compressible = n_var_additional_compressible + 1
 
       ! Species transport equations
-      IF (adaptspconly) n_var_additional_compressible = n_var_additional_compressible + Nspecm
+      IF ( adaptspc .GT. 0 .AND. adaptspconly) n_var_additional_compressible = n_var_additional_compressible + Nspecm
 
       ! dpdx and buoyancy
-      IF (savebuoys) n_var_additional_compressible = n_var_additional_compressible + 2
+      IF ( adaptbuoy .GT. 0 .OR. savebuoys) n_var_additional_compressible = n_var_additional_compressible + 2
 
       ! Magnitude of vorticity
-      IF( adaptMagVort .or. saveMagVort ) n_var_additional_compressible = n_var_additional_compressible + 1
+      IF( adaptMagVort .GT. 0 .or. saveMagVort ) n_var_additional_compressible = n_var_additional_compressible + 1
 
-      IF( (adaptComVort .or. saveComVort) .AND. dim == 2 ) n_var_additional_compressible = n_var_additional_compressible + 1
-      IF( (adaptComVort .or. saveComVort) .AND. dim == 3 ) n_var_additional_compressible = n_var_additional_compressible + dim
+      IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim == 2 ) n_var_additional_compressible = n_var_additional_compressible + 1
+      IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim == 3 ) n_var_additional_compressible = n_var_additional_compressible + dim
 
       ! Norm of the strain rate tensor
-      IF( adaptNormS   .OR. saveNormS   ) n_var_additional_compressible = n_var_additional_compressible + 1
+      IF( adaptNormS .GT. 0   .OR. saveNormS   ) n_var_additional_compressible = n_var_additional_compressible + 1
 
       ! Gradient of the species fraction
-      IF( adaptGradY   .OR. saveGradY   ) n_var_additional_compressible = n_var_additional_compressible + Nspecm 
+      IF( adaptGradY .GT. 0 .OR. saveGradY   ) n_var_additional_compressible = n_var_additional_compressible + Nspecm 
 
       n_var_compressible = n_var_integrated_compressible + n_var_additional_compressible !--Total number of variables
  
@@ -404,10 +443,15 @@ CONTAINS
       END DO
 
       ! Adaptation of integrated quantities
-      IF (adaptden) n_var_adapt(n_den,:)                  = .TRUE.
-      IF (adaptvel) n_var_adapt(n_mom(1):n_mom(dim),:)    = .TRUE.
-      IF (adapteng) n_var_adapt(n_eng,:)                  = .TRUE.
-      IF (adaptspc .AND. Nspec .GT. 1) n_var_adapt(n_spc(1):n_spc(Nspecm),:) = .TRUE.
+      IF (adaptden .GT. 0) n_var_adapt(n_den,:)                  = .TRUE.
+      IF (adaptmom .GT. 0) n_var_adapt(n_mom(1):n_mom(dim),:)    = .TRUE.
+      IF (adapteng .GT. 0) n_var_adapt(n_eng,:)                  = .TRUE.
+      IF (adaptspc .GT. 0 .AND. Nspec .GT. 1) n_var_adapt(n_spc(1):n_spc(Nspecm),:) = .TRUE.
+
+      IF (adaptden .GT. 0) scaleCoeff(n_den)                  = denScale 
+      IF (adaptmom .GT. 0) scaleCoeff(n_mom(1):n_mom(dim))    = momScale
+      IF (adapteng .GT. 0) scaleCoeff(n_eng)                  = engScale
+      IF (adaptspc .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc(1):n_spc(Nspecm)) = specScale
 
       ! Interpolation of integrated quantities, since they are contiguous from n_den through all species
       n_var_interpolate(n_den:n_eng+Nspecm,:)   = .TRUE.  
@@ -418,7 +462,8 @@ CONTAINS
       ! Additional variables
       n_prs = start_additional 
       WRITE (u_variable_names(n_prs), u_variable_names_fmt) 'Pressure  '
-      IF (adaptprs) n_var_adapt(n_prs,:)                  = .TRUE.
+      IF (adaptprs .GT. 0) n_var_adapt(n_prs,:)           = .TRUE.
+      IF (adaptprs .GT. 0) scaleCoeff(n_prs)              = prsScale 
       n_var_interpolate(n_prs,:)                          = .TRUE.
       n_var_save(n_prs)                                   = .TRUE. 
       n_var_req_restart(n_prs)                            = .TRUE. 
@@ -427,18 +472,19 @@ CONTAINS
       n_var_next = n_prs + 1
      
       ! Temperature 
-      IF ( adapttmp .OR. savetmp ) THEN
+      IF ( adapttmp .GT. 0 .OR. savetmp ) THEN
         n_temp = n_var_next 
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_temp), u_variable_names_fmt) 'Temperature  '
-        IF (adapttmp) n_var_adapt(n_temp,:)             = .TRUE.
+        IF (adapttmp .GT. 0) n_var_adapt(n_temp,:)             = .TRUE.
+        IF (adapttmp .GT. 0) scaleCoeff(n_temp)                = tempScale 
         IF( savetmp ) n_var_interpolate(n_temp,:)       = .TRUE.
         IF( savetmp ) n_var_save(n_temp)                              = .TRUE.
         IF( savetmp ) n_var_req_restart(n_temp)                       = .TRUE.
       END IF
 
       ! Velocity 
-      IF (adaptvelonly) THEN 
+      IF (adaptmom .GT. 0 .AND. adaptvelonly) THEN 
         IF (ALLOCATED(n_vel)) DEALLOCATE(n_vel)
         ALLOCATE (n_vel(dim))
         DO i=1,dim
@@ -450,24 +496,39 @@ CONTAINS
         IF (dim.GE.3) WRITE (u_variable_names(n_vel(3)), u_variable_names_fmt) 'Z_Velocity  '
         n_var_adapt(n_mom(1):n_mom(dim),:)          = .FALSE.
         n_var_adapt(n_vel(1):n_vel(dim),:)          = .TRUE.
+        scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
+        scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
         n_var_interpolate(n_vel(1):n_vel(dim),:)    = .TRUE.
         n_var_save(n_vel(1):n_vel(dim))     = .TRUE.
         n_var_req_restart(n_vel(1):n_vel(dim))     = .TRUE.
       END IF
 
       ! Velocity
-      IF( adaptMagVel  .OR. saveMagVel  ) THEN 
+      IF( adaptMagVel .GT. 0  .OR. saveMagVel  ) THEN 
         n_mvel = n_var_next
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_mvel), u_variable_names_fmt) 'MagVel  '
-        IF( adaptMagVel  ) n_var_adapt(n_mvel,:)        = .TRUE.
+        IF( adaptMagVel .GT. 0  ) n_var_adapt(n_mvel,:)        = .TRUE.
+        IF (adaptMagVel .GT. 0) scaleCoeff(n_mvel)             = magVelScale 
         IF( saveMagVel )n_var_interpolate(n_mvel,:)     = .TRUE.
         IF( saveMagVel  ) n_var_save(n_mvel)            = .TRUE.
         IF( saveMagVel  ) n_var_req_restart(n_mvel)     = .TRUE.
       END IF
 
+      ! Specific energy
+      IF ( adapteng .GT. 0 .AND. adaptengonly ) THEN 
+        n_eon(l) = n_var_next
+        n_var_next = n_var_next + 1
+        WRITE (u_variable_names(n_son(l)), u_variable_names_fmt) 'SpecEng' 
+        n_var_adapt(n_eng,:)         = .FALSE.
+        n_var_adapt(n_eon,:)         = .TRUE.
+        scaleCoeff(n_eng)            = 1.0 
+        scaleCoeff(n_eon)            = engScale
+        n_var_interpolate(n_eon(1),:)   = .TRUE.
+      END IF
+
       ! Species
-      IF ( adaptspconly .AND. Nspec > 1 ) THEN 
+      IF ( adaptspc .GT. 0 .AND. adaptspconly .AND. Nspec > 1 ) THEN 
         IF (ALLOCATED(n_son)) DEALLOCATE(n_son)
         ALLOCATE (n_son(Nspecm))
         DO l=1,Nspecm
@@ -478,20 +539,23 @@ CONTAINS
         END DO
         n_var_adapt(n_spc(1):n_spc(Nspecm),:)         = .FALSE.
         n_var_adapt(n_son(1):n_son(Nspecm),:)         = .TRUE.
+        scaleCoeff(n_spc(1):n_spc(Nspecm))            = 1.0 
+        scaleCoeff(n_son(1):n_son(Nspecm))            = specScale 
         n_var_interpolate(n_son(1):n_son(Nspecm),:)   = .TRUE.
         !n_var_save(n_son(1):n_son(Nspecm)) = .TRUE.
         !n_var_req_restart(n_son(1):n_son(Nspecm)) = .TRUE.
       END IF
 
       ! Buoyancy
-      IF ( adaptbuoy .OR. savebuoys) THEN 
+      IF ( adaptbuoy .GT. 0 .OR. savebuoys) THEN 
         n_dpdx = n_var_next
         n_var_next = n_var_next + 1
         n_buoy = n_var_next
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_dpdx), u_variable_names_fmt) 'dPdx  '
         WRITE (u_variable_names(n_buoy), u_variable_names_fmt) 'Buoy  '
-        IF (adaptbuoy) n_var_adapt(n_buoy,:)    = .TRUE.
+        IF (adaptbuoy .GT. 0) n_var_adapt(n_buoy,:)    = .TRUE.
+        IF (adaptbuoy .GT. 0) scaleCoeff(n_buoy)       = buoyScale 
         IF( savebuoys ) n_var_interpolate(n_dpdx,:)     = .TRUE.
         IF( savebuoys ) n_var_interpolate(n_buoy,:)     = .TRUE.
         IF (savebuoys) n_var_save(n_dpdx)               = .TRUE.
@@ -501,18 +565,19 @@ CONTAINS
       END IF
 
       ! Magnitude of Vorticity
-      IF( adaptMagVort .or. saveMagVort ) THEN 
+      IF( adaptMagVort .GT. 0 .or. saveMagVort ) THEN 
         n_mvort = n_var_next
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_mvort), u_variable_names_fmt) 'MagVort  '
-        IF( adaptMagVort ) n_var_adapt(n_mvort,:)         = .TRUE.
+        IF( adaptMagVort .GT. 0) n_var_adapt(n_mvort,:)         = .TRUE.
+        IF (adaptMagVort .GT. 0) scaleCoeff(n_mvort)            = magVortScale 
         IF( saveMagVort ) n_var_interpolate(n_mvort,:)    = .TRUE.
         IF( saveMagVort ) n_var_save(n_mvort)             = .TRUE.
         IF( saveMagVort ) n_var_req_restart(n_mvort)      = .TRUE.
       END IF
 
       ! Components of vorticity
-      IF( (adaptComVort .or. saveComVort) ) THEN 
+      IF( (adaptComVort .GT. 0 .or. saveComVort) ) THEN 
         IF (ALLOCATED(n_cvort)) DEALLOCATE(n_cvort)
         IF ( dim == 2 ) THEN
           ALLOCATE( n_cvort(1) )
@@ -528,25 +593,27 @@ CONTAINS
             WRITE (u_variable_names(n_cvort(l)), u_variable_names_fmt) TRIM('ComVort_'//ADJUSTL(TRIM(specnum)))//'  '
           END DO
         END IF 
-        IF( adaptComVort ) n_var_adapt(n_cvort(1):n_cvort(3),:)       = .TRUE.
+        IF( adaptComVort .GT. 0 ) n_var_adapt(n_cvort(1):n_cvort(3),:)       = .TRUE.
+        IF (adaptComVort .GT. 0) scaleCoeff(n_cvort)            = comVortScale 
         IF( saveComVort ) n_var_interpolate(n_cvort(1):n_cvort(3),:)  = .TRUE.
         IF( saveComVort ) n_var_save(n_cvort(1):n_cvort(3))           = .TRUE.
         IF( saveComVort ) n_var_req_restart(n_cvort(1):n_cvort(3))    = .TRUE.
       END IF
 
       ! Modulus of strain-rate
-      IF( adaptNormS   .OR. saveNormS   ) THEN 
+      IF( adaptNormS .GT. 0   .OR. saveNormS   ) THEN 
         n_mods = n_var_next
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_mods), u_variable_names_fmt) 'NormS  '
-        IF( adaptNormS   ) n_var_adapt(n_mods,:)                  = .TRUE.
+        IF( adaptNormS .GT. 0   ) n_var_adapt(n_mods,:)                  = .TRUE.
+        IF (adaptNormS .GT. 0) scaleCoeff(n_mods)            = normSScale 
         IF( saveNormS   ) n_var_interpolate(n_mods,:)             = .TRUE.
         IF( saveNormS   ) n_var_save(n_mods)                      = .TRUE.
         IF( saveNormS   ) n_var_req_restart(n_mods)               = .TRUE.
       END IF
 
       ! Grad species
-      IF( ( adaptGradY   .OR. saveGradY ) .AND. Nspec > 1 ) THEN 
+      IF( ( adaptGradY .GT. 0   .OR. saveGradY ) .AND. Nspec > 1 ) THEN 
         IF (ALLOCATED(n_gdy)) DEALLOCATE(n_gdy)
         ALLOCATE(n_gdy(Nspecm))
         DO l=1,Nspecm
@@ -555,7 +622,8 @@ CONTAINS
           WRITE (specnum,'(I8)') l
           WRITE (u_variable_names(n_gdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
         END DO
-        IF( adaptGradY   ) n_var_adapt(n_gdy(1):n_gdy(Nspecm),:)        = .TRUE.
+        IF( adaptGradY .GT. 0   ) n_var_adapt(n_gdy(1):n_gdy(Nspecm),:)        = .TRUE.
+        IF (adaptGradY .GT. 0) scaleCoeff(n_gdy)            = gradYScale 
         IF( saveGradY   ) n_var_interpolate(n_gdy(1):n_gdy(Nspecm),:)   = .TRUE.
         IF( saveGradY   ) n_var_save(n_gdy(1):n_gdy(Nspecm))            = .TRUE.
         IF( saveGradY   ) n_var_req_restart(n_gdy(1):n_gdy(Nspecm))     = .TRUE.
@@ -1369,18 +1437,21 @@ CONTAINS
        END DO
     END IF
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
-    IF (adapttmp .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
-    IF (adaptvelonly) THEN
+    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
+    IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
        END DO
     END IF
-    IF (adaptspconly .AND. Nspec>1 ) THEN
+    IF (adapteng  .GT. 0 .AND.  adaptengonly ) THEN
+       u(:,n_eon) = u(:,n_eng)/u(:,n_den)
+    END IF
+    IF (adaptspc  .GT. 0 .AND. adaptspconly .AND. Nspec>1 ) THEN
        DO i=1,Nspecm
           u(:,n_son(i)) = u(:,n_spc(i))/u(:,n_den)
        END DO
     END IF
-    IF (savebuoys ) THEN
+    IF ( adaptbuoy .GT. 0 .OR. savebuoys ) THEN
        u(:,n_dpdx) = u(:,n_prs)
        IF (Nspec>1) THEN
           DO i=1,Nspecm
@@ -1409,13 +1480,16 @@ CONTAINS
        END IF
        IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
     END IF
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
+    IF( adaptMagVort .GT. 0  .OR. saveMagVort &
+        .OR. adaptComVort .GT. 0  .OR. saveComVort &
+        .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
+        .OR. adaptNormS .GT. 0  .OR. saveNormS ) THEN
        DO i=1,dim
           du(1,:,i) = u(:,n_mom(i))/u(:,n_den)
        END DO
        CALL bonusvars_vel(du(1,:,1:dim))  !4extra - call it
     END IF
-    IF( ( adaptGradY .OR. saveGradY ) .AND. Nspec>1 ) THEN
+    IF( ( adaptGradY .GT. 0  .OR. saveGradY ) .AND. Nspec>1 ) THEN
        DO i=1,Nspecm
           du(1,:,i) = u(:,n_spc(i))/u(:,n_den)
        END DO
@@ -1449,13 +1523,16 @@ CONTAINS
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
     INTEGER :: i
 
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+    IF( adaptMagVort .GT. 0  .OR. saveMagVort &
+        .OR. adaptComVort .GT. 0  .OR. saveComVort &
+        .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
+        .OR. adaptNormS .OR. saveNormS) THEN
        tmp = 0.0_pr
        ! Calculate the magnitude vorticity
-       IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
+       IF( adaptMagVort .GT. 0  .OR. saveMagVort .OR. adaptComVort .GT. 0  .OR.  saveComVort ) THEN
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
-          IF ( adaptMagVort .OR. saveMagVort )  u(:,n_mvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
-          IF ( adaptComVort .OR. saveComVort )  THEN
+          IF ( adaptMagVort .GT. 0  .OR. saveMagVort )  u(:,n_mvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          IF ( adaptComVort .GT. 0  .OR. saveComVort )  THEN
              DO i=1,3
                 u(:,n_cvort(4-i)) = tmp(:,4-i)
              END DO
@@ -1469,11 +1546,11 @@ CONTAINS
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        tmp = 0.0_pr
-       IF( adaptNormS .OR. saveNormS) THEN
+       IF( adaptNormS .GT. 0  .OR. saveNormS) THEN
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,n_mods), .TRUE. )
        END IF
        ! Calculate the magnitude of velocity
-       IF( adaptMagVel .OR. saveMagVel) THEN
+       IF( adaptMagVel .GT. 0  .OR. saveMagVel) THEN
           u(:,n_mvel) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
        END IF
     END IF
@@ -1487,7 +1564,7 @@ CONTAINS
     INTEGER :: i
     INTEGER, PARAMETER :: meth=1
 
-    IF( adaptGradY .OR. saveGradY) THEN
+    IF( adaptGradY .GT. 0  .OR. saveGradY) THEN
        CALL c_diff_fast(spcvec(:,1:Nspecm), du(1:Nspecm,:,:), d2u(1:Nspecm,:,:), j_lev, nwlt,meth, 10, Nspecm, 1, Nspecm)  !dY/dx
        DO i=1,Nspecm
           u(:,n_gdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|
@@ -1590,6 +1667,9 @@ CONTAINS
           END IF
           !END IF
        END DO
+
+
+
        IF (adaptspconly) THEN
           DO ie=n_son(1),n_son(Nspecm)
              scl(ie) = SUM( (MIN(ABS(u_loc(1:nlocal,ie)-pureY(1)),ABS(u_loc(1:nlocal,ie)-pureY(2))))**2*dA )
@@ -1615,6 +1695,32 @@ CONTAINS
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
        END IF
+
+
+       IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0 
+       IF ( adaptmom .EQ. 1 ) THEN
+          scl(n_mom) = 1.0 
+       END IF
+       IF ( adapteng .EQ. 1 ) THEN
+          scl(n_den) = 1.0 
+       END IF
+       IF ( adaptspc .EQ. 1 ) THEN
+          scl(n_den) = 1.0 
+       END IF
+       IF ( adaptprs .EQ. 1 ) scl(n_prs) = 1.0 
+       IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0 
+       IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0 
+       IF ( adaptComVort .EQ. 1 ) THEN 
+          scl(n_cvort) = 1.0 
+       END IF
+       IF ( adaptMagVel .EQ. 1 ) scl(n_vel(1:dim)) = 1.0 
+       IF ( adaptNormS .EQ. 1 ) scl(n_mods) = 1.0 
+       IF ( adaptGradY .EQ. 1 ) THEN
+          scl(n_gdy()) = 1.0 
+       END IF
+       IF ( adaptbuoy .EQ. 1 ) scl(n_buoy) = 1.0 
+
+       ! ERIC: use switch between dynamic and constant here
        ! ERIC: hardcoded scales, move to input file
        scl(n_den) = 1.0_pr !MINVAL(u_loc(1:nlocal,n_den))
        !CALL parallel_global_sum(REALMINVAL=scl(n_den))
