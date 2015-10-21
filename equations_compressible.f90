@@ -47,6 +47,7 @@ MODULE equations_compressible
   INTEGER,              PROTECTED :: &
     n_den   = 0, &  ! Density
     n_eng   = 0, &  ! Energy
+    n_eon   = 0, &  ! Specific Energy
     n_prs   = 0, &  ! Pressure
     n_dpdx  = 0, &  ! dp/dx
     n_buoy  = 0, &  ! Buoyancy
@@ -220,7 +221,7 @@ CONTAINS
     call input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
     call input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
 
-    call input_logical ('adaptbuoy',adaptbuoy,'stop',       'adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptbuoy',adaptbuoy,'stop',       'adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('buoyScale',buoyScale,'stop',       '   buoyScale: scale/coefficient for buoyancy term')
     call input_logical ('savebuoys',savebuoys,'stop',       'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
     call input_integer ('adaptMagVel',adaptMagVel,'stop',   'adaptMagVel: Adapt on the magnitude of velocity: 0 - off, 1 - const scale, 2 - dynamic scale')
@@ -243,22 +244,22 @@ CONTAINS
 
     ! Sanity checks
     fail = .FALSE.
-    IF ( adaptden .LT. 0 .OR. adaptden .GT 2 ) fail = .TRUE. 
-    IF ( adaptmom .LT. 0 .OR. adaptmom .GT 2 ) fail = .TRUE. 
-    IF ( adapteng .LT. 0 .OR. adapteng .GT 2 ) fail = .TRUE. 
-    IF ( adaptspc .LT. 0 .OR. adaptspc .GT 2 ) fail = .TRUE. 
-    IF ( adaptprs .LT. 0 .OR. adaptprs .GT 2 ) fail = .TRUE. 
-    IF ( adapttmp .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptNormS .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptGradY .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
-    IF ( adaptbuoy .LT. 0 .OR. adapttmp .GT 2 ) fail = .TRUE. 
+    IF ( adaptden .LT. 0 .OR. adaptden .GT. 2 )     fail = .TRUE. 
+    IF ( adaptmom .LT. 0 .OR. adaptmom .GT. 2 )     fail = .TRUE. 
+    IF ( adapteng .LT. 0 .OR. adapteng .GT. 2 )     fail = .TRUE. 
+    IF ( adaptspc .LT. 0 .OR. adaptspc .GT. 2 )     fail = .TRUE. 
+    IF ( adaptprs .LT. 0 .OR. adaptprs .GT. 2 )     fail = .TRUE. 
+    IF ( adapttmp .LT. 0 .OR. adapttmp .GT. 2 )     fail = .TRUE. 
+    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
+    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
+    IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT. 2 )  fail = .TRUE. 
+    IF ( adaptNormS .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
+    IF ( adaptGradY .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
+    IF ( adaptbuoy .LT. 0 .OR. adapttmp .GT. 2 )    fail = .TRUE. 
     IF ( fail ) THEN
        IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
        CALL parallel_finalize()
-       EXIT
+       STOP
     END IF
  
     IF (bonusCFL) saveMagVort = .TRUE.
@@ -517,14 +518,14 @@ CONTAINS
 
       ! Specific energy
       IF ( adapteng .GT. 0 .AND. adaptengonly ) THEN 
-        n_eon(l) = n_var_next
+        n_eon = n_var_next
         n_var_next = n_var_next + 1
         WRITE (u_variable_names(n_son(l)), u_variable_names_fmt) 'SpecEng' 
         n_var_adapt(n_eng,:)         = .FALSE.
         n_var_adapt(n_eon,:)         = .TRUE.
         scaleCoeff(n_eng)            = 1.0 
         scaleCoeff(n_eon)            = engScale
-        n_var_interpolate(n_eon(1),:)   = .TRUE.
+        n_var_interpolate(n_eon,:)   = .TRUE.
       END IF
 
       ! Species
@@ -1668,8 +1669,6 @@ CONTAINS
           !END IF
        END DO
 
-
-
        IF (adaptspconly) THEN
           DO ie=n_son(1),n_son(Nspecm)
              scl(ie) = SUM( (MIN(ABS(u_loc(1:nlocal,ie)-pureY(1)),ABS(u_loc(1:nlocal,ie)-pureY(2))))**2*dA )
@@ -1697,48 +1696,40 @@ CONTAINS
        END IF
 
 
-       IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0 
+       IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0_pr 
        IF ( adaptmom .EQ. 1 ) THEN
-          scl(n_mom) = 1.0 
+          DO i = 1,dim
+             scl(n_mom(i)) = 1.0_pr
+             IF ( adaptvelonly ) scl(n_vel(i)) = 1.0_pr
+          END DO
        END IF
        IF ( adapteng .EQ. 1 ) THEN
-          scl(n_den) = 1.0 
+          scl(n_eng) = 1.0_pr
+          if (adaptengonly) scl(n_eon) = 1.0_pr
        END IF
        IF ( adaptspc .EQ. 1 ) THEN
-          scl(n_den) = 1.0 
+          DO i = 1,Nspecm
+             scl(n_spc(i)) = 1.0_pr 
+             IF(adaptspconly)scl(n_son(i)) = 1.0_pr
+          END DO
        END IF
-       IF ( adaptprs .EQ. 1 ) scl(n_prs) = 1.0 
-       IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0 
-       IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0 
+       IF ( adaptprs .EQ. 1 ) scl(n_prs) = 1.0_pr 
+       IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0_pr
+       IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0_pr 
        IF ( adaptComVort .EQ. 1 ) THEN 
-          scl(n_cvort) = 1.0 
+          IF(dim==2)scl(n_cvort(1)) = 1.0_pr 
+          IF(dim==3)scl(n_cvort(1:dim)) = 1.0_pr 
        END IF
-       IF ( adaptMagVel .EQ. 1 ) scl(n_vel(1:dim)) = 1.0 
-       IF ( adaptNormS .EQ. 1 ) scl(n_mods) = 1.0 
+       IF ( adaptMagVel .EQ. 1 ) scl(n_mvel) = 1.0_pr
+       IF ( adaptNormS .EQ. 1 ) scl(n_mods) = 1.0_pr
        IF ( adaptGradY .EQ. 1 ) THEN
-          scl(n_gdy()) = 1.0 
+          scl(n_gdy(1:Nspecm)) = 1.0_pr 
        END IF
-       IF ( adaptbuoy .EQ. 1 ) scl(n_buoy) = 1.0 
+       IF ( adaptbuoy .EQ. 1 ) scl(n_buoy) = 1.0_pr 
 
-       ! ERIC: use switch between dynamic and constant here
-       ! ERIC: hardcoded scales, move to input file
-       scl(n_den) = 1.0_pr !MINVAL(u_loc(1:nlocal,n_den))
-       !CALL parallel_global_sum(REALMINVAL=scl(n_den))
-       scl(n_eng)= Pint/(gammR-1.0_pr) !MINVAL(u_loc(1:nlocal,n_eng))
-       !CALL parallel_global_sum(REALMINVAL=scl(n_eng))
-       scl(n_prs) = Pint !MINVAL(u_loc(1:nlocal,n_prs))
-       !CALL parallel_global_sum(REALMINVAL=scl(n_prs))
-       IF (Nspec>1) scl(n_spc(1):n_spc(Nspecm))= 1.0_pr !MINVAL(u_loc(1:nlocal,n_spc(ie)))
-       !DO ie=1,Nspecm
-       !   scl(n_spc(ie))= MINVAL(u_loc(1:nlocal,n_spc(ie)))
-       !   CALL parallel_global_sum(REALMINVAL=scl(n_spc(ie)))
-       !END DO
        !
        ! Print out new scl
        !
-       IF ((adapttmp .OR. savetmp) .AND. tempscl>floor) scl(n_temp)=tempscl
-       IF ((adapttmp .OR. savetmp) .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(n_temp)=MAX(scl(n_temp),scl(n_vel(1))**2)
-       IF (adaptspconly .AND. specscl>0.0_pr .AND. Nspec>1 ) scl(n_son(1):n_son(Nspecm))=specscl
        DO ie=1,ne_local
           !IF(l_n_var_adapt(ie)) THEN
           !this is done if one of the variable is exactly zero inorder not to adapt to the noise

@@ -387,34 +387,42 @@ buff_thick = 0.1
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adaptden = T  # adapt on density
-    adaptvel = T  # adapt on momentum
-    adapteng = T  # adapt on energy
-    adaptspc = F  # adapt on species equations
-    adaptprs = F  # adapt on pressure
-
-    savetmp  = T  # savetmp: T to save temperature
-    adapttmp = F  # adapttmponly: T to adapt on temperature
-       tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
-    adaptvelonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
-    adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
-       specscl = 1.0  # specscl: scale for species, set < 0 for default
-
-    savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
-     adaptbuoy = F  # adaptbuoy: T to adapt on buoy term
-    savepardom = F  # savepardom: T to save parallel domain as additional var
+    adaptden = 2          # adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale
+      denScale = 1.0      # denScale: scale/coefficient for density
+    adaptmom = 2          # adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale
+      momScale = 1.0      # momScale: scale/coefficient for momentum
+      adaptvelonly = F    # adaptvelonly: T to adapt on velocity instead of momentum
+    adapteng = 2          # adapt on energy: 0 - off, 1 - const scale, 2 - dynamic scale
+      engScale = 1.0      # engScale: scale/coefficient for energy
+      adaptengonly = F    # adaptengonly: T to adapt on specific energy instead of total
+    adaptspc = 0          # adapt on species equations: 0 - off, 1 - const scale, 2 - dynamic scale
+      specScale = 1.0     # specScale: scale/coefficient for species mass fractions
+      adaptspconly = F    # adaptvelonly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY) 
+    adaptprs = 0          # adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale
+      prsScale = 1.0      # prsScale: scale/coefficient for pressure
+    adapttmp = 0          # adapttmponly: T to adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale
+      tempScale = 1.0     # tempScale: scale/coefficient for temperature
+      savetmp  = T  # savetmp: T to save temperature
+    adaptbuoy = 0         # adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale
+      buoyScale = 1.0     # buoyScale: scale/coefficient for buoyancy
+      savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+    adaptMagVort = 2      # adaptMagVort: Adapt on the magnitude of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale
+      magVortScale = 1.0  # magVortScale: scale/coefficient for magnitude of vorticity
+      saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
+    adaptComVort = 0      # adaptComVort: Adapt on the components of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale
+      comVortScale = 1.0  # comVortScale: scale/coefficient for components of vorticity
+      saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
+    adaptMagVel  = 0      # adaptMagVel: Adapt on the magnitude of velocity: 0 - off, 1 - const scale, 2 - dynamic scale
+      magVelScale = 1.0   # magVelScale: scale/coefficient for magnitude of velocity
+      saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
+    adaptNormS   = 2      # adaptNormS: Adapt on the L2 of Sij: 0 - off, 1 - const scale, 2 - dynamic scale
+      normSScale = 1.0    # normSScale: scale/coefficient for norm of strain rate
+      saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
+    adaptGradY   = 0      # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|: 0 - off, 1 - const scale, 2 - dynamic scale
+      gradYScale = 1.0    # gradYScale: scale/coefficient for gradient of Y
+      saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
 
     #!4extra - these 8 input definitions
-    adaptMagVort = T  # adaptMagVort: Adapt on the magnitude of vorticity
-    adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
-    adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = T  # adaptNormS: Adapt on the L2 of Sij
-    adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
-    saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
-    saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
-    saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
-    saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
-    saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 #####################################
 
