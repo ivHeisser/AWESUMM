@@ -1,27 +1,3 @@
-!MODULE equations_compressible_vars 
-!
-!  ! Variable indices
-!  INTEGER,              PROTECTED :: &
-!    n_den   = 0, &  ! Density
-!    n_eng   = 0, &  ! Energy
-!    n_prs   = 0, &  ! Pressure
-!    n_dpdx  = 0, &  ! dp/dx
-!    n_buoy  = 0, &  ! Buoyancy
-!    n_temp  = 0, &  ! Temperature
-!    n_mvort = 0, &  ! Magnitude of vorticity
-!    n_mvel  = 0, &  ! Magnitude of velocity
-!    n_mods  = 0     ! Modulus of strain rate
-!  INTEGER, ALLOCATABLE, PROTECTED :: &
-!    n_mom(:), &     ! Momentum vector
-!    n_spc(:), &     ! Species mass fraction array
-!    n_son(:), &     ! Species fraction array ( rho * phi / rho )
-!    n_vel(:), &     ! Velocity
-!    n_cvort(:), &   ! Components of vorticity
-!    n_gdy(:)        ! Gradient of species fraction 
-!  INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
-!
-!END MODULE equations_compressible_vars  
-
 MODULE equations_compressible  
 
   USE precision
@@ -72,7 +48,7 @@ MODULE equations_compressible
        n_var_additional_compressible = 0     ! Number of additional compressible variables
 
   ! Nondimensional numbers: ERIC: should all of these be private?
-  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
+  !REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   ! Properties
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, MW_in, gamm  
@@ -152,41 +128,41 @@ CONTAINS
     INTEGER :: i, j
     CHARACTER(LEN=8):: numstrng
     LOGICAL :: checkit 
-    REAL (pr), DIMENSION (dim) :: delxyz
     LOGICAL :: fail
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
     call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
-    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
-    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
+    gr_in(:) = 0.0_pr
     ALLOCATE(bD_in(1:Nspec))
+    bD_in(:) = 0.0_pr
     ALLOCATE(mu_in(1:Nspec))
+    mu_in(:) = 0.0_pr
     ALLOCATE(kk_in(1:Nspec))
+    kk_in(:) = 0.0_pr
     ALLOCATE(cp_in(1:Nspec))
+    cp_in(:) = 0.0_pr
     ALLOCATE(cv_in(1:Nspec))
+    cv_in(:) = 0.0_pr
     ALLOCATE(MW_in(1:Nspec))
+    MW_in(:) = 0.0_pr
     ALLOCATE(gamm(1:Nspec))
+    gamm(:) = 0.0_pr
     ALLOCATE(YR(1:Nspec))
+    YR(:) = 0.0_pr
     ALLOCATE(pureX(1:Nspec), pureY(1:Nspec))
+    pureX(:) = 0.0_pr
+    pureY(:) = 0.0_pr
 
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
 
-    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
 
     ! CFL control
@@ -274,31 +250,10 @@ CONTAINS
        adaptspconly=.FALSE. 
        adaptGradY=.FALSE. 
        saveGradY=.FALSE. 
-       At = 0.0_pr
     END IF
     Nspecm = Nspec - 1
 
     IF (NOT(evolBC)) dervFlux = 0
-
-    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
-       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
-       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
-       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
-    END IF
-
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
-    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re     
-       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
-       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
-    END IF
-
-    gr_in(:) = 0.0_pr  !g's by species, then dimension
 
     ! ERIC: these are removed because they are case specific 
     !IF (GRAV) gr_in(1:Nspec) = 1.0_pr
@@ -306,16 +261,17 @@ CONTAINS
 
 
     ! ERIC: need to generalize for multispecies flows other than RT
-    MW_in(1) = 1.0_pr+At                                                      ! Molecular Weight
-    IF( Nspec .GT. 1 ) MW_in(2) = 1.0_pr-At
+    !MW_in(1) = 1.0_pr+At                                                      ! Molecular Weight
+    !IF( Nspec .GT. 1 ) MW_in(2) = 1.0_pr-At
+    ! ERIC: These need to be called to finalize the state
     YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))                                    ! ERIC: what is this
     IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm))
     cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)                       ! Specific heat
     cv_in(:) = cp_in(:) / gamm(:) 
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   ! ERIC: what is this?
-    mu_in(:) = 1.0_pr/Re                                                      ! Dynamic viscosity
-    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)                             ! Thermal conductivity
-    bD_in(:) = 1.0_pr/Re/Sc                                                   ! Diffusivity
+    !mu_in(:) = 1.0_pr/Re                                                      ! Dynamic viscosity
+    !kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)                             ! Thermal conductivity
+    !bD_in(:) = 1.0_pr/Re/Sc                                                   ! Diffusivity
 
     Pint = 1.0/Ma**2                                                          ! Normalization parameter, ERIC: eliminate as it is only used in compressible_scales      
 
@@ -1949,5 +1905,75 @@ CONTAINS
     END IF
 
   END SUBROUTINE set_body_force
+
+  ! Accessor to set the body force coefficient
+  SUBROUTINE set_MW( MW, species ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: MW
+    IF ( species .LE. Nspec ) THEN 
+       cp_in( species ) = MW
+    ELSE
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of MW"
+      CALL parallel_finalize()
+      STOP
+    END IF
+  END SUBROUTINE set_MW
+
+  ! Accessor to set the body force coefficient
+  SUBROUTINE set_cp( cp, species ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: cp
+    IF ( species .LE. Nspec ) THEN 
+       cp_in( species ) = cp
+    ELSE
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of cp"
+      CALL parallel_finalize()
+      STOP
+    END IF
+  END SUBROUTINE set_cp
+
+  ! Accessor to set the dynamic viscosity 
+  SUBROUTINE set_dynamic_viscosity( mu, species ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: mu
+    IF ( species .LE. Nspec ) THEN 
+       mu_in( species ) = cp
+    ELSE
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of mu"
+      CALL parallel_finalize()
+      STOP
+    END IF
+  END SUBROUTINE set_dynamic_viscosity
+
+  ! Accessor to set the conductivity
+  SUBROUTINE set_conductivity( kappa, species ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: kappa
+    IF ( species .LE. Nspec ) THEN 
+       kk_in( species ) = kappa
+    ELSE
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of kappa"
+      CALL parallel_finalize()
+      STOP
+    END IF
+  END SUBROUTINE set_conductivity
+
+  ! Accessor to set the diffusivity 
+  SUBROUTINE set_diffusivity( diff, species ) 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: diff
+    IF ( species .LE. Nspec ) THEN 
+       bD_in( species ) = diff
+    ELSE
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of diffusivity"
+      CALL parallel_finalize()
+      STOP
+    END IF
+  END SUBROUTINE set_diffusivity
 
 END MODULE equations_compressible 

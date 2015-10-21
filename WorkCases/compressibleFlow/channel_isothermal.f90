@@ -56,6 +56,7 @@ MODULE user_case
   !
   ! case specific variables
   !
+  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -869,8 +870,20 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
+    REAL (pr), DIMENSION (dim) :: delxyz
 
     CALL compressible_read_input()
+
+    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
+    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
+    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    call input_real ('At',At,'stop',' At: Atwood Number')
+    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
+    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
+    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -945,9 +958,39 @@ END SUBROUTINE user_initial_conditions
        call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
     END IF
  
+    IF (Nspec<2) THEN
+       At = 0.0_pr
+    END IF
+    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
+       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
+       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
+       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+    END IF
+
+    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
+    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
+    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'Using Re=', Re     
+       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
+       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
+    END IF
+
+    ! Set properties
     DO i = 1, Nspec
        IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
+       CALL set_MW( 1.0_pr, i )
+       CALL set_cp( 1.0_pr/MW_in(i) * gamm(i)/(gamm(:)-1.0_pr), i )  ! Is this fully determined by gamma?
+       CALL set_dynamic_viscosity( 1.0_pr/Re, i )
+       CALL set_conductivity( 1.0_pr/Pra*gammR/(gammR-1.0_pr), i )   ! ERIC: gammR
+       CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
+
+
+
     grav_coeff_hist = grav_coeff
     Re_bulk_hist = Re
     Re_tau_hist = Re_tau_target 
