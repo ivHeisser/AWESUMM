@@ -227,28 +227,9 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_setup_pde__VT () 
+  SUBROUTINE  user_setup_pde_register_VT () 
     USE parallel
     IMPLICIT NONE
-
-
-    !
-    !Additional Variable(n_var_epsilon)   needs to be interpoleted to   new adapted grid 
-    !                 at each time step
-    ! and also        at initial grid adaptation
-    IF( do_Adp_Eps_Spatial ) &  
-    n_var_interpolate(n_var_Epsilon,:)   = .TRUE. 
-
-
-
-    !
-    !Additional Variable(n_var_EpsilonEvol)   needs to be interpoleted to   new adapted grid 
-    !                 at each time step
-    ! and also        at initial grid adaptation
-    IF( do_Adp_Eps_Spatial_Evol ) & 
-    n_var_interpolate(n_var_EpsilonEvol,:)  = .TRUE.       
-
-
 
     !
     ! Allocate Logical map  for  spatial-variable-thresholding
@@ -257,30 +238,29 @@ CONTAINS
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &  
     n_var_adapt_eps = .TRUE.
 
+    IF(do_Adp_Eps_Spatial)CALL register_var( 'Epsilon  ', &
+      integrated=.TRUE., &  ! ERIC?
+      adapt=(/.FALSE.,.FALSE./), &
+      interpolate=(/do_Adp_Eps_Spatial,do_Adp_Eps_Spatial/), &
+      exact=(/.FALSE.,.FALSE./), &
+      saved=do_Adp_Eps_Spatial, &
+      req_restart=do_Adp_Eps_Spatial )
+
+    IF(do_Adp_Eps_Spatial_Evol)CALL register_var( 'EpsilonEvol  ', &
+      integrated=.FALSE., & 
+      adapt=(/.FALSE.,.FALSE./), &
+      interpolate=(/do_Adp_Eps_Spatial_Evol,do_Adp_Eps_Spatial_Evol/), &
+      exact=(/.FALSE.,.FALSE./), &
+      saved=do_Adp_Eps_Spatial_Evol, &
+      req_restart=.FALSE. )
+
+
 #ifdef DEBUG_VT
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
     IF (par_rank.EQ.0) &
     PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
     ENDIF
 #endif
-
-
-
-    !
-    ! Save  u(n_var_Epsilon)  in .res file
-    !
-    IF( do_Adp_Eps_Spatial ) &  
-    n_var_save(n_var_Epsilon) = .TRUE. 
-
-
-
-    !
-    ! Save  u(n_var_EpsilonEvol)  in .res file
-    !
-    IF( do_Adp_Eps_Spatial_Evol ) &  
-    n_var_save(n_var_EpsilonEvol) = .TRUE. 
-
-
 
     IF( do_Adp_Eps_Spatial ) THEN
        IF ( (Interpolation_Order .NE. 1) .AND. (Interpolation_Order .NE. 3) ) THEN
@@ -296,10 +276,19 @@ CONTAINS
 
 
 
-  END SUBROUTINE  user_setup_pde__VT
+  END SUBROUTINE  user_setup_pde_register_VT
   
   
   
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  SUBROUTINE  user_setup_indices_VT () 
+    USE parallel
+    IMPLICIT NONE
+
+    IF(do_Adp_Eps_Spatial) n_var_epsilon = get_indice('Epsilon  ')
+    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_indice('EpsilonEvol  ')
+
+  END SUBROUTINE  user_setup_indices_VT
   
   
   

@@ -1,5 +1,6 @@
 MODULE io_3D
   USE precision
+  USE variable_mapping, ONLY: u_variable_name_len
   IMPLICIT NONE
 
   PUBLIC :: open_single_file, &          ! test if _log or _user_stats file can be opened
@@ -43,6 +44,8 @@ MODULE io_3D
        io_verb_flag                      ! transfer verb_flag into 0,1,2 for I/O subroutines
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
+
+  CHARACTER (LEN=u_variable_name_len), PRIVATE ::  tmp_name_str  ! Temporary storage for variables
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -1133,6 +1136,7 @@ CONTAINS
                              CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
+    USE variable_mapping ! u_variable_names
     USE sizes       ! nwlt
     USE io_3D_vars  ! IC _restart _mode
     USE debug_vars  ! error
@@ -1195,7 +1199,7 @@ CONTAINS
 
 
        IF (do_exact) THEN
-          IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
+          !IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
           read_all_vars = .TRUE.                                          ! reset flags
           !! why do we do this !!!!!!!!!!!!!!!
           !!  IC_restart = .FALSE.                                            ! ...
@@ -1764,18 +1768,19 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) n_integrated = n_integrated_tmp
+    IF (do_exact) CALL set_n_integrated ( n_integrated_tmp )
     
     
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       n_var = n_var_rst_file
-       IF (.NOT.ALLOCATED(u_variable_names)) THEN
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-          u_variable_names = ''
-       END IF
+       CALL reset_empty_mapping( len_uvars )  ! This may not be completely valid, depending on the flag do_read_all_vars 
+       !CALL set_n_var( n_var_rst_file ) ! n_var = n_var_rst_file
+       !IF (.NOT.ALLOCATED(u_variable_names)) THEN
+       !   ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
+       !   CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
+       !   u_variable_names = ''
+       !END IF
     END IF
 
     
@@ -2133,7 +2138,7 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+          IF( do_read_all_vars ) CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
 
           IF( num_found == len_uvars ) THEN
              done = .TRUE.
@@ -2608,18 +2613,19 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) n_integrated = n_integrated_tmp
+    IF (do_exact) CALL set_n_integrated ( n_integrated_tmp )
     
     
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       n_var = n_var_rst_file
-       IF (.NOT.ALLOCATED(u_variable_names)) THEN
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-          u_variable_names = ''
-       END IF
+       CALL reset_empty_mapping( len_uvars )  ! This may not be completely valid, depending on the flag do_read_all_vars
+       !CALL set_n_var ( n_var_rst_file )     ! n_var = n_var_rst_file
+       !IF (.NOT.ALLOCATED(u_variable_names)) THEN
+       !   ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
+       !   CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
+       !   u_variable_names = ''
+       !END IF
     END IF
 
     
@@ -3143,7 +3149,7 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+          IF( do_read_all_vars ) CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
 
           IF( num_found == len_uvars ) THEN
              done = .TRUE.
@@ -5027,10 +5033,11 @@ CONTAINS
        PRINT *,'n_integrated_tmp',n_integrated_tmp
        IF(do_read_all_vars) THEN
           len_uvars = n_var_rst_file
-          n_var = n_var_rst_file
+          CALL reset_empty_mapping( len_uvars )  
+          !CALL set_n_var( n_var_rst_file ) ! n_var = n_var_rst_file
           ! -- Allocate u_variable_names array 
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_0', len_uvars )
+          !ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
+          !CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_0', len_uvars )
        END IF
 
        IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
@@ -5293,7 +5300,7 @@ CONTAINS
              !
              ! Save the variable name if we are doing do_read_all_vars
              !
-             IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+             IF( do_read_all_vars ) CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
 
              IF( num_found == len_uvars ) THEN
                 done = .TRUE.
@@ -5712,8 +5719,8 @@ CONTAINS
     
     IF (.NOT.do_keep_u.AND.ALLOCATED(u)) &
          DEALLOCATE (u)
-    IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
-         DEALLOCATE (u_variable_names)
+    !IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &  ! ERIC: what to do, since this is used as a marker whether or not things have been set up
+    !     DEALLOCATE (u_variable_names)
 
     IF (ALLOCATED(par_proc_tree))    DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )

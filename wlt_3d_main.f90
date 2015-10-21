@@ -192,10 +192,10 @@ PROGRAM wavelet_transform
   IF(sgsmodel /=0) THEN
      CALL SGS_finalize_setup()
   END IF
-  IF(interpolate_dist) THEN
-     n_var_interpolate(ndist,:)    = .TRUE.
-     IF (n_var_req_restart(ndist)) n_var_save(ndist) = .TRUE.
-  END IF
+  !IF(interpolate_dist) THEN
+     !n_var_interpolate(ndist,:)    = .TRUE.
+     !IF (n_var_req_restart(ndist)) n_var_save(ndist) = .TRUE.
+  !END IF
   IF(hypermodel /= 0) THEN
      CALL hyper_finalize_setup()
   END IF
@@ -203,7 +203,7 @@ PROGRAM wavelet_transform
   !
   ! Do some sanity checks to see that the code can solve the pde defined by the user
   !
-  CALL check_setup_pde
+  !CALL check_setup_pde
 
   DO i=1,n_var        
      n_var_index(i) = i        
