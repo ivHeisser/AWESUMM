@@ -59,7 +59,7 @@ MODULE equations_compressible
   LOGICAL, PROTECTED :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
 
   ! Private variables
-  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos
+  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos  ! ERIC: why are these global in the module?
   !REAL (pr), PRIVATE :: peakchange
   !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
   !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
@@ -564,73 +564,73 @@ CONTAINS
 
 
 
-  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
-    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-    INTEGER, INTENT(IN) :: meth, myjl
-    LOGICAL, INTENT(IN) :: split
-    INTEGER :: i
-    REAL (pr), DIMENSION (nlocal,dim) :: du
-    REAL (pr), DIMENSION (nlocal,dim) :: d2u
-
-    IF (split) THEN 
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
-       d2u(:,1) = du(:,1)
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
-       IF (stepsplit) THEN
-          d2u(:,2) = 1.0_pr
-          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr  ! ERIC: Y_Xhalf is not in this module
-       ELSE
-          d2u(:,2) = 1.0_pr  ! ERIC: check 
-          IF (Nspec>1) d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
-          DO i=1,Nspecm
-             d2u(:,2) = d2u(:,2) + Yloc(:,i)/MW_in(i)  !Y_l/W_l
-          END DO
-          d2u(:,2) = Yloc(:,1)/MW_in(1)/d2u(:,2)  !X_1
-          d2u(:,2) = (d2u(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-       END IF
-       d2u(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u(:,2)))
-       pderiv(:) = d2u(:,2)*d2u(:,1) + (1.0_pr - d2u(:,2))*du(:,1)
-    ELSE
-       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, meth, 10, 1, 1, 1)
-       pderiv(:) = du(:,1)
-    END IF
-  END SUBROUTINE dpdx
-
-  SUBROUTINE dpdx_diag (pd_diag,nlocal,Yloc,meth,myjl,split)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pd_diag
-    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-    INTEGER, INTENT(IN) :: meth, myjl
-    LOGICAL, INTENT(IN) :: split
-    INTEGER :: i
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-
-    IF (split) THEN 
-       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
-       pd_diag(:) = du_diag(:,1)
-       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
-       IF (stepsplit) THEN
-          d2u_diag(:,2) = 1.0_pr
-          d2u_diag(:,2) = (SIGN(d2u_diag(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
-       ELSE
-          d2u_diag(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)
-          DO i=1,Nspecm
-             d2u_diag(:,2) = d2u_diag(:,2) + Yloc(:,i)/MW_in(i)
-          END DO
-          d2u_diag(:,2)=Yloc(:,1)/MW_in(1)/d2u_diag(:,2)  !X
-          d2u_diag(:,2)=(d2u_diag(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-       END IF
-       d2u_diag(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u_diag(:,2)))
-       pd_diag(:) = d2u_diag(:,2)*pd_diag(:) + (1.0_pr - d2u_diag(:,2))*du_diag(:,1)
-    ELSE
-       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
-       pd_diag(:) = du_diag(:,1)
-    END IF
-  END SUBROUTINE dpdx_diag
+!  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
+!    IMPLICIT NONE
+!    INTEGER, INTENT (IN) :: nlocal
+!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
+!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
+!    INTEGER, INTENT(IN) :: meth, myjl
+!    LOGICAL, INTENT(IN) :: split
+!    INTEGER :: i
+!    REAL (pr), DIMENSION (nlocal,dim) :: du
+!    REAL (pr), DIMENSION (nlocal,dim) :: d2u
+!
+!    IF (split) THEN 
+!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
+!       d2u(:,1) = du(:,1)
+!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
+!       IF (stepsplit) THEN
+!          d2u(:,2) = 1.0_pr
+!          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr  ! ERIC: Y_Xhalf is not in this module
+!       ELSE
+!          d2u(:,2) = 1.0_pr  ! ERIC: check 
+!          IF (Nspec>1) d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
+!          DO i=1,Nspecm
+!             d2u(:,2) = d2u(:,2) + Yloc(:,i)/MW_in(i)  !Y_l/W_l
+!          END DO
+!          d2u(:,2) = Yloc(:,1)/MW_in(1)/d2u(:,2)  !X_1
+!          d2u(:,2) = (d2u(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
+!       END IF
+!       d2u(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u(:,2)))
+!       pderiv(:) = d2u(:,2)*d2u(:,1) + (1.0_pr - d2u(:,2))*du(:,1)
+!    ELSE
+!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, meth, 10, 1, 1, 1)
+!       pderiv(:) = du(:,1)
+!    END IF
+!  END SUBROUTINE dpdx
+!
+!  SUBROUTINE dpdx_diag (pd_diag,nlocal,Yloc,meth,myjl,split)
+!    IMPLICIT NONE
+!    INTEGER, INTENT (IN) :: nlocal
+!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pd_diag
+!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
+!    INTEGER, INTENT(IN) :: meth, myjl
+!    LOGICAL, INTENT(IN) :: split
+!    INTEGER :: i
+!    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+!
+!    IF (split) THEN 
+!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
+!       pd_diag(:) = du_diag(:,1)
+!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
+!       IF (stepsplit) THEN
+!          d2u_diag(:,2) = 1.0_pr
+!          d2u_diag(:,2) = (SIGN(d2u_diag(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
+!       ELSE
+!          d2u_diag(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)
+!          DO i=1,Nspecm
+!             d2u_diag(:,2) = d2u_diag(:,2) + Yloc(:,i)/MW_in(i)
+!          END DO
+!          d2u_diag(:,2)=Yloc(:,1)/MW_in(1)/d2u_diag(:,2)  !X
+!          d2u_diag(:,2)=(d2u_diag(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
+!       END IF
+!       d2u_diag(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u_diag(:,2)))
+!       pd_diag(:) = d2u_diag(:,2)*pd_diag(:) + (1.0_pr - d2u_diag(:,2))*du_diag(:,1)
+!    ELSE
+!       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
+!       pd_diag(:) = du_diag(:,1)
+!    END IF
+!  END SUBROUTINE dpdx_diag
 
 !--********************************  
   ! Arguments
@@ -739,16 +739,16 @@ CONTAINS
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN  !ERIC: is there a general form of dpdx that works for single species?
-       du(1,:,1) = p(:)
-       CALL dpdx (du(1,:,1),ng,v(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-       shift = (n_mom(1)-1)*ng   
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)
-       shift = (n_eng-1)*ng   
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*v(:,1) !u*dp/dx
-       CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du/dx
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p*du/dx
-    END IF
+!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN  !ERIC: is there a general form of dpdx that works for single species?
+!       du(1,:,1) = p(:)
+!       CALL dpdx (du(1,:,1),ng,v(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
+!       shift = (n_mom(1)-1)*ng   
+!       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)
+!       shift = (n_eng-1)*ng   
+!       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*v(:,1) !u*dp/dx
+!       CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du/dx
+!       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p*du/dx
+!    END IF
 
     !
     !--Form right hand side of Euler Equations
@@ -942,20 +942,20 @@ CONTAINS
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i))/u_prev(:,n_den) - u_prev(:,n_mom(i))*u_p(:,n_den)/u_prev(:,n_den)**2  !u_i
     END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
-       du(1,:,1) = p(:)
-       du(1,:,2) = p_prev(:)
-       CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-       shift = (n_mom(1)-1)*ng
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)
-       CALL dpdx (du(1,:,2),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-       shift = (n_eng-1)*ng
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)-du(1,:,2)*v_prev(:,vshift+1) !u0*dp'/dx+u'*dp0/dx
-       CALL c_diff_fast(v_prev(:,vshift+1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du'/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p_prev(:)   !p0*du'/dx
-       CALL c_diff_fast(v_prev(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p'*du0/dx
-    END IF
+!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
+!       du(1,:,1) = p(:)
+!       du(1,:,2) = p_prev(:)
+!       CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
+!       shift = (n_mom(1)-1)*ng
+!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)
+!       CALL dpdx (du(1,:,2),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
+!       shift = (n_eng-1)*ng
+!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)-du(1,:,2)*v_prev(:,vshift+1) !u0*dp'/dx+u'*dp0/dx
+!       CALL c_diff_fast(v_prev(:,vshift+1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du'/dx
+!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p_prev(:)   !p0*du'/dx
+!       CALL c_diff_fast(v_prev(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
+!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p'*du0/dx
+!    END IF
     !
     !--Form right hand side of Euler Equations
     !
@@ -1202,14 +1202,14 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
-    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
-       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
-       CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
-       shift = (n_mom(1)-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)  !pd_rhou*diagFB_x
-       shift = (n_eng-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (du(1,:,1) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den))*(props_prev(:,3)-1.0_pr) !pd_rhoe*(du0/dx+u0*diagFB_x)
-    END IF
+!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
+!       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
+!       CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
+!       shift = (n_mom(1)-1)*ng
+!       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)  !pd_rhou*diagFB_x
+!       shift = (n_eng-1)*ng
+!       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (du(1,:,1) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den))*(props_prev(:,3)-1.0_pr) !pd_rhoe*(du0/dx+u0*diagFB_x)
+!    END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
@@ -1376,32 +1376,33 @@ CONTAINS
     END IF
     IF ( adaptbuoy .GT. 0 .OR. savebuoys ) THEN
        u(:,n_dpdx) = u(:,n_prs)
-       IF (Nspec>1) THEN
-          DO i=1,Nspecm
-             u(:,n_spc(i)) = u(:,n_spc(i))/u(:,n_den)
-          END DO
-          CALL dpdx (u(:,n_dpdx),nwlt,u(:,n_spc(1):n_spc(Nspecm)),2*methpd+meth,j_lev,splitFBpress)
-          DO i=1,Nspecm
-             u(:,n_spc(i)) = u(:,n_spc(i))*u(:,n_den)
-          END DO
-       ELSE
-          CALL dpdx (u(:,n_dpdx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
-       END IF
-       IF (Nspec>1) THEN
-          DO i=1,nwlt
-             mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,n_spc(1):n_spc(Nspecm)))   /u(i,n_den)   ) 
-             DO j=1,Nspecm
-                mygr=mygr+gr_in(j)*u(i,n_spc(j))   /u(i,n_den)   
-             END DO
-             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
-          END DO
-       ELSE
-          DO i=1,nwlt
-             mygr=gr_in(Nspec)
-             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
-          END DO
-       END IF
-       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
+       u(:,n_buoy) = u(:,n_prs)  ! ERIC: dummy var, since pulling the calcs below
+!       IF (Nspec>1) THEN
+!          DO i=1,Nspecm
+!             u(:,n_spc(i)) = u(:,n_spc(i))/u(:,n_den)
+!          END DO
+!          CALL dpdx (u(:,n_dpdx),nwlt,u(:,n_spc(1):n_spc(Nspecm)),2*methpd+meth,j_lev,splitFBpress)
+!          DO i=1,Nspecm
+!             u(:,n_spc(i)) = u(:,n_spc(i))*u(:,n_den)
+!          END DO
+!       ELSE
+!          CALL dpdx (u(:,n_dpdx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
+!       END IF
+!       IF (Nspec>1) THEN
+!          DO i=1,nwlt
+!             mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,n_spc(1):n_spc(Nspecm)))   /u(i,n_den)   ) 
+!             DO j=1,Nspecm
+!                mygr=mygr+gr_in(j)*u(i,n_spc(j))   /u(i,n_den)   
+!             END DO
+!             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
+!          END DO
+!       ELSE
+!          DO i=1,nwlt
+!             mygr=gr_in(Nspec)
+!             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
+!          END DO
+!       END IF
+!       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
     END IF
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
@@ -1719,7 +1720,7 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(ulocal(:,n_mom(i))/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_acou(:,i) = (                                       sos(:) ) * dt/h_arr(i,:)
+       cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
        cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
     CFLnonl = MAXVAL(cfl(:,:))
@@ -1730,46 +1731,70 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
 
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
-    CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
-    CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
-    CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
-
+    ! ERIC: added Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
-    IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
-    DO l=1,Nspecm
-       props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
-    END DO
-    IF (kinevisc .GT. 0) THEN
-       CALL buffkine (gam(:), ulocal(:,n_den), ng)
-       props1(:) = props1(:)*gam(:)
-    END IF
-    CFLbffv = MAXVAL(2.0_pr*dt*props1(:)/ulocal(:,n_den)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    CALL parallel_global_sum(REALMAXVAL=CFLbffv)
-
-    props1(:) = cp_in(Nspec) !cp_Nspec
-    props2(:) = 1.0_pr/MW_in(Nspec) !R_Nspec
+    props2(:) = bD_in(Nspec) !bD_Nspec
     props3(:) = kk_in(Nspec) !kk_Nspec
-    IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
+    IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
+    IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
     IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec) !kk_Nspec
     DO l=1,Nspecm
-       props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
+       props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
+       props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
        props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
     END DO
-    IF (kinevisc .GT. 0) props3(:) = props3(:)*gam(:)
-    CFLbfft = MAXVAL(2.0_pr*dt*props3(:)/ulocal(:,n_den)/(props1(:)-props2(:))*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    CALL parallel_global_sum(REALMAXVAL=CFLbfft)
+    ! ERIC: and check kinevisc and division by density and cv, see below
+    CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+    CFLspec = MAXVAL( 2.0_pr*dt*props2(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+    CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
 
-    props3(:) = props1(:)
-    props1(:) = bD_in(Nspec) !bD_Nspec
-    IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
-    DO l=1,Nspecm
-       props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-    END DO
-    CFLbffs = MAXVAL(2.0_pr*dt*props1(:)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    CALL parallel_global_sum(REALMAXVAL=CFLbffs)
+    !ERIC: what is the point of this? 
+    !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
+    !CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
+    !CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
+    !CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
+
+    ! ERIC: why the division by density?:   mu / rho, but not for kinevisc? 
+    !props1(:) = mu_in(Nspec) !mu_Nspec
+    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
+    !DO l=1,Nspecm
+    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
+    !END DO
+    !IF (kinevisc .GT. 0) THEN
+    !   CALL buffkine (gam(:), ulocal(:,n_den), ng)
+    !   props1(:) = props1(:)*gam(:)
+    !END IF
+    !CFLbffv = MAXVAL(2.0_pr*dt*props1(:)/ulocal(:,n_den)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    !CALL parallel_global_sum(REALMAXVAL=CFLbffv)
+    CFLbffv = 0.0_pr
+
+    ! ERIC: why the division by cv and by density?:   kappa/(rho*cv)
+    !props1(:) = cp_in(Nspec) !cp_Nspec
+    !props2(:) = 1.0_pr/MW_in(Nspec) !R_Nspec
+    !props3(:) = kk_in(Nspec) !kk_Nspec
+    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    !IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
+    !IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec) !kk_Nspec
+    !DO l=1,Nspecm
+    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+    !   props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
+    !   props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
+    !END DO
+    !IF (kinevisc .GT. 0) props3(:) = props3(:)*gam(:)
+    !CFLbfft = MAXVAL(2.0_pr*dt*props3(:)/ulocal(:,n_den)/(props1(:)-props2(:))*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    !CALL parallel_global_sum(REALMAXVAL=CFLbfft)
+    CFLbfft = 0.0_pr
+
+    ! ERIC: Removed above
+    !props3(:) = props1(:)
+    !props1(:) = bD_in(Nspec) !bD_Nspec
+    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
+    !DO l=1,Nspecm
+    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
+    !END DO
+    !CFLbffs = MAXVAL(2.0_pr*dt*props1(:)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
+    !CALL parallel_global_sum(REALMAXVAL=CFLbffs)
+    CFLbffs = 0.0_pr
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN

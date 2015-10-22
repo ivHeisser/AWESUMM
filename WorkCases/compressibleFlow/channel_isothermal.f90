@@ -57,6 +57,8 @@ MODULE user_case
   ! case specific variables
   !
   REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
+  LOGICAL, PRIVATE :: adaptAt
+  REAL (pr), PRIVATE :: peakchange
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -988,7 +990,7 @@ END SUBROUTINE user_initial_conditions
     DO i = 1, Nspec
        IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
        ! All molecular weights set equal
-       CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(:)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
+       CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(i)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
     END DO
     DEALLOCATE( gamm_loc )
 
@@ -1001,7 +1003,7 @@ END SUBROUTINE user_initial_conditions
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
     DO i = 1, Nspec
        CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Pra*gammR/(gammR-1.0_pr), i )   
+       CALL set_conductivity( 1.0_pr/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
     DEALLOCATE( YR )
