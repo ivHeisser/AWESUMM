@@ -104,9 +104,9 @@ MODULE pde
                                                            ! viscosity if hypermodel == 1 
 
   ! These are indices that map the locations of variables at each time step 
-!  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
-!  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
 
   !INTEGER ,PARAMETER :: u_variable_name_len = 32
   INTEGER   ::  Scale_Meth !1- Linf, 2-L2 vector, 3 - L2 in physical space 

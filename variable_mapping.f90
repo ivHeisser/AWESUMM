@@ -44,9 +44,10 @@ MODULE variable_mapping
                                                            ! that indicates for which evolution equations apply numerical
                                                            ! viscosity if hypermodel == 1 
   ! These are indices that map the locations of variables at each time step TODO: make protected.  How to mesh with io_3d? 
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
+  ! ERIC: check these
+  !INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
+  !INTEGER, DIMENSION(:), ALLOCATABLE, PROTECTED :: n_var_wlt_fmly ! wavelet transform family for each variable
 
 
   ! Variable register
@@ -74,16 +75,18 @@ MODULE variable_mapping
     get_indice, &      ! Get the corresponding indice for a variable
     setup_mapping, &      ! Setup the mappings and arrays and lock variable registration
     print_variable_registery, &  ! Diagnostic
-    set_n_integrated, &   ! Accessors to set protected/private variables ERIC: needed in io_3d
-    set_var_name, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
-    reset_empty_mapping   ! Accessors to set protected/private variables ERIC: needed in io_3d
+    !set_n_integrated, &   ! Accessors to set protected/private variables ERIC: needed in io_3d
+    !set_var_name, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
+    reset_mapping   ! Accessors to set protected/private variables ERIC: needed in io_3d
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
     search_registery, &  ! search the variable registery array by name for a given variable 
     sort_registery,       & ! sort the registry array for optimized interaction with the database 
     alloc_variable_mappings, &
-    check_setup_pde  
+    check_setup_pde, &  
+    reset_variable_mapping, &
+    reset_registry
 
 CONTAINS
 
@@ -495,8 +498,6 @@ CONTAINS
 
     END IF
 
-
-
   END SUBROUTINE alloc_variable_mappings
 
   !
@@ -625,35 +626,77 @@ CONTAINS
 
 
   ! Accessor to set n_integrated, needed in io_3d
-  SUBROUTINE set_n_integrated( nlocal )
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nlocal
-    n_integrated = nlocal
-  END SUBROUTINE set_n_integrated
+!  SUBROUTINE set_n_integrated( nlocal )
+!    IMPLICIT NONE
+!    INTEGER, INTENT(IN) :: nlocal
+!    n_integrated = nlocal
+!  END SUBROUTINE set_n_integrated
 
   ! Accessor to set a variable name, needed in io_3d
-  SUBROUTINE set_var_name( location, var_name )
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: location
-    CHARACTER (LEN=u_variable_name_len), INTENT (IN) :: var_name
-    WRITE (u_variable_names(location), u_variable_names_fmt) var_name
-  END SUBROUTINE set_var_name
+!  SUBROUTINE set_var_name( location, var_name )
+!    IMPLICIT NONE
+!    INTEGER, INTENT(IN) :: location
+!    CHARACTER (LEN=u_variable_name_len), INTENT (IN) :: var_name
+!    WRITE (u_variable_names(location), u_variable_names_fmt) var_name
+!  END SUBROUTINE set_var_name
 
   ! Clean slate approach to get around issues in io_3d
-  SUBROUTINE reset_empty_mapping( nlocal )
+  SUBROUTINE reset_mapping( )
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nlocal  ! Number of variables to include in the empty mapping
+    !INTEGER, INTENT(IN) :: nlocal  ! Number of variables to include in the empty mapping
 
-    n_var = nlocal
-    n_integrated = 0
-    n_var_additional = 0
-    n_var_exact = 0
+    CALL reset_registry
+    CALL reset_variable_mapping
+    indicesReady = .FALSE.
+
+    !n_var = 0!nlocal
+    !n_integrated = 0
+    !n_var_additional = 0
+    !n_var_exact = 0
 
     ! Allocate the mappings
-    CALL alloc_variable_mappings
+    !CALL alloc_variable_mappings
 
-  END SUBROUTINE reset_empty_mapping 
+  END SUBROUTINE reset_mapping 
 
+  ! Clean slate approach to get around issues in io_3d
+  SUBROUTINE reset_registry( )
+    IMPLICIT NONE
+    IF( ALLOCATED( variableRegisterArray ) ) DEALLOCATE( variableRegisterArray ) 
+    n_vars_registered = 0 
+    array_size = 0 
+  END SUBROUTINE reset_registry
+
+  SUBROUTINE reset_variable_mapping( )
+    !USE pde
+    !USE debug_vars
+    !USE penalization
+    USE unused
+    IMPLICIT NONE
+    
+    n_var = 0
+    n_integrated = 0
+    n_var_additional = 0
+
+    n_var_Epsilon  = 0      ! will get reset in alloc_variable_mappings 
+    n_var_EpsilonEvol  = 0  ! will get reset in alloc_variable_mappings ERIC: ? 
+
+    ! unsure
+    n_var_time_levels = 0 
+
+    IF( ALLOCATED (n_var_adapt)       ) DEALLOCATE (n_var_adapt)
+    IF( ALLOCATED (n_var_interpolate) ) DEALLOCATE (n_var_interpolate)
+    IF( ALLOCATED (n_var_exact_soln)  ) DEALLOCATE (n_var_exact_soln)
+    IF( ALLOCATED (n_var_save)        ) DEALLOCATE (n_var_save)
+    IF( ALLOCATED (n_var_index)       ) DEALLOCATE (n_var_index)
+    IF( ALLOCATED (n_var_req_restart) ) DEALLOCATE (n_var_req_restart)
+    IF( ALLOCATED (n_var_wlt_fmly)    ) DEALLOCATE (n_var_wlt_fmly)
+    IF( ALLOCATED (u_variable_names)  ) DEALLOCATE (u_variable_names)
+
+    ! Spatial Adaptive Epsilon
+    IF( ALLOCATED (n_var_adapt_eps)   ) DEALLOCATE ( n_var_adapt_eps )
+
+  END SUBROUTINE reset_variable_mapping 
 
 END MODULE 
 
