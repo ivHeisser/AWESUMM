@@ -92,6 +92,7 @@ CONTAINS
 
   ! Register a new AWCM variable
   SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
@@ -102,19 +103,19 @@ CONTAINS
     IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
     ! Ensure that the mapping has not already been set
-    IF( indicesReady ) THEN
-      IF( par_rank .EQ. 0) PRINT *, 'WARNING: AWCM variable mappings have already been set, so no new variables can be registered'
-      CALL parallel_finalize(); STOP
-    END IF
+    IF( indicesReady ) CALL error('WARNING: AWCM variable mappings have already been set, so no new variables can be registered') 
 
     IF( search_registery( var_name ) .EQ. 0 ) THEN  ! variable name currently not registered
  
       CALL check_size
 
+      ! make format for writing 
+      WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
       ! put a new variable in the register array
       ! TODO: make sure that adapted are also interpolated, etc.
       n_vars_registered = n_vars_registered + 1
-      variableRegisterArray(n_vars_registered)%var_name         =     var_name 
+      WRITE(variableRegisterArray(n_vars_registered)%var_name, u_variable_names_fmt ) var_name 
       variableRegisterArray(n_vars_registered)%integrated       =     integrated
       variableRegisterArray(n_vars_registered)%adapt(0:1)       =     adapt(0:1)
       variableRegisterArray(n_vars_registered)%interpolate(0:1) =     interpolate(0:1)
@@ -129,16 +130,14 @@ CONTAINS
 
   ! Get the indice corresponding to a variable
   FUNCTION get_indice( var_name )
+    USE error_handling
     IMPLICIT NONE
     INTEGER :: get_indice
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     
 
     ! Ensure that the mapping has been set
-    IF( .NOT. indicesReady ) THEN
-      IF ( par_rank .EQ. 0 ) PRINT *, 'AWCM variable mappings have not yet been set, so the indices are currently undetermined'
-      CALL parallel_finalize(); STOP 
-    END IF
+    IF( .NOT. indicesReady ) CALL error( 'AWCM variable mappings have not yet been set, so the indices are currently undetermined' )
 
     get_indice = search_registery( var_name )
 
@@ -254,7 +253,7 @@ CONTAINS
 
     ! Set up the maps from the sorted registry
     DO i = 1,n_vars_registered
-       WRITE (u_variable_names(i), u_variable_names_fmt) variableRegisterArray(i)%var_name
+       WRITE (u_variable_names(i), u_variable_names_fmt) ADJUSTL(variableRegisterArray(i)%var_name)
        n_var_adapt(i,0:1)          = variableRegisterArray(i)%adapt 
        n_var_interpolate(i,0:1)    = variableRegisterArray(i)%interpolate
        n_var_exact_soln(i,0:1)     = variableRegisterArray(i)%exact
@@ -312,7 +311,7 @@ CONTAINS
     search_registery = 0  ! Default value indicating failure
     ! Do a linear search through all vars
     DO i = 1, n_vars_registered
-      IF( var_name == variableRegisterArray(i)%var_name ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
+      IF( TRIM(ADJUSTL(var_name)) .EQ. TRIM(ADJUSTL(variableRegisterArray(i)%var_name)) ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
         search_registery = i
         EXIT
       END IF
@@ -422,7 +421,7 @@ CONTAINS
     u_variable_names(:) = ' '
 
     ! make format for writing 
-    WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+    !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
 
 
     IF(ndist > 0) THEN

@@ -1,6 +1,7 @@
 MODULE io_3D
   USE precision
   USE variable_mapping, ONLY: u_variable_name_len
+  USE error_handling
   IMPLICIT NONE
 
   PUBLIC :: open_single_file, &          ! test if _log or _user_stats file can be opened
@@ -37,7 +38,6 @@ MODULE io_3D
        set_default_types,             &  ! find the storage size of default integer and real
        set_zero_n_updt_for_multiproc, &  ! set n_updt to zero
        close_res_file,                &
-       error,                         &
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
        rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
@@ -301,6 +301,7 @@ CONTAINS
     USE io_3D_vars
     USE debug_vars
     USE parallel
+    USE error_handling
     INTEGER :: io_status
     CHARACTER(LEN=*) :: FILE, STATUS
     
@@ -340,6 +341,7 @@ CONTAINS
   SUBROUTINE open_file( filename, it, unit, form, append )
     USE io_3D_vars
     USE debug_vars
+    USE error_handling
     INTEGER, INTENT(IN), OPTIONAL :: it, unit
     LOGICAL, INTENT(IN), OPTIONAL :: form, append 
     CHARACTER (LEN=*), INTENT(IN) :: filename
@@ -377,6 +379,7 @@ CONTAINS
   ! PUBLIC
   ! terminate program due to file opening error
   SUBROUTINE error_opening( fn )
+    USE error_handling
     CHARACTER (LEN=*), INTENT(IN) :: fn
     
     PRINT *,' Error opening file : ', TRIM(fn)
@@ -486,6 +489,7 @@ CONTAINS
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
     USE unused
+    USE error_handling
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -747,6 +751,7 @@ CONTAINS
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
     USE unused
+    USE error_handling
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -920,6 +925,7 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE error_handling
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -1141,6 +1147,7 @@ CONTAINS
     USE io_3D_vars  ! IC _restart _mode
     USE debug_vars  ! error
     USE parallel
+    USE error_handling
 !!$    USE field              ! u ---DEBUG
 !!$    USE wlt_trns_mod       ! ---DEBUG
     IMPLICIT NONE
@@ -1423,6 +1430,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
@@ -2230,6 +2238,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl
@@ -2790,6 +2799,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
@@ -3487,6 +3497,7 @@ CONTAINS
     USE input_file_reader
     USE wavelet_filters_vars
     USE parallel                      ! par_size
+    USE error_handling
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
@@ -4912,6 +4923,7 @@ CONTAINS
   ! PRIVATE
   SUBROUTINE serious_warning_message
     USE debug_vars ! ignore_warnings
+    USE error_handling
     
     CALL error ( &
          '*******************************************************', &
@@ -5637,83 +5649,6 @@ CONTAINS
     
   END SUBROUTINE deallocate_indx_DB
   
-  
-  !--------------------------------------------------------------------------------------------
-  ! ERROR:
-  !    error (msg,...)
-  !                                   it will print optional message(s)
-  !                                   and terminate the program
-  !
-  ! WARNING:
-  !    error (msg,...,ignore_warnings)
-  !                                   it will print optional message(s)
-  !                                   and terminate if .NOT.ignore_warnings
-  !
-  SUBROUTINE error ( msg0, msg1, msg2, msg3, msg4, msg5, msg6, msg7, msg8, msg9, msg10, &
-       msg11, msg12, msg13, msg14, msg15, IW, F )
-    USE parallel
-    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg0, &  ! messages to display
-         msg1, msg2, msg3, msg4, &
-         msg5, msg6, msg7, msg8, &
-         msg9, msg10, msg11, msg12, &
-         msg13, msg14, msg15
-    LOGICAL, INTENT(IN), OPTIONAL :: IW                 ! present in warnings calls
-    LOGICAL, INTENT(IN), OPTIONAL :: F                  ! forced ignoring of warnings (if .TRUE.)
-    LOGICAL :: terminate, forced_ignore
-    
-    terminate = .TRUE.                                       ! default: terminate
-    forced_ignore = .FALSE.                                  ! and do not ignore
-    IF (PRESENT(IW)) terminate = .NOT.IW                     !
-    IF (PRESENT(F)) forced_ignore = F
-
-    IF (forced_ignore) terminate = .FALSE.                   ! forced ignoring of warnings
-    
-    
-    IF (par_rank.EQ.0) THEN
-       WRITE (*,'(" ")')
-       IF (PRESENT(IW)) THEN
-          WRITE (*,'(" WARNING:")')
-       ELSE
-          WRITE (*,'(" ERROR:")')
-       END IF
-       IF (PRESENT(msg0)) WRITE (*,'("  ",A)') TRIM(msg0)
-       IF (PRESENT(msg1)) WRITE (*,'("  ",A)') TRIM(msg1)
-       IF (PRESENT(msg2)) WRITE (*,'("  ",A)') TRIM(msg2)
-       IF (PRESENT(msg3)) WRITE (*,'("  ",A)') TRIM(msg3)
-       IF (PRESENT(msg4)) WRITE (*,'("  ",A)') TRIM(msg4)
-       IF (PRESENT(msg5)) WRITE (*,'("  ",A)') TRIM(msg5)
-       IF (PRESENT(msg6)) WRITE (*,'("  ",A)') TRIM(msg6)
-       IF (PRESENT(msg7)) WRITE (*,'("  ",A)') TRIM(msg7)
-       IF (PRESENT(msg8)) WRITE (*,'("  ",A)') TRIM(msg8)
-       IF (PRESENT(msg9)) WRITE (*,'("  ",A)') TRIM(msg9)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg10)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg11)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg12)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg13)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg14)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg15)
-       IF (terminate) WRITE (*,'(" terminating ...")')
-       IF (forced_ignore) THEN
-          WRITE (*,'("  ignored (hardwired into the code)")')
-       ELSE
-          IF (PRESENT(IW)) THEN
-             IF (IW) THEN
-                WRITE (*,'("  ignored (by input parameter ignore_warnings = T)")')
-             ELSE
-                WRITE (*,'("  (set input parameter ignore_warnings = T")')
-                WRITE (*,'("   if you are certain to ignore that warning)")')
-             END IF
-          END IF
-       END IF
-       WRITE (*,'(" ")')
-    END IF
-    IF (terminate) THEN
-       CALL parallel_finalize
-       STOP
-    END IF
-    
-  END SUBROUTINE error
-
 
   !--------------------------------------------------------------------------------------------
   ! clean allocated in read_solution()
