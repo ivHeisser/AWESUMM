@@ -51,7 +51,7 @@ MODULE equations_compressible
   !REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
 
   ! Properties
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, MW_in, gamm  
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
 
   LOGICAL, PROTECTED :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -59,10 +59,10 @@ MODULE equations_compressible
   LOGICAL, PROTECTED :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
 
   ! Private variables
-  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, mydt_orig
-  REAL (pr), PRIVATE :: peakchange
-  REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: pureY, pureX, YR
+  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos
+  !REAL (pr), PRIVATE :: peakchange
+  !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
+  !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
   INTEGER, PRIVATE :: methpd
   LOGICAL, PRIVATE :: evolBC  ! ERIC: is this appropriate to include anymore?
   LOGICAL, PRIVATE :: polykine
@@ -74,7 +74,7 @@ MODULE equations_compressible
 
   INTEGER, PRIVATE :: kinevisc
 
-  LOGICAL, PRIVATE :: adaptAt
+  !LOGICAL, PRIVATE :: adaptAt
 
   ! Variables control
   INTEGER, PRIVATE :: adaptMagVort, adaptComVort, adaptMagVel, adaptNormS, adaptGradY, adaptbuoy
@@ -100,7 +100,11 @@ MODULE equations_compressible
     compressible_drhs, &
     compressible_drhs_diag, &
     compressible_additional_vars, &
-    set_body_force
+    set_body_force, &
+    set_thermo_props, &
+    set_dynamic_viscosity, &
+    set_conductivity, &
+    set_diffusivity
 
 
   ! Private
@@ -142,28 +146,22 @@ CONTAINS
     ALLOCATE(gr_in(1:Nspec*dim))  
     gr_in(:) = 0.0_pr
     ALLOCATE(bD_in(1:Nspec))
-    bD_in(:) = 0.0_pr
+    bD_in(:) = 1.0_pr
     ALLOCATE(mu_in(1:Nspec))
-    mu_in(:) = 0.0_pr
+    mu_in(:) = 1.0_pr
     ALLOCATE(kk_in(1:Nspec))
-    kk_in(:) = 0.0_pr
+    kk_in(:) = 1.0_pr
     ALLOCATE(cp_in(1:Nspec))
-    cp_in(:) = 0.0_pr
-    ALLOCATE(cv_in(1:Nspec))
-    cv_in(:) = 0.0_pr
+    cp_in(:) = 1.0_pr
     ALLOCATE(MW_in(1:Nspec))
-    MW_in(:) = 0.0_pr
+    MW_in(:) = 1.0_pr
     ALLOCATE(gamm(1:Nspec))
-    gamm(:) = 0.0_pr
-    ALLOCATE(YR(1:Nspec))
-    YR(:) = 0.0_pr
-    ALLOCATE(pureX(1:Nspec), pureY(1:Nspec))
-    pureX(:) = 0.0_pr
-    pureY(:) = 0.0_pr
-
-    call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
-
-    call input_real ('mydt_orig',mydt_orig,'stop', 'mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt')
+    gamm(:) = 1.0_pr
+    ALLOCATE(cv_in(1:Nspec))
+    ALLOCATE(R_in(1:Nspec))
+    DO i = 1,Nspec
+      CALL set_thermo_props( MW_in(i), cp_in(i), gamm(i), i )  ! To consistantly initialize derived thermo properties 
+    END DO 
 
     ! CFL control
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
@@ -241,9 +239,6 @@ CONTAINS
     IF (bonusCFL) saveMagVort = .TRUE.
     IF (bonusCFL) saveNormS   = .TRUE.
 
-    IF (mydt_orig < 0.0_pr) mydt_orig = dt
-    IF (IC_restart_mode==1) dt_original = mydt_orig
-
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
        adaptspc=.FALSE. 
@@ -254,36 +249,6 @@ CONTAINS
     Nspecm = Nspec - 1
 
     IF (NOT(evolBC)) dervFlux = 0
-
-    ! ERIC: these are removed because they are case specific 
-    !IF (GRAV) gr_in(1:Nspec) = 1.0_pr
-    !gr_in(:) = gr_in(:)/Fr**2
-
-
-    ! ERIC: need to generalize for multispecies flows other than RT
-    !MW_in(1) = 1.0_pr+At                                                      ! Molecular Weight
-    !IF( Nspec .GT. 1 ) MW_in(2) = 1.0_pr-At
-    ! ERIC: These need to be called to finalize the state
-    YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))                                    ! ERIC: what is this
-    IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm))
-    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)                       ! Specific heat
-    cv_in(:) = cp_in(:) / gamm(:) 
-    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   ! ERIC: what is this?
-    !mu_in(:) = 1.0_pr/Re                                                      ! Dynamic viscosity
-    !kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)                             ! Thermal conductivity
-    !bD_in(:) = 1.0_pr/Re/Sc                                                   ! Diffusivity
-
-    Pint = 1.0/Ma**2                                                          ! Normalization parameter, ERIC: eliminate as it is only used in compressible_scales      
-
-    ! ERIC: What is this set for single species flow, peakchange??
-    IF( Nspec .GT. 1 ) THEN 
-      pureX(1)=1.0_pr-peakchange
-      pureX(2)=1.0_pr-pureX(1)
-      pureY(:)=MW_in(1)*pureX(:)/(MW_in(1)*pureX(:) + MW_in(2)*(1.0_pr-pureX(:)))
-    ELSE
-      pureX(1) = 1.0_pr
-      pureY(1) = 1.0_pr
-    END IF
 
     pi=4.0_pr*ATAN(1.0_pr)
 
@@ -616,7 +581,7 @@ CONTAINS
        CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
        IF (stepsplit) THEN
           d2u(:,2) = 1.0_pr
-          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
+          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr  ! ERIC: Y_Xhalf is not in this module
        ELSE
           d2u(:,2) = 1.0_pr  ! ERIC: check 
           IF (Nspec>1) d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
@@ -1384,7 +1349,7 @@ CONTAINS
     CHARACTER(LEN=8):: numstrng
     
     d2u(1,:,2) = cp_in(Nspec) 
-    d2u(1,:,1) = 1.0_pr/MW_in(Nspec)/Ma**2.0_pr 
+    d2u(1,:,1) = 1.0_pr/MW_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     IF (Nspec>1) THEN
        d2u(1,:,2) = (1.0_pr - SUM(u(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u(:,n_den))*cp_in(Nspec)
        d2u(1,:,1) = (1.0_pr - SUM(u(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u(:,n_den))/MW_in(Nspec)
@@ -1394,6 +1359,7 @@ CONTAINS
        END DO
     END IF
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
+
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
@@ -1625,13 +1591,6 @@ CONTAINS
           !END IF
        END DO
 
-       IF (adaptspconly) THEN
-          DO ie=n_son(1),n_son(Nspecm)
-             scl(ie) = SUM( (MIN(ABS(u_loc(1:nlocal,ie)-pureY(1)),ABS(u_loc(1:nlocal,ie)-pureY(2))))**2*dA )
-             CALL parallel_global_sum(REAL=scl(ie))
-             scl(ie)=SQRT(scl(ie)/sumdA_global)
-          END DO
-       END IF
        !
        ! take appropriate vector norm over scl(1:dim)
        IF (adaptvelonly) THEN
@@ -1734,8 +1693,6 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,2) :: bigU
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
-
-    IF (it>0) dt_original = mydt_orig
 
     use_default = .FALSE.
 
@@ -1906,41 +1863,37 @@ CONTAINS
 
   END SUBROUTINE set_body_force
 
-  ! Accessor to set the body force coefficient
-  SUBROUTINE set_MW( MW, species ) 
+  ! ERIC: put realizability checks (nonzero, positive)
+  SUBROUTINE set_thermo_props( MW_loc, cp_loc, gamm_loc, species ) 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: species
-    REAL (pr), INTENT(IN) :: MW
-    IF ( species .LE. Nspec ) THEN 
-       cp_in( species ) = MW
-    ELSE
-      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of MW"
-      CALL parallel_finalize()
-      STOP
-    END IF
-  END SUBROUTINE set_MW
+    REAL (pr), INTENT(IN) :: MW_loc, cp_loc, gamm_loc 
 
-  ! Accessor to set the body force coefficient
-  SUBROUTINE set_cp( cp, species ) 
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: species
-    REAL (pr), INTENT(IN) :: cp
     IF ( species .LE. Nspec ) THEN 
-       cp_in( species ) = cp
+      MW_in( species ) = MW_loc
+      cp_in( species ) = cp_loc
+      gamm( species ) = gamm_loc
+
+      ! Derived quantities
+      cv_in( species ) = cp_loc / gamm_loc
+      R_in( species ) = cp_loc - cv_in( species ) 
     ELSE
-      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of cp"
+      IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of thermo properties"
       CALL parallel_finalize()
       STOP
     END IF
-  END SUBROUTINE set_cp
+
+
+  END SUBROUTINE set_thermo_props
+
 
   ! Accessor to set the dynamic viscosity 
-  SUBROUTINE set_dynamic_viscosity( mu, species ) 
+  SUBROUTINE set_dynamic_viscosity( mu_loc, species ) 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: species
-    REAL (pr), INTENT(IN) :: mu
+    REAL (pr), INTENT(IN) :: mu_loc
     IF ( species .LE. Nspec ) THEN 
-       mu_in( species ) = cp
+       mu_in( species ) = mu_loc 
     ELSE
       IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of mu"
       CALL parallel_finalize()
@@ -1949,12 +1902,12 @@ CONTAINS
   END SUBROUTINE set_dynamic_viscosity
 
   ! Accessor to set the conductivity
-  SUBROUTINE set_conductivity( kappa, species ) 
+  SUBROUTINE set_conductivity( kappa_loc, species ) 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: species
-    REAL (pr), INTENT(IN) :: kappa
+    REAL (pr), INTENT(IN) :: kappa_loc
     IF ( species .LE. Nspec ) THEN 
-       kk_in( species ) = kappa
+       kk_in( species ) = kappa_loc
     ELSE
       IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of kappa"
       CALL parallel_finalize()
@@ -1963,12 +1916,12 @@ CONTAINS
   END SUBROUTINE set_conductivity
 
   ! Accessor to set the diffusivity 
-  SUBROUTINE set_diffusivity( diff, species ) 
+  SUBROUTINE set_diffusivity( diff_loc, species ) 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: species
-    REAL (pr), INTENT(IN) :: diff
+    REAL (pr), INTENT(IN) :: diff_loc
     IF ( species .LE. Nspec ) THEN 
-       bD_in( species ) = diff
+       bD_in( species ) = diff_loc
     ELSE
       IF( par_rank .EQ. 0)  PRINT *, "ERROR: out of bounds setting of diffusivity"
       CALL parallel_finalize()

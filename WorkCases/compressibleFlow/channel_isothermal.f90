@@ -871,6 +871,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), DIMENSION (dim) :: delxyz
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: gamm_loc, YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
 
@@ -884,6 +885,10 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
+
+    IF( ALLOCATED( gamm_loc ) ) DEALLOCATE( gamm_loc )
+    ALLOCATE( gamm_loc(1:Nspec))
+    call input_real_vector ('gamm',gamm_loc(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -982,12 +987,25 @@ END SUBROUTINE user_initial_conditions
     ! Set properties
     DO i = 1, Nspec
        IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
-       CALL set_MW( 1.0_pr, i )
-       CALL set_cp( 1.0_pr/MW_in(i) * gamm(i)/(gamm(:)-1.0_pr), i )  ! Is this fully determined by gamma?
+       ! All molecular weights set equal
+       CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(:)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
+    END DO
+    DEALLOCATE( gamm_loc )
+
+    ! Intermediate quantities for calculating diffusivity
+    IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
+    IF( ALLOCATED( gammR ) ) DEALLOCATE( gammR )
+    ALLOCATE( YR(1:Nspec), gammR(1:Nspec) )
+    YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))                                   
+    IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm)) ! higher accuracy
+    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
+    DO i = 1, Nspec
        CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Pra*gammR/(gammR-1.0_pr), i )   ! ERIC: gammR
+       CALL set_conductivity( 1.0_pr/Pra*gammR/(gammR-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
+    DEALLOCATE( YR )
+    DEALLOCATE( gammR )
 
 
 
