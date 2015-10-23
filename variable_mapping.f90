@@ -77,7 +77,8 @@ MODULE variable_mapping
     print_variable_registery, &  ! Diagnostic
     !set_n_integrated, &   ! Accessors to set protected/private variables ERIC: needed in io_3d
     !set_var_name, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
-    reset_mapping   ! Accessors to set protected/private variables ERIC: needed in io_3d
+    reset_mapping, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
+    set_variable_name_format  ! ensure that the variable_name_fmt is set correctly
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
@@ -98,8 +99,9 @@ CONTAINS
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
     LOGICAL, OPTIONAL, INTENT(IN) :: FRONT_LOAD
 
-    LOGICAL :: do_front_load = .FALSE.
+    LOGICAL :: do_front_load
 
+    do_front_load = .FALSE.
     IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
     ! Ensure that the mapping has not already been set
@@ -144,6 +146,7 @@ CONTAINS
   END FUNCTION
 
   SUBROUTINE sort_registery() 
+    USE error_handling
     IMPLICIT NONE
     TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: sorted_registers
     INTEGER :: i, j, block_start
@@ -189,6 +192,9 @@ CONTAINS
     END DO
     n_interp = n_var_next - 1 - n_int
     n_add = n_vars_registered - n_var_next + 1
+
+    ! Check
+    IF( n_interp + n_add + n_int .NE. n_vars_registered ) CALL error('ERROR: failed counts in sort registry')
 
     ! Front load each section by flag
     block_size(1:3) = (/n_int, n_interp, n_add/)
@@ -333,16 +339,13 @@ CONTAINS
 
     IF ( par_rank .EQ. 0 ) THEN
       PRINT *, '*************** Variables Registered ***************'
-      IF( print_full ) WRITE(*,'(A30, 5A8 )') 'Name','INTGRT', 'ADPT', 'INTERP', 'SAVED', 'RESTART' 
+      IF( print_full ) WRITE(*,'(A32, 7A8   )') 'Name','INTGRT', 'ADPT', 'INTERP', 'EXACT', 'SAVED', 'RESTART', 'FRONT' 
       DO i = 1,n_vars_registered
         IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
           WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
-          WRITE (*, '(8L8)') & 
-            variableRegisterArray(i)%integrated,  &  
-            variableRegisterArray(i)%adapt,       &       
-            variableRegisterArray(i)%interpolate, & 
-            variableRegisterArray(i)%saved,       &       
-            variableRegisterArray(i)%req_restart
+          WRITE (*, '(1L8)', ADVANCE="NO")  variableRegisterArray(i)%integrated
+          WRITE (*, '(6L4)', ADVANCE="NO")  variableRegisterArray(i)%adapt, variableRegisterArray(i)%interpolate, variableRegisterArray(i)%exact
+          WRITE (*, '(3L8)', ADVANCE="YES") variableRegisterArray(i)%saved, variableRegisterArray(i)%req_restart, variableRegisterArray(i)%front_load
         ELSE
           WRITE (*, u_variable_names_fmt) variableRegisterArray(i)%var_name 
         END IF
@@ -403,21 +406,19 @@ CONTAINS
     END IF
 
 
-
-
-
-    ALLOCATE (n_var_adapt(1:n_var,0:1))
-    ALLOCATE (n_var_interpolate(1:n_var,0:1))
-    ALLOCATE (n_var_exact_soln(1:n_var,0:1))
-    ALLOCATE (n_var_save(1:n_var))
-    ALLOCATE (n_var_index(1:n_var))
-    ALLOCATE (n_var_req_restart(1:n_var))
-    ALLOCATE (n_var_wlt_fmly(1:n_var))
+    ! ERIC: check those that are not owned by this module? 
+    IF( .NOT. ALLOCATED(n_var_adapt) )        ALLOCATE (n_var_adapt(1:n_var,0:1))
+    IF( .NOT. ALLOCATED(n_var_interpolate) )  ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    IF( .NOT. ALLOCATED(n_var_exact_soln) )   ALLOCATE (n_var_exact_soln(1:n_var,0:1))
+    IF( .NOT. ALLOCATED(n_var_save) )         ALLOCATE (n_var_save(1:n_var))
+    IF( .NOT. ALLOCATED(n_var_index) )        ALLOCATE (n_var_index(1:n_var))
+    IF( .NOT. ALLOCATED(n_var_req_restart) )  ALLOCATE (n_var_req_restart(1:n_var))
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly) )     ALLOCATE (n_var_wlt_fmly(1:n_var))
     n_var_wlt_fmly = 0
     n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
     n_var_req_restart = .TRUE. ! require all by default
     n_var_index = 0 
-    ALLOCATE (u_variable_names(1:n_var) )
+    IF( .NOT. ALLOCATED(u_variable_names) )   ALLOCATE (u_variable_names(1:n_var) )
     u_variable_names(:) = ' '
 
     ! make format for writing 
@@ -696,6 +697,12 @@ CONTAINS
     IF( ALLOCATED (n_var_adapt_eps)   ) DEALLOCATE ( n_var_adapt_eps )
 
   END SUBROUTINE reset_variable_mapping 
+
+
+  SUBROUTINE set_variable_name_format()
+    IMPLICIT NONE
+    WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  END SUBROUTINE set_variable_name_format
 
 END MODULE 
 

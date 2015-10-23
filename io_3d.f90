@@ -1776,8 +1776,8 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) THEN
-      CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+    IF (do_exact) THEN ! ERIC: will be set later when vars registered
+      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
       !CALL set_n_integrated ( n_integrated_tmp )  ! Instead, the first n_integrated_tmp variables will be set as integrated !ERIC: but names are only populated with read_all_vars
     END IF
     
@@ -2113,8 +2113,10 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. &
-                 ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &   ! Strings match at the beginning
+             IF( do_read_all_vars ) THEN !.OR. &
+                found = .TRUE. 
+                num_found = num_found+1
+             ELSE IF ( ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &   ! Strings match at the beginning
                      LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN      ! Lengths match
                 found = .TRUE. 
                 num_found = num_found+1
@@ -2153,7 +2155,7 @@ CONTAINS
           IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
             ! Since all vars are being read in order (see above), we just register them here ERIC: we can consolidate some of this logic with above
             !ERIC: n_integrated
-            CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+            CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
           END IF
 
           IF( num_found == len_uvars ) THEN
@@ -2632,8 +2634,9 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) THEN!CALL set_n_integrated ( n_integrated_tmp )
-      CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+    IF (do_exact) THEN  ! ERIC: will be set later when vars registered
+      !CALL set_n_integrated ( n_integrated_tmp )
+      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
     END IF
     
     ! this is a call from code1/nmp/exact
@@ -3172,7 +3175,8 @@ CONTAINS
           ! Save the variable name if we are doing do_read_all_vars
           !
           IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
-             CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+             !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+            CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
           END IF
 
           IF( num_found == len_uvars ) THEN
@@ -5330,7 +5334,8 @@ CONTAINS
              ! Save the variable name if we are doing do_read_all_vars
              !
              IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
-                CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+                !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+                CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
              END IF 
 
              IF( num_found == len_uvars ) THEN

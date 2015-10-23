@@ -61,10 +61,16 @@ CONTAINS
     END IF
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL register_var( 'T1 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
-    CALL register_var( 'T2 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
-    CALL register_var( 'T3 ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
-    CALL register_var( 'T ', .TRUE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'T1 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'T2 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'I1 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'I2 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'I3 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'T4 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'T5 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. , FRONT_LOAD=.TRUE. )
+    CALL register_var( 'T6 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'T7 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'T8 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
     CALL register_var( 'pressure ', .FALSE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
     !n_integrated = 1
 
@@ -81,11 +87,24 @@ CONTAINS
     !
     !CALL alloc_variable_mappings
     !CALL print_variable_registers( FULL=.TRUE.)
+    CALL print_variable_registery( FULL=.TRUE.)
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
     n_var_pressure  = get_indice('pressure ')  
     n_var_temp      = get_indice('T ')  
+
+    PRINT *, ''
+    PRINT *, 'T1', get_indice('  T1    ')
+    PRINT *, 'T2', get_indice('  T2    ')
+    PRINT *, 'T3', get_indice('  T3    ')
+    PRINT *, 'T4', get_indice('  T4    ')
+    PRINT *, 'T5', get_indice('  T5    ')
+    PRINT *, 'T6', get_indice('  T6    ')
+    PRINT *, 'T7', get_indice('  T7    ')
+    PRINT *, 'T8', get_indice('  T8    ')
+    PRINT *, 'pressure', get_indice('  pressure    ')
+    PRINT *, ''
 
     !
     ! Fill in variable names for default variables for integration meth 2

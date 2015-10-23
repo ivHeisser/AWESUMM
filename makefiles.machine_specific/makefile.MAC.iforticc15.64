@@ -107,8 +107,8 @@ ifeq ($(LOCAL_COMPILE_MODE),6)
 else
 ifeq ($(LOCAL_COMPILE_MODE),7)
   #unoptimized + debug
-  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -warn nousage -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
-  F77FLAGS =	-O0 -g3 -fpp -warn nousage  -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
+  FFLAGS   =  -O0 -g3 -fpp -DPTR_INTEGER8 -traceback -warn nousage -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O0 -g3 -fpp -warn nousage  -traceback -warn errors -check bounds -check uninit -Wl,-stack_size,0x80000000
   CCFLAG   =	-O0 -g3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
 else
 ifeq ($(LOCAL_COMPILE_MODE),77)
