@@ -31,8 +31,11 @@ MODULE hyperbolic_solver
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
+  LOGICAL, PRIVATE :: use_visc_zone
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag, shift_by
+  PRIVATE :: set_visc_zone
   
 CONTAINS
   
@@ -104,6 +107,19 @@ CONTAINS
          ' min_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
     call input_integer_vector ('max_wall_type',max_wall_type(1:dim),dim,'stop',&
          ' max_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
+
+    ! Use of a viscous zone on the computational domain
+    use_visc_zone = .FALSE.
+    call input_logical ('use_visc_zone', use_visc_zone,'default',' use_visc_zone: define a computational coordinate zone over which the hyperbolic viscosity is applied')
+    IF ( use_visc_zone ) THEN
+      IF ( ALLOCATED( visc_zone ) ) DEALLOCATE( visc_zone )
+      ALLOCATE(visc_zone(1:2,1:dim))
+      call input_real_vector ('min_visc_zone', visc_zone(1,1:dim),dim,'stop',&
+         ' min_visc_zone: Specifies the minimum values of the viscous zone, over which to apply hyperbolic viscosity') 
+
+      call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
+         ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
+    END IF
 
   END SUBROUTINE hyper_read_input
 
@@ -438,6 +454,7 @@ CONTAINS
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
           visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nwlt)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
@@ -461,6 +478,25 @@ CONTAINS
 
 
   END SUBROUTINE set_diffusion
+
+  ! Create a visc zone by defining a bounding box.  There is no hyperbolic
+  ! viscosity outside of the box
+  FUNCTION set_visc_zone( nlocal )
+    USE util_vars
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal) :: set_visc_zone
+    INTEGER :: idim
+
+    DO idim = 1,dim 
+      WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
+        set_visc_zone = 0.0_pr 
+      ELSEWHERE
+        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+      END WHERE
+    END DO
+
+  END FUNCTION set_visc_zone
 
   SUBROUTINE add_BC (nlocal, jlev)
     IMPLICIT NONE
@@ -783,7 +819,7 @@ CONTAINS
     END IF
   END SUBROUTINE hyperbolic
 
-  SUBROUTINE hyperbolic_diag(rhs, ng)
+  SUBROUTINE hyperbolic_diag(rhs, ng )
     IMPLICIT NONE
     INTEGER :: ng, ieq, idim
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs

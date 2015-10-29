@@ -120,6 +120,11 @@ MODULE user_case
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
 
+  ! Smagorinsky model
+  LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
+  REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -1219,6 +1224,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
           END DO
        END IF
+       IF ( user_mu_turb ) THEN 
+          props(:,1) = props(:,1) + user_mu_turb(:)
+          props(:,2) = props(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
+          props(:,3) = props(:,3) + user_mu_turb(:) / user_sc_turb
+       END IF
+
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
@@ -1420,6 +1431,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
         + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
+       IF ( user_mu_turb ) THEN 
+          props_prev(:,1) = props_prev(:,1) + user_mu_turb(:)
+          props_prev(:,2) = props_prev(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
+          props_prev(:,3) = props_prev(:,3) + user_mu_turb(:) / user_sc_turb
+          props(:,1) = props(:,1) + user_mu_turb(:)
+          props(:,2) = props(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
+          props(:,3) = props(:,3) + user_mu_turb(:) / user_sc_turb
+       END IF
+
        p(:) = du(vshift+1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(vshift+i,:,i) !du'_i/dx_i
@@ -1594,6 +1614,11 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !kk', energy
        END DO
     END IF
+    IF ( user_mu_turb ) THEN 
+       props_prev(:,1) = props_prev(:,1) + user_mu_turb(:)
+       props_prev(:,2) = props_prev(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
+       props_prev(:,3) = props_prev(:,3) + user_mu_turb(:) / user_sc_turb
+    END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
@@ -1670,6 +1695,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
+
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
     CALL internal_rhs(user_rhs,u_integrated,0,0)
 
     !IF( do_Adp_Eps_Spatial_Evol )  THEN 
@@ -1678,6 +1705,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
+      !hyper_mask = set_hyper_mask(ng) 
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
@@ -1691,6 +1719,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
 
     CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
 
@@ -1700,7 +1729,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !   CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
     !END IF
 
-    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic(u_p,ng,user_Drhs)
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic(u_p,ng,user_Drhs)
+    END IF
 
   END FUNCTION user_Drhs
 
@@ -1712,6 +1744,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
     REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
+    !REAL (pr), DIMENSION(ng) :: hyper_mask
 
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -1725,10 +1758,29 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
     !   CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
     !END IF
-    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) CALL hyperbolic_diag(user_Drhs_diag, ng)
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic_diag(user_Drhs_diag, ng)
+    END IF
 
 
   END FUNCTION user_Drhs_diag
+
+  ! Local function to define the mask for the hyperbolic viscosity
+  !FUNCTION set_hyper_mask( nlocal )
+  !  IMPLICIT NONE
+  !  INTEGER, INTENT(IN) :: nlocal
+  !  REAL (pr), DIMENSION(nlocal) :: set_hyper_mask
+  !
+  ! WHERE( ABS( x(:,2) ) .GT. 0.95_pr )  ! The boundary regions
+  !    set_hyper_mask = 0.0_pr 
+  ! ELSEWHERE
+  !    set_hyper_mask = 1.0_pr 
+  ! END WHERE
+  !
+  !END FUNCTION set_hyper_mask
+
+
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     IMPLICIT NONE
@@ -1859,6 +1911,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     CHARACTER(LEN=8):: numstrng, procnum
     INTEGER :: myiter
     LOGICAL :: checkit 
+
+    call input_logical ('user_smagorinsky',user_smagorinsky,'stop',' user_smagorinsky: Add a user-defined smagorinsky LES model')
+    call input_real ('user_pr_turb',user_pr_turb,'stop',' user_pr_turb: Users turbulent Prandtl number' ) 
+    call input_real ('user_sc_turb',user_sc_turb,'stop',' user_sc_turb: Users turbulent Schmidt number' ) 
+    call input_real ('user_cs',user_cs,'stop',' user_cs: Users smagorinsky coefficient' ) 
+    call input_real ('user_van_driest',user_van_driest,'stop',' user_van_driest: Van Driest number for scaling the eddy viscosity damping function' ) 
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
@@ -2593,7 +2651,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: visc_local 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
     REAL (pr), DIMENSION(nwlt)     :: Smod 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
@@ -2684,8 +2742,10 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ! Von Neumann stability number
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
+       visc_local = 1.0_pr / Re
+       IF ( user_mu_turb ) THEN visc_local(:) = visc_local(:) + user_mu_turb(:)
        DO i=1,dim
-          visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt * visc_local(:) / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
           !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
        END DO
        viscStability = MAXVAL( visc_timescale(1:nwlt,1:dim) )
@@ -2788,6 +2848,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
 
+
+    ! Set eddy viscosity
+    IF ( user_mu_turb ) CALL set_eddy_viscosity
+
+
+
 !    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
 !    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
 !        call RANDOM_SEED(SIZE=iseedsize)  
@@ -2866,6 +2932,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !variable thresholding
     !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
 
   END SUBROUTINE user_post_process
@@ -3021,5 +3088,44 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   END SUBROUTINE calc_inv_vortex_timescales
 
+  ! Local subroutine for implementing a constant coefficient smagorinsky model
+  SUBROUTINE set_eddy_viscosity() 
+    IMPLICIT NONE
+    INTEGER, SAVE        :: nlocal_last = 0
+    REAL (pr), DIMENSION(1:nwlt) :: delta_local
+    REAL(pr), DIMENSION(dim,nwlt) :: h_arr
+
+    REAL(pr), DIMENSION(dim,nwlt) :: v 
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
+    REAL (pr), DIMENSION(nwlt)               :: smod
+
+    IF( nwlt /= nlocal_last) THEN
+      IF( ALLOCATED(user_mu_turb) ) DEALLOCATE( user_mu_turb )
+      ALLOCATE( user_mu_turb(1:nwlt) )
+    END IF
+
+    CALL get_all_local_h (h_arr)
+
+    ! Calculate delta
+    delta_local(:) = PRODUCT( h_arr(1:dim,1:nwlt), DIM=1 )**(1.0_pr/REAL(dim,pr))
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+       delta_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta_local
+    END IF
+
+    ! Calculate modulus of strain rate
+    DO i = 1,dim
+       v(:,i) = u(:,nvel(i)) / u(:,nden)
+    END DO
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+
+    ! Calculate a damping function for a channel flow (reusing the local variable Sij)
+    s_ij(:,1) = 1.0_pr - EXP( -x(:,2)*Re_tau/user_van_driest ) 
+
+    ! Calculate the eddy viscosity
+    user_mu_turb(:) = u(:,nden) * ( delta_local(:) * user_cs * s_ij(:,1) )**2 * smod(:)
+
+    nlocal_last = nwlt
+
+  END SUBROUTINE set_eddy_viscosity
 
 END MODULE user_case
