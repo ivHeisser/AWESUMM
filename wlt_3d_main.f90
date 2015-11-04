@@ -204,7 +204,7 @@ PROGRAM wavelet_transform
   ! Do some sanity checks to see that the code can solve the pde defined by the user
   !
   !CALL check_setup_pde
-
+print *, '=====================HERE==============='
   DO i=1,n_var        
      n_var_index(i) = i        
   END DO

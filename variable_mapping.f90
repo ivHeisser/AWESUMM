@@ -225,51 +225,57 @@ CONTAINS
 
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
   SUBROUTINE setup_mapping()
+    USE error_handling
     IMPLICIT NONE
     INTEGER :: i
-     
-    CALL sort_registery() 
+ 
+    IF ( indicesReady ) THEN
+
+       CALL error('WARNING: AWCM variable mappings have already been setup, cannot do a second time') 
+    ELSE
+    
+       CALL sort_registery() 
   
 
-    ! Get counts to allocate mappings and set globals
-    n_var = n_vars_registered
-    n_integrated = 0
-    n_var_additional = 0
-    n_var_exact = 0
-    DO i = 1,n_vars_registered
-      IF ( variableRegisterArray(i)%integrated ) THEN
-        n_integrated = n_integrated + 1
-      ELSE
-        n_var_additional = n_var_additional + 1 
-      END IF
-      IF ( COUNT( variableRegisterArray(i)%exact(0:1) ) .GT. 0 ) THEN
-        n_var_exact = n_var_exact + 1
-      END IF
-    END DO
+       ! Get counts to allocate mappings and set globals
+       n_var = n_vars_registered
+       n_integrated = 0
+       n_var_additional = 0
+       n_var_exact = 0
+       DO i = 1,n_vars_registered
+         IF ( variableRegisterArray(i)%integrated ) THEN
+           n_integrated = n_integrated + 1
+         ELSE
+           n_var_additional = n_var_additional + 1 
+         END IF
+         IF ( COUNT( variableRegisterArray(i)%exact(0:1) ) .GT. 0 ) THEN
+           n_var_exact = n_var_exact + 1
+         END IF
+       END DO
 
-    ! Allocate the mappings
-    CALL alloc_variable_mappings
+       ! Allocate the mappings
+       CALL alloc_variable_mappings
 
-    ! Initialize the mappings
-    n_var_adapt(:,0:1)          = .FALSE. 
-    n_var_interpolate(:,0:1)    = .FALSE.
-    n_var_exact_soln(:,0:1)     = .FALSE. 
-    n_var_save                  = .FALSE. 
-    n_var_req_restart           = .FALSE. 
+       ! Initialize the mappings
+       n_var_adapt(:,0:1)          = .FALSE. 
+       n_var_interpolate(:,0:1)    = .FALSE.
+       n_var_exact_soln(:,0:1)     = .FALSE. 
+       n_var_save                  = .FALSE. 
+       n_var_req_restart           = .FALSE. 
 
-    ! Set up the maps from the sorted registry
-    DO i = 1,n_vars_registered
-       WRITE (u_variable_names(i), u_variable_names_fmt) ADJUSTL(variableRegisterArray(i)%var_name)
-       n_var_adapt(i,0:1)          = variableRegisterArray(i)%adapt 
-       n_var_interpolate(i,0:1)    = variableRegisterArray(i)%interpolate
-       n_var_exact_soln(i,0:1)     = variableRegisterArray(i)%exact
-       n_var_save(i)               = variableRegisterArray(i)%saved
-       n_var_req_restart(i)        = variableRegisterArray(i)%req_restart
-    END DO
+       ! Set up the maps from the sorted registry
+       DO i = 1,n_vars_registered
+          WRITE (u_variable_names(i), u_variable_names_fmt) ADJUSTL(variableRegisterArray(i)%var_name)
+          n_var_adapt(i,0:1)          = variableRegisterArray(i)%adapt 
+          n_var_interpolate(i,0:1)    = variableRegisterArray(i)%interpolate
+          n_var_exact_soln(i,0:1)     = variableRegisterArray(i)%exact
+          n_var_save(i)               = variableRegisterArray(i)%saved
+          n_var_req_restart(i)        = variableRegisterArray(i)%req_restart
+       END DO
 
-    ! Run some checks
-    CALL check_setup_pde
-   
+       ! Run some checks
+       CALL check_setup_pde
+    END IF 
     ! Lock in the variables
     indicesReady = .TRUE.
 

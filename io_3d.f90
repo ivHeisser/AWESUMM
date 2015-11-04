@@ -2173,7 +2173,7 @@ CONTAINS
        IF( .NOT. done .AND. IC_restart ) &
             CALL error ('Error in reading in some variables')
 
-       CALL setup_mapping()
+       IF( do_read_all_vars ) CALL setup_mapping()
        
     END IF
     ! --------------------------- end ---------------------------
@@ -3195,7 +3195,7 @@ CONTAINS
        !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
        
-       CALL setup_mapping()
+       IF( do_read_all_vars ) CALL setup_mapping()
 
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
@@ -5355,7 +5355,7 @@ CONTAINS
              STOP 1
           END IF
 
-          CALL setup_mapping()
+       IF( do_read_all_vars ) CALL setup_mapping()
 
        END IF
 
