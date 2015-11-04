@@ -61,107 +61,16 @@ CONTAINS
     END IF
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL register_var( 'T1 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'T2 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'I1 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'I2 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'I3 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-    CALL register_var( 'T4 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'T5 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. , FRONT_LOAD=.TRUE. )
-    CALL register_var( 'T6 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-    CALL register_var( 'T7 ', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'T8 ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'pressure ', .FALSE., (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), (/.TRUE.,.TRUE./), .TRUE., .TRUE. )
-    !n_integrated = 1
-
-    !n_var_additional = 1 !-- heat flux pressure
-    !n_var = n_integrated + n_var_additional !--Total number of variables
-
-    !n_var_exact = 2 !--One exact solution for u,v,w
-
-    !n_var_pressure  = n_integrated + 1 !pressure
-
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    !CALL alloc_variable_mappings
-    !CALL print_variable_registers( FULL=.TRUE.)
-    CALL print_variable_registery( FULL=.TRUE.)
+    CALL register_var( 'T0 ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
     n_var_pressure  = get_indice('pressure ')  
-    n_var_temp      = get_indice('T ')  
+    n_var_temp      = get_indice('  T0    ')  
 
-    PRINT *, ''
-    PRINT *, 'T1', get_indice('  T1    ')
-    PRINT *, 'T2', get_indice('  T2    ')
-    PRINT *, 'T3', get_indice('  T3    ')
-    PRINT *, 'T4', get_indice('  T4    ')
-    PRINT *, 'T5', get_indice('  T5    ')
-    PRINT *, 'T6', get_indice('  T6    ')
-    PRINT *, 'T7', get_indice('  T7    ')
-    PRINT *, 'T8', get_indice('  T8    ')
-    PRINT *, 'pressure', get_indice('  pressure    ')
-    PRINT *, ''
+    print *, 'n_pres, n_temp', n_var_pressure, n_var_temp
 
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    !IF( dim <= 3 ) THEN
-    !   WRITE (u_variable_names(1), u_variable_names_fmt) 'T  '
-    !   WRITE (u_variable_names(2), u_variable_names_fmt) 'pressure '
-    !END IF
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    !n_var_adapt = .FALSE. !intialize
-    !n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
-
-    !n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-
-    !--integrated variables at first time level
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    !n_var_interpolate        = .FALSE. !intialize
-    !n_var_interpolate(1:n_integrated,0) = .TRUE.  
-    
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    !n_var_interpolate(1:n_integrated,1) = .TRUE. 
-
-    !
-    ! setup which components we have an exact solution for
-    !
-    !n_var_exact_soln = .FALSE. !intialize
-    !n_var_exact_soln(1:n_integrated,0:1) = .TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    !n_var_save = .FALSE. !intialize 
-    !n_var_save(1:n_var) = .TRUE. ! save all for restarting code
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    !n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
@@ -203,7 +112,7 @@ CONTAINS
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     DO i =1, nlocal
-       u(i,1) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+       u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
             /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
     END DO
 
@@ -227,7 +136,7 @@ CONTAINS
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     DO i =1, nlocal
-       u(i,1) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+       u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
             /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
     END DO
 
@@ -405,7 +314,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_rhs(shift+1:shift+ng) = 0.0_pr
        END DO
@@ -416,7 +325,7 @@ CONTAINS
        CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
        
        !--Form right hand side of heat equations
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
@@ -443,7 +352,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_Drhs(shift+1:shift+ng) = 0.0_pr
        END DO
@@ -453,7 +362,7 @@ CONTAINS
 
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
@@ -479,7 +388,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
        
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_Drhs_diag(shift+1:shift+ng) = 1.0_pr
        END DO
@@ -492,7 +401,7 @@ CONTAINS
        !
        CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
        
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
