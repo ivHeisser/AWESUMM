@@ -13,7 +13,6 @@ MODULE user_case_vars
   INTEGER :: Nspec, Nspecm, methpd
   INTEGER :: nden, neng, nprs!, ndpx, nboy, nbRe, ndom, nton, BCver,ICver,nmsk,ncvtU
   INTEGER, ALLOCATABLE :: nvel(:)!, nspc(:), nvon(:), nson(:) 
-  INTEGER, ALLOCATABLE :: nmap(:) 
   LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
 
@@ -133,7 +132,6 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l, n_next   !4extra
     CHARACTER(LEN=8) :: specnum  !4extra
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
  
@@ -232,15 +230,6 @@ CONTAINS
        n_var_additional = n_var_additional + 1
        nutil = n_integrated + n_var_additional
     END IF
-
-    IF (ALLOCATED(nmap)) DEALLOCATE(nmap); ALLOCATE(nmap(dim))
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1,dim
-          n_var_additional = n_var_additional + 1
-          nmap(idim) = n_integrated + n_var_additional
-       END DO
-    END IF
-
 
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
@@ -360,12 +349,6 @@ CONTAINS
     IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
     IF ( saveUtil) WRITE (u_variable_names(nUtil), u_variable_names_fmt) 'Utility  '
 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       WRITE (u_variable_names(nmap(1)), u_variable_names_fmt) 'Xcoord  '
-       IF ( dim .GE. 2 ) WRITE (u_variable_names(nmap(2)), u_variable_names_fmt) 'Ycoord  '
-       IF ( dim .EQ. 3 ) WRITE (u_variable_names(nmap(3)), u_variable_names_fmt) 'Zcoord  '
-    END IF
-
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -422,11 +405,6 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
     IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
     IF( saveUtil    ) n_var_interpolate(nUtil,:)    = .TRUE.
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1,dim
-          n_var_interpolate(nmap(idim),:)    = .TRUE.
-       END DO
-    END IF
  
     !
     ! setup which components we have an exact solution for
@@ -452,22 +430,11 @@ CONTAINS
     IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
     IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
     IF( saveUtil    ) n_var_save(nUtil)    = .TRUE.
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1,dim
-          n_var_save(nmap(idim))    = .TRUE.
-       END DO
-    END IF
 
     !n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
     n_var_req_restart = .FALSE. 
     n_var_req_restart(1:n_integrated) = .TRUE.
     n_var_req_restart(nprs) = .TRUE.
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1,dim
-          n_var_req_restart(nmap(idim)) = .TRUE.
-       END DO
-    END IF
-
 
     !
     ! Set the maximum number of components for which we have an exact solution
@@ -523,34 +490,6 @@ CONTAINS
 
    !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
 
-   ! Set stencils asymmetry for stability on curvilinear meshes
-   IF ( ANY( transform_dir(:) .EQ. 1 ) ) THEN
-     !**************** Predefine maximum assymetry allowed
-     !***********************************
-     !CALL set_max_assymetry   ! from wlt_vars module
-
-     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
-     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
-     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
-     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
-     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
-     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
-     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
-     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
-     !**********************************************************************************
-
-     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
-     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
-
-     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
-     END DO
-   END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -2172,8 +2111,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     LOGICAL, SAVE :: header_flag = .TRUE.
 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,nmap(1:dim)) = user_mapping(nwlt, t )
-
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
@@ -2651,7 +2588,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
-    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt,dim) :: v, v2
     REAL (pr), DIMENSION(nwlt) :: visc_local
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
     REAL (pr), DIMENSION(nwlt)     :: Smod 
@@ -2661,6 +2598,9 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr) :: min_w, max_w
     REAL (pr) :: viscStability, inv_vortex_timescale, cfl_vortex
+
+    ! ERIC: diagnostics, remove
+    REAL (pr) :: tmp_min, tmp_max
 
     IF (it>0) dt_original = mydt_orig
 
@@ -2679,6 +2619,13 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     ELSE
        v(:,1:dim) = ulocal(:,nvel(1:dim))
     END IF
+    ! ERIC: for regression testing
+    v2(:,1:dim) = transform_vector_to_comp( ulocal(:,nvel(1:dim)) )
+    tmp_min = MINVAL( ABS( v2 - v1 ) ) 
+    tmp_max = MAXVAL( ABS( v2 - v1 ) ) 
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF(par_rank .EQ. 0 ) PRINT *, 'regression testing for transform of vel vect to comp:', tmp_min, tmp_max
 
 
     gam(:) = cp_in(Nspec)

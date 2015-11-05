@@ -3499,7 +3499,6 @@ CONTAINS
     USE input_file_reader
     USE wavelet_filters_vars
     USE parallel                      ! par_size
-    USE curvilinear 
     USE distance 
     USE error_handling
     IMPLICIT NONE
@@ -3873,10 +3872,6 @@ CONTAINS
 
     call input_integer_vector ('uniform',grid,dim,'stop', &
          '  grid(:) (0/1) 0: uniform; 1: non-uniform')
-
-    transform_dir(:) = 0
-    call input_integer_vector ('transform_dir',transform_dir,dim,'default', &
-         '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
 
     call input_integer ('i_h',i_h_inp,'stop', &
          ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')

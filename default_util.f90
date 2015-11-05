@@ -7,8 +7,9 @@ MODULE default_mod
        Check_Exact_Soln,           &
        check_setup_pde,            &
        place_pt_wlt_space,         &
-       scales,                      &
-       form_curvilinear_jacobian
+       scales,                     &
+       form_curvilinear_jacobian,  &
+       write_curvilinear_mappings 
 
   CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e21.11' !'e12.5' !'e21.11' 
 CONTAINS
@@ -469,5 +470,18 @@ CONTAINS
 
   END FUNCTION form_curvilinear_jacobian
 
+
+  ! Routine to write mappings to the u_vector
+  SUBROUTINE write_curvilinear_mappings( t_local )
+    USE precision
+    USE user_case
+    USE curvilinear
+    USE curvilinear_mesh
+    USE field
+    IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,n_map(1:dim)) = user_mapping( nwlt, t_local )
+  END SUBROUTINE write_curvilinear_mappings
 
 END MODULE default_mod
