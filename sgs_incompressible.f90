@@ -129,15 +129,15 @@ CONTAINS
     INTEGER :: i
 
     IF(  sgsmodel == sgsmodel_LDM)   THEN
-      n_var_Ilm = get_indice('Ilm            ' )
-      n_var_Imm = get_indice('Imm            ' )
+      n_var_Ilm = get_index('Ilm            ' )
+      n_var_Imm = get_index('Imm            ' )
     ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-      n_var_K = get_indice('Ksgs           ' )
+      n_var_K = get_index('Ksgs           ' )
     END IF
 
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN   !!!! TODO: req_restart?
-      n_var_SGSD = get_indice( 'SGSD           ')
-      n_var_RD   = get_indice( 'RD             ')
+      n_var_SGSD = get_index( 'SGSD           ')
+      n_var_RD   = get_index( 'RD             ')
     ENDIF
 
     IF(  sgsmodel == sgsmodel_LDM)   THEN

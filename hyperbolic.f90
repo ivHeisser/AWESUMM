@@ -71,7 +71,7 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
     
-     n_visc = get_indice('visc            ')
+     n_visc = get_index('visc            ')
      IF(.NOT.ALLOCATED(n_var_hyper)) THEN
         ALLOCATE(n_var_hyper(1:n_var))
         n_var_hyper = .FALSE.

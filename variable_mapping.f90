@@ -68,19 +68,17 @@ MODULE variable_mapping
   INTEGER, PRIVATE :: array_size = 0          ! Total allocated array size
 
 
-  LOGICAL, PRIVATE :: indicesReady = .FALSE.  ! Flag determining the current state of the mapping, if new variables are being accepted
+  LOGICAL, PRIVATE :: indices_ready = .FALSE.  ! Flag determining the current state of the mapping, if new variables are being accepted
 
   PUBLIC :: &
-    register_var, &    ! Register a new AWCM variable
-    get_indice, &      ! Get the corresponding indice for a variable
-    setup_mapping, &      ! Setup the mappings and arrays and lock variable registration
-    print_variable_registery, &  ! Diagnostic
-    !set_n_integrated, &   ! Accessors to set protected/private variables ERIC: needed in io_3d
-    !set_var_name, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
-    reset_mapping, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
+    register_var, &              ! Register a new AWCM variable
+    setup_mapping, &             ! Setup the mappings and arrays and lock variable registration
+    get_index, &                 ! Get the corresponding index for a variable
     set_variable_name_format, &  ! ensure that the variable_name_fmt is set correctly
     set_adapt, &                 ! Override, to be able to adjust adapt flags on the fly 
-    set_interpolate              ! Override, to be able to adjust interpolate flags on the fly 
+    set_interpolate, &           ! Override, to be able to adjust interpolate flags on the fly 
+    reset_mapping, &             ! Reset the mapping.  ERIC: should this be exposed, or do we enforce single reading? 
+    print_variable_registery     ! Diagnostic
     
 
   PRIVATE :: &
@@ -94,7 +92,7 @@ MODULE variable_mapping
 
 CONTAINS
 
-  ! Register a new AWCM variable
+  ! Register a new AWCM variable.  The mapping are formed from the registry
   SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     USE error_handling
     IMPLICIT NONE
@@ -108,7 +106,7 @@ CONTAINS
     IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
     ! Ensure that the mapping has not already been set
-    IF( indicesReady ) CALL error('WARNING: AWCM variable mappings have already been set, so no new variables can be registered') 
+    IF( indices_ready ) CALL error('WARNING: AWCM variable mappings have already been set, so no new variables can be registered') 
 
     IF( search_registery( var_name ) .EQ. 0 ) THEN  ! variable name currently not registered
  
@@ -128,27 +126,28 @@ CONTAINS
       variableRegisterArray(n_vars_registered)%saved            =     saved
       variableRegisterArray(n_vars_registered)%req_restart      =     req_restart
       variableRegisterArray(n_vars_registered)%front_load       =     do_front_load 
-
+    ELSE
+      CALL error('WARNING: Variable name has already been registered.  Check for errors or pick a unique name. ', var_name ) 
     END IF
 
   END SUBROUTINE register_var
 
-  ! Get the indice corresponding to a variable
-  FUNCTION get_indice( var_name )
+  ! Get the index corresponding to a variable.  Leading and trailing whitespace is ignored
+  FUNCTION get_index( var_name )
     USE error_handling
     IMPLICIT NONE
-    INTEGER :: get_indice
+    INTEGER :: get_index
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     
 
     ! Ensure that the mapping has been set
-    IF( .NOT. indicesReady ) CALL error( 'AWCM variable mappings have not yet been set, so the indices are currently undetermined' )
+    IF( .NOT. indices_ready ) CALL error( 'AWCM variable mappings have not yet been set, so the indices are currently undetermined' )
 
-    get_indice = search_registery( var_name )
+    get_index = search_registery( var_name )
 
-  END FUNCTION
+  END FUNCTION get_index
 
-
+  ! Accessor for overriding current map to manually set or modify adapt flags
   SUBROUTINE set_adapt( i_var, adapt ) 
     USE error_handling
     IMPLICIT NONE
@@ -156,14 +155,20 @@ CONTAINS
     LOGICAL, INTENT(IN) :: adapt(0:1)   ! Flag to change to
 
     !! Bounds and validity checking
-    IF( .NOT. indicesReady ) CALL error('WARNING: Cannot override adapt.  Variable mapping not set up yet') 
+    IF( .NOT. indices_ready ) CALL error('WARNING: Cannot override adapt.  Variable mapping not set up yet') 
     IF( i_var .LT. 1 .OR. i_var .GT. n_var ) CALL error('WARNING: Cannot override adapt: index out of bounds') 
 
     n_var_adapt(i_var,0:1)          = adapt 
 
   END SUBROUTINE set_adapt
 
+  ! Helper function to make sure that the variable_names_fmt ( a protected variable ) has been set
+  SUBROUTINE set_variable_name_format()
+    IMPLICIT NONE
+    WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  END SUBROUTINE set_variable_name_format
 
+  ! Accessor for overriding current map to manually set or modify interpolate flags
   SUBROUTINE set_interpolate( i_var, interpolate ) 
     USE error_handling
     IMPLICIT NONE
@@ -171,13 +176,18 @@ CONTAINS
     LOGICAL, INTENT(IN) :: interpolate(0:1)   ! Flag to change to
 
     !! Bounds and validity checking
-    IF( .NOT. indicesReady ) CALL error('WARNING: Cannot override interpolate.  Variable mapping not set up yet') 
+    IF( .NOT. indices_ready ) CALL error('WARNING: Cannot override interpolate.  Variable mapping not set up yet') 
     IF( i_var .LT. 1 .OR. i_var .GT. n_var ) CALL error('WARNING: Cannot override interpolate: index out of bounds') 
 
     n_var_interpolate(i_var,0:1)          = interpolate 
 
   END SUBROUTINE set_interpolate
 
+  ! Sort the registry (Stable sort).  Variables with similar attributes are grouped together for proper functioning of the code.
+  ! Within each group, variables marked for front loading are moved to the initial spaces (Stable sort).
+  !   1) Integrated
+  !   2) Interpolated
+  !   3) Non-interpolated
   SUBROUTINE sort_registery() 
     USE error_handling
     IMPLICIT NONE
@@ -250,25 +260,20 @@ CONTAINS
     END DO
     variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
 
-
-
   END SUBROUTINE sort_registery
 
-
-
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
+  ! Checks are also performed
   SUBROUTINE setup_mapping()
     USE error_handling
     IMPLICIT NONE
     INTEGER :: i
  
-    IF ( indicesReady ) THEN
-
+    IF ( indices_ready ) THEN
        CALL error('WARNING: AWCM variable mappings have already been setup, cannot do a second time') 
     ELSE
-    
+       ! First, sort the registry into proper order for mappings    
        CALL sort_registery() 
-  
 
        ! Get counts to allocate mappings and set globals
        n_var = n_vars_registered
@@ -310,11 +315,11 @@ CONTAINS
        CALL check_setup_pde
     END IF 
     ! Lock in the variables
-    indicesReady = .TRUE.
+    indices_ready = .TRUE.
 
   END SUBROUTINE setup_mapping
 
-  ! Check the size of the variable register array and re-allocate as necessary
+  ! Helper function to check the size of the variable register array and re-allocate as necessary
   SUBROUTINE check_size()
     IMPLICIT NONE
     TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: tmpRegisters
@@ -330,7 +335,6 @@ CONTAINS
 
         tmpRegisters(1:array_size) = variableRegisterArray(1:array_size)
 
-
         DEALLOCATE( variableRegisterArray ) 
         ALLOCATE( variableRegisterArray( array_size + grow_size ) )
 
@@ -345,7 +349,7 @@ CONTAINS
 
   END SUBROUTINE
 
-  ! search the register array by name for a given variable 
+  ! Search the register array by name for a given variable.  Return zero ('0') if variable not found 
   FUNCTION search_registery( var_name )
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
@@ -362,39 +366,9 @@ CONTAINS
       END IF
     END DO
 
-
   END FUNCTION
 
-  ! Diagnostic, to print out the current variable register array
-  !     FULL: Print out all array information
-  SUBROUTINE print_variable_registery( FULL )
-    IMPLICIT NONE
-    LOGICAL, OPTIONAL, INTENT(IN) :: FULL
-
-    LOGICAL :: print_full = .FALSE.
-    INTEGER :: i
-
-    IF ( PRESENT(FULL) ) print_full = FULL
-
-    IF ( par_rank .EQ. 0 ) THEN
-      PRINT *, '*************** Variables Registered ***************'
-      IF( print_full ) WRITE(*,'(A32, 7A8   )') 'Name','INTGRT', 'ADPT', 'INTERP', 'EXACT', 'SAVED', 'RESTART', 'FRONT' 
-      DO i = 1,n_vars_registered
-        IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
-          WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
-          WRITE (*, '(1L8)', ADVANCE="NO")  variableRegisterArray(i)%integrated
-          WRITE (*, '(6L4)', ADVANCE="NO")  variableRegisterArray(i)%adapt, variableRegisterArray(i)%interpolate, variableRegisterArray(i)%exact
-          WRITE (*, '(3L8)', ADVANCE="YES") variableRegisterArray(i)%saved, variableRegisterArray(i)%req_restart, variableRegisterArray(i)%front_load
-        ELSE
-          WRITE (*, u_variable_names_fmt) variableRegisterArray(i)%var_name 
-        END IF
-      END DO
-      PRINT *, '****************************************************'
-    END IF
-
-  END SUBROUTINE print_variable_registery
-
-
+  ! Allocate the variable mappings
   SUBROUTINE alloc_variable_mappings
     USE pde
     USE debug_vars
@@ -661,24 +635,6 @@ CONTAINS
 
   END SUBROUTINE check_setup_pde
 
-
-
-
-  ! Accessor to set n_integrated, needed in io_3d
-!  SUBROUTINE set_n_integrated( nlocal )
-!    IMPLICIT NONE
-!    INTEGER, INTENT(IN) :: nlocal
-!    n_integrated = nlocal
-!  END SUBROUTINE set_n_integrated
-
-  ! Accessor to set a variable name, needed in io_3d
-!  SUBROUTINE set_var_name( location, var_name )
-!    IMPLICIT NONE
-!    INTEGER, INTENT(IN) :: location
-!    CHARACTER (LEN=u_variable_name_len), INTENT (IN) :: var_name
-!    WRITE (u_variable_names(location), u_variable_names_fmt) var_name
-!  END SUBROUTINE set_var_name
-
   ! Clean slate approach to get around issues in io_3d
   SUBROUTINE reset_mapping( )
     IMPLICIT NONE
@@ -686,7 +642,7 @@ CONTAINS
 
     CALL reset_registry
     CALL reset_variable_mapping
-    indicesReady = .FALSE.
+    indices_ready = .FALSE.
 
     !n_var = 0!nlocal
     !n_integrated = 0
@@ -706,13 +662,18 @@ CONTAINS
     array_size = 0 
   END SUBROUTINE reset_registry
 
+  ! Helper function to reset the variable mappings
   SUBROUTINE reset_variable_mapping( )
     !USE pde
     !USE debug_vars
     !USE penalization
     USE unused
     IMPLICIT NONE
-    
+
+    ! ERIC: diagnostic, remove
+    print *, ''
+    print *, '  RESETTING MAPPINGS'
+    print *, ''
     n_var = 0
     n_integrated = 0
     n_var_additional = 0
@@ -737,11 +698,36 @@ CONTAINS
 
   END SUBROUTINE reset_variable_mapping 
 
-
-  SUBROUTINE set_variable_name_format()
+  ! Diagnostic, to print out the current variable register array
+  !     FULL: Print out all array information
+  SUBROUTINE print_variable_registery( FULL )
     IMPLICIT NONE
-    WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
-  END SUBROUTINE set_variable_name_format
+    LOGICAL, OPTIONAL, INTENT(IN) :: FULL
+
+    LOGICAL :: print_full = .FALSE.
+    INTEGER :: i
+
+    IF ( PRESENT(FULL) ) print_full = FULL
+
+    IF ( par_rank .EQ. 0 ) THEN
+      PRINT *, '*************** Variables Registered ***************'
+      IF( print_full ) WRITE(*,'(A32, 7A8   )') 'Name','INTGRT', 'ADPT', 'INTERP', 'EXACT', 'SAVED', 'RESTART', 'FRONT' 
+      DO i = 1,n_vars_registered
+        IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
+          WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
+          WRITE (*, '(1L8)', ADVANCE="NO")  variableRegisterArray(i)%integrated
+          WRITE (*, '(6L4)', ADVANCE="NO")  variableRegisterArray(i)%adapt, variableRegisterArray(i)%interpolate, variableRegisterArray(i)%exact
+          WRITE (*, '(3L8)', ADVANCE="YES") variableRegisterArray(i)%saved, variableRegisterArray(i)%req_restart, variableRegisterArray(i)%front_load
+        ELSE
+          WRITE (*, u_variable_names_fmt) variableRegisterArray(i)%var_name 
+        END IF
+      END DO
+      PRINT *, '****************************************************'
+    END IF
+
+  END SUBROUTINE print_variable_registery
+
+
 
 END MODULE 
 

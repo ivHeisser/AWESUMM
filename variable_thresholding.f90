@@ -285,8 +285,8 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
 
-    IF(do_Adp_Eps_Spatial) n_var_epsilon = get_indice('Epsilon  ')
-    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_indice('EpsilonEvol  ')
+    IF(do_Adp_Eps_Spatial) n_var_epsilon = get_index('Epsilon  ')
+    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_index('EpsilonEvol  ')
 
   END SUBROUTINE  user_setup_indices_VT
   

@@ -66,8 +66,8 @@ CONTAINS
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_pressure  = get_indice('pressure ')  
-    n_var_temp      = get_indice('  T0    ')  
+    n_var_pressure  = get_index('pressure ')  
+    n_var_temp      = get_index('  T0    ')  
 
     print *, 'n_pres, n_temp', n_var_pressure, n_var_temp
 
