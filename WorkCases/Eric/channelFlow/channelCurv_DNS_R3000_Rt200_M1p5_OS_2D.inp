@@ -301,6 +301,12 @@ ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up f
 #
 
 ########## CASE SETUP ##########
+user_smagorinsky = F 
+user_cs          = 0.065 
+user_pr_turb     = 1.0
+user_sc_turb     = 1.0
+user_van_driest  = 25.0
+
 grav_coeff  = 0.0010       #0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
@@ -308,6 +314,8 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+strainratecfl = T         # strainratecfl: T to use modulus of strain rate, |S|, as timescale in the cfl calc
+vorticitycfl = T          # vorticitycfl: T to use modulus of vorticity, |omega|, as timescale in the cfl calc
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 

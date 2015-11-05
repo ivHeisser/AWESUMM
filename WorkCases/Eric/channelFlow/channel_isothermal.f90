@@ -2406,7 +2406,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
-    REAL (pr), DIMENSION(nwlt,dim) :: v, v2
+    REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(nwlt) :: visc_local
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
     REAL (pr), DIMENSION(nwlt)     :: Smod 
@@ -2417,9 +2417,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     REAL (pr) :: min_w, max_w
     REAL (pr) :: viscStability, inv_vortex_timescale, cfl_vortex
 
-    ! ERIC: diagnostics, remove
-    REAL (pr) :: tmp_min, tmp_max
-
     IF (it>0) dt_original = mydt_orig
 
     use_default = .FALSE.
@@ -2428,22 +2425,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     cfl_out = flor
 
     CALL get_all_local_h (h_arr)
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO i =1, nwlt
-          DO imap = 1, dim
-             v(i,imap) =    SUM(curvilinear_jacobian(1:dim,imap,i) *ulocal(i,nvel(1:dim)))
-          END DO
-       END DO
-    ELSE
-       v(:,1:dim) = ulocal(:,nvel(1:dim))
-    END IF
-    ! ERIC: for regression testing
-    v2(:,1:dim) = transform_vector_to_comp( ulocal(:,nvel(1:dim)) )
-    tmp_min = MINVAL( ABS( v2 - v ) ) 
-    tmp_max = MAXVAL( ABS( v2 - v ) ) 
-    CALL parallel_global_sum( REALMINVAL=tmp_min )
-    CALL parallel_global_sum( REALMAXVAL=tmp_max )
-    IF(par_rank .EQ. 0 ) PRINT *, 'regression testing for transform of vel vect to comp:', tmp_min, tmp_max
+    ! Convert to computational coordinate vectors
+    v(:,1:dim) = transform_vector_to_comp( ulocal(:,nvel(1:dim)) )
 
 
     gam(:) = cp_in(Nspec)
@@ -2506,14 +2489,23 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
 
     ! Von Neumann stability number
+    viscStability = 0.0_pr
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
        visc_local = 1.0_pr / Re
        IF ( user_smagorinsky ) visc_local(:) = visc_local(:) + user_mu_turb(:)
-       DO i=1,dim
-          visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt * visc_local(:) / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
-          !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
-       END DO
+
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+          DO i=1,dim
+             visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt * visc_local(:) / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+             !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          END DO
+       ELSE
+          DO i=1,dim
+             visc_timescale(:,i) = dt * visc_local(:) / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+             !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
+          END DO
+       END IF
        viscStability = MAXVAL( visc_timescale(1:nwlt,1:dim) )
        CALL parallel_global_sum( REALMAXVAL=viscStability )
        cfl_out = MAX( viscStability, cfl_out )
@@ -2877,11 +2869,15 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     CALL get_all_local_h (h_arr)
 
-    ! Calculate delta
-    delta_local(:) = PRODUCT( h_arr(1:dim,1:nwlt), DIM=1 )**(1.0_pr/REAL(dim,pr))
+    ! Calculate delta  ERIC: check
+    delta_local(:) = PRODUCT( h_arr(1:dim,1:nwlt), DIM=1 )
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       delta_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta_local
+       delta_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt) * delta_local 
+       !cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+       !delta_local(:) = PRODUCT( h_arr(1:dim,1:nwlt), DIM=1 )**(1.0_pr/REAL(dim,pr))
     END IF
+    delta_local(:) = delta_local**(1.0_pr/REAL(dim,pr))
+
     tmp_min = MINVAL( delta_local )
     tmp_max = MAXVAL( delta_local )
     CALL parallel_global_sum( REALMINVAL=tmp_min )

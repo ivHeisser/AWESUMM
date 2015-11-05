@@ -113,7 +113,7 @@ CONTAINS
           END DO
        END DO
     ELSE
-       transform_vector_to_comp(i,1:dim) = vector(i,1:dim)
+       transform_vector_to_comp(1:nwlt,1:dim) = vector(1:nwlt,1:dim)
     END IF
 
   END FUNCTION transform_vector_to_comp
