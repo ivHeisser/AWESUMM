@@ -1,5 +1,7 @@
 MODULE io_3D
   USE precision
+  USE variable_mapping, ONLY: u_variable_name_len
+  USE error_handling
   IMPLICIT NONE
 
   PUBLIC :: open_single_file, &          ! test if _log or _user_stats file can be opened
@@ -36,13 +38,14 @@ MODULE io_3D
        set_default_types,             &  ! find the storage size of default integer and real
        set_zero_n_updt_for_multiproc, &  ! set n_updt to zero
        close_res_file,                &
-       error,                         &
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
        rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
        io_verb_flag                      ! transfer verb_flag into 0,1,2 for I/O subroutines
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
+
+  CHARACTER (LEN=u_variable_name_len), PRIVATE ::  tmp_name_str  ! Temporary storage for variables
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -298,6 +301,7 @@ CONTAINS
     USE io_3D_vars
     USE debug_vars
     USE parallel
+    USE error_handling
     INTEGER :: io_status
     CHARACTER(LEN=*) :: FILE, STATUS
     
@@ -337,6 +341,7 @@ CONTAINS
   SUBROUTINE open_file( filename, it, unit, form, append )
     USE io_3D_vars
     USE debug_vars
+    USE error_handling
     INTEGER, INTENT(IN), OPTIONAL :: it, unit
     LOGICAL, INTENT(IN), OPTIONAL :: form, append 
     CHARACTER (LEN=*), INTENT(IN) :: filename
@@ -374,6 +379,7 @@ CONTAINS
   ! PUBLIC
   ! terminate program due to file opening error
   SUBROUTINE error_opening( fn )
+    USE error_handling
     CHARACTER (LEN=*), INTENT(IN) :: fn
     
     PRINT *,' Error opening file : ', TRIM(fn)
@@ -401,7 +407,8 @@ CONTAINS
   ! PUBLIC
   ! write .res file
   SUBROUTINE save_solution( nlocal, ieq, scl, it_local, VERBLEVEL, NAME, EXACT )
-    USE pde                ! n_var   
+    USE pde                
+    USE variable_mapping   ! n_var
     USE field              ! u 
     USE wlt_trns_mod       ! update_u_from_db_noidices()
     USE wlt_trns_vars      ! TYPE_DB
@@ -474,13 +481,15 @@ CONTAINS
   !
   SUBROUTINE  save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
     USE unused
+    USE error_handling
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -735,12 +744,14 @@ CONTAINS
   SUBROUTINE  save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
     USE unused
+    USE error_handling
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -907,12 +918,14 @@ CONTAINS
   !
   SUBROUTINE  save_solution_aux_2( nlocal, ieq, scl, it_local, save_vort, verb, name, name_len, exact )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
+    USE error_handling
     IMPLICIT NONE
     INTEGER ,                        INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -1129,10 +1142,12 @@ CONTAINS
                              CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
+    USE variable_mapping ! u_variable_names
     USE sizes       ! nwlt
     USE io_3D_vars  ! IC _restart _mode
     USE debug_vars  ! error
     USE parallel
+    USE error_handling
 !!$    USE field              ! u ---DEBUG
 !!$    USE wlt_trns_mod       ! ---DEBUG
     IMPLICIT NONE
@@ -1191,7 +1206,7 @@ CONTAINS
 
 
        IF (do_exact) THEN
-          IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
+          !IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
           read_all_vars = .TRUE.                                          ! reset flags
           !! why do we do this !!!!!!!!!!!!!!!
           !!  IC_restart = .FALSE.                                            ! ...
@@ -1404,7 +1419,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
        EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -1414,6 +1430,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
@@ -1765,18 +1782,16 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) n_integrated = n_integrated_tmp
+    IF (do_exact) THEN ! ERIC: will be set later when vars registered
+      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+      !CALL set_n_integrated ( n_integrated_tmp )  ! Instead, the first n_integrated_tmp variables will be set as integrated !ERIC: but names are only populated with read_all_vars
+    END IF
     
     
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       n_var = n_var_rst_file
-       IF (.NOT.ALLOCATED(u_variable_names)) THEN
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-          u_variable_names = ''
-       END IF
+       CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
     END IF
 
     
@@ -2090,16 +2105,18 @@ CONTAINS
 
        DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
           num_4 = LEN(tmp_name_str)
-          CALL RES_READ( 'i1', tmp_name_str, num_4 )
-          CALL RES_READ( it_2, u_slot, 1_4 )
+          CALL RES_READ( 'i1', tmp_name_str, num_4 )  ! variable name to be extracted
+          CALL RES_READ( it_2, u_slot, 1_4 )          ! location of variable in file
           !PRINT *, 'Read var name header: ', tmp_name_str 
           !find if this variable is requested in u_variable_names
           i=1; found = .FALSE.
-          DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+          DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. &
-                 ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN
+             IF( do_read_all_vars ) THEN !.OR. &
+                found = .TRUE. 
+                num_found = num_found+1
+             ELSE IF ( ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &   ! Strings match at the beginning
+                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN      ! Lengths match
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -2108,8 +2125,8 @@ CONTAINS
              !PRINT *,' found i', found, i
           END DO
 
-          IF( found ) THEN
-             IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
+          IF( found ) THEN  ! If the variable is found
+             IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN      ! Diagnostic
                 IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
                    WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
                    WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")')
@@ -2134,7 +2151,11 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+            ! Since all vars are being read in order (see above), we just register them here ERIC: we can consolidate some of this logic with above
+            !ERIC: n_integrated
+            CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+          END IF
 
           IF( num_found == len_uvars ) THEN
              done = .TRUE.
@@ -2150,6 +2171,8 @@ CONTAINS
        !check that we got all the variables requested
        IF( .NOT. done .AND. IC_restart ) &
             CALL error ('Error in reading in some variables')
+
+       IF( do_read_all_vars ) CALL setup_mapping()
        
     END IF
     ! --------------------------- end ---------------------------
@@ -2205,7 +2228,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_2common( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
                                         EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -2215,6 +2239,7 @@ CONTAINS
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl
@@ -2614,18 +2639,15 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) n_integrated = n_integrated_tmp
-    
+    IF (do_exact) THEN  ! ERIC: will be set later when vars registered
+      !CALL set_n_integrated ( n_integrated_tmp )
+      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+    END IF
     
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       n_var = n_var_rst_file
-       IF (.NOT.ALLOCATED(u_variable_names)) THEN
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-          u_variable_names = ''
-       END IF
+       CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
     END IF
 
     
@@ -2768,7 +2790,8 @@ CONTAINS
   SUBROUTINE read_solution_aux_2( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
                                   EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
-    USE pde                ! n_var, it, iwrite, dt
+    USE pde                ! it, iwrite, dt
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
@@ -2777,6 +2800,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
+    USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*),       INTENT(IN)           ::  filename
     REAL (pr), DIMENSION(:), POINTER              :: scl, scl_rst_file
@@ -3148,7 +3172,10 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+             !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+            CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+          END IF
 
           IF( num_found == len_uvars ) THEN
              done = .TRUE.
@@ -3166,6 +3193,8 @@ CONTAINS
        !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
        
+       IF( do_read_all_vars ) CALL setup_mapping()
+
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
              WRITE(*,'( A, I6, A, I3, 2A )') ' par_rank ', par_rank, ' u_variable_names(', i, ')', u_variable_names(i)
@@ -3471,6 +3500,8 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     USE curvilinear 
+    USE distance 
+    USE error_handling
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps_loc 
@@ -4361,14 +4392,7 @@ CONTAINS
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
 
-    interpolate_dist = .FALSE. ! default value
-    IF(imask_obstacle) call input_logical ('interpolate_dist',interpolate_dist,'default', &
-         'if T calcualtes the distance function, otherwise interpolates it without calculating during time integration')
-
-    use_dist = .FALSE. ! default value
-    IF(imask_obstacle) call input_logical ('use_dist',use_dist,'default', &
-         'if T allocstes array and calcualtes, otherwise interpolates it without calculating during time integration')
-    IF(interpolate_dist) use_dist = .TRUE.
+    CALL distance_input() 
 
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
@@ -4900,6 +4924,7 @@ CONTAINS
   ! PRIVATE
   SUBROUTINE serious_warning_message
     USE debug_vars ! ignore_warnings
+    USE error_handling
     
     CALL error ( &
          '*******************************************************', &
@@ -4928,6 +4953,7 @@ CONTAINS
   SUBROUTINE read_solution_aux_0( scl, do_restart, filename, do_read_all_vars, len_uvars )
     USE PRECISION
     USE pde
+    USE variable_mapping   ! n_var
     USE sizes              ! nwlt
     USE field
     USE wlt_vars
@@ -5044,10 +5070,7 @@ CONTAINS
        PRINT *,'n_integrated_tmp',n_integrated_tmp
        IF(do_read_all_vars) THEN
           len_uvars = n_var_rst_file
-          n_var = n_var_rst_file
-          ! -- Allocate u_variable_names array 
-          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_0', len_uvars )
+          CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP?, ERIC: and this is only for do_read_all_vars 
        END IF
 
        IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
@@ -5310,7 +5333,10 @@ CONTAINS
              !
              ! Save the variable name if we are doing do_read_all_vars
              !
-             IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+             IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+                !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+                CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+             END IF 
 
              IF( num_found == len_uvars ) THEN
                 done = .TRUE.
@@ -5328,6 +5354,9 @@ CONTAINS
              PRINT *,'Error in reading in some variables. Exiting ...'
              STOP 1
           END IF
+
+       IF( do_read_all_vars ) CALL setup_mapping()
+
        END IF
 
        CLOSE(10)
@@ -5625,88 +5654,12 @@ CONTAINS
     
   END SUBROUTINE deallocate_indx_DB
   
-  
-  !--------------------------------------------------------------------------------------------
-  ! ERROR:
-  !    error (msg,...)
-  !                                   it will print optional message(s)
-  !                                   and terminate the program
-  !
-  ! WARNING:
-  !    error (msg,...,ignore_warnings)
-  !                                   it will print optional message(s)
-  !                                   and terminate if .NOT.ignore_warnings
-  !
-  SUBROUTINE error ( msg0, msg1, msg2, msg3, msg4, msg5, msg6, msg7, msg8, msg9, msg10, &
-       msg11, msg12, msg13, msg14, msg15, IW, F )
-    USE parallel
-    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg0, &  ! messages to display
-         msg1, msg2, msg3, msg4, &
-         msg5, msg6, msg7, msg8, &
-         msg9, msg10, msg11, msg12, &
-         msg13, msg14, msg15
-    LOGICAL, INTENT(IN), OPTIONAL :: IW                 ! present in warnings calls
-    LOGICAL, INTENT(IN), OPTIONAL :: F                  ! forced ignoring of warnings (if .TRUE.)
-    LOGICAL :: terminate, forced_ignore
-    
-    terminate = .TRUE.                                       ! default: terminate
-    forced_ignore = .FALSE.                                  ! and do not ignore
-    IF (PRESENT(IW)) terminate = .NOT.IW                     !
-    IF (PRESENT(F)) forced_ignore = F
-
-    IF (forced_ignore) terminate = .FALSE.                   ! forced ignoring of warnings
-    
-    
-    IF (par_rank.EQ.0) THEN
-       WRITE (*,'(" ")')
-       IF (PRESENT(IW)) THEN
-          WRITE (*,'(" WARNING:")')
-       ELSE
-          WRITE (*,'(" ERROR:")')
-       END IF
-       IF (PRESENT(msg0)) WRITE (*,'("  ",A)') TRIM(msg0)
-       IF (PRESENT(msg1)) WRITE (*,'("  ",A)') TRIM(msg1)
-       IF (PRESENT(msg2)) WRITE (*,'("  ",A)') TRIM(msg2)
-       IF (PRESENT(msg3)) WRITE (*,'("  ",A)') TRIM(msg3)
-       IF (PRESENT(msg4)) WRITE (*,'("  ",A)') TRIM(msg4)
-       IF (PRESENT(msg5)) WRITE (*,'("  ",A)') TRIM(msg5)
-       IF (PRESENT(msg6)) WRITE (*,'("  ",A)') TRIM(msg6)
-       IF (PRESENT(msg7)) WRITE (*,'("  ",A)') TRIM(msg7)
-       IF (PRESENT(msg8)) WRITE (*,'("  ",A)') TRIM(msg8)
-       IF (PRESENT(msg9)) WRITE (*,'("  ",A)') TRIM(msg9)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg10)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg11)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg12)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg13)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg14)
-       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg15)
-       IF (terminate) WRITE (*,'(" terminating ...")')
-       IF (forced_ignore) THEN
-          WRITE (*,'("  ignored (hardwired into the code)")')
-       ELSE
-          IF (PRESENT(IW)) THEN
-             IF (IW) THEN
-                WRITE (*,'("  ignored (by input parameter ignore_warnings = T)")')
-             ELSE
-                WRITE (*,'("  (set input parameter ignore_warnings = T")')
-                WRITE (*,'("   if you are certain to ignore that warning)")')
-             END IF
-          END IF
-       END IF
-       WRITE (*,'(" ")')
-    END IF
-    IF (terminate) THEN
-       CALL parallel_finalize
-       STOP
-    END IF
-    
-  END SUBROUTINE error
-
 
   !--------------------------------------------------------------------------------------------
   ! clean allocated in read_solution()
   SUBROUTINE read_solution_free (scl, KEEP_U, KEEP_NAMES)
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
+    USE variable_mapping          ! n_var 
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
     USE io_3D_vars
@@ -5728,8 +5681,8 @@ CONTAINS
     
     IF (.NOT.do_keep_u.AND.ALLOCATED(u)) &
          DEALLOCATE (u)
-    IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
-         DEALLOCATE (u_variable_names)
+    !IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &  ! ERIC: what to do, since this is used as a marker whether or not things have been set up
+    !     DEALLOCATE (u_variable_names)
 
     IF (ALLOCATED(par_proc_tree))    DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(Nwlt_per_Tree))    DEALLOCATE( Nwlt_per_Tree )

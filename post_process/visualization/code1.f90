@@ -16,6 +16,8 @@ PROGRAM res2vis
   USE code_aux
   USE debug_vars                ! debug_level
   USE parallel                  ! MPI related subroutines
+  USE variable_mapping 
+  USE error_handling 
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -123,7 +125,9 @@ PROGRAM res2vis
 
      
      
-     n_var = SIZE(u_variable_names(:))     !
+     !n_var = SIZE(u_variable_names(:))     ! ERIC: This should be set after reading the solution
+     IF ( n_var .LE. 0 ) CALL error("In code1: n_var is an invalid value")
+
      n_var_i = 0                           ! all the variables considered to be real
      i_level = 0
      i_domain = 0
@@ -146,11 +150,13 @@ PROGRAM res2vis
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
      
      IF (ADD_LEVEL) THEN
-        WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+        CALL set_variable_name_format()
+        !WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
         WRITE (u_variable_names_tmp(n_var+i_level), u_variable_names_fmt) 'Level   '
      END IF
      IF (ADD_DOMAIN) THEN
-        WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+        CALL set_variable_name_format()
+        !WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
         WRITE (u_variable_names_tmp(n_var+i_domain), u_variable_names_fmt) 'Domain  '
      END IF
      

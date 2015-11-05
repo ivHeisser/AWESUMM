@@ -11,6 +11,7 @@ MODULE hyperbolic_solver
   USE io_3d_vars
   USE share_consts
   USE pde
+    USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -31,10 +32,12 @@ MODULE hyperbolic_solver
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
+  PUBLIC :: hyper_read_input, hyper_setup, hyper_finalize_setup, hyper_additional_vars, hyper_pre_process, &
+       hyperbolic, hyperbolic_diag, shift_by
+
+  ! ERIC: visc zone is just a local hack, do not merge
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
   LOGICAL, PRIVATE :: use_visc_zone
-  PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-       hyperbolic, hyperbolic_diag, shift_by
   PRIVATE :: set_visc_zone
   
 CONTAINS
@@ -46,11 +49,10 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  hyper_setup (ireg) 
+  SUBROUTINE  hyper_setup () 
     USE PDE
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: ireg
     
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -59,33 +61,34 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    IF(ireg == 0) THEN
-       IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
-       ALLOCATE(n_var_mom(1:dim))
-       n_var_mom = 0
-    ELSE
-       n_visc = n_var
-       WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_interpolate(n_visc,:) = .TRUE.  
-       n_var_adapt(n_visc,:)       = .FALSE. 
-       IF(savevisc) THEN
-          n_var_save(n_visc) = .TRUE.
-       ELSE
-          n_var_save(n_visc) = .FALSE.
-       END IF
-       IF(.NOT.ALLOCATED(n_var_hyper)) THEN
-          ALLOCATE(n_var_hyper(1:n_var))
-          n_var_hyper = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
-       IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
-          ALLOCATE(n_var_hyper_active(1:n_integrated))
-          n_var_hyper_active = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
-    END IF
+    IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
+    ALLOCATE(n_var_mom(1:dim))
+    n_var_mom = 0
+
+    ! TODO: are all saved variables required for restart?
+    CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
   END SUBROUTINE hyper_setup
+
+  ! Called after all variables and mappings and counts are established
+  SUBROUTINE  hyper_finalize_setup () 
+    USE PDE
+    USE parallel
+    IMPLICIT NONE
+    
+     n_visc = get_index('visc            ')
+     IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+        ALLOCATE(n_var_hyper(1:n_var))
+        n_var_hyper = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+     IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
+        ALLOCATE(n_var_hyper_active(1:n_integrated))
+        n_var_hyper_active = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
+
+  END SUBROUTINE hyper_finalize_setup
   !
   ! read variables from input file for this user case 
   !

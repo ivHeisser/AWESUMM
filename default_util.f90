@@ -342,130 +342,6 @@ CONTAINS
     
   END SUBROUTINE Check_Exact_Soln
 
-
-  !
-  ! check that the pde defined by the user can be solved by this code
-  !
-  SUBROUTINE check_setup_pde
-    USE precision
-    USE share_consts
-    USE pde
-    USE user_case
-    USE user_case_db         ! n_var_db
-    USE parallel             ! par_rank
-    IMPLICIT NONE
-    INTEGER chk_n_var_db, i, ii
-
-    n_var_save = (n_var_req_restart .OR. n_var_save)
-    DO i = 1, n_var
-       n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
-       n_var_interpolate(i,1)=n_var_interpolate(i,1) .OR. n_var_save(i)
-    END DO
-
-
-    !Find the maximum index of the variable for which the code adaptes: n_var_adapt_max
-    n_var_adapt_max = 0
-    DO i = 1,n_var
-       IF( COUNT( n_var_adapt(i,0:1) ) > 0 ) THEN
-          n_var_adapt_max = i 
-       END IF
-    END DO
-
-    ! Set the variable that is not used for adaptation, and is not interpolated, but is lower than n_var_adapt_max to be interpolated variable to avoid logical conflicts
-    ! in significant_wlt
-    DO ii=0,1
-     DO i = 1,n_var_adapt_max
-        IF( .NOT.(n_var_adapt(i,ii) .OR. n_var_interpolate(i,ii)) ) THEN
-           n_var_interpolate(i,ii) = .TRUE.
-           PRINT *, '********************************************************************************'
-           IF(ii == 0) PRINT *, ' WARNING: non-optimal placement of the variable for initial condition.          '
-           IF(ii == 1) PRINT *, ' WARNING: non-optimal placement of the variable for time integration.           '
-           PRINT *, ' variable ', i, ' is not used for adaptation                       '
-           PRINT *, ' For optimal placemnt non-adaptive additional variables should be indexed       '
-           PRINT *, ' after ALL additional variables used for grid adaptation.                       '
-           PRINT *, '********************************************************************************'
-        END IF
-     END DO
-    END DO
-
-    !
-    ! CHeck that the user case module set n_var_db =
-    !  Count( Union (n_var_adapt, n_var_interpolate, n_var_save))
-    !
-    chk_n_var_db = 0
-    DO i = 1,n_var
-       IF( ANY( n_var_adapt(i,0:1) ) .OR. ANY( n_var_interpolate(i,0:1) ) .OR. n_var_save(i)   ) THEN
-          chk_n_var_db = chk_n_var_db +1 
-       END IF
-    END DO
-
-    IF( chk_n_var_db > n_var_db ) THEN
-       PRINT *, ''
-       PRINT *, '*******************************************************************************'
-       PRINT *, ' ERROR: n_var_db  < COUNT( Union( n_var_adapt, n_var_interpolate))'
-       PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
-       PRINT *, ' the u array in the db node can be statically allocated to the right length.'
-       PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db >= ', chk_n_var_db
-       PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
-       PRINT *, ' case in user_setup_pde (). Exiting now...'
-       PRINT *, '*******************************************************************************'
-       PRINT *, ''
-       CALL parallel_finalize; STOP
-    END IF
-
-    
-    !
-    ! Here we must check that n_var <= n_var_db
-    ! n_var_db is set as a parameter in user_case_db_defs.f90
-    ! so that the u array in the db node can be statically allocated to the right length
-    !
-    IF( n_var_adapt_max > n_var_db ) THEN
-       IF ( par_rank.EQ.0 ) THEN
-          PRINT *, ''
-          PRINT *, '*******************************************************************************'
-          PRINT *, 'ERROR: n_var_adapt_max > n_var_db'
-          PRINT *, 'n_var_db is set as a parameter in user_case.PARAMS.f90 so that'
-          PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-          PRINT *, 'Edit [user_case].PARAMS.f90 so n_var_db matches the value setup in the current'
-          PRINT *, 'case in user_setup_pde (). Currently n_var_adapt_max = ', n_var_adapt_max
-          PRINT *, 'n_var_db = ', n_var_db
-          PRINT *, 'We will Exit now...'
-          PRINT *, '*******************************************************************************'
-          PRINT *, ''
-       END IF
-       CALL parallel_finalize; STOP
-    END IF
-    
-    !
-    ! Warn user if n_var < n_var_db .
-    ! There is a reason this can happen because the derivatives can use more data_base slots then the
-    ! total number of variables. But if this is not the case then memory is just being wasted'
-    !
-    IF( n_var < n_var_db ) THEN
-       IF ( par_rank.EQ.0 ) THEN
-          PRINT *, ''
-          PRINT *, '*******************************************************************************'
-          PRINT *, 'WARNING: Possible ineficient use of memory, n_var < n_var_db'
-          PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
-          PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
-          PRINT *, ''
-          PRINT *, ''
-          PRINT *, 'n_var_db is set as a parameter in [user_case].PARAMS.f90 so that'
-          PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-          PRINT *, 'To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup in the current'
-          PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
-          PRINT *, 'n_var_db = ', n_var_db
-          PRINT *, ''
-          PRINT *, '*******************************************************************************'
-          PRINT *, ''
-       END IF
-    END IF
-    
-    !Checks sanity of n_var_save and n_var_req_restart
-
-
-  END SUBROUTINE check_setup_pde
-  
   !
   ! Debugging function used to place a single point in wlt space. See call from Main()
   !
@@ -475,6 +351,7 @@ CONTAINS
   SUBROUTINE place_pt_wlt_space(j_local)
     USE precision
     USE pde
+    USE variable_mapping   ! n_var
     USE sizes
     USE field
     USE wlt_vars                 ! j_lev
