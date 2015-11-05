@@ -252,13 +252,14 @@ CONTAINS
     !-----------------------------------------------------------
     !  CALL alloc_variable_mappings
     !  CALL map_veloc_timesteps
-    ! ERIC: is there any way to override this in io_3d?
     IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var,0:1))
     IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var,0:1))
     IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var))
     n_var_adapt_loc(:,0) = .TRUE.
     n_var_interpolate_loc(:,0) = .TRUE.
     DO i=1,n_var        
+        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
+        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
         n_var_index(i) = i        
     END DO
 

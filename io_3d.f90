@@ -2174,6 +2174,9 @@ CONTAINS
             CALL error ('Error in reading in some variables')
 
        IF( do_read_all_vars ) CALL setup_mapping()
+       IF( do_read_all_vars ) print *, "" 
+       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
+       IF( do_read_all_vars ) print *, "" 
        
     END IF
     ! --------------------------- end ---------------------------
@@ -3196,6 +3199,9 @@ CONTAINS
             CALL error ('Error in reading in some variables')
        
        IF( do_read_all_vars ) CALL setup_mapping()
+       IF( do_read_all_vars ) print *, "" 
+       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
+       IF( do_read_all_vars ) print *, "" 
 
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
@@ -5356,6 +5362,9 @@ CONTAINS
           END IF
 
        IF( do_read_all_vars ) CALL setup_mapping()
+       IF( do_read_all_vars ) print *, "" 
+       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
+       IF( do_read_all_vars ) print *, "" 
 
        END IF
 

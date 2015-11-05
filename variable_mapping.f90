@@ -78,7 +78,10 @@ MODULE variable_mapping
     !set_n_integrated, &   ! Accessors to set protected/private variables ERIC: needed in io_3d
     !set_var_name, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
     reset_mapping, &       ! Accessors to set protected/private variables ERIC: needed in io_3d
-    set_variable_name_format  ! ensure that the variable_name_fmt is set correctly
+    set_variable_name_format, &  ! ensure that the variable_name_fmt is set correctly
+    set_adapt, &                 ! Override, to be able to adjust adapt flags on the fly 
+    set_interpolate              ! Override, to be able to adjust interpolate flags on the fly 
+    
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
@@ -144,6 +147,36 @@ CONTAINS
     get_indice = search_registery( var_name )
 
   END FUNCTION
+
+
+  SUBROUTINE set_adapt( i_var, adapt ) 
+    USE error_handling
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: i_var        ! Variable index to change  
+    LOGICAL, INTENT(IN) :: adapt(0:1)   ! Flag to change to
+
+    !! Bounds and validity checking
+    IF( .NOT. indicesReady ) CALL error('WARNING: Cannot override adapt.  Variable mapping not set up yet') 
+    IF( i_var .LT. 1 .OR. i_var .GT. n_var ) CALL error('WARNING: Cannot override adapt: index out of bounds') 
+
+    n_var_adapt(i_var,0:1)          = adapt 
+
+  END SUBROUTINE set_adapt
+
+
+  SUBROUTINE set_interpolate( i_var, interpolate ) 
+    USE error_handling
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: i_var        ! Variable index to change  
+    LOGICAL, INTENT(IN) :: interpolate(0:1)   ! Flag to change to
+
+    !! Bounds and validity checking
+    IF( .NOT. indicesReady ) CALL error('WARNING: Cannot override interpolate.  Variable mapping not set up yet') 
+    IF( i_var .LT. 1 .OR. i_var .GT. n_var ) CALL error('WARNING: Cannot override interpolate: index out of bounds') 
+
+    n_var_interpolate(i_var,0:1)          = interpolate 
+
+  END SUBROUTINE set_interpolate
 
   SUBROUTINE sort_registery() 
     USE error_handling
