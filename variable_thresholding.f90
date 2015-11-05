@@ -78,7 +78,6 @@ MODULE VT !variable_thresholding
                                                             ! wavelet adaptation
                                                             ! using  spatial-variable-thresholding  to determine new adaptive grid
 
-
   !
   ! Case Dependent Variables for
   ! Initialization  of  Epsilon  
