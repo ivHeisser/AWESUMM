@@ -197,5 +197,58 @@ CONTAINS
 
   END SUBROUTINE write_curvilinear_mappings
 
+  ! Mapping library
+  ! These are prepackaged mappings for easy implementations in user case.
+  ! Since they are helper functions that do not access global variables, they can be called successively to compound algebraic transforms
+  ! Warning: there are no checks for proper use of transform_dir.  This must be performed by the user
+
+  ! A Tanh function for channel flow
+  FUNCTION channel_tanh( x_comp, nlocal, mesh_cluster_param, stretch_dir )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal, stretch_dir
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), INTENT(IN) :: mesh_cluster_param
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_tanh         ! Mapped coordinates output
+
+    channel_tanh = x_comp
+    IF ( dim .GE. stretch_dir ) THEN 
+       channel_tanh(:,stretch_dir) = 1.0_pr * ( 0.0_pr + TANH( mesh_cluster_param * 0.5_pr * x_comp(:,stretch_dir)  ) / TANH( mesh_cluster_param / 2.0_pr ) )
+    END IF
+
+  END FUNCTION channel_tanh
+
+  ! x_computational -> radius
+  ! y_computational -> theta 
+  FUNCTION cylindrical( x_comp, nlocal )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: cylindrical ! Mapped coordinates output
+
+    cylindrical = x_comp
+    IF ( dim .GE. 2 ) THEN 
+       cylindrical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) 
+       cylindrical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) 
+    END IF
+
+  END FUNCTION cylindrical 
+
+  ! x_computational -> radius
+  ! y_computational -> phi 
+  ! y_computational -> theta 
+  FUNCTION spherical( x_comp, nlocal )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: cylindrical ! Mapped coordinates output
+
+    cylindrical = x_comp
+    IF ( dim .GE. 3 ) THEN 
+       cylindrical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) * SIN(x_comp(:,3)) 
+       cylindrical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) * SIN(x_comp(:,3))
+       cylindrical(:,3) = x_comp(:,1) * COS(x_comp(:,3)) 
+    END IF
+
+  END FUNCTION spherical
 
 END MODULE curvilinear_mesh 
