@@ -26,6 +26,7 @@ CONTAINS
     USE user_case
     USE parallel
     USE debug_vars
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     INTEGER, INTENT (IN) :: nwlt_loc, ieq
@@ -140,6 +141,7 @@ CONTAINS
     USE pde
     USE user_case
     USE parallel
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_loc
@@ -185,6 +187,7 @@ CONTAINS
     USE io_3D_vars
     USE io_3D
     USE parallel
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc

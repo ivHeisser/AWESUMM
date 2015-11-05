@@ -88,9 +88,7 @@ MODULE user_case
   !LOGICAL :: NS ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  INTEGER :: nspc_lil, nspc_big
   LOGICAL :: GRAV, adaptAt
-  LOGICAL :: adaptbuoy, savebuoys
   LOGICAL ::  saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, saveNormS, adaptGradY, saveGradY, saveUtil  !4extra - this whole line
   INTEGER :: adaptvel 
   INTEGER :: adaptMagVort, adaptNormS
@@ -99,7 +97,7 @@ MODULE user_case
   INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: boundY, modczn, splitFBpress, stepsplit, savepardom
+  LOGICAL :: boundY, modczn, splitFBpress, stepsplit
   REAL (pr) ::  tempscl, specscl
   INTEGER ::  locnvar
   LOGICAL ::  adaptden, adapteng, adaptspc, adaptprs 
@@ -128,14 +126,16 @@ CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
     USE curvilinear
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
-    INTEGER :: i, idim, l, n_next   !4extra
+    INTEGER :: i, l
     CHARACTER(LEN=8) :: specnum  !4extra
+    CHARACTER (LEN=u_variable_name_len) :: specname 
+    LOGICAL :: tmp_flag
 
     !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
  
-    locnvar = dim+Nspec+1
  
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -144,302 +144,138 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim + 1 + Nspec      
+    ! Compressible flow variables
+    CALL register_var( 'Den_rho  ',  integrated=.TRUE.,  adapt=(/adaptden,adaptden/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    tmp_flag = (adaptvel .NE. 0) .AND. .NOT. adaptvelonly
+    CALL register_var( 'XMom  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'YMom  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'ZMom  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/adapteng,adapteng/),    interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    IF (Nspec>1) THEN
+       tmp_flag = (adaptspc) .AND. .NOT. adaptspconly
+       DO l=1,Nspecm      
+          WRITE (specnum,'(I8)') l          
+          WRITE (specname, u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+          CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_flag,tmp_flag/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+       END DO
+    END IF
+    CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/adaptprs,adaptprs/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
-    IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1 ! variable thresholding
-
-    n_integrated = n_integrated !+ n_var_SGS
-
-    
-    n_var_additional = 1   ! save pressure
-
-
-    IF (adapttmp) THEN
-       n_var_additional = n_var_additional + 1
-       nton = n_integrated + n_var_additional
+    ! Additional Variables
+    IF ( adapttmp ) THEN
+       CALL register_var( 'Temperature ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
     IF (adaptvelonly) THEN
-       IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
-       ALLOCATE (nvon(dim))
-       DO i=1,dim
-          n_var_additional = n_var_additional + 1
-          nvon(i) = n_integrated + n_var_additional
-       END DO
+       ! ERIC: req restart
+       CALL register_var( 'XVelocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+       IF( dim .GE. 2) CALL register_var( 'YVelocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+       IF( dim .GE. 3) CALL register_var( 'ZVelocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
     IF (adaptspconly .AND. Nspec > 1) THEN
-       IF (ALLOCATED(nson)) DEALLOCATE(nson)
-       ALLOCATE (nson(Nspecm))
        DO l=1,Nspecm
-          n_var_additional = n_var_additional + 1
-          nson(l) = n_integrated + n_var_additional
+          WRITE (specnum,'(I8)') l          
+          WRITE (specname, u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
+          CALL register_var( specname,       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        END DO
-    END IF
-
-    IF (savebuoys) THEN
-       n_var_additional = n_var_additional + 2
-       ndpx = n_integrated + n_var_additional - 1
-       nboy = n_integrated + n_var_additional
-    END IF
-
-    IF (savepardom) THEN
-       n_var_additional = n_var_additional + 1
-       ndom = n_integrated + n_var_additional
     END IF
 
     !4extra - need all these definitions
     IF( adaptMagVort .NE. 0 .or. saveMagVort ) THEN
-       n_var_additional = n_var_additional + 1
-       nmvt = n_integrated + n_var_additional
+       CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .NE. 0,adaptMagVort .NE. 0/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
-       n_var_additional = n_var_additional + 1
-       ncvt(:) = n_integrated + n_var_additional
+       CALL register_var( 'ComVort  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
     END IF
     IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
-       DO i=1,3
-          n_var_additional = n_var_additional + 1
-          ncvt(i) = n_integrated + n_var_additional
-       END DO
+       CALL register_var( 'ComVort_1  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+       CALL register_var( 'ComVort_2  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+       CALL register_var( 'ComVort_3  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
     END IF
     IF( adaptMagVel  .OR. saveMagVel  ) THEN
-       n_var_additional = n_var_additional + 1
-       nmvl = n_integrated + n_var_additional
+       CALL register_var( 'MagVel  ',       integrated=.FALSE.,  adapt=(/adaptMagVel,adaptMagVel/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveMagVel, req_restart=.FALSE. )
     END IF
     IF( adaptNormS .NE. 0 .OR. saveNormS   ) THEN
-       n_var_additional = n_var_additional + 1
-       nnms = n_integrated + n_var_additional
+       CALL register_var( 'NormS  ',       integrated=.FALSE.,  adapt=(/adaptNormS .NE. 0,adaptNormS .NE. 0/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
     END IF
-    IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
-    IF (Nspec>1) THEN
-       ALLOCATE(ngdy(Nspecm))
-       IF( adaptGradY   .OR. saveGradY   ) THEN
+
+    IF( adaptGradY   .OR. saveGradY   ) THEN
+       IF (Nspec>1) THEN
           DO l=1,Nspecm
-             n_var_additional = n_var_additional + 1
-             ngdy(l) = n_integrated + n_var_additional
+             WRITE (specnum,'(I8)') l          
+             WRITE (specname, u_variable_names_fmt) TRIM('GradY'//ADJUSTL(TRIM(specnum)))//'  '
+             CALL register_var( specname,       integrated=.FALSE.,  adapt=(/adaptGradY,adaptGradY/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveGradY, req_restart=.FALSE. )
           END DO
        END IF
     END IF
+
     IF (imask_obstacle) THEN
-       n_var_additional = n_var_additional + 1
-       nmsk = n_integrated + n_var_additional
+       CALL register_var( 'Mask  ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
     IF ( saveUtil) THEN 
-       n_var_additional = n_var_additional + 1
-       nutil = n_integrated + n_var_additional
+       CALL register_var( 'Utility  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
-    ! Spatial Adaptive Epsilon
-    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
-    END IF
+    CALL setup_mapping()
 
-    n_var = n_integrated + n_var_additional !--Total number of variables
-
-    n_var_exact = 0
-
-
-!***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel); ALLOCATE(nvel(dim))
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
     IF (Nspec>1) ALLOCATE(nspc(Nspecm))
 
-    nden = 1
-    DO i=1,dim 
-       nvel(i) = i+1
-    END DO
-    neng = dim+2
+    nden = get_index('Den_rho') 
+    nvel(1) = get_index('XMom') 
+    IF(dim .GE. 2) nvel(2) = get_index('YMom') 
+    IF(dim .GE. 3) nvel(3) = get_index('ZMom') 
+    neng = get_index('E_Total') 
     IF (Nspec>1) THEN
        DO i=1,Nspecm
-          nspc(i) = dim+2+i
+          WRITE (specnum,'(I8)') l          
+          WRITE (specname, u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+          nspc(i) = get_index(specname) 
        END DO
     END IF
  
-    n_next = neng + Nspecm + 1  !ERIC: how does this mesh with sgs module
-    IF( do_Adp_Eps_Spatial_Evol ) THEN
-       n_var_EpsilonEvol = n_next
-       n_next = n_next+1
-    END IF
-    nprs = n_integrated+1   !to move pressure after all integrated variables
+    nprs = get_index('Pressure') 
     n_var_pressure  = nprs !pressure
 
+    ! Additional Variables
+    nton = get_index('Temperature')
+    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
+    ALLOCATE (nvon(dim))
+    nvon(1) = get_index('XVelocity') 
+    IF(dim .GE. 2) nvon(2) = get_index('YVelocity') 
+    IF(dim .GE. 3) nvon(3) = get_index('ZVelocity') 
+    IF (ALLOCATED(nson)) DEALLOCATE(nson)
+    ALLOCATE (nson(Nspecm))
+    DO l=1,Nspecm
+          WRITE (specnum,'(I8)') l          
+          WRITE (specname, u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
+       nson(l) = get_index(specname) 
+    END DO
+    nmvt = get_index('MagVort')
+    IF( dim .EQ. 2 ) THEN
+       ncvt(:)= get_index('ComVort')  !ERIC 2 dim
+    ELSE IF ( dim .EQ. 3 ) THEN
+       ncvt(1)= get_index('ComVort_1') 
+       ncvt(2)= get_index('ComVort_2') 
+       ncvt(3)= get_index('ComVort_3') 
+    END IF
+    nmvl = get_index('MagVel')
+    nnms = get_index('NormS')
+    IF (ALLOCATED(ngdy)) DEALLOCATE(ngdy)
+    ALLOCATE(ngdy(Nspecm))
+    DO l=1,Nspecm
+       WRITE (specnum,'(I8)') l          
+       WRITE (specname, u_variable_names_fmt) TRIM('GradY'//ADJUSTL(TRIM(specnum)))//'  '
+       ngdy(l) = get_index( specname )
+    END DO
+    nmsk = get_index('Mask')
+    nutil = get_index('Utility')
+
+
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = nvel(1:dim)
-
-!    nden = dim+Nspec+1
-!    DO i=1,dim 
-!       nvel(i) = i
-!    END DO
-!    neng = dim+Nspec
-!    DO i=1,Nspecm
-!       nspc(i) = dim+i
-!    END DO
-!    nprs = dim+2+Nspec
-
-    nspc_lil = 1
-    nspc_big = 0
-    IF (Nspec>1) nspc_lil=nspc(1)
-    IF (Nspec>1) nspc_big=nspc(Nspecm)
-
-!******************************************************************************************************************
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    WRITE (u_variable_names(nden), u_variable_names_fmt) 'Den_rho  '
-    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'XMom  '
-    IF (dim.GE.2)WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'YMom  '
-    IF (dim.EQ.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'ZMom  '
-    WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
-    IF (Nspec>1) THEN
-       DO l=1,Nspecm      
-          WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Spec_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-    END IF
-    WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-
-
-    IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
-    IF (adaptvelonly) THEN
-       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'XVelocity  '
-       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'YVelocity  '
-       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'ZVelocity  '
-    END IF
-    IF (adaptspconly .AND. Nspec > 1) THEN
-       DO l=1,Nspecm      
-          WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(nson(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-    END IF
-
-    IF (savebuoys) THEN
-       WRITE (u_variable_names(ndpx), u_variable_names_fmt) 'dPdx  '
-       WRITE (u_variable_names(nboy), u_variable_names_fmt) 'Buoy  '
-    END IF
-    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
-    
-    !4extra - need all these definitions
-    IF( adaptMagVort .NE. 0 .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
-    IF( (adaptComVort .or. saveComVort) .AND. dim==2 )  WRITE (u_variable_names(ncvt(1)), u_variable_names_fmt) 'ComVort  '
-    IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
-       DO l=1,3
-          WRITE (specnum,'(I8)') l
-          WRITE (u_variable_names(ncvt(l)), u_variable_names_fmt) TRIM('ComVort_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-    END IF
-    IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
-    IF( adaptNormS .NE. 0   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
-    IF( (adaptGradY   .OR. saveGradY) .AND. Nspec > 1 ) THEN
-       DO l=1,Nspecm
-          WRITE (specnum,'(I8)') l
-          WRITE (u_variable_names(ngdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-    END IF
-
-    IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
-    IF ( saveUtil) WRITE (u_variable_names(nUtil), u_variable_names_fmt) 'Utility  '
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-    !
-    ! setup which components we will base grid adaptation on.
-    !
-    n_var_adapt = .FALSE. !intialize
-    IF (adaptden) n_var_adapt(nden,:)                  = .TRUE.
-    IF (adaptvel .NE. 0 ) n_var_adapt(nvel(1):nvel(dim),:)     = .TRUE.
-    IF (adapteng) n_var_adapt(neng,:)                  = .TRUE.
-    IF (adaptspc) n_var_adapt(nspc(1):nspc(Nspecm),:) = .TRUE.
-    IF (adaptprs) n_var_adapt(nprs,:)                  = .TRUE.
-
-    IF (adapttmp) n_var_adapt(nton,:)                  = .TRUE.
-    IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
-    IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nspc(1):nspc(Nspecm),:) = .FALSE.
-    IF (adaptspconly .AND. Nspec > 1) n_var_adapt(nson(1):nson(Nspecm),:) = .TRUE.
-
-    !IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
-    IF (adaptbuoy) n_var_adapt(nboy,:)    = .TRUE.
-
-    !4extra - adapt
-    IF( adaptMagVort .NE. 0 ) n_var_adapt(nmvt,:)                  = .TRUE.
-    IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)       = .TRUE.
-    IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
-    IF( adaptNormS .NE. 0 ) n_var_adapt(nnms,:)                  = .TRUE.
-    IF( adaptGradY .AND. Nspec > 1 ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
-
-    IF( imask_obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
-
-
-    !--integrated variables at first time level
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:nprs,:) = .TRUE.  
-    IF(imask_obstacle) n_var_interpolate(nmsk,:) = .TRUE.
-
-    IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
-    IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
-    IF (adaptspconly .AND. Nspec > 1) n_var_interpolate(nson(1):nson(Nspecm),:) = .TRUE.
-
-    IF (savebuoys) n_var_interpolate(ndpx,:)    = .TRUE.
-    IF (savebuoys) n_var_interpolate(nboy,:)    = .TRUE.
-
-    !4extra - need these
-    IF( saveMagVort ) n_var_interpolate(nmvt,:)                   = .TRUE.
-    IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)        = .TRUE.
-    IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
-    IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
-    IF( saveGradY .AND. Nspec > 1 ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
-    IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
-    IF( saveUtil    ) n_var_interpolate(nUtil,:)    = .TRUE.
- 
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln = .FALSE. !intialize
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save = .FALSE. !intialize 
-    n_var_save(1:nprs) = .TRUE. ! save all for restarting code
-
-    IF (adapttmp) n_var_save(nton) = .TRUE.
-    IF (savebuoys) n_var_save(ndpx)    = .TRUE.
-    IF (savebuoys) n_var_save(nboy)    = .TRUE.
-    IF (savepardom)  n_var_save(ndom)  = .TRUE.
-
-    !4extra - need these
-    IF( saveMagVort ) n_var_save(nmvt)     = .TRUE.
-    IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
-    IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
-    IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
-    IF( saveGradY .AND. Nspec > 1) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
-    IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
-    IF( saveUtil    ) n_var_save(nUtil)    = .TRUE.
-
-    !n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
-    n_var_req_restart = .FALSE. 
-    n_var_req_restart(1:n_integrated) = .TRUE.
-    n_var_req_restart(nprs) = .TRUE.
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
     !
     ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
@@ -450,6 +286,7 @@ CONTAINS
     IF(adaptvel .NE. 0 )  scaleCoeff(nvel(1:dim)) = VelScale
     IF(adaptMagVort .NE. 0 )  scaleCoeff(nmvt) = MagVortScale
     IF(adaptNormS .NE. 0 )  scaleCoeff(nnms) = NormSScale
+
    
     
     IF(hypermodel .NE. 0) THEN
@@ -489,6 +326,7 @@ CONTAINS
     !CALL user_setup_pde__VT
 
    !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
+!***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
 
 
   END SUBROUTINE  user_setup_pde
@@ -504,6 +342,7 @@ CONTAINS
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -516,6 +355,7 @@ CONTAINS
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
     USE penalization
     USE parallel 
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
@@ -1486,6 +1326,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC,addingon)
     USE penalization
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
@@ -1722,6 +1563,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
   SUBROUTINE user_project (u, p, nlocal, meth)
+    USE variable_mapping
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -1793,6 +1635,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     USE parallel
     USE penalization
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1911,8 +1754,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
 
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
-    call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
-    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
     call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
@@ -1924,7 +1765,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
     call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
 
-    call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
     call input_logical ('strainratecfl',strainratecfl,'stop', 'strainratecfl: T to use mod of strain rate |S| as timescale in cfl condition')
     call input_logical ('vorticitycfl', vorticitycfl,'stop', 'vorticitycfl: T to use mod of vorticity |omega| as timescale in cfl condition')
@@ -2269,29 +2109,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
           u(:,nson(i)) = u(:,nspc(i))/u(:,nden)
        END DO
     END IF
-    IF (savebuoys) THEN
-       u(:,ndpx) = u(:,nprs)
-       DO i=1,Nspecm
-          u(:,nspc(i)) = u(:,nspc(i))/u(:,nden)
-       END DO
-       IF (Nspec>1) THEN
-          CALL dpdx (u(:,ndpx),nwlt,u(:,nspc(1):nspc(Nspecm)),2*methpd+meth,j_lev,splitFBpress)
-       ELSE
-          CALL dpdx (u(:,ndpx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
-       END IF
-       DO i=1,Nspecm
-          u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
-       END DO
-       DO i=1,nwlt
-          mygr=gr_in(Nspec)
-          IF (Nspec>1) mygr=mygr*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspecm))) /u(i,nden)   ) 
-          DO j=1,Nspecm
-             mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
-          END DO
-          u(i,nboy) =  u(i,ndpx) + mygr*u(i,nden)
-       END DO
-       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
-    END IF
     IF( adaptMagVort .NE. 0 .OR. saveMagVort    &
             .OR. adaptComVort .OR. saveComVort  &
             .OR. adaptMagVel .OR. saveMagVel    &
@@ -2353,7 +2170,6 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
 
-       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
        IF (imask_obstacle) u(:,nmsk) = penal
   END SUBROUTINE user_additional_vars
@@ -2581,6 +2397,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     USE sizes
     USE pde
     USE curvilinear
+    USE curvilinear_mesh
+    USE variable_mapping 
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -2621,8 +2439,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     END IF
     ! ERIC: for regression testing
     v2(:,1:dim) = transform_vector_to_comp( ulocal(:,nvel(1:dim)) )
-    tmp_min = MINVAL( ABS( v2 - v1 ) ) 
-    tmp_max = MAXVAL( ABS( v2 - v1 ) ) 
+    tmp_min = MINVAL( ABS( v2 - v ) ) 
+    tmp_max = MAXVAL( ABS( v2 - v ) ) 
     CALL parallel_global_sum( REALMINVAL=tmp_min )
     CALL parallel_global_sum( REALMAXVAL=tmp_max )
     IF(par_rank .EQ. 0 ) PRINT *, 'regression testing for transform of vel vect to comp:', tmp_min, tmp_max
@@ -2757,6 +2575,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   END SUBROUTINE user_init_sgs_model
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
@@ -2777,6 +2596,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
+    USE variable_mapping
     IMPLICIT NONE
 
     ! Random noise

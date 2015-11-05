@@ -240,13 +240,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
-    REAL (pr), DIMENSION(1:nlocal,1:dim) :: cylindrical ! Mapped coordinates output
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: spherical ! Mapped coordinates output
 
-    cylindrical = x_comp
+    spherical = x_comp
     IF ( dim .GE. 3 ) THEN 
-       cylindrical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) * SIN(x_comp(:,3)) 
-       cylindrical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) * SIN(x_comp(:,3))
-       cylindrical(:,3) = x_comp(:,1) * COS(x_comp(:,3)) 
+       spherical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) * SIN(x_comp(:,3)) 
+       spherical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) * SIN(x_comp(:,3))
+       spherical(:,3) = x_comp(:,1) * COS(x_comp(:,3)) 
     END IF
 
   END FUNCTION spherical
