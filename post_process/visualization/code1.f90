@@ -86,7 +86,6 @@ PROGRAM res2vis
   ! Loop through each data file
   !A+O: 06.13.13 - check logic if the description in help in read_file_type_res2vis corresponds to the loop below.  Possible logical bug  with adding p0, p1, files.
   DO station_num = begin_station_num, end_station_num, step_station_num
-print *, "TRANSFORM_TO_REAL---------------------------------", TRANSFORM_TO_REAL
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
           PRINT *, 'Process station_num ',station_num
      

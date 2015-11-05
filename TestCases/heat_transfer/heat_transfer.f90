@@ -135,10 +135,13 @@ CONTAINS
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
-    DO i =1, nlocal
-       u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
-            /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
-    END DO
+
+    IF ( IC_restart_mode .EQ. 0 ) THEN
+       DO i =1, nlocal
+          u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+               /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+       END DO
+    END IF
 
   END SUBROUTINE user_initial_conditions
 

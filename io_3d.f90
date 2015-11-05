@@ -1785,14 +1785,7 @@ CONTAINS
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       !CALL reset_empty_mapping( len_uvars )  ! This may not be completely valid, depending on the flag do_read_all_vars 
        CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
-       !CALL set_n_var( n_var_rst_file ) ! n_var = n_var_rst_file
-       !IF (.NOT.ALLOCATED(u_variable_names)) THEN
-       !   ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-       !   CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-       !   u_variable_names = ''
-       !END IF
     END IF
 
     
@@ -2174,9 +2167,6 @@ CONTAINS
             CALL error ('Error in reading in some variables')
 
        IF( do_read_all_vars ) CALL setup_mapping()
-       IF( do_read_all_vars ) print *, "" 
-       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
-       IF( do_read_all_vars ) print *, "" 
        
     END IF
     ! --------------------------- end ---------------------------
@@ -2645,14 +2635,7 @@ CONTAINS
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
-       !CALL reset_empty_mapping( len_uvars )  ! This may not be completely valid, depending on the flag do_read_all_vars
        CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
-       !CALL set_n_var ( n_var_rst_file )     ! n_var = n_var_rst_file
-       !IF (.NOT.ALLOCATED(u_variable_names)) THEN
-       !   ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-       !   CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
-       !   u_variable_names = ''
-       !END IF
     END IF
 
     
@@ -3199,9 +3182,6 @@ CONTAINS
             CALL error ('Error in reading in some variables')
        
        IF( do_read_all_vars ) CALL setup_mapping()
-       IF( do_read_all_vars ) print *, "" 
-       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
-       IF( do_read_all_vars ) print *, "" 
 
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
@@ -5071,12 +5051,7 @@ CONTAINS
        PRINT *,'n_integrated_tmp',n_integrated_tmp
        IF(do_read_all_vars) THEN
           len_uvars = n_var_rst_file
-          !CALL reset_empty_mapping( len_uvars )  
           CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP?, ERIC: and this is only for do_read_all_vars 
-          !CALL set_n_var( n_var_rst_file ) ! n_var = n_var_rst_file
-          ! -- Allocate u_variable_names array 
-          !ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
-          !CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_0', len_uvars )
        END IF
 
        IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
@@ -5362,9 +5337,6 @@ CONTAINS
           END IF
 
        IF( do_read_all_vars ) CALL setup_mapping()
-       IF( do_read_all_vars ) print *, "" 
-       IF( do_read_all_vars ) print *, "READ ALL VARS==========" 
-       IF( do_read_all_vars ) print *, "" 
 
        END IF
 

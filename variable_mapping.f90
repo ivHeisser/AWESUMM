@@ -638,19 +638,10 @@ CONTAINS
   ! Clean slate approach to get around issues in io_3d
   SUBROUTINE reset_mapping( )
     IMPLICIT NONE
-    !INTEGER, INTENT(IN) :: nlocal  ! Number of variables to include in the empty mapping
 
     CALL reset_registry
     CALL reset_variable_mapping
     indices_ready = .FALSE.
-
-    !n_var = 0!nlocal
-    !n_integrated = 0
-    !n_var_additional = 0
-    !n_var_exact = 0
-
-    ! Allocate the mappings
-    !CALL alloc_variable_mappings
 
   END SUBROUTINE reset_mapping 
 
@@ -664,16 +655,9 @@ CONTAINS
 
   ! Helper function to reset the variable mappings
   SUBROUTINE reset_variable_mapping( )
-    !USE pde
-    !USE debug_vars
-    !USE penalization
     USE unused
     IMPLICIT NONE
 
-    ! ERIC: diagnostic, remove
-    print *, ''
-    print *, '  RESETTING MAPPINGS'
-    print *, ''
     n_var = 0
     n_integrated = 0
     n_var_additional = 0
