@@ -141,6 +141,7 @@ CONTAINS
     USE pde
     USE user_case
     USE parallel
+    USE curvilinear_mesh 
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -148,22 +149,25 @@ CONTAINS
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
+    REAL (pr), DIMENSION (1:nwlt,1:dim) :: v  ! velocity components for transformation 
     REAL (pr), DIMENSION (dim) :: cfl_all
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
 
     CALL user_cal_cfl ( use_default, u_loc, cfl_out)
 
-    ! ERIC: adjust for curvilinear
-
     IF( use_default ) THEN
        floor = 1e-12_pr
        cfl_out = floor
 
        CALL get_all_local_h (h_arr)
+       DO i = 1, nwlt
+          v(i,1:dim) = u_loc(i,1:dim)+Umn(1:dim) 
+       END DO
+       v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
 
        DO i = 1, nwlt
-          cfl_all(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+          cfl_all(1:dim) = ABS (v(i,1:dim) ) * dt/h_arr(1:dim,i)
           cfl_out = MAX (cfl_out, MAXVAL(cfl_all))
        END DO
     END IF ! IF( use_default )
