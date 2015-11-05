@@ -885,6 +885,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   FUNCTION user_mapping (nlocal, t_local )
     USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -892,10 +893,12 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
-    ! Cylindrical - 2D
+    ! channel boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-       user_mapping(:,2) = 1.0_pr * ( 0.0_pr + TANH( mesh_cluster_param * 0.5_pr * x(:,2)  ) / TANH( mesh_cluster_param / 2.0_pr ) )
+       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
     END IF
+
+   
 
     IF( transform_dir(1) .NE. 0 &
         .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN

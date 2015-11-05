@@ -160,6 +160,7 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  IF(use_transform) CALL curv_mesh_read_input 
   IF( (sgsmodel > 0) .AND. (do_const_diss .OR. do_const_k) ) THEN
      eps_run  = eps
      eps_expl = eps
@@ -181,6 +182,7 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
+  IF( use_transform ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
   ELSE
@@ -191,6 +193,7 @@ PROGRAM wavelet_transform
 
   CALL user_setup_pde( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
+  IF( use_transform ) CALL curv_mesh_finalize_setup() 
   IF(sgsmodel /=0)    CALL SGS_finalize_setup()
   IF(hypermodel /= 0) CALL hyper_finalize_setup()
   IF( use_dist )      CALL distance_finalize_setup()

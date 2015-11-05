@@ -45,6 +45,7 @@ M_vector = 4,3,4	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+use_transform = T
 transform_dir = 0,1,0
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)

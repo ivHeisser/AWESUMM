@@ -5,6 +5,9 @@ MODULE curvilinear_mesh
   USE sizes!, ONLY: nwlt 
   IMPLICIT NONE
 
+  ! Public var
+  LOGICAL, PUBLIC :: use_transform    ! Only used for routine control in main() 
+
   ! Protected variables
   INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
   

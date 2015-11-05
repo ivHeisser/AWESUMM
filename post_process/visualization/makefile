@@ -50,7 +50,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		autoCAD_geometry.o wavelet_3d.o parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		coord_mapping.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
-                wavelet_filters.o vector_util.o util_3d.o input_files_reader.o distance.o \
+                wavelet_filters.o vector_util.o util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
 		io.cc.o io_3d.o \
 		code_aux.o code1.o #$(CC_OBJ) db_tree_vars.o
 
