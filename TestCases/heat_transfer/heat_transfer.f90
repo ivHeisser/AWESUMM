@@ -61,13 +61,13 @@ CONTAINS
     END IF
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL register_var( 'T0 ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
     CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
     n_var_pressure  = get_index('pressure ')  
-    n_var_temp      = get_index('  T0    ')  
+    n_var_temp      = get_index('  T    ')  
 
     print *, 'n_pres, n_temp', n_var_pressure, n_var_temp
 

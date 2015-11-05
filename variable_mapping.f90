@@ -186,15 +186,16 @@ CONTAINS
   ! Sort the registry (Stable sort).  Variables with similar attributes are grouped together for proper functioning of the code.
   ! Within each group, variables marked for front loading are moved to the initial spaces (Stable sort).
   !   1) Integrated
-  !   2) Interpolated
+  !   1) Adapted 
+  !   2) Interpolated 
   !   3) Non-interpolated
   SUBROUTINE sort_registery() 
     USE error_handling
     IMPLICIT NONE
     TYPE(VARIABLE_REGISTER), ALLOCATABLE, DIMENSION(:) :: sorted_registers
     INTEGER :: i, j, block_start
-    INTEGER :: n_var_next, n_var_backfill, n_int, n_interp, n_add
-    INTEGER :: block_size(1:3)
+    INTEGER :: n_var_next, n_var_backfill
+    INTEGER :: block_size(1:4)
 
     ! Sort the registered variables  ! TODO: make this a stable sort.  The backfilling is reversing the order
     ALLOCATE( sorted_registers( n_vars_registered ) )
@@ -211,12 +212,29 @@ CONTAINS
         n_var_backfill = n_var_backfill - 1
       END IF    
     END DO
-    n_int = n_var_next - 1 
+    block_size(1) = n_var_next - 1 
 
     variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
     DO i = n_var_next,n_vars_registered
       variableRegisterArray(i) = sorted_registers(n_vars_registered - i + n_var_next)  ! correct order from backfill 
     END DO
+
+    ! sort adapted from non-adapted additional
+    n_var_backfill = n_vars_registered
+    DO i = n_var_next,n_vars_registered
+      IF ( COUNT( variableRegisterArray(i)%adapt(0:1) ) .GT. 0 ) THEN
+        sorted_registers(n_var_next) = variableRegisterArray(i)  
+        n_var_next = n_var_next + 1 
+      ELSE
+        sorted_registers(n_var_backfill) = variableRegisterArray(i)  
+        n_var_backfill = n_var_backfill - 1
+      END IF    
+    END DO
+    variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
+    DO i = n_var_next,n_vars_registered
+      variableRegisterArray(i) = sorted_registers(n_vars_registered - i + n_var_next)  ! correct order from backfill 
+    END DO
+    block_size(2) = n_var_next - 1 - SUM( block_size(1:1) )               ! Calculate number of adapted vars
 
     ! sort interpolated from non-interpolated additional
     n_var_backfill = n_vars_registered
@@ -233,17 +251,17 @@ CONTAINS
     DO i = n_var_next,n_vars_registered
       variableRegisterArray(i) = sorted_registers(n_vars_registered - i + n_var_next)  ! correct order from backfill 
     END DO
-    n_interp = n_var_next - 1 - n_int
-    n_add = n_vars_registered - n_var_next + 1
+    block_size(3) = n_var_next - 1 - SUM( block_size(1:2) )               ! Calculate number of adapted vars
+
+    block_size(4) = n_vars_registered - n_var_next + 1                    ! Final block of additional vars
 
     ! Check
-    IF( n_interp + n_add + n_int .NE. n_vars_registered ) CALL error('ERROR: failed counts in sort registry')
+    IF( SUM(block_size(1:4)) .NE. n_vars_registered ) CALL error('ERROR: failed counts in sort registry')
 
     ! Front load each section by flag
-    block_size(1:3) = (/n_int, n_interp, n_add/)
     block_start = 1
     n_var_next = 1
-    DO j = 1,3
+    DO j = 1,4
       DO i = block_start, block_start + block_size(j) - 1
         IF ( variableRegisterArray(i)%front_load ) THEN
           sorted_registers(n_var_next) = variableRegisterArray(i)  
