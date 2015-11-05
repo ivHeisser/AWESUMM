@@ -227,40 +227,26 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_setup_pde_register_VT () 
+  SUBROUTINE  setup_VT () 
     USE parallel
     IMPLICIT NONE
 
-    !
-    ! Allocate Logical map  for  spatial-variable-thresholding
-    !
-    ! n_var_adapt_eps = .FALSE.       ! intialize     Do NOT initialize.   Because if   do_Adp_Eps_Spatial=F    Then   n_var_adapt_eps   is NOT  Allocated  at all !!!! 
-    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &  
-    n_var_adapt_eps = .TRUE.
-
     IF(do_Adp_Eps_Spatial)CALL register_var( 'Epsilon  ', &
-      integrated=.TRUE., &  ! ERIC?
+      integrated=.FALSE., &  ! ERIC?
       adapt=(/.FALSE.,.FALSE./), &
-      interpolate=(/do_Adp_Eps_Spatial,do_Adp_Eps_Spatial/), &
+      interpolate=(/.TRUE.,.TRUE./), &
       exact=(/.FALSE.,.FALSE./), &
-      saved=do_Adp_Eps_Spatial, &
-      req_restart=do_Adp_Eps_Spatial )
+      saved=.TRUE., &
+      req_restart=.TRUE. )
 
-    IF(do_Adp_Eps_Spatial_Evol)CALL register_var( 'EpsilonEvol  ', &
-      integrated=.FALSE., & 
-      adapt=(/.FALSE.,.FALSE./), &
-      interpolate=(/do_Adp_Eps_Spatial_Evol,do_Adp_Eps_Spatial_Evol/), &
+    IF(do_Adp_Eps_Spatial_Evol)CALL register_var( 'Evolution  ', &
+      integrated=.TRUE., &           ! ERIC?
+      adapt=(/.FALSE.,.FALSE./), &   ! ERIC?
+      interpolate=(/.TRUE.,.TRUE./), &
       exact=(/.FALSE.,.FALSE./), &
-      saved=do_Adp_Eps_Spatial_Evol, &
+      saved=.TRUE., &
       req_restart=.FALSE. )
 
-
-#ifdef DEBUG_VT
-    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
-    IF (par_rank.EQ.0) &
-    PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
-    ENDIF
-#endif
 
     IF( do_Adp_Eps_Spatial ) THEN
        IF ( (Interpolation_Order .NE. 1) .AND. (Interpolation_Order .NE. 3) ) THEN
@@ -276,19 +262,40 @@ CONTAINS
 
 
 
-  END SUBROUTINE  user_setup_pde_register_VT
+  END SUBROUTINE  setup_VT
   
   
   
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_setup_indices_VT () 
+  SUBROUTINE  finalize_setup_VT () 
     USE parallel
     IMPLICIT NONE
 
-    IF(do_Adp_Eps_Spatial) n_var_epsilon = get_index('Epsilon  ')
-    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_index('EpsilonEvol  ')
+    IF(do_Adp_Eps_Spatial)      n_var_epsilon = get_index('Epsilon  ')
+    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_index('Evolution  ')
 
-  END SUBROUTINE  user_setup_indices_VT
+    !
+    ! Allocate Logical map  for  spatial-variable-thresholding
+    !
+    ! n_var_adapt_eps = .FALSE.       ! intialize     Do NOT initialize.   Because if   do_Adp_Eps_Spatial=F    Then   n_var_adapt_eps   is NOT  Allocated  at all !!!! 
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
+      ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+      n_var_adapt_eps = .TRUE.
+    END IF
+
+#ifdef DEBUG_VT
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
+    IF (par_rank.EQ.0) &
+    PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
+    ENDIF
+#endif
+
+    IF (verb_level.GT.1) THEN 
+      IF( do_Adp_Eps_Spatial )      PRINT *, 'n_var_Epsilon       ::  ',    n_var_Epsilon
+      IF( do_Adp_Eps_Spatial_Evol ) PRINT *, 'n_var_EpsilonEvol   ::  ',    n_var_EpsilonEvol 
+    END IF
+
+  END SUBROUTINE  finalize_setup_VT
   
   
   
