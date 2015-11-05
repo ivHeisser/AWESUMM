@@ -3487,6 +3487,7 @@ CONTAINS
     USE input_file_reader
     USE wavelet_filters_vars
     USE parallel                      ! par_size
+    USE distance 
     USE error_handling
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
@@ -4374,14 +4375,7 @@ CONTAINS
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
 
-    interpolate_dist = .FALSE. ! default value
-    IF(imask_obstacle) call input_logical ('interpolate_dist',interpolate_dist,'default', &
-         'if T calcualtes the distance function, otherwise interpolates it without calculating during time integration')
-
-    use_dist = .FALSE. ! default value
-    IF(imask_obstacle) call input_logical ('use_dist',use_dist,'default', &
-         'if T allocstes array and calcualtes, otherwise interpolates it without calculating during time integration')
-    IF(interpolate_dist) use_dist = .TRUE.
+    CALL distance_input() 
 
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &

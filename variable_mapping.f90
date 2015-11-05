@@ -377,15 +377,17 @@ CONTAINS
     IMPLICIT NONE
 
     n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
-    IF(interpolate_dist .AND. ndist == 0) THEN
-       n_var_additional = n_var_additional + 1
-       n_var = n_integrated + n_var_additional !--Total number of variables
-       ndist = n_var
-    END IF
-    IF(hypermodel /= 0) THEN
-       n_var_additional = n_var_additional + 1
-       n_var = n_integrated + n_var_additional !--Total number of variables
-    END IF
+
+    ! ERIC: can this setup be put into its own module?
+    !IF(interpolate_dist .AND. ndist == 0) THEN
+    !   n_var_additional = n_var_additional + 1
+    !   n_var = n_integrated + n_var_additional !--Total number of variables
+    !   ndist = n_var
+    !END IF
+    !IF(hypermodel /= 0) THEN
+    !   n_var_additional = n_var_additional + 1
+    !   n_var = n_integrated + n_var_additional !--Total number of variables
+    !END IF
 
     ! Spatial Adaptive Epsilon
     IF (verb_level.GT.1) THEN
@@ -438,13 +440,13 @@ CONTAINS
     !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
 
 
-    IF(ndist > 0) THEN
-        ! Fill in variable-name for ndist variable
-       WRITE (u_variable_names(ndist),   u_variable_names_fmt)  'Dist  '
-    END IF
-    IF(interpolate_dist .AND. ndist > 0) THEN
-       n_var_interpolate(ndist,:) = .TRUE.
-    END IF
+    !IF(ndist > 0) THEN
+    !    ! Fill in variable-name for ndist variable
+    !   WRITE (u_variable_names(ndist),   u_variable_names_fmt)  'Dist  '
+    !END IF
+    !IF(interpolate_dist .AND. ndist > 0) THEN
+    !   n_var_interpolate(ndist,:) = .TRUE.
+    !END IF
 
 
     ! Spatial Adaptive Epsilon

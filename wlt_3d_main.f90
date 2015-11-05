@@ -56,6 +56,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
+  USE distance 
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -183,21 +184,14 @@ PROGRAM wavelet_transform
   ELSE
      CALL SGS_setup()
   END IF
-  IF(hypermodel /= 0) THEN
-     CALL hyper_setup()
-  END IF
+  IF(hypermodel /= 0) CALL hyper_setup()
+  IF( use_dist ) CALL distance_setup()
 
   CALL user_setup_pde( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
-  IF(sgsmodel /=0) THEN
-     CALL SGS_finalize_setup()
-  END IF
-  IF(interpolate_dist) THEN ! ERIC: can this move to a module?
-     CALL set_interpolate( ndist, (/.TRUE.,.TRUE./))!n_var_interpolate(ndist,:)    = .TRUE.
-  END IF
-  IF(hypermodel /= 0) THEN
-     CALL hyper_finalize_setup()
-  END IF
+  IF(sgsmodel /=0)    CALL SGS_finalize_setup()
+  IF(hypermodel /= 0) CALL hyper_finalize_setup()
+  IF( use_dist )      CALL distance_finalize_setup()
 
   DO i=1,n_var        
      n_var_index(i) = i        
