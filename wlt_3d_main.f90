@@ -57,6 +57,7 @@ PROGRAM wavelet_transform
   USE default_mod
   USE parallel              ! MPI related subroutines
   USE curvilinear 
+  USE curvilinear_mesh 
   USE distance 
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
@@ -276,7 +277,7 @@ PROGRAM wavelet_transform
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
      END IF 
 
 
@@ -401,6 +402,7 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -473,7 +475,7 @@ PROGRAM wavelet_transform
         IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
      END IF 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -574,7 +576,7 @@ PROGRAM wavelet_transform
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
      END IF 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -714,6 +716,7 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
@@ -830,7 +833,7 @@ PROGRAM wavelet_transform
            IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
            ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
            CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-           curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+           curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
         END IF 
 
         !-- Update weights for area/volume associated with each wlt collocation point
@@ -1043,7 +1046,7 @@ PROGRAM wavelet_transform
      IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
      ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
      CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-     curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+     curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
   END IF 
 
   !--Set weights for area/volume associated with each wlt collocation point
@@ -1300,6 +1303,7 @@ PROGRAM wavelet_transform
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
@@ -1484,7 +1488,7 @@ PROGRAM wavelet_transform
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(nwlt,t)
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
      END IF 
 
      !--Update weights for area/volume associated with each wlt collocation point

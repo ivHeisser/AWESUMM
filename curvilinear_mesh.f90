@@ -1,15 +1,21 @@
 MODULE curvilinear_mesh 
   USE precision
   USE curvilinear
-  USE wlt_vars, ONLY: dim 
-  USE sizes, ONLY: nwlt 
+  USE wlt_vars!, ONLY: dim 
+  USE sizes!, ONLY: nwlt 
   IMPLICIT NONE
 
   ! Protected variables
   INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
   
   ! Public routines
-  PUBLIC :: curv_mesh_setup, curv_mesh_finalize_setup, curv_mesh_read_input, transform_vector_to_comp 
+  PUBLIC :: &
+       curv_mesh_setup, &
+       curv_mesh_finalize_setup, &
+       curv_mesh_read_input, &
+       transform_vector_to_comp, & 
+       form_curvilinear_jacobian,  &
+       write_curvilinear_mappings 
 
 CONTAINS
  
@@ -111,6 +117,85 @@ CONTAINS
     END IF
 
   END FUNCTION transform_vector_to_comp
+
+  ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
+  ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
+  FUNCTION form_curvilinear_jacobian( x_phys, nlocal)
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE error_handling 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)       :: x_phys 
+    INTEGER :: idim
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
+   
+    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
+    !transform_mapping = user_mapping(nlocal, t_local)
+    CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+
+    DO idim = 1,dim
+       IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,idim) = 0.0_pr
+          du(idim,:,1:dim) = 0.0_pr
+          du(idim,:,idim)  = 1.0_pr
+       END IF
+    END DO
+
+    IF( dim .EQ. 3) THEN
+      jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
+                          - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &
+                          + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
+      jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
+      form_curvilinear_jacobian(3,1,:) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
+      form_curvilinear_jacobian(3,2,:) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
+
+      form_curvilinear_jacobian(1,3,:) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
+      form_curvilinear_jacobian(2,3,:) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
+      form_curvilinear_jacobian(3,3,:) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
+           
+    ELSE IF( dim .EQ. 2) THEN
+
+      jacobian_det(:) =    du(1,:,1) * du(2,:,2) &
+                         - du(1,:,2) * du(2,:,1) 
+      jacobian_det(:) = 1.0_pr/jacobian_det(:)
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
+
+    ELSE IF( dim .EQ. 1) THEN
+      form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+    ELSE
+      CALL error( 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).' )
+    END IF
+   
+  END FUNCTION form_curvilinear_jacobian
+
+
+  ! Routine to write mappings to the u_vector
+  SUBROUTINE write_curvilinear_mappings( x_phys )
+    USE precision
+    USE curvilinear
+    USE field
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN)       :: x_phys 
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,n_map(1:dim)) = x_phys
+
+  END SUBROUTINE write_curvilinear_mappings
 
 
 END MODULE curvilinear_mesh 
