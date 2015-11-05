@@ -1224,7 +1224,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
              props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
           END DO
        END IF
-       IF ( user_mu_turb ) THEN 
+       IF ( user_smagorinsky ) THEN 
           props(:,1) = props(:,1) + user_mu_turb(:)
           props(:,2) = props(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
           props(:,3) = props(:,3) + user_mu_turb(:) / user_sc_turb
@@ -1431,7 +1431,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
         + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+S1)*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+S1)**2.0_pr  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
-       IF ( user_mu_turb ) THEN 
+       IF ( user_smagorinsky ) THEN 
           props_prev(:,1) = props_prev(:,1) + user_mu_turb(:)
           props_prev(:,2) = props_prev(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
           props_prev(:,3) = props_prev(:,3) + user_mu_turb(:) / user_sc_turb
@@ -1614,7 +1614,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
                + T_prev(:,1)**1.5_pr*( -(1.0_pr+S1)*T_p_diag(:,dim+1) )/(T_prev(:,1)+S1)**2.0_pr)  !kk', energy
        END DO
     END IF
-    IF ( user_mu_turb ) THEN 
+    IF ( user_smagorinsky ) THEN 
        props_prev(:,1) = props_prev(:,1) + user_mu_turb(:)
        props_prev(:,2) = props_prev(:,2) + cp_in(Nspec) * user_mu_turb(:) / user_pr_turb
        props_prev(:,3) = props_prev(:,3) + user_mu_turb(:) / user_sc_turb
@@ -2651,7 +2651,8 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     INTEGER                    :: i, imap, idim
     REAL (pr)                  :: flor
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou, visc_timescale
-    REAL (pr), DIMENSION(nwlt,dim) :: visc_local 
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt) :: visc_local
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij 
     REAL (pr), DIMENSION(nwlt)     :: Smod 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
@@ -2743,7 +2744,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     !IF(time_integration_method .NE. 1 .AND. time_integration_method .NE. 2) cfl_out = MAX(cfl_out,dt/Re/(min_h**2.0_pr)) !viscous length/time scale
     IF ( time_integration_method .EQ. TIME_INT_RK ) THEN
        visc_local = 1.0_pr / Re
-       IF ( user_mu_turb ) THEN visc_local(:) = visc_local(:) + user_mu_turb(:)
+       IF ( user_smagorinsky ) visc_local(:) = visc_local(:) + user_mu_turb(:)
        DO i=1,dim
           visc_timescale(:,i) = ( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt * visc_local(:) / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
           !visc_timescale(:,i) = SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) * dt / Re / ( h_arr(i,:) * h_arr(i,:) ) !viscous length/time scale
@@ -2850,7 +2851,7 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
 
     ! Set eddy viscosity
-    IF ( user_mu_turb ) CALL set_eddy_viscosity
+    IF ( user_smagorinsky ) CALL set_eddy_viscosity
 
 
 
@@ -3090,14 +3091,17 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
 
   ! Local subroutine for implementing a constant coefficient smagorinsky model
   SUBROUTINE set_eddy_viscosity() 
+    USE curvilinear
     IMPLICIT NONE
     INTEGER, SAVE        :: nlocal_last = 0
     REAL (pr), DIMENSION(1:nwlt) :: delta_local
     REAL(pr), DIMENSION(dim,nwlt) :: h_arr
 
-    REAL(pr), DIMENSION(dim,nwlt) :: v 
+    REAL(pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
+    REAL (pr) :: tmp_min, tmp_max
+    INTEGER :: i
 
     IF( nwlt /= nlocal_last) THEN
       IF( ALLOCATED(user_mu_turb) ) DEALLOCATE( user_mu_turb )
@@ -3111,18 +3115,41 @@ SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
     IF( ANY(transform_dir(1:dim)>0) ) THEN
        delta_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta_local
     END IF
+    tmp_min = MINVAL( delta_local )
+    tmp_max = MAXVAL( delta_local )
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF( par_rank .EQ. 0 ) PRINT *, 'delta_loc: ', tmp_min, tmp_max
 
     ! Calculate modulus of strain rate
     DO i = 1,dim
-       v(:,i) = u(:,nvel(i)) / u(:,nden)
+       v(1:nwlt,i) = u(1:nwlt,nvel(i)) / u(1:nwlt,nden)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    tmp_min = MINVAL( smod )
+    tmp_max = MAXVAL( smod )
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF( par_rank .EQ. 0 ) PRINT *, 'smod: ', tmp_min, tmp_max
 
     ! Calculate a damping function for a channel flow (reusing the local variable Sij)
-    s_ij(:,1) = 1.0_pr - EXP( -x(:,2)*Re_tau/user_van_driest ) 
+    s_ij(:,1) = 1.0_pr - EXP( -(1.0_pr - ABS(x(:,2)) )*Re_tau/user_van_driest ) 
+    tmp_min = MINVAL( s_ij(:,1) )
+    tmp_max = MAXVAL( s_ij(:,1) )
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF( par_rank .EQ. 0 ) PRINT *, 'damping: ', tmp_min, tmp_max
 
     ! Calculate the eddy viscosity
     user_mu_turb(:) = u(:,nden) * ( delta_local(:) * user_cs * s_ij(:,1) )**2 * smod(:)
+
+    tmp_min = MINVAL( user_mu_turb )
+    tmp_max = MAXVAL( user_mu_turb )
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF( par_rank .EQ. 0 ) PRINT *, 'Calc eddy viscosity: ', tmp_min, tmp_max, tmp_min*cp_in(Nspec)/user_pr_turb, tmp_max*cp_in(Nspec)/user_pr_turb
+
+
 
     nlocal_last = nwlt
 
