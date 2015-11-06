@@ -18,7 +18,14 @@ MODULE curvilinear_mesh
        curv_mesh_read_input, &
        transform_vector_to_comp, & 
        form_curvilinear_jacobian,  &
+       computational_dA,  &
        write_curvilinear_mappings 
+
+  ! Public coordinate mapping helper functions 
+  PUBLIC :: &
+        channel_tanh, &
+        cylindrical, &
+        spherical    
 
 CONTAINS
  
@@ -136,6 +143,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
+    INTEGER :: flag
    
     !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
     !transform_mapping = user_mapping(nlocal, t_local)
@@ -153,7 +161,14 @@ CONTAINS
       jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
                           - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &
                           + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
-      jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+      flag = 0
+      IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+      END IF
 
       form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
       form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
@@ -171,7 +186,15 @@ CONTAINS
 
       jacobian_det(:) =    du(1,:,1) * du(2,:,2) &
                          - du(1,:,2) * du(2,:,1) 
-      jacobian_det(:) = 1.0_pr/jacobian_det(:)
+      flag = 0
+      IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+      END IF
+
 
       form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
       form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
@@ -180,12 +203,40 @@ CONTAINS
       form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
 
     ELSE IF( dim .EQ. 1) THEN
-      form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+      flag = 0
+      IF ( MINVAL( ABS( du(1,:,1) ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+      END IF
     ELSE
       CALL error( 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).' )
     END IF
    
   END FUNCTION form_curvilinear_jacobian
+
+
+  ! Helper function to compute the computational space weights, dA, with checks
+  FUNCTION computational_dA( nlocal )
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE util_vars
+    USE error_handling 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal) :: computational_dA
+   
+    IF ( use_transform )  THEN
+      computational_dA(:) = dA(:)*calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal)
+    ELSE
+      computational_dA(:) = dA(:)
+    END IF
+   
+  END FUNCTION computational_dA
 
 
   ! Routine to write mappings to the u_vector
