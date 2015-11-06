@@ -7,7 +7,7 @@ MODULE distance
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
   
   INTEGER, PROTECTED :: ndist=0
-  LOGICAL, PROTECTED :: interpolate_dist, save_dist, use_dist
+  LOGICAL, PROTECTED :: interpolate_dist, save_dist, use_dist, adapt_dist
 
   PUBLIC :: distance_setup, distance_finalize_setup, distance_input
 
@@ -29,8 +29,7 @@ CONTAINS
        PRINT *, '************** Setting up distance function ****************'
     END IF
 
-    ! ERIC: req_restart?
-    CALL register_var( 'Dist  ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/interpolate_dist,interpolate_dist/), exact=(/.FALSE.,.FALSE./), saved=save_dist, req_restart=.FALSE. )
+    CALL register_var( 'Dist  ', .FALSE., adapt=(/adapt_dist,adapt_dist/), interpolate=(/interpolate_dist,interpolate_dist/), exact=(/.FALSE.,.FALSE./), saved=save_dist, req_restart=.FALSE. )
 
   END SUBROUTINE distance_setup
 
@@ -61,6 +60,10 @@ CONTAINS
     save_dist = .FALSE.
     IF(use_dist) call input_logical ('save_dist',save_dist,'default', &
          'if T save distance function to res files')
+
+    adapt_dist = .FALSE.
+    IF(use_dist) call input_logical ('adapt_dist',adapt_dist,'default', &
+         'if T adapt on the distance function')
 
   END SUBROUTINE distance_input
 

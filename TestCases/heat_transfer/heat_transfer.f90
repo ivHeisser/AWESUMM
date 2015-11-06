@@ -69,12 +69,7 @@ CONTAINS
     n_var_pressure  = get_index('pressure ')  
     n_var_temp      = get_index('  T    ')  
 
-    print *, 'n_pres, n_temp', n_var_pressure, n_var_temp
-
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-
-
+    ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
     IF (verb_level.GT.0) THEN
