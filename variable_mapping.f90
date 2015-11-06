@@ -418,6 +418,10 @@ CONTAINS
     u_variable_names(:) = ' '
 
 
+    ALLOCATE ( scaleCoeff(1:n_var) )
+    scaleCoeff = 1.0_pr
+
+
   END SUBROUTINE alloc_variable_mappings
 
   !
