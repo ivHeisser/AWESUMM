@@ -402,12 +402,10 @@ CONTAINS
    !  Setup the compressible pde equations: set mappings (indices, adapt, interpolate, save)
    !    start_integrated: indice in u-array to start the contiguous block of integrated compressible equations 
    !    start_additional: indice in u-array to start the contiguous block of additional compressible variables 
-   SUBROUTINE  compressible_finalize_setup_pde( start_integrated, start_additional )
+   SUBROUTINE  compressible_finalize_setup_pde()
       USE variable_mapping
       IMPLICIT NONE
-      INTEGER, INTENT(IN) :: start_integrated, start_additional
       INTEGER :: i, l   !4extra
-      INTEGER :: n_var_next
       CHARACTER(LEN=8) :: specnum  !4extra
       CHARACTER (LEN=u_variable_name_len) :: specname 
 

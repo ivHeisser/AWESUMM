@@ -83,6 +83,7 @@ MODULE user_case
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
@@ -99,40 +100,25 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    ! Set up compressible equation variable counts
-    CALL compressible_setup_pde_count( n_int_comp, n_add_comp )
-    n_integrated = n_int_comp
-    n_var_additional = n_add_comp
+    ! Set up compressible equation variables 
+    CALL compressible_setup_pde
 
-    IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
+    !IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
+    !n_integrated = n_integrated !+ n_var_SGS                    ! LES
 
-    n_integrated = n_integrated !+ n_var_SGS                    ! LES
-
-    ! Set up variable epsilon: where to put it? after compressible variables
-    IF( do_Adp_Eps_Spatial_Evol ) THEN
-       n_var_EpsilonEvol = n_int_comp + 1
-    END IF
-    
     IF (imask_obstacle) THEN
-       n_var_additional = n_var_additional + 1
-       nmsk = n_integrated + n_var_additional
+        CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
     IF ( saveUtil) THEN 
-       n_var_additional = n_var_additional + 1
-       n_util = n_integrated + n_var_additional
+        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
     ! Spatial Adaptive Epsilon
-    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
-    END IF
+    !IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
+    !    n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
+    !END IF
 
-    n_var = n_integrated + n_var_additional !--Total number of variables
-
-    n_var_exact = 0
-
-    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
 
 !******************************************************************************************************************
     !
@@ -140,66 +126,16 @@ CONTAINS
     !  Must be done after setting number of different types of variables
     !  and before setting logical variable mapping arrays
     !
-    CALL alloc_variable_mappings
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    IF (imask_obstacle) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'Mask  '
-    IF ( saveUtil) WRITE (u_variable_names(n_Util), u_variable_names_fmt) 'Utility  '
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-    !
-    ! setup which components we will base grid adaptation on.
-    !
-    n_var_adapt = .FALSE. !intialize
-    IF( imask_obstacle ) n_var_adapt(nmsk,:)                  = .TRUE.
-
-
-    !--integrated variables at first time level
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_prs,:) = .TRUE.  
-    IF(imask_obstacle) n_var_interpolate(nmsk,:) = .TRUE.
-
-    IF( imask_obstacle    ) n_var_interpolate(nmsk,:)    = .TRUE.
-    IF( saveUtil    ) n_var_interpolate(n_Util,:)    = .TRUE.
- 
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln = .FALSE. !intialize
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save = .FALSE. !intialize 
-
-    IF( imask_obstacle    ) n_var_save(nmsk)    = .TRUE.
-    IF( saveUtil    ) n_var_save(n_Util)    = .TRUE.
-
-    !n_var_req_restart = n_var_save !does not require hyperbolic module viscosity for restart
-    n_var_req_restart = .FALSE. 
-    n_var_req_restart(1:n_integrated) = .TRUE.
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    CALL setup_mapping() 
     scaleCoeff = 1.0_pr
+
+    ! Finalize setup of compressible equations 
+    CALL compressible_finalize_setup_pde
+    n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
+    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
+
+    nmsk = get_index('Mask') 
+    n_util = get_index('Utility') 
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -221,9 +157,6 @@ CONTAINS
 
     END IF
 
-    ! Setup all of the compressible equation variable indices
-    CALL compressible_setup_pde_map( 1, n_integrated + 1 ) 
-    n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -243,35 +176,6 @@ CONTAINS
 
    !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
 
-   ! Set stencils asymmetry for stability on curvilinear meshes
-   IF ( .FALSE. ) THEN
-     !**************** Predefine maximum assymetry allowed
-     !***********************************
-     !CALL set_max_assymetry   ! from wlt_vars module
-
-     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
-     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
-     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
-     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
-     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
-     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
-     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
-     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
-     !**********************************************************************************
-
-     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
-     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
-
-     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
-     END DO
-   END IF
-
   END SUBROUTINE  user_setup_pde
 
 
@@ -285,6 +189,7 @@ CONTAINS
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -295,6 +200,7 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
+    USE variable_mapping
     USE penalization
     USE parallel 
     IMPLICIT NONE
@@ -822,6 +728,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs_diag
 
   SUBROUTINE user_project (u, p, nlocal, meth)
+    USE variable_mapping
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -839,6 +746,7 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     USE parallel
     USE penalization
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1304,6 +1212,7 @@ END SUBROUTINE user_initial_conditions
     USE precision
     USE sizes
     USE pde
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1341,6 +1250,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_init_sgs_model
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
@@ -1361,6 +1271,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
+    USE variable_mapping
     IMPLICIT NONE
 
     ! Random noise
@@ -1454,6 +1365,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
+    USE variable_mapping
     IMPLICIT NONE
 
     CALL compressible_post_process() 
