@@ -1648,6 +1648,8 @@ CONTAINS
     USE sizes
     USE pde
     USE variable_mapping
+    USE curvilinear 
+    USE curvilinear_mesh 
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1655,11 +1657,11 @@ CONTAINS
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: gam, sos, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-    REAL (pr), DIMENSION (nwlt,2) :: bigU
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
 
@@ -1669,7 +1671,11 @@ CONTAINS
     cfl_out = flor
 
     CALL get_all_local_h (h_arr)
-  
+
+    ! Calculate contravarient of momentum vector to alighn with local computational coordinates
+    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
+ 
+    ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     gam(:) = cp_in(Nspec)
     sos(:) = 1.0_pr/MW_in(Nspec)
     IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
@@ -1686,9 +1692,20 @@ CONTAINS
     maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:)*SQRT(gam(:)))
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
+    ! Transformed acoustic characteristics on the computational grid
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       DO i=1,dim
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+       END DO
+    ELSE
+       DO i=1,dim
+          cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
+       END DO
+    END IF
+
     DO i=1,dim
-       cfl_conv(:,i) = ( ABS(ulocal(:,n_mom(i))/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
+       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
        cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
     CFLnonl = MAXVAL(cfl(:,:))
@@ -1699,22 +1716,35 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
 
-    ! ERIC: added Von Neuman analysis
+    ! Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
     props2(:) = bD_in(Nspec) !bD_Nspec
-    props3(:) = kk_in(Nspec) !kk_Nspec
+    props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec  !ERIC: why the use of cv?  Check nondimensionalization
     IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
     IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
-    IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec) !kk_Nspec
+    IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
     DO l=1,Nspecm
        props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
        props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
+       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(Nspec) !kk
     END DO
     ! ERIC: and check kinevisc and division by density and cv, see below
-    CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-    CFLspec = MAXVAL( 2.0_pr*dt*props2(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-    CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+    IF (kinevisc .GT. 0) THEN
+       CALL buffkine (gam(:), ulocal(:,n_den), ng)  ! ERIC: reuse of gamm is inappropriate
+       props1(:) = props1(:)*gam(:)
+    END IF
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:) *               MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+    ELSE
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+    END IF
+    CALL parallel_global_sum(REALMAXVAL=CFLvisc)
+    CALL parallel_global_sum(REALMAXVAL=CFLspec)
+    CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
     !ERIC: what is the point of this? 
     !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
@@ -1722,46 +1752,9 @@ CONTAINS
     !CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
     !CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
 
-    ! ERIC: why the division by density?:   mu / rho, but not for kinevisc? 
-    !props1(:) = mu_in(Nspec) !mu_Nspec
-    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
-    !DO l=1,Nspecm
-    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
-    !END DO
-    !IF (kinevisc .GT. 0) THEN
-    !   CALL buffkine (gam(:), ulocal(:,n_den), ng)
-    !   props1(:) = props1(:)*gam(:)
-    !END IF
-    !CFLbffv = MAXVAL(2.0_pr*dt*props1(:)/ulocal(:,n_den)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    !CALL parallel_global_sum(REALMAXVAL=CFLbffv)
+    ! ERIC: remove these
     CFLbffv = 0.0_pr
-
-    ! ERIC: why the division by cv and by density?:   kappa/(rho*cv)
-    !props1(:) = cp_in(Nspec) !cp_Nspec
-    !props2(:) = 1.0_pr/MW_in(Nspec) !R_Nspec
-    !props3(:) = kk_in(Nspec) !kk_Nspec
-    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    !IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
-    !IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec) !kk_Nspec
-    !DO l=1,Nspecm
-    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-    !   props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
-    !   props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
-    !END DO
-    !IF (kinevisc .GT. 0) props3(:) = props3(:)*gam(:)
-    !CFLbfft = MAXVAL(2.0_pr*dt*props3(:)/ulocal(:,n_den)/(props1(:)-props2(:))*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    !CALL parallel_global_sum(REALMAXVAL=CFLbfft)
     CFLbfft = 0.0_pr
-
-    ! ERIC: Removed above
-    !props3(:) = props1(:)
-    !props1(:) = bD_in(Nspec) !bD_Nspec
-    !IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
-    !DO l=1,Nspecm
-    !   props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-    !END DO
-    !CFLbffs = MAXVAL(2.0_pr*dt*props1(:)*SUM(1.0_pr/h_arr(:,:)**2,DIM=1)) !dt/Re_local/delta_local/rho_local
-    !CALL parallel_global_sum(REALMAXVAL=CFLbffs)
     CFLbffs = 0.0_pr
 
     CFLtemp = 0.0_pr
