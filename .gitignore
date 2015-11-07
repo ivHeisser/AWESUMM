@@ -33,4 +33,8 @@ results
 
 .DS_Store
 vorticity3
+svn
 .svn
+*.svn
+*~
+*.swp

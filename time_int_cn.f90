@@ -27,6 +27,7 @@ CONTAINS
     USE share_consts
     USE parallel
     USE penalization
+    USE variable_mapping
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in

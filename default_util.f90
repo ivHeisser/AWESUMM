@@ -26,6 +26,7 @@ CONTAINS
     USE user_case
     USE parallel
     USE debug_vars
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     INTEGER, INTENT (IN) :: nwlt_loc, ieq
@@ -99,6 +100,7 @@ CONTAINS
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+             scl_old(ie) = scl(ie) !save scl for this time step
              
              ! Save unmodified scale for temporal filtering
              scl_old(ie) = scl(ie) !save scl for this time step
@@ -139,12 +141,15 @@ CONTAINS
     USE pde
     USE user_case
     USE parallel
+    USE curvilinear_mesh 
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_loc
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
+    REAL (pr), DIMENSION (1:nwlt,1:dim) :: v  ! velocity components for transformation 
     REAL (pr), DIMENSION (dim) :: cfl_all
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
@@ -156,9 +161,13 @@ CONTAINS
        cfl_out = floor
 
        CALL get_all_local_h (h_arr)
+       DO i = 1, nwlt
+          v(i,1:dim) = u_loc(i,1:dim)+Umn(1:dim) 
+       END DO
+       v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
 
        DO i = 1, nwlt
-          cfl_all(1:dim) = ABS (u_loc(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+          cfl_all(1:dim) = ABS (v(i,1:dim) ) * dt/h_arr(1:dim,i)
           cfl_out = MAX (cfl_out, MAXVAL(cfl_all))
        END DO
     END IF ! IF( use_default )
@@ -182,6 +191,7 @@ CONTAINS
     USE io_3D_vars
     USE io_3D
     USE parallel
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc
@@ -395,6 +405,5 @@ CONTAINS
     !  END IF
 
   END SUBROUTINE place_pt_wlt_space
-
 
 END MODULE default_mod
