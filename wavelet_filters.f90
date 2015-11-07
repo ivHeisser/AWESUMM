@@ -1562,6 +1562,7 @@ CONTAINS
   !
   ! 
   SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
+    USE variable_mapping 
     USE parallel
     IMPLICIT NONE
     INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
