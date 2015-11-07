@@ -260,13 +260,10 @@ CONTAINS
 
 
 
-   !  Setup the compressible pde equations: obtain variable counts
-   !    Output:
-   !      n_var_int_comp - number of integrated compressible variables
-   !      n_var_add_comp - number of additional compressible variables
+   !  Setup the compressible pde equations, registering all of the variables
    SUBROUTINE  compressible_setup_pde () 
+      USE variable_mapping
       IMPLICIT NONE
-      INTEGER, INTENT(OUT) ::  n_var_int_comp, n_var_add_comp 
       INTEGER :: i, l   !4extra
       CHARACTER(LEN=8) :: specnum  !4extra
       CHARACTER (LEN=u_variable_name_len) :: specname 
@@ -287,24 +284,25 @@ CONTAINS
 
       ! Velocity
       tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
-      CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./), &  
+      CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./), &  
+      CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_flag, tmp_flag/),   interpolate=(/.TRUE.,.TRUE./), &
+      CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
-      CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/adapteng.GE.0,adapteng.GE.0/),    interpolate=(/.TRUE.,.TRUE./), &
+      tmp_adapt = (adapteng.GE. 0) .AND. .NOT. adaptengonly
+      CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Species
       IF (Nspec>1) THEN
-        tmp_flag = (adaptspc.GE.0) .AND. .NOT. adaptspconly
+        tmp_adapt = (adaptspc.GE.0) .AND. .NOT. adaptspconly
         DO l=1,Nspecm      
             WRITE (specnum,'(I8)') l          
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-            CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_flag,tmp_flag/),   interpolate=(/.TRUE.,.TRUE./), &
+            CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
                 exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
         END DO
       END IF
@@ -324,14 +322,18 @@ CONTAINS
 
       ! Velocity
       IF ( adaptmom .GT. 0 .AND. adaptvelonly ) THEN 
-        CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),&
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
       ! Specific Total Energy
       IF ( adapteng .GT. 0 .AND. adaptengonly ) THEN 
-        CALL register_var( 'Spec_Energy', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'Spec_Energy', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
       ! Species mass fraction 
@@ -339,39 +341,47 @@ CONTAINS
         DO l=1,Nspecm
           WRITE (specnum,'(I8)') l          
           WRITE (specname, u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
-          CALL register_var( specname,       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( specname,       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), & 
+              exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
         END DO
       END IF
 
       ! Magnitude of Vorticity 
       IF( adaptMagVort .GT. 0 .or. saveMagVort ) THEN
-        CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .NE. 0,adaptMagVort .NE. 0/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
+        CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .GT. 0,adaptMagVort .GT. 0/),   interpolate=(/saveMagVort,saveMagVort/), & 
+            exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
       END IF
 
       ! Components of Vorticity
       IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim==2 ) THEN
-        CALL register_var( 'ComVort  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+        CALL register_var( 'ComVort  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
       END IF
       IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim==3 ) THEN
-        CALL register_var( 'ComVort_1  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
-        CALL register_var( 'ComVort_2  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
-        CALL register_var( 'ComVort_3  ',  integrated=.FALSE.,  adapt=(/adaptComVort,adaptComVort/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+        CALL register_var( 'ComVort_1  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+        CALL register_var( 'ComVort_2  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+        CALL register_var( 'ComVort_3  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
       END IF
 
       ! Magnitude of velocity
-      IF( adaptMagVel .GT. 0  .OR. saveMagVel  )
+      IF( adaptMagVel .GT. 0  .OR. saveMagVel  ) THEN
         CALL register_var( 'MagVel  ',       integrated=.FALSE.,  adapt=(/adaptMagVel.GT.0,adaptMagVel.GT.0/),   interpolate=(/saveMagVel,saveMagVel/), &
             exact=(/.FALSE.,.FALSE./),   saved=saveMagVel, req_restart=.FALSE. )
       END IF
       
       ! Norm of the strain rate tensor
       IF( adaptNormS .GT. 0 .OR. saveNormS   ) THEN
-        CALL register_var( 'NormS  ',       integrated=.FALSE.,  adapt=(/adaptNormS .NE. 0,adaptNormS .NE. 0/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+        CALL register_var( 'NormS  ',       integrated=.FALSE.,  adapt=(/adaptNormS .GT. 0,adaptNormS .GT. 0/),   interpolate=(/saveNormS,saveNormS/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
       END IF
 
       ! Buoyancy
       IF ( adaptbuoy .GT. 0 .OR. savebuoys) THEN 
-        CALL register_var( 'Buoyancy ',       integrated=.FALSE.,  adapt=(/adaptNormS .NE. 0,adaptNormS .NE. 0/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+        CALL register_var( 'Buoyancy ',       integrated=.FALSE.,  adapt=(/adaptbuoy.NE. 0,adaptbuoy.NE. 0/),   interpolate=(/savebuoys,savebuoys/), &
+            exact=(/.FALSE.,.FALSE./),   saved=savebuoys, req_restart=.FALSE. )
       END IF
 
       ! Gradient of the species fraction
@@ -379,19 +389,21 @@ CONTAINS
         IF (Nspec>1) THEN
             DO l=1,Nspecm
               WRITE (specnum,'(I8)') l          
-              WRITE (specname, u_variable_names_fmt) TRIM('GradY'//ADJUSTL(TRIM(specnum)))//'  '
-              CALL register_var( specname,       integrated=.FALSE.,  adapt=(/adaptGradY,adaptGradY/),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveGradY, req_restart=.FALSE. )
+              WRITE (specname, u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
+              CALL register_var( specname,       integrated=.FALSE.,  adapt=(/adaptGradY.GT.0,adaptGradY.GT.0/), interpolate=(/saveGradY,saveGradY/), &
+                  exact=(/.FALSE.,.FALSE./),   saved=saveGradY, req_restart=.FALSE. )
             END DO
         END IF
       END IF
 
-   END SUBROUTINE  compressible_setup_pde_count
+   END SUBROUTINE  compressible_setup_pde
 
   
    !  Setup the compressible pde equations: set mappings (indices, adapt, interpolate, save)
    !    start_integrated: indice in u-array to start the contiguous block of integrated compressible equations 
    !    start_additional: indice in u-array to start the contiguous block of additional compressible variables 
-   SUBROUTINE  compressible_setup_pde_map( start_integrated, start_additional )
+   SUBROUTINE  compressible_finalize_setup_pde( start_integrated, start_additional )
+      USE variable_mapping
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: start_integrated, start_additional
       INTEGER :: i, l   !4extra
@@ -443,127 +455,68 @@ CONTAINS
       scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
       scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
 
-      ! Velocity  ! ERIC: make sure all variables have the conditional on their scale
+      ! Magnitude of Velocity 
       n_mvel = get_index('MagVel') 
       IF (adaptMagVel .GT. 0) scaleCoeff(n_mvel)             = magVelScale 
 
-
-!!!! ERIC: stopping point
-
-
       ! Specific energy
-      IF ( adapteng .GT. 0 .AND. adaptengonly ) THEN 
-        n_eon = n_var_next
-        n_var_next = n_var_next + 1
-        WRITE (u_variable_names(n_son(l)), u_variable_names_fmt) 'SpecEng' 
-        n_var_adapt(n_eng,:)         = .FALSE.
-        n_var_adapt(n_eon,:)         = .TRUE.
+      n_eon = get_index('Spec_Energy') 
+      IF( adaptengonly) THEN 
         scaleCoeff(n_eng)            = 1.0 
         scaleCoeff(n_eon)            = engScale
-        n_var_interpolate(n_eon,:)   = .TRUE.
       END IF
 
-      ! Species
+      ! Species Mass fractions
+      IF (ALLOCATED(n_son)) DEALLOCATE(n_son)
+      ALLOCATE (n_son(Nspecm))
+      DO l=1,Nspecm
+        WRITE (specnum,'(I8)') l          
+        WRITE (specname, u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
+        n_son(l) = get_index(specname) 
+      END DO
       IF ( adaptspc .GT. 0 .AND. adaptspconly .AND. Nspec > 1 ) THEN 
-        IF (ALLOCATED(n_son)) DEALLOCATE(n_son)
-        ALLOCATE (n_son(Nspecm))
-        DO l=1,Nspecm
-          n_son(l) = n_var_next
-          n_var_next = n_var_next + 1
-          WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(n_son(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
-        END DO
-        n_var_adapt(n_spc(1):n_spc(Nspecm),:)         = .FALSE.
-        n_var_adapt(n_son(1):n_son(Nspecm),:)         = .TRUE.
         scaleCoeff(n_spc(1):n_spc(Nspecm))            = 1.0 
         scaleCoeff(n_son(1):n_son(Nspecm))            = specScale 
-        n_var_interpolate(n_son(1):n_son(Nspecm),:)   = .TRUE.
-        !n_var_save(n_son(1):n_son(Nspecm)) = .TRUE.
-        !n_var_req_restart(n_son(1):n_son(Nspecm)) = .TRUE.
       END IF
 
       ! Buoyancy
-      IF ( adaptbuoy .GT. 0 .OR. savebuoys) THEN 
-        n_dpdx = n_var_next
-        n_var_next = n_var_next + 1
-        n_buoy = n_var_next
-        n_var_next = n_var_next + 1
-        WRITE (u_variable_names(n_dpdx), u_variable_names_fmt) 'dPdx  '
-        WRITE (u_variable_names(n_buoy), u_variable_names_fmt) 'Buoy  '
-        IF (adaptbuoy .GT. 0) n_var_adapt(n_buoy,:)    = .TRUE.
-        IF (adaptbuoy .GT. 0) scaleCoeff(n_buoy)       = buoyScale 
-        IF( savebuoys ) n_var_interpolate(n_dpdx,:)     = .TRUE.
-        IF( savebuoys ) n_var_interpolate(n_buoy,:)     = .TRUE.
-        IF (savebuoys) n_var_save(n_dpdx)               = .TRUE.
-        IF (savebuoys) n_var_save(n_buoy)               = .TRUE.
-        IF (savebuoys) n_var_req_restart(n_dpdx)        = .TRUE.
-        IF (savebuoys) n_var_req_restart(n_buoy)        = .TRUE.
-      END IF
+      !n_dpdx = n_var_next   !ERIC: dpdx removed?
+      !IF( savebuoys ) n_var_interpolate(n_dpdx,:)     = .TRUE.
+      !IF (savebuoys) n_var_save(n_dpdx)               = .TRUE.
+      !IF (savebuoys) n_var_req_restart(n_dpdx)        = .TRUE.
+      n_buoy = get_index('Buoyancy')
+      IF (adaptbuoy .GT. 0) scaleCoeff(n_buoy)       = buoyScale 
 
       ! Magnitude of Vorticity
-      IF( adaptMagVort .GT. 0 .or. saveMagVort ) THEN 
-        n_mvort = n_var_next
-        n_var_next = n_var_next + 1
-        WRITE (u_variable_names(n_mvort), u_variable_names_fmt) 'MagVort  '
-        IF( adaptMagVort .GT. 0) n_var_adapt(n_mvort,:)         = .TRUE.
+        n_mvort = get_index('MagVort') 
         IF (adaptMagVort .GT. 0) scaleCoeff(n_mvort)            = magVortScale 
-        IF( saveMagVort ) n_var_interpolate(n_mvort,:)    = .TRUE.
-        IF( saveMagVort ) n_var_save(n_mvort)             = .TRUE.
-        IF( saveMagVort ) n_var_req_restart(n_mvort)      = .TRUE.
-      END IF
 
       ! Components of vorticity
-      IF( (adaptComVort .GT. 0 .or. saveComVort) ) THEN 
-        IF (ALLOCATED(n_cvort)) DEALLOCATE(n_cvort)
-        IF ( dim == 2 ) THEN
-          ALLOCATE( n_cvort(1) )
-          n_cvort(:) = n_var_next
-          n_var_next = n_var_next + 1
-          WRITE (u_variable_names(n_cvort(1)), u_variable_names_fmt) 'ComVort  '
-        ELSE IF ( dim == 3 ) THEN
-          ALLOCATE( n_cvort(3) )
-          DO i=1,3
-            n_cvort(i) = n_var_next
-            n_var_next = n_var_next + 1
-            WRITE (specnum,'(I8)') l
-            WRITE (u_variable_names(n_cvort(l)), u_variable_names_fmt) TRIM('ComVort_'//ADJUSTL(TRIM(specnum)))//'  '
-          END DO
-        END IF 
-        IF( adaptComVort .GT. 0 ) n_var_adapt(n_cvort(1):n_cvort(3),:)       = .TRUE.
-        IF (adaptComVort .GT. 0) scaleCoeff(n_cvort)            = comVortScale 
-        IF( saveComVort ) n_var_interpolate(n_cvort(1):n_cvort(3),:)  = .TRUE.
-        IF( saveComVort ) n_var_save(n_cvort(1):n_cvort(3))           = .TRUE.
-        IF( saveComVort ) n_var_req_restart(n_cvort(1):n_cvort(3))    = .TRUE.
+      IF (ALLOCATED(n_cvort)) DEALLOCATE(n_cvort)
+      IF( dim .EQ. 2) THEN
+        ALLOCATE( n_cvort(1) )
+        n_cvort(:) = get_index('ComVort') 
+      ELSE IF ( dim .EQ. 3 ) THEN
+        ALLOCATE( n_cvort(3) )
+        n_cvort(1) = get_index('ComVort_1') 
+        n_cvort(2) = get_index('ComVort_2') 
+        n_cvort(3) = get_index('ComVort_3') 
       END IF
+      IF (adaptComVort .GT. 0) scaleCoeff(n_cvort(:))            = comVortScale 
 
       ! Modulus of strain-rate
-      IF( adaptNormS .GT. 0   .OR. saveNormS   ) THEN 
-        n_mods = n_var_next
-        n_var_next = n_var_next + 1
-        WRITE (u_variable_names(n_mods), u_variable_names_fmt) 'NormS  '
-        IF( adaptNormS .GT. 0   ) n_var_adapt(n_mods,:)                  = .TRUE.
-        IF (adaptNormS .GT. 0) scaleCoeff(n_mods)            = normSScale 
-        IF( saveNormS   ) n_var_interpolate(n_mods,:)             = .TRUE.
-        IF( saveNormS   ) n_var_save(n_mods)                      = .TRUE.
-        IF( saveNormS   ) n_var_req_restart(n_mods)               = .TRUE.
-      END IF
+      n_mods = get_index( 'NormS' ) 
+      IF (adaptNormS .GT. 0) scaleCoeff(n_mods)            = normSScale 
 
       ! Grad species
-      IF( ( adaptGradY .GT. 0   .OR. saveGradY ) .AND. Nspec > 1 ) THEN 
-        IF (ALLOCATED(n_gdy)) DEALLOCATE(n_gdy)
-        ALLOCATE(n_gdy(Nspecm))
-        DO l=1,Nspecm
-          n_gdy(l) = n_var_next
-          n_var_next = n_var_next + 1
-          WRITE (specnum,'(I8)') l
-          WRITE (u_variable_names(n_gdy(l)), u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
-        END DO
-        IF( adaptGradY .GT. 0   ) n_var_adapt(n_gdy(1):n_gdy(Nspecm),:)        = .TRUE.
-        IF (adaptGradY .GT. 0) scaleCoeff(n_gdy)            = gradYScale 
-        IF( saveGradY   ) n_var_interpolate(n_gdy(1):n_gdy(Nspecm),:)   = .TRUE.
-        IF( saveGradY   ) n_var_save(n_gdy(1):n_gdy(Nspecm))            = .TRUE.
-        IF( saveGradY   ) n_var_req_restart(n_gdy(1):n_gdy(Nspecm))     = .TRUE.
-      END IF
+      IF (ALLOCATED(n_gdy)) DEALLOCATE(n_gdy)
+      ALLOCATE(n_gdy(Nspecm))
+      DO l=1,Nspecm
+        WRITE (specnum,'(I8)') l
+        WRITE (specname, u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
+        n_gdy(l) = get_index(specname) 
+      END DO
+      IF (adaptGradY .GT. 0) scaleCoeff(n_gdy(:))            = gradYScale 
 
       IF (par_rank.EQ.0) THEN
          PRINT *, 'n_var_integrated_compressible = ',n_var_integrated_compressible 
@@ -574,7 +527,7 @@ CONTAINS
          PRINT *, '****************************************************'
       END IF
 
-  END SUBROUTINE  compressible_setup_pde_map
+  END SUBROUTINE  compressible_finalize_setup_pde
 
 
 
@@ -1185,6 +1138,7 @@ CONTAINS
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
@@ -1518,6 +1472,7 @@ CONTAINS
   ! 
   SUBROUTINE compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1694,6 +1649,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
