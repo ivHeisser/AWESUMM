@@ -194,7 +194,6 @@ MODULE user_case
   USE input_file_reader
   USE io_3D_vars
   USE pde
-  USE variable_mapping 
   USE share_consts
   USE share_kry
   USE sizes
@@ -263,6 +262,7 @@ CONTAINS
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE curvilinear
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -521,6 +521,7 @@ END SUBROUTINE user_read_command_line_input
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -534,6 +535,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -882,6 +884,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE user_algebraic_BC_rhs
 
   SUBROUTINE user_project (u, p, nlocal, meth)
+    USE variable_mapping 
     !--Makes u divergence free
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
@@ -1195,6 +1198,7 @@ END SUBROUTINE user_read_command_line_input
 
 
   FUNCTION user_rhs (u_integrated,p)
+    USE curvilinear
     USE penalization
 !    USE parallel                                       !!! by Giuliano
     USE elliptic_vars                                  !!! by Giuliano
@@ -1376,6 +1380,7 @@ END SUBROUTINE user_read_command_line_input
   ! u_prev == u_prev_timestep_loc
 
   FUNCTION user_Drhs (u, u_prev, meth)
+    USE curvilinear
     USE penalization
     USE elliptic_vars                                  !!! by Giuliano
 !    USE parallel                                       !!! by Giuliano
@@ -1563,6 +1568,7 @@ END SUBROUTINE user_read_command_line_input
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
+    USE curvilinear
     USE penalization
 !    USE parallel                                       !!! by Giuliano
     USE elliptic_vars                                  !!! by Giuliano
@@ -1771,6 +1777,7 @@ END SUBROUTINE user_read_command_line_input
 
   FUNCTION user_mapping (nlocal, t_local )
     USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -1869,6 +1876,7 @@ END SUBROUTINE user_read_command_line_input
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
     USE precision
+    USE variable_mapping 
 !    USE fft_module
 !    USE spectra_module
     USE db_tree
@@ -2372,6 +2380,7 @@ END SUBROUTINE user_read_command_line_input
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
 !    USE parallel
+    USE variable_mapping 
     USE curvilinear
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
@@ -2409,6 +2418,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE user_cal_cfl
   
   SUBROUTINE  user_sgs_force ( u, nlocal)
+    USE variable_mapping 
     IMPLICIT NONE
     INTEGER,                         INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u

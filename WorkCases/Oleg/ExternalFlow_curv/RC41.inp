@@ -62,14 +62,14 @@ M_vector 	 = 164, 121, 2	#  Mx, My, Mz
 j_mn_init  = 1             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 1                  #  4 force j_lev == j_lev_init when initializing
 J_MN 	   = 1         		#  4 J_MN
-J_MX 	   = 3        		#  8 J_MX
+J_MX 	   = 2        		#  8 J_MX
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20        	        #  J_FILT
 j_zn       = 1                  #  6 
 j_tree_root= 1 
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
-use_transform = F
+use_transform = T
 transform_dir    = 1,1,0        #  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping
 
 tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
