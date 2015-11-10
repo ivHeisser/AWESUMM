@@ -41,11 +41,9 @@ MODULE equations_compressible
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
 
   ! Public variables
-  ! Array indices identifying integrated variables within the solution array
-  INTEGER, PRIVATE :: &
-       n_var_compressible = 0,            &  ! Total number of variables introduced in the compressible equations 
-       n_var_integrated_compressible = 0, &  ! Number of integrated compressible variables
-       n_var_additional_compressible = 0     ! Number of additional compressible variables
+  ! Flag for eddy viscosity terms to be directly added in
+  LOGICAL, PUBLIC :: use_comp_eddy_viscosity = .FALSE. 
+
 
   ! Nondimensional numbers: ERIC: should all of these be private?
   !REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
@@ -424,8 +422,6 @@ CONTAINS
       CHARACTER(LEN=8) :: specnum  !4extra
       CHARACTER (LEN=u_variable_name_len) :: specname 
 
-      scaleCoeff = 1.0_pr
-
       ! Allocate variable indices
       IF (ALLOCATED(n_mom)) DEALLOCATE(n_mom)
       IF (ALLOCATED(n_spc)) DEALLOCATE(n_spc)
@@ -534,7 +530,6 @@ CONTAINS
       IF (adaptGradY .GT. 0) scaleCoeff(n_gdy(:))            = gradYScale 
 
       IF (par_rank.EQ.0) THEN
-         PRINT *, 'n_var_integrated_compressible = ',n_var_integrated_compressible 
          PRINT *, '*******************Variable Names*******************'
          DO i = 1,n_var
             WRITE (*, u_variable_names_fmt) u_variable_names(i)
@@ -1704,7 +1699,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
-    REAL (pr), DIMENSION(nwlt) :: gam, sos, props1, props2, props3
+    REAL (pr), DIMENSION(nwlt) :: gam, sos, props1, props2, props3, props4
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
