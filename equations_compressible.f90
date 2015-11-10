@@ -55,6 +55,9 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
   REAL (pr), PROTECTED :: F_compress     ! Compressibility factor 
 
+  LOGICAL, PROTECTED :: use_comp_eddy_visc = .FALSE.
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
+
   LOGICAL, PROTECTED :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PROTECTED :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
@@ -769,6 +772,11 @@ CONTAINS
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
+       IF ( use_comp_eddy_viscosity ) THEN
+          props(:,1) = props(:,1) + mu_turb 
+          props(:,2) = props(:,2) + kk_turb 
+          IF(Nspec.GT.1) props(:,3) = props(:,3) + bD_turb 
+       END IF
        IF (kinevisc .GT. 0) THEN
           CALL buffkine (p, u_integrated(:,n_den), ng)
           props(:,1) = props(:,1)*p(:)
@@ -986,6 +994,14 @@ CONTAINS
           props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l)  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
+       IF ( use_comp_eddy_viscosity ) THEN
+          props_prev(:,1) = props_prev(:,1) + mu_turb 
+          props_prev(:,2) = props_prev(:,2) + kk_turb 
+          IF(Nspec.GT.1) props_prev(:,3) = props_prev(:,3) + bD_turb 
+          props(:,1) = props(:,1) + mu_turb 
+          props(:,2) = props(:,2) + kk_turb 
+          IF(Nspec.GT.1) props(:,3) = props(:,3) + bD_turb 
+       END IF
        IF (kinevisc .GT. 0) THEN
           CALL buffkine (p_prev, u_prev(:,n_den), ng)
           CALL buffkine (p,      u_p(:,n_den),    ng)
@@ -1182,6 +1198,11 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)  !kk0
        props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
+    IF ( use_comp_eddy_viscosity ) THEN
+       props_prev(:,4) = props_prev(:,4) + mu_turb 
+       props_prev(:,5) = props_prev(:,5) + kk_turb 
+       IF(Nspec.GT.1) props_prev(:,6) = props_prev(:,6) + bD_turb 
+    END IF
     IF (kinevisc .GT. 0) THEN
        CALL buffkine (props_prev(:,3), u_prev(:,n_den), ng)
        props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
@@ -1756,6 +1777,11 @@ CONTAINS
        props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
        props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(Nspec) !kk
     END DO
+    IF ( use_comp_eddy_viscosity ) THEN
+       props1 = props1 + mu_turb 
+       props2 = props2 + kk_turb 
+       IF(Nspec.GT.1) props3 = props3 + bD_turb 
+    END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
        CALL buffkine (gam(:), ulocal(:,n_den), ng)  ! ERIC: reuse of gamm is inappropriate
