@@ -2382,6 +2382,7 @@ END SUBROUTINE user_read_command_line_input
 !    USE parallel
     USE variable_mapping 
     USE curvilinear
+    USE curvilinear_mesh 
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -2402,11 +2403,15 @@ END SUBROUTINE user_read_command_line_input
 
     !curvilinear velocity:
 
-    DO i =1, nwlt
-       DO i_map = 1, dim
-          v(i,i_map) =    SUM(curvilinear_jacobian(1:dim,i_map,i) * (u(i,1:dim)+Umn(1:dim))) 
-       END DO
+    !DO i =1, nwlt
+    !   DO i_map = 1, dim
+    !      v(i,i_map) =    SUM(curvilinear_jacobian(1:dim,i_map,i) * (u(i,1:dim)+Umn(1:dim))) 
+    !   END DO
+    !END DO
+    DO i = 1, nwlt
+       v(i,1:dim) = u(i,1:dim)+Umn(1:dim) 
     END DO
+    v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
     
     DO i = 1, nwlt
        cfl(1:dim) = ABS (v(i,1:dim)) * dt/h_arr(1:dim,i)
