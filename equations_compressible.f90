@@ -1754,7 +1754,7 @@ CONTAINS
     DO l=1,Nspecm
        props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
        props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(Nspec) !kk
+       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(l) !kk
     END DO
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
