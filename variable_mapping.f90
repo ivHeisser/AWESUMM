@@ -329,6 +329,8 @@ CONTAINS
           n_var_req_restart(i)        = variableRegisterArray(i)%req_restart
        END DO
 
+       n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+
        ! Run some checks
        CALL check_setup_pde
     END IF 
