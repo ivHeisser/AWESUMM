@@ -278,26 +278,26 @@ CONTAINS
     !------------ registering variables 
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL register_var( 'U ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    IF( dim >= 2 ) CALL register_var( 'V ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    IF( dim >= 3 ) CALL register_var( 'W ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'P ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    IF( imask_obstacle ) CALL register_var( 'Mask ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    CALL register_var( ' U ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( dim >= 2 ) CALL register_var( ' V ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( dim >= 3 ) CALL register_var( ' W ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( ' P ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( imask_obstacle ) CALL register_var( ' Mask ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
-    IF( adaptMagVort .OR. saveMagVort) CALL register_var( 'modWij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptMagVort/),   interpolate=(/saveMagVort,saveMagVort/),   exact=(/.FALSE.,.FALSE./),   saved= saveMagVort, req_restart=.FALSE. )
-    IF( adaptNormS .OR. saveNormS) CALL register_var( 'modSij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptNormS/),   interpolate=(/saveNormS,saveNormS/),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
-    IF( adaptMagVel ) CALL register_var( 'modVel ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( adaptMagVort .OR. saveMagVort) CALL register_var( ' modWij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptMagVort/),   interpolate=(/saveMagVort,saveMagVort/),   exact=(/.FALSE.,.FALSE./),   saved= saveMagVort, req_restart=.FALSE. )
+    IF( adaptNormS .OR. saveNormS) CALL register_var( ' modSij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptNormS/),   interpolate=(/saveNormS,saveNormS/),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+    IF( adaptMagVel ) CALL register_var( ' modVel ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     IF( saveVort) THEN     
        IF(dim == 2) THEN
-          CALL register_var( 'Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        ELSE IF(dim == 3) THEN
-          CALL register_var( 'Vort_x ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-          CALL register_var( 'Vort_y ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-          CALL register_var( 'Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_x ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_y ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        END IF
     END IF
-    IF( saveDelta) CALL register_var( 'Delta ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-    IF( saveNormGradVort) CALL register_var( 'NormGradVort ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveDelta) CALL register_var( ' Delta ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveNormGradVort) CALL register_var( ' NormGradVort ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
     CALL setup_VT
 
@@ -306,7 +306,7 @@ CONTAINS
     CALL finalize_setup_VT
     CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_pressure  = get_index('pressure ')  
+    n_var_pressure  = get_index('P ')  
     n_var_mask      = get_index('Mask    ')  
     IF( adaptMagVort .or. saveMagVort ) n_var_modvort = get_index('modWij    ')  
     IF( adaptNormS .OR. saveNormS) n_var_modSij = get_index('modSij    ')  
