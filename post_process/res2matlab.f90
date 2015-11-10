@@ -11,6 +11,7 @@ PROGRAM res2matlab
   USE io_3D_vars           ! DO_READ_ALL_VARS_FALSE
   USE io_3D                ! read_solution_dim, read_solution, clean_write
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
 ! INTEGER,   ALLOCATABLE :: i_p(:), xyz(:)                  ! auxiliary arrays for coordinate transform           !AR 2/23/2011! commented by AR
@@ -40,7 +41,8 @@ PROGRAM res2matlab
 
   
   ! make format for reading u_variable_names_fmt
-  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  CALL set_variable_name_format()
   
   ! READ ARGUMENTS
   OPEN(1,FILE='inp.dat',STATUS='OLD')
@@ -71,9 +73,11 @@ PROGRAM res2matlab
   
 
      mag =  0
-     ALLOCATE (u_variable_names(1) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = plot_component
+     !ALLOCATE (u_variable_names(1) )
+     !u_variable_names(:) = ' '
+     !u_variable_names(1) = plot_component
+     CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
+     CALL setup_mapping()
   
 
   ! set global parameters to be used directly in read_solution

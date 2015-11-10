@@ -4441,6 +4441,7 @@ CONTAINS
     USE sizes
     USE field
     USE debug_vars
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN)     :: j_mn, j_mx
     LOGICAL , INTENT (INOUT) :: new_grid
@@ -4773,6 +4774,7 @@ CONTAINS
     USE share_consts
     USE field
     USE wlt_vars                ! j_mn_init
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, max_nxyz, nxyz_a(1:3) 
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
@@ -5002,6 +5004,7 @@ CONTAINS
     USE sizes
     USE field ! u
     USE pde ! n_var
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_lev_old
     INTEGER, DIMENSION(3) :: ixyz
