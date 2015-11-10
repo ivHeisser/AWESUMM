@@ -253,11 +253,11 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =  ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o \
+		fft/fft_util.o $(LOCALMATH) curvilinear.o autoCAD_geometry.o \
 		wavelet_3d.o coord_mapping.o \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
-		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o distance.o \
+		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o \
 		$(DATA_STRUCT_SPECIFIC_VT) \

@@ -23,7 +23,8 @@ MODULE util_vars
   PUBLIC
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: dA_level
-  Real (pr) :: sumdA, sumdA_global ! sumdA = sum(dA) calculated in weigths routine (current processor/ global)
+  REAL (pr) :: sumdA, sumdA_global ! sumdA = sum(dA) calculated in weigths routine (current processor/ global)
+  REAL (pr) :: sumdA_computational, sumdA_computational_global ! the area integral of the computational space 
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x ! NOTE: this should be replaced with a routine that returns x(1:nwlt,1:dim) if needed locally to a routine
 END MODULE util_vars
 

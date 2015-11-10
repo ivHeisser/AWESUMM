@@ -391,6 +391,7 @@ CONTAINS
     USE pde
     USE debug_vars
     USE penalization
+    USE wlt_vars
     USE unused
     IMPLICIT NONE
 

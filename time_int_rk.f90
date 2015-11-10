@@ -16,6 +16,7 @@ CONTAINS
 SUBROUTINE time_adv_rk2 (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -60,6 +61,7 @@ END SUBROUTINE time_adv_rk2
 SUBROUTINE time_adv_rk4 (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -118,6 +120,7 @@ END SUBROUTINE time_adv_rk4
 SUBROUTINE time_adv_rk2tvd (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -163,6 +166,7 @@ END SUBROUTINE time_adv_rk2tvd
 SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -213,6 +217,7 @@ END SUBROUTINE time_adv_rk3tvd
 SUBROUTINE time_adv_euler (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
