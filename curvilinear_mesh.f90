@@ -5,9 +5,6 @@ MODULE curvilinear_mesh
   USE sizes!, ONLY: nwlt 
   IMPLICIT NONE
 
-  ! Public var
-  LOGICAL, PUBLIC :: use_transform    ! Only used for routine control in main() 
-
   ! Protected variables
   INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
   
@@ -230,7 +227,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal
     REAL (pr), DIMENSION(1:nlocal) :: computational_dA
    
-    IF ( use_transform )  THEN
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       computational_dA(:) = dA(:)*calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal)
     ELSE
       computational_dA(:) = dA(:)

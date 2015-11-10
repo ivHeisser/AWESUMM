@@ -10,6 +10,7 @@ PROGRAM wavelet_interpolation
   USE sizes
   USE io_3D_vars
   USE wlt_vars
+  USE variable_mapping
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -53,7 +54,8 @@ PROGRAM wavelet_interpolation
 
 
   ! make format for reading u_variable_names_fmt
-  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  CALL set_variable_name_format()
 
 
   ! READ ARGUMENTS
@@ -89,12 +91,13 @@ PROGRAM wavelet_interpolation
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
      mag =  0
-     ALLOCATE (u_variable_names(1) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = plot_component
-
+     !ALLOCATE (u_variable_names(1) )
+     !u_variable_names(:) = ' '
+     !u_variable_names(1) = plot_component
+    CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
+    CALL setup_mapping()
   PRINT *,' u_variable_names ', u_variable_names;
-  n_var = SIZE(u_variable_names)
+  !n_var = SIZE(u_variable_names)
 
 
   ! set global parameters to be used directly in read_solution
