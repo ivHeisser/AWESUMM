@@ -1768,18 +1768,21 @@ CONTAINS
     ! Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
     props2(:) = bD_in(Nspec) !bD_Nspec
-    props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec  
+    props3(:) = kk_in(Nspec) !kk_Nspec 
+    props4(:) = cv_in(Nspec) !cv_Nspec 
     IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
     IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
-    IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
+    IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec) !kk_Nspec
+    IF (Nspec>1) props4(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cv_in(Nspec) !cv_Nspec
     DO l=1,Nspecm
        props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
        props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(l) !kk
+       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
+       props4(:) = props4(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cv_in(l) !cv
     END DO
     IF ( use_comp_eddy_viscosity ) THEN
        props1 = props1 + mu_turb 
-       props2 = props2 + kk_turb 
+       props2 = props2 + kk_turb  
        IF(Nspec.GT.1) props3 = props3 + bD_turb 
     END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
@@ -1788,13 +1791,13 @@ CONTAINS
        props1(:) = props1(:)*gam(:)
     END IF
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  ) 
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                          *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)/props4(:)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  ) 
     ELSE
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)/props4(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
