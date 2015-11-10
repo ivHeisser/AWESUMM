@@ -2059,8 +2059,9 @@ CONTAINS
 
           found = .FALSE.
           DO ie2 = 1,  n_var
-             IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+             !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.     TRIM(ADJUSTL(tmp_name_str))) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
                 scl(ie2) = scl_rst_file(u_slot)
@@ -2115,8 +2116,9 @@ CONTAINS
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
                 num_found = num_found+1
-             ELSE IF ( ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &   ! Strings match at the beginning
-                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN      ! Lengths match
+             !ELSE IF ( ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &   ! Strings match at the beginning
+             !        LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) ) THEN      ! Lengths match
+             ELSE IF ( TRIM(ADJUSTL(u_variable_names(i))) .EQ.     TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -3078,8 +3080,9 @@ CONTAINS
 
           found = .FALSE.
           DO ie2 = 1,  n_var
-             IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                   LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+             !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
                 scl(ie2) = scl_rst_file(u_slot)
@@ -3133,8 +3136,9 @@ CONTAINS
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
              IF( do_read_all_vars .OR. &
-                 ( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
-                     LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+                 !( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
+                 !    LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+                 ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
