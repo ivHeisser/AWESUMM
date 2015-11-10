@@ -69,8 +69,8 @@ j_zn       = 1                  #  6
 j_tree_root= 1 
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
-use_transform = T
-transform_dir    = 1,1,0        #  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping
+use_transform = F 
+transform_dir    = 0,0,0        #  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping
 
 tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 			 = 1.00e-03	#  tol2 used to set tolerence for solenoidal half-step
