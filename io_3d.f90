@@ -3500,7 +3500,6 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     USE distance 
-    USE curvilinear_mesh 
     USE error_handling
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init_loc,eps_run_loc,scl_fltwt, cflmax_loc,cflmin_loc,dtwrite
@@ -4366,10 +4365,6 @@ CONTAINS
     IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
 
     !======================================================================================
-
-    use_transform = .FALSE. ! No curvilinear transform 
-    call input_logical ('use_transform', use_transform ,'default', &
-         ' use_transform: T - use a coordinate system mapping')
 
     sgsmodel = 0 !no SGS force by default
     call input_integer ('SGS_model',sgsmodel,'default', &
