@@ -109,10 +109,15 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
             end
         else
-            Xp = x; 
-            Yp = y;
-            Zp = z;
+            if dim == 2
+                [Xp,Yp]=meshgrid(x,y);
+            end
+            if dim == 3
+                [Xp,Yp,Zp]=meshgrid(x,y,z);
+            end
         end
+        ff='>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>'
+        size(Xp)
         %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
         %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);

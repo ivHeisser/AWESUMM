@@ -1876,7 +1876,8 @@ END SUBROUTINE user_read_command_line_input
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
     USE precision
-    USE variable_mapping 
+    USE variable_mapping
+    USE curvilinear_mesh 
 !    USE fft_module
 !    USE spectra_module
     USE db_tree
@@ -1908,6 +1909,14 @@ END SUBROUTINE user_read_command_line_input
     INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
     LOGICAL , SAVE :: start = .TRUE.
     !==============================================
+
+    PRINT *, 'n_map=',n_map
+    PAUSE
+    DO i = 1,dim
+       PRINT *,'coords:',n_map(i),MINVAL(u(:,n_map(i))),MAXVAL(u(:,n_map(i)))
+    END DO
+    PAUSE
+
 
     !USER may define additional statistics output here.
 
