@@ -76,6 +76,8 @@ MODULE user_case
 
   LOGICAL :: use_OS_IC 
 
+  REAL (pr) :: mesh_cluster_param 
+
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
@@ -642,12 +644,25 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_chi
 
   FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    USE curvilinear_mesh
+    USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     user_mapping(:,1:dim) = x(:,1:dim)
+
+    ! channel boundary layer stretching 
+    IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
+       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
+    END IF
+
+    IF( transform_dir(1) .NE. 0 &
+        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
+    END IF
 
   END FUNCTION user_mapping
 
@@ -781,7 +796,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), DIMENSION (dim) :: delxyz
-    REAL (pr), ALLOCATABLE, DIMENSION(:) :: gamm_loc, YR, gammR  ! temporary calculation quantities 
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
 
@@ -796,9 +811,6 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
 
-    IF( ALLOCATED( gamm_loc ) ) DEALLOCATE( gamm_loc )
-    ALLOCATE( gamm_loc(1:Nspec))
-    call input_real_vector ('gamm',gamm_loc(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -859,7 +871,6 @@ END SUBROUTINE user_initial_conditions
        call input_real ('porosity',porosity,'stop',' porosity for brinkman')
 
 
-
        !eric's support parameters
        call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
        call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
@@ -872,6 +883,9 @@ END SUBROUTINE user_initial_conditions
        call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
        call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
     END IF
+     
+    ! channel clow mesh stretchin
+    call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
  
     IF (Nspec<2) THEN
        At = 0.0_pr
@@ -898,9 +912,9 @@ END SUBROUTINE user_initial_conditions
     DO i = 1, Nspec
        IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
        ! All molecular weights set equal
-       CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(i)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
+       !CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(i)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
+       CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties 
     END DO
-    DEALLOCATE( gamm_loc )
 
     ! Intermediate quantities for calculating diffusivity
     IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
