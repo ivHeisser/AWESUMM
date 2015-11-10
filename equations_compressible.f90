@@ -65,8 +65,7 @@ MODULE equations_compressible
   !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
   !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
   INTEGER, PRIVATE :: methpd
-  LOGICAL, PRIVATE :: evolBC  ! ERIC: is this appropriate to include anymore?
-  LOGICAL, PRIVATE :: polykine
+  !LOGICAL, PRIVATE :: evolBC  ! ERIC: is this appropriate to include anymore?
   INTEGER, PRIVATE :: dervFlux
   LOGICAL, PRIVATE :: ComboIMEXRK
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
@@ -182,8 +181,7 @@ CONTAINS
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
 
-    call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
-    call input_logical ('polykine',polykine,'stop', 'polykine: T to use polynomials for kine zone BCs,  F to use tanh')
+    !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
     call input_logical ('boundY',boundY,'stop', 'boundY: T to bound Y to [0,1] in user_pre/post_process')
@@ -262,7 +260,7 @@ CONTAINS
     END IF
     Nspecm = Nspec - 1
 
-    IF (NOT(evolBC)) dervFlux = 0
+    !IF (NOT(evolBC)) dervFlux = 0
 
     pi=4.0_pr*ATAN(1.0_pr)
 
@@ -464,8 +462,10 @@ CONTAINS
       n_vel(1) = get_index('X_Velocity') 
       IF(dim.GE.2) n_vel(2) = get_index('Y_Velocity') 
       IF(dim.GE.3) n_vel(3) = get_index('Z_Velocity') 
-      scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
-      scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
+      IF ( adaptvelonly ) THEN
+         scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
+         scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
+      END IF
 
       ! Magnitude of Velocity 
       n_mvel = get_index('MagVel') 
@@ -1717,7 +1717,7 @@ CONTAINS
 
     ! ERIC: why is there a multiplication by sqrt(gamma), if it is legit, why isn't it done above?
     !maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:)*SQRT(gam(:)))
-    maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:))
+    maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:) ) 
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     ! Transformed acoustic characteristics on the computational grid
@@ -1822,6 +1822,7 @@ CONTAINS
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
+       PRINT *, 'max SoS = ', maxsos
        PRINT *, 'CFL    = ', cfl_out
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
