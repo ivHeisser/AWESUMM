@@ -1747,7 +1747,7 @@ CONTAINS
     ! Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
     props2(:) = bD_in(Nspec) !bD_Nspec
-    props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec  !ERIC: why the use of cv?  Check nondimensionalization
+    props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec  
     IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
     IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
     IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
@@ -1763,12 +1763,12 @@ CONTAINS
     END IF
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:) *               MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  ) 
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
