@@ -35,6 +35,7 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE SGS_compressible
   USE hyperbolic_solver
   USE penalization
   !  USE wlt_trns_mod

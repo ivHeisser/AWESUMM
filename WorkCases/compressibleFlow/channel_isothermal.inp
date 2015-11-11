@@ -23,7 +23,7 @@ file_gen = 'channel_DNS_R3000_Rt200_M1p5_OS.'
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 2		#  dim (2,3), # of dimensions
+dimension = 3		#  dim (2,3), # of dimensions
 coord_min = -6.28,-1.0,-2.09	#  XMIN, YMIN, ZMIN, etc
 #coord_min = -3.14,-1.0,-1.045	#  XMIN, YMIN, ZMIN, etc
 coord_max =  6.28, 1.0, 2.09	#  XMAX, YMAX, ZMAX, etc

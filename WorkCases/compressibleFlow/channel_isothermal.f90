@@ -1283,6 +1283,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc

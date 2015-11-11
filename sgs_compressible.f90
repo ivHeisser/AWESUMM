@@ -65,6 +65,8 @@ CONTAINS
     sgsmodel_compress = 0
     call input_integer ('sgsmodel_compress',sgsmodel_compress,'default',' sgsmodel_compress: Selection of compressible SGS model to use.  See sgs_compressible.f90 for options.') 
 
+    IF ( dim .LT. 3 .AND. sgsmodel_compress .NE. sgsmodel_compress_none ) CALL error("Cannot use compressible LES models for dimensionality other than 3")
+
     IF ( sgsmodel_compress .GT. 0 ) THEN
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
         call input_real ('pr_turb',pr_turb,'stop',' pr_turb: Fixed turbulent Prandtl number' ) 
@@ -156,7 +158,7 @@ CONTAINS
                                        ALLOCATE(   kk_turb(1:nlocal) )
 
       IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
-                                       ALLOCATE(   bD_turb(1:nlocal) )
+      IF( Nspec > 1          )         ALLOCATE(   bD_turb(1:nlocal) )
                                  
     END IF
     
@@ -248,14 +250,11 @@ CONTAINS
     INTEGER :: i,l
 
 
-    CALL print_extrema ( delta, nwlt, "delta" )
-
     ! Calculate modulus of strain rate
     DO i = 1,dim
        v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    CALL print_extrema ( smod, nwlt, "smod" )
 
     ! Calculate the eddy viscosity
     mu_turb(:) = u_in(:,n_den) * ( delta(:) * cs_input )**2 * smod(:)
@@ -269,7 +268,11 @@ CONTAINS
     END DO
 
     kk_turb(:) = smod(:) * mu_turb(:) / pr_turb
-    bD_turb(:) = mu_turb(:) / sc_turb
+    IF(Nspec>1) bD_turb(:) = mu_turb(:) / sc_turb
+
+    CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
+    CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
+    IF(Nspec>1)CALL print_extrema ( bD_turb, nwlt, "bd_turb" )
 
   END SUBROUTINE calc_fixed_eddy_viscosity
 
