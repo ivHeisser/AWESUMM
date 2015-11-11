@@ -114,6 +114,7 @@ CONTAINS
 
       ! make format for writing 
       WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+      PRINT *, 'u_variable_names_fmt 1:',u_variable_names_fmt
 
       ! put a new variable in the register array
       ! TODO: make sure that adapted are also interpolated, etc.
@@ -166,6 +167,7 @@ CONTAINS
   SUBROUTINE set_variable_name_format()
     IMPLICIT NONE
     WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+      PRINT *, 'u_variable_names_fmt 0:',u_variable_names_fmt
   END SUBROUTINE set_variable_name_format
 
   ! Accessor for overriding current map to manually set or modify interpolate flags
