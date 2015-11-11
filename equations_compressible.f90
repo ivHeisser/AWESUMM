@@ -1,3 +1,15 @@
+! Shared variables
+MODULE equations_compressible_vars
+  USE precision
+  IMPLICIT NONE
+
+  ! Eddy viscosity  !ERIC: is there a better way to control this?
+  LOGICAL, PUBLIC :: use_comp_eddy_visc = .FALSE.
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC  :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
+
+END MODULE equations_compressible_vars
+
+
 MODULE equations_compressible  
 
   USE precision
@@ -16,7 +28,7 @@ MODULE equations_compressible
   USE vector_util_mod
   USE input_file_reader
   USE parallel
-  !USE equations_compressible_vars
+  USE equations_compressible_vars
 
 
   ! Variable indices
@@ -41,9 +53,6 @@ MODULE equations_compressible
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
 
   ! Public variables
-  ! Flag for eddy viscosity terms to be directly added in
-  LOGICAL, PUBLIC :: use_comp_eddy_viscosity = .FALSE. 
-
 
   ! Nondimensional numbers: ERIC: should all of these be private?
   !REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
@@ -52,9 +61,6 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
   REAL (pr), PROTECTED :: F_compress     ! Compressibility factor 
-
-  LOGICAL, PROTECTED :: use_comp_eddy_visc = .FALSE.
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
 
   LOGICAL, PROTECTED :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -767,7 +773,7 @@ CONTAINS
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
-       IF ( use_comp_eddy_viscosity ) THEN
+       IF ( use_comp_eddy_visc ) THEN
           props(:,1) = props(:,1) + mu_turb 
           props(:,2) = props(:,2) + kk_turb 
           IF(Nspec.GT.1) props(:,3) = props(:,3) + bD_turb 
@@ -989,7 +995,7 @@ CONTAINS
           props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*kk_in(l)  !kk'
           props(:,3)      = props(:,3)      + v_prev(:,vshift+dim+1+l)*bD_in(l)  !bD'
        END DO
-       IF ( use_comp_eddy_viscosity ) THEN
+       IF ( use_comp_eddy_visc ) THEN
           props_prev(:,1) = props_prev(:,1) + mu_turb 
           props_prev(:,2) = props_prev(:,2) + kk_turb 
           IF(Nspec.GT.1) props_prev(:,3) = props_prev(:,3) + bD_turb 
@@ -1193,7 +1199,7 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)  !kk0
        props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
     END DO
-    IF ( use_comp_eddy_viscosity ) THEN
+    IF ( use_comp_eddy_visc ) THEN
        props_prev(:,4) = props_prev(:,4) + mu_turb 
        props_prev(:,5) = props_prev(:,5) + kk_turb 
        IF(Nspec.GT.1) props_prev(:,6) = props_prev(:,6) + bD_turb 
@@ -1775,7 +1781,7 @@ CONTAINS
        props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
        props4(:) = props4(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cv_in(l) !cv
     END DO
-    IF ( use_comp_eddy_viscosity ) THEN
+    IF ( use_comp_eddy_visc ) THEN
        props1 = props1 + mu_turb 
        props2 = props2 + kk_turb  
        IF(Nspec.GT.1) props3 = props3 + bD_turb 

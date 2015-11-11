@@ -3,7 +3,7 @@
 MODULE error_handling
   IMPLICIT NONE
 
-  PUBLIC :: error
+  PUBLIC :: error, print_extrema
 
 CONTAINS  
   !--------------------------------------------------------------------------------------------

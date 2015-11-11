@@ -20,6 +20,7 @@ MODULE SGS_compressible
   USE vector_util_mod
   USE input_file_reader
   USE equations_compressible 
+  USE sgs_util 
 
   PUBLIC :: &
     sgs_compress_read_input, &
@@ -38,17 +39,19 @@ MODULE SGS_compressible
   INTEGER, PRIVATE :: adaptk_compress
 
   ! Eddy viscosity
-  LOGICAL, PRIVATE :: save_eddy_viscosity 
+  LOGICAL, PRIVATE :: save_eddy_visc
+  INTEGER, PRIVATE :: n_var_mu_t  
 
   ! Constant Coefficient Smagorinsky
   REAL (pr), PRIVATE :: pr_turb, sc_turb, cs_input
-  
 
 ! Model numbers
   INTEGER, PROTECTED :: sgsmodel_compress = 0
   INTEGER, PARAMETER:: sgsmodel_compress_none  = 0 ! 0 - none 
   INTEGER, PARAMETER:: sgsmodel_compress_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
   INTEGER, PARAMETER:: sgsmodel_compress_ksgs  = 2 ! 2 - Dynamic k-equation (Chai 2012) 
+
+CONTAINS
 
   !
   ! Read input from "case_name"_pde.inp file
@@ -72,8 +75,8 @@ MODULE SGS_compressible
           call input_integer ('adaptk_compress',adaptk_compress,'stop',' adaptk_compress: adapt on the compressible rho*ksgs variable') 
       END IF
 
-      IF( use_comp_eddy_viscosity ) THEN 
-        call input_logical ('save_eddy_viscosity',save_eddy_viscosity,'stop','save_eddy_viscosity: save the eddy viscosity (mu_T)') 
+      IF( use_comp_eddy_visc ) THEN 
+        call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
       END IF
 
     END IF
@@ -94,10 +97,10 @@ MODULE SGS_compressible
       ! Set flag from compressible equations module over whether to use the eddy viscosity ERIC: is there a more elegant way to deal with this?
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM .OR. & 
             sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
-        use_comp_eddy_viscosity = .TRUE.
+        use_comp_eddy_visc = .TRUE.
       END IF
 
-      IF( use_comp_eddy_viscosity .AND. save_eddy_viscosity ) THEN 
+      IF( use_comp_eddy_visc .AND. save_eddy_visc ) THEN 
         CALL register_var( 'Mu_turb',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
@@ -108,7 +111,7 @@ MODULE SGS_compressible
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
       END IF
 
-   END SUBROUTINE  sgs_compress_setup_pde () 
+   END SUBROUTINE  sgs_compress_setup_pde
 
 
 
@@ -135,6 +138,7 @@ MODULE SGS_compressible
     USE wlt_trns_mod       ! delta_from_mask
     USE curvilinear
     USE parallel
+    USE equations_compressible_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
@@ -143,7 +147,7 @@ MODULE SGS_compressible
     REAL (pr)            :: tmp1, tmp2
 
     ! Allocate eddy viscosity terms in the compressible equations
-    IF ( use_comp_eddy_viscosity .AND. nlocal /= nlocal_last) THEN
+    IF ( use_comp_eddy_visc .AND. nlocal /= nlocal_last) THEN
 
       IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
                                        ALLOCATE(   mu_turb(1:nlocal) )
@@ -199,12 +203,13 @@ MODULE SGS_compressible
   !
   SUBROUTINE sgs_compress_additional_vars( t_local, flag )
     USE field
+    USE equations_compressible_vars
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
-    IF( use_comp_eddy_viscosity .AND. save_eddy_viscosity ) THEN 
+    IF( use_comp_eddy_visc .AND. save_eddy_visc ) THEN 
       u(:,n_var_mu_t) = mu_turb(:) 
     END IF
 
@@ -215,47 +220,55 @@ MODULE SGS_compressible
   SUBROUTINE  sgs_compress_pre_process ( u_in, nlocal)
     USE util_vars        ! dA
     USE parallel
+    USE variable_mapping 
     IMPLICIT NONE
 
     INTEGER,                                    INTENT (IN)    :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
 
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
+      CALL calc_fixed_eddy_viscosity(u_in)
+    END IF
+
   END SUBROUTINE sgs_compress_pre_process
 
 
   ! Constant Ceofficient Smagorinsky 
-  SUBROUTINE calc_fixed_eddy_viscosity( u_int_loc ) 
+  SUBROUTINE calc_fixed_eddy_viscosity( u_in ) 
     USE equations_compressible 
+    USE variable_mapping 
+    USE error_handling 
+    USE equations_compressible_vars
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int_loc
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
 
     REAL(pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
-    INTEGER :: i
+    INTEGER :: i,l
 
 
     CALL print_extrema ( delta, nwlt, "delta" )
 
     ! Calculate modulus of strain rate
     DO i = 1,dim
-       v(1:nwlt,i) = u(1:nwlt,n_mom(i)) / u(1:nwlt,n_den)
+       v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
     CALL print_extrema ( smod, nwlt, "smod" )
 
     ! Calculate the eddy viscosity
-    mu_turb(:) = u(:,n_den) * ( delta(:) * cs_input * s_ij(:,1) )**2 * smod(:)
+    mu_turb(:) = u_in(:,n_den) * ( delta(:) * cs_input )**2 * smod(:)
 
     
     ! Calculation of conductivity. Reuse of smod
     smod(:) = cp_in(Nspec) !cp_Nspec 
-    IF (Nspec>1) smod(:) = (1.0_pr-SUM(u_int_loc(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_int_loc(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1) smod(:) = (1.0_pr-SUM(u_in(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_in(:,n_den))*cp_in(Nspec) !cp_Nspec
     DO l=1,Nspecm
-       smod(:) = smod(:) + u_int_loc(:,n_spc(l))/u_int_loc(:,n_den)*cp_in(l) !cp
+       smod(:) = smod(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
     END DO
 
-    kk_turb(:) = props(:) * mu_turb(:) / pr_turb
+    kk_turb(:) = smod(:) * mu_turb(:) / pr_turb
     bD_turb(:) = mu_turb(:) / sc_turb
 
   END SUBROUTINE calc_fixed_eddy_viscosity
