@@ -202,13 +202,20 @@ MODULE pde_unused
   ! These are indices that map the locations of variables at each time step 
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
-  INTEGER ,PARAMETER :: u_variable_name_len = 32
   INTEGER   ::  Scale_Meth !1- Linf, 2-L2
-  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
-  CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
-  CHARACTER (LEN=10)  u_variable_names_fmt 
+
+!  INTEGER ,PARAMETER :: u_variable_name_len = 32
+!  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
+!  CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
+!  CHARACTER (LEN=10)  u_variable_names_fmt 
 
 END MODULE pde_unused
+
+MODULE variable_name_vars
+  PUBLIC
+  INTEGER, PARAMETER :: u_variable_name_len = 32
+END MODULE variable_name_vars
+
 
 MODULE unused ! module of variables NO LONGER IN USE, but left for backward comaptibility
   IMPLICIT NONE

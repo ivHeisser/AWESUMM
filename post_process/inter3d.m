@@ -1,12 +1,11 @@
 function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num,spm)
      global POSTPROCESS_DIR
      
-
      OUTPUT_MODE = 1;
-     if isunix
-       WLT_INTERPOLATION = 'c_wlt_inter.out';
+     if ispc
+        WLT_INTERPOLATION = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'wlt_inter.exe'];
      else
-       WLT_INTERPOLATION = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'wlt_inter.exe'];
+        WLT_INTERPOLATION = 'c_wlt_inter.out';
      end
      if size(bounds,2) ~= 6
        bounds = [-10.^5 10.^5 -10.^5 10.^5  -10.^5 10.^5];
@@ -31,12 +30,11 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      
      eval(['!' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
      
-     if isunix
-       !\rm inp.dat
-     else
+     if ispc
        delete('inp.dat')
+     else
+       !\rm inp.dat
      end
-
      %------------------- reading unformated file
      % 
      ffl=  'wrk.dat';
@@ -82,8 +80,8 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
 
      clear arr v
 
-if isunix
-    !\rm wrk.dat
-else
+if ispc
     delete('wrk.dat')
+else
+    !\rm wrk.dat
 end

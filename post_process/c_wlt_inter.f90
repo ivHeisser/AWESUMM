@@ -47,6 +47,8 @@ PROGRAM wavelet_interpolation
        output_mode, &                                      ! not used here
        do_par_read                                         ! 0-read single .res files, 1-multiple parallel files
 
+    NULLIFY (c)
+    NULLIFY (scl)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
   wlt_fmly = 1 !temporarily fix, need to be read form the input variables
@@ -55,6 +57,8 @@ PROGRAM wavelet_interpolation
 
   ! make format for reading u_variable_names_fmt
   !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+  PRINT *,' u_variable_names 4:', SIZE(u_variable_names), u_variable_names
   CALL set_variable_name_format()
 
 
@@ -96,7 +100,6 @@ PROGRAM wavelet_interpolation
      !u_variable_names(1) = plot_component
     CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
     CALL setup_mapping()
-  PRINT *,' u_variable_names ', u_variable_names;
   !n_var = SIZE(u_variable_names)
 
 
