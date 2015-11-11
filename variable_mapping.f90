@@ -4,11 +4,11 @@
 MODULE variable_mapping
   USE pde
   USE parallel
+  USE variable_name_vars
   IMPLICIT NONE
 
-  INTEGER ,PARAMETER :: u_variable_name_len = 32
+!  INTEGER ,PARAMETER :: u_variable_name_len = 32snames2
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE, PROTECTED :: u_variable_names
-  !CHARACTER (LEN=u_variable_name_len), PROTECTED ::  tmp_name_str
   CHARACTER (LEN=10), PROTECTED ::  u_variable_names_fmt 
 
   ! external globals TODO: make protected once integrated into the modules
@@ -164,6 +164,7 @@ CONTAINS
 
   ! Helper function to make sure that the variable_names_fmt ( a protected variable ) has been set
   SUBROUTINE set_variable_name_format()
+    USE variable_name_vars
     IMPLICIT NONE
     WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
   END SUBROUTINE set_variable_name_format
@@ -390,6 +391,7 @@ CONTAINS
 
   ! Allocate the variable mappings
   SUBROUTINE alloc_variable_mappings
+    use user_case_db
     USE pde
     USE debug_vars
     USE penalization

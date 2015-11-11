@@ -2,10 +2,10 @@ function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time
     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm)
 
 global POSTPROCESS_DIR
-if isunix
-  res2matlab_processor = 'res2matlab.out';
-else
+if ispc
   res2matlab_processor = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'res2matlab.exe'];
+else
+  res2matlab_processor = 'res2matlab.out';
 end
 if size(bounds,2) ~= 6
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
@@ -30,10 +30,10 @@ status = fclose(fid);
 
 eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
 
-if isunix
-  !\rm inp.dat
-else
+if ispc
   delete('inp.dat')
+else
+  !\rm inp.dat
 end
 
 %------------------- reading unformated file written by res2matlab.f90
@@ -90,10 +90,10 @@ clear arr
 status = fclose(fid);
 
 
-if isunix
-  !\rm wrk.dat
+if ispc
+  delete('wrk.dat') 
 else
-  delete('wrk.dat')
+ !\rm wrk.dat
 end
 
 istm=0;
@@ -107,7 +107,6 @@ if exist('x0') & exist('n0') % find the grid points between planes
   for i = 1:nplanes
     [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
     igrd(ii)=1;
-    
   end
   [ii]=find( igrd == 1); 
   xstm=xstm(ii);

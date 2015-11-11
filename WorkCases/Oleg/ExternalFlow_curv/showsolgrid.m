@@ -16,9 +16,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
     el_watchit = 0;
     el_saveit = 0;
     if nargin > 5 
-        curvilinear = 1
+        my_curvilinear = 1
     else
-        curvilinear = 0
+        my_curvilinear = 0
     end
 %
 %___________________________________________________________________________________________
@@ -49,7 +49,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         subplot(2,1,1)
     end
     if solgrid~=2
-        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,curvilinear)
+        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,my_curvilinear)
     end
 
     function showsol_gen(saveit,spm,myplot_comp,filebase,station_num,curvilinear)
@@ -79,10 +79,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         file=strcat(filebase,'.');
         
         local_dir = pwd;
-        if isunix
-            pl = '/';
-        else
+        if ispc
             pl = '\';
+        else
+            pl = '/';
         end
         global POSTPROCESS_DIR
         POSTPROCESS_DIR = pwd;
@@ -101,6 +101,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         for i=1:casefoldersup
             cd('..')
         end
+
         [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
         if curvilinear == 1
             [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
@@ -116,8 +117,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 [Xp,Yp,Zp]=meshgrid(x,y,z);
             end
         end
-        ff='>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>'
-        size(Xp)
+        
         %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
         %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);
@@ -135,13 +135,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
         
-        if( dim==3 )
-            cmin=min(min(min(u_var)));
-            cmax=max(max(max(u_var)));
-        else
-            cmin=min(min(u_var));
-            cmax=max(max(u_var));
-        end
+        cmin=min(u_var(:));
+        cmax=max(u_var(:));
         if( cmin == cmax )
             cmin = cmin -1;
             cmax = cmax +1;
@@ -170,21 +165,21 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
             set(cla,'nextplot','replace')
             if dim==2
                 u_var_plot(:,:)=u_var(:,:);
-                x_plot=Xp;
-                y_plot=Yp;
+                x_plot=Xp(:,:);
+                y_plot=Yp(:,:);
             else
                 if dimtoslice==1
                     u_var_plot(:,:)=u_var(zslice,:,:);
-                    x_plot=Yp;
-                    y_plot=Zp;
+                    x_plot=Yp(zslice,:,:);
+                    y_plot=Zp(zslice,:,:);
                 elseif dimtoslice==2
                     u_var_plot(:,:)=u_var(:,zslice,:);
-                    x_plot=Xp;
-                    y_plot=Zp;
+                    x_plot=Xp(:,zslice,:);
+                    y_plot=Zp(:,zslice,:);
                 else
                     u_var_plot(:,:)=u_var(:,:,zslice);
-                    x_plot=Xp;
-                    y_plot=Yp;
+                    x_plot=Xp(:,:,zslice);
+                    y_plot=Yp(:,:,zslice);
                 end
             end
             if docont==1
@@ -196,7 +191,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
             end
             view(az,el);
             if cmin==cmax
-                cmin=cmax-1;
+                cmin=cmin-1;
+                cmax=cmax+1;
             end
             caxis([cmin cmax]);
             set(gcf,'renderer','zbuffer');
