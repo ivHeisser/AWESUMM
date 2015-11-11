@@ -182,7 +182,7 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
-  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
+  !oleg IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
   ELSE
@@ -797,7 +797,7 @@ PROGRAM wavelet_transform
         END IF
 
         !--Save the solution at the most recent time step
-        CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+       CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -1015,6 +1015,7 @@ PROGRAM wavelet_transform
   new_grid = .TRUE.
   
   IF (IC_restart_mode .eq. 2) THEN 
+
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
      iwrite = iwrite + 1
