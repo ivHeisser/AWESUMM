@@ -2075,6 +2075,7 @@ CONTAINS
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
+             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names1  : ', u_variable_names
           END IF
        END DO
        scl_global = scl
@@ -2146,6 +2147,7 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
+             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
@@ -3096,6 +3098,7 @@ CONTAINS
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
+             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names3  : ', u_variable_names
           END IF
        END DO
        scl_global = scl
@@ -3166,6 +3169,7 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
+             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names4  : ', u_variable_names
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
@@ -5263,6 +5267,7 @@ CONTAINS
              IF( .NOT. found ) THEN
                 READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
                 PRINT *, 'Skipping var  : ', tmp_name_str
+                PRINT *, 'u_variable_names5  : ', u_variable_names
              END IF
           END DO
           DO ie = 1,  n_var
@@ -5326,6 +5331,7 @@ CONTAINS
                 !
                 u_slot = len_uvars
                 PRINT *, 'Skipping var: ', tmp_name_str
+                PRINT *, 'u_variable_names6  : ', u_variable_names
              END IF
              READ (10) u(1:nwlt,u_slot)
 
