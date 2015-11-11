@@ -1,0 +1,50 @@
+#!/bin/bash
+# ************** GUID ******************* #
+# 	This file makes animation out of variables given
+# 	You need to set the variables you want to plot as well as the ranges and # of time steps:
+# 	DON'T FORGET to indicate the right path file
+###########################################
+
+
+
+
+#set style line 2 lc rgb '#5e9c36' pt 6 ps 1 lt 1 lw 2 # --- green
+##################################################################
+#reset
+
+# wxt
+#set terminal wxt size 410,250 enhanced font 'Verdana,9' persist
+# png
+set terminal pngcairo size 1080,720 enhanced font 'sans-serif,9' persist
+set output 'pressure_error.png'
+# svg
+#set terminal svg size 410,250 fname 'Verdana, Helvetica, Arial, sans-serif' \
+#fsize '9' rounded dashed
+#set output 'nice_web_plot.svg'
+
+# define axis
+# remove border on top and right and set color to gray
+#set style line 11 lc rgb '#808080' lt 1
+#set border 3 back ls 11
+#set tics nomirror
+# define grid
+#set style line 12 lc rgb '#808080' lt 0 lw 1
+#set grid back ls 12
+
+# color definitions
+set style line 1 lc rgb '#8b1a0e' pt 1 ps 1 lt 1 lw 2 # --- red
+
+
+set key top right
+# Axis name
+set xlabel 'Position'
+set ylabel 'Pressure'
+# make the plot.gpi file:
+p"./results/Advection_problem_unresolved.0020.dat" u 1:($8-1) t 'Pressure error' 
+
+#p "./results/Colonius_Shock_bubble1D.0001.dat" u 1:8 t 'Pressure' w lp ls 1
+
+# Run the plot.gpi file with gnuplot  ==>load 'plot.gpi'
+ 
+
+

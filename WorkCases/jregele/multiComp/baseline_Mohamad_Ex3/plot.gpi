@@ -1,0 +1,624 @@
+clear
+reset
+set terminal gif animate delay 0.01
+set output "animate2.gif"
+set isosample 40
+set hidden3d
+p "./results/1D_baseline.0000.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0001.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0002.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0003.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0004.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0005.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0006.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0007.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0008.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0009.dat" u 1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0010.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0015.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0020.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0025.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0030.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0035.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0040.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0045.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0050.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0055.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0060.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0065.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0070.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0075.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0080.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0085.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0090.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0095.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0100.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0105.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0110.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0115.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0120.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0125.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0130.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0135.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0140.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0145.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0150.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0155.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0160.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0165.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0170.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0175.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0180.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0185.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0190.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0195.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0200.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0205.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0210.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0215.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0220.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0225.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0230.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0235.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0240.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0245.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0250.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0255.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0260.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0265.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0270.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0275.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0280.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0285.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0290.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0295.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0300.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0305.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0310.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0315.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0320.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0325.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0330.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0335.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0340.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0345.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0350.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0355.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0360.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0365.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0370.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0375.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0380.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0385.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0390.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0395.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0400.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0405.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0410.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0415.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0420.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0425.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0430.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0435.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0440.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0445.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0450.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0455.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0460.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0465.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0470.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0475.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0480.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0485.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0490.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0495.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0500.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0505.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0510.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0515.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0520.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0525.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0530.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0535.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0540.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0545.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0550.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0555.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0560.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0565.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0570.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0575.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0580.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0585.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0590.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0595.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0600.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0605.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0610.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0615.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0620.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0625.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0630.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0635.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0640.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0645.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0650.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0655.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0660.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0665.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0670.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0675.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0680.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0685.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0690.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0695.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0700.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0705.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0710.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0715.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0720.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0725.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0730.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0735.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0740.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0745.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0750.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0755.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0760.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0765.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0770.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0775.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0780.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0785.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0790.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0795.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0800.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0805.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0810.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0815.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0820.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0825.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0830.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0835.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0840.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0845.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0850.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0855.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0860.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0865.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0870.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0875.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0880.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0885.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0890.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0895.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0900.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0905.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0910.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0915.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0920.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0925.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0930.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0935.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0940.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0945.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0950.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0955.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0960.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0965.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0970.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0975.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0980.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0985.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0990.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.0995.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01000.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01005.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01010.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01015.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01020.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01025.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01030.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01035.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01040.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01045.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01050.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01055.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01060.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01065.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01070.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01075.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01080.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01085.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01090.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01095.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01100.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01105.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01110.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01115.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01120.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01125.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01130.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01135.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01140.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01145.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01150.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01155.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01160.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01165.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01170.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01175.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01180.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01185.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01190.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01195.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01200.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01205.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01210.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01215.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01220.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01225.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01230.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01235.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01240.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01245.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01250.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01255.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01260.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01265.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01270.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01275.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01280.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01285.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01290.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01295.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01300.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01305.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01310.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01315.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01320.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01325.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01330.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01335.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01340.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01345.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01350.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01355.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01360.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01365.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01370.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01375.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01380.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01385.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01390.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01395.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01400.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01405.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01410.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01415.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01420.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01425.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01430.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01435.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01440.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01445.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01450.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01455.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01460.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01465.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01470.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01475.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01480.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01485.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01490.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01495.dat" u  1:8
+set yrange [0.0:1.0];
+p "./results/1D_baseline.01500.dat" u  1:8
+set yrange [0.0:1.0];

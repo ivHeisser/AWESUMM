@@ -1,0 +1,55 @@
+#!/bin/bash
+# ************** GUID ******************* #
+# 	This file makes animation out of variables given
+# 	You need to set the variables you want to plot as well as the ranges and # of time steps:
+# 	DON'T FORGET to indicate the right path file
+###########################################
+# set the variables:
+U1=1
+U4=2  # 2 density, 6 pressure, 7 Temp, 8 Vel, 9 Fuel, 10 React
+
+# number of time steps and time step:
+Tstep=140
+St=1
+
+# set the ranges:
+MIN=0
+MAX=6
+
+# make the plot.gpi file:
+echo "clear" > plot.gpi
+echo "reset" >> plot.gpi
+echo "set terminal gif animate delay 0.01" >> plot.gpi
+echo "set output \"animate2.gif\"" >> plot.gpi
+echo "set isosample 40" >> plot.gpi
+echo "set hidden3d" >> plot.gpi
+for i in `seq 0 1 9`
+do
+echo "p \"./results/1D_baseline.000${i}.dat\" u $U1:$U4" \
+>> plot.gpi
+echo "set yrange [$MIN:$MAX];" \
+>> plot.gpi
+done
+
+for i in `seq 10 3 99`
+do
+echo "p \"./results/1D_baseline.00${i}.dat\" u  $U1:$U4" \
+>> plot.gpi
+echo "set yrange [$MIN:$MAX];" \
+>> plot.gpi
+done
+
+for i in `seq 100 3 750`
+do
+echo "p \"./results/1D_baseline.0${i}.dat\" u  $U1:$U4" \
+>> plot.gpi
+echo "set yrange [$MIN:$MAX];" \
+>> plot.gpi
+done
+
+
+
+# Run the plot.gpi file with gnuplot  ==>load 'plot.gpi'
+gnuplot 'plot.gpi' 
+
+

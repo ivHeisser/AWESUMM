@@ -1,0 +1,626 @@
+clear
+reset
+set terminal gif animate delay 0.01
+set output "animate2.gif"
+set isosample 40
+set hidden3d
+p "./results/Pi1000T2_1D_baseline.0000.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0001.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0002.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0003.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0004.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0005.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0006.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0007.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0008.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0009.dat" u 1:($8-1)
+set yrange [-0.001:0.001];
+p "./results/Pi1000T2_1D_baseline.0010.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0020.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0030.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0040.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0050.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0060.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0070.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0080.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0090.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0100.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0110.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0120.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0130.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0140.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0150.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0160.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0170.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0180.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0190.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0200.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0210.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0220.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0230.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0240.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0250.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0260.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0270.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0280.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0290.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0300.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0310.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0320.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0330.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0340.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0350.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0360.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0370.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0380.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0390.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0400.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0410.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0420.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0430.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0440.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0450.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0460.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0470.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0480.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0490.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0500.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0510.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0520.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0530.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0540.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0550.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0560.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0570.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0580.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0590.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0600.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0610.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0620.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0630.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0640.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0650.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0660.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0670.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0680.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0690.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0700.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0710.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0720.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0730.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0740.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0750.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0760.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0770.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0780.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0790.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0800.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0810.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0820.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0830.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0840.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0850.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0860.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0870.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0880.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0890.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0900.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0910.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0920.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0930.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0940.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0950.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0960.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0970.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0980.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.0990.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1000.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1010.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1020.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1030.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1040.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1050.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1060.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1070.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1080.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1090.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1100.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1110.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1120.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1130.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1140.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1150.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1160.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1170.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1180.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1190.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1200.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1210.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1220.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1230.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1240.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1250.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1260.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1270.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1280.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1290.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1300.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1310.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1320.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1330.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1340.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1350.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1360.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1370.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1380.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1390.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1400.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1410.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1420.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1430.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1440.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1450.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1460.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1470.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1480.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1490.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1500.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1510.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1520.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1530.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1540.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1550.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1560.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1570.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1580.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1590.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1600.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1610.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1620.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1630.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1640.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1650.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1660.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1670.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1680.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1690.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1700.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1710.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1720.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1730.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1740.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1750.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1760.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1770.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1780.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1790.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1800.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1810.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1820.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1830.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1840.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1850.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1860.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1870.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1880.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1890.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1900.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1910.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1920.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1930.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1940.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1950.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1960.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1970.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1980.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.1990.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
+p "./results/Pi1000T2_1D_baseline.2000.dat" u  1:($8-1)
+set yrange [-0.001:0.001];
+ unset grid; set grid;
