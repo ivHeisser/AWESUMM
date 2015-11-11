@@ -55,7 +55,9 @@ PROGRAM wavelet_interpolation
 
   ! make format for reading u_variable_names_fmt
   !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  PRINT *,' u_variable_names 4:', SIZE(u_variable_names), u_variable_names
   CALL set_variable_name_format()
+  PRINT *,' u_variable_names 5:', SIZE(u_variable_names), u_variable_names
 
 
   ! READ ARGUMENTS
@@ -96,7 +98,6 @@ PROGRAM wavelet_interpolation
      !u_variable_names(1) = plot_component
     CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
     CALL setup_mapping()
-  PRINT *,' u_variable_names ', u_variable_names;
   !n_var = SIZE(u_variable_names)
 
 
