@@ -47,6 +47,8 @@ PROGRAM wavelet_interpolation
        output_mode, &                                      ! not used here
        do_par_read                                         ! 0-read single .res files, 1-multiple parallel files
 
+    NULLIFY (c)
+    NULLIFY (scl)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
   wlt_fmly = 1 !temporarily fix, need to be read form the input variables
