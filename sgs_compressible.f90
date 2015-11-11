@@ -31,7 +31,7 @@ MODULE SGS_compressible
     sgs_compress_drhs, &
     sgs_compress_drhs_diag, &
     sgs_compress_additional_vars, &
-    sgs_compress_pre_process
+    sgs_compress_force
 
   PRIVATE :: &
     calc_fixed_eddy_viscosity              ! Calculate fixed coefficient smagorinsky eddy viscosity 
@@ -47,9 +47,9 @@ MODULE SGS_compressible
 
 ! Model numbers
   INTEGER, PROTECTED :: sgsmodel_compress = 0
-  INTEGER, PARAMETER:: sgsmodel_compress_none  = 0 ! 0 - none 
-  INTEGER, PARAMETER:: sgsmodel_compress_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
-  INTEGER, PARAMETER:: sgsmodel_compress_ksgs  = 2 ! 2 - Dynamic k-equation (Chai 2012) 
+  INTEGER, PARAMETER :: sgsmodel_compress_none  = 0 ! 0 - none 
+  INTEGER, PARAMETER :: sgsmodel_compress_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
+  INTEGER, PARAMETER :: sgsmodel_compress_ksgs  = 2 ! 2 - Dynamic k-equation (Chai 2012) 
 
 CONTAINS
 
@@ -217,7 +217,7 @@ CONTAINS
 
 
   ! Pre processing: any calculation of terms or coefficients static for the whole timestep
-  SUBROUTINE  sgs_compress_pre_process ( u_in, nlocal)
+  SUBROUTINE  sgs_compress_force ( u_in, nlocal)
     USE util_vars        ! dA
     USE parallel
     USE variable_mapping 
@@ -230,7 +230,7 @@ CONTAINS
       CALL calc_fixed_eddy_viscosity(u_in)
     END IF
 
-  END SUBROUTINE sgs_compress_pre_process
+  END SUBROUTINE sgs_compress_force
 
 
   ! Constant Ceofficient Smagorinsky 

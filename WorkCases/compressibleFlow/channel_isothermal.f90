@@ -77,6 +77,7 @@ MODULE user_case
   LOGICAL :: use_OS_IC 
 
   REAL (pr) :: mesh_cluster_param 
+  REAL (pr) :: van_driest_damping 
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
@@ -86,13 +87,14 @@ CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
     REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
-    !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
  
  
     IF (par_rank.EQ.0) THEN
@@ -133,6 +135,8 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
 
@@ -176,7 +180,7 @@ CONTAINS
     !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     !CALL user_setup_pde__VT
 
-   !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
   END SUBROUTINE  user_setup_pde
 
@@ -667,6 +671,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -676,6 +681,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth=1
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
 
     !IF( do_Adp_Eps_Spatial_Evol )  THEN 
     !   CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
@@ -691,6 +697,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -699,6 +706,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
     !IF( do_Adp_Eps_Spatial_Evol ) THEN
     !   CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u, j_lev, ng, meth, 10, ne, 1, ne)
@@ -714,6 +722,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -729,6 +738,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
     !IF( do_Adp_Eps_Spatial_Evol ) THEN
     !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
@@ -792,12 +802,14 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
+    CALL sgs_compress_read_input()
     CALL compressible_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -886,6 +898,9 @@ END SUBROUTINE user_initial_conditions
      
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
+
+    ! LES van driest damping parameter
+    call input_real ('van_driest_damping',van_driest_damping,'stop',' van_driest_damping: Van Driest number for scaling the eddy viscosity damping function' ) 
  
     IF (Nspec<2) THEN
        At = 0.0_pr
@@ -960,6 +975,7 @@ END SUBROUTINE user_initial_conditions
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE sgs_compressible 
     USE penalization
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
@@ -1177,6 +1193,7 @@ END SUBROUTINE user_initial_conditions
           END IF  
        END IF
 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
 
   END SUBROUTINE user_additional_vars
 
@@ -1269,6 +1286,9 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -1287,6 +1307,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
 
     ! Random noise
@@ -1308,6 +1329,16 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
 
+    ! Use a damping function for constant coefficient smagorinsky
+    IF( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      rand_array(:) = 1.0_pr - EXP( -(1.0_pr - ABS(x(:,2)) )*Re_tau/van_driest_damping ) 
+
+      ! Modify the eddy viscosity
+      mu_turb(:) = mu_turb(:) * rand_array(:) * rand_array(:) 
+      kk_turb(:) = kk_turb(:) * rand_array(:) * rand_array(:) 
+      IF(Nspec>1)bD_turb(:) = bD_turb(:) * rand_array(:) * rand_array(:) 
+
+    END IF 
 
 !    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
 !    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution

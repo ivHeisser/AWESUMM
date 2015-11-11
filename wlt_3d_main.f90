@@ -351,7 +351,8 @@ PROGRAM wavelet_transform
 
      CALL user_post_process
 
-     IF(flag == 1 .AND. sgsmodel /= 0) THEN
+     ! ERIC: should this be before initial conditions?
+     IF(flag == 1 .AND. ( sgsmodel .NE. 0 .OR. sgsmodel_compress .NE. sgsmodel_compress_none) ) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
@@ -361,7 +362,11 @@ PROGRAM wavelet_transform
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
            PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
         END IF
-        CALL sgs_model_setup( nwlt )
+        IF ( sgsmodel .NE. 0 ) THEN
+          CALL sgs_model_setup( nwlt )
+        ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+          CALL sgs_compress_model_setup( nwlt )
+        END IF
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
@@ -1093,7 +1098,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -1136,6 +1141,12 @@ PROGRAM wavelet_transform
            sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
         END IF
 
+     END IF
+     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
+        CALL sgs_compress_model_setup( nwlt )
+        CALL user_sgs_force(u, nwlt) 
      END IF
      
      !

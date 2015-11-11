@@ -61,7 +61,7 @@ CONTAINS
     ! this part to find grid-filter local width delta(i) for LDM model
     !
     ! this is for uniform mesh, for streched meshes use DB_get_all_local_h
-    
+print *, 'here1'    
     IF( COUNT(u_g_mdl_gridfilt_mask==1.0_pr) == nwlt ) THEN
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
@@ -79,12 +79,14 @@ CONTAINS
        CALL delta_from_mask(delta,u_g_mdl_gridfilt_mask,nlocal)
     END IF
     
+print *, 'here2'    
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
        delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta
     END IF
     
 
+print *, 'here3'    
     
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( delta(:) )
