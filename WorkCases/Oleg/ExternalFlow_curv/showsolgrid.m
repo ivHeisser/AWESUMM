@@ -1,4 +1,4 @@
-function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
+function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,curvilinear_flag)
 %plot solution and/or grid
 %written by Scot Reckinger
 %___________________________________________________________________________________________
@@ -8,12 +8,18 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
 % el_myplot_comp - variable name of component to be plotted
 % el_filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
 % el_station_num - station number (# of the .res file)
+% curvilinear_flag - imput is present curvilinear=1, else curvilinear = 0
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     el_jcs = 0:20;
     el_j_mx = 20;
     el_watchit = 0;
     el_saveit = 0;
+    if nargin > 5 
+        my_curvilinear = 1
+    else
+        my_curvilinear = 0
+    end
 %
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
@@ -35,7 +41,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         subplot(2,1,2)
     end
     if solgrid>1
-        showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
+            showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
     end
     if solgrid==3
         subplot(1,2,1)
@@ -43,10 +49,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         subplot(2,1,1)
     end
     if solgrid~=2
-        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num)
+        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,my_curvilinear)
     end
 
-    function showsol_gen(saveit,spm,myplot_comp,filebase,station_num)
+    function showsol_gen(saveit,spm,myplot_comp,filebase,station_num,curvilinear)
         %plot solution in variable colors
         %written by Scot Reckinger
         %___________________________________________________________________________________________
@@ -56,6 +62,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         % myplot_comp - variable name of component to be plotted
         % filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
         % station_num - station number (# of the .res file)
+        % curvilinear - 0/1: if 1 curvilinear mesh is plotted
         %___________________________________________________________________________________________
         % PARAMETERS
         %casefoldersup = 1; %number of folders to climb up to get to the root of the case
@@ -72,10 +79,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         file=strcat(filebase,'.');
         
         local_dir = pwd;
-        if isunix
-            pl = '/';
-        else
+        if ispc
             pl = '\';
+        else
+            pl = '/';
         end
         global POSTPROCESS_DIR
         POSTPROCESS_DIR = pwd;
@@ -83,7 +90,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             POSTPROCESS_DIR = [POSTPROCESS_DIR pl '..' ];
         end
         POSTPROCESS_DIR = [POSTPROCESS_DIR pl 'post_process'];
-        path(path,POSTPROCESS_DIR)
+        path(path,POSTPROCESS_DIR)     
         
         eps=0.0;
         j_range=[0 20];
@@ -94,7 +101,23 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         for i=1:casefoldersup
             cd('..')
         end
+
         [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
+        if curvilinear == 1
+            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            if dim == 3
+                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+            end
+        else
+            if dim == 2
+                [Xp,Yp]=meshgrid(x,y);
+            end
+            if dim == 3
+                [Xp,Yp,Zp]=meshgrid(x,y,z);
+            end
+        end
+        
         %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
         %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);
@@ -103,10 +126,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         %if myplot_comp=='U'
         %    u_var = u_var + 1.0;
         %end
-        if( strcmp(myplot_comp,'Y1'))
-           [d_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'Den_rho',j_range,station_num,spm);
-           [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'Spec_Scalar_1',j_range,station_num,spm);
-            u_var = u_var./d_var;
+        if myplot_comp=='P'
+            u_var = u_var - u_var(1);
         end
 
         
@@ -114,13 +135,8 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
         
-        if( dim==3 )
-            cmin=min(min(min(u_var)));
-            cmax=max(max(max(u_var)));
-        else
-            cmin=min(min(u_var));
-            cmax=max(max(u_var));
-        end
+        cmin=min(u_var(:));
+        cmax=max(u_var(:));
         if( cmin == cmax )
             cmin = cmin -1;
             cmax = cmax +1;
@@ -149,21 +165,21 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             set(cla,'nextplot','replace')
             if dim==2
                 u_var_plot(:,:)=u_var(:,:);
-                x_plot=x;
-                y_plot=y;
+                x_plot=Xp(:,:);
+                y_plot=Yp(:,:);
             else
                 if dimtoslice==1
                     u_var_plot(:,:)=u_var(zslice,:,:);
-                    x_plot=y;
-                    y_plot=z;
+                    x_plot=Yp(zslice,:,:);
+                    y_plot=Zp(zslice,:,:);
                 elseif dimtoslice==2
                     u_var_plot(:,:)=u_var(:,zslice,:);
-                    x_plot=x;
-                    y_plot=z;
+                    x_plot=Xp(:,zslice,:);
+                    y_plot=Zp(:,zslice,:);
                 else
                     u_var_plot(:,:)=u_var(:,:,zslice);
-                    x_plot=x;
-                    y_plot=y;
+                    x_plot=Xp(:,:,zslice);
+                    y_plot=Yp(:,:,zslice);
                 end
             end
             if docont==1
@@ -175,14 +191,15 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             end
             view(az,el);
             if cmin==cmax
-                cmin=cmax-1;
+                cmin=cmin-1;
+                cmax=cmax+1;
             end
             caxis([cmin cmax]);
             set(gcf,'renderer','zbuffer');
-            xmin=min(x_plot);
-            xmax=max(x_plot);
-            ymin=min(y_plot);
-            ymax=max(y_plot);
+            xmin=min(x_plot(:))
+            xmax=max(x_plot(:))
+            ymin=min(y_plot(:))
+            ymax=max(y_plot(:))
             set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
             minlen=min((xmax-xmin),(ymax-ymin));
             yasp=(ymax-ymin)/minlen;
@@ -219,10 +236,11 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         % spm       - 's' for serial... 'p' for parallel
         % filebase  - file_gen from .inp file... without the '.' at the end... I add it automatically
         % iter      - station_num (# of the .res file)
+        % curvilinear - 0/1: if 1 curvilinear mesh is plotted
         %___________________________________________________________________________________________
         % PARAMETERS 
-        maxsz=8;  %maximum marker size... I like 4
-        minsz=2;  %minimum marker size... I like 1
+        maxsz=4;  %maximum marker size... I like 4
+        minsz=1;  %minimum marker size... I like 1
         dotorcircle='o'; %  'o' or '.'... or whatever marker you want to plot
         maxcol=0.8;  %  maximum scale for colors... 1 is max... I like 0.8
         legmarksz = 8;  %marker size for legend... I like 8... 0 if you do not want a legend
@@ -262,7 +280,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         
         station_num=iter;
         
-        plot_component='Density_rho';
+        plot_component='x';
         foundjmx=0;
         jmxiter=1;
         
@@ -424,6 +442,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 else
                     if dim==2
                         plot(xstm,ystm,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+                        asp=[xasp,yasp,zasp]
+                        xmx=[xmin,xmax]
+                        ymx=[ymin,ymax]
                         set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
                         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                     else

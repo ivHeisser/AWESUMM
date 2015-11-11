@@ -182,7 +182,7 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
-  !oleg IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
   ELSE

@@ -94,7 +94,7 @@ CONTAINS
     CALL register_var( ' U ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     IF( dim >= 2 ) CALL register_var( ' V ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     IF( dim >= 3 ) CALL register_var( ' W ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( ' P ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( ' P ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     IF( imask_obstacle ) CALL register_var( ' Mask ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
     IF( adaptMagVort .OR. saveMagVort) CALL register_var( ' modWij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptMagVort/),   interpolate=(/saveMagVort,saveMagVort/),   exact=(/.FALSE.,.FALSE./),   saved= saveMagVort, req_restart=.FALSE. )
@@ -112,8 +112,6 @@ CONTAINS
     IF( saveDelta) CALL register_var( ' Delta ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     IF( saveNormGradVort) CALL register_var( ' NormGradVort ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
-
     CALL setup_VT
 
     !------------ indexing variables 

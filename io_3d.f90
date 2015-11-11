@@ -1,6 +1,6 @@
 MODULE io_3D
   USE precision
-  USE variable_mapping, ONLY: u_variable_name_len
+  USE variable_name_vars
   USE error_handling
   IMPLICIT NONE
 
@@ -1222,6 +1222,7 @@ CONTAINS
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
+    PRINT *, 'u_variable_names 0:',u_variable_names( : )
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -2058,6 +2059,8 @@ CONTAINS
           CALL RES_READ( it_2, u_slot, 1_4 )
 
           found = .FALSE.
+          PRINT *, 'u_variable_names 1:',u_variable_names( : ), tmp_name_str
+
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
              !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
@@ -2077,6 +2080,7 @@ CONTAINS
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names1  : ', u_variable_names
           END IF
+          PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
        END DO
        scl_global = scl
        DO ie = 1,  n_var
@@ -2085,7 +2089,8 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       
+       PRINT *, 'u_variable_names 3:',u_variable_names( : ), tmp_name_str
+
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
@@ -2114,6 +2119,8 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
+             PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
+
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
                 num_found = num_found+1
@@ -2126,7 +2133,8 @@ CONTAINS
                 i = i+1
              END IF
              !PRINT *,' found i', found, i
-          END DO
+             PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
+        END DO
 
           IF( found ) THEN  ! If the variable is found
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN      ! Diagnostic
@@ -2149,13 +2157,14 @@ CONTAINS
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
+
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
 
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable<<_names( u_slot ) = tmp_name_str
             ! Since all vars are being read in order (see above), we just register them here ERIC: we can consolidate some of this logic with above
             !ERIC: n_integrated
             CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
@@ -3084,6 +3093,7 @@ CONTAINS
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
              !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
+             PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
              IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
@@ -3097,8 +3107,7 @@ CONTAINS
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
-             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names3  : ', u_variable_names
+             PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
           END IF
        END DO
        scl_global = scl
@@ -3108,7 +3117,8 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       
+       PRINT *, 'u_variable_names 9:',u_variable_names( : )
+
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
@@ -3149,6 +3159,7 @@ CONTAINS
              END IF
              !PRINT *,' found i', found, i
           END DO
+          PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
@@ -3168,14 +3179,13 @@ CONTAINS
              !Not found so we need to read over this var
              !
              u_slot = len_uvars
-             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
-             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names4  : ', u_variable_names
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
           IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
              UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
           END IF
+          PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
 
           !
           ! Save the variable name if we are doing do_read_all_vars
@@ -5266,8 +5276,6 @@ CONTAINS
              END DO
              IF( .NOT. found ) THEN
                 READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
-                PRINT *, 'Skipping var  : ', tmp_name_str
-                PRINT *, 'u_variable_names5  : ', u_variable_names
              END IF
           END DO
           DO ie = 1,  n_var
@@ -5330,8 +5338,6 @@ CONTAINS
                 !Not found so we need to read over this var
                 !
                 u_slot = len_uvars
-                PRINT *, 'Skipping var: ', tmp_name_str
-                PRINT *, 'u_variable_names6  : ', u_variable_names
              END IF
              READ (10) u(1:nwlt,u_slot)
 
