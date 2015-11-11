@@ -32,11 +32,14 @@ CONTAINS
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE sgs_delta_setup( nlocal )
+    USE debug_vars
     USE wlt_trns_vars      ! indx_DB 
     USE wlt_trns_mod       ! delta_from_mask
     USE curvilinear
     USE parallel
     USE variable_mapping 
+    USE wavelet_filters_vars
+    USE wavelet_filters_mod
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
