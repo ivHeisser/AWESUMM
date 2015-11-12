@@ -53,6 +53,7 @@ J_TREE_ROOT = 3         #  j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_r
 M_vector = 2,2,2	#  Mx, My, Mz 
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+transform_dir = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)

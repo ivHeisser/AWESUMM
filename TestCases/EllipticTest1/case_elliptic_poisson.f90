@@ -19,9 +19,11 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE variable_mapping
   !
   ! case specific variables
   !
+  INTEGER n_var_scalar
   INTEGER n_var_vorticity ! start of vorticity in u array
   INTEGER n_var_pressure  ! start of pressure in u array
 
@@ -73,89 +75,16 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 1 ! dim
+    CALL register_var( 'Scalar_1 ',  integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
 
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_additional = 0 !only doing elliptic solver !
-    n_var = n_integrated + n_var_additional !--Total number of variables
+    n_var_scalar = get_index('Scalar_1')
+    n_var_pressure  = n_var_scalar
 
-    n_var_exact = 1 ! 0 <--> No exact solution
-
-
-    n_var_pressure  = n_integrated ! ! no pressure
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-
-
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    END IF
-
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt(1:n_integrated,0) = .TRUE. !--Initially adapt on integrated variables at first time level
-    n_var_adapt(1:n_integrated,1) = .TRUE. !--After first time step adapt on 
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate(1:n_integrated,0) = .TRUE. 
-
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
-
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln(:,0:1) = .TRUE.
-
-
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save(1) = .TRUE. ! save all for restarting code
-
-
-    ! Setup which variables are required on restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:n_integrated) = .TRUE.
-    !
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = 1 ! MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
+    ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
     IF (do_verb) THEN
@@ -328,17 +257,17 @@ CONTAINS
     END IF
     !---------- internal forcing -------------------
     IF( dim == 1 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2-1.0_pr/nu_loc(0) ) &
+       f(:,n_var_scalar) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2-1.0_pr/nu_loc(0) ) &
             * exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2-1.0_pr/nu_loc(1)) &
             * exp(-0.5_pr*xp(:,1)**2/nu_loc(1) ) 
     ELSE IF (dim == 2 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
+       f(:,n_var_scalar) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
             * exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2) ) ) 
     ELSE IF (dim == 3 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2+(x(:,3)-x0_loc(3))**2/nu_loc(0)**2-3.0_pr/nu_loc(0) ) &
+       f(:,n_var_scalar) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2+(x(:,3)-x0_loc(3))**2/nu_loc(0)**2-3.0_pr/nu_loc(0) ) &
             * exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0)) &
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
@@ -960,6 +889,16 @@ CONTAINS
   END FUNCTION user_chi
 
 
+  FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = x(:,1:dim)
+
+  END FUNCTION user_mapping
 
   !
   ! Calculate any statitics
