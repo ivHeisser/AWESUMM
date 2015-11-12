@@ -760,6 +760,9 @@ CONTAINS
              END DO
           END DO
        END IF
+    ELSE IF
+      du = du_comp_meth
+      d2u = d2u_comp
     END IF
 
   END SUBROUTINE c_diff_diag
