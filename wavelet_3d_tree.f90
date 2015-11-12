@@ -721,12 +721,12 @@ CONTAINS
              DO i = 1,nlocal
                 DO i_phys =1,dim
                    d2u(i,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(i,1:dim),DIM=1) 
-                   DO  ij = 1, dim
-                      DO  ik = 1, dim
-                         d2u(i,i_phys) = d2u(i,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(i,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(i,ik))
-                      END DO
-                      d2u(i,i_phys) = d2u(i,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(i,ij)*du_comp_meth1(i,ij)
-                   END DO
+!!$                   DO  ij = 1, dim
+!!$                      DO  ik = 1, dim
+!!$                         d2u(i,i_phys) = d2u(i,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(i,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(i,ik))
+!!$                      END DO
+!!$                      d2u(i,i_phys) = d2u(i,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(i,ij)*du_comp_meth1(i,ij)
+!!$                   END DO
                 END DO
              END DO
           END IF
@@ -746,12 +746,12 @@ CONTAINS
                          IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
                             DO i_phys =1,dim
                                d2u(iloc,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(iloc,1:dim),DIM=1)
-                               DO  ij = 1, dim
-                                  DO  ik = 1, dim
-                                     d2u(iloc,i_phys) = d2u(iloc,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(iloc,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(iloc,ik))
-                                  END DO
-                                  d2u(iloc,i_phys) = d2u(iloc,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(iloc,ij)*du_comp_meth1(iloc,ij)
-                               END DO
+!!$                               DO  ij = 1, dim
+!!$                                  DO  ik = 1, dim
+!!$                                     d2u(iloc,i_phys) = d2u(iloc,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(iloc,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(iloc,ik))
+!!$                                  END DO
+!!$                                  d2u(iloc,i_phys) = d2u(iloc,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(iloc,ij)*du_comp_meth1(iloc,ij)
+!!$                               END DO
                             END DO
                          END IF
                       END DO
