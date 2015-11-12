@@ -113,7 +113,9 @@ GS_ACTIVE = F           # if T, use Gauss-Siedel iterations based on level of re
 debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic =  T       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+wlog = F              	#  wlog
+display_Vcycle = T              #  dispaly results of only V-cycle convergence
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 elliptic_project = F            #  if T, perform additional zero-mean projection every iteration on every level
@@ -139,7 +141,6 @@ W_max = 1.00000e-00 	#  W_max correction factor
 tol_gmres =  1.0e-5
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
-wlog = T              	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
