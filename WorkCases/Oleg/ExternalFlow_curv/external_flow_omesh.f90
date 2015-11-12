@@ -791,7 +791,8 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
        pressure_BC_type = 1
        clip = 1
-       f = 0.0_pr
+       f = f - RESHAPE(Laplace (j_lev, dp0, nlocal, ne_local, meth_p), (/nlocal, ne_local/) )
+
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        dp = dp + dp0
     ELSE
@@ -897,13 +898,13 @@ CONTAINS
                 Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
 
 
-!!$                IF( face(1) ==  1  ) THEN
-!!$                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-!!$                      Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                   ELSEWHERE
-!!$                      Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
-!!$                   END WHERE
-!!$                END IF
+                IF( face(1) ==  1  ) THEN
+                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+                      Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSEWHERE
+                      Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
+                   END WHERE
+                END IF
 
                 IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
 !!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
@@ -975,13 +976,13 @@ CONTAINS
              IF(nloc > 0 ) THEN ! ANY dimension
                    Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
 
-!!$                IF( face(1) ==  1  ) THEN
-!!$                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-!!$                      Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-!!$                   ELSEWHERE
-!!$                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
-!!$                   END WHERE
-!!$                END IF
+                IF( face(1) ==  1  ) THEN
+                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+                      Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSEWHERE
+                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
+                   END WHERE
+                END IF
 
                 IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
 !!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
@@ -2371,7 +2372,8 @@ CONTAINS
           IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
           clip = 1
-          f = 0.0_pr
+          f = f - RESHAPE(Laplace (j_lev, dp0, nwlt, ne_local, meth_p), (/nwlt, ne_local/) )
+
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           dp = dp + dp0
        ELSE
