@@ -242,10 +242,10 @@ SUBROUTINE user_setup_pde (VERB)
          END DO             
          epsH = minval(hh)
 
-
+print*, 'epsH=' , epsH
          ! Advection problem
          DIST = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) )
-         fun  = 1/(1+exp(-dist/epsH))
+         fun  = 1.0_pr/(1.0_pr+exp(-dist/(2.0_pr*epsH)))
 
 !!$        ! Y-direction IC problem
 !!$         DIST = x(:,2) -epsH/2_pr 
@@ -272,8 +272,8 @@ SUBROUTINE user_setup_pde (VERB)
 
 
          ! Advection problem
-         DIST = x(:,1) -epsH/2_pr 
-         fun  = 1/(1+exp(dist/epsH))
+         DIST = x(:,1)! -epsH/2_pr 
+         fun  = 1/(1+exp(dist/(2*epsH)))
 !!$          fun = 0.5_pr*(1.0_pr-tanh((x(:,1)-xR)/delta)) - 0.5_pr*(1.0_pr-tanh((x(:,1)+xR)/delta))
 
 !         fun = 0.5_pr*(1.0_pr-tanh((x(:,1))/delta))
@@ -1244,13 +1244,13 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     normal = normal_vector(alpha)
        
     ! Steepen rho and alpha
-    nIter = 3
+    nIter = 5
     DO i=1,nIter
 !!$       ! Calculate the normal vector
 !!$       normal = normal_vector(alpha)
        
        ! Calculate the flux for rho and alpha
-       F = steepen_flux(alpha,rho)
+       F = steepen_flux(alpha,rho,normal)
        
        ! Calculate H
        H = tanh((alpha*(1-alpha)/1E-4)**2);
@@ -1286,38 +1286,85 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
   END SUBROUTINE steepen
 
-  FUNCTION steepen_flux(alpha,rho)
+  FUNCTION steepen_flux(alpha,rho,normal)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (2,nwlt,dim) :: steepen_flux
+    REAL (pr), DIMENSION (2,nwlt,dim) :: steepen_flux,FD,FC
 !    REAL (pr), DIMENSION (nwlt,2) :: u_vec
     INTEGER :: i, j, ie, shift
     INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (2,nwlt,dim) :: du, d2u, du_for, du_back
+    REAL (pr), PARAMETER :: c_eps=0.5_pr
+    REAL (pr), DIMENSION (2,nwlt,dim) :: du, d2u, du_for, du_back,duu, d2uu,du_R,du_L,ddu
     REAL (pr), DIMENSION (nwlt,2) :: F  ! Flux terms
     REAL (pr), DIMENSION (nwlt) :: c                   ! User speed of sound
     REAL (pr), DIMENSION (nwlt) :: alpha, rho
     REAL (pr), DIMENSION (nwlt,dim) :: normal
+    REAL (pr), DIMENSION(dim,n) :: h_arr
 
-    ! Calculate second order central flux
-    F(:,1) = alpha*(1-alpha)
+    ! convective flux
+    F(:,1) = alpha*alpha
     F(:,2) = rho
-    CALL c_diff_fast(F, du(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 2, 1, 2) ! du_i/dx_j
-
-    ! Calculate forward and backward fluxes for diffusion terms
+    CALL c_diff_fast(F, duu(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 2, 1, 2) ! du_i/dx_j
     F(:,1) = alpha
-    F(:,2) = rho
+    CALL c_diff_fast(F, du(:,1:nwlt,1:dim), ddu(:,1:nwlt,1:dim), j_lev, nwlt, meth, 11, 2, 1, 2) ! du_i/dx_j
+    
+    DO i=1,dim
+    FC(1,1:nwlt,i)=(1-alpha)*du(1,1:nwlt,i)-duu(1,1:nwlt,i)/2
+    END DO 
+
+
+! diffusion Flux
+!    F(:,1) = alpha
+!    F(:,2) = rho
     CALL c_diff_fast(F, du_back(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 2, 1, 2) 
     CALL c_diff_fast(F,du_for(:,1:nwlt,1:dim),d2u(:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 2, 1, 2) 
+   
+    IF (dim ==1) THEN
+       FD(1,1:nwlt,1)= -c_eps*(abs(du_for(1,1:nwlt,1)) - abs(du_back(1,1:nwlt,1))) 
+    END IF
 
+    IF (dim ==2) THEN
+
+   
+
+    CALL get_all_local_h (h_arr)
+
+      du_R(1,1:nwlt,1)=du(1,1:nwlt,1)+h_arr(1,:)*ddu(1,1:nwlt,1)
+      du_L(1,1:nwlt,1)=du(1,1:nwlt,1)-h_arr(1,:)*ddu(1,1:nwlt,1) 
+      du_R(1,1:nwlt,2)=du(1,1:nwlt,2)+h_arr(2,:)*ddu(1,1:nwlt,2)
+      du_L(1,1:nwlt,2)=du(1,1:nwlt,2)-h_arr(2,:)*ddu(1,1:nwlt,2) 
+ print*, 'h_arr(1,10)=',h_arr(1,10)
+
+!     CALL  shift_by (du(1,1:nwlt,:), du_R(1,1:nwlt,:), nwlt, 1)
+!     CALL  shift_by (du(1,1:nwlt,:), du_L(1,1:nwlt,:), nwlt, -1)
+
+     FD(1,1:nwlt,1)= -c_eps*(sqrt(du_for(1,1:nwlt,1)**2) - sqrt(du_back(1,1:nwlt,1)**2)) 
+     FD(1,1:nwlt,2)= -c_eps*(sqrt(du_for(1,1:nwlt,2)**2) - sqrt(du_back(1,1:nwlt,2)**2))
+
+!     FD(1,1:nwlt,1)=                -c_eps*(sqrt(du_for(1,1:nwlt,1)**2 +((du_R(1,1:nwlt,2)+du(1,1:nwlt,2))**2)/4.0_pr))  
+!     FD(1,1:nwlt,1)=FD(1,1:nwlt,1)  +c_eps*(sqrt(du_back(1,1:nwlt,1)**2+((du_L(1,1:nwlt,2)+du(1,1:nwlt,2))**2)/4.0_pr)) 
+
+!     FD(1,1:nwlt,2)=                -c_eps*(sqrt(du_for(1,1:nwlt,2)**2 +((du_R(1,1:nwlt,1)+du(1,1:nwlt,1))**2)/4.0_pr)) 
+!     FD(1,1:nwlt,2)= FD(1,1:nwlt,2)+ c_eps*(sqrt(du_back(1,1:nwlt,2)**2+((du_L(1,1:nwlt,1)+du(1,1:nwlt,1))**2)/4.0_pr) ) 
+
+!     FD(1,1:nwlt,1)=                -c_eps*(sqrt(du_for(1,1:nwlt,1)**2 +((du_R(1,1:nwlt,2)+du(1,1:nwlt,2))**2)/8.0_pr))  
+!     FD(1,1:nwlt,1)=FD(1,1:nwlt,1)  +c_eps*(sqrt(du_back(1,1:nwlt,1)**2+((du_L(1,1:nwlt,2)+du(1,1:nwlt,2))**2)/8.0_pr)) 
+
+!     FD(1,1:nwlt,2)=                -c_eps*(sqrt(du_for(1,1:nwlt,2)**2 +((du_R(1,1:nwlt,1)+du(1,1:nwlt,1))**2)/8.0_pr)) 
+!     FD(1,1:nwlt,2)= FD(1,1:nwlt,2)+ c_eps*(sqrt(du_back(1,1:nwlt,2)**2+((du_L(1,1:nwlt,1)+du(1,1:nwlt,1))**2)/8.0_pr) ) 
+
+
+      ! FD(1,1:nwlt,1)= -c_eps*(sqrt(du_for(1,1:nwlt,1)**2+((du_R(1,1:nwlt,2)+du(1,1:nwlt,2))/2)**2) - sqrt(du_back(1,1:nwlt,1)**2+((du_L(1,1:nwlt,2)+du(1,1:nwlt,2))/2)**2)) 
+      ! FD(1,1:nwlt,2)= -c_eps*(sqrt(du_for(1,1:nwlt,2)**2+((du_R(1,1:nwlt,1)+du(1,1:nwlt,1))/2)**2) - sqrt(du_back(1,1:nwlt,2)**2+((du_L(1,1:nwlt,1)+du(1,1:nwlt,1))/2)**2)) 
+    END IF
+    
     ! alpha flux 
-    steepen_flux(1,1:nwlt,:) = -du(1,1:nwlt,:) + 0.5_pr*abs(du_for(1,1:nwlt,:)) - 0.5_pr*abs(du_back(1,1:nwlt,:)) 
-
+    steepen_flux(1,1:nwlt,:) = (FC(1,1:nwlt,:) +FD(1,1:nwlt,:))
     ! rho flux
-    normal = normal_vector(alpha)
-    DO i=1,dim
-       steepen_flux(2,1:nwlt,i) = (1-2*alpha)*du(2,1:nwlt,i) + 0.5_pr*normal(1:nwlt,i)*du_for(2,1:nwlt,i) &
-            - 0.5_pr*normal(1:nwlt,i)*du_back(2,1:nwlt,i) 
-    END DO
+    !normal = normal_vector(alpha)
+!    DO i=1,dim
+!       steepen_flux(2,1:nwlt,i) = (1-2*alpha)*du(2,1:nwlt,i) + 0.5_pr*normal(1:nwlt,i)*du_for(2,1:nwlt,i) &
+!            - 0.5_pr*normal(1:nwlt,i)*du_back(2,1:nwlt,i) 
+!    END DO
 
 
   END FUNCTION steepen_flux
@@ -1351,9 +1398,9 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
     ! Calculate normal vector 
     myNorm(1:nwlt) = sqrt( SUM( du(1,1:nwlt,1:dim)**2,DIM=2) )
-    
+   !myNorm(1:nwlt) = sqrt( du(1,1:nwlt,1)**2) 
     DO j=1,dim
-       normal_vector(1:nwlt,j) = -du(1,1:nwlt,j)/(myNorm+1E-10_pr)
+       normal_vector(1:nwlt,j) = du(1,1:nwlt,j)/(myNorm+1E-10_pr)
     END DO
 
 

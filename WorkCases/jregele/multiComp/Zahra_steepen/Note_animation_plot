@@ -1,0 +1,12 @@
+
+%define the outpute type
+set term png
+
+%plot the figure
+p"./results/alphaTest.0001.dat" u 1:2,"./results/alphaTest.0000.dat" u 1:2
+
+%name the file
+set output "steepen.png"
+
+%plot in the file
+replot

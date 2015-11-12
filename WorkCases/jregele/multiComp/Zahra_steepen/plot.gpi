@@ -1,0 +1,1016 @@
+clear
+reset
+set terminal gif animate delay 0.01
+set output "animate_old.gif"
+set isosample 40
+set hidden3d
+p "./results/alphaTest.0000.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0001.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0002.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0003.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0004.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0005.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0006.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0007.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0008.dat" u 1:2
+set yrange [0:1.0];
+p "./results/alphaTest.0009.dat" u 1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0010.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0012.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0014.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0016.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0018.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0020.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0022.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0024.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0026.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0028.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0030.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0032.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0034.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0036.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0038.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0040.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0042.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0044.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0046.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0048.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0050.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0052.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0054.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0056.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0058.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0060.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0062.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0064.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0066.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0068.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0070.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0072.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0074.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0076.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0078.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0080.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0082.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0084.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0086.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0088.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0090.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0092.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0094.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0096.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0098.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0100.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0102.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0104.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0106.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0108.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0110.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0112.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0114.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0116.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0118.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0120.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0122.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0124.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0126.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0128.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0130.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0132.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0134.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0136.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0138.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0140.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0142.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0144.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0146.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0148.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0150.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0152.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0154.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0156.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0158.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0160.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0162.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0164.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0166.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0168.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0170.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0172.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0174.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0176.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0178.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0180.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0182.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0184.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0186.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0188.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0190.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0192.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0194.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0196.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0198.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0200.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0202.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0204.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0206.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0208.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0210.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0212.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0214.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0216.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0218.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0220.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0222.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0224.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0226.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0228.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0230.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0232.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0234.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0236.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0238.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0240.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0242.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0244.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0246.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0248.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0250.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0252.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0254.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0256.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0258.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0260.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0262.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0264.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0266.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0268.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0270.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0272.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0274.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0276.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0278.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0280.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0282.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0284.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0286.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0288.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0290.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0292.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0294.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0296.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0298.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0300.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0302.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0304.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0306.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0308.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0310.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0312.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0314.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0316.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0318.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0320.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0322.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0324.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0326.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0328.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0330.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0332.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0334.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0336.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0338.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0340.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0342.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0344.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0346.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0348.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0350.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0352.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0354.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0356.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0358.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0360.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0362.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0364.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0366.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0368.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0370.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0372.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0374.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0376.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0378.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0380.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0382.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0384.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0386.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0388.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0390.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0392.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0394.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0396.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0398.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0400.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0402.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0404.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0406.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0408.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0410.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0412.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0414.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0416.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0418.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0420.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0422.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0424.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0426.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0428.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0430.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0432.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0434.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0436.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0438.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0440.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0442.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0444.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0446.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0448.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0450.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0452.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0454.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0456.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0458.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0460.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0462.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0464.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0466.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0468.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0470.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0472.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0474.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0476.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0478.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0480.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0482.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0484.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0486.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0488.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0490.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0492.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0494.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0496.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0498.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0500.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0502.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0504.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0506.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0508.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0510.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0512.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0514.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0516.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0518.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0520.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0522.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0524.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0526.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0528.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0530.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0532.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0534.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0536.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0538.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0540.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0542.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0544.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0546.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0548.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0550.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0552.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0554.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0556.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0558.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0560.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0562.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0564.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0566.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0568.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0570.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0572.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0574.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0576.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0578.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0580.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0582.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0584.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0586.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0588.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0590.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0592.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0594.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0596.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0598.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0600.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0602.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0604.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0606.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0608.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0610.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0612.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0614.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0616.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0618.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0620.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0622.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0624.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0626.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0628.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0630.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0632.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0634.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0636.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0638.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0640.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0642.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0644.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0646.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0648.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0650.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0652.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0654.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0656.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0658.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0660.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0662.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0664.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0666.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0668.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0670.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0672.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0674.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0676.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0678.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0680.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0682.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0684.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0686.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0688.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0690.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0692.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0694.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0696.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0698.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0700.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0702.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0704.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0706.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0708.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0710.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0712.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0714.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0716.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0718.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0720.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0722.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0724.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0726.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0728.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0730.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0732.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0734.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0736.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0738.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0740.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0742.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0744.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0746.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0748.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0750.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0752.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0754.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0756.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0758.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0760.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0762.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0764.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0766.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0768.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0770.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0772.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0774.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0776.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0778.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0780.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0782.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0784.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0786.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0788.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0790.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0792.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0794.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0796.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0798.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0800.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0802.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0804.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0806.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0808.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0810.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0812.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0814.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0816.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0818.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0820.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0822.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0824.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0826.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0828.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0830.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0832.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0834.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0836.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0838.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0840.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0842.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0844.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0846.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0848.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0850.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0852.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0854.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0856.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0858.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0860.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0862.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0864.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0866.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0868.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0870.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0872.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0874.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0876.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0878.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0880.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0882.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0884.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0886.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0888.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0890.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0892.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0894.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0896.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0898.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0900.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0902.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0904.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0906.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0908.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0910.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0912.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0914.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0916.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0918.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0920.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0922.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0924.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0926.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0928.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0930.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0932.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0934.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0936.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0938.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0940.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0942.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0944.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0946.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0948.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0950.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0952.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0954.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0956.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0958.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0960.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0962.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0964.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0966.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0968.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0970.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0972.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0974.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0976.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0978.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0980.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0982.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0984.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0986.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0988.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0990.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0992.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0994.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0996.dat" u  1:2
+set yrange [0:1.0];
+p "./results/shock_exp_flame_1D_hypertest.0998.dat" u  1:2
+set yrange [0:1.0];

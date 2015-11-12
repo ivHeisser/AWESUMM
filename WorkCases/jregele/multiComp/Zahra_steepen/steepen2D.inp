@@ -35,7 +35,7 @@ multi_flag = 1                   #  flag if there is another component (alpha2)
 
 # STiffened-gas water
 #gamma = 6.1200000e-00  	# gamma: specific heat ratio
-#pi_inf = 0.1567000e-00	# pi_inf: for stiffened-gas EOS
+#pi_inf = 0.0# 0.1567000e-00	# pi_inf: for stiffened-gas EOS
 
 gamma= 1.40000000e+00   #  gamma: Specific Heat Ratio
 pi_inf = 0.000000e+00	# pi_inf: for stiffened-gas EOS
