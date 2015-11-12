@@ -75,15 +75,19 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #---------- Compressible SCALES ---------
 #
-sgsmodel_compress = 1
+sgsmodel_compress = 2
 
 # Eddy viscosity
 save_eddy_visc = F
+pr_turb = 1.0           # pr_turb: Fixed turbulent Prandtl number
+sc_turb = 1.0           # sc_turb: Fixed turbulent Schmidt number
 
 # Constant Coefficient Smagorinsky
 cs_input = 0.065        # cs_input: Constant Smagorinsky coefficient
-pr_turb = 1.0           # pr_turb: Fixed turbulent Prandtl number
-sc_turb = 1.0           # sc_turb: Fixed turbulent Schmidt number
+
+# Residual-based eddy viscosity model (RBEVM)
+Kolmog_const = 1.4        # Kolmog_const: Kolmogorev constant in the modeled coefficient computation
+modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated
 
 # K-eqn Eddy viscosity 
 adaptk_compress = 0     # adaptk_compress: adapt on the compressible rho*ksgs variable

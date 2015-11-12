@@ -270,9 +270,9 @@ CONTAINS
     ! Calculate the eddy viscosity
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
-      mu_turb(:) = calc_fixed_eddy_viscosity( u_in ) 
+      mu_turb(:) = calc_fixed_eddy_visc( u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
-      mu_turb(:) = calc_RBVM( u_in ) 
+      mu_turb(:) = calc_RBEVM_eddy_visc( u_in ) 
     END IF
     
     ! Calculation of conductivity. Could use an averaging function 
@@ -282,7 +282,7 @@ CONTAINS
        cp_glob(:) = cp_glob(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
     END DO
 
-    kk_turb(:) = smod(:) * mu_turb(:) / pr_turb
+    kk_turb(:) = cp_glob(:) * mu_turb(:) / pr_turb
     IF(Nspec>1) bD_turb(:) = mu_turb(:) / sc_turb
 
     CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
@@ -335,6 +335,7 @@ CONTAINS
 
     ! Coefficient
     coeff = 2.0_pr / ( 3.0_pr * SQRT( 3.0_pr ) * PI ) * Kolmog_const**(-1.5) / SQRT(1.0_pr - modeled_grid_ratio**(-0.6666666666667_pr) )
+    IF ( par_rank .EQ. 0 ) PRINT *, 'RBEVM coefficient:', coeff
 
     ! Eddy viscosity
     calc_RBEVM_eddy_visc(:) = coeff * delta(:) * VMS_fine_scale
