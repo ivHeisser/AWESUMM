@@ -894,23 +894,23 @@ CONTAINS
           IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-!!$                Laplace(shift+iloc(1:nloc)) = -face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
+                Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
 
 
-!                IF( face(1) ==  1  ) THEN
-!                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                  ELSEWHERE
-!                   Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
-!                  END WHERE
-!                END IF
+!!$                IF( face(1) ==  1  ) THEN
+!!$                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+!!$                      Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   ELSEWHERE
+!!$                      Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
+!!$                   END WHERE
+!!$                END IF
 
-!!                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
-!!                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
-!!                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-!!                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!                  END WHERE
-!!                END IF
+                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
+!!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
+!!$                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                  END WHERE
+                END IF
              END IF
           END IF
        END DO
@@ -973,22 +973,22 @@ CONTAINS
           IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = -face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
+                   Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
 
-!                IF( face(1) ==  1  ) THEN
-!                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+!!$                IF( face(1) ==  1  ) THEN
+!!$                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
+!!$                      Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSEWHERE
+!!$                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
+!!$                   END WHERE
+!!$                END IF
+
+                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
+!!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
+!!$                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-!                  ELSEWHERE
-!                   Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
-!                  END WHERE
-!                END IF
-
-!!                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
-!!                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
-!!                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
-!!                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-!!                  END WHERE
-!!                END IF
+!!$                  END WHERE
+                END IF
              END IF
           END IF
        END DO
