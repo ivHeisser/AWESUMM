@@ -27,6 +27,7 @@ MODULE user_case
   !
   ! case specific variables
   !
+  INTEGER, DIMENSION(dim) :: n_var_vel
   INTEGER n_var_vorticity ! start of vorticity in u array (Must exist)
   INTEGER n_var_pressure  ! start of pressure in u array  (Must exist)
 
@@ -119,8 +120,11 @@ CONTAINS
     CALL finalize_setup_VT
     CALL print_variable_registery( FULL=.TRUE.)
 
+    n_var_vel(1)  = get_index('U ')  
+    if(dim >= 2) n_var_vel(2)  = get_index('V ')  
+    if(dim >= 3) n_var_vel(3)  = get_index('W ')  
     n_var_pressure  = get_index('P ')  
-    n_var_mask      = get_index('Mask    ')  
+    IF(imask_obstacle) n_var_mask      = get_index('Mask    ')  
     IF( adaptMagVort .or. saveMagVort ) n_var_modvort = get_index('modWij    ')  
     IF( adaptNormS .OR. saveNormS) n_var_modSij = get_index('modSij    ')  
     IF( adaptMagVel ) n_var_modVel = get_index('modVel    ') 
@@ -131,7 +135,7 @@ CONTAINS
           n_var_vorticity = get_index('Vort_x    ') 
        END IF
     END IF 
-    IF( saveDelta ) n_var_Delta = get_index('Vort_z    ')
+    IF( saveDelta ) n_var_Delta = get_index('Delta    ')
     IF( saveNormGradVort ) n_var_NormGradVort = get_index('NormGradVort    ')
 
     ! change if modificatin of realtive importance of variables is important, see example below

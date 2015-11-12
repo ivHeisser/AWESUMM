@@ -457,6 +457,7 @@ CONTAINS
     INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
     !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
     INTEGER :: i, idim, ii, i_map, i_phys
+    INTEGER :: j, j_df, wlt_type, face_type, iloc
     INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
@@ -514,16 +515,39 @@ CONTAINS
 !!$      IF(MOD(ID,10) == 1 ) THEN
 !!$         PRINT *, 'CANNOT DO DIRECT SECOND DERIVATIVE WITH CURVILINEAR TRANSFORM.  EXITING...'; STOP
 !!$      END IF
-      DO i = 1,nlocal
-         d_tmp(1:ie,1:dim)=0.0_pr 
-         DO i_phys = 1,dim
-            DO i_map = 1, dim
-               d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,i,i_map)
+      IF(j_in == j_lev) THEN
+         DO i = 1,nlocal
+            d_tmp(1:ie,1:dim)=0.0_pr 
+            DO i_phys = 1,dim
+               DO i_map = 1, dim
+                  d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,i,i_map)
+               END DO
+            END DO
+            du(1:ie,i,1:dim) = d_tmp(1:ie,1:dim)
+         END DO
+      ELSE
+         DO j = 1,j_in
+            DO wlt_type = MIN(j-1,1),2**dim-1
+               DO face_type = 0, 3**dim - 1
+                  DO j_df = j, j_lev
+                     DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                        i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                        iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                        d_tmp(1:ie,1:dim)=0.0_pr 
+                        DO i_phys = 1,dim
+                           DO i_map = 1, dim
+                              d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,iloc,i_map)
+                           END DO
+                        END DO
+                        du(1:ie,iloc,1:dim) = d_tmp(1:ie,1:dim)
+                     END DO
+                  END DO
+               END DO
             END DO
          END DO
-         du(1:ie,i,1:dim) = d_tmp(1:ie,1:dim)
-      END DO
+      END IF
    END IF
+   
     IF( debug_c_diff_fast>=1) THEN
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
@@ -646,6 +670,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
     INTEGER :: i, j, i_phys, i_map
     INTEGER :: ibndr
+    INTEGER :: ii, j_df, wlt_type, face_type, iloc
     
     LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
     LOGICAL :: skip_transform
@@ -683,17 +708,42 @@ CONTAINS
 !!$       IF(MOD(ID,10) == 1 ) THEN
 !!$          PRINT *, 'CANNOT DO DIRECT SECOND DERIVATIVE (DIAG) WITH CURVILINEAR TRANSFORM.  EXITING...'; STOP
 !!$       END IF
-       IF(INT(ABS(ID)/10) == 1) THEN
-          DO i = 1,nlocal
-             DO i_phys =1,dim
-                du(i,i_phys) =    SUM(curvilinear_jacobian(1:dim,i_phys,i) * du(i,1:dim),DIM=1)  
+       IF(j_in == j_lev) THEN
+          IF(INT(ABS(ID)/10) == 1) THEN
+             DO i = 1,nlocal
+                DO i_phys =1,dim
+                   du(i,i_phys) =    SUM(curvilinear_jacobian(1:dim,i_phys,i) * du(i,1:dim),DIM=1)  
+                END DO
              END DO
-          END DO
-       END IF
-       IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
-          DO i = 1,nlocal
-             DO i_phys =1,dim
-                d2u(i,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u(i,1:dim),DIM=1)  
+          END IF
+          IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
+             DO i = 1,nlocal
+                DO i_phys =1,dim
+                   d2u(i,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u(i,1:dim),DIM=1)  
+                END DO
+             END DO
+          END IF
+       ELSE
+          DO j = 1,j_in
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO j_df = j, j_lev
+                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                         i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                         iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                         IF(INT(ABS(ID)/10) == 1) THEN
+                            DO i_phys =1,dim
+                               du(iloc,i_phys) =    SUM(curvilinear_jacobian(1:dim,i_phys,i) * du(iloc,1:dim),DIM=1)  
+                            END DO
+                         END IF
+                         IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
+                            DO i_phys =1,dim
+                               d2u(iloc,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u(iloc,1:dim),DIM=1)  
+                            END DO
+                         END IF
+                      END DO
+                   END DO
+                END DO
              END DO
           END DO
        END IF

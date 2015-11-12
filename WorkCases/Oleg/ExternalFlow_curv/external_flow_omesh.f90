@@ -1,189 +1,3 @@
-MODULE CMA_input
-
-  USE precision
-  IMPLICIT NONE
-  PRIVATE
-
-  INTEGER :: N_Q, N_input_names, N_output_names
-  REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
-  CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
-  LOGICAL :: CMA_active=.FALSE., CMA_test=.FALSE.
-  CHARACTER (LEN=1000):: fitnessFile
-  REAL(pr) :: fitness
-  INTEGER :: ID
-
- 
-  PUBLIC :: N_Q, N_input_names, N_output_names, Q, ID, input_name_array, output_name_array
-  PUBLIC :: read_CMA_input, CMA_active, CMA_test
-  PUBLIC :: fitness, fitnessFile
-
-  CONTAINS
-    
-
-    SUBROUTINE read_CMA_input(iarg)
-      USE precision
-      USE input_file_reader
-#ifdef _MSC_VER
-      USE DFLIB
-#endif
-      IMPLICIT NONE
-
-      INTEGER :: iarg
-#ifdef _MSC_VER
-      INTEGER(2) :: i
-#else
-      INTEGER(4) :: i
-#endif
-      INTEGER :: k
-      CHARACTER (LEN=1000):: inputline, workDir, jobName, IDstring
-      INTEGER :: legnth, numLines
-          
-
-      ! Get command line input
-      CALL getarg(1,inputline)
-      WRITE(*,*) TRIM(inputline)
-      
-      ! Open input file and parse it
-      OPEN(2,file=TRIM(inputline))
-        READ(2,'(A1000)') workDir
-        READ(2,'(A1000)') jobName
-        READ(2,*) numLines
-        N_Q = numLines
-        IF(ALLOCATED(Q)) DEALLOCATE(Q); IF(N_Q>0) ALLOCATE(Q(1:N_Q))
-        DO k = 1, N_Q-1
-           READ(2,*) Q(k)
-        END DO
-        READ(2,*) ID
-      CLOSE(2)
-
-      IF(ALLOCATED(input_name_array)) DEALLOCATE(input_name_array); ALLOCATE(input_name_array(1:1))
-      IF(ALLOCATED(output_name_array)) DEALLOCATE(output_name_array); ALLOCATE(output_name_array(1:1))
-      input_name_array(1:1) = "nonCMA.inp"
-
-
-      WRITE(IDstring,'(I6.6)') ID
-      fitnessFile = TRIM(workDir)//"fitness_"//trim(IDstring)
-      WRITE(*,*) TRIM(fitnessFile)
-
-   END SUBROUTINE read_CMA_input
-
-
-    SUBROUTINE read_CMA_input_oldformat(iarg)
-      USE precision
-      USE input_file_reader
-#ifdef _MSC_VER
-      USE DFLIB
-#endif
-      IMPLICIT NONE
-
-      INTEGER :: iarg
-#ifdef _MSC_VER
-      INTEGER(2) :: i
-#else
-      INTEGER(4) :: i
-#endif
-      CHARACTER (LEN=256) ::  inputline
-      INTEGER :: rec_len, Nrec, rec_beg, rec_end, rec_beg_n, rec_beg_p, next_rec, Nparams, k, itmp
-
-    
-    ! Use the first argument as the input file name if is exists
-
-      !input line arguments tested
-      !n=2p=2p=-.5n=2p=test.inpp=test1.inpn=0
-
-      i=iarg
-      CALL getarg( i, inputline )
-      
-      PRINT *,'inputline:', inputline
-      
-      rec_len = LEN(TRIM(inputline))
-      rec_end = 0
-      Nrec = 0
-            
-      DO WHILE(rec_end < rec_len) 
-         rec_beg=INDEX(inputline(rec_end+1:rec_len),'n=')
-         !PRINT *, 'test:',INDEX(inputline(rec_end+rec_beg:MIN(rec_end+rec_beg+1,rec_len)),'n=')
-         IF(rec_beg>0) THEN
-            Nrec = Nrec + 1  
-            rec_end = rec_end + rec_beg + 1 
-            rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')-1
-            IF(rec_beg == -1) rec_beg = rec_len - rec_end
-            !PRINT *,'Nparamsline:', inputline(rec_end+1:rec_end+rec_beg)
-            READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I4)') Nparams       ! transform to integer
-            rec_end = rec_end + rec_beg 
-            IF(Nrec == 1) THEN
-               N_Q = Nparams
-               IF(ALLOCATED(Q)) DEALLOCATE(Q); IF(Nparams>0) ALLOCATE(Q(1:Nparams))
-            ELSE IF(Nrec == 2) THEN
-               N_input_names = Nparams
-               IF(ALLOCATED(input_name_array)) DEALLOCATE(input_name_array); IF(Nparams>0) ALLOCATE(input_name_array(1:Nparams))
-            ELSE IF(Nrec == 3) THEN
-               N_output_names = Nparams
-               IF(ALLOCATED(output_name_array)) DEALLOCATE(output_name_array); IF(Nparams>0) ALLOCATE(output_name_array(1:Nparams))
-            END IF
-            next_rec=rec_end+INDEX(inputline(rec_end+1:rec_len),'n=')-1
-            IF(next_rec == rec_end-1) next_rec = rec_len+1
-            IF(Nparams==0) rec_end=next_rec-1
-            DO k=1,Nparams
-               rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')
-               IF(rec_beg==0) THEN
-                  WRITE(*,'("INPUT ERROR: no record p= is found")') 
-                  WRITE(*,'("PROGRAM is TERMINATED")')
-                  STOP
-               END IF
-               rec_end = rec_end + rec_beg+1
-               rec_beg_p=INDEX(inputline(rec_end+1:rec_len),'p=')
-               rec_beg_n=INDEX(inputline(rec_end+1:rec_len),'n=')
-               IF(MIN(rec_beg_p,rec_beg_n)/=0 ) THEN
-                  rec_beg = MIN(rec_beg_p,rec_beg_n)-1
-               ELSE IF(MIN(rec_beg_p,rec_beg_n)==0 .AND. MAX(rec_beg_p,rec_beg_n) /=0) THEN
-                  rec_beg = MAX(rec_beg_p,rec_beg_n)-1
-               ELSE
-                  rec_beg = rec_len - rec_end
-               END IF
-               IF(rec_beg <= 0 .OR. rec_end >= next_rec) THEN
-                  WRITE(*,'("INPUT ERROR: # of parematers in input line is ",I4," out of ",I4)') k-1, Nparams
-                  WRITE(*,'("PROGRAM is TERMINATED")')
-                  STOP
-               END IF
-               !PRINT *,'line:', inputline(rec_end+1:rec_end+rec_beg)
-               IF(Nrec == 1) THEN
-                 IF( INDEX(inputline(rec_end+1:rec_end+rec_beg),'.') > 0)  THEN
-                   READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(E14.8)') Q(k) ! read floaign point format
-                 ELSE
-                   READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I8)') itmp    ! read integer format
-                   Q(k) = REAL(itmp,pr)
-                 END IF
-                 PRINT *, k,'Q=',Q(k)
-               ELSE IF(Nrec == 2) THEN
-                 READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') input_name_array(k) ! transform to CHAR*256
-               ELSE IF(Nrec == 3) THEN
-                 READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') output_name_array(k) ! transform to CHAR*256
-               END IF
-               rec_end = rec_end + rec_beg 
-            END DO
-            IF(Nrec == 1)  PRINT *,'Nparams=',Nparams, ' Q=',Q
-            IF(Nrec == 2)  THEN 
-               DO k = 1, Nparams
-                  PRINT *, 'k=',k,' input_name_array=',TRIM(input_name_array(k))
-               END DO
-            END IF
-            IF(Nrec == 3)  THEN 
-               DO k = 1, Nparams
-                  PRINT *, 'k=',k,' output_name_array=',TRIM(output_name_array(k))
-               END DO
-            END IF
-         ELSE
-            rec_end = rec_end + rec_beg  
-         END IF
-      END DO
-      
-    END SUBROUTINE read_CMA_input_oldformat
-
-END MODULE CMA_input
-
-
-
 MODULE user_case
   !
   ! Case sphere
@@ -213,6 +27,7 @@ MODULE user_case
   !
   ! case specific variables
   !
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel
   INTEGER n_var_vorticity ! start of vorticity in u array (Must exist)
   INTEGER n_var_pressure  ! start of pressure in u array  (Must exist)
 
@@ -221,9 +36,7 @@ MODULE user_case
   INTEGER n_var_modVel    ! location of velocity magnitude
   INTEGER n_var_Delta     ! location of Delta (giuliano jan 2014)
   INTEGER n_var_NormGradVort   ! location of modulus of vorticity gradient
-!  INTEGER :: n_var_mask   ! variable for penalization mask 
-  INTEGER, ALLOCATABLE, DIMENSION(:)       :: nmap   ! indices for curvilinear mapping
-
+  INTEGER :: n_var_mask   ! variable for penalization mask 
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
   LOGICAL :: saveDelta, saveNormGradVort    ! added by Giuliano jan 2014
   LOGICAL :: saveVort     ! Giuliano oct 2010
@@ -262,6 +75,8 @@ CONTAINS
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE curvilinear
+    USE curvilinear_mesh 
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -274,212 +89,64 @@ CONTAINS
       PRINT *, '*****************************************************'
     END IF
 
-    !------------ setting up default values 
+    !------------ registering variables 
 
-    n_integrated = dim ! uvw - # of equations to solve without SGS model
- 
-    ! Spatial Adaptive Epsilon   Evolution
-    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_EpsilonEvol  = n_integrated  +  1
-        n_integrated       = n_integrated  +  1
-    END IF
+    !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    CALL register_var( ' U ',       integrated=.TRUE.,  adapt=(/.FALSE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( dim >= 2 ) CALL register_var( ' V ',       integrated=.TRUE.,  adapt=(/.FALSE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( dim >= 3 ) CALL register_var( ' W ',       integrated=.TRUE.,  adapt=(/.FALSE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( ' P ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( imask_obstacle ) CALL register_var( ' Mask ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
-    n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
-    
-!    n_var_additional = 2 !--1 pressure at one time level, 1 mask function
-    n_var_additional = 1 !--1 pressure at one time level, 1 mask function
-
-    n_var_exact = 0 !--No exact solution 
-
-    n_var_pressure  = n_integrated + 1 !pressure
-!    n_var_mask      = n_integrated + 2 !mask
-
-    
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       IF ( ALLOCATED( nmap ) ) DEALLOCATE(nmap); ALLOCATE(nmap(dim))
-       DO i = 1,dim
-          n_var_additional = n_var_additional + 1
-          nmap(i) = n_integrated + n_var_additional
-       END DO
-    END IF
-
-    IF( adaptMagVort .or. saveMagVort ) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
-    END IF
-    IF( adaptNormS .OR. saveNormS) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
-    END IF
-    IF( adaptMagVel ) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
-    END IF
-    IF( saveVort ) THEN       ! Giuliano
-       n_var_additional = n_var_additional +3 - MOD(dim,3)
-       n_var_vorticity  = n_integrated + n_var_additional - 2 + MOD(dim,3) 
-    END IF
-    IF( saveDelta ) THEN      ! Giuliano jan 2014
-       n_var_additional = n_var_additional +1
-       n_var_Delta      = n_integrated + n_var_additional
-    END IF
-    IF( saveNormGradVort ) THEN ! Giuliano jan 2014
-       n_var_additional = n_var_additional +1
-       n_var_NormGradVort  = n_integrated + n_var_additional
-    END IF
-
-
-    ! Spatial Adaptive Epsilon
-    
-    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
-    END IF
-
-
-    n_var = n_integrated + n_var_additional !--Total number of variables
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-
-                   WRITE (u_variable_names(1), u_variable_names_fmt) 'U    '
-    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'V    '
-    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'W    '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'P    '
-!    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       IF(dim >= 1) WRITE (u_variable_names(nmap(1)), u_variable_names_fmt) 'X '
-       IF(dim >= 2) WRITE (u_variable_names(nmap(2)), u_variable_names_fmt) 'Y '
-       IF(dim >= 3) WRITE (u_variable_names(nmap(3)), u_variable_names_fmt) 'Z '
-    END IF
-
-    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
-    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
-    IF( saveVort) THEN     ! by Giuliano
+    IF( adaptMagVort .OR. saveMagVort) CALL register_var( ' modWij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptMagVort/),   interpolate=(/saveMagVort,saveMagVort/),   exact=(/.FALSE.,.FALSE./),   saved= saveMagVort, req_restart=.FALSE. )
+    IF( adaptNormS .OR. saveNormS) CALL register_var( ' modSij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptNormS/),   interpolate=(/saveNormS,saveNormS/),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+    IF( adaptMagVel ) CALL register_var( ' modVel ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveVort) THEN     
        IF(dim == 2) THEN
-          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_z'
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        ELSE IF(dim == 3) THEN
-          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
-          WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
-          WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z' 
+          CALL register_var( ' Vort_x ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_y ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        END IF
     END IF
-    IF( saveDelta) THEN     ! by Giuliano jan 2014
-       WRITE (u_variable_names(n_var_Delta), u_variable_names_fmt)  'Delta '
-    END IF
-    IF( saveNormGradVort) WRITE (u_variable_names(n_var_NormGradVort), u_variable_names_fmt) 'NormGradVort'
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
-    IF ( IC_restart_mode.EQ.3 ) THEN
-       IF (par_rank.EQ.0) print *, 'IC_restart_mode'
-       n_var_adapt(1:dim,0) = .TRUE. !--After first time step adapt on velocity
-    END IF
-!    n_var_adapt(n_var_mask,0) = .FALSE. !--Adapt on mask
-
-
-    !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
-
-    n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
-!    n_var_adapt(n_var_mask,1) = .FALSE. !--Adapt on mask
-
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       DO i = 1,dim
-!          IF( prd(i) .EQ. 0 ) n_var_adapt(nmap(i),0:1)     = .TRUE. !effective on non-periodic coordinates
-          IF( transform_dir(i)>0 ) n_var_adapt(nmap(i),0:1)     = .TRUE. !on effectively transformed coordinates
-       END DO
-    END IF
-
-    IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
-    IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate(1:n_integrated,0) = .TRUE. 
-
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
-
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       DO i = 1,dim
-!          IF( prd(i) .EQ. 0 ) n_var_interpolate(nmap(i),0:1)     = .TRUE. !effective on non-periodic coordinates
-          IF( transform_dir(i)>0 ) n_var_interpolate(nmap(i),0:1)     = .TRUE. !on effectively transformed coordinates
-       END DO
-    END IF
+    IF( saveDelta) CALL register_var( ' Delta ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveNormGradVort) CALL register_var( ' NormGradVort ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     
-    IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
-    IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
-    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2-MOD(dim,3),:) = .TRUE.      !by Giuliano
-    IF( saveDelta )   n_var_interpolate(n_var_Delta,:) = .TRUE.   !by Giuliano
-    IF( saveNormGradVort ) n_var_interpolate(n_var_NormGradVort,:) = .TRUE.
- 
-    !
-    ! setup which components we have an exact solution for
+    CALL setup_VT
 
-    n_var_exact_soln(:,0:1) = .FALSE.
+    !------------ indexing variables 
+    CALL setup_mapping()
+    CALL finalize_setup_VT
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    !
-    ! variables required for restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:dim)         = .TRUE. !restart with velocities and pressure to begin with!
-    n_var_req_restart(n_var_pressure)= .TRUE. !
+    ALLOCATE(n_var_vel(1:dim))
+    n_var_vel(1)  = get_index('U ')  
+    if(dim >= 2) n_var_vel(2)  = get_index('V ')  
+    if(dim >= 3) n_var_vel(3)  = get_index('W ')  
+    n_var_pressure  = get_index('P ')  
+    IF(imask_obstacle) n_var_mask      = get_index('Mask    ')  
+    IF( adaptMagVort .or. saveMagVort ) n_var_modvort = get_index('modWij    ')  
+    IF( adaptNormS .OR. saveNormS) n_var_modSij = get_index('modSij    ')  
+    IF( adaptMagVel ) n_var_modVel = get_index('modVel    ') 
+    IF( saveVort) THEN     
+       IF(dim == 2) THEN
+          n_var_vorticity = get_index('Vort_z    ') 
+       ELSE IF(dim == 3) THEN
+          n_var_vorticity = get_index('Vort_x    ') 
+       END IF
+    END IF 
+    IF( saveDelta ) n_var_Delta = get_index('Delta    ')
+    IF( saveNormGradVort ) n_var_NormGradVort = get_index('NormGradVort    ')
 
-    ! no pressure for restart from initial file
-    !n_var_req_restart(n_var_pressure ) = .TRUE.
+    ! change if modificatin of realtive importance of variables is important, see example below
+    ! scaleCoeff(n_var_Mask) = 10.0_pr 
 
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       n_var_save(nmap(1:dim)) = .TRUE. ! save all for restarting code
-    END IF
-
-
-    !
-    ! setup which variables we will save the solution
-    !
-!    n_var_save(1:n_var_mask) = .TRUE. ! save all for restarting code
-
-    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
-    IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
-    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2-MOD(dim,3))  = .TRUE.     !by Giuliano
-    IF( saveDelta )   n_var_save(n_var_Delta)  = .TRUE.  !by Giuliano jan 2014
-    IF( saveNormGradVort ) n_var_save(n_var_NormGradVort)  = .TRUE. !Giuliano
-    
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-!    scaleCoeff(n_var_Mask) = 10.0_pr  !1.0e-1_pr     ! Giuliano Nov 2011 (it was 10)
-
+    ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
-!    Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
+    Umn(n_var_vel(1)) = 0.0_pr !--Uniform mean velocity in x-direction
 
-    IF (par_rank.EQ.0) THEN
+    IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
@@ -490,91 +157,13 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
-
-   ! Set stencils asymmetry for stability on curvilinear meshes
-   IF ( ANY( transform_dir(:) .EQ. 1 ) ) THEN
-     !**************** Predefine maximum assymetry allowed
-     !***********************************
-     !CALL set_max_assymetry   ! from wlt_vars module
-
-     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
-     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
-     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
-     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
-     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
-     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
-     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
-     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
-     !**********************************************************************************
-
-     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
-     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
-
-     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
-       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
-     END DO
-    ELSE IF (doassym) THEN
-       !**************** Predefine maximum assymetry allowed ***********************************
-       !CALL set_max_assymetry   ! from wlt_vars module
-    
-       nd_assym_high        = 2 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
-       nd_assym_bnd_high    = 3 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-       nd2_assym_high       = 2 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
-       nd2_assym_bnd_high   = 4 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
-       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
-       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
-       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
-       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
-       !**********************************************************************************
-    
-       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
-
-       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
-          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
-       END DO
-    END IF    
-
-
-
-
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_setup_pde__VT
-
   END SUBROUTINE  user_setup_pde
-
-  SUBROUTINE  user_read_command_line_input
-    USE share_consts
-    USE CMA_input
-    IMPLICIT NONE
-    INTEGER:: i
-
-    !***************************************************************
-    CALL read_CMA_input(1) !input parameter is the # of the argument 
-    !***************************************************************
-
-    file_name = TRIM(input_name_array(1))
-    CMA_active = .TRUE.
-
-
-END SUBROUTINE user_read_command_line_input
 
   !
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
     USE share_consts
-    USE CMA_input
     IMPLICIT NONE
     INTEGER:: i
     CHARACTER (LEN=4) :: id_string
@@ -697,8 +286,8 @@ END SUBROUTINE user_read_command_line_input
   call input_logical (' two_step_pressure',two_step_pressure,'default', &
        ' if T - implements 2 step solution, with prediction for pressure using Derichlet BC')
 
-  doassym = .FALSE.
-  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
+!!$  doassym = .FALSE.
+!!$  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
 
 
 
@@ -733,6 +322,7 @@ END SUBROUTINE user_read_command_line_input
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -746,6 +336,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -828,14 +419,14 @@ END SUBROUTINE user_read_command_line_input
 
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
- 
-    ! CC Initial Conditions freestream 
+
+    ! CC Initial Conditions freestream (TEMPORARY)
     IF (.TRUE.) THEN 
-      u(:,1:dim) = 0.0_pr
-      u(:,1) = 1.0_pr
+      u(:,n_var_vel(1:dim)) = 0.0_pr
+      u(:,n_var_vel(1)) = 1.0_pr - UMN(n_var_vel(1))
       u(:,n_var_pressure) = 0.0_pr
     END IF
-   
+
   END SUBROUTINE user_initial_conditions
 
   ! Arguments
@@ -1063,11 +654,11 @@ END SUBROUTINE user_read_command_line_input
                       rhs(shift+iloc(1:nloc)) = 0.0_pr     !! only when Umn /= 0 
                 END IF
                 IF( face(1) ==  1  ) THEN                          ! Xmin face (entire face) 
-                   IF ( ie == 1 ) THEN
+                   IF ( ie == n_var_vel(1) ) THEN
                       WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       END WHERE
-                   ELSEIF ( ie == 2 ) THEN
+                   ELSEIF ( ie == n_var_vel(2) ) THEN
                       WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       END WHERE
@@ -1122,6 +713,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE user_algebraic_BC_rhs
 
   SUBROUTINE user_project (u, p, nlocal, meth)
+    USE variable_mapping 
     !--Makes u divergence free
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
@@ -1210,67 +802,15 @@ END SUBROUTINE user_read_command_line_input
        !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
        
     END IF
-
-!      V PREDICTED
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1 ) THEN                             ! Xmin face (entire face) 
-!                   PRINT*,'R1', iloc(1:nloc),x(iloc(1:nloc),1),x(iloc(1:nloc),2)
-!                   PRINT*,'VEL',iloc(1:nloc),u(iloc(1:nloc),1),u(iloc(1:nloc),2)
-                   PRINT*,'PRE-Vn',MAXVAL(ABS(( -COS(x(iloc(1:nloc),2))*u(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*u(iloc(1:nloc),2) ))) 
-                   PRINT*,'PRE-Vt',MAXVAL(ABS((  SIN(x(iloc(1:nloc),2))*u(iloc(1:nloc),1) + COS(x(iloc(1:nloc),2))*u(iloc(1:nloc),2) ))) 
-                   PRINT*,'PRE-Pr',MAXVAL(p(iloc(1:nloc))),MINVAL(p(iloc(1:nloc))) 
-                END IF
-              END IF
-           END IF
-        END DO
-
-
     IF(div_grad) THEN
        u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+BIASING_BACKWARD)
     ELSE   !! second derivative also
        u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+BIASING_NONE)
     END IF
 
-    p = p + dp(:,1)/dt 
-
-!    IF( .NOT. two_step_pressure ) THEN
-!       p = p + 2.0_pr * dp(:,1)/dt 
-!       p = p + 2.0_pr * dp(:,1)/dt - 1.0_pr * nu * f(:,1)
-!    END IF
+    p = p + dp(:,1)/dt
 
     IF (set_to_zero_if_diverged .AND. MAXVAL(ABS(dp(:,1))) == 0.0_pr ) p = 0.0_pr
-
-!      V CORRECTED
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1 ) THEN                             ! Xmin face (entire face) 
-!                   PRINT*,'COR-R1', iloc(1:nloc),x(iloc(1:nloc),1),x(iloc(1:nloc),2)
-!                   PRINT*,'COR-VEL',iloc(1:nloc),u(iloc(1:nloc),1),u(iloc(1:nloc),2)
-                   PRINT*,'COR-Vn',MAXVAL(ABS(( -COS(x(iloc(1:nloc),2))*u(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*u(iloc(1:nloc),2) ))) 
-                   PRINT*,'COR-Vt',MAXVAL(ABS((  SIN(x(iloc(1:nloc),2))*u(iloc(1:nloc),1) + COS(x(iloc(1:nloc),2))*u(iloc(1:nloc),2) ))) 
-                   PRINT*,'COR-Pr',MAXVAL(p(iloc(1:nloc))),MINVAL(p(iloc(1:nloc))) 
-                END IF
-              END IF
-           END IF
-        END DO
-
 
   END SUBROUTINE user_project
 
@@ -1351,18 +891,12 @@ END SUBROUTINE user_read_command_line_input
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-!                Laplace(shift+iloc(1:nloc)) = 0.0_pr
-!                DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!                   Laplace(shift+iloc(1:nloc)) =  Laplace(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
-!                END DO
+                Laplace(shift+iloc(1:nloc)) = -face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
 
-                IF( ABS(face(1)) ==  1  ) THEN                             ! Xmin face (entire face) 
-!                IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
-                END IF
+
 !                IF( face(1) ==  1  ) THEN
 !                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
 !                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
@@ -1425,7 +959,7 @@ END SUBROUTINE user_read_command_line_input
        END DO
     END DO
     IF(div_grad) THEN
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_central, meth_central,  10)
+       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_backward, meth_forward,  10)
     END IF
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -1436,18 +970,11 @@ END SUBROUTINE user_read_command_line_input
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-!                Laplace_diag(shift+iloc(1:nloc)) = 0.0_pr
-!                DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!                   Laplace_diag(shift+iloc(1:nloc)) =  Laplace_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
-!                END DO
+                   Laplace_diag(shift+iloc(1:nloc)) = -face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
 
-                IF( ABS(face(1)) ==  1  ) THEN                             ! Xmin face (entire face) 
-!                IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
-                END IF
 !                IF( face(1) ==  1  ) THEN
 !                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
 !                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
@@ -1467,6 +994,9 @@ END SUBROUTINE user_read_command_line_input
        END DO
     END DO
 
+    PRINT *, 'Laplace_diag internal:', MINVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0)))), MAXVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0))))
+    PRINT *, 'Laplace_diag all:     ', MINVAL(ABS(Laplace_diag)), MAXVAL(ABS(Laplace_diag))
+
   END FUNCTION Laplace_diag
 
   FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_in)
@@ -1485,7 +1015,6 @@ END SUBROUTINE user_read_command_line_input
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-
     IF(pressure_high_order) THEN
        meth = meth_in
     ELSE
@@ -1501,7 +1030,6 @@ END SUBROUTINE user_read_command_line_input
        Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_central)
     END IF
 
-
     !--Boundary points
     i_p_face(0) = 1
     DO i=1,dim
@@ -1509,12 +1037,10 @@ END SUBROUTINE user_read_command_line_input
     END DO
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+       IF( ABS(face(1)) == 1) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           IF(nloc > 0 ) THEN 
-             IF( ABS(face(1)) ==  1  ) THEN                             ! Xmin face (entire face) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !all conditions
-             END IF
           END IF
        END IF
     END DO
@@ -1523,6 +1049,7 @@ END SUBROUTINE user_read_command_line_input
 
 
   FUNCTION user_rhs (u_integrated,p)
+    USE curvilinear
     USE penalization
 !    USE parallel                                       !!! by Giuliano
     USE elliptic_vars                                  !!! by Giuliano
@@ -1566,19 +1093,19 @@ END SUBROUTINE user_read_command_line_input
        meth_p = LOW_ORDER
     END IF
 
-    PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(p)
+   !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
     IF(div_grad) THEN
        dp(1:ng,1:dim) = grad (p, ng, j_lev, meth_p+BIASING_BACKWARD)
     ELSE
        dp(1:ng,1:dim) = grad (p, ng, j_lev, meth_p+BIASING_NONE)
     END IF
 
-    PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
-    PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
+    !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
+    !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
 
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne) !derivatives are calculated even for SGS terms
 
-    PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
+    !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
 
     !--Form right hand side of Navier-Stokes equations
     DO ie = 1, dim
@@ -1647,7 +1174,7 @@ END SUBROUTINE user_read_command_line_input
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+          IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 DO ie = 1, ne
@@ -1658,7 +1185,7 @@ END SUBROUTINE user_read_command_line_input
 !!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
 !                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
                       user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
-                                                    face(ie1)*MAX(0.0_pr,face(ie1)*(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!! by Giuliano
+                                                    MAX(0.0_pr,(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!! by Giuliano
                   END WHERE
                    END DO
                 END DO
@@ -1706,6 +1233,7 @@ END SUBROUTINE user_read_command_line_input
   ! u_prev == u_prev_timestep_loc
 
   FUNCTION user_Drhs (u, u_prev, meth)
+    USE curvilinear
     USE penalization
     USE elliptic_vars                                  !!! by Giuliano
 !    USE parallel                                       !!! by Giuliano
@@ -1828,7 +1356,7 @@ END SUBROUTINE user_read_command_line_input
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+          IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 DO ie = 1, ne
@@ -1840,9 +1368,9 @@ END SUBROUTINE user_read_command_line_input
 !                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
 !                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
                       user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
-                                                    - face(ie1)*MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
-                                                    - face(ie1)*( MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
-                                                                 -MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
+                                                    - MAX(0.0_pr,(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
+                                                    - ( MAX(0.0_pr,(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
+                                                                 -MAX(0.0_pr,(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
                                                                *du(ne+ie,iloc(1:nloc),ie1) 
                   END WHERE
                    END DO
@@ -1895,6 +1423,7 @@ END SUBROUTINE user_read_command_line_input
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
+    USE curvilinear
     USE penalization
 !    USE parallel                                       !!! by Giuliano
     USE elliptic_vars                                  !!! by Giuliano
@@ -2005,27 +1534,29 @@ END SUBROUTINE user_read_command_line_input
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+          IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 DO ie = 1, dim
                    shift = ng*(ie-1)
                   WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
                    user_Drhs_diag(shift+iloc(1:nloc)) = &
-                      - face(ie)*MAX(0.0_pr,SIGN(1.0_pr,face(ie)*(u_prev_timestep(shift+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,iloc(1:nloc),ie)
+                      - MAX(0.0_pr,SIGN(1.0_pr,(u_prev_timestep(shift+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,iloc(1:nloc),ie)
                   END WHERE
                 END DO
-!                DO ie = dim+1, ne
-!                   shift = ng*(ie-1)
-!                   user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
-!                END DO
+                DO ie = dim+1, ne
+                   shift = ng*(ie-1)
+                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                   user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+                  END WHERE
+                END DO
                 DO ie = 1, ne
                    shift = ng*(ie-1)
                    DO ie1 = 1,dim !convection with the mean
                       shift1=(ie1-1)*ng
                   WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
                       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
-                                                         - face(ie1)*MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                                                         - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
                   END WHERE
                    END DO
                 END DO
@@ -2041,7 +1572,7 @@ END SUBROUTINE user_read_command_line_input
                       DO ie1 = 1,dim !convection with the mean
                          shift1=(ie1-1)*ng                                                                                                         !!! by Giuliano
                          user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
-                                                            - face(ie1)*MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                                                            - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
                       END DO
                   END IF
                 END IF
@@ -2054,7 +1585,7 @@ END SUBROUTINE user_read_command_line_input
                       DO ie1 = 1,dim
                          shift1=(ie1-1)*ng
                          user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
-                                                            - face(ie1)*MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                                                            - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
                       END DO
                 END IF
 
@@ -2069,7 +1600,6 @@ END SUBROUTINE user_read_command_line_input
   END FUNCTION user_Drhs_diag
 
   FUNCTION user_chi (nlocal, t_local)
-    USE CMA_input
     USE curvilinear
     IMPLICIT NONE
     INTEGER,          INTENT (IN) :: nlocal
@@ -2107,15 +1637,13 @@ END SUBROUTINE user_read_command_line_input
 
   FUNCTION user_mapping (nlocal, t_local )
     USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    REAL (pr), DIMENSION (dim)  :: box_half_width
-
     ! Tensorial stretching variables
-    REAL (pr), DIMENSION (dim)  :: stretch_factor, central_stretch_factor
     REAL (pr), DIMENSION (dim)  :: limit, trans_width, tmp
 
     ! Stretching (0 < RR = (r-R1)/(R2-R1) < 1)
@@ -2127,8 +1655,8 @@ END SUBROUTINE user_read_command_line_input
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 
-!       user_mapping(:,1) = -x(:,1)*COS(x(:,2))
-!       user_mapping(:,2) =  x(:,1)*SIN(x(:,2))
+!!$       user_mapping(:,1) = -x(:,1)*COS(x(:,2))
+!!$       user_mapping(:,2) =  x(:,1)*SIN(x(:,2))
 
        R1 = MINVAL(x(:,1))
        R2 = MAXVAL(x(:,1))
@@ -2166,12 +1694,12 @@ END SUBROUTINE user_read_command_line_input
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
     USE precision
+    USE variable_mapping
 !    USE fft_module
 !    USE spectra_module
     USE db_tree
     USE wlt_vars
     USE vector_util_mod
-    USE CMA_input
     USE parallel            ! par_size
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
@@ -2198,6 +1726,7 @@ END SUBROUTINE user_read_command_line_input
     LOGICAL , SAVE :: start = .TRUE.
     !==============================================
 
+
     !USER may define additional statistics output here.
 
     IF(startup_flag /= -1) THEN !statistics accumulation
@@ -2207,12 +1736,10 @@ END SUBROUTINE user_read_command_line_input
           WRITE(*,'(" ")')
        END IF
 
-!       IF (imask_obstacle) THEN !--Calculate force
-!          CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
-
-       ! Pressure force on the CC
        CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift, u(:,n_var_pressure))
 
+       IF (imask_obstacle) THEN !--Calculate force
+!          CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
           !--- calculating time averaged quantities ---------
           IF(t <= t_av) THEN
              N_av = 1
@@ -2245,29 +1772,7 @@ END SUBROUTINE user_read_command_line_input
           WRITE(*,'("***********************************************************************")')
           WRITE(*,'(" ")')
        END IF
-!    ELSE !output for very last line in the code: used in CMA optimization procedure
-!       IF (par_rank.EQ.0) WRITE(*,'("AVERAGED DRAG")')
-!       IF(drag_av < 0.0_pr) THEN
-!          fitness = drag_max
-!       ELSE
-!          fitness = drag_av
-!       END IF
-!       IF (par_rank.EQ.0) WRITE(*,'(E12.5)') fitness
-!       !----------- writing fitness file at the end of the run ----
-!       OPEN(2,file=fitnessFile,action="write",status="replace")
-!         IF (par_rank.EQ.0) WRITE(2,'(E16.10)') fitness
-!       CLOSE(2)
-!    END IF
-!    IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
-!       IF (par_rank.EQ.0) WRITE(*,'("MAX DRAG")')
-!       fitness = MAX(drag_av,drag_max)
-!       IF (par_rank.EQ.0) WRITE(*,'(E12.5)') fitness
-!       !----------- writing fitness file prior to stopping the program ----
-!       OPEN(2,file=fitnessFile,action="write",status="replace")
-!         IF (par_rank.EQ.0) WRITE(2,'(E16.10)') fitness
-!       CLOSE(2)
-!       STOP
-!    END IF
+    END IF
 
     !--Calculate statistics on the additional planes
     IF (par_rank.EQ.0) WRITE(*,'("ITER_STAT = ",I4)')  iter_stat
@@ -2422,7 +1927,6 @@ END SUBROUTINE user_read_command_line_input
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(n) :: iloc
 
-
     IF(dim == 3) THEN
        A = height * (xyzlimits(2,dim)-xyzlimits(1,dim))
     ELSE IF(dim == 2) THEN
@@ -2457,13 +1961,6 @@ END SUBROUTINE user_read_command_line_input
            END IF
         END IF
      END DO
-
-     CALL parallel_global_sum( REAL=drag )
-     CALL parallel_global_sum( REAL=lift )
-
-     !--Given the maximum resultion on the CC
-     drag = drag * h(j_lev,2)
-     lift = lift * h(j_lev,2)
 
 !!! modified by Giuliano on 30 sept 2010   
 !    DO ie = 1, dim
@@ -2509,12 +2006,7 @@ END SUBROUTINE user_read_command_line_input
 
 
 !    u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
-!    u(:,n_var_mask) =  0.0_pr
     
-    IF( ANY(transform_dir(1:dim)>0) ) THEN
-       u(:,nmap(1:dim)) = user_mapping(nwlt, t_local)
-    END IF
-
 !    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptationdd
     IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS .OR. saveVort .OR. saveNormGradVort ) THEN    !by Giuliano
        ! Calculate the magnitude vorticity
@@ -2645,12 +2137,10 @@ END SUBROUTINE user_read_command_line_input
                 scl(ie) = SQRT ( scl(ie)/itmp  )
                 
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                PRINT*,'scl=',MINVAL(u_loc(1:nlocal,ie_index)),MAXVAL(u_loc(1:nlocal,ie_index)),ie_index,nlocal
                 scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
                 CALL parallel_global_sum( REAL=scl(ie) )
                 scl(ie)= SQRT ( scl(ie) / sumdA_global  )
-                PRINT*,'scl=',ie,scl(ie),sumdA_global 
-
+                
              ELSE
                 IF (par_rank.EQ.0) THEN
                    PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
@@ -2705,16 +2195,21 @@ END SUBROUTINE user_read_command_line_input
           END IF
        END DO
  
-!       scl_old = scl !save scl for this time step
+       IF(startup_init) THEN
+          scl(n_var_vel(1:dim)) = 1.0_pr
+       END IF
+       scl_old = scl !save scl for this time step
        startup_init = .FALSE.
-       !PRINT *,'TEST scl_old ', scl_old
+       PRINT *,'TEST scl_old ', scl_old
     END IF ! use default
     
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
 !    USE parallel
+    USE variable_mapping 
     USE curvilinear
+    USE curvilinear_mesh 
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -2735,12 +2230,15 @@ END SUBROUTINE user_read_command_line_input
 
     !curvilinear velocity:
 
-    DO i =1, nwlt
-       DO i_map = 1, dim
-!          v(i,i_map) =    SUM(curvilinear_jacobian(1:dim,i_map,i) * (u(i,1:dim)+Umn(1:dim))) 
-          v(i,i_map) =    SUM(curvilinear_jacobian(1:dim,i_map,i) * u(i,1:dim)) 
-       END DO
+    !DO i =1, nwlt
+    !   DO i_map = 1, dim
+    !      v(i,i_map) =    SUM(curvilinear_jacobian(1:dim,i_map,i) * (u(i,1:dim)+Umn(1:dim))) 
+    !   END DO
+    !END DO
+    DO i = 1, nwlt
+       v(i,1:dim) = u(i,1:dim)+Umn(1:dim) 
     END DO
+    v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
     
     DO i = 1, nwlt
        cfl(1:dim) = ABS (v(i,1:dim)) * dt/h_arr(1:dim,i)
@@ -2752,6 +2250,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE user_cal_cfl
   
   SUBROUTINE  user_sgs_force ( u, nlocal)
+    USE variable_mapping 
     IMPLICIT NONE
     INTEGER,                         INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
