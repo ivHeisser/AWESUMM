@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'nonlinear_test_serial.'
+file_gen = 'nonlinear_test.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use

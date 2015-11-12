@@ -200,8 +200,6 @@ CONTAINS
     nlswitch = .FALSE.
     call input_logical ('nlswitch',nlswitch,'default','switch nonlinear solver on and off')
 
-
-
   END SUBROUTINE  user_read_input
 
 
@@ -364,9 +362,9 @@ CONTAINS
     END IF
     
     if (nlswitch) then
-    CALL NONLINEAR_SOLVER (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag,METHOD=PSOLVER,SCL=scl_u,verb=1 )  !
+       CALL NONLINEAR_SOLVER (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag_nl,METHOD=PSOLVER,SCL=scl_u,verb=1 )  !
     else
-    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u) 
+       CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag_l, SCL=scl_u) 
     endif
 
 !!$
@@ -724,12 +722,12 @@ CONTAINS
 
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev, uio, nlocal, ne_local, meth)
+  FUNCTION Laplace_diag_nl (jlev, uio, nlocal, ne_local, meth)
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT) :: uio 
-    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
+    REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT):: uio 
+    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag_nl
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
@@ -751,10 +749,10 @@ CONTAINS
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
        
-       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+       Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
        DO i=2,dim
-          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
-               Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+          Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) = &
+               Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
        END DO
 
 
@@ -772,22 +770,22 @@ CONTAINS
 
              IF(nloc > 0 ) THEN ! 2-D & 3-D cases
                 IF( face(1) == -1  ) THEN                                    ! Xmin face, entire face
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                 ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
                 END IF
              END IF
           END IF
@@ -795,7 +793,79 @@ CONTAINS
 
     END DO
 
-  END FUNCTION Laplace_diag
+  END FUNCTION Laplace_diag_nl
+
+    FUNCTION Laplace_diag_l (jlev, nlocal, ne_local, meth)
+    USE precision
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag_l
+
+    INTEGER :: i, ii, ie, shift, meth1, meth2
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    meth1 = meth + 2
+    meth2 = meth + 4
+
+    DO ie = 1, ne_local
+       shift=(ie-1)*nlocal
+       IF(divgrad) THEN  !-------------- div(grad) option
+          CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
+       ELSE
+          !ERROR while entering the subroutine'
+          CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
+       END IF
+       
+       Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+       DO i=2,dim
+          Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) = &
+               Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+       END DO
+
+
+       !--Boundary points
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+
+             IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+                IF( face(1) == -1  ) THEN                                    ! Xmin face, entire face
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
+                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                END IF
+             END IF
+          END IF
+       END DO
+
+    END DO
+
+  END FUNCTION Laplace_diag_l
 
   FUNCTION user_rhs (u_integrated,p)
     IMPLICIT NONE

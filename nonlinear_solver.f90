@@ -233,14 +233,23 @@ CONTAINS
 
     if(.not. present(METHOD).or.len(trim(METHOD))==0) METHOD="FAS"
 
+    IF (METHOD /= 'FAS') THEN
+       IF (par_rank ==0) THEN
+           write(6,'(5x,"PLEASE USE FAS, OTHER FEATURES ARE UNDER TESTING")')
+       END IF
+       call parallel_finalize
+       stop
+    END IF
+
     select case(METHOD)
     case('HELP')
        if(par_rank==0) then
           write(6,'("USAGE:")')
           write(6,'(5x,"HELP: THIS MESSAGE")')
           write(6,'(5x,"FAS: NONLINEAR AWCM-FAS SOLVER")')
-          write(6,'(5x,"NJACOBI: NONLINEAR AWCM-FAS WITH JACOBI SMOOTHING")')
-          write(6,'(5x,"JFNK: NEWTON KRYLOV SMOTHER")')
+          write(6,'(5x,"PLEASE USE FAS, OTHER FEATURES ARE UNDER TESTING")')
+          !write(6,'(5x,"NJACOBI: NONLINEAR AWCM-FAS WITH JACOBI SMOOTHING")')
+          !write(6,'(5x,"JFNK: NEWTON KRYLOV SMOTHER")')
        end if
        call parallel_finalize
        stop'----SELECT THE APPROPRIATE SOLVER----------'
