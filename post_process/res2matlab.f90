@@ -204,4 +204,5 @@ PROGRAM res2matlab
      IF (ALLOCATED(xyz_stm)) DEALLOCATE( xyz_stm )
      IF (ALLOCATED(index_stm)) DEALLOCATE( index_stm )
   END DO !loop through stations
+  PRINT *,'res2matlab is complete'
 END PROGRAM res2matlab

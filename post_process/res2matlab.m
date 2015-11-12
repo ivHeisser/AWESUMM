@@ -28,12 +28,26 @@ fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
-eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
+%eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
+
+res2matlab_status_run=system([POSTPROCESS_DIR slsh res2matlab_processor]);
+if res2matlab_status_run == 0 
+    disp('res2matlab: res2matlab is completed');
+else
+    disp('WARNING res2matlab: res2matlab is not completed');
+end
 
 if ispc
   delete('inp.dat')
 else
-  !\rm inp.dat
+  %!\rm inp.dat
+  res2matlab_status_delinp=system('rm inp.dat');
+  if res2matlab_status_delinp == 0 
+    disp('res2matlab: file inp.dat is deleted');
+  else
+    disp('WARNING res2matlab: file inp.dat is not deleted');
+  end
+
 end
 
 %------------------- reading unformated file written by res2matlab.f90
@@ -93,7 +107,13 @@ status = fclose(fid);
 if ispc
   delete('wrk.dat') 
 else
- !\rm wrk.dat
+ %!\rm wrk.dat  
+ res2matlab_status_delwrk=system('rm wrk.dat');
+  if res2matlab_status_delwrk == 0 
+    disp('res2matlab: file wrk.dat is deleted');
+  else
+    disp('WARNING res2matlab: file wrk.dat is not deleted');
+  end
 end
 
 istm=0;
