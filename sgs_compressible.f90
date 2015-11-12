@@ -34,22 +34,28 @@ MODULE SGS_compressible
     sgs_compress_force
 
   PRIVATE :: &
-    calc_fixed_eddy_viscosity              ! Calculate fixed coefficient smagorinsky eddy viscosity 
+    calc_fixed_eddy_visc, &              ! Calculate fixed coefficient smagorinsky eddy viscosity 
+    calc_RBEVM_eddy_visc                 ! Calculate residual-based eddy viscosity 
 
   INTEGER, PRIVATE :: adaptk_compress
 
   ! Eddy viscosity
   LOGICAL, PRIVATE :: save_eddy_visc
   INTEGER, PRIVATE :: n_var_mu_t  
+  REAL (pr), PRIVATE :: pr_turb, sc_turb
 
   ! Constant Coefficient Smagorinsky
-  REAL (pr), PRIVATE :: pr_turb, sc_turb, cs_input
+  REAL (pr), PRIVATE :: cs_input
+
+  ! Residual-based eddy viscosity 
+  REAL (pr), PRIVATE :: Kolmog_const, modeled_grid_ratio
 
 ! Model numbers
   INTEGER, PROTECTED :: sgsmodel_compress = 0
-  INTEGER, PARAMETER :: sgsmodel_compress_none  = 0 ! 0 - none 
-  INTEGER, PARAMETER :: sgsmodel_compress_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
-  INTEGER, PARAMETER :: sgsmodel_compress_ksgs  = 2 ! 2 - Dynamic k-equation (Chai 2012) 
+  INTEGER, PARAMETER :: sgsmodel_compress_none   = 0 ! 0 - none 
+  INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
+  INTEGER, PARAMETER :: sgsmodel_compress_RBEVM  = 2 ! 2 - Residual based eddy viscosity model (Oberai 2014) 
+  INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
 
 CONTAINS
 
@@ -67,19 +73,39 @@ CONTAINS
 
     IF ( dim .LT. 3 .AND. sgsmodel_compress .NE. sgsmodel_compress_none ) CALL error("Cannot use compressible LES models for dimensionality other than 3")
 
+    ! Set flag from compressible equations module over whether to use the eddy viscosity ERIC: is there a more elegant way to deal with this?
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM .OR. & 
+          sgsmodel_compress .EQ. sgsmodel_compress_RBEVM .OR. & 
+          sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      use_comp_eddy_visc = .TRUE.
+    END IF
+
     IF ( sgsmodel_compress .GT. 0 ) THEN
-      IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+
+      ! All Eddy Viscosity 
+      IF( use_comp_eddy_visc ) THEN 
+        call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
+
         call input_real ('pr_turb',pr_turb,'stop',' pr_turb: Fixed turbulent Prandtl number' ) 
         call input_real ('sc_turb',sc_turb,'stop',' sc_turb: Fixed turbulent Schmidt number' ) 
+      END IF
+
+      ! Fixed Smagorinsky
+      IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
         call input_real ('cs_input',cs_input,'stop',' cs_input: Fixed Smagorinsky coefficient' ) 
       END IF
+
+      ! RBEVM 
+      IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN
+        call input_real ('Kolmog_const',Kolmog_const,'stop',' Kolmog_const: Kolmogorev constant in the modeled coefficient computation' ) 
+        call input_real ('modeled_grid_ratio',modeled_grid_ratio,'stop','modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated' ) 
+      END IF
+      
+      ! k-eqn based model 
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs  ) THEN
           call input_integer ('adaptk_compress',adaptk_compress,'stop',' adaptk_compress: adapt on the compressible rho*ksgs variable') 
       END IF
 
-      IF( use_comp_eddy_visc ) THEN 
-        call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
-      END IF
 
     END IF
   END SUBROUTINE sgs_compress_read_input
@@ -94,12 +120,6 @@ CONTAINS
          PRINT *, '******************* Setting up PDE ******************'
          PRINT * ,'            USING COMPRESSIBLE SCALES MODEL'
          PRINT *, '*****************************************************'
-      END IF
-
-      ! Set flag from compressible equations module over whether to use the eddy viscosity ERIC: is there a more elegant way to deal with this?
-      IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM .OR. & 
-            sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
-        use_comp_eddy_visc = .TRUE.
       END IF
 
       IF( use_comp_eddy_visc .AND. save_eddy_visc ) THEN 
@@ -228,15 +248,15 @@ CONTAINS
     INTEGER,                                    INTENT (IN)    :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
 
-    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
-      CALL calc_fixed_eddy_viscosity(u_in)
+    IF ( use_comp_eddy_visc ) THEN 
+       CALL calc_eddy_viscosity( u_in ) 
     END IF
+
 
   END SUBROUTINE sgs_compress_force
 
-
-  ! Constant Ceofficient Smagorinsky 
-  SUBROUTINE calc_fixed_eddy_viscosity( u_in ) 
+  ! Calc eddy viscosity
+  SUBROUTINE calc_eddy_viscosity( u_in ) 
     USE equations_compressible 
     USE variable_mapping 
     USE error_handling 
@@ -244,9 +264,44 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
 
+    REAL (pr), DIMENSION(nwlt)               :: cp_glob 
+    INTEGER :: l
+
+    ! Calculate the eddy viscosity
+
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
+      mu_turb(:) = calc_fixed_eddy_viscosity( u_in ) 
+    ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
+      mu_turb(:) = calc_RBVM( u_in ) 
+    END IF
+    
+    ! Calculation of conductivity. Could use an averaging function 
+    cp_glob(:) = cp_in(Nspec) !cp_Nspec 
+    IF (Nspec>1) cp_glob(:) = (1.0_pr-SUM(u_in(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_in(:,n_den))*cp_in(Nspec) !cp_Nspec
+    DO l=1,Nspecm
+       cp_glob(:) = cp_glob(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
+    END DO
+
+    kk_turb(:) = smod(:) * mu_turb(:) / pr_turb
+    IF(Nspec>1) bD_turb(:) = mu_turb(:) / sc_turb
+
+    CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
+    CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
+    IF(Nspec>1)CALL print_extrema ( bD_turb, nwlt, "bd_turb" )
+
+  END SUBROUTINE calc_eddy_viscosity
+
+  ! Constant Ceofficient Smagorinsky 
+  FUNCTION calc_fixed_eddy_visc( u_in ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
+
     REAL(pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
+    REAL (pr), DIMENSION(nwlt)               :: calc_fixed_eddy_visc
     INTEGER :: i,l
 
 
@@ -257,23 +312,33 @@ CONTAINS
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
 
     ! Calculate the eddy viscosity
-    mu_turb(:) = u_in(:,n_den) * ( delta(:) * cs_input )**2 * smod(:)
+    calc_fixed_eddy_visc(:) = u_in(:,n_den) * ( delta(:) * cs_input )**2 * smod(:)
 
-    
-    ! Calculation of conductivity. Reuse of smod
-    smod(:) = cp_in(Nspec) !cp_Nspec 
-    IF (Nspec>1) smod(:) = (1.0_pr-SUM(u_in(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_in(:,n_den))*cp_in(Nspec) !cp_Nspec
-    DO l=1,Nspecm
-       smod(:) = smod(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
-    END DO
+  END FUNCTION calc_fixed_eddy_visc
 
-    kk_turb(:) = smod(:) * mu_turb(:) / pr_turb
-    IF(Nspec>1) bD_turb(:) = mu_turb(:) / sc_turb
 
-    CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
-    CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
-    IF(Nspec>1)CALL print_extrema ( bD_turb, nwlt, "bd_turb" )
+  ! Residual Based Eddy Viscosity model 
+  FUNCTION calc_RBEVM_eddy_visc( u_in ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
+    REAL (pr), DIMENSION(nwlt)               :: calc_RBEVM_eddy_visc
 
-  END SUBROUTINE calc_fixed_eddy_viscosity
+    REAL (pr), DIMENSION(nwlt)               :: VMS_fine_scale
+    INTEGER :: i,l
+    REAL (pr) :: coeff
+    REAL (pr), PARAMETER :: PI = 3.1415926533589793_pr 
+
+    ! Modeled fine scale fluctuation magnitude: |u'|
+    VMS_fine_scale(:) = 1.0_pr
+
+    ! Coefficient
+    coeff = 2.0_pr / ( 3.0_pr * SQRT( 3.0_pr ) * PI ) * Kolmog_const**(-1.5) / SQRT(1.0_pr - modeled_grid_ratio**(-0.6666666666667_pr) )
+
+    ! Eddy viscosity
+    calc_RBEVM_eddy_visc(:) = coeff * delta(:) * VMS_fine_scale
+
+  END FUNCTION calc_RBEVM_eddy_visc
 
 END MODULE SGS_compressible
