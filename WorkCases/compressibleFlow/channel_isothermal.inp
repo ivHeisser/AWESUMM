@@ -274,12 +274,12 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 
 ########## CASE SETUP ##########
 grav_coeff  = 0.0044     #0.0044      # grav_coeff: coefficient for gravity forcing
-dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
+dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
-GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl

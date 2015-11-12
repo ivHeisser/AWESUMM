@@ -21,6 +21,7 @@ MODULE SGS_compressible
   USE input_file_reader
   USE equations_compressible 
   USE sgs_util 
+  USE error_handling
 
   PUBLIC :: &
     sgs_compress_read_input, &
@@ -66,7 +67,6 @@ CONTAINS
   ! in read_command_line_input()
   ! 
   SUBROUTINE sgs_compress_read_input()
-    USE error_handling
     IMPLICIT NONE
 
     sgsmodel_compress = 0
@@ -260,7 +260,6 @@ CONTAINS
   SUBROUTINE calc_eddy_viscosity( u_in ) 
     USE equations_compressible 
     USE variable_mapping 
-    USE error_handling 
     USE equations_compressible_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
@@ -359,8 +358,10 @@ CONTAINS
     ! In-place calculation to then take the norm of this vector
     DO idim = 1,dim
       res(:,idim) = - tau(:) / u_in(:,n_den) * res(:,idim) ! ERIC: what about the P operator? 
+      CALL print_extrema ( res(:,idim), nwlt, "res" )
     END DO
     VMS_fine_scale(:) = SQRT( SUM( res(:,1:dim)**2, DIM=2 ) )
+    CALL print_extrema ( VMS_fine_scale, nwlt, "|u_prime|" )
 
     ! Coefficient
     coeff = 2.0_pr / ( 3.0_pr * SQRT( 3.0_pr ) * PI ) * Kolmog_const**(-1.5) / SQRT(1.0_pr - modeled_grid_ratio**(-0.6666666666667_pr) )
@@ -416,11 +417,16 @@ print *, 'CHECK: ',size(u_in), shape(u_in)
       END IF
     END DO
     ! Initialize dt_prev
-    IF( dt_prev .LT. 0.0_pr ) dt_prev = dt  ! ERIC: this could cause issues with an improper restart
-
-    DO idim = 1,dim
-      residual(:,idim) = ( u_in(:,n_mom(idim)) - u_mom_prev(:,idim) ) / dt_prev - residual(:,idim) 
-    END DO
+    IF( dt_prev .LT. 0.0_pr ) THEN !dt_prev = dt  ! ERIC: this could cause issues with an improper restart
+      DO idim = 1,dim
+        residual(:,idim) = 0.0_pr 
+      END DO
+    ELSE
+      DO idim = 1,dim
+        residual(:,idim) = ( u_in(:,n_mom(idim)) - u_mom_prev(:,idim) ) / dt_prev - residual(:,idim) 
+      END DO
+    END IF
+    CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
 
     dt_prev = dt
 
