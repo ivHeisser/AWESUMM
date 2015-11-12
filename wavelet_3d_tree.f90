@@ -760,7 +760,7 @@ CONTAINS
              END DO
           END DO
        END IF
-    ELSE IF
+    ELSE
       du = du_comp_meth
       d2u = d2u_comp
     END IF
