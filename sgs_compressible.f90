@@ -35,7 +35,8 @@ MODULE SGS_compressible
 
   PRIVATE :: &
     calc_fixed_eddy_visc, &              ! Calculate fixed coefficient smagorinsky eddy viscosity 
-    calc_RBEVM_eddy_visc                 ! Calculate residual-based eddy viscosity 
+    calc_RBEVM_eddy_visc, &              ! Calculate residual-based eddy viscosity 
+    calc_NS_momentum_residual 
 
   INTEGER, PRIVATE :: adaptk_compress
 
@@ -325,13 +326,34 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
     REAL (pr), DIMENSION(nwlt)               :: calc_RBEVM_eddy_visc
 
-    REAL (pr), DIMENSION(nwlt)               :: VMS_fine_scale
-    INTEGER :: i,l
+    REAL (pr), DIMENSION(nwlt)               :: VMS_fine_scale, tau
+    REAL (pr), DIMENSION(1:nwlt,1:4)         :: spatial_avg     ! Spatially averaged quantities (here we use local top-hat filtering) 
+    REAL (pr), DIMENSION(1:nwlt,1:3)         :: res             ! Momentum equation residual 
+    INTEGER :: i,l, idim
     REAL (pr) :: coeff
     REAL (pr), PARAMETER :: PI = 3.1415926533589793_pr 
 
     ! Modeled fine scale fluctuation magnitude: |u'|
-    VMS_fine_scale(:) = 1.0_pr
+
+    
+    spatial_avg(:,1) = SQRT( SUM( u_in(:,n_mom(1:dim))**2, DIM=2 ) )/u_in(:,n_den)  !|u|^2
+    spatial_avg(:,1) = spatial_avg(:,1) * spatial_avg(:,1) 
+    spatial_avg(:,2) = u_in(:,n_den) 
+    CALL fraction_avg1( spatial_avg(:,3), mu_in(1:Nspec), u_in )
+    spatial_avg(:,4) = 1.0_pr !calc_speed_of_sound  ! ERIC: use helper function 
+    !CALL filter  ! ERIC: does this need to be positive preserving?
+
+    ! Tau calculation
+    tau(:) = 0.0_pr
+
+    ! Residual calculation
+    CALL calc_NS_momentum_residual( res(:,1:dim), u_in ) 
+
+    ! In-place calculation to then take the norm of this vector
+    DO idim = 1,dim
+      res(:,idim) = - tau(:) / u_in(:,n_den) * res(:,idim) ! ERIC: what about the P operator? 
+    END DO
+    VMS_fine_scale(:) = SQRT( SUM( res(:,1:dim)**2, DIM=2 ) )
 
     ! Coefficient
     coeff = 2.0_pr / ( 3.0_pr * SQRT( 3.0_pr ) * PI ) * Kolmog_const**(-1.5) / SQRT(1.0_pr - modeled_grid_ratio**(-0.6666666666667_pr) )
@@ -341,5 +363,32 @@ CONTAINS
     calc_RBEVM_eddy_visc(:) = coeff * delta(:) * VMS_fine_scale
 
   END FUNCTION calc_RBEVM_eddy_visc
+
+  ! Calculate NS momentum equation residual 
+  SUBROUTINE calc_NS_momentum_residual( residual, u_in ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(OUT)          :: residual 
+
+    INTEGER :: idim, shift
+    
+
+    ! zero out eddy viscosities for proper calculation of the Navier-stokes residual
+    mu_turb = 0.0_pr
+    kk_turb = 0.0_pr
+    IF(Nspec>1) bD_turb = 0.0_pr
+
+    ! Calculate residual from RHS
+
+    ! Populate output array
+    DO idim = 1,dim
+      shift = 0
+      residual(:,idim) = 0.0_pr !NS_rhs ! ERIC: time derivative?
+    END DO
+
+  END SUBROUTINE calc_NS_momentum_residual 
+
 
 END MODULE SGS_compressible

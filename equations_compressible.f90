@@ -114,6 +114,11 @@ MODULE equations_compressible
     set_conductivity, &
     set_diffusivity
 
+  ! Helper functions
+  PUBLIC :: &
+    fraction_avg1, &
+    fraction_avg2, &
+    fraction_avg3
 
   ! Private
   PRIVATE :: &
@@ -126,10 +131,7 @@ MODULE equations_compressible
     internal_drhs, &
     internal_drhs_diag, &
     bonusvars_vel, &
-    bonusvars_spc, &
-    fraction_avg1, &
-    fraction_avg2, &
-    fraction_avg3
+    bonusvars_spc
 
 CONTAINS
 
@@ -1985,7 +1987,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1 
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nwlt) :: avg1 
+    REAL (pr), DIMENSION(nwlt), INTENT(OUT) :: avg1 
     INTEGER :: l
 
     avg1(:) = qty_in1(Nspec) 
@@ -2000,7 +2002,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2 
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nwlt) :: avg1, avg2 
+    REAL (pr), DIMENSION(nwlt), INTENT(OUT) :: avg1, avg2 
     INTEGER :: l
 
     avg1(:) = qty_in1(Nspec) 
@@ -2018,7 +2020,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2, qty_in3 
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nwlt) :: avg1, avg2, avg3 
+    REAL (pr), DIMENSION(nwlt), INTENT(OUT) :: avg1, avg2, avg3 
     INTEGER :: l
 
     avg1(:) = qty_in1(Nspec) 
