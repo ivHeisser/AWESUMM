@@ -155,7 +155,8 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+RKtype = 3
 
 t_begin = 3.2000e+01   	#  tbeg  
 t_end = 4.00000e+02	#  tend  

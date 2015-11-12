@@ -104,6 +104,7 @@ MODULE equations_compressible
     compressible_read_input, &
     compressible_scales, &
     compressible_rhs, &
+    navier_stokes_rhs, &
     compressible_drhs, &
     compressible_drhs_diag, &
     compressible_additional_vars, &
@@ -127,9 +128,8 @@ MODULE equations_compressible
     bndfunc, &
     flxfunc, &
     buffkine, &
-    internal_rhs, &
-    internal_drhs, &
-    internal_drhs_diag, &
+    navier_stokes_Drhs, &
+    navier_stokes_Drhs_diag, &
     bonusvars_vel, &
     bonusvars_spc
 
@@ -693,7 +693,8 @@ CONTAINS
   
   END SUBROUTINE buffkine 
 
-  SUBROUTINE internal_rhs (int_rhs,u_integrated, meth )
+  SUBROUTINE navier_stokes_rhs (int_rhs,u_integrated, meth )
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -706,7 +707,7 @@ CONTAINS
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
-
+print*, 'CHECK2', ne,n_integrated,ng,nwlt
     int_rhs = 0.0_pr
     DO l = 1,Nspecm
        v(:,dim+1+l) = u_integrated(:,n_spc(l))/u_integrated(:,n_den) !Y_l
@@ -889,9 +890,9 @@ CONTAINS
           END DO
        END IF
     END IF
-  END SUBROUTINE internal_rhs
+  END SUBROUTINE navier_stokes_rhs
 
-  SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
+  SUBROUTINE navier_stokes_Drhs (int_Drhs, u_p, u_prev, meth )
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
@@ -1171,9 +1172,9 @@ CONTAINS
           END DO
        END IF
     END IF
-  END SUBROUTINE internal_Drhs
+  END SUBROUTINE navier_stokes_Drhs
 
-  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
+  SUBROUTINE navier_stokes_Drhs_diag (int_diag,u_prev,meth)
     USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
@@ -1303,7 +1304,7 @@ CONTAINS
           END DO
        END IF
     END IF
-  END SUBROUTINE internal_Drhs_diag
+  END SUBROUTINE navier_stokes_Drhs_diag
 
   SUBROUTINE compressible_rhs (comp_rhs, u_integrated, meth)
     IMPLICIT NONE
@@ -1311,7 +1312,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)  :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_rhs
 
-       CALL internal_rhs(comp_rhs,u_integrated, meth )
+       CALL navier_stokes_rhs(comp_rhs,u_integrated, meth )
 
   END SUBROUTINE compressible_rhs
 
@@ -1321,7 +1322,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs
 
-      CALL internal_Drhs(comp_Drhs,u_p,u_prev,meth )
+      CALL navier_stokes_Drhs(comp_Drhs,u_p,u_prev,meth )
 
   END SUBROUTINE compressible_Drhs
 
@@ -1332,7 +1333,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     INTEGER :: ie, shift
 
-       CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth )
+       CALL navier_stokes_Drhs_diag(comp_Drhs_diag,u_prev,meth )
 
   END SUBROUTINE compressible_Drhs_diag
 

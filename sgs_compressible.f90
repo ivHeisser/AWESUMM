@@ -326,9 +326,10 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
     REAL (pr), DIMENSION(nwlt)               :: calc_RBEVM_eddy_visc
 
-    REAL (pr), DIMENSION(nwlt)               :: VMS_fine_scale, tau
+    REAL (pr), DIMENSION(nwlt)               :: VMS_fine_scale
     REAL (pr), DIMENSION(1:nwlt,1:4)         :: spatial_avg     ! Spatially averaged quantities (here we use local top-hat filtering) 
     REAL (pr), DIMENSION(1:nwlt,1:3)         :: res             ! Momentum equation residual 
+    REAL (pr), DIMENSION(nwlt)               :: tau, lam, lam2, inv_mach 
     INTEGER :: i,l, idim
     REAL (pr) :: coeff
     REAL (pr), PARAMETER :: PI = 3.1415926533589793_pr 
@@ -341,10 +342,16 @@ CONTAINS
     spatial_avg(:,2) = u_in(:,n_den) 
     CALL fraction_avg1( spatial_avg(:,3), mu_in(1:Nspec), u_in )
     spatial_avg(:,4) = 1.0_pr !calc_speed_of_sound  ! ERIC: use helper function 
-    !CALL filter  ! ERIC: does this need to be positive preserving?
+    ! ERIC: does this need to be positive preserving?
+    CALL mdl_filt_by_type( spatial_avg(:,1:4),4,TESTfilter)
 
     ! Tau calculation
-    tau(:) = 0.0_pr
+    inv_mach(:) = 1.0_pr / SQRT( spatial_avg(:,1) ) / spatial_avg(:,4) 
+    lam2(:) = SQRT( 4.0_pr / (delta(:)*delta(:)) * spatial_avg(:,1) )  ! 4/h^2 <|u|^2>
+    lam(:) = lam2(:) * SQRT( 1.0_pr + 2.0_pr*(inv_mach(:)*inv_mach(:)) + inv_mach(:)*SQRT(4.0_pr + (inv_mach(:)*inv_mach(:))) )
+    lam(:) = ( 1.0_pr - EXP(-1.0_pr/inv_mach(:)) )/lam(:) + ( EXP(-1.0_pr/inv_mach(:)) )/lam2(:)   ! 1/lam, reuse
+    lam(:) = 1.0_pr / lam(:)
+    tau(:) = ( lam(:)*lam(:) + Kolmog_const * ( 4.0_pr * spatial_avg(:,3) / ( delta(:)*delta(:)*spatial_avg(:,2) ) )**2.0_pr )**-0.5_pr 
 
     ! Residual calculation
     CALL calc_NS_momentum_residual( res(:,1:dim), u_in ) 
@@ -372,21 +379,50 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(OUT)          :: residual 
 
-    INTEGER :: idim, shift
+    REAL (pr), DIMENSION (nwlt,n_integrated) :: u_mom_prev
+
+    REAL (pr), DIMENSION (nwlt*n_integrated) :: NS_rhs
+    INTEGER :: idim, ie, shift
+
+    REAL (pr), SAVE :: dt_prev = -1.0_pr
     
 
-    ! zero out eddy viscosities for proper calculation of the Navier-stokes residual
+    ! zero out eddy viscosities for proper calculation of the Navier-stokes residual ERIC: for safety, cache the data somewhere and replace?
     mu_turb = 0.0_pr
     kk_turb = 0.0_pr
     IF(Nspec>1) bD_turb = 0.0_pr
 
-    ! Calculate residual from RHS
+    ! Calculate residual from RHS, high order ERIC: would low order be sufficient?
+print *, 'CHECK: ',size(u_in), shape(u_in)
+    ! better way to do this?
+    n = nwlt*n_integrated
+    ne = n_integrated
+    ng = nwlt
+    CALL navier_stokes_rhs ( NS_rhs,u_in, 1 ) !ERIC: this is largely incompatible with Brinkman (also will cause large residual with Freund) and inflow BCs 
 
     ! Populate output array
     DO idim = 1,dim
-      shift = 0
-      residual(:,idim) = 0.0_pr !NS_rhs ! ERIC: time derivative?
+      shift = (n_mom(idim)-1)*nwlt   
+      residual(:,idim) = NS_rhs(shift+1:shift+nwlt)
     END DO
+
+    ! Temporal derivative ! ERIC: is this low order approximation sufficient?
+    ! ERIC: estimation of residual is flawed, especially for restart (what is dt and prev timestep)
+    DO idim = 1,dim
+      IF( dt_prev .LT. 0.0_pr ) THEN ! first timestep 
+        u_mom_prev(1:nwlt,idim) = u_in(:,n_mom(idim)) 
+      ELSE
+        u_mom_prev(1:nwlt,idim) = u_prev_timestep(shift+1:shift+nwlt)
+      END IF
+    END DO
+    ! Initialize dt_prev
+    IF( dt_prev .LT. 0.0_pr ) dt_prev = dt  ! ERIC: this could cause issues with an improper restart
+
+    DO idim = 1,dim
+      residual(:,idim) = ( u_in(:,n_mom(idim)) - u_mom_prev(:,idim) ) / dt_prev - residual(:,idim) 
+    END DO
+
+    dt_prev = dt
 
   END SUBROUTINE calc_NS_momentum_residual 
 
