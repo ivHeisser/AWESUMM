@@ -336,28 +336,37 @@ CONTAINS
     ! Modeled fine scale fluctuation magnitude: |u'|
 
     
-    spatial_avg(:,1) = SQRT( SUM( u_in(:,n_mom(1:dim))**2, DIM=2 ) )/u_in(:,n_den)  !|u|^2
-    spatial_avg(:,1) = spatial_avg(:,1) * spatial_avg(:,1) 
+    spatial_avg(:,1) = SUM( u_in(:,n_mom(1:dim))**2, DIM=2 )/(u_in(:,n_den)*u_in(:,n_den))  !|u|^2
     spatial_avg(:,2) = u_in(:,n_den) 
     CALL fraction_avg1( spatial_avg(:,3), mu_in(1:Nspec), u_in )
     spatial_avg(:,4) = 1.0_pr !calc_speed_of_sound  ! ERIC: use helper function 
     ! ERIC: does this need to be positive preserving?
+    CALL print_extrema (spatial_avg(:,1), nwlt, "|u_prime|" )
+    CALL print_extrema (spatial_avg(:,2), nwlt, "den" )
+    CALL print_extrema (spatial_avg(:,3), nwlt, "mu" )
+    CALL print_extrema (spatial_avg(:,4), nwlt, "sos" )
+
     CALL mdl_filt_by_type( spatial_avg(:,1:4),4,TESTfilter)
+    CALL print_extrema (spatial_avg(:,1), nwlt, "|u_prime|" )
+    CALL print_extrema (spatial_avg(:,2), nwlt, "den" )
+    CALL print_extrema (spatial_avg(:,3), nwlt, "mu" )
+    CALL print_extrema (spatial_avg(:,4), nwlt, "sos" )
 
     ! Tau calculation
-    inv_mach(:) = 1.0_pr / SQRT( spatial_avg(:,1) ) / spatial_avg(:,4) 
+    inv_mach(:) = 1.0_pr / ( SQRT( spatial_avg(:,1) ) / spatial_avg(:,4) +1.0e-8_pr )
     lam2(:) = SQRT( 4.0_pr / (delta(:)*delta(:)) * spatial_avg(:,1) )  ! 4/h^2 <|u|^2>
     lam(:) = lam2(:) * SQRT( 1.0_pr + 2.0_pr*(inv_mach(:)*inv_mach(:)) + inv_mach(:)*SQRT(4.0_pr + (inv_mach(:)*inv_mach(:))) )
     lam(:) = ( 1.0_pr - EXP(-1.0_pr/inv_mach(:)) )/lam(:) + ( EXP(-1.0_pr/inv_mach(:)) )/lam2(:)   ! 1/lam, reuse
     lam(:) = 1.0_pr / lam(:)
     tau(:) = ( lam(:)*lam(:) + Kolmog_const * ( 4.0_pr * spatial_avg(:,3) / ( delta(:)*delta(:)*spatial_avg(:,2) ) )**2.0_pr )**-0.5_pr 
+    CALL print_extrema ( tau, nwlt, "tau" )
 
     ! Residual calculation
     CALL calc_NS_momentum_residual( res(:,1:dim), u_in ) 
 
     ! In-place calculation to then take the norm of this vector
     DO idim = 1,dim
-      res(:,idim) = - tau(:) / u_in(:,n_den) * res(:,idim) ! ERIC: what about the P operator? 
+      res(:,idim) = - tau(:) / u_in(:,n_den) !* res(:,idim) ! ERIC: what about the P operator? 
       CALL print_extrema ( res(:,idim), nwlt, "res" )
     END DO
     VMS_fine_scale(:) = SQRT( SUM( res(:,1:dim)**2, DIM=2 ) )
@@ -369,6 +378,7 @@ CONTAINS
 
     ! Eddy viscosity
     calc_RBEVM_eddy_visc(:) = coeff * delta(:) * VMS_fine_scale
+    CALL print_extrema ( calc_RBEVM_eddy_visc, nwlt, "RBEV" )
 
   END FUNCTION calc_RBEVM_eddy_visc
 
