@@ -709,9 +709,6 @@ CONTAINS
     END DO
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
-print *, 'ERIC: RHS pressure', MINVAL(p),maxval(p)
-print *, 'ERIC: RHS temp', MINVAL(v(:,dim+1)), MAXVAL(v(:,dim+1))
-print *, 'ERIC: index', n_den, n_mom, n_eng, n_prs
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO

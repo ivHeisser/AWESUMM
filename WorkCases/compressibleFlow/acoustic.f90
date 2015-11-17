@@ -78,6 +78,7 @@ MODULE user_case
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
 
   REAL (pr) :: width 
+  REAL (pr) :: meanflow 
 
 CONTAINS
 
@@ -112,7 +113,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
-    CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
+    !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
@@ -235,6 +236,7 @@ CONTAINS
      DO i=1,dim
         u(:,n_mom(i)) = 0.0_pr
      END DO
+     u(:,n_mom(1)) = meanflow 
     
      ! ERIC: pressure perturbation (corresponding temperature)
      width = 0.1_pr
@@ -265,9 +267,10 @@ CONTAINS
   IF ( use_freund_damping ) THEN
     freund_damping_target(1:2,1:dim,n_den)    = 1.0_pr 
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
-    freund_damping_target(1:2,1:dim,n_eng)    = freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+    freund_damping_target(1:2,1:dim,n_mom(1)) = meanflow 
+    freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
+                                                + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
     freund_damping_active = .TRUE.  
-print *, freund_damping_target
   END IF
   IF ( use_freund_convect ) THEN 
     freund_convect_active = .TRUE.  
@@ -509,6 +512,7 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
 
+    call input_real ('meanflow',meanflow,'stop',' meanflow: mean flow velocity')
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
