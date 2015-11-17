@@ -285,6 +285,31 @@ CONTAINS
   END FUNCTION cylindrical 
 
   ! x_computational -> radius
+  ! y_computational -> theta 
+  FUNCTION const_aspect_cylindrical( x_comp, nlocal )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: const_aspect_cylindrical ! Mapped coordinates output
+
+    REAL (pr) :: R1, R2
+
+    IF ( dim .GE. 2 ) THEN 
+      R1 = MINVAL( x_comp(:,1) )
+      R2 = MAXVAL( x_comp(:,1) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+
+      ! Stretching to optimize aspect ratio towards 1 everywhere 
+      const_aspect_cylindrical = x_comp
+      const_aspect_cylindrical(:,1) = R1 * exp( ( x_comp(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      const_aspect_cylindrical(:,:) = cylindrical( const_aspect_cylindrical(:,1:dim), nlocal ) 
+    END IF
+
+  END FUNCTION const_aspect_cylindrical 
+
+  ! x_computational -> radius
   ! y_computational -> phi 
   ! y_computational -> theta 
   FUNCTION spherical( x_comp, nlocal )

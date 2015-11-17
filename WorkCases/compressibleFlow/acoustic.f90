@@ -374,11 +374,6 @@ END SUBROUTINE user_initial_conditions
        user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
     END IF
 
-    IF( transform_dir(1) .NE. 0 &
-        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
-       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
-    END IF
-
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
