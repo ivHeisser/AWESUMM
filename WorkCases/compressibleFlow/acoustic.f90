@@ -269,6 +269,7 @@ CONTAINS
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
     freund_damping_target(1:2,1:dim,n_eng)    = freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
     freund_damping_active = .TRUE.  
+print *, freund_damping_target
   END IF
   IF ( use_freund_convect ) THEN 
     freund_convect_active = .TRUE.  
@@ -511,8 +512,6 @@ END SUBROUTINE user_initial_conditions
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
 
 
-    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
-
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
     filter_field = .FALSE.
@@ -632,8 +631,6 @@ END SUBROUTINE user_initial_conditions
 
 
     grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re
-    Re_tau_hist = Re_tau_target 
     
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
@@ -692,144 +689,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_additional_vars( t_local, flag )
 
-    IF(flag .EQ. 1) THEN
-    !Wall averaging:
-
-    j_wall = j_mn
-    IF(additional_planes_active) j_wall = j_additional_planes
-
-    DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
-
-    !IF(MOD(it,21)==0   ) THEN
-    IF(.TRUE.   ) THEN
-       tau_wall(:)     = 0.0_pr
-       a_total         = 0.0_pr
-       pts_total(:)    = 0
-       rho_wav         = 0.0_pr
-       IF ( dim .EQ. 3 ) THEN
-          DO j = 1, j_wall
-             i_p_face(0) = 1
-             DO i=1,dim
-                i_p_face(i) = i_p_face(i-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1  ) THEN                                    !bottom wall
-                   DO wlt_type = MIN(j-1,1),2**dim-1
-                      DO j_df = j, j_lev
-                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                            tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
-                            rho_wav      = rho_wav + u(i_bnd,n_den) 
-                            pts_total(1) = pts_total(1) + 1
-                            a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
-                         END DO
-                      END DO
-                   END DO
-                ELSE IF( face(2) == 1  ) THEN                                 !top wall
-                   DO wlt_type = MIN(j-1,1),2**dim-1
-                      DO j_df = j, j_lev
-                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                            tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
-                            rho_wav      = rho_wav + u(i_bnd,n_den) 
-                            pts_total(2) = pts_total(2) + 1
-                            a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
-                         END DO
-                      END DO
-                   END DO
-                END IF
-             END DO
-          END DO
-       END IF
-       !Bulk averaged values
-       rho_m        = SUM(u(:,n_den)*dA)
-       volume_total = SUM(dA)
-       !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
-       vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
-   
-       !PRINT *, 'summing on proc', par_rank
-       !sum across processors
-       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
-       CALL parallel_global_sum(REAL    = rho_wav                    )   
-       CALL parallel_global_sum(REAL    = rho_m                      )   
-       CALL parallel_global_sum(REAL    = volume_total               )   
-       CALL parallel_global_sum(REAL    = vel_bulk                   )   
-       CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
-       CALL parallel_global_sum(REAL    = a_total                    )    !area_check
-
-       !SANITY CHECK
-       IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
-          PRINT *, 'WARNING: Total points on top and bottom walls do not agree', pts_total(1), pts_total(2)
-       END IF
-
-       !Wall averaging
-       tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
-       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
-       Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
-
-       !Bulk Averaging
-       rho_m    = rho_m/volume_total
-       vel_bulk = vel_bulk/volume_total
-
- 
-        !Temporal averaging
-       !wall
-       Re_tau_hist(MOD(it,20)+1)     = Re_tau
-       !bulk
-       Re_bulk_hist(MOD(it,20)+1)    = vel_bulk*Re 
-       Re_bulk                        = vel_bulk*Re 
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-       
-       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
-
-       IF ( dynamic_gravity ) THEN
-          grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-
-          grav_coeff_hist(MOD(it,20)+1) = grav_coeff 
-       END IF
- 
-         ! ERIC: how to set gravity? 
-         DO i = 1, Nspec
-            IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
-         END DO
-         !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
-
-         IF(par_rank == 0) THEN 
-             PRINT *, '*********************************************************'
-             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
-            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
-            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
-             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
-             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
-             PRINT *,'**********************************************************'
-            
-             IF(header_flag) THEN
-                OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                  '%t      Re_bulk             Re_tau           vel_bulk'
-                header_flag = .FALSE.
-             END IF 
-
-             OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-             WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
-          END IF
-       END IF
-       Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/20.0_pr
-    END IF
 
        IF (modczn) THEN
           IF (t>tczn) THEN

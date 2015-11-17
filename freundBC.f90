@@ -53,7 +53,7 @@ CONTAINS
 print *, zone_thickness(1:2,idim)
       END DO
     END IF
-
+print *, 'zone_thickness', zone_thickness
 
     IF ( use_freund_damping ) THEN 
       call input_real('coeff_damping',coeff_damping,'stop',' coeff_damping: damping coefficient for Freund BC')
@@ -197,24 +197,24 @@ print *, zone_thickness(1:2,idim)
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim ) * SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim )! * SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-              IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+              IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
             END IF
          END DO
       END DO
 
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim ) * SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF( zone_thickness(2, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-              IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+              IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
             END IF
          END DO
       END DO
@@ -251,24 +251,24 @@ print *, zone_thickness(1:2,idim)
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim ) * SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim ) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-              IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+              IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
             END IF
          END DO
       END DO
 
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim ) * SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF( zone_thickness(2, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-              IF( zone_thickness(2, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+              IF( zone_thickness(2, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
             END IF
          END DO
       END DO
@@ -305,24 +305,24 @@ print *, zone_thickness(1:2,idim)
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim ) * SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim ) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
-              IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+              IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
             END IF
          END DO
       END DO
 
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim ) * SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF( zone_thickness(2, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, outflow
-              IF( zone_thickness(2, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
+              IF( zone_thickness(2, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
             END IF
          END DO
       END DO

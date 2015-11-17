@@ -1478,7 +1478,6 @@ CONTAINS
     INTEGER :: counter_tmp                               ! loop counter for 'read indx_DB'
 !#endif
     
-
     NULLIFY(scl_rst_file)
     NULLIFY(indx_DB_ptr)
     NULLIFY(mxyz_tmp, prd_tmp)
@@ -2078,7 +2077,6 @@ CONTAINS
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
-             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names1  : ', u_variable_names
           END IF
           PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
        END DO
@@ -2119,7 +2117,6 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
 
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
@@ -2133,7 +2130,7 @@ CONTAINS
                 i = i+1
              END IF
              !PRINT *,' found i', found, i
-             PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
         END DO
 
           IF( found ) THEN  ! If the variable is found
@@ -2155,7 +2152,6 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
-             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
 
           num_4 = nwlt_tmp
