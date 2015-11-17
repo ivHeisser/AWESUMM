@@ -11,6 +11,7 @@ MODULE freundBC
     freund_convect_rhs, &
     freund_convect_Drhs, &
     freund_convect_Drhs_diag, &
+    setup_freund, &
     freund_cal_cfl
 
   PRIVATE :: & 
@@ -329,15 +330,35 @@ print *, zone_thickness(1:2,idim)
 
   END SUBROUTINE  freund_convect_Drhs_diag
 
-  SUBROUTINE  freund_cal_cfl()
+  FUNCTION freund_cal_cfl()
     USE variable_mapping
     USE sizes 
+    USE wlt_trns_util_mod 
     IMPLICIT NONE
+    REAL (pr) :: freund_cal_cfl
+
+    REAL (pr) :: flor 
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER idim, ibnd
+
+    flor = 1e-12_pr
+    freund_cal_cfl = flor 
 
     IF ( use_freund_convect ) THEN
+      ! Calculate the CFL in computational space
+      CALL get_all_local_h (h_arr)
+      DO idim = 1,dim
+        DO ibnd = 1,2  ! Min/Max faces
+          freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( ibnd, idim ) * dt / h_arr(idim,1:nwlt) ) )
+        END DO
+      END DO
+
+      CALL parallel_global_SUM(REALMAXVAL=freund_cal_cfl)
     END IF
 
-  END SUBROUTINE  freund_cal_cfl
+
+
+  END FUNCTION freund_cal_cfl
 
   ! Calculates a positive support function [0,1] for the buffer zone on a domain boundary
   FUNCTION calc_boundary_support( minmax, direction )

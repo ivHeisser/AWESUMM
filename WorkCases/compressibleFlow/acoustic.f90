@@ -1,0 +1,1010 @@
+!$
+!!$!****************************************************************************
+!!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
+!!$!*  -Only valid for single species 10/7/2011                                *
+!!$!*  -R is scaled to 1.0
+!!$!****************************************************************************
+!!$
+!!$
+
+MODULE user_case_vars
+  USE precision
+  REAL (pr) :: xw, wa ! Wedge
+  REAL (pr) :: xsp, ysp, rsp ! Sphere
+  ! Spheres
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
+  INTEGER :: Nsp
+  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
+  REAL (pr) :: xwall
+  REAL (pr) :: deltadel_loc
+  LOGICAL :: smooth_dist
+  
+  REAL (pr) :: eta_b, eta_c
+  REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
+  INTEGER :: delta_pts, IB_pts
+
+
+END MODULE user_case_vars
+
+
+MODULE user_case
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE parallel
+  USE hyperbolic_solver
+  USE user_case_vars
+  USE user_case_vars
+  USE equations_compressible
+  USE freundBC 
+
+  !
+  ! case specific variables
+  !
+  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
+  LOGICAL, PRIVATE :: adaptAt
+  REAL (pr), PRIVATE :: peakchange
+
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
+  INTEGER :: n_var_pressure  ! start of pressure in u array
+  INTEGER :: nmsk,n_util
+  LOGICAL :: brinkman_penal, vp  !penalization type flags
+  LOGICAL ::  saveUtil  !4extra - this whole line
+  REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
+  LOGICAL :: modczn
+
+  REAL (pr) :: porosity
+  REAL (pr) :: grav_coeff
+  LOGICAL :: dynamic_gravity
+  REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
+
+  REAL (pr) :: mesh_cluster_param 
+
+  INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
+  INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
+  LOGICAL :: filter_field
+
+CONTAINS
+
+   SUBROUTINE  user_setup_pde ( VERB ) 
+    USE variable_mapping
+    IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
+    INTEGER :: i, idim, l
+    INTEGER :: n_int_comp, n_add_comp
+
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: Acoustic Propagation on an open domain' 
+       PRINT *, '*****************************************************'
+    END IF
+
+    ! Set up compressible equation variables 
+    CALL compressible_setup_pde
+
+    IF (imask_obstacle) THEN
+        CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
+    IF ( saveUtil) THEN 
+        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
+
+    CALL setup_mapping() 
+    scaleCoeff = 1.0_pr
+
+    ! Finalize setup of compressible equations 
+    CALL compressible_finalize_setup_pde
+    n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
+    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
+
+    nmsk = get_index('Mask') 
+    n_util = get_index('Utility') 
+    
+    IF(hypermodel .NE. 0) THEN
+       IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
+       ALLOCATE(n_var_hyper(1:n_var))
+       n_var_hyper = .FALSE.
+       !n_var_hyper(n_den) = .TRUE.
+       n_var_hyper(n_mom(1:dim)) = .TRUE.
+       n_var_hyper(n_eng) = .TRUE.
+       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !n_var_hyper = .TRUE.
+
+
+       IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
+       ALLOCATE(n_var_hyper_active(1:n_integrated))
+       n_var_hyper_active = .FALSE.
+      ! n_var_hyper_active(n_den) = .TRUE.
+!       n_var_hyper_active(n_eng) = .TRUE.
+       n_var_hyper_active = .TRUE.
+
+    END IF
+
+
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
+
+  END SUBROUTINE  user_setup_pde
+
+
+  !
+  ! Set the exact solution for comparison to the simulated solution
+  !
+  ! u          - array to fill in the exact solution
+  ! nlocal       - number of active wavelets   
+  ! ne_local        - total number of equations
+  ! t          - time of current time step 
+  ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
+  !                            find the exact solution
+  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) ::  t_local
+    REAL (pr), DIMENSION (nlocal,n_var_exact), INTENT (INOUT) :: u
+    LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
+    INTEGER :: i
+
+  END SUBROUTINE  user_exact_soln
+
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
+    USE variable_mapping
+    USE penalization
+    USE parallel 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
+    REAL (pr)  :: scl(1:n_var),scl_fltwt
+    REAL (pr), INTENT (IN) :: t_local
+    INTEGER, INTENT (INOUT) :: iter
+    INTEGER :: i, j, idim, l, ie, ii, k
+    INTEGER :: iseedsize, jx, jy, jz, sprt
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+    REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
+
+    REAL (pr), DIMENSION(nlocal) :: perturb
+    !REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
+    !REAL (pr), DIMENSION(nlocal,1) :: forcing
+    !REAL (pr), DIMENSION(nlocal) :: p
+    !REAL (pr), DIMENSION(nlocal) :: x_rndm
+    !REAL (pr), DIMENSION(nlocal) :: rand_array
+    !REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
+
+    !REAL (pr) :: r_max, PI,v_mean
+    !REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
+    !REAL (pr) :: a_rndm, b_rndm, c_rndm
+    !REAL (pr) :: y_pos, width
+
+    REAL (pr) :: width 
+    REAL (pr) :: tmp1, tmp2 
+    REAL (pr) :: d_thick, delta_trans 
+    INTEGER :: nwlt_total, nwlt_max
+
+
+    x_phys(:,:) = user_mapping(nlocal, t )
+    DO idim = 1,dim
+       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+       IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+    END DO
+
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
+     !do nothing
+  ELSE IF (IC_restart_mode .EQ. 0) THEN
+
+     ! Quiescent field
+
+     !Set Density
+     u(:,n_den)              = 1.0_pr
+
+     !Set Background Momentum
+     DO i=1,dim
+        u(:,n_mom(i)) = 0.0_pr
+     END DO
+    
+     ! ERIC: pressure perturbation (corresponding temperature)
+     width = 0.1_pr
+     perturb = 1.0e-3_pr * EXP( - SUM( x_phys(:,1:dim)**2,DIM=2 ) / ( 2.0_pr * width * width ) ) / ( R_in(Nspec) * u(:,n_den) )
+     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * ( 1.0_pr + perturb ) 
+     !Set species
+     IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
+
+
+
+     DO i = 1,dim + 2
+        tmp1 = MINVAL(u(:,i))
+        tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
+     END DO
+             
+     nwlt_max = nwlt
+     CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
+     IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
+
+  END IF
+
+  ! Initialize Freund zone
+  IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
+
+  IF ( use_freund_damping ) THEN
+    freund_damping_target(1:2,1:dim,n_den)    = 1.0_pr 
+    freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
+    freund_damping_target(1:2,1:dim,n_eng)    = freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+    freund_damping_active = .TRUE.  
+  END IF
+  IF ( use_freund_convect ) THEN 
+    freund_convect_active = .TRUE.  
+  END IF
+
+  nwlt_total = nwlt
+  CALL parallel_global_sum(INTEGER=nwlt_total) 
+  IF (par_rank .EQ. 0) THEN
+        PRINT *, '********************************************'
+        PRINT *, '* j_lev = ',j_lev,        '  *' 
+        PRINT *, '* nwlt  = ', nwlt_total,  '  *' 
+        PRINT *, '********************************************'
+  END IF
+
+ 
+END SUBROUTINE user_initial_conditions
+
+  !--********************************  
+  ! Arguments
+  ! u         - field on adaptive grid
+  ! nlocal      - number of active points
+  ! ne_local       - number of equations
+  ! t         - current time
+  !
+  ! Global variables used
+  ! ifn       - number of equations
+  ! x()
+  ! xO
+  ! y0
+  !--******************************** 
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    !--Defines boundary condition type
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+
+  END SUBROUTINE user_algebraic_BC
+
+  SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    !--Defines boundary condition type
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+
+  END SUBROUTINE user_algebraic_BC_diag
+
+  SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
+
+    INTEGER :: ie, i, ii, shift, denshift
+    INTEGER, PARAMETER ::  meth=1
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: duall, d2uall
+    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, du, d2u  
+    REAL (pr) :: p_bc
+    INTEGER :: lowvar, highvar
+
+
+  END SUBROUTINE user_algebraic_BC_rhs
+
+  FUNCTION user_chi (nlocal, t_local)
+    USE parallel
+    USE threedobject
+    IMPLICIT NONE
+    INTEGER,          INTENT (IN) :: nlocal
+    REAL (pr),        INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL (pr), DIMENSION (nlocal) :: dist_loc
+    REAL(pr), DIMENSION(nlocal,1) :: forcing
+    REAL(pr) :: smooth_coeff
+
+    user_chi = 0.0_pr
+     !WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
+     !   user_chi = 1.0_pr
+     !ELSEWHERE
+     !   user_chi = 0.0_pr
+     !END WHERE
+
+  END FUNCTION user_chi
+
+  FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    USE curvilinear_mesh
+    USE error_handling 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = x(:,1:dim)
+
+    ! Tensorial channel boundary layer stretching 
+    IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
+       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
+    END IF
+
+    IF( transform_dir(1) .NE. 0 &
+        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
+    END IF
+
+  END FUNCTION user_mapping
+
+  FUNCTION user_rhs (u_integrated,scalar)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
+    REAL (pr), DIMENSION (ng*ne) :: user_rhs
+
+    INTEGER, PARAMETER :: meth = HIGH_ORDER
+
+    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
+    IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
+
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+       CALL hyperbolic(u_integrated,ng,user_rhs)
+       IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
+    END IF
+
+  END FUNCTION user_rhs
+
+  FUNCTION user_Drhs (u_p, u_prev, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+
+    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
+    IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
+
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic(u_p,ng,user_Drhs)
+    END IF
+
+  END FUNCTION user_Drhs
+
+  FUNCTION user_Drhs_diag (meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng,ne) :: u_prev
+    INTEGER :: ie, shift
+
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+    END DO
+
+    CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
+    IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
+
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+      !hyper_mask = set_hyper_mask(ng) 
+      CALL hyperbolic_diag(user_Drhs_diag, ng)
+    END IF
+
+
+  END FUNCTION user_Drhs_diag
+
+  SUBROUTINE user_project (u, p, nlocal, meth)
+    USE variable_mapping
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+
+    !no projection for compressible flow
+  END SUBROUTINE user_project
+
+  !
+  ! Calculate any statitics
+  !
+  ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
+  !
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+    USE parallel
+    USE penalization
+    USE variable_mapping
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: startup_flag
+
+  END SUBROUTINE user_stats
+
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
+    !--Calculates drag and lift on obstacle using penalization formula
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: n
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
+    REAL (pr), INTENT (OUT) :: drag, lift
+    REAL (pr), DIMENSION (n,dim) :: u
+    drag = 0.0_PR
+    lift = 0.0_PR
+    !
+    ! There is no obstacle in flow
+    !
+
+  END SUBROUTINE user_cal_force
+
+  !
+  ! Read input from "case_name"_pde.inp file
+  ! case_name is in string file_name read from command line
+  ! in read_command_line_input()
+  ! 
+  SUBROUTINE user_read_input()
+    IMPLICIT NONE
+    INTEGER :: i, j, ind
+    CHARACTER(LEN=8):: numstrng, procnum
+    REAL (pr), DIMENSION (dim) :: delxyz
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
+
+    CALL compressible_read_input()
+    CALL freund_read_input()  
+
+    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
+    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
+    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    call input_real ('At',At,'stop',' At: Atwood Number')
+    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
+    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
+    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
+
+
+    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
+
+    call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
+ 
+    filter_field = .FALSE.
+    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
+
+
+    call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
+    call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
+    call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
+
+
+
+    call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+    call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
+
+    !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
+    call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
+   
+    IF (imask_obstacle) THEN
+       !Type of obstacle
+       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
+       call input_logical ('vp',vp,'stop','volume penalization to be used')
+       
+       !obstacle inputs for distance function
+       call input_real ('xw',xw,'stop', 'wedge apex')
+       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
+       call input_real ('xsp',xsp,'stop', 'sphere center x')
+       call input_real ('ysp',ysp,'stop', 'sphere center y')
+       call input_real ('rsp',rsp,'stop', 'sphere radius')
+       
+       call input_real ('xwall',xwall,'stop', 'wall position')
+       
+       ! multiple spheres parameters
+       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
+       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
+       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
+       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
+       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
+       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
+       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
+
+       smooth_dist = .FALSE. ! default value
+       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
+    
+       deltadel_loc = 1.0_pr
+       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
+
+
+       !brinkman parameters
+       call input_real ('eta_b',eta_b,'stop',' penalization parameter') !also for volume penalization
+       call input_real ('eta_c',eta_c,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
+       
+       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
+
+
+       !eric's support parameters
+       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
+       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
+       !Nurlybek's support parameters
+       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
+       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
+       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
+       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
+
+       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
+       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
+    END IF
+     
+    ! channel clow mesh stretchin
+    call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
+ 
+    IF (Nspec<2) THEN
+       At = 0.0_pr
+    END IF
+    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
+       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
+       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
+       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+    END IF
+
+    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
+    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
+    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'Using Re=', Re     
+       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
+       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
+    END IF
+
+    CALL set_F_compress( 1.0_pr/Ma**2 / gamm(1) )
+    ! Set properties
+    DO i = 1, Nspec
+       IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
+       ! All molecular weights set equal
+       !CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(i)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties 
+       CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties 
+    END DO
+
+    ! Intermediate quantities for calculating diffusivity
+    IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
+    IF( ALLOCATED( gammR ) ) DEALLOCATE( gammR )
+    ALLOCATE( YR(1:Nspec), gammR(1:Nspec) )
+    YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))                                   
+    IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm)) ! higher accuracy
+    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
+    DO i = 1, Nspec
+       CALL set_dynamic_viscosity( 1.0_pr/Re, i )
+       CALL set_conductivity( 1.0_pr/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
+       CALL set_diffusivity( 1.0_pr/Re/Sc, i )
+    END DO
+    DEALLOCATE( YR )
+    DEALLOCATE( gammR )
+
+
+
+    grav_coeff_hist = grav_coeff
+    Re_bulk_hist = Re
+    Re_tau_hist = Re_tau_target 
+    
+     IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
+
+     !pi=4.0_pr*ATAN(1.0_pr)
+     Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
+
+    !variable thresholding
+    !CALL user_read_input__VT
+    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
+
+    !CALL SGS_compressible_read_input
+
+  END SUBROUTINE user_read_input
+
+  !
+  ! calculate any additional variables
+  ! 
+  ! arg 
+  ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
+  !
+  ! These additiona variables are calculated and left in real space.
+  !
+  SUBROUTINE user_additional_vars( t_local, flag )
+    USE penalization
+    IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+    REAL (pr) :: cp, R, mygr, cmax, uval
+    INTEGER :: l, i, j
+    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm,2)) :: du, d2u    
+    REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
+    INTEGER, PARAMETER :: meth=1
+    REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
+
+
+    REAL (pr), DIMENSION(nwlt) :: a_wall
+    INTEGER :: face_type, nloc, wlt_type, k, j_df
+    INTEGER :: ie, i_bnd
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim)   :: face
+    INTEGER, DIMENSION(nwlt)  :: iloc
+    REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
+    REAL (pr), DIMENSION(2) :: tau_wall
+    INTEGER,   DIMENSION(2) :: pts_total
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
+    INTEGER :: j_wall    !minimum j_level at the wall
+
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
+    REAL (pr), DIMENSION(nwlt)               :: smod
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+ 
+    IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field 
+    IF (imask_obstacle) u(:,nmsk) = penal
+
+    CALL compressible_additional_vars( t_local, flag )
+
+    IF(flag .EQ. 1) THEN
+    !Wall averaging:
+
+    j_wall = j_mn
+    IF(additional_planes_active) j_wall = j_additional_planes
+
+    DO i = 1,dim
+       v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+
+    !IF(MOD(it,21)==0   ) THEN
+    IF(.TRUE.   ) THEN
+       tau_wall(:)     = 0.0_pr
+       a_total         = 0.0_pr
+       pts_total(:)    = 0
+       rho_wav         = 0.0_pr
+       IF ( dim .EQ. 3 ) THEN
+          DO j = 1, j_wall
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1  ) THEN                                    !bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
+                            rho_wav      = rho_wav + u(i_bnd,n_den) 
+                            pts_total(1) = pts_total(1) + 1
+                            a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
+                         END DO
+                      END DO
+                   END DO
+                ELSE IF( face(2) == 1  ) THEN                                 !top wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
+                            rho_wav      = rho_wav + u(i_bnd,n_den) 
+                            pts_total(2) = pts_total(2) + 1
+                            a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+       !Bulk averaged values
+       rho_m        = SUM(u(:,n_den)*dA)
+       volume_total = SUM(dA)
+       !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
+       vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
+   
+       !PRINT *, 'summing on proc', par_rank
+       !sum across processors
+       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
+       CALL parallel_global_sum(REAL    = rho_wav                    )   
+       CALL parallel_global_sum(REAL    = rho_m                      )   
+       CALL parallel_global_sum(REAL    = volume_total               )   
+       CALL parallel_global_sum(REAL    = vel_bulk                   )   
+       CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
+       CALL parallel_global_sum(REAL    = a_total                    )    !area_check
+
+       !SANITY CHECK
+       IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
+          PRINT *, 'WARNING: Total points on top and bottom walls do not agree', pts_total(1), pts_total(2)
+       END IF
+
+       !Wall averaging
+       tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
+       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+       Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+
+       !Bulk Averaging
+       rho_m    = rho_m/volume_total
+       vel_bulk = vel_bulk/volume_total
+
+ 
+        !Temporal averaging
+       !wall
+       Re_tau_hist(MOD(it,20)+1)     = Re_tau
+       !bulk
+       Re_bulk_hist(MOD(it,20)+1)    = vel_bulk*Re 
+       Re_bulk                        = vel_bulk*Re 
+       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
+       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
+       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
+       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
+       
+       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
+
+       IF ( dynamic_gravity ) THEN
+          grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
+          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+
+          grav_coeff_hist(MOD(it,20)+1) = grav_coeff 
+       END IF
+ 
+         ! ERIC: how to set gravity? 
+         DO i = 1, Nspec
+            IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
+         END DO
+         !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
+
+         IF(par_rank == 0) THEN 
+             PRINT *, '*********************************************************'
+             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
+            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
+            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
+             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
+             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
+             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
+             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
+             PRINT *,'**********************************************************'
+            
+             IF(header_flag) THEN
+                OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+                  '%t      Re_bulk             Re_tau           vel_bulk'
+                header_flag = .FALSE.
+             END IF 
+
+             OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
+             WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
+          END IF
+       END IF
+       Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/20.0_pr
+    END IF
+
+       IF (modczn) THEN
+          IF (t>tczn) THEN
+             modczn=.FALSE.
+             xyzzone(1,1) = czn_min
+             xyzzone(2,1) = czn_max            
+            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+             PRINT *, '*****************************************************'
+             PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+          END IF
+       ELSE  
+          IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
+             itczn=t_end*10.0_pr
+             czn_min = xyzzone(1,1)
+             czn_max = xyzzone(2,1)
+             xyzzone(1,1) = -Lczn
+             xyzzone(2,1) =  Lczn
+             cczn = MINVAL(SQRT(gamm/MW_in/Ma**2))
+             tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+            IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+             PRINT *, '*****************************************************'
+             PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
+             PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
+             PRINT *, 'MINIMUM WAVE SPEED: ', cczn
+             PRINT *, 'MAXIMUM DISTANCE: ', MAXVAL(ABS(xyzlimits(:,1)))
+             PRINT *, 'TIME: ', t
+             PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
+             PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
+             PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
+             PRINT *, '*****************************************************'
+            END IF
+             IF (t<tczn) THEN
+                modczn = .TRUE.
+             ELSE
+                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
+             END IF
+          END IF  
+       END IF
+
+
+  END SUBROUTINE user_additional_vars
+
+  !
+  ! calculate any additional scalar variables
+  ! 
+  ! arg 
+  ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
+  !
+  SUBROUTINE user_scalar_vars( flag )
+    IMPLICIT NONE
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+
+  END SUBROUTINE user_scalar_vars
+
+  !
+  !************ Calculating Scales ***************************
+  !
+  ! Note the order of the components in the scl array
+  ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
+  ! 
+  SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+       scl, scl_fltwt) !add
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    LOGICAL , INTENT(INOUT) :: use_default
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
+    LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
+    INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
+    REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+    LOGICAL  , SAVE :: startup_init = .TRUE.
+
+    !
+    ! Ignore the output of this routine and use default scales routine
+    !
+    use_default = .FALSE. 
+
+    IF( .NOT. use_default ) THEN
+       CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       startup_init = .FALSE.
+    END IF
+
+  END SUBROUTINE user_scales
+
+  SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    LOGICAL , INTENT(INOUT) :: use_default
+    REAL (pr),                                INTENT (INOUT) :: cfl_out
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
+
+    INTEGER                    :: i, idim
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl
+    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr)                  :: min_h
+    REAL (pr) :: min_w, max_w
+    REAL (pr) :: inv_vortex_timescale, cfl_vortex
+
+    use_default = .FALSE.
+    CALL compressible_cal_cfl (use_default, ulocal, cfl_out)
+
+    IF ( ( use_freund_damping .OR. use_freund_convect) .AND. time_integration_method == TIME_INT_RK ) THEN
+      cfl_out = MAX( cfl_out, freund_cal_cfl() )
+    END IF 
+
+
+    IF(dim .EQ. 3) THEN
+       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       CALL parallel_global_sum(REALMINVAL=min_w)
+       CALL parallel_global_sum(REALMAXVAL=max_w)
+    END IF
+
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '**********************************************************'
+       !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
+       !PRINT *, 'Re_tau = ', Re_tau
+       IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
+       PRINT *, '**********************************************************'
+       
+    END IF
+  END SUBROUTINE user_cal_cfl
+
+  SUBROUTINE user_init_sgs_model( )
+    IMPLICIT NONE
+  END SUBROUTINE user_init_sgs_model
+
+  SUBROUTINE  user_sgs_force (u_loc, nlocal)
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+  END SUBROUTINE  user_sgs_force
+
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed,gam
+
+    !user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den))) ! pressure
+    !PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "n_den = ", n_den, MINVAL(u(:, n_den)), MAXVAL(u(:, n_den))
+
+    gam(:) = cp_in(Nspec)
+    user_sound_speed(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/u(:,n_den))! spd of snd = sqrt(gamma p/rho)
+
+  END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    CALL compressible_pre_process() 
+
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    CALL compressible_post_process() 
+
+    IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
+
+
+  END SUBROUTINE user_post_process
+
+END MODULE user_case
+
