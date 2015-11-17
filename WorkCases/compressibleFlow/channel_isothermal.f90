@@ -926,7 +926,7 @@ END SUBROUTINE user_initial_conditions
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
     DO i = 1, Nspec
        CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
+       CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
     DEALLOCATE( YR )

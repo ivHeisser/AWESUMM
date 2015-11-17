@@ -291,9 +291,9 @@ CONTAINS
       tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
@@ -704,11 +704,14 @@ CONTAINS
     props(:,2) = p(:)*R_in(Nspec) !R_Nspec
     DO l=1,Nspecm
        props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
-       props(:,2) = props(:,2) + v(:,dim+1+l)/R_in(l) !R
+       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
        !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
+print *, 'ERIC: RHS pressure', MINVAL(p),maxval(p)
+print *, 'ERIC: RHS temp', MINVAL(v(:,dim+1)), MAXVAL(v(:,dim+1))
+print *, 'ERIC: index', n_den, n_mom, n_eng, n_prs
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO
@@ -727,24 +730,24 @@ CONTAINS
     !--Form right hand side of Euler Equations
     !
     F(:,:) = 0.0_pr
- IF (IMEXswitch .LE. 0) THEN
-   DO j = 1, dim
-       jshift=ne*(j-1)
-       F(:,n_den+jshift) = F(:,n_den+jshift) + u_integrated(:,n_mom(j)) ! rho*u_j
-       DO i = 1, dim
+    IF (IMEXswitch .LE. 0) THEN
+      DO j = 1, dim
+        jshift=ne*(j-1)
+        F(:,n_den+jshift) = F(:,n_den+jshift) + u_integrated(:,n_mom(j)) ! rho*u_j
+        DO i = 1, dim
           F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_integrated(:,n_mom(i))*v(:,j) ! rho*u_i*u_j
-       END DO
-       F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + F_compress * p(:) ! rho*u_i^2+p
-       F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,j) ! (rho*e+p)*u_j
-       DO l=1,Nspecm
+        END DO
+        F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + F_compress * p(:) ! rho*u_i^2+p
+        F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,j) ! (rho*e+p)*u_j
+        DO l=1,Nspecm
           F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,n_mom(j)) ! rho*Y*u_j
-       END DO  
-    END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1)) = F(:,n_mom(1)) - F_compress * p(:)
-       F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
+        END DO  
+      END DO
+      IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
+        F(:,n_mom(1)) = F(:,n_mom(1)) - F_compress * p(:)
+        F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
+      END IF
     END IF
-  END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
     !

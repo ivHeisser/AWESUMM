@@ -45,7 +45,7 @@ M_vector = 4,4,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
-periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 0,0,0
 
@@ -56,8 +56,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-3  	#  EPS used in run  
+eps_init = 5.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 5.0000000e-3  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -237,9 +237,9 @@ mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretch
 #####################################
 
 ########## FREUND BOUNDARY CONDITIONS ##########    
-use_freund_damping = T    # use_freund_damping: use Freund zone damping
+use_freund_damping = F    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.2     # coeff_damping: damping coefficient for Freund BC
-use_freund_convect = T    # use_freund_convect: use Freund zone convection
+use_freund_convect = F    # use_freund_convect: use Freund zone convection
   coeff_convect = 1.2     # coeff_damping: damping coefficient for Freund BC 
 zone_thickness = 1.0, 1.0, 1.0, 1.0, 1.0, 1.0
 #########################################
@@ -301,7 +301,7 @@ zone_thickness = 1.0, 1.0, 1.0, 1.0, 1.0, 1.0
 #####################################
 
 ############## Additional Planes #################
-    additional_planes_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    additional_planes_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
     j_additional_planes         = 6	# j_additional_planes - level at which points on the planes are added
     n_additional_planes         = 2	# n_additional_planes - number of additional planes to be added
     x_planes                    = 0.0, 0.0 	# x-coordinates for additional planes

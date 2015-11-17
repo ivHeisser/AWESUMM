@@ -72,8 +72,6 @@ MODULE user_case
   REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
-  REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
 
   REAL (pr) :: mesh_cluster_param 
 
@@ -197,17 +195,6 @@ CONTAINS
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
     REAL (pr), DIMENSION(nlocal) :: perturb
-    !REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
-    !REAL (pr), DIMENSION(nlocal,1) :: forcing
-    !REAL (pr), DIMENSION(nlocal) :: p
-    !REAL (pr), DIMENSION(nlocal) :: x_rndm
-    !REAL (pr), DIMENSION(nlocal) :: rand_array
-    !REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
-
-    !REAL (pr) :: r_max, PI,v_mean
-    !REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
-    !REAL (pr) :: a_rndm, b_rndm, c_rndm
-    !REAL (pr) :: y_pos, width
 
     REAL (pr) :: width 
     REAL (pr) :: tmp1, tmp2 
@@ -622,26 +609,30 @@ END SUBROUTINE user_initial_conditions
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
     DO i = 1, Nspec
        CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
+       CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
+    print *, 'gammR',gammR
+    print *, 'YR',YR
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
 
-
-    grav_coeff_hist = grav_coeff
+    print *, 'f_comp',F_compress
+    print *, 'cp',cp_in
+    print *, 'cv',cv_in
+    print *, 'R',R_in
+    print *, 'mu_in',mu_in
+    print *, 'kk_in',kk_in
+    print *, 'bd_in',bd_in
+    print *, 'gamma',gamm
+    print *, 'MW',MW_in
     
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    !variable thresholding
-    !CALL user_read_input__VT
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
-
-    !CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -814,7 +805,6 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
-       !PRINT *, 'Re_tau = ', Re_tau
        IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
        PRINT *, '**********************************************************'
        
