@@ -424,6 +424,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
 
     IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
+       !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
        CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
        DO i = 1,dim
           DO ii = 1, ie
