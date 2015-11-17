@@ -30,7 +30,7 @@ j_mn_init = 4              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 4          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -78,7 +78,7 @@ time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 RKtype = 3
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.50000e+01	#  tend  
+t_end = 2.50000e+01	#  tend  
 #dt = 1.666666e-04      #  dt
 dt = 1.00000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
@@ -213,7 +213,7 @@ dervFlux = 0
 kinevisc = 0 
 
 ########## NONDIMENSIONALS ##########
-Re  = 1.0000000e+05          #  Re: Reynolds Number
+Re  = 1.0000000e+04          #  Re: Reynolds Number
 Rep  = -3.0000000e+03          #  Re: Reynolds Number
 Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
@@ -238,8 +238,8 @@ mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretch
 use_freund_damping = T    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.5     # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
-  coeff_convect = 1.2     # coeff_damping: damping coefficient for Freund BC 
-zone_thickness = 0.0, 1.0, 0.0, 0.0, 0.0, 0.0
+  coeff_convect = 0.7     # coeff_damping: damping coefficient for Freund BC 
+zone_thickness = 0.0, 0.5, 0.0, 0.0, 0.0, 0.0
 #########################################
 
 ########## COORDZONE ##########

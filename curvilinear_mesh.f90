@@ -22,6 +22,7 @@ MODULE curvilinear_mesh
   PUBLIC :: &
         channel_tanh, &
         cylindrical, &
+        const_aspect_cylindrical, &
         spherical    
 
 CONTAINS
