@@ -69,7 +69,6 @@ MODULE user_case
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
-  REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
 
@@ -77,7 +76,8 @@ MODULE user_case
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
-  LOGICAL :: filter_field
+
+  REAL (pr) :: width 
 
 CONTAINS
 
@@ -112,6 +112,8 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
 
@@ -172,6 +174,16 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
     INTEGER :: i
 
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+    REAL (pr), DIMENSION(nlocal) :: radius ! radial coordinate
+   
+    x_phys(:,:) = user_mapping(nlocal, t )
+    radius(:) = SQRT( SUM( x_phys(:,1:dim)**2,DIM=2 ) )
+
+    u(:,1) = 1.0_pr
+    u(:,1) = u(:,1) + 5.0e-4_pr / ( t_local + 1.0_pr ) * EXP( - ( radius - t_local )**2 / ( 2.0_pr * width * width ) ) 
+    u(:,1) = u(:,1) + 5.0e-4_pr / ( t_local + 1.0_pr ) * EXP( - ( radius + t_local )**2 / ( 2.0_pr * width * width ) ) 
+
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
@@ -196,7 +208,6 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal) :: perturb
 
-    REAL (pr) :: width 
     REAL (pr) :: tmp1, tmp2 
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
@@ -501,10 +512,6 @@ END SUBROUTINE user_initial_conditions
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
-    filter_field = .FALSE.
-    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
-
-
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
     call input_real ('itfacczn',itfacczn,'stop', 'itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0')
@@ -517,55 +524,6 @@ END SUBROUTINE user_initial_conditions
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    IF (imask_obstacle) THEN
-       !Type of obstacle
-       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       call input_logical ('vp',vp,'stop','volume penalization to be used')
-       
-       !obstacle inputs for distance function
-       call input_real ('xw',xw,'stop', 'wedge apex')
-       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
-       call input_real ('xsp',xsp,'stop', 'sphere center x')
-       call input_real ('ysp',ysp,'stop', 'sphere center y')
-       call input_real ('rsp',rsp,'stop', 'sphere radius')
-       
-       call input_real ('xwall',xwall,'stop', 'wall position')
-       
-       ! multiple spheres parameters
-       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
-
-       smooth_dist = .FALSE. ! default value
-       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
-    
-       deltadel_loc = 1.0_pr
-       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
-
-
-       !brinkman parameters
-       call input_real ('eta_b',eta_b,'stop',' penalization parameter') !also for volume penalization
-       call input_real ('eta_c',eta_c,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
-       
-       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-
-
-       !eric's support parameters
-       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
-       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
-       !Nurlybek's support parameters
-       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
-       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
-       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
-       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
-
-       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
-       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
-    END IF
      
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
@@ -646,6 +604,7 @@ END SUBROUTINE user_initial_conditions
   !
   SUBROUTINE user_additional_vars( t_local, flag )
     USE penalization
+    USE variable_mapping 
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -674,8 +633,13 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt)               :: smod
 
     LOGICAL, SAVE :: header_flag = .TRUE.
+
+    LOGICAL :: dummy(1:n_var)
  
-    IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field 
+    IF (saveUtil) THEN
+      CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
+      u(:,n_util) = s_ij(:,1) 
+    END IF
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
