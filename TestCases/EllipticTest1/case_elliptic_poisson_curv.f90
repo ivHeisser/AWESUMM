@@ -318,13 +318,13 @@ CONTAINS
     IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
        nb = Nwlt_lev(j_lev,0)
        IF( dim == 1 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr* (x_loc(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
+          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype),pr)*( 1.0_pr + exp(-0.5_pr* (x_loc(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
                + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) ) )
        ELSE IF( dim == 2 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
+          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype))*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2) ) ) )
        ELSE IF( dim == 3 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2+ (x_loc(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
+          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype))*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2+ (x_loc(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) ) )
        END IF
     END IF
@@ -743,10 +743,10 @@ CONTAINS
                       Laplace_diag(shift+iloc(1:nloc)) = 0.0_pr
                       DO idim = 1,dim
                          Laplace_diag(shift+iloc(1:nloc)) = Laplace_diag(shift+iloc(1:nloc)) + (1.0_pr-norm(iloc(1:nloc),idim)**2)*d2u(iloc(1:nloc),idim)
-                         DO jdim = idim+1,dim
-                            Laplace_diag(shift+iloc(1:nloc)) = Laplace_diag(shift+iloc(1:nloc)) &
-                                 - norm(iloc(1:nloc),idim)*norm(iloc(1:nloc),jdim)*(du_meth1(iloc(1:nloc),idim)*du_meth2(iloc(1:nloc),jdim)+du_meth1(iloc(1:nloc),jdim)*du_meth2(iloc(1:nloc),idim))
-                         END DO
+!!$                         DO jdim = idim+1,dim
+!!$                            Laplace_diag(shift+iloc(1:nloc)) = Laplace_diag(shift+iloc(1:nloc)) &
+!!$                                 - norm(iloc(1:nloc),idim)*norm(iloc(1:nloc),jdim)*(du_meth1(iloc(1:nloc),idim)*du_meth2(iloc(1:nloc),jdim)+du_meth1(iloc(1:nloc),jdim)*du_meth2(iloc(1:nloc),idim))
+!!$                         END DO
                       END DO
                    END IF
                 END IF
