@@ -72,7 +72,8 @@ MODULE user_case
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
 
-  REAL (pr) :: mesh_cluster_param 
+  LOGICAL :: mesh_clustering
+  REAL (pr) :: BL_cluster_param, azimuth_cluster_param 
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
@@ -175,13 +176,6 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(nlocal) :: radius ! radial coordinate
    
-    x_phys(:,:) = user_mapping(nlocal, t )
-    radius(:) = SQRT( SUM( x_phys(:,1:dim)**2,DIM=2 ) )
-
-    u(:,1) = 1.0_pr
-    u(:,1) = u(:,1) + 5.0e-4_pr / ( t_local + 1.0_pr ) * EXP( - ( radius - t_local )**2 / ( 0.04_pr ) ) 
-    u(:,1) = u(:,1) + 5.0e-4_pr / ( t_local + 1.0_pr ) * EXP( - ( radius + t_local )**2 / ( 0.04_pr ) ) 
-
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
@@ -464,13 +458,27 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
+    REAL (pr) :: R1, R2
     user_mapping(:,1:dim) = x(:,1:dim)
 
 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
+      R1 = MINVAL( user_mapping(:,1) )
+      R2 = MAXVAL( user_mapping(:,1) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+
+      ! Stretching to optimize aspect ratio towards 1 everywhere 
+      user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+
+      ! Boundary layer stretching: boundary layer on the x_min face
+      IF ( mesh_clustering ) THEN
+        user_mapping(:,:) = BL_tanh( user_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
+        user_mapping(:,:) = channel_tanh( user_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
+      END IF
 
       ! Cylindrical 
-       user_mapping(:,:) = const_aspect_cylindrical( user_mapping(:,1:dim), nlocal ) 
+       user_mapping(:,:) = cylindrical( user_mapping(:,1:dim), nlocal ) 
     END IF
 
     IF( transform_dir(1) .NE. 1 &
@@ -626,8 +634,10 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
      
-    ! channel clow mesh stretchin
-    call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
+    ! mesh stretching
+    call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
+    call input_real ('BL_cluster_param', BL_cluster_param, 'stop',' BL_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers: TANH')
+    call input_real ('azimuth_cluster_param', azimuth_cluster_param, 'stop',' azimuth_cluster_param: Mesh clustering parameter for curvilinear stretching in azimuthal direction: SINH')
  
     IF (Nspec<2) THEN
        At = 0.0_pr

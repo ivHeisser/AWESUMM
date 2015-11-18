@@ -231,7 +231,9 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 #####################################
 
 ########## CASE SPECIFIC CONFIGS ##########    
-mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretched mesh
+mesh_clustering = T               # Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)
+BL_cluster_param = 0.5            # clustering parameter for boundary layer hyperbolic tan stretched mesh ( 0 = no stretching)
+azimuth_cluster_param = 1.5       # clustering parameter for hyperbolic tan stretched mesh in the azimuthal direction
 #####################################
 
 ########## FREUND BOUNDARY CONDITIONS ##########    
