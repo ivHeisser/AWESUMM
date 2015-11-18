@@ -54,8 +54,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 5.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 5.0000000e-3  	#  EPS used in run  
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -98,9 +98,9 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0255      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0032.com.res'
+IC_filename = './results/acoustic_scatter.0255.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
