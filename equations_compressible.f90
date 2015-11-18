@@ -54,9 +54,6 @@ MODULE equations_compressible
 
   ! Public variables
 
-  ! Nondimensional numbers: ERIC: should all of these be private?
-  !REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
-
   ! Properties
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in
@@ -108,6 +105,7 @@ MODULE equations_compressible
     compressible_drhs, &
     compressible_drhs_diag, &
     compressible_additional_vars, &
+    calc_speed_of_sound, &
     set_body_force, &
     set_F_compress, &
     set_thermo_props, &
@@ -307,9 +305,9 @@ CONTAINS
       tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
@@ -719,7 +717,7 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     props(:,2) = p(:)*R_in(Nspec) !R_Nspec
     DO l=1,Nspecm
        props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
-       props(:,2) = props(:,2) + v(:,dim+1+l)/R_in(l) !R
+       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
        !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
@@ -742,24 +740,24 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     !--Form right hand side of Euler Equations
     !
     F(:,:) = 0.0_pr
- IF (IMEXswitch .LE. 0) THEN
-   DO j = 1, dim
-       jshift=ne*(j-1)
-       F(:,n_den+jshift) = F(:,n_den+jshift) + u_integrated(:,n_mom(j)) ! rho*u_j
-       DO i = 1, dim
+    IF (IMEXswitch .LE. 0) THEN
+      DO j = 1, dim
+        jshift=ne*(j-1)
+        F(:,n_den+jshift) = F(:,n_den+jshift) + u_integrated(:,n_mom(j)) ! rho*u_j
+        DO i = 1, dim
           F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_integrated(:,n_mom(i))*v(:,j) ! rho*u_i*u_j
-       END DO
-       F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + F_compress * p(:) ! rho*u_i^2+p
-       F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,j) ! (rho*e+p)*u_j
-       DO l=1,Nspecm
+        END DO
+        F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + F_compress * p(:) ! rho*u_i^2+p
+        F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,j) ! (rho*e+p)*u_j
+        DO l=1,Nspecm
           F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,n_mom(j)) ! rho*Y*u_j
-       END DO  
-    END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1)) = F(:,n_mom(1)) - F_compress * p(:)
-       F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
+        END DO  
+      END DO
+      IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
+        F(:,n_mom(1)) = F(:,n_mom(1)) - F_compress * p(:)
+        F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
+      END IF
     END IF
-  END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -1708,7 +1706,7 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
-    REAL (pr), DIMENSION(nwlt) :: gam, sos, props1, props2, props3, props4
+    REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
@@ -1724,19 +1722,21 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
  
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
-    gam(:) = cp_in(Nspec)
-    sos(:) = R_in(Nspec)
-    !sos(:) = 1.0_pr/MW_in(Nspec)
-    IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    !IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       gam(:) = gam(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-       !sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
-    END DO
-    gam(:) = gam(:)/(gam(:)-sos(:))
-    sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+    !gam(:) = cp_in(Nspec)
+    !sos(:) = R_in(Nspec)
+    !!sos(:) = 1.0_pr/MW_in(Nspec)
+    !IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    !IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+    !!IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
+    !DO l=1,Nspecm
+    !   gam(:) = gam(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+    !   sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    !   !sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
+    !END DO
+    !gam(:) = gam(:)/(gam(:)-sos(:))
+    !sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+
+    sos(:) = calc_speed_of_sound( ulocal, nwlt, n_integrated )
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
@@ -1791,8 +1791,8 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
-       CALL buffkine (gam(:), ulocal(:,n_den), ng)  ! ERIC: reuse of gamm is inappropriate
-       props1(:) = props1(:)*gam(:)
+       CALL buffkine (den_array(:), ulocal(:,n_den), ng)  
+       props1(:) = props1(:)*den_array(:)
     END IF
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
@@ -1894,6 +1894,42 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     IMPLICIT NONE
     CALL compressible_pre_process
   END SUBROUTINE compressible_post_process
+
+  ! Helper function to calculate the speed of sound
+  FUNCTION calc_speed_of_sound( ulocal, nlocal, ne_local )
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    USE curvilinear 
+    USE curvilinear_mesh 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local 
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION(nlocal) :: calc_speed_of_sound 
+
+    REAL (pr), DIMENSION(nlocal) :: gam, props
+    INTEGER :: l
+
+    ! Calculating speed of sound 
+    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
+    gam(:) = cp_in(Nspec)
+    props(:) = R_in(Nspec)
+    !props(:) = 1.0_pr/MW_in(Nspec)
+    IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1)props(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+    !IF (Nspec>1)props(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
+    DO l=1,Nspecm
+       gam(:) = gam(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+       props(:) = props(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+       !props(:) = props(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
+    END DO
+    gam(:) = gam(:)/(gam(:)-props(:))
+
+    calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+
+  END FUNCTION calc_speed_of_sound 
+
 
   ! Accessor to set the body force coefficient
   SUBROUTINE set_body_force( coeff, species, direction ) 
