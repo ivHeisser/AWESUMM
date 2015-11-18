@@ -1222,7 +1222,7 @@ CONTAINS
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
-    PRINT *, 'u_variable_names 0:',u_variable_names( : )
+    !PRINT *, 'u_variable_names 0:',u_variable_names( : )
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -1233,7 +1233,6 @@ CONTAINS
        END IF
     END IF
     !============== GENERAL SECTION END ===========================================================
-
 
     
     !-----------------------------------------
@@ -2293,7 +2292,6 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
-
     IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
     IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
     NULLIFY(IC_mxyz_global)  
@@ -2873,7 +2871,6 @@ CONTAINS
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
 
     
-    
     ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
     len_uvars       = len_uvars__aux_2__global
     n_var_rst_file  = n_var_rst_file__aux_2__global  
@@ -3089,7 +3086,7 @@ CONTAINS
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
              !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
-             PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
              IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
@@ -3103,7 +3100,7 @@ CONTAINS
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
           END IF
        END DO
        scl_global = scl
@@ -3113,7 +3110,7 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       PRINT *, 'u_variable_names 9:',u_variable_names( : )
+       !PRINT *, 'u_variable_names 9:',u_variable_names( : )
 
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
@@ -3144,10 +3141,12 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. &
+             IF( do_read_all_vars ) THEN !.OR. &
+                found = .TRUE. 
+                num_found = num_found+1
                  !( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
                  !    LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
-                 ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+             ELSE IF ( ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -3155,7 +3154,7 @@ CONTAINS
              END IF
              !PRINT *,' found i', found, i
           END DO
-          PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
@@ -3178,15 +3177,18 @@ CONTAINS
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
-          IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
-             UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+          IF( ALLOCATED( u_variable_names ) ) THEN
+            IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
+              UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+            END IF
           END IF
-          PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
 
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+          ! ERIC: why is this subroutine called twice?  This is attempting to register vars again
+          IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
              !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
             CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
           END IF
@@ -3207,7 +3209,7 @@ CONTAINS
        !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
        
-       IF( do_read_all_vars ) CALL setup_mapping()
+       IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) CALL setup_mapping()
 
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
