@@ -92,7 +92,6 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
  
@@ -107,9 +106,6 @@ CONTAINS
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
 
-    !IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
-    !n_integrated = n_integrated !+ n_var_SGS                    ! LES
-
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
@@ -118,18 +114,7 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
-    ! Spatial Adaptive Epsilon
-    !IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-    !    n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
-    !END IF
 
-
-!******************************************************************************************************************
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
 
@@ -175,12 +160,6 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
-
-    !Use variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_setup_pde__VT
-
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
   END SUBROUTINE  user_setup_pde
 
@@ -413,11 +392,6 @@ CONTAINS
 
   END IF
 
-  !variable thresholding
-  !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-  !     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
-  
-
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total) 
   IF (par_rank .EQ. 0) THEN
@@ -504,10 +478,6 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
-
-    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
   END SUBROUTINE user_algebraic_BC
 
@@ -621,10 +591,6 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !variable thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !     CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
-
   END SUBROUTINE user_algebraic_BC_rhs
 
   FUNCTION user_chi (nlocal, t_local)
@@ -683,10 +649,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
 
-    !IF( do_Adp_Eps_Spatial_Evol )  THEN 
-    !   CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
-    !END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -708,11 +670,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u, j_lev, ng, meth, 10, ne, 1, ne)
-    !   CALL c_diff_fast(u_p,    du(1:ne,:,:)     , d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
-    !END IF
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -740,10 +697,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
-    !   CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
-    !END IF
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic_diag(user_Drhs_diag, ng)
@@ -958,11 +911,6 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    !variable thresholding
-    !CALL user_read_input__VT
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
-
-    !CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -1418,9 +1366,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
     !IF(compressible_SCALES .AND. it > 0) CALL SGS_compressible_post_process(u(:,1:n_integrated),n_integrated,nwlt)
 
-    !variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
 
