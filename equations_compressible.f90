@@ -115,6 +115,7 @@ MODULE equations_compressible
 
   ! Helper functions
   PUBLIC :: &
+    calc_dynamic_viscosity, &
     fraction_avg1, &
     fraction_avg2, &
     fraction_avg3
@@ -705,7 +706,7 @@ CONTAINS
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
-print*, 'CHECK2', ne,n_integrated,ng,nwlt
+
     int_rhs = 0.0_pr
     DO l = 1,Nspecm
        v(:,dim+1+l) = u_integrated(:,n_spc(l))/u_integrated(:,n_den) !Y_l
@@ -2018,8 +2019,20 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     END IF
   END SUBROUTINE set_diffusivity
 
+  ! Calculating viscosity
+  PURE FUNCTION calc_dynamic_viscosity( u_int )
+    USE variable_mapping
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (nwlt) :: calc_dynamic_viscosity
+
+    CALL fraction_avg1( calc_dynamic_viscosity, mu_in(:), u_int )
+
+  END FUNCTION calc_dynamic_viscosity
+
+
   ! Routines for species averaging
-  SUBROUTINE fraction_avg1( avg1, qty_in1, ulocal )
+  PURE SUBROUTINE fraction_avg1( avg1, qty_in1, ulocal )
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1 
@@ -2034,7 +2047,7 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     END DO
   END SUBROUTINE fraction_avg1
 
-  SUBROUTINE fraction_avg2( avg1, avg2, qty_in1, qty_in2, ulocal )
+  PURE SUBROUTINE fraction_avg2( avg1, avg2, qty_in1, qty_in2, ulocal )
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2 
@@ -2052,7 +2065,7 @@ print*, 'CHECK2', ne,n_integrated,ng,nwlt
     END DO
   END SUBROUTINE fraction_avg2
 
-  SUBROUTINE fraction_avg3( avg1, avg2, avg3, qty_in1, qty_in2, qty_in3, ulocal )
+  PURE SUBROUTINE fraction_avg3( avg1, avg2, avg3, qty_in1, qty_in2, qty_in3, ulocal )
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2, qty_in3 

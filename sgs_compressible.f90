@@ -214,7 +214,9 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth 
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      CALL keqn_compress_rhs(sgs_rhs,u_integrated, meth )
     END IF
+
   END SUBROUTINE sgs_compress_rhs
 
 
@@ -225,6 +227,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: sgs_Drhs
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      CALL keqn_compress_Drhs(sgs_Drhs, u_p, u_prev, meth )
     END IF
 
   END SUBROUTINE sgs_compress_Drhs
@@ -237,7 +240,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      CALL keqn_compress_Drhs_diag(sgs_diag,u_prev,meth)
     END IF
+
   END SUBROUTINE sgs_compress_Drhs_diag
 
   !
