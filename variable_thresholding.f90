@@ -16,6 +16,7 @@ MODULE VT !variable_thresholding
   USE util_vars
   USE share_consts
   USE pde
+  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -76,7 +77,6 @@ MODULE VT !variable_thresholding
   !LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps  ! Logical map into Variables in u(,) used in 
                                                             ! wavelet adaptation
                                                             ! using  spatial-variable-thresholding  to determine new adaptive grid
-
 
   !
   ! Case Dependent Variables for
@@ -226,59 +226,25 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_setup_pde__VT () 
+  SUBROUTINE  setup_VT () 
     USE parallel
     IMPLICIT NONE
 
+    IF(do_Adp_Eps_Spatial)CALL register_var( 'Epsilon  ', &
+      integrated=.FALSE., &  ! ERIC?
+      adapt=(/.FALSE.,.FALSE./), &
+      interpolate=(/.TRUE.,.TRUE./), &
+      exact=(/.FALSE.,.FALSE./), &
+      saved=.TRUE., &
+      req_restart=.TRUE. )
 
-    !
-    !Additional Variable(n_var_epsilon)   needs to be interpoleted to   new adapted grid 
-    !                 at each time step
-    ! and also        at initial grid adaptation
-    IF( do_Adp_Eps_Spatial ) &  
-    n_var_interpolate(n_var_Epsilon,:)   = .TRUE. 
-
-
-
-    !
-    !Additional Variable(n_var_EpsilonEvol)   needs to be interpoleted to   new adapted grid 
-    !                 at each time step
-    ! and also        at initial grid adaptation
-    IF( do_Adp_Eps_Spatial_Evol ) & 
-    n_var_interpolate(n_var_EpsilonEvol,:)  = .TRUE.       
-
-
-
-    !
-    ! Allocate Logical map  for  spatial-variable-thresholding
-    !
-    ! n_var_adapt_eps = .FALSE.       ! intialize     Do NOT initialize.   Because if   do_Adp_Eps_Spatial=F    Then   n_var_adapt_eps   is NOT  Allocated  at all !!!! 
-    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &  
-    n_var_adapt_eps = .TRUE.
-
-#ifdef DEBUG_VT
-    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
-    IF (par_rank.EQ.0) &
-    PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
-    ENDIF
-#endif
-
-
-
-    !
-    ! Save  u(n_var_Epsilon)  in .res file
-    !
-    IF( do_Adp_Eps_Spatial ) &  
-    n_var_save(n_var_Epsilon) = .TRUE. 
-
-
-
-    !
-    ! Save  u(n_var_EpsilonEvol)  in .res file
-    !
-    IF( do_Adp_Eps_Spatial_Evol ) &  
-    n_var_save(n_var_EpsilonEvol) = .TRUE. 
-
+    IF(do_Adp_Eps_Spatial_Evol)CALL register_var( 'Evolution  ', &
+      integrated=.TRUE., &           ! ERIC?
+      adapt=(/.FALSE.,.FALSE./), &   ! ERIC?
+      interpolate=(/.TRUE.,.TRUE./), &
+      exact=(/.FALSE.,.FALSE./), &
+      saved=.TRUE., &
+      req_restart=.FALSE. )
 
 
     IF( do_Adp_Eps_Spatial ) THEN
@@ -295,10 +261,40 @@ CONTAINS
 
 
 
-  END SUBROUTINE  user_setup_pde__VT
+  END SUBROUTINE  setup_VT
   
   
   
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  SUBROUTINE  finalize_setup_VT () 
+    USE parallel
+    IMPLICIT NONE
+
+    IF(do_Adp_Eps_Spatial)      n_var_epsilon = get_index('Epsilon  ')
+    IF(do_Adp_Eps_Spatial_Evol) n_var_epsilonEvol = get_index('Evolution  ')
+
+    !
+    ! Allocate Logical map  for  spatial-variable-thresholding
+    !
+    ! n_var_adapt_eps = .FALSE.       ! intialize     Do NOT initialize.   Because if   do_Adp_Eps_Spatial=F    Then   n_var_adapt_eps   is NOT  Allocated  at all !!!! 
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
+      ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+      n_var_adapt_eps = .TRUE.
+    END IF
+
+#ifdef DEBUG_VT
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN  
+    IF (par_rank.EQ.0) &
+    PRINT *, 'n_var_adapt_eps       ',  n_var_adapt_eps
+    ENDIF
+#endif
+
+    IF (verb_level.GT.1) THEN 
+      IF( do_Adp_Eps_Spatial )      PRINT *, 'n_var_Epsilon       ::  ',    n_var_Epsilon
+      IF( do_Adp_Eps_Spatial_Evol ) PRINT *, 'n_var_EpsilonEvol   ::  ',    n_var_EpsilonEvol 
+    END IF
+
+  END SUBROUTINE  finalize_setup_VT
   
   
   

@@ -11,6 +11,7 @@ MODULE hyperbolic_solver
   USE io_3d_vars
   USE share_consts
   USE pde
+    USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -23,6 +24,7 @@ MODULE hyperbolic_solver
 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
   INTEGER :: n_visc
+  INTEGER :: limiter_type
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
@@ -30,8 +32,13 @@ MODULE hyperbolic_solver
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
-  PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
+  PUBLIC :: hyper_read_input, hyper_setup, hyper_finalize_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag, shift_by
+
+  ! ERIC: visc zone is just a local hack, do not merge
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
+  LOGICAL, PRIVATE :: use_visc_zone
+  PRIVATE :: set_visc_zone
   
 CONTAINS
   
@@ -42,11 +49,10 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  hyper_setup (ireg) 
+  SUBROUTINE  hyper_setup () 
     USE PDE
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: ireg
     
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -55,33 +61,34 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    IF(ireg == 0) THEN
-       IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
-       ALLOCATE(n_var_mom(1:dim))
-       n_var_mom = 0
-    ELSE
-       n_visc = n_var
-       WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
-       n_var_interpolate(n_visc,:) = .TRUE.  
-       n_var_adapt(n_visc,:)       = .FALSE. 
-       IF(savevisc) THEN
-          n_var_save(n_visc) = .TRUE.
-       ELSE
-          n_var_save(n_visc) = .FALSE.
-       END IF
-       IF(.NOT.ALLOCATED(n_var_hyper)) THEN
-          ALLOCATE(n_var_hyper(1:n_var))
-          n_var_hyper = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
-       IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
-          ALLOCATE(n_var_hyper_active(1:n_integrated))
-          n_var_hyper_active = .FALSE.
-       END IF
-       IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
-    END IF
+    IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
+    ALLOCATE(n_var_mom(1:dim))
+    n_var_mom = 0
+
+    ! TODO: are all saved variables required for restart?
+    CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
   END SUBROUTINE hyper_setup
+
+  ! Called after all variables and mappings and counts are established
+  SUBROUTINE  hyper_finalize_setup () 
+    USE PDE
+    USE parallel
+    IMPLICIT NONE
+    
+     n_visc = get_index('visc            ')
+     IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+        ALLOCATE(n_var_hyper(1:n_var))
+        n_var_hyper = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+     IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
+        ALLOCATE(n_var_hyper_active(1:n_integrated))
+        n_var_hyper_active = .FALSE.
+     END IF
+     IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
+
+  END SUBROUTINE hyper_finalize_setup
   !
   ! read variables from input file for this user case 
   !
@@ -96,10 +103,26 @@ CONTAINS
     call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
     call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
     call input_real ('hyper_mode',hyper_mode,'stop',' hyper_mode: hyper_mode used by hyperbolic solver')
+    ! Default limiter type is van Leer
+    limiter_type = 1
+    call input_integer ('limiter_type',limiter_type,'default','limiter_type: Minbee=0,van Leer=1 (default), Superbee=2')
     call input_integer_vector ('min_wall_type',min_wall_type(1:dim),dim,'stop',&
          ' min_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
     call input_integer_vector ('max_wall_type',max_wall_type(1:dim),dim,'stop',&
          ' max_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
+
+    ! Use of a viscous zone on the computational domain
+    use_visc_zone = .FALSE.
+    call input_logical ('use_visc_zone', use_visc_zone,'default',' use_visc_zone: define a computational coordinate zone over which the hyperbolic viscosity is applied')
+    IF ( use_visc_zone ) THEN
+      IF ( ALLOCATED( visc_zone ) ) DEALLOCATE( visc_zone )
+      ALLOCATE(visc_zone(1:2,1:dim))
+      call input_real_vector ('min_visc_zone', visc_zone(1,1:dim),dim,'stop',&
+         ' min_visc_zone: Specifies the minimum values of the viscous zone, over which to apply hyperbolic viscosity') 
+
+      call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
+         ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
+    END IF
 
   END SUBROUTINE hyper_read_input
 
@@ -110,7 +133,7 @@ CONTAINS
   SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
@@ -128,7 +151,12 @@ CONTAINS
     IF(ALLOCATED(visc)) DEALLOCATE(visc)
     ALLOCATE(visc(n))
 
-    CALL set_diffusion(u, n, neq, c)
+    SELECT CASE (hypermodel)
+    CASE(1) ! Wavelet based diffusion
+       CALL set_diffusion(u, n, neq, c)
+    CASE(2) ! Flux limited method
+       CALL set_diffusion2(u, n, neq, c)
+    END SELECT
 
     CALL add_bc(n, j_lev)
 
@@ -148,6 +176,197 @@ CONTAINS
 
   END SUBROUTINE hyper_additional_vars
 
+!
+! Set flux limiter based artifical diffusion
+!
+  SUBROUTINE set_diffusion2 (u, n, neq, c) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, neq
+    REAL (pr), DIMENSION (n, neq), INTENT (IN) :: u
+    INTEGER :: i, ieq, idim
+    ! --------------- Viscosity Modifications ------------------------
+    INTEGER :: adj_type 
+    REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
+    REAL (pr) :: tmp1
+    REAL (pr), DIMENSION(n) :: c, one
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (dim) :: hh
+    REAL (pr), DIMENSION (n,dim) :: phiTemp
+    LOGICAL :: tmpl
+    REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
+    REAL (pr), DIMENSION (n) :: phiMin, vMax
+    REAL (pr) :: tmp2
+
+
+    CALL get_all_local_h (h_arr)
+    DO i=1,dim
+       hh(i) = MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hh(i) )
+    END DO
+    ! ----------------------------------------------------------------
+
+    IF(ALLOCATED(visc)) THEN
+       IF(SIZE(visc) /= n) THEN
+          DEALLOCATE(visc)
+          ALLOCATE(visc(1:n))
+       END IF
+    ELSE
+       ALLOCATE(visc(1:n))
+    END IF
+
+    one = 1.0_pr
+
+    ! Create flux limiter function
+    phi=2.0_pr
+    phiMin=2.0_pr
+    DO idim=1,dim
+       DO ieq=1,neq 
+          ! Don't base flux limiter on momentum equations
+          if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
+
+          ! Calculate r values
+          CALL calc_r (u(1:n,ieq), n, r_back, r_for)
+          
+          ! Take minimum limiter of different integrated variables
+          phi_tmp(1:n,idim) = min(limiter(r_for(1:n,idim),n), limiter(r_back(1:n,idim),n))
+          tmp2 = MAXVAL(phi_tmp)
+          tmp2 = abs(maxval(u(1:n,ieq))-minval(u(1:n,ieq)))
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (tmp2.GT.1E-6) THEN
+             phi(1:n,idim) = min(phi(1:n,idim),phi_tmp(1:n,idim))
+          END IF
+       END DO
+       phiMin = min(phiMin,phi(1:n,idim))
+   END DO
+
+    ! For debugging
+    !visc = 1.0_pr-phiMin
+
+    ! Setup vMask
+    ! Maximum characteristic speed x (1-phi)
+    ! Use (1-phi) because we are adding viscosity instead of subtracting it
+    ! as conventionally done in flux limited methods
+    vMask = 0.0_pr
+    ! Use different viscosity in different directions
+    DO i=1,dim
+       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+    END DO
+    ! Use maximum viscosity in all directions
+!!$    DO i=1,dim
+!!$       uTemp = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+!!$       vMask(1:n,i) = max(vMask(1:n,i),uTemp(1:n))
+!!$    END DO
+
+    
+    
+    ! Test directional instability
+    ! x-direction
+!    vMask(1:n,2) = 0.0_pr
+!    visc = vMask(:,1)!v_back(:,1)
+!!$    ! y-direction
+!!$!    vMask(1:n,1) = 0.0_pr
+!!$    visc = vMask(:,2)!v_back(:,1)
+
+
+    ! Must take maximum viscosity for i+1/2, i-1/2 locations
+    CALL shift_by(vMask, phiTemp, n, 1)
+    v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+    CALL shift_by(vMask, phiTemp, n, -1)
+    v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+
+!!$    ! Take average viscosity for i+1/2, i-1/2 locations
+!!$    CALL shift_by(vMask, phiTemp, n, 1)
+!!$    v_for(1:n,1:dim) = (vMask(1:n,1:dim) + phiTemp(1:n,1:dim))*0.5_pr
+!!$    CALL shift_by(vMask, phiTemp, n, -1)
+!!$    v_back(1:n,1:dim) = (vMask(1:n,1:dim) + phiTemp(1:n,1:dim))*0.5_pr
+
+  END SUBROUTINE set_diffusion2
+
+!
+! Calculate flux limiter based on r+ and r-
+!
+  FUNCTION limiter (r_, n)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n
+    REAL (pr), DIMENSION (n), INTENT (IN) :: r_
+    REAL (pr), DIMENSION (n) :: limiter
+    REAL (pr), DIMENSION (n) :: zero, one
+
+    zero = 0.0_pr
+    one = 1.0_pr
+    
+    SELECT CASE(limiter_type)
+       CASE(0)    ! First order accurate
+          limiter = zero 
+       CASE(1)    ! Min Bee
+          limiter = max(min(r_,one),zero)
+       CASE(2) ! van Leer
+          limiter = max(2_pr*r_/(1+r_),zero)
+       CASE(3) ! Super Bee
+          limiter = max(zero,min(max(min(2.0_pr*r_,one),r_),2.0_pr*one))
+       CASE(4) ! Ultra Bee
+          limiter = max(min(2_pr*r_,2.0_pr*one),zero)
+       CASE(5) ! van Albada 2
+          limiter = max(zero,max(2.0_pr*r_/(r_**2+one),min(r_,one)))
+!          limiter = max(zero,2.0_pr*r_/(r_**2+one))
+!          limiter = 2.0_pr*r_/(r_**2+one)
+       END SELECT
+  END FUNCTION limiter
+
+!
+! Calculate r+ and r- for flux limiter calculation
+!
+  SUBROUTINE calc_r (u, n, r_back, r_for)
+    IMPLICIT NONE
+    INTEGER :: i, n, idim
+    REAL (pr), DIMENSION (n), INTENT (IN) :: u
+    REAL (pr), DIMENSION (n,dim) :: du_back,du_for, d2u
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (n,dim), INTENT (OUT) :: r_back, r_for
+    REAL (pr) :: epsR
+
+    ! Get grid spacing
+    CALL get_all_local_h (h_arr)
+    
+    ! Set tolerance for r+ and r- calculations
+    epsR = 1.0E-06_pr
+
+    ! -----------------------------
+    ! Calculate rBack and rFor
+    ! Start with calculating derivatives in forward and backward directions
+    ! First test with only total energy as signaling variable
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
+     
+    ! Apply corrections to prevent overflow
+    ! First start with single direction dim=1
+    DO idim=1,dim
+       DO i=1,n
+
+          ! r_back
+          IF ( ABS(du_for(i,idim)) .LT. epsR/h_arr(idim,i) ) THEN
+             r_back(i,idim) = SIGN(1.0_pr,du_for(i,idim))*du_back(i,idim)*h_arr(idim,i)/epsR
+          ELSE
+             r_back(i,idim) = du_back(i,idim)/du_for(i,idim)
+          END IF
+          
+          ! r_for
+          IF ( ABS(du_back(i,idim)) .LT. epsR/h_arr(idim,i) ) THEN
+             r_for(i,idim) = SIGN(1.0_pr,du_back(i,idim))*du_for(i,idim)*h_arr(idim,i)/epsR
+          ELSE
+             r_for(i,idim) = du_for(i,idim)/du_back(i,idim)
+          END IF
+          
+       END DO
+    END DO
+ 
+  END SUBROUTINE calc_r
+
+!
+! Calculate wavelet based artificial viscosity
+!
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
     USE PDE
     USE parallel
@@ -238,6 +457,7 @@ CONTAINS
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
           visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
+          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nwlt)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
@@ -261,6 +481,25 @@ CONTAINS
 
 
   END SUBROUTINE set_diffusion
+
+  ! Create a visc zone by defining a bounding box.  There is no hyperbolic
+  ! viscosity outside of the box
+  FUNCTION set_visc_zone( nlocal )
+    USE util_vars
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal) :: set_visc_zone
+    INTEGER :: idim
+
+    DO idim = 1,dim 
+      WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
+        set_visc_zone = 0.0_pr 
+      ELSEWHERE
+        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+      END WHERE
+    END DO
+
+  END FUNCTION set_visc_zone
 
   SUBROUTINE add_BC (nlocal, jlev)
     IMPLICIT NONE
@@ -583,7 +822,7 @@ CONTAINS
     END IF
   END SUBROUTINE hyperbolic
 
-  SUBROUTINE hyperbolic_diag(rhs, ng)
+  SUBROUTINE hyperbolic_diag(rhs, ng )
     IMPLICIT NONE
     INTEGER :: ng, ieq, idim
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs

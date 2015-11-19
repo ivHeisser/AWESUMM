@@ -27,6 +27,7 @@ CONTAINS
     USE share_consts
     USE parallel
     USE penalization
+    USE variable_mapping
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
@@ -232,7 +233,7 @@ CONTAINS
        rhs_local = rhs_local - rhs_BC_local 
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
     END IF
-    
+
     IF(diagnostics_elliptic) THEN
        PRINT *, 'BEFORE BiCGSTAB'
        DO ie = 1, ne
@@ -241,11 +242,9 @@ CONTAINS
        END DO
     END IF
     
-    
     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
 	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
     
-
     IF(diagnostics_elliptic) THEN
        PRINT *, 'AFTER BiCGSTAB'
        DO ie = 1, ne
@@ -273,11 +272,11 @@ CONTAINS
                + 0.5_pr*dt*(sgs_mdl_force(:,1:N_SGS_TimeIntegration)-du(:,1:N_SGS_TimeIntegration))
        END IF
     END IF
+
     !--Projection step
     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'---------------Projection step---------------------'
     !  CALL user_project (du, p, nwlt_in, meth)  !note before it was acted on incremetnal step, now it act onthe whole solution
     ! u_out = u_out + du
-
 
 #ifdef DEBUG_CN
     PRINT *, 'in time_step_cn before user_project:'

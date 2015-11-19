@@ -20,12 +20,14 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE variable_mapping
   !
   ! case specific variables
   !
+  INTEGER n_var_scalar
   INTEGER n_var_vorticity ! start of vorticity in u array
   INTEGER n_var_pressure  ! start of pressure in u array
-
+  INTEGER :: BCtype
 
   !
   ! local variables
@@ -37,6 +39,7 @@ MODULE user_case
   !  REAL(pr)  :: xp
 
   LOGICAL :: divgrad, nlswitch
+
   ! debug flag to be read from .inp file to test database independent interpolation
   LOGICAL, PRIVATE :: test_interpolate
 
@@ -58,10 +61,12 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
+    USE wlt_vars
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     LOGICAL :: do_verb
     INTEGER :: i
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
     
     do_verb = .TRUE.
     IF (PRESENT(VERB)) do_verb = VERB
@@ -73,89 +78,20 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 1 ! dim
+    CALL register_var( 'Scalar_1 ',  integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
+!!$    CALL register_var( 'Xh ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+!!$        exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
+!!$    CALL register_var( 'Yh ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+!!$        exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
 
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_additional = 0 !only doing elliptic solver !
-    n_var = n_integrated + n_var_additional !--Total number of variables
+    n_var_scalar = get_index('Scalar_1')
+    n_var_pressure  = n_var_scalar
 
-    n_var_exact = 1 ! 0 <--> No exact solution
-
-
-    n_var_pressure  = n_integrated ! ! no pressure
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-
-
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
-    END IF
-
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt(1:n_integrated,0) = .TRUE. !--Initially adapt on integrated variables at first time level
-    n_var_adapt(1:n_integrated,1) = .TRUE. !--After first time step adapt on 
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate(1:n_integrated,0) = .TRUE. 
-
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
-
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln(:,0:1) = .TRUE.
-
-
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save(1) = .TRUE. ! save all for restarting code
-
-
-    ! Setup which variables are required on restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:n_integrated) = .TRUE.
-    !
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = 1 ! MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
+    ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
     IF (do_verb) THEN
@@ -168,6 +104,37 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
+
+!================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
+
+     !**************** Predefine maximum assymetry allowed
+     !***********************************
+     !CALL set_max_assymetry   ! from wlt_vars module
+
+     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+     !**********************************************************************************
+
+     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
+
+
+
 
   END SUBROUTINE  user_setup_pde
 
@@ -192,6 +159,8 @@ CONTAINS
     test_interpolate = .FALSE.
     call input_logical ('debug_test_interpolation',test_interpolate,'default', &
          ' test database independent interpolation inside usercase')
+
+   call input_integer ('BCtype', BCtype, 'stop',' BCtype: 0 - Dirichlet, 1 - Neuman')
 
     nlswitch = .FALSE.
     call input_logical ('nlswitch',nlswitch,'default','True to turn nonlinear solver on')
@@ -276,6 +245,7 @@ CONTAINS
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
+    REAL (pr), DIMENSION (nlocal,dim) :: x_loc
     REAL (pr), INTENT (IN)   :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     REAL(pr) :: xp(nlocal,1:dim)
@@ -287,12 +257,14 @@ CONTAINS
 !!$    seed(1)=123456789; seed(2)=987654321
 !!$    RETURN
 
-    clip = 0 !no clipping for Dirichlet BC
+    clip = BCtype !no clipping for Dirichlet BC
     scl_u = 1.0_pr
     !
     ! Set Mean flow
     !
     Umn = 0.0_pr
+
+    x_loc = user_mapping(nlocal, t_local)
 
     !set variables by hand
     IF(dim == 1) THEN
@@ -314,69 +286,64 @@ CONTAINS
 
     ! set Initial Conditions
     IF( dim == 1) THEN 
-       xp(:,1) =  (x(:,1)-x1_loc(1))
+       xp(:,1) =  (x_loc(:,1)-x1_loc(1))
     ELSE IF( dim == 2) THEN 
-       xp(:,1) =  (x(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x(:,2)-x1_loc(2)) * SIN(theta_loc(1))
-       xp(:,2) = -(x(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x(:,2)-x1_loc(2)) * COS(theta_loc(1))
+       xp(:,1) =  (x_loc(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x_loc(:,2)-x1_loc(2)) * SIN(theta_loc(1))
+       xp(:,2) = -(x_loc(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x_loc(:,2)-x1_loc(2)) * COS(theta_loc(1))
     ELSE IF( dim == 3) THEN
-       xp(:,1) = ( COS(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,1)-x1_loc(1)) &
-            + ( COS(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,2)-x1_loc(2)) &
-            -   COS(theta_loc(3))*SIN(theta_loc(2))*(x(:,3)-x1_loc(3)) 
-       xp(:,2) = (-SIN(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-COS(theta_loc(3))*SIN(theta_loc(1)))*(x(:,1)-x1_loc(1)) &
-            + (-SIN(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+COS(theta_loc(3))*COS(theta_loc(1)))*(x(:,2)-x1_loc(2)) &
-            +   SIN(theta_loc(3))*SIN(theta_loc(2))*(x(:,3)-x1_loc(3)) 
-       xp(:,3) =   SIN(theta_loc(2))*COS(theta_loc(1))*(x(:,1)-x1_loc(1)) &
-            +   SIN(theta_loc(2))*SIN(theta_loc(1))*(x(:,2)-x1_loc(2)) &
-            +   COS(theta_loc(2))*(x(:,3)-x1_loc(3)) 
+       xp(:,1) = ( COS(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-SIN(theta_loc(3))*SIN(theta_loc(1)))*(x_loc(:,1)-x1_loc(1)) &
+            + ( COS(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+SIN(theta_loc(3))*SIN(theta_loc(1)))*(x_loc(:,2)-x1_loc(2)) &
+            -   COS(theta_loc(3))*SIN(theta_loc(2))*(x_loc(:,3)-x1_loc(3)) 
+       xp(:,2) = (-SIN(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-COS(theta_loc(3))*SIN(theta_loc(1)))*(x_loc(:,1)-x1_loc(1)) &
+            + (-SIN(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+COS(theta_loc(3))*COS(theta_loc(1)))*(x_loc(:,2)-x1_loc(2)) &
+            +   SIN(theta_loc(3))*SIN(theta_loc(2))*(x_loc(:,3)-x1_loc(3)) 
+       xp(:,3) =   SIN(theta_loc(2))*COS(theta_loc(1))*(x_loc(:,1)-x1_loc(1)) &
+            +   SIN(theta_loc(2))*SIN(theta_loc(1))*(x_loc(:,2)-x1_loc(2)) &
+            +   COS(theta_loc(2))*(x_loc(:,3)-x1_loc(3)) 
     END IF
+
     !---------- internal forcing -------------------
     IF( dim == 1 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2-1.0_pr/nu_loc(0) ) &
-            * exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0) )&
+       f(:,n_var_scalar) = ((x_loc(:,1)-x0_loc(1))**2/nu_loc(0)**2-1.0_pr/nu_loc(0) ) &
+            * exp(-0.5_pr*(x_loc(:,1)-x0_loc(1))**2/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2-1.0_pr/nu_loc(1)) &
             * exp(-0.5_pr*xp(:,1)**2/nu_loc(1) ) 
     ELSE IF (dim == 2 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
-            * exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0) )&
+       f(:,n_var_scalar) = ((x_loc(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x_loc(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
+            * exp(-0.5_pr*((x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2)/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2) ) ) 
     ELSE IF (dim == 3 ) THEN
-       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2+(x(:,3)-x0_loc(3))**2/nu_loc(0)**2-3.0_pr/nu_loc(0) ) &
-            * exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0)) &
+       f(:,n_var_scalar) = ((x_loc(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x_loc(:,2)-x0_loc(2))**2/nu_loc(0)**2+(x_loc(:,3)-x0_loc(3))**2/nu_loc(0)**2-3.0_pr/nu_loc(0) ) &
+            * exp(-0.5_pr*((x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2+  (x_loc(:,3)-x0_loc(3))**2)/nu_loc(0)) &
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
     END IF
-
     !--------- Dirichlet boundary conditions -------------------- 
     IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
        nb = Nwlt_lev(j_lev,0)
        IF( dim == 1 ) THEN
-          f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr* (x(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
-               + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) )
+          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr* (x_loc(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
+               + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) ) )
        ELSE IF( dim == 2 ) THEN
-          f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr*( (x(nb+1:nlocal,1)-x0_loc(1))**2+(x(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
-               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2) ) )
+          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
+               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2) ) ) )
        ELSE IF( dim == 3 ) THEN
-          f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr*( (x(nb+1:nlocal,1)-x0_loc(1))**2+(x(nb+1:nlocal,2)-x0_loc(2))**2+ (x(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
-               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
+          f(nb+1:nlocal,1) =  REAL(1-BCtype)*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2+ (x_loc(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
+               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) ) )
        END IF
     END IF
-    
-    if (nlswitch) then
-       CALL NONLINEAR_SOLVER (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag_nl,METHOD=SOLVER,SCL=scl_u,verb=1 )  !
-    else
-       CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag_l, SCL=scl_u) 
-    endif
 
-!!$
+    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, 1, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+
 !!$    IF( dim == 1 ) THEN
-!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x_loc(:,1)-x0_loc(1))**2/nu_loc(0))&
 !!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
 !!$    ELSE IF( dim == 2 ) THEN
-!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0)) &
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*((x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2)/nu_loc(0)) &
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
 !!$    ELSE IF( dim == 3 ) THEN
-!!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+!!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2+  (x_loc(:,3)-x0_loc(3))**2)/nu_loc(0))&
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$    END IF
 !!$    PRINT *, '-----------------------------------------------------------'
@@ -611,7 +578,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    divgrad = .FALSE.
+    divgrad = .TRUE.
     meth1 = meth + 2
     meth2 = meth + 4
 
@@ -626,24 +593,9 @@ CONTAINS
        !
        ! Find 2nd deriviative of u.  d( du ) 
        !
-       IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
-          d2u_divgrad = 0.0_pr
-          CALL c_diff_fast(du, d2u_divgrad, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
+       d2u_divgrad = 0.0_pr
+       CALL c_diff_fast(du, d2u_divgrad, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
           
-       ELSE !db_lines
-          ! Load du  into db
-          DO ie=1,ne_local		
-             CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
-          END DO
-          ! find  2nd deriviative of u (so we first derivative of du/dx)
-          CALL c_diff_fast_db(d2u_divgrad, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
-               1,         &  ! MIN(mn_varD,mn_varD2)
-               ne_local*dim,    &  ! MAX(mx_varD,mx_varD2)
-               1,         &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-               ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-               0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-               0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-       END IF
        ! Now:
        ! d2u_divgrad(1,:,1) = d^2 U/ d^2 x
        ! d2u_divgrad(1,:,2) = d^2 U/ d^2 y
@@ -695,23 +647,19 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+                !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC 
                 IF( face(1) == -1  ) THEN                                 ! Xmin face, entire face
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),1)
                 ELSE IF( face(1) == 1 ) THEN                              ! Xmax face, entire face
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)    !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),1)
                 ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN              ! Ymin face, edges || to X only, no corners
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),2)
                 ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN               ! Ymax face, edges || to X only, no corners
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),2)
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN  ! Zmin face, no edges no cornres
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),3)
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN   ! Zmax face, no edges no cornres
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*u(shift+iloc(1:nloc)) + REAL(BCtype,pr)*du(ie,iloc(1:nloc),3)
                 END IF
              END IF
           END IF
@@ -723,12 +671,11 @@ CONTAINS
 
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag_nl (jlev, uio, nlocal, ne_local, meth)
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
     USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT(INOUT):: uio 
-    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag_nl
+    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
@@ -750,10 +697,10 @@ CONTAINS
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
        
-       Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
        DO i=2,dim
-          Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) = &
-               Laplace_diag_nl(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+               Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
        END DO
 
 
@@ -771,22 +718,17 @@ CONTAINS
 
              IF(nloc > 0 ) THEN ! 2-D & 3-D cases
                 IF( face(1) == -1  ) THEN                                    ! Xmin face, entire face
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),1) 
                 ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),1) 
                 ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),2) 
                 ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),2) 
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),3) 
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
-                   Laplace_diag_nl(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_nl(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = REAL(1-BCtype,pr)*1.0_pr + REAL(BCtype,pr)*du(iloc(1:nloc),3) 
                 END IF
              END IF
           END IF
@@ -794,79 +736,11 @@ CONTAINS
 
     END DO
 
-  END FUNCTION Laplace_diag_nl
 
-    FUNCTION Laplace_diag_l (jlev, nlocal, ne_local, meth)
-    USE precision
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag_l
+!!$    PRINT *, 'Laplace_diag internal:', MINVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0)))), MAXVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0))))
+!!$    PRINT *, 'Laplace_diag all:     ', MINVAL(ABS(Laplace_diag)), MAXVAL(ABS(Laplace_diag))
 
-    INTEGER :: i, ii, ie, shift, meth1, meth2
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
-
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth1 = meth + 2
-    meth2 = meth + 4
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       IF(divgrad) THEN  !-------------- div(grad) option
-          CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
-       ELSE
-          !ERROR while entering the subroutine'
-          CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
-       END IF
-       
-       Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
-       DO i=2,dim
-          Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) = &
-               Laplace_diag_l(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
-       END DO
-
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-
-             IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-                IF( face(1) == -1  ) THEN                                    ! Xmin face, entire face
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
-                ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
-                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
-                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
-                   Laplace_diag_l(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!!$                Laplace_diag_l(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
-                END IF
-             END IF
-          END IF
-       END DO
-
-    END DO
-
-  END FUNCTION Laplace_diag_l
+  END FUNCTION Laplace_diag
 
   FUNCTION user_rhs (u_integrated,p)
     IMPLICIT NONE
@@ -1040,6 +914,22 @@ CONTAINS
   END FUNCTION user_chi
 
 
+  FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = x(:,1:dim)
+
+    IF( ANY(transform_dir(1:dim)>0) ) THEN
+
+       user_mapping(:,1:dim) = 0.5_pr*(x(:,1:dim)+x(:,1:dim)**3)
+
+    END IF
+
+  END FUNCTION user_mapping
 
   !
   ! Calculate any statitics
@@ -1110,6 +1000,8 @@ CONTAINS
 !!$    END IF
 !!$    PRINT * ,'Calc Vort '
 
+!!$    u(:,2:dim+1) = x(:,1:dim)
+
   END SUBROUTINE user_additional_vars
 
   !
@@ -1156,7 +1048,7 @@ CONTAINS
     !       Use the subroutine scales of default_util.f90 as an example,
     !       subroutine parallel_global_sum of parallel.f90 may be helpful.
     !       Already synchronized: sumdA_global
-    !
+    
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)

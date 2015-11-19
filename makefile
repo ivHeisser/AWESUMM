@@ -27,7 +27,27 @@ FIX_LFCR = NO
 COMPLETED = NO
 
 no_target:
-	@echo -e '\tPlease examine the makefile first'
+	@echo "Please examine the makefile first"
+	@echo ""
+	@echo "Typical variables to define:"
+	@echo ""
+	@echo "  DB=[db_tree,db_wrk]         The database structure to compile and use"
+	@echo ""
+	@echo "  CASE=[...path to user_case] The path to the user_case module file to compile." 
+	@echo "                              Do not include the \".f90\" suffix in the filename"
+	@echo "                                Ex: \"CASE=./TestCases/heat_transfer/heat_transfer\" "
+	@echo "                                     For a user_case file \"heat_transfer.f90\" "
+	@echo ""
+	@echo ""
+	@echo "  USER_MODULES=[...path]      The path(s) to any additional, user_defined modules" 
+	@echo "                              to compile.  They will be compiled in order of definition"
+	@echo "                              immediately preceding the user_case (CASE)."
+	@echo "                              Do not include the \".f90\" suffix"
+	@echo "                                Ex: \"USER_MODULES='./TestCases/mods/mod1 ./TestCases/mods/mod2'\""
+	@echo "                                     For module files mod1.f90, mod2.f90.  Note the single quotes for "
+	@echo "                                     multiple files."
+	@echo ""
+	@echo ""
 
 #
 # include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
@@ -230,18 +250,18 @@ FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o 
 
-OBJ     =       ${SHARED_OBJ} \
+OBJ     =  ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o \
+		fft/fft_util.o $(LOCALMATH) curvilinear.o autoCAD_geometry.o \
 		wavelet_3d.o coord_mapping.o \
-		$(DOMAIN_DECOMPOSITION) parallel.o additional_nodes.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
-		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
+		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
-		$(CASE).o \
+		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o time_int_rk.o time_int_imex.o
