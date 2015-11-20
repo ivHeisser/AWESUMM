@@ -424,6 +424,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
 
     IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
+       !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
        CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
        DO i = 1,dim
           DO ii = 1, ie
@@ -671,11 +672,15 @@ CONTAINS
     INTEGER :: i, j, i_phys, i_map
     INTEGER :: ibndr
     INTEGER :: ii, ij, ik, j_df, wlt_type, face_type, iloc
-    
+    INTEGER :: meth2
+
     LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
     LOGICAL :: skip_transform
     REAL (pr), DIMENSION(1:dim)    :: d_tmp 
 
+
+    meth2 = meth1 
+    IF(ID < 0) meth2 = meth
     !
     !----------------  inverse transform ----------------------
     !
@@ -686,7 +691,7 @@ CONTAINS
        !
        IF(INT(ABS(ID)/10) == 1) THEN
           CALL diff_diag_aux_DB ( du_comp_meth,  nlocal, j, meth,  meth,  1) !Nwlt_lev(j,1)
-          CALL diff_diag_aux_DB ( du_comp_meth1, nlocal, j, meth1, meth1, 1) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( du_comp_meth1, nlocal, j, meth2, meth2, 1) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative D^2 ---------------
@@ -698,7 +703,7 @@ CONTAINS
        !----------------- Calculation of second derivative DD ---------------
        !
        IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-          CALL diff_diag_aux_DB ( d2u_comp, nlocal, j, meth, meth1, 3) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( d2u_comp, nlocal, j, meth, meth2, 3) !Nwlt_lev(j,1)
        END IF
 
     END DO
@@ -721,6 +726,7 @@ CONTAINS
              DO i = 1,nlocal
                 DO i_phys =1,dim
                    d2u(i,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(i,1:dim),DIM=1) 
+!!$                   !OLEG: off diagonal derivative term seem to cause convergnece problems, thus commented out until more accurate representaion is available
 !!$                   DO  ij = 1, dim
 !!$                      DO  ik = 1, dim
 !!$                         d2u(i,i_phys) = d2u(i,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(i,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(i,ik))
@@ -746,7 +752,7 @@ CONTAINS
                          IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
                             DO i_phys =1,dim
                                d2u(iloc,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(iloc,1:dim),DIM=1)
-!!$                               DO  ij = 1, dim
+!!$                   !OLEG: off diagonal derivative term seem to cause convergnece problems, thus commented out until more accurate representaion is available!!$                               DO  ij = 1, dim
 !!$                                  DO  ik = 1, dim
 !!$                                     d2u(iloc,i_phys) = d2u(iloc,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(iloc,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(iloc,ik))
 !!$                                  END DO
