@@ -695,8 +695,8 @@ CONTAINS
     ! ERIC: how to compute cp_field?  Filter?
     rho_test = filt_in(:,1)
     ! ERIC: F_compress
-    tmptr      =  (u_int(:,n_eng) - 0.5_pr*SUM(u_int(:,n_mom(1:3))**2.0_pr,DIM=2)/u_int(:,n_den))/( cv_field * u_int(:,n_den) ) 
-    tmptr_test =  (filt_in(:,5)   - 0.5_pr*SUM(filt_in(:,2:4)**2.0_pr,DIM=2)/filt_in(:,1))/( cv_field * filt_in(:,1) ) 
+    tmptr      =  (u_int(:,n_eng) - 0.5_pr*SUM(u_int(:,n_mom(1:3))**2.0_pr,DIM=2)/u_int(:,n_den))/( cv_field * u_int(:,n_den) ) / F_compress 
+    tmptr_test =  (filt_in(:,5)   - 0.5_pr*SUM(filt_in(:,2:4)**2.0_pr,DIM=2)/filt_in(:,1))/( cv_field * filt_in(:,1) ) / F_compress
 
     !Temperature derivatives
     filt_in(:,1) = Tmptr_test
