@@ -62,6 +62,12 @@ MODULE SGS_compressible_keqn
     C_diss_dilat_limit = (/0.0_pr,0.0_pr/), &
     C_pi_limit        = (/0.0_pr,0.0_pr/)
 
+  INTEGER, PARAMETER, PRIVATE :: &
+    coeff_off   = 0, &  ! Coefficient is off
+    coeff_const = 1, &  ! Coefficient is constant (fixed)
+    coeff_clip  = 2, &  ! Coefficient is dynamic, but clipped
+    coeff_dyn   = 3     ! Coefficient is dynamic, unclipped
+
   INTEGER, PRIVATE :: &
     Cs_type           = 0, &
     Pra_t_type        = 0, & 
@@ -174,6 +180,10 @@ CONTAINS
 
     call input_logical ('deltaMij',deltaMij,'stop', &
       '  deltaMij, Mij definition including delta^2')
+
+    call input_real ('Mcoeff', Mcoeff, 'stop', &
+        ' Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps')
+
 
   END SUBROUTINE keqn_compress_read_input
 
@@ -411,24 +421,184 @@ CONTAINS
 
   END SUBROUTINE keqn_compress_Drhs_diag
 
-  ! Keqn based eddy viscosity 
-  FUNCTION calc_keqn_eddy_visc( u_in ) 
+  ! Keqn based eddy viscosity: possibly need 
+  SUBROUTINE calc_keqn_eddy_visc( mu_t_out, kk_t_out, u_int ) 
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (OUT)   :: mu_t_out, kk_t_out 
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
 
-    REAL(pr), DIMENSION(nwlt,dim) :: v 
-    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
-    REAL (pr), DIMENSION(nwlt)               :: calc_keqn_eddy_visc
-    INTEGER :: i,l
+    ! ERIC: generic?
+    INTEGER, PARAMETER :: meth = HIGH_ORDER
 
-    ! Calculate the eddy viscosity
-    calc_keqn_eddy_visc(:) = 0.0_pr 
+    REAL (pr), DIMENSION (1:nwlt)             :: R_field, cp_field 
+    REAL (pr), DIMENSION (nwlt,dim+3)         :: v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: s_ij, s_ij_traceless
+    REAL (pr), DIMENSION (dim+3,nwlt,dim)     :: du, d2u
 
-  END FUNCTION calc_keqn_eddy_visc
+    REAL (pr), DIMENSION (1:nwlt,1:2)         :: tmp_array
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: Leonard_stress, modeled_tensor ! LHS and RHS of Germano equality 
 
+    INTEGER :: i, l
+
+    !calculate native quantities  ! ERIC: put in helper functions 
+    DO i = 1,dim
+       v(:,i) = u_int(:,n_mom(i))/u_int(:,n_den)  !compute velocity
+    END DO
+
+    ! ERIC: wrapper function
+    cp_field(:) = cp_in(Nspec)
+    R_field(:) = R_in(Nspec)
+    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(u_int(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_int(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(u_int(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_int(:,n_den))*R_in(Nspec) !R_Nspec
+    DO l=1,Nspecm
+       cp_field(:) = cp_field(:) + u_int(:,n_spc(l))/u_int(:,n_den)*cp_in(l) !cp
+       R_field(:) = R_field(:) + u_int(:,n_spc(l))/u_int(:,n_den)*R_in(l) !R
+    END DO
+    v(:,2+dim) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
+    v(:,1+dim) = v(:,2+dim)/R_field(:)/u_int(:,n_den)  !Temperature
+    v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    !ksgs
+
+    CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, nwlt, meth, 10, dim+3, 1, dim+3)
+
+    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), nwlt, s_ij, TRACELESS = S_ij_traceless )
+
+
+    !-----------------------------------Calculate tau_ij (modeled)--------------------------------------------------- 
+
+    !
+    ! find dynCs = <LijMij>/<MijMij> 
+    ! 
+    IF(Cs_type .EQ. 0) THEN
+       Cs(:) = 0.0_pr
+    ELSE IF(Cs_type .EQ. 1) THEN
+       Cs(:) = Cs_in
+    ELSE IF (Cs_type .EQ. 2 .OR. Cs_type .EQ. 3) THEN
+
+      !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+      !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+
+      CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, s_ij_traceless, u_int ) 
+
+      tmp_array(:,1) = symm_tensor_contract3D( Leonard_stress, Modeled_tensor, nwlt )
+      tmp_array(:,2) = symm_tensor_contract3D( Modeled_tensor, Modeled_tensor, nwlt )
+
+       IF (filt_C) THEN  !local volume averaging (Chai 2010)  
+          !CALL mdl_filt_by_type(filt_in(:,1:2),2,TESTfilter)  !ERIC: adjust for change of variables
+          CALL local_lowpass_filt( tmp_array(:,1:2), j_lev, nwlt, 2, 1, 2,&
+               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+       END IF
+
+       WHERE (tmp_array(:,2) == 0.0_pr) !Clip nu_t to avoid Nan !ERIC: is there any guaranteed positivity?
+          Cs(:) = 0.0_pr
+       ELSEWHERE
+          Cs(:) = 0.5_pr*tmp_array(:,1)/tmp_array(:,2)  !local value
+       END WHERE
+
+       !Limiting
+       IF (Cs_type .EQ.2) THEN
+          Cs(:) = MAX(Cs, Cs_limit(1))
+          Cs(:) = MIN(Cs, Cs_limit(2))
+       END IF
+
+    END IF 
+
+    mu_t_out = 0.0_pr
+
+
+    kk_t_out = 0.0_pr
+
+  END SUBROUTINE calc_keqn_eddy_visc
+
+  ! Keqn based eddy viscosity: possibly need 
+  SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, s_ij_traceless, u_int ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
+
+    REAL (pr), DIMENSION (1:nwlt,1:7)         :: filt_in  ! Increased size to allow for an extra field to filter
+    REAL (pr), DIMENSION (1:nwlt)             :: rho_test, ksts
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: S2_ij, smod2
+
+    INTEGER :: i,j
+
+    !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+    !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+    !ERIC: check all sign conventions       
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    !Test filter to calculate L
+    filt_in(:,1) = u_int(:,n_den)  !rho 
+    filt_in(:,2:4) = u_int(:,n_mom(1:3))  !rho*u
+    !filt_in(:,5) = u_in(:,n_var_k)/u_in(:,1)  !possibly filter rho*k_sgs if ksgs2 is no longer needed
+
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
+    rho_test(:)  = filt_in(:,1) !need this variable in many other calculations
+
+    ! An intermediate quantity, this prevents function dedicated to Lij
+    ! Favre average velocities, and compute Sij_test, Smod_test ERIC: (does this commute across differential operator)
+    DO i=1,3
+      Leonard_out(:,i) = filt_in(:,i+1)/rho_test
+    END DO
+    CALL Sij( Leonard_out(:,1:3), nwlt, S2_ij, Smod2, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
+
+
+    !Ordering corresponds with Sij 
+    Leonard_out(:,1) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
+    Leonard_out(:,2) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
+    Leonard_out(:,3) = -filt_in(:,4)*filt_in(:,4)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
+    Leonard_out(:,4) = -filt_in(:,2)*filt_in(:,3)/filt_in(:,1)  !(rho*u)(rho*v)/(rho)
+    Leonard_out(:,5) = -filt_in(:,2)*filt_in(:,4)/filt_in(:,1)  !(rho*u)(rho*w)/(rho)
+    Leonard_out(:,6) = -filt_in(:,3)*filt_in(:,4)/filt_in(:,1)  !(rho*v)(rho*w)/(rho)
+
+
+    filt_in(:,1) = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
+    filt_in(:,2) = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
+    filt_in(:,3) = u_int(:,n_mom(3))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*w*w 
+    filt_in(:,4) = u_int(:,n_mom(1))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*u*v 
+    filt_in(:,5) = u_int(:,n_mom(1))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*u*w 
+    filt_in(:,6) = u_int(:,n_mom(2))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*v*w 
+    
+    filt_in(:,7) = MAX(u_int(:,n_var_k),0.0_pr)   ! Ride along to minimize filtering operations
+    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+
+    DO j = 1,6
+      Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j)
+    END DO
+    !L_ij is determined, Verified 8/18/13 
+
+
+    ! Modeled tensor for Germano equality
+    ! Ksts
+    ksts = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
+    ksts = MAX(ksts,0.0_pr) 
+
+    DO j = 1,6
+      filt_in(:,j) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)))*(S_ij_traceless(:,j)  ) !rho sqrt(k) S_ij   
+    END DO
+    IF(deltaMij)  THEN  !Mirrored off of Guliano's code
+      DO j=1,6
+        filt_in(:,j) = delta(:)*filt_in(:,j)
+      END DO
+    END IF
+
+    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+
+    IF (deltaMij) THEN
+      DO i=1,6
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho_test(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
+      END DO
+    ELSE
+      DO i=1,6
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*rho_test(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
+      END DO
+    END IF
+
+  END SUBROUTINE calc_keqn_momentum_closure
 
     ! ERIC: local helper function: wrap many of these into their own helper module
    SUBROUTINE calcStrainRateTensors( du, nlocal, s_ij, TRACELESS )
@@ -533,6 +703,17 @@ CONTAINS
 
    END FUNCTION calc_keqn_p_dilat 
 
+   ! Contract 3D symmetric tensors 
+   PURE FUNCTION symm_tensor_contract3D( tensor1, tensor2, nloc ) 
+     IMPLICIT NONE 
+     INTEGER, INTENT(IN) :: nloc
+     REAL (pr), DIMENSION(nloc,6),     INTENT(IN) :: tensor1, tensor2 
+     REAL (pr), DIMENSION(nloc)                   :: symm_tensor_contract3D 
+
+      symm_tensor_contract3D(:) = tensor1(:,1)*tensor2(:,1) + tensor1(:,2)*tensor2(:,2) + tensor1(:,3)*tensor2(:,3) &
+                + 2.0_pr*tensor1(:,4)*tensor2(:,4) +2.0_pr*tensor1(:,5)*tensor2(:,5)   +2.0_pr*tensor1(:,6)*tensor2(:,6)  
+
+   END FUNCTION symm_tensor_contract3D
 
 END MODULE SGS_compressible_keqn
 

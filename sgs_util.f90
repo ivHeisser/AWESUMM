@@ -12,6 +12,7 @@ MODULE SGS_util
   REAL (pr), PUBLIC :: EpsSpatial_Forcing_TimeScale                              ! Spatial Adaptive Epsilon
   
   LOGICAL   :: adaptk, deltaMij
+  REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
   
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta
 

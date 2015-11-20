@@ -297,7 +297,7 @@ CONTAINS
     INTEGER :: l
 
     ! Calculate the eddy viscosity
-
+    ! ERIC: better interfaces
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
       mu_turb(:) = calc_fixed_eddy_visc( u_in ) 
       ! Calculation of conductivity. Could use an averaging function 
@@ -322,7 +322,8 @@ CONTAINS
       IF(Nspec>1) bD_turb(:) = mu_turb(:) / Sc_t_in
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       ! ERIC: keqn approach is slightly different than const prandtl numbers
-      mu_turb(:) = calc_keqn_eddy_visc( u_in ) 
+      CALL calc_keqn_eddy_visc( mu_turb, kk_turb, u_in ) 
+      IF(Nspec>1) bD_turb(:) = mu_turb(:) / Sc_t_in
     END IF
 
     CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
