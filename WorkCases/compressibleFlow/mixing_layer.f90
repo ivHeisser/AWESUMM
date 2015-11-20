@@ -69,15 +69,11 @@ MODULE user_case
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
+    USE sgs_compressible 
     USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
-    INTEGER :: n_int_comp, n_add_comp
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
-
-    !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
- 
  
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -88,6 +84,7 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
 
     !IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
     !n_integrated = n_integrated !+ n_var_SGS                    ! LES
@@ -117,6 +114,8 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
 
@@ -533,16 +532,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION (nlocal) :: dist_loc
-    REAL(pr), DIMENSION(nlocal,1) :: forcing
-    REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
-     !WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
-     !   user_chi = 1.0_pr
-     !ELSEWHERE
-     !   user_chi = 0.0_pr
-     !END WHERE
 
   END FUNCTION user_chi
 
@@ -560,6 +551,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -569,6 +561,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth=1
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
@@ -586,6 +579,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -594,6 +588,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
 
@@ -611,6 +606,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -626,6 +622,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
 
@@ -691,6 +688,7 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
@@ -698,6 +696,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
+    CALL sgs_compress_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -796,8 +795,6 @@ END SUBROUTINE user_initial_conditions
     !variable thresholding
     !CALL user_read_input__VT
     !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
-
-    !CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -1119,9 +1116,11 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -1140,6 +1139,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
 
     CALL compressible_pre_process() 

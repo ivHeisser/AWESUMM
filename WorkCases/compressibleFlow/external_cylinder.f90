@@ -88,9 +88,6 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
-    INTEGER :: n_int_comp, n_add_comp
-
- 
  
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -117,7 +114,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
-    !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
@@ -444,16 +441,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION (nlocal) :: dist_loc
-    REAL(pr), DIMENSION(nlocal,1) :: forcing
-    REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
-     !WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
-     !   user_chi = 1.0_pr
-     !ELSEWHERE
-     !   user_chi = 0.0_pr
-     !END WHERE
 
   END FUNCTION user_chi
 
@@ -620,8 +609,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
-    CALL sgs_compress_read_input()
     CALL compressible_read_input()
+    CALL sgs_compress_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
