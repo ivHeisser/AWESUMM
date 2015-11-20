@@ -63,10 +63,12 @@ MODULE SGS_compressible_keqn
     C_pi_limit        = (/0.0_pr,0.0_pr/)
 
   INTEGER, PARAMETER, PRIVATE :: &
-    coeff_off   = 0, &  ! Coefficient is off
-    coeff_const = 1, &  ! Coefficient is constant (fixed)
-    coeff_clip  = 2, &  ! Coefficient is dynamic, but clipped
-    coeff_dyn   = 3     ! Coefficient is dynamic, unclipped
+    coeff_off       = 0, &  ! Coefficient is off
+    coeff_const     = 1, &  ! Coefficient is constant (fixed)
+    coeff_Ger_clip  = 2, &  ! Coefficient is dynamic (Germano), but clipped
+    coeff_Ger_dyn   = 3, &  ! Coefficient is dynamic (Germano), unclipped
+    coeff_Bar_clip  = 4, &  ! Coefficient is dynamic (Bardina), but clipped
+    coeff_Bar_dyn   = 5     ! Coefficient is dynamic (Bardina), unclipped
 
   INTEGER, PRIVATE :: &
     Cs_type           = 0, &
@@ -439,7 +441,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (1:nwlt,1:2)         :: tmp_array
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: Leonard_stress, modeled_tensor ! LHS and RHS of Germano equality for momentum
-    REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard_therm, modeled_therm   ! LHS and RHS of Germano equality for temperature conduction
+    REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard_vect, modeled_vect     ! LHS and RHS of Germano equality for temperature conduction triple correlation closure
 
     INTEGER :: i, l
 
@@ -448,7 +450,7 @@ CONTAINS
        v(:,i) = u_int(:,n_mom(i))/u_int(:,n_den)  !compute velocity
     END DO
 
-    ! ERIC: wrapper function  ERIC: do we need the temp, press, ksgs outside here?
+    ! ERIC: wrapper function  ERIC: do we need the temp, press
     cp_field(:) = cp_in(Nspec)
     R_field(:) = R_in(Nspec)
     IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(u_int(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_int(:,n_den))*cp_in(Nspec) !cp_Nspec
@@ -471,11 +473,11 @@ CONTAINS
     !
     ! find dynCs = <LijMij>/<MijMij> 
     ! 
-    IF(Cs_type .EQ. 0) THEN
+    IF(Cs_type .EQ. coeff_off ) THEN
        Cs(:) = 0.0_pr
-    ELSE IF(Cs_type .EQ. 1) THEN
+    ELSE IF(Cs_type .EQ. coeff_const) THEN
        Cs(:) = Cs_in
-    ELSE IF (Cs_type .EQ. 2 .OR. Cs_type .EQ. 3) THEN
+    ELSE IF (Cs_type .EQ. coeff_Ger_clip .OR. Cs_type .EQ. coeff_Ger_dyn ) THEN
 
       !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
       !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
@@ -505,7 +507,7 @@ CONTAINS
        END WHERE
 
        !Limiting
-       IF (Cs_type .EQ.2) THEN
+       IF (Cs_type .EQ.coeff_Ger_clip) THEN
           Cs(:) = MAX(Cs, Cs_limit(1))
           Cs(:) = MIN(Cs, Cs_limit(2))
        END IF
@@ -515,17 +517,17 @@ CONTAINS
     mu_t_out = Cs * u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
     IF (deltaMij) mu_t_out = mu_t_out * delta
 
-    IF(Pra_t_type .EQ. 0) THEN
+    IF(Pra_t_type .EQ. coeff_off) THEN
        Pra_t(:) = 0.0_pr
-    ELSE IF(Pra_t_type .EQ. 1) THEN
+    ELSE IF(Pra_t_type .EQ. coeff_const) THEN
        Pra_t(:) = Pra_t_in
-    ELSE IF (Pra_t_type .EQ. 2 .OR. Pra_t_type .EQ. 3) THEN
+    ELSE IF (Pra_t_type .EQ. coeff_Ger_clip .OR. Pra_t_type .EQ. coeff_Ger_dyn ) THEN
 
       ! Kj and Nj
-      CALL calc_keqn_thermal_closure( Leonard_therm, Modeled_therm, u_int, cp_field - R_field, ksts ) 
+      CALL calc_keqn_thermal_closure( Leonard_vect, Modeled_vect, u_int, cp_field - R_field, ksts ) 
 
-      tmp_array(:,1) = SUM( Leonard_therm(:,1:3)*Modeled_therm(:,1:3), DIM=2  ) 
-      tmp_array(:,2) = SUM( Modeled_therm(:,1:3)*Modeled_therm(:,1:3), DIM=2  ) 
+      tmp_array(:,1) = SUM( Leonard_vect(:,1:3)*Modeled_vect(:,1:3), DIM=2  ) 
+      tmp_array(:,2) = SUM( Modeled_vect(:,1:3)*Modeled_vect(:,1:3), DIM=2  ) 
 
       ! ERIC: should this be averaged to isolate Pra_t before deriving tensors, or is it consistent to assume Cs is unafected by filter in -all- expressions?
       IF(q_coeff_type .EQ. 1 .OR. q_coeff_type .EQ. 2) tmp_array(:,2)= Cs*tmp_array(:,2)  !needed here before filtering, accounts for cancellation in division
@@ -563,14 +565,52 @@ CONTAINS
 
 
     kk_t_out = u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
-    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. 0 ) kk_t_out = 0.0_pr 
-    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. 0 ) kk_t_out = Cs/Pra_t * kk_t_out
+    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. coeff_off ) kk_t_out = 0.0_pr 
+    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. coeff_off ) kk_t_out = Cs/Pra_t * kk_t_out
     IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
     IF(q_coeff_type .EQ.3) kk_t_out = Pra_t * kk_t_out
     IF (deltaMij) kk_t_out = kk_t_out * delta
 
     CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
     CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
+
+
+    ! ------------------- Calculate Residual coefficients ------------------------
+
+
+    IF(C_f_type .EQ.coeff_off) THEN
+       C_f = 0.0_pr
+    ELSE IF (C_f_type .EQ. coeff_const) THEN
+       C_f = C_f_in
+    ELSE IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Ger_dyn &
+        .OR. C_f_type .EQ. coeff_Bar_clip .OR. C_f_type .EQ. coeff_Bar_dyn ) THEN
+  
+       CALL calc_keqn_triple_corr_closure( Leonard_vect, Modeled_vect, u_int, ksts, du(dim+3,:,:) ) 
+
+       !Calculate model coefficient (C_f*delta if .NOT. deltaMij)
+       tmp_array(:,1) = SUM( Leonard_vect(:,1:3)*Modeled_vect(:,1:3), DIM=2  ) 
+       tmp_array(:,2) = SUM( Modeled_vect(:,1:3)*Modeled_vect(:,1:3), DIM=2  ) 
+
+       IF (filt_C) THEN
+          !CALL mdl_filt_by_type(filt_in(:,1:2),2,TESTfilter)
+          CALL local_lowpass_filt( tmp_array(:,1:2), j_lev, nwlt, 2, 1, 2,&
+                  lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+       END IF
+
+       WHERE ( tmp_array(:,2) .EQ. 0.0_pr)
+          C_f = 0.0_pr
+       ELSEWHERE
+          C_f = tmp_array(:,1)/tmp_array(:,2)
+       END WHERE
+
+       IF (C_f_type .EQ. 2 .OR. C_f_type .EQ. 4) THEN
+          C_f(:) = MAX(C_f, C_f_limit(1))
+          C_f(:) = MIN(C_f, C_f_limit(2))
+       END IF
+    END IF
+
+
+
 
   END SUBROUTINE calc_keqn_eddy_visc
 
@@ -746,6 +786,85 @@ CONTAINS
     !N_k and K_k are complete
 
   END SUBROUTINE calc_keqn_thermal_closure
+
+  ! Triple correlation 
+  SUBROUTINE calc_keqn_triple_corr_closure( Leonard_out, Modeled_out, u_int, ksts, d_ksgs_in ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:3), INTENT (OUT)            :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (1:nwlt), INTENT(IN)                :: ksts 
+    REAL (pr), DIMENSION (1:nwlt,1:dim), INTENT(IN)          :: d_ksgs_in 
+
+    ! ERIC: make option
+    INTEGER, PARAMETER:: meth = HIGH_ORDER
+
+    REAL (pr), DIMENSION (1:nwlt,1:7)         :: filt_in  
+    REAL (pr), DIMENSION (1:nwlt)             :: rho_test
+    REAL (pr), DIMENSION (1,nwlt,dim)         :: dksts, d2ksts
+
+    INTEGER :: idim
+
+    !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+    !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    !Calculate W_j (Modeled term)
+    filt_in(:,1) = ksts
+    CALL c_diff_fast(filt_in(:,1), dksts(1,:,:), d2ksts(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1)
+
+    filt_in(:,4) = u_int(:,n_den)
+    IF (C_f_type .EQ. coeff_Ger_clip  .OR. C_f_type .EQ. coeff_Ger_dyn ) THEN  !Germano scaling, else Menon/Bardina scaling
+
+      DO idim = 1,3
+        filt_in(:,idim) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den) ))*d_ksgs_in(:,idim)  ! rho * sqrt(k_sgs) *d ksgs/dx
+      END DO
+
+      IF(deltaMij)  THEN  !include filter width in test filter (considering adaptive grid), Mirrored off of Guliano's code
+        DO idim=1,3
+          filt_in(:,idim) = delta(:)*filt_in(:,idim)                                          ! rho * delta *sqrt(k_sgs) *d ksgs/dx
+        END DO
+      END IF
+
+      CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)                                 ! [ rho * delta *sqrt(k_sgs) *d ksgs/dx ]
+    ELSE
+      CALL mdl_filt_by_type(filt_in(:,4),1,TESTfilter)                                 ! [ rho * delta *sqrt(k_sgs) *d ksgs/dx ]
+      filt_in(:,1:3) = 0.0_pr
+    END IF
+    rho_test = filt_in(:,4)
+
+
+    IF(deltaMij)  THEN  !include filter width in test filter (considering adaptive grid), Mirrored off of Guliano's code
+      DO idim=1,3
+        Modeled_out(:,idim) = rho_test*Mcoeff*delta(:)*SQRT(MAX(0.0_pr,ksts))*dksts(1,:,idim) - filt_in(:,idim)  ! Need to calc ksgs
+      END DO
+    ELSE
+      DO idim=1,3
+        Modeled_out(:,idim) = rho_test*Mcoeff         *SQRT(MAX(0.0_pr,ksts))*dksts(1,:,idim) - filt_in(:,idim)
+      END DO
+    END IF
+
+    !Calculate G_j (Leonard_term)
+    filt_in(:,4) = MAX(u_int(:,n_var_k),0.0_pr)
+    DO idim = 1,3
+      filt_in(:,4) = filt_in(:,4) + 0.5_pr*u_int(:,n_mom(idim))**2.0_pr/u_int(:,n_den)    !1/2 * (rho u_k u_k) = rho*k + 1/2 * rho u_k u_k
+    END DO
+
+    DO idim = 1,3
+      filt_in(:,idim) = filt_in(:,4) * u_int(:,n_mom(idim))/ u_int(:,n_den)          ! 1/2*(rho u_k u_k)*(u_j)
+      filt_in(:,4+idim) = u_int(:,n_mom(idim))/ u_int(:,n_den)                       ! (u_j) 
+    END DO
+
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)                ! [1/2*(rho u_k u_k)*(u_j)] , [ rho/2 u_k u_k]
+
+    !ERIC:should total (molecular + eddy) viscosity be used in f_correlation (Menon doesn't use these residual terms)
+    DO idim = 1,3
+      !Leonard_out(:,j) = filt_in(:,idim) - uu_tilde*v_testfilt(:,j)                    !  [u_j] [ rho/2 u_k u_k] - [1/2*(rho u_k u_k)*(u_j)]
+      Leonard_out(:,idim) = filt_in(:,idim) - filt_in(:,4)*filt_in(:,4+idim)                    !  [u_j] [ rho/2 u_k u_k] - [1/2*(rho u_k u_k)*(u_j)]
+    END DO
+
+  END SUBROUTINE calc_keqn_triple_corr_closure 
 
 
     ! ERIC: local helper function: wrap many of these into their own helper module
