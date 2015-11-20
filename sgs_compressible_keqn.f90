@@ -306,7 +306,7 @@ CONTAINS
        R_field(:) = R_field(:) + u_int(:,n_spc(l))/u_int(:,n_den)*R_in(l) !R
     END DO
     v(:,2+dim) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
-    v(:,1+dim) = v(:,2+dim)/R_field(:)/u_int(:,n_den)  !Temperature
+    v(:,1+dim) = v(:,2+dim)/( R_field(:)*u_int(:,n_den) ) !Temperature
     v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    !ksgs
 
     CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, nwlt, meth, 10, dim+3, 1, dim+3)
@@ -426,19 +426,20 @@ CONTAINS
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (OUT)   :: mu_t_out, kk_t_out 
+    REAL (pr), DIMENSION (nwlt), INTENT (OUT)   :: mu_t_out, kk_t_out 
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
 
     ! ERIC: generic?
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
-    REAL (pr), DIMENSION (1:nwlt)             :: R_field, cp_field 
+    REAL (pr), DIMENSION (1:nwlt)             :: R_field, cp_field, ksts 
     REAL (pr), DIMENSION (nwlt,dim+3)         :: v          !velocity + Temperature + Pressure
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: s_ij, s_ij_traceless
     REAL (pr), DIMENSION (dim+3,nwlt,dim)     :: du, d2u
 
     REAL (pr), DIMENSION (1:nwlt,1:2)         :: tmp_array
-    REAL (pr), DIMENSION (1:nwlt,1:6)         :: Leonard_stress, modeled_tensor ! LHS and RHS of Germano equality 
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: Leonard_stress, modeled_tensor ! LHS and RHS of Germano equality for momentum
+    REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard_therm, modeled_therm   ! LHS and RHS of Germano equality for temperature conduction
 
     INTEGER :: i, l
 
@@ -447,7 +448,7 @@ CONTAINS
        v(:,i) = u_int(:,n_mom(i))/u_int(:,n_den)  !compute velocity
     END DO
 
-    ! ERIC: wrapper function
+    ! ERIC: wrapper function  ERIC: do we need the temp, press, ksgs outside here?
     cp_field(:) = cp_in(Nspec)
     R_field(:) = R_in(Nspec)
     IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(u_int(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u_int(:,n_den))*cp_in(Nspec) !cp_Nspec
@@ -479,10 +480,17 @@ CONTAINS
       !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
       !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
 
-      CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, s_ij_traceless, u_int ) 
+      ! Lij and Mij
+      CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
+    
+      ! Lij and Mij traceless   ERIC: traceless helper function?
+      tmp_array(:,1) = Leonard_stress(:,1) + Leonard_stress(:,2) + Leonard_stress(:,3)
+      DO i = 1,3
+        Leonard_stress(:,i) = Leonard_stress(:,i) - tmp_array(:,1) / 3.0_pr 
+      END DO
 
-      tmp_array(:,1) = symm_tensor_contract3D( Leonard_stress, Modeled_tensor, nwlt )
-      tmp_array(:,2) = symm_tensor_contract3D( Modeled_tensor, Modeled_tensor, nwlt )
+      tmp_array(:,1) = symm_tensor_contract3D( Leonard_stress, Modeled_tensor, nwlt )  ! Lij * Mij
+      tmp_array(:,2) = symm_tensor_contract3D( Modeled_tensor, Modeled_tensor, nwlt )  ! Mij * Mij
 
        IF (filt_C) THEN  !local volume averaging (Chai 2010)  
           !CALL mdl_filt_by_type(filt_in(:,1:2),2,TESTfilter)  !ERIC: adjust for change of variables
@@ -504,24 +512,80 @@ CONTAINS
 
     END IF 
 
-    mu_t_out = 0.0_pr
+    mu_t_out = Cs * u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
+    IF (deltaMij) mu_t_out = mu_t_out * delta
+
+    IF(Pra_t_type .EQ. 0) THEN
+       Pra_t(:) = 0.0_pr
+    ELSE IF(Pra_t_type .EQ. 1) THEN
+       Pra_t(:) = Pra_t_in
+    ELSE IF (Pra_t_type .EQ. 2 .OR. Pra_t_type .EQ. 3) THEN
+
+      ! Kj and Nj
+      CALL calc_keqn_thermal_closure( Leonard_therm, Modeled_therm, u_int, cp_field - R_field, ksts ) 
+
+      tmp_array(:,1) = SUM( Leonard_therm(:,1:3)*Modeled_therm(:,1:3), DIM=2  ) 
+      tmp_array(:,2) = SUM( Modeled_therm(:,1:3)*Modeled_therm(:,1:3), DIM=2  ) 
+
+      ! ERIC: should this be averaged to isolate Pra_t before deriving tensors, or is it consistent to assume Cs is unafected by filter in -all- expressions?
+      IF(q_coeff_type .EQ. 1 .OR. q_coeff_type .EQ. 2) tmp_array(:,2)= Cs*tmp_array(:,2)  !needed here before filtering, accounts for cancellation in division
+
+       IF (filt_C) THEN
+          ! CALL mdl_filt_by_type(filt_in(:,1:2),2,TESTfilter)
+          CALL local_lowpass_filt( tmp_array(:,1:2), j_lev, nwlt, 2, 1, 2,&
+               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+       END IF
+
+       IF(q_coeff_type .EQ.1)  THEN  !Pra_t 
+          WHERE ( tmp_array(:,1) .EQ. 0.0_pr)  !clip to avoid NaN
+             pra_t(:) = 0.0_pr
+          ELSEWHERE
+             pra_t(:) = tmp_array(:,2)/tmp_array(:,1)   !Pr_t 
+          END WHERE
+          
+       ELSE IF(q_coeff_type .EQ. 2 .OR. q_coeff_type .EQ. 3) THEN  ! 1/Pra_t OR kappa_t = Cs/Pra_t
+          WHERE (tmp_array(:,2) .EQ. 0.0_pr)  !clip to avoid NaN
+             pra_t(:) = 0.0_pr
+          ELSEWHERE
+             pra_t(:) = tmp_array(:,1)/tmp_array(:,2)  ! kappa_t
+          END WHERE
+       END IF
+
+       !Limiting
+       IF (Pra_t_type .EQ. 2) THEN  !limited dynamic model
+          IF(q_coeff_type .EQ. 1) THEN  !pra_t 
+             pra_t(:) = MAX(pra_t,0.0_pr)   !clip turbulent prandtl number to zero, should share sign with Cs
+          END IF
+          Pra_t(:) = MAX(Pra_t, Pra_t_limit(1))
+          Pra_t(:) = MIN(Pra_t, Pra_t_limit(2))
+       END IF
+    END IF
 
 
-    kk_t_out = 0.0_pr
+    kk_t_out = u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
+    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. 0 ) kk_t_out = 0.0_pr 
+    IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. 0 ) kk_t_out = Cs/Pra_t * kk_t_out
+    IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
+    IF(q_coeff_type .EQ.3) kk_t_out = Pra_t * kk_t_out
+    IF (deltaMij) kk_t_out = kk_t_out * delta
+
+    CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
+    CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
 
   END SUBROUTINE calc_keqn_eddy_visc
 
   ! Keqn based eddy viscosity: possibly need 
-  SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, s_ij_traceless, u_int ) 
+  SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (1:nwlt),   INTENT (OUT)   :: ksts_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
 
     REAL (pr), DIMENSION (1:nwlt,1:7)         :: filt_in  ! Increased size to allow for an extra field to filter
-    REAL (pr), DIMENSION (1:nwlt)             :: rho_test, ksts
+    REAL (pr), DIMENSION (1:nwlt)             :: rho_test
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: S2_ij, smod2
 
     INTEGER :: i,j
@@ -574,8 +638,8 @@ CONTAINS
 
     ! Modeled tensor for Germano equality
     ! Ksts
-    ksts = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
-    ksts = MAX(ksts,0.0_pr) 
+    ksts_out = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
+    ksts_out = MAX(ksts_out,0.0_pr) 
 
     DO j = 1,6
       filt_in(:,j) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)))*(S_ij_traceless(:,j)  ) !rho sqrt(k) S_ij   
@@ -590,15 +654,99 @@ CONTAINS
 
     IF (deltaMij) THEN
       DO i=1,6
-        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho_test(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
       END DO
     ELSE
       DO i=1,6
-        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*rho_test(:)*SQRT( MAX(0.0_pr,ksts) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
       END DO
     END IF
 
   END SUBROUTINE calc_keqn_momentum_closure
+
+  ! Keqn: Kj and Nj, closure terms for dynamic coefficient [Pra_t, 1/Pra_t, C/Pra_t] 
+  SUBROUTINE calc_keqn_thermal_closure( Leonard_out, Modeled_out, u_int, cv_field, ksts ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:3), INTENT (OUT)   :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (1:nwlt), INTENT(IN)                :: cv_field, ksts 
+
+    ! ERIC: make option
+    INTEGER, PARAMETER:: meth = HIGH_ORDER
+
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: filt_in  ! ERIC: need to account for Species 
+    REAL (pr), DIMENSION (1:nwlt)             :: rho_test, tmptr, tmptr_test 
+    REAL (pr), DIMENSION (2,nwlt,dim)     :: dT, d2T
+
+    INTEGER :: i,j
+
+    !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+    !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+    !ERIC: check all sign conventions       
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    filt_in(:,1) = u_int(:,n_den) 
+    filt_in(:,2:4) = u_int(:,n_mom(1:3)) 
+    filt_in(:,5) = u_int(:,n_eng) 
+    CALL mdl_filt_by_type( filt_in(:,1:5),5,TESTfilter)
+
+    ! ERIC: how to compute cp_field?  Filter?
+    rho_test = filt_in(:,1)
+    ! ERIC: F_compress
+    tmptr      =  (u_int(:,n_eng) - 0.5_pr*SUM(u_int(:,n_mom(1:3))**2.0_pr,DIM=2)/u_int(:,n_den))/( cv_field * u_int(:,n_den) ) 
+    tmptr_test =  (filt_in(:,5)   - 0.5_pr*SUM(filt_in(:,2:4)**2.0_pr,DIM=2)/filt_in(:,1))/( cv_field * filt_in(:,1) ) 
+
+    !Temperature derivatives
+    filt_in(:,1) = Tmptr_test
+    filt_in(:,2) = Tmptr
+    CALL c_diff_fast(filt_in(:,1:2), dT(1:2,:,:), d2T(1:2,:,:), j_lev, nwlt, meth, 10, 2, 1, 2)
+
+    !Filtering for N_k and K_k
+    !K_k term
+    filt_in(:,1) = u_int(:,n_mom(1))*Tmptr(:) !rho*u*T
+    filt_in(:,2) = u_int(:,n_mom(2))*Tmptr(:) !rho*v*T
+    filt_in(:,3) = u_int(:,n_mom(3))*Tmptr(:) !rho*w*T
+    !N_k term: staggering to reduce filtering calls
+    filt_in(:,4) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,1)    !rho*sqrt(k)* dT/dx_1
+    filt_in(:,5) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,2)    !rho*sqrt(k)* dT/dx_2
+    filt_in(:,6) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,3)    !rho*sqrt(k)* dT/dx_3
+
+    IF(deltaMij) THEN
+       DO j=4,6
+          filt_in(:,j) = delta(:)*filt_in(:,j)
+       END DO
+    END IF
+
+    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+
+    Leonard_out(:,1) =  filt_in(:,1)  !(rho*u*T)
+    Leonard_out(:,2) =  filt_in(:,2)  !(rho*v*T)
+    Leonard_out(:,3) =  filt_in(:,3)  !(rho*w*T)
+    IF(deltaMij) THEN
+       Modeled_out(:,1) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,2) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_2)-(rho*|S|*dT/dx_2) 
+       Modeled_out(:,3) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_3)-(rho*|S|*dT/dx_3) 
+    ELSE
+       Modeled_out(:,1) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,2) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,3) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+    END IF
+
+    !final terms for K_k
+    filt_in(:,1) = u_int(:,n_mom(1))           !rho*u
+    filt_in(:,2) = u_int(:,n_mom(2))           !rho*v
+    filt_in(:,3) = u_int(:,n_mom(3))           !rho*w
+    filt_in(:,4) = u_int(:,n_den)*Tmptr(:)     !rho*T
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
+    Leonard_out(:,1) = Leonard_out(:,1) - filt_in(:,1)*Tmptr_test(:)  !(rho*u)(rho*T)/(rho2)
+    Leonard_out(:,2) = Leonard_out(:,2) - filt_in(:,2)*Tmptr_test(:)  !(rho*v)(rho*T)/(rho2)
+    Leonard_out(:,3) = Leonard_out(:,3) - filt_in(:,3)*Tmptr_test(:)  !(rho*w)(rho*T)/(rho2)
+    !N_k and K_k are complete
+
+  END SUBROUTINE calc_keqn_thermal_closure
+
 
     ! ERIC: local helper function: wrap many of these into their own helper module
    SUBROUTINE calcStrainRateTensors( du, nlocal, s_ij, TRACELESS )
