@@ -232,8 +232,8 @@ CONTAINS
      ! Add mean flow damped to the boundary conditions
      ! For cylindrical coordinates
      distance = x(:,1) - xyzlimits(1,1)  
-     IF( dim .EQ. 2 )u(:,n_mom(1)) = TANH( ( 2.0_pr + 0.15_pr * SIN( x(:,2) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
-     IF( dim .EQ. 3 )u(:,n_mom(1)) = TANH( ( 2.0_pr + 0.15_pr * SIN( x(:,2) + 6.0_pr * PI * x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
+     IF( dim .EQ. 2 )u(:,n_mom(1)) = TANH( ( 1.0_pr + 0.10_pr * SIN( x(:,2) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
+     IF( dim .EQ. 3 )u(:,n_mom(1)) = TANH( ( 1.0_pr + 0.10_pr * SIN( x(:,2) + 6.0_pr * PI * x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
     
      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
      !Set species
