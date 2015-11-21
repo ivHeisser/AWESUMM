@@ -293,6 +293,9 @@ CONTAINS
     diss_dilat = C_diss_dilat*2.0_pr/( calc_speed_of_sound( u_int, nwlt, n_integrated )**2 )*MAX(0.0_pr,u_int(:,n_var_k))**2.5_pr/u_int(:,n_den)**1.5_pr
     IF(deltaMij) diss_dilat = diss_dilat/delta(:)
 
+    CALL print_extrema( diss_sol, nwlt, 'LDKM: diss_sol (should probably be positive for stability)')
+    CALL print_extrema( diss_dilat, nwlt, 'LDKM: diss_dilat (should probably be positive for stability)')
+
     !calculate native quantities  ! ERIC: put in helper functions 
     DO i = 1,dim
        v(:,i) = u_int(:,n_mom(i))/u_int(:,n_den)  !compute velocity
@@ -370,7 +373,7 @@ CONTAINS
        F(:,jshift+1) =  F(:,jshift+1) + u_tau(:,j)
 
        !KSGS  
-       F(:,jshift+2) =  F(:,jshift+2) +  f_correlation(:,j)
+       F(:,jshift+2) =  F(:,jshift+2) +  f_correlation(:,j)  ! check the divergence of this term for stability
        F(:,jshift+2) =  F(:,jshift+2) + MAX(0.0_pr,u_int(:,n_var_k)) * u_int(:,n_mom(j))/u_int(:,n_den) - R_field(:)*q_k(:,j) - u_tau(:,j) &
                      - calc_dynamic_viscosity( u_int ) * ( du(dim+3,:,j) - div_tau(:,j) )  !ERIC: check with diagnostic
     END DO
@@ -561,6 +564,7 @@ CONTAINS
           Pra_t(:) = MAX(Pra_t, Pra_t_limit(1))
           Pra_t(:) = MIN(Pra_t, Pra_t_limit(2))
        END IF
+       CALL print_extrema( Pra_t, nwlt, 'LDKM: Pra_t (should probably be positive for realizability, unless type=3, Cs/Pr )')
     END IF
 
 
@@ -607,6 +611,7 @@ CONTAINS
           C_f(:) = MAX(C_f, C_f_limit(1))
           C_f(:) = MIN(C_f, C_f_limit(2))
        END IF
+       CALL print_extrema( C_f, nwlt, 'LDKM: c_f (should probably be positive for stability)')
     END IF
 
 
@@ -865,6 +870,124 @@ CONTAINS
     END DO
 
   END SUBROUTINE calc_keqn_triple_corr_closure 
+
+  ! SGS dissipation closure coefficients
+  SUBROUTINE calc_keqn_dissipation_closure( Leonard_sol_out, Modeled_sol_out, Leonard_dilat_out, Modeled_dilat_out, u_int, ksts, vel_grad, Sij_traceless ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt), INTENT (OUT)                :: Leonard_sol_out, Modeled_sol_out, Leonard_dilat_out, Modeled_dilat_out 
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (1:nwlt), INTENT(IN)                :: ksts 
+    REAL (pr), DIMENSION (1:dim,1:nwlt,1:dim), INTENT(IN)          :: vel_grad
+    REAL (pr), DIMENSION (1:nwlt,1:6),         INTENT(IN)           :: Sij_traceless 
+
+    ! ERIC: make option
+    INTEGER, PARAMETER:: meth = HIGH_ORDER
+
+    REAL (pr), DIMENSION (1:nwlt,1:6)           :: filt_in  
+    REAL (pr), DIMENSION (1:dim,1:nwlt,1:dim)   :: vel_grad_testfilt, vel_grad_loc
+    REAL (pr), DIMENSION (1:nwlt,1:6)           :: S2ij_traceless 
+    REAL (pr), DIMENSION (1:nwlt)               :: rho_test, visc_loc, sos_loc
+
+    INTEGER :: idim, jdim
+
+    !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+    !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    DO idim = 1,3
+      filt_in(:,idim) = u_int(:,n_mom(idim))/u_int(:,n_den)
+    END DO
+    filt_in(:,4) = u_int(:,n_den)
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
+    rho_test(:) = filt_in(:,4)
+
+    ! vel_grad_loc used as a dummy argument
+    CALL c_diff_fast(filt_in(:,1:3), vel_grad_testfilt(1:3,:,:), vel_grad_loc(1:3,:,:), j_lev, nwlt, meth, 10, 3, 1, 3)
+
+    CALL calcStrainRateTensors( vel_grad_testfilt(1:dim, :, 1:dim), nwlt, filt_in, TRACELESS = S2ij_traceless ) ! using filt_in as a dummy array
+
+    visc_loc = calc_dynamic_viscosity( u_int )
+    ! ERIC: note_we're using a local turb mach number instead of an average  (filter?)
+    sos_loc = calc_speed_of_sound( u_int, nwlt, n_integrated ) 
+
+    ! Be careful with the order, since the solonoidal dissipation uses in-place calculations on vel_grad and vel_grad_testfilt
+
+    IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
+    
+       ! Be aware of order, so that in-place calcs don't overwrite
+       filt_in(:,1) = vel_grad(1,:,1) * vel_grad(1,:,1)
+       filt_in(:,2) = vel_grad_testfilt(1,:,1) * vel_grad_testfilt(1,:,1)
+       DO idim = 2,3
+          filt_in(:,1) = filt_in(:,1) + vel_grad(idim,:,idim) * vel_grad(idim,:,idim)
+          filt_in(:,2) = filt_in(:,2) + vel_grad_testfilt(idim,:,idim) * vel_grad_testfilt(idim,:,idim)
+       END DO
+       CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+       Leonard_dilat_out = visc_loc*5.0_pr/3.0_pr*( filt_in(:,1) - filt_in(:,2) )
+
+       Modeled_dilat_out = 2.0_pr/(sos_loc*sos_loc)*rho_test*MAX(ksts,0.0_pr)**2.5_pr/Mcoeff
+       IF(deltaMij) Modeled_dilat_out = Modeled_dilat_out/delta
+
+       IF((C_diss_dilat_type .EQ. 2) .OR. (C_diss_dilat_type .EQ. 3)) THEN !Germano - like scaling, otherwise, Bardina (Chai and Mahesh 2012) 
+          filt_in(:,1) = MAX(u_int(:,n_var_k),0.0_pr)**2.5_pr/u_int(:,n_den)**1.5_pr
+          IF(deltaMij) filt_in(:,1) = filt_in(:,1)/delta
+          CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+          Modeled_dilat_out = Modeled_dilat_out - 2.0_pr/(sos_loc*sos_loc)* filt_in(:,1)
+       END IF
+
+    END IF
+
+    !-------------------------------------- Calculate diss sol Lij and Sij -------------------------------------------------
+    
+
+    IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn ) THEN
+
+        !Make traceless
+        filt_in(:,1) = vel_grad(1,:,1)
+        filt_in(:,2) = vel_grad_testfilt(1,:,1)
+        DO idim = 1,3
+          filt_in(:,1) = filt_in(:,1) + vel_grad(idim,:,idim)
+          filt_in(:,2) = filt_in(:,2) + vel_grad_testfilt(idim,:,idim)
+        END DO
+        vel_grad_loc = vel_grad  ! ERIC: better way to do this?
+        DO idim = 1,3
+          ! Use In place to save memory
+          vel_grad_loc(idim,:,idim)      = vel_grad(idim,:,idim)          - filt_in(:,1)/3.0_pr
+          vel_grad_testfilt(idim,:,idim) = vel_grad_testfilt(idim,:,idim) - filt_in(:,2)/3.0_pr
+        END DO
+
+       filt_in(:,1) = Sij_traceless(:,1)*vel_grad_loc(1,:,1) + Sij_traceless(:,2)*vel_grad_loc(2,:,2)  + Sij_traceless(:,3)*vel_grad_loc(3,:,3) &
+                + Sij_traceless(:,4)*(vel_grad_loc(1,:,2)+vel_grad_loc(2,:,1)) + Sij_traceless(:,5)*(vel_grad_loc(1,:,3)+vel_grad_loc(3,:,1))  &
+                + Sij_traceless(:,6)*(vel_grad_loc(2,:,3)+vel_grad_loc(3,:,2))
+
+       filt_in(:,1) = 2.0_pr*visc_loc *filt_in(:,1)
+       CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+
+       !DO NOT FILTER 
+       filt_in(:,2) = S2ij_traceless(:,1)*vel_grad_testfilt(1,:,1) + S2ij_traceless(:,2)*vel_grad_testfilt(2,:,2)  + S2ij_traceless(:,3)*vel_grad_testfilt(3,:,3) &
+                + S2ij_traceless(:,4)*(vel_grad_testfilt(1,:,2)+vel_grad_testfilt(2,:,1)) + S2ij_traceless(:,5)*(vel_grad_testfilt(1,:,3)+vel_grad_testfilt(3,:,1)) &
+                + S2ij_traceless(:,6)*(vel_grad_testfilt(2,:,3)+vel_grad_testfilt(3,:,2))
+       filt_in(:,2) = 2.0_pr*visc_loc *filt_in(:,2)
+
+       Leonard_sol_out = filt_in(:,1) - filt_in(:,2)
+
+       Modeled_sol_out          = rho_test     * MAX(ksts,0.0_pr)**1.5_pr/Mcoeff
+       IF(deltaMij) Modeled_sol_out = Modeled_sol_out/delta
+
+       IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn) THEN !Germano - like scaling, otherwise, Bardina/Menon (Chai and Mahesh 2012) 
+          filt_in(:,1) = u_int(:,n_den) * MAX(u_int(:,n_var_k)/u_int(:,n_den),0.0_pr)**1.5_pr  !rho * ksgs^1.5
+          IF(deltaMij) filt_in(:,1) = filt_in(:,1)/delta
+          CALL mdl_filt_by_type(filt_in(:,1),1,TESTfilter)
+          Modeled_sol_out = Modeled_sol_out - filt_in(:,1)
+       END IF
+    END IF
+
+
+  END SUBROUTINE calc_keqn_dissipation_closure 
+
 
 
     ! ERIC: local helper function: wrap many of these into their own helper module
