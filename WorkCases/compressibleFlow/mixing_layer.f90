@@ -303,13 +303,13 @@ CONTAINS
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
 
   IF ( use_freund_damping ) THEN
+    freund_damping_target(1:2,1:dim,:) = 0.0_pr 
+    freund_damping_target(1:2,1:dim,n_den) = 1.0_pr 
     IF(Nspec .GT. 1) THEN
       freund_damping_target(1,1:dim,n_den)    = MW_in(Nspec)/MW_in(1)!0.0_pr ! Min
       freund_damping_target(2,1:dim,n_den)    = 1.0_pr ! Max
       freund_damping_target(2,1:dim,n_spc(:)) = 0.0_pr 
       freund_damping_target(2,1:dim,n_spc(1)) = 1.0_pr 
-    ELSE
-      freund_damping_target(1:2,1:dim,n_den) = 1.0_pr 
     END IF
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
     freund_damping_target(1,1:dim,n_mom(1)) = -freund_damping_target(1,1:dim,n_den)
@@ -354,64 +354,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
-    INTEGER :: ie, i, ii, shift, denshift,eshift
-    INTEGER, DIMENSION (dim) :: velshift 
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-   
-    INTEGER :: lowvar, highvar
- 
-    !shift markers for BC implementation
-    denshift  = nlocal*(n_den-1)
-    DO i = 1,dim
-       velshift(i) = nlocal*(n_mom(i)-1)
-    END DO
-    eshift    = nlocal*(n_eng-1)
-
-
-    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
-    !   lowvar = n_var_k
-    !   highvar = n_var_k
-    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    !END IF
-
-
-    !BC for both 2D and 3D cases
-
-    !if Neuman BC are used, need to call 
-!!$    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                   ELSE IF(ie == n_eng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
-                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-
-    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
   END SUBROUTINE user_algebraic_BC
 
@@ -421,59 +363,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
-    INTEGER :: ie, i, ii, shift, denshift
 
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag  !uncomment if Neuman BC are used
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, d2u
-    INTEGER, PARAMETER :: methprev=1
-
-    !BC for both 2D and 3D cases
-    INTEGER :: lowvar, highvar
-
-    denshift = nlocal*(n_den-1)
-
-
-    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN 
-    !   lowvar = n_var_k
-    !   highvar = n_var_k
-    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    !END IF
-
-    !if Neuman BC are used, need to call 
-!!$    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
-
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( ABS(face(2)) == 1  ) THEN 
-                 
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_eng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-
-    !varibale thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -482,52 +372,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
-    INTEGER :: ie, i, ii, shift, denshift
-    INTEGER, PARAMETER ::  meth=1
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: duall, d2uall
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, du, d2u  
-    REAL (pr) :: p_bc
-    INTEGER :: lowvar, highvar
-
-    p_bc = 1.0_pr  !pressure defined for outflow boundary conditions
-
-    denshift=nlocal*(n_den-1)
-
-    
-
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( ABS(face(2)) == 1  ) THEN              
-                   IF(ie == n_mom(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr 
-                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
-                   ELSE IF(ie == n_eng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
-
-    !variable thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !     CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
 
   END SUBROUTINE user_algebraic_BC_rhs
 
