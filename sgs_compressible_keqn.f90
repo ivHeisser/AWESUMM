@@ -41,7 +41,7 @@ MODULE SGS_compressible_keqn
       calc_keqn_triple_corr_closure, calc_keqn_dissipation_closure, &
       calc_keqn_p_dilat, symm_tensor_contract3D   
 
-  REAL (pr), PRIVATE :: ksgs_compress_scale, background_ksgs
+  REAL (pr), PRIVATE :: ksgs_compress_scale, background_ksgs, init_ksts_scale
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -104,6 +104,7 @@ CONTAINS
     call input_logical ('adaptk', adaptk,'stop','adaptk: T to adapt on compressible rho*ksgs')
     call input_real ('ksgs_compress_scale',ksgs_compress_scale,'stop','ksgs_compress_scale: Scale coefficient if ksgs is to be adapted on')
 
+    call input_real ('init_ksts_scale',init_ksts_scale,'stop','init_ksts_scale: Scaling for ksts = krts+background_ksgs to initialize Ksgs') 
     call input_real ('background_ksgs',background_ksgs,'stop','background_ksgs: backround value used with krts to initialize field') 
 
     ! Coefficient types
@@ -393,8 +394,8 @@ CONTAINS
     diss_dilat = C_diss_dilat*2.0_pr/( calc_speed_of_sound( u_int, nwlt, n_integrated )**2 )*MAX(0.0_pr,u_int(:,n_var_k))**2.5_pr/u_int(:,n_den)**1.5_pr
     IF(deltaMij) diss_dilat = diss_dilat/delta(:)
 
-    !CALL print_extrema( diss_sol, nwlt, 'LDKM: diss_sol (should probably be positive for stability)')
-    !CALL print_extrema( diss_dilat, nwlt, 'LDKM: diss_dilat (should probably be positive for stability)')
+    !CALL print_extrema( diss_sol, nwlt, 'LDKM RHS: diss_sol (should probably be positive for stability)')
+    !CALL print_extrema( diss_dilat, nwlt, 'LDKM RHS: diss_dilat (should probably be positive for stability)')
 
     !calculate native quantities  ! ERIC: put in helper functions 
     DO i = 1,dim
@@ -938,9 +939,9 @@ CONTAINS
     !L_ij diagonal terms determined
 
     ! Modeled tensor for Germano equality
-    ! Krts
-    u_int(:,n_var_k) = 0.5_pr*SUM( Leonard(:,1:3), DIM=2 ) 
-    u_int(:,n_var_k) = MAX( u_int(:,n_var_k) , u_int(:,n_den)*background_ksgs ) 
+    ! ksts = Krts + background
+    u_int(:,n_var_k) = 0.5_pr*SUM( Leonard(:,1:3), DIM=2 ) + u_int(:,n_den)*background_ksgs
+    u_int(:,n_var_k) = init_ksts_scale * u_int(:,n_var_k)
 
     CALL print_extrema( u_int(:,n_var_k), nwlt, 'INITIALIZE: ksgs')
 

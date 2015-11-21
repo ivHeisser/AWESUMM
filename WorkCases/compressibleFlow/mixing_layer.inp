@@ -116,6 +116,7 @@ filt_C = T            # use lowpass filtering for pseudo-volume averaging of coe
 preclip_K = T         # preclip_K ! clip Ksgs to positive values in pre-processing')
 save_dyn_coeffs = F   # save_dyn_coeffs: save any dynamic coefficients
 
+init_ksts_scale = 0.25    # init_ksts_scale: Scaling for ksts = krts+background_ksgs to initialize Ksgs 
 background_ksgs = 1.0e-6  # background_ksgs: Background value for initialization with krts
 
 ###############################################################################################################################################################
