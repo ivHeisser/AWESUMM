@@ -1691,6 +1691,7 @@ CONTAINS
     USE sizes
     USE pde
     USE variable_mapping
+    USE error_handling 
     USE curvilinear 
     USE curvilinear_mesh 
     IMPLICIT NONE
@@ -1781,6 +1782,10 @@ CONTAINS
        props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
        props4(:) = props4(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cv_in(l) !cv
     END DO
+    !CALL print_extrema(props1,nwlt,'CFL: mu')
+    !CALL print_extrema(mu_turb,nwlt,'CFL: mu_t')
+    !CALL print_extrema(props2,nwlt,'CFL: kk')
+    !CALL print_extrema(kk_turb,nwlt,'CFL: kk_t')
     IF ( use_comp_eddy_visc ) THEN
        props1 = props1 + mu_turb 
        props2 = props2 + kk_turb  
@@ -1853,7 +1858,7 @@ CONTAINS
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'max SoS = ', maxsos
-       PRINT *, 'CFL    = ', cfl_out
+       PRINT *, 'CFL    = ', cfl_out,        '  CFL_visc= ', cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original

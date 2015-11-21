@@ -291,6 +291,10 @@ CONTAINS
 
     END IF
 
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      CALL keqn_compress_additional_vars(t_local,flag)
+    END IF
+
   END SUBROUTINE sgs_compress_additional_vars
 
 

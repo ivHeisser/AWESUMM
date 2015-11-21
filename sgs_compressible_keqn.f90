@@ -32,6 +32,7 @@ MODULE SGS_compressible_keqn
     keqn_compress_rhs, &
     keqn_compress_drhs, &
     keqn_compress_drhs_diag, &
+    keqn_compress_additional_vars, &
     calc_keqn_eddy_visc, &
     initialize_ksgs
 
@@ -84,8 +85,11 @@ MODULE SGS_compressible_keqn
     C_diss_dilat_type = 0, & 
     C_pi_type        = 0
 
-  LOGICAL, PRIVATE :: filt_C, preclip_K
+  LOGICAL, PRIVATE :: save_dyn_coeffs = .FALSE. 
+  LOGICAL, PRIVATE :: filt_C = .FALSE., preclip_K = .FALSE.
 
+  INTEGER, PRIVATE :: n_var_cs,n_var_pra_t,n_var_c_f, n_var_c_diss_sol, n_var_c_diss_dilat,n_var_c_pi     
+  
 CONTAINS
 
   !
@@ -186,6 +190,9 @@ CONTAINS
     call input_logical ('preclip_K', preclip_K, 'stop', &
       ' preclip_K ! clip Ksgs to positive values in pre-processing')
 
+    call input_logical ('save_dyn_coeffs', save_dyn_coeffs, 'stop', &
+      ' save_dyn_coeffs: save any dynamic coefficients')
+
     call input_logical ('deltaMij',deltaMij,'stop', &
       '  deltaMij, Mij definition including delta^2')
 
@@ -210,6 +217,58 @@ CONTAINS
       CALL register_var( 'Rho_Ksgs',  integrated=.TRUE.,  adapt=(/adaptk, adaptk/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
 
+      ! Save any dynamic coefficients as a diagnostic
+      IF( save_dyn_coeffs ) THEN
+        
+        IF (Cs_type .EQ. coeff_Ger_clip .OR. Cs_type .EQ. coeff_Ger_dyn &
+          .OR. Cs_type .EQ. coeff_Bar_clip .OR. Cs_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'Cs',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+        
+        IF (Pra_t_type .EQ. coeff_Ger_clip .OR. Pra_t_type .EQ. coeff_Ger_dyn &
+          .OR. Pra_t_type .EQ. coeff_Bar_clip .OR. Pra_t_type .EQ. coeff_Bar_dyn ) THEN
+          !q_coeff_type  ! ERIC: give descriptive name
+          CALL register_var( 'Pra_t',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+
+        IF (Sc_t_type .EQ. coeff_Ger_clip .OR. Sc_t_type .EQ. coeff_Ger_dyn &
+          .OR. Sc_t_type .EQ. coeff_Bar_clip .OR. Sc_t_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'Sc_t',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+
+        IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Ger_dyn &
+          .OR. C_f_type .EQ. coeff_Bar_clip .OR. C_f_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'C_f',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+
+        IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
+          .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'C_diss_sol',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+        IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
+          .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'C_diss_dilat',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+
+        IF (C_pi_type .EQ. coeff_Ger_clip .OR. C_pi_type .EQ. coeff_Ger_dyn &
+          .OR. C_pi_type .EQ. coeff_Bar_clip .OR. C_pi_type .EQ. coeff_Bar_dyn ) THEN
+          CALL register_var( 'C_pi',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        END IF
+
+      END IF
+
    END SUBROUTINE  keqn_compress_setup_pde
 
 
@@ -225,6 +284,14 @@ CONTAINS
   
       IF( adaptk ) scaleCoeff( n_var_k ) = ksgs_compress_scale
  
+      n_var_cs            = get_index( 'Cs' )
+          !q_coeff_type  ! ERIC: give descriptive name
+      n_var_pra_t         = get_index( 'Pra_t' )
+      n_var_c_f           = get_index( 'C_f' )
+      n_var_c_diss_sol    = get_index( 'C_diss_sol' )
+      n_var_c_diss_dilat  = get_index( 'C_diss_dilat' )
+      n_var_c_pi          = get_index( 'C_pi' )
+
    END SUBROUTINE  keqn_compress_finalize_setup_pde
 
     !
@@ -312,8 +379,8 @@ CONTAINS
     diss_dilat = C_diss_dilat*2.0_pr/( calc_speed_of_sound( u_int, nwlt, n_integrated )**2 )*MAX(0.0_pr,u_int(:,n_var_k))**2.5_pr/u_int(:,n_den)**1.5_pr
     IF(deltaMij) diss_dilat = diss_dilat/delta(:)
 
-    CALL print_extrema( diss_sol, nwlt, 'LDKM: diss_sol (should probably be positive for stability)')
-    CALL print_extrema( diss_dilat, nwlt, 'LDKM: diss_dilat (should probably be positive for stability)')
+    !CALL print_extrema( diss_sol, nwlt, 'LDKM: diss_sol (should probably be positive for stability)')
+    !CALL print_extrema( diss_dilat, nwlt, 'LDKM: diss_dilat (should probably be positive for stability)')
 
     !calculate native quantities  ! ERIC: put in helper functions 
     DO i = 1,dim
@@ -379,7 +446,12 @@ CONTAINS
     sgs_production(:) = calc_sgs_production(tau_ij,S_ij, nwlt)
 
     !PRESSURE DILATATION
-    IF( C_pi_type .NE. 0 ) p_dilatation = calc_keqn_p_dilat( du(1:dim,:,1:dim), du(2+dim,:,1:dim), nwlt, meth ) 
+    IF( C_pi_type .NE. 0 ) THEN 
+      p_dilatation = calc_keqn_p_dilat( du(1:dim,:,1:dim), du(2+dim,:,1:dim), nwlt, meth ) 
+    ELSE
+      p_dilatation = 0.0_pr
+    END IF 
+  
 
     F(:,:) = 0.0_pr ! Variable is fastest varying, then direction
 
@@ -399,6 +471,12 @@ CONTAINS
 
 
     CALL c_diff_fast(F(:,1:dim*2 ), dF(1:dim*2,:,:), d2F(1:dim*2,:,:), j_lev, nwlt, meth, 10, dim*2, 1, dim*2)  ! dF/dx_j
+    !CALL print_extrema( df(1,:,1), nwlt, 'RHS: df_11')
+    !CALL print_extrema( df(2,:,1), nwlt, 'RHS: df_21')
+    !CALL print_extrema( df(3,:,2), nwlt, 'RHS: df_32')
+    !CALL print_extrema( df(4,:,2), nwlt, 'RHS: df_43')
+    !CALL print_extrema( df(5,:,3), nwlt, 'RHS: df_53')
+    !CALL print_extrema( df(6,:,3), nwlt, 'RHS: df_63')
 
     !FLUX TERMS 
     DO j = 1,dim
@@ -425,6 +503,13 @@ CONTAINS
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - diss_sol - diss_dilat
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) + SGS_production + p_dilatation
 
+
+    !CALL print_extrema( diss_sol, nwlt, 'RHS: diss_sol')
+    !CALL print_extrema( diss_dilat, nwlt, 'RHS: diss_dilat')
+    !CALL print_extrema( sgs_production, nwlt, 'RHS: sgs_production')
+    !CALL print_extrema( p_dilatation, nwlt, 'RHS: p_dilatation')
+
+
   END SUBROUTINE keqn_compress_rhs
 
 
@@ -444,6 +529,54 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
 
   END SUBROUTINE keqn_compress_Drhs_diag
+
+  SUBROUTINE keqn_compress_additional_vars( t_local, flag )
+    USE field
+    USE equations_compressible_vars
+    IMPLICIT NONE
+
+    REAL (pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+
+    ! Save any dynamic coefficients as a diagnostic
+    IF( save_dyn_coeffs ) THEN
+        
+      IF (Cs_type .EQ. coeff_Ger_clip .OR. Cs_type .EQ. coeff_Ger_dyn &
+        .OR. Cs_type .EQ. coeff_Bar_clip .OR. Cs_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(Cs) ) u(:,n_var_cs) = Cs
+      END IF
+        
+      IF (Pra_t_type .EQ. coeff_Ger_clip .OR. Pra_t_type .EQ. coeff_Ger_dyn &
+        .OR. Pra_t_type .EQ. coeff_Bar_clip .OR. Pra_t_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(Pra_t) ) u(:,n_var_pra_t) = Pra_t
+      END IF
+
+      IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Ger_dyn &
+        .OR. C_f_type .EQ. coeff_Bar_clip .OR. C_f_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(C_f) ) u(:,n_var_c_f) = C_f
+      END IF
+
+      IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(C_diss_sol) ) u(:,n_var_c_diss_sol) = C_diss_sol
+      END IF
+
+      IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(C_diss_dilat) ) u(:,n_var_c_diss_dilat) = C_diss_dilat
+      END IF
+
+      IF (C_pi_type .EQ. coeff_Ger_clip .OR. C_pi_type .EQ. coeff_Ger_dyn &
+        .OR. C_pi_type .EQ. coeff_Bar_clip .OR. C_pi_type .EQ. coeff_Bar_dyn ) THEN
+        IF( ALLOCATED(C_pi) ) u(:,n_var_c_pi) = C_pi
+      END IF
+
+    END IF
+
+
+  END SUBROUTINE keqn_compress_additional_vars
+
+
 
   ! Keqn based eddy viscosity: possibly need 
   SUBROUTINE calc_keqn_eddy_visc( mu_t_out, kk_t_out, u_int ) 
@@ -538,7 +671,7 @@ CONTAINS
 
     END IF 
 
-    mu_t_out = Cs * u_int(:,n_den) * SQRT( u_int(:,n_var_k) / u_int(:,n_den) ) 
+    mu_t_out = Cs * u_int(:,n_den) * SQRT( MAX(0.0_pr,u_int(:,n_var_k)) / u_int(:,n_den) ) 
     IF (deltaMij) mu_t_out = mu_t_out * delta
 
     IF(Pra_t_type .EQ. coeff_off) THEN
@@ -589,16 +722,13 @@ CONTAINS
     END IF
 
 
-    kk_t_out = cp_field(:) * u_int(:,n_den) * SQRT( u_int(:,n_var_k) / u_int(:,n_den) ) 
+    kk_t_out = cp_field(:) * u_int(:,n_den) * SQRT( MAX(0.0_pr,u_int(:,n_var_k)) / u_int(:,n_den) ) 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. coeff_off ) kk_t_out = 0.0_pr 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. coeff_off ) kk_t_out = Cs/Pra_t * kk_t_out
     IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
     IF(q_coeff_type .EQ.3) kk_t_out = Pra_t * kk_t_out
     IF (deltaMij) kk_t_out = kk_t_out * delta
     
-
-    CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
-    CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
 
 
     ! ------------------- Calculate Residual coefficients ------------------------
@@ -633,7 +763,6 @@ CONTAINS
           C_f(:) = MAX(C_f, C_f_limit(1))
           C_f(:) = MIN(C_f, C_f_limit(2))
        END IF
-       CALL print_extrema( C_f, nwlt, 'LDKM: c_f (should probably be positive for stability)')
     END IF
 
     ! Solonoidal and Dilatational dissipation
@@ -678,7 +807,6 @@ CONTAINS
           C_diss_sol(:) = MAX(C_diss_sol, C_diss_sol_limit(1))
           C_diss_sol(:) = MIN(C_diss_sol, C_diss_sol_limit(2))
        END IF
-       CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
 
     END IF
 
@@ -712,7 +840,6 @@ CONTAINS
           C_diss_dilat(:) = MAX(C_diss_dilat, C_diss_dilat_limit(1))
           C_diss_dilat(:) = MIN(C_diss_dilat, C_diss_dilat_limit(2))
        END IF
-       CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
 
     END IF
 
@@ -723,6 +850,13 @@ CONTAINS
     ELSE IF (C_pi_type .EQ. coeff_const ) THEN
        C_pi = C_pi_in
     END IF
+
+    CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
+    CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
+    CALL print_extrema( C_f, nwlt, 'LDKM: c_f (should probably be positive for stability)')
+    CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
+    CALL print_extrema( C_diss_dilat, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
+    CALL print_extrema( C_pi, nwlt, 'LDKM: c_pi')
 
   END SUBROUTINE calc_keqn_eddy_visc
 
