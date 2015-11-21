@@ -317,6 +317,7 @@ CONTAINS
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
                                                 + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
     freund_damping_active = .TRUE.  
+
   END IF
   IF ( use_freund_convect ) THEN 
     freund_convect_active = .TRUE.  

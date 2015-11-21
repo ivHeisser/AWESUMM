@@ -206,6 +206,7 @@ CONTAINS
    SUBROUTINE  keqn_compress_setup_pde () 
       USE variable_mapping
       IMPLICIT NONE
+      CHARACTER (LEN=u_variable_name_len) :: tmp_name 
       
       IF (par_rank.EQ.0) THEN
         PRINT * ,''
@@ -228,8 +229,14 @@ CONTAINS
         
         IF (Pra_t_type .EQ. coeff_Ger_clip .OR. Pra_t_type .EQ. coeff_Ger_dyn &
           .OR. Pra_t_type .EQ. coeff_Bar_clip .OR. Pra_t_type .EQ. coeff_Bar_dyn ) THEN
-          !q_coeff_type  ! ERIC: give descriptive name
-          CALL register_var( 'Pra_t',  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+          IF ( q_coeff_type .EQ. 1 ) THEN
+            WRITE (tmp_name, u_variable_names_fmt) 'Pra_t' 
+          ELSE IF ( q_coeff_type .EQ. 2 ) THEN
+            WRITE (tmp_name, u_variable_names_fmt) 'inv_Pra_t' 
+          ELSE IF ( q_coeff_type .EQ. 3 ) THEN
+            WRITE (tmp_name, u_variable_names_fmt) 'C_kappa' 
+          END IF
+          CALL register_var( tmp_name,  integrated=.FALSE.,  adapt=(/.FALSE., .FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
         END IF
 
@@ -279,14 +286,21 @@ CONTAINS
    SUBROUTINE  keqn_compress_finalize_setup_pde()
       USE variable_mapping
       IMPLICIT NONE
+      CHARACTER (LEN=u_variable_name_len) :: tmp_name 
 
       n_var_K = get_index('Rho_Ksgs')
   
       IF( adaptk ) scaleCoeff( n_var_k ) = ksgs_compress_scale
  
       n_var_cs            = get_index( 'Cs' )
-          !q_coeff_type  ! ERIC: give descriptive name
-      n_var_pra_t         = get_index( 'Pra_t' )
+      IF ( q_coeff_type .EQ. 1 ) THEN
+        WRITE (tmp_name, u_variable_names_fmt) 'Pra_t' 
+      ELSE IF ( q_coeff_type .EQ. 2 ) THEN
+        WRITE (tmp_name, u_variable_names_fmt) 'inv_Pra_t' 
+      ELSE IF ( q_coeff_type .EQ. 3 ) THEN
+        WRITE (tmp_name, u_variable_names_fmt) 'C_kappa' 
+      END IF
+      n_var_pra_t         = get_index( tmp_name )
       n_var_c_f           = get_index( 'C_f' )
       n_var_c_diss_sol    = get_index( 'C_diss_sol' )
       n_var_c_diss_dilat  = get_index( 'C_diss_dilat' )
@@ -600,6 +614,8 @@ CONTAINS
 
     INTEGER :: i, l
 
+    REAL (pr), PARAMETER :: condition_eps = 1.0e-6_pr ! ERIC: Conditioning for dynamic coefficient division
+
     CALL print_extrema( u_int(:,n_var_k), nwlt, 'ksgs (calc eddy visc)')
 
     !calculate native quantities  ! ERIC: put in helper functions 
@@ -657,10 +673,15 @@ CONTAINS
                lowpassfilt_support, lowpass_filt_type, tensorial_filt)
        END IF
 
-       WHERE (tmp_array(:,2) == 0.0_pr) !Clip nu_t to avoid Nan !ERIC: is there any guaranteed positivity?
-          Cs(:) = 0.0_pr
+       !WHERE (tmp_array(:,2) == 0.0_pr) !Clip nu_t to avoid Nan !ERIC: is there any guaranteed positivity?
+       !   Cs(:) = 0.0_pr
+       !ELSEWHERE
+       !   Cs(:) = 0.5_pr*tmp_array(:,1)/tmp_array(:,2)  !local value
+       !END WHERE
+       WHERE (tmp_array(:,2) .GE. 0.0_pr) !Clip nu_t to avoid Nan !ERIC: is there any guaranteed positivity?
+          Cs(:) = 0.5_pr*tmp_array(:,1)/( tmp_array(:,2) + condition_eps )  !local value
        ELSEWHERE
-          Cs(:) = 0.5_pr*tmp_array(:,1)/tmp_array(:,2)  !local value
+          Cs(:) = 0.5_pr*tmp_array(:,1)/( tmp_array(:,2) - condition_eps )  !local value
        END WHERE
 
        !Limiting
@@ -696,25 +717,32 @@ CONTAINS
        END IF
 
        IF(q_coeff_type .EQ.1)  THEN  !Pra_t 
-          WHERE ( tmp_array(:,1) .EQ. 0.0_pr)  !clip to avoid NaN
-             pra_t(:) = 0.0_pr
+          !WHERE ( tmp_array(:,1) .EQ. 0.0_pr)  !clip to avoid NaN
+          !   pra_t(:) = 0.0_pr
+          !ELSEWHERE
+          !   pra_t(:) = tmp_array(:,2)/tmp_array(:,1)   !Pr_t 
+          !END WHERE
+          WHERE ( tmp_array(:,1) .GE. 0.0_pr)  !clip to avoid NaN
+             pra_t(:) = tmp_array(:,2)/(tmp_array(:,1) + condition_eps )  !Pr_t 
           ELSEWHERE
-             pra_t(:) = tmp_array(:,2)/tmp_array(:,1)   !Pr_t 
+             pra_t(:) = tmp_array(:,2)/(tmp_array(:,1) - condition_eps )   !Pr_t 
           END WHERE
           
        ELSE IF(q_coeff_type .EQ. 2 .OR. q_coeff_type .EQ. 3) THEN  ! 1/Pra_t OR kappa_t = Cs/Pra_t
-          WHERE (tmp_array(:,2) .EQ. 0.0_pr)  !clip to avoid NaN
-             pra_t(:) = 0.0_pr
+          !WHERE (tmp_array(:,2) .EQ. 0.0_pr)  !clip to avoid NaN
+          !   pra_t(:) = 0.0_pr
+          !ELSEWHERE
+          !   pra_t(:) = tmp_array(:,1)/tmp_array(:,2)  ! kappa_t
+          !END WHERE
+          WHERE (tmp_array(:,2) .GE. 0.0_pr)  !clip to avoid NaN
+             pra_t(:) = tmp_array(:,1)/(tmp_array(:,2) + condition_eps ) ! kappa_t
           ELSEWHERE
-             pra_t(:) = tmp_array(:,1)/tmp_array(:,2)  ! kappa_t
+             pra_t(:) = tmp_array(:,1)/(tmp_array(:,2) - condition_eps )  ! kappa_t
           END WHERE
        END IF
 
        !Limiting
        IF (Pra_t_type .EQ. 2) THEN  !limited dynamic model
-          IF(q_coeff_type .EQ. 1) THEN  !pra_t 
-             pra_t(:) = MAX(pra_t,0.0_pr)   !clip turbulent prandtl number to zero, should share sign with Cs
-          END IF
           Pra_t(:) = MAX(Pra_t, Pra_t_limit(1))
           Pra_t(:) = MIN(Pra_t, Pra_t_limit(2))
        END IF
@@ -753,10 +781,15 @@ CONTAINS
                   lowpassfilt_support, lowpass_filt_type, tensorial_filt)
        END IF
 
-       WHERE ( tmp_array(:,2) .EQ. 0.0_pr)
-          C_f = 0.0_pr
+       !WHERE ( tmp_array(:,2) .EQ. 0.0_pr)
+       !   C_f = 0.0_pr
+       !ELSEWHERE
+       !   C_f = tmp_array(:,1)/tmp_array(:,2)
+       !END WHERE
+       WHERE ( tmp_array(:,2) .GE. 0.0_pr)
+          C_f = tmp_array(:,1)/(tmp_array(:,2) + condition_eps )
        ELSEWHERE
-          C_f = tmp_array(:,1)/tmp_array(:,2)
+          C_f = tmp_array(:,1)/(tmp_array(:,2) - condition_eps )
        END WHERE
 
        IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Bar_clip ) THEN
@@ -797,14 +830,19 @@ CONTAINS
                lowpassfilt_support, lowpass_filt_type, tensorial_filt)
         END IF
 
-        WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
-          C_diss_sol = 0.0_pr
+        !WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+        !  C_diss_sol = 0.0_pr
+        !ELSEWHERE
+        !  C_diss_sol = tmp_array(:,1)/tmp_array(:,2)  
+        !END WHERE
+        WHERE ( tmp_array(:,2) .GE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+          C_diss_sol = tmp_array(:,1)/( tmp_array(:,2)  + condition_eps )
         ELSEWHERE
-          C_diss_sol = tmp_array(:,1)/tmp_array(:,2)  
+          C_diss_sol = tmp_array(:,1)/( tmp_array(:,2)   - condition_eps )
         END WHERE
 
        IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Bar_clip ) THEN
-          C_diss_sol(:) = MAX(C_diss_sol, C_diss_sol_limit(1))
+          C_diss_sol(:) = MAX(0.0_pr, MAX(C_diss_sol, C_diss_sol_limit(1)))
           C_diss_sol(:) = MIN(C_diss_sol, C_diss_sol_limit(2))
        END IF
 
@@ -830,14 +868,19 @@ CONTAINS
                lowpassfilt_support, lowpass_filt_type, tensorial_filt)
         END IF
 
-        WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
-          C_diss_dilat = 0.0_pr
+        !WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+        !  C_diss_dilat = 0.0_pr
+        !ELSEWHERE
+        !  C_diss_dilat = tmp_array(:,1)/tmp_array(:,2)  
+        !END WHERE
+        WHERE ( tmp_array(:,2) .GE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+          C_diss_dilat = tmp_array(:,1)/(tmp_array(:,2) + condition_eps )
         ELSEWHERE
-          C_diss_dilat = tmp_array(:,1)/tmp_array(:,2)  
+          C_diss_dilat = tmp_array(:,1)/(tmp_array(:,2) - condition_eps )
         END WHERE
 
        IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Bar_clip ) THEN
-          C_diss_dilat(:) = MAX(C_diss_dilat, C_diss_dilat_limit(1))
+          C_diss_dilat(:) = MAX(0.0_pr, MAX(C_diss_dilat, C_diss_dilat_limit(1)))
           C_diss_dilat(:) = MIN(C_diss_dilat, C_diss_dilat_limit(2))
        END IF
 

@@ -85,7 +85,7 @@ modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resoluti
 #   Coefficient types: 0-off, 1-const, 2-Germano,clipped, 3-germano, 4-Bardina,clipped 5-Bardina
     Cs_type           = 2
     Pra_t_type        = 1
-    	q_coeff_type      = 2
+    	q_coeff_type      = 2   # 1 - Pra, 2- 1/Pra, 3 - (C/Pra)
     Sc_t_type         = 1
     C_f_type          = 1
     C_diss_sol_type   = 1
