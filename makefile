@@ -258,8 +258,8 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
-		equations_compressible.o equations_compressible_utils.o \
-		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		freundBC.o equations_compressible.o equations_compressible_utils.o \
+		sgs_util.o sgs_incompressible.o sgs_compressible_keqn.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o \
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \

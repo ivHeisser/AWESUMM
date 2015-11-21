@@ -9,20 +9,6 @@
 
 MODULE user_case_vars
   USE precision
-  REAL (pr) :: xw, wa ! Wedge
-  REAL (pr) :: xsp, ysp, rsp ! Sphere
-  ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
-  INTEGER :: Nsp
-  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
-  REAL (pr) :: xwall
-  REAL (pr) :: deltadel_loc
-  LOGICAL :: smooth_dist
-  
-  REAL (pr) :: eta_b, eta_c
-  REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
-  INTEGER :: delta_pts, IB_pts
-
 
 END MODULE user_case_vars
 
@@ -92,7 +78,6 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
  
@@ -107,9 +92,6 @@ CONTAINS
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
 
-    !IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
-    !n_integrated = n_integrated !+ n_var_SGS                    ! LES
-
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
@@ -118,23 +100,13 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
-    ! Spatial Adaptive Epsilon
-    !IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-    !    n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
-    !END IF
 
-
-!******************************************************************************************************************
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -175,12 +147,6 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
-
-    !Use variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_setup_pde__VT
-
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
   END SUBROUTINE  user_setup_pde
 
@@ -413,11 +379,6 @@ CONTAINS
 
   END IF
 
-  !variable thresholding
-  !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-  !     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
-  
-
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total) 
   IF (par_rank .EQ. 0) THEN
@@ -444,6 +405,7 @@ END SUBROUTINE user_initial_conditions
   ! y0
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -498,6 +460,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) 
                    END IF
                 END IF
              END IF
@@ -505,13 +469,10 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
-
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -560,6 +521,8 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
              END IF
@@ -573,6 +536,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    USE sgs_compressible 
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
@@ -593,8 +557,6 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    
-
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -614,16 +576,14 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    END IF
                 END IF
              END IF
           END IF
        END DO
     END DO
-
-    !variable thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !     CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -683,10 +643,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
 
-    !IF( do_Adp_Eps_Spatial_Evol )  THEN 
-    !   CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
-    !END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -708,11 +664,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u, j_lev, ng, meth, 10, ne, 1, ne)
-    !   CALL c_diff_fast(u_p,    du(1:ne,:,:)     , d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
-    !END IF
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -740,10 +691,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
-    !   CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
-    !END IF
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic_diag(user_Drhs_diag, ng)
@@ -846,56 +793,6 @@ END SUBROUTINE user_initial_conditions
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    IF (imask_obstacle) THEN
-       !Type of obstacle
-       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       call input_logical ('vp',vp,'stop','volume penalization to be used')
-       
-       !obstacle inputs for distance function
-       call input_real ('xw',xw,'stop', 'wedge apex')
-       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
-       call input_real ('xsp',xsp,'stop', 'sphere center x')
-       call input_real ('ysp',ysp,'stop', 'sphere center y')
-       call input_real ('rsp',rsp,'stop', 'sphere radius')
-       
-       call input_real ('xwall',xwall,'stop', 'wall position')
-       
-       ! multiple spheres parameters
-       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
-
-       smooth_dist = .FALSE. ! default value
-       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
-    
-       deltadel_loc = 1.0_pr
-       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
-
-
-       !brinkman parameters
-       call input_real ('eta_b',eta_b,'stop',' penalization parameter') !also for volume penalization
-       call input_real ('eta_c',eta_c,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
-       
-       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-
-
-       !eric's support parameters
-       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
-       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
-       !Nurlybek's support parameters
-       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
-       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
-       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
-       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
-
-       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
-       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
-    END IF
-     
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
@@ -941,7 +838,7 @@ END SUBROUTINE user_initial_conditions
     gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )   
     DO i = 1, Nspec
        CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
+       CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
     DEALLOCATE( YR )
@@ -958,11 +855,6 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    !variable thresholding
-    !CALL user_read_input__VT
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
-
-    !CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -1150,6 +1042,12 @@ END SUBROUTINE user_initial_conditions
        Re_tau     = SUM(Re_tau_hist    )/20.0_pr
     END IF
 
+
+
+
+       IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
+
+
        IF (modczn) THEN
           IF (t>tczn) THEN
              modczn=.FALSE.
@@ -1193,7 +1091,6 @@ END SUBROUTINE user_initial_conditions
           END IF  
        END IF
 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
 
   END SUBROUTINE user_additional_vars
 
@@ -1418,9 +1315,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
     !IF(compressible_SCALES .AND. it > 0) CALL SGS_compressible_post_process(u(:,1:n_integrated),n_integrated,nwlt)
 
-    !variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
 

@@ -77,6 +77,7 @@ MODULE variable_mapping
     set_variable_name_format, &  ! ensure that the variable_name_fmt is set correctly
     set_adapt, &                 ! Override, to be able to adjust adapt flags on the fly 
     set_interpolate, &           ! Override, to be able to adjust interpolate flags on the fly 
+    set_exact, &                 ! Override, to be able to adjust if an equation has an exact solution 
     reset_mapping, &             ! Reset the mapping.  ERIC: should this be exposed, or do we enforce single reading? 
     print_variable_registery     ! Diagnostic
     
@@ -183,6 +184,23 @@ CONTAINS
     n_var_interpolate(i_var,0:1)          = interpolate 
 
   END SUBROUTINE set_interpolate
+
+  ! Accessor for overriding current map to manually set or modify exact flags
+  SUBROUTINE set_exact( i_var, exact ) 
+    USE error_handling
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: i_var        ! Variable index to change  
+    LOGICAL, INTENT(IN) :: exact(0:1)   ! Flag to change to
+
+    !! Bounds and validity checking
+    IF( .NOT. indices_ready ) CALL error('WARNING: Cannot override exact_soln.  Variable mapping not set up yet') 
+    IF( i_var .LT. 1 .OR. i_var .GT. n_var ) CALL error('WARNING: Cannot override interpolate: index out of bounds') 
+
+    n_var_exact_soln(i_var,0:1)          = exact 
+    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+
+  END SUBROUTINE set_exact
+
 
   ! Sort the registry (Stable sort).  Variables with similar attributes are grouped together for proper functioning of the code.
   ! Within each group, variables marked for front loading are moved to the initial spaces (Stable sort).
@@ -422,7 +440,7 @@ CONTAINS
     IF( .NOT. ALLOCATED(u_variable_names) )   ALLOCATE (u_variable_names(1:n_var) )
     u_variable_names(:) = ' '
 
-
+    IF ( ALLOCATED( scaleCoeff ) ) DEALLOCATE( scaleCoeff )
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 

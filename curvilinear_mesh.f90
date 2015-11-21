@@ -21,7 +21,10 @@ MODULE curvilinear_mesh
   ! Public coordinate mapping helper functions 
   PUBLIC :: &
         channel_tanh, &
+        channel_sinh, &
+        BL_tanh, &
         cylindrical, &
+        const_aspect_cylindrical, &
         spherical    
 
 CONTAINS
@@ -44,6 +47,7 @@ CONTAINS
     USE parallel
     USE variable_mapping 
     IMPLICIT NONE
+    LOGICAL :: adapt_loc
     
     IF (par_rank.EQ.0) THEN
        PRINT *, '************** Setting up Curvilinear Mesh function ****************'
@@ -51,9 +55,17 @@ CONTAINS
 
     ! If mappings in any direction are used, all are tracked for consistency
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      adapt_loc = transform_dir(1) .EQ. 1
+      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(2) .EQ. 1
+      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(3) .EQ. 1
+      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
     END IF
 
   END SUBROUTINE curv_mesh_setup 
@@ -63,7 +75,7 @@ CONTAINS
     USE variable_mapping 
     USE wlt_trns_vars
     IMPLICIT NONE
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
     INTEGER :: i
     
     IF (ALLOCATED(n_map)) DEALLOCATE(n_map); ALLOCATE(n_map(dim))
@@ -255,18 +267,89 @@ CONTAINS
 
   ! A Tanh function for channel flow
   FUNCTION channel_tanh( x_comp, nlocal, mesh_cluster_param, stretch_dir )
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, stretch_dir
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
     REAL (pr), INTENT(IN) :: mesh_cluster_param
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_tanh         ! Mapped coordinates output
+    REAL (pr) :: R1, R2, length
+
+    ! Set up to normalize against 
+    R1 = MINVAL( x_comp(:,stretch_dir) )
+    R2 = MAXVAL( x_comp(:,stretch_dir) )
+    CALL parallel_global_sum(REALMINVAL=R1)
+    CALL parallel_global_sum(REALMAXVAL=R2)
+    length = R2 - R1
 
     channel_tanh = x_comp
     IF ( dim .GE. stretch_dir ) THEN 
-       channel_tanh(:,stretch_dir) = 1.0_pr * ( 0.0_pr + TANH( mesh_cluster_param * 0.5_pr * x_comp(:,stretch_dir)  ) / TANH( mesh_cluster_param / 2.0_pr ) )
+       channel_tanh(:,stretch_dir) = 0.5_pr + 0.5_pr * TANH( mesh_cluster_param * ( ( x_comp(:,stretch_dir) - R1 ) / length - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) 
+       channel_tanh(:,stretch_dir) = channel_tanh(:,stretch_dir) * length + R1 
     END IF
 
   END FUNCTION channel_tanh
+
+  ! A Sinh function for channel flow
+  FUNCTION channel_sinh( x_comp, nlocal, mesh_cluster_param, stretch_dir )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal, stretch_dir
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), INTENT(IN) :: mesh_cluster_param
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_sinh         ! Mapped coordinates output
+    REAL (pr) :: R1, R2, length
+
+    ! Set up to normalize against 
+    R1 = MINVAL( x_comp(:,stretch_dir) )
+    R2 = MAXVAL( x_comp(:,stretch_dir) )
+    CALL parallel_global_sum(REALMINVAL=R1)
+    CALL parallel_global_sum(REALMAXVAL=R2)
+    length = R2 - R1
+
+    channel_sinh = x_comp
+    IF ( dim .GE. stretch_dir ) THEN 
+       channel_sinh(:,stretch_dir) = 0.5_pr + 0.5_pr * SINH( mesh_cluster_param * ( ( x_comp(:,stretch_dir) - R1 ) / length - 0.5_pr  ) ) / ( SINH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) 
+       channel_sinh(:,stretch_dir) = channel_sinh(:,stretch_dir) * length + R1 
+    END IF
+
+  END FUNCTION channel_sinh
+
+
+  ! A Single-sided Tanh function for boundary layers 
+  FUNCTION BL_tanh( x_comp, nlocal, mesh_cluster_param, stretch_dir, bnd )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) ::  nlocal, &         ! Number of points
+                            stretch_dir, &    ! Direction to stretch in
+                            bnd               ! Boundary: 1 = min, 2 = max
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), INTENT(IN) :: mesh_cluster_param
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: BL_tanh         ! Mapped coordinates output
+
+    REAL (pr) :: R1, R2, length
+
+    ! Set up to normalize against 
+    R1 = MINVAL( x_comp(:,stretch_dir) )
+    R2 = MAXVAL( x_comp(:,stretch_dir) )
+    CALL parallel_global_sum(REALMINVAL=R1)
+    CALL parallel_global_sum(REALMAXVAL=R2)
+    length = R2 - R1
+
+    BL_tanh = x_comp
+    IF ( dim .GE. stretch_dir ) THEN 
+
+       IF ( bnd .EQ. 1 ) THEN
+          BL_tanh(:,stretch_dir) = 1.0_pr * ( 1.0_pr + TANH( mesh_cluster_param * ( ( BL_tanh(:,stretch_dir) - R1 )/length - 1.0_pr ) ) / ( TANH( mesh_cluster_param )+ 1.0e-10_pr ) )
+          BL_tanh(:,stretch_dir) = BL_tanh(:,stretch_dir) * length + R1 
+       ELSE IF ( bnd .EQ. 2 ) THEN
+          BL_tanh(:,stretch_dir) = 1.0_pr * ( 1.0_pr + TANH( mesh_cluster_param * ( ( R2 - BL_tanh(:,stretch_dir) )/length - 1.0_pr ) ) / ( TANH( mesh_cluster_param )+ 1.0e-10_pr ) )
+          BL_tanh(:,stretch_dir) = R2 - BL_tanh(:,stretch_dir) * length
+       END IF
+
+    END IF
+
+  END FUNCTION BL_tanh
 
   ! x_computational -> radius
   ! y_computational -> theta 
@@ -283,6 +366,31 @@ CONTAINS
     END IF
 
   END FUNCTION cylindrical 
+
+  ! x_computational -> radius
+  ! y_computational -> theta 
+  FUNCTION const_aspect_cylindrical( x_comp, nlocal )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: const_aspect_cylindrical ! Mapped coordinates output
+
+    REAL (pr) :: R1, R2
+
+    IF ( dim .GE. 2 ) THEN 
+      R1 = MINVAL( x_comp(:,1) )
+      R2 = MAXVAL( x_comp(:,1) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+
+      ! Stretching to optimize aspect ratio towards 1 everywhere 
+      const_aspect_cylindrical = x_comp
+      const_aspect_cylindrical(:,1) = R1 * exp( ( x_comp(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      const_aspect_cylindrical(:,:) = cylindrical( const_aspect_cylindrical(:,1:dim), nlocal ) 
+    END IF
+
+  END FUNCTION const_aspect_cylindrical 
 
   ! x_computational -> radius
   ! y_computational -> phi 

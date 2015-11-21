@@ -680,6 +680,7 @@ PROGRAM wavelet_transform
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
+
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
         CALL user_post_process
@@ -692,7 +693,6 @@ PROGRAM wavelet_transform
         ! what about the scales no model or cvs cases.. we still want the run time stats..
         IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
-
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -730,7 +730,6 @@ PROGRAM wavelet_transform
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
         CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
-
 
         !
         !************ Forward Wavelet Transform ****************
@@ -821,7 +820,7 @@ PROGRAM wavelet_transform
 
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
-        
+
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
            IF (par_rank.EQ.0) THEN

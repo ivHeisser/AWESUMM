@@ -236,9 +236,8 @@ PROGRAM wavelet_interpolation
      IF (ALLOCATED(u_out)) DEALLOCATE (u_out)
      IF (ALLOCATED(xx_out)) DEALLOCATE (xx_out)
      CALL  c_wlt_trns_interp_free() !
-     PRINT *, 'done'
-
   END DO !loop through stations
+  PRINT *,'c_wlt_inter is complete'
 END PROGRAM wavelet_interpolation
 
 
