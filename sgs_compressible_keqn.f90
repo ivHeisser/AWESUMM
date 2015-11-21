@@ -2,6 +2,11 @@
 ! SGS models for compressible flows
 !
 
+! ERIC: need to plumb through pre_process and initialize_ksgs
+! ERIC: need to add BCs and ICs 
+! ERIC: adapt_k 
+! ERIC: SGSD ratio 
+
 MODULE SGS_compressible_keqn
 
   USE precision
@@ -28,12 +33,17 @@ MODULE SGS_compressible_keqn
     keqn_compress_setup_pde, &              ! Set up the variable counts
     keqn_compress_finalize_setup_pde, &     ! Set up the pde variable mappings (adapt, interpolate, save, etc.)
     keqn_compress_model_setup, &
+    keqn_compress_pre_process, &
     keqn_compress_rhs, &
     keqn_compress_drhs, &
     keqn_compress_drhs_diag, &
-    calc_keqn_eddy_visc
+    calc_keqn_eddy_visc, &
+    initialize_ksgs
 
-  PRIVATE :: calcStrainRateTensors, calc_u_tau, calc_sgs_production
+  PRIVATE :: calcStrainRateTensors, calc_u_tau, calc_sgs_production, &
+      calc_keqn_momentum_closure, calc_keqn_thermal_closure, &
+      calc_keqn_triple_corr_closure, calc_keqn_dissipation_closure, &
+      calc_keqn_p_dilat, symm_tensor_contract3D   
 
   INTEGER, PRIVATE :: adaptk_compress
   REAL (pr), PRIVATE :: ksgs_compress_scale
@@ -115,19 +125,19 @@ CONTAINS
 
     call input_integer ('C_f_type',C_f_type,'stop', &
       ' C_f_type ! 0 - 5, Type (off, constant, dynamic/clipped, dynamic) of coefficient, 10 for DSM')
-    IF(C_f_type.LT. 0 .OR. C_f_type .GT. 3) CALL error('Invalid selection for C_f_type')
+    IF(C_f_type.LT. 0 .OR. C_f_type .GT. 5 ) CALL error('Invalid selection for C_f_type')
 
     call input_integer ('C_diss_sol_type',C_diss_sol_type,'stop', &
       ' C_diss_sol_type ! 0 - 5, Type (off, constant, dynamic/clipped, dynamic) of coefficient')
-    IF(C_diss_sol_type .LT. 0 .OR. C_diss_sol_type .GT. 3) CALL error('Invalid selection for C_diss_sol_type')
+    IF(C_diss_sol_type .LT. 0 .OR. C_diss_sol_type .GT. 5) CALL error('Invalid selection for C_diss_sol_type')
 
     call input_integer ('C_diss_dilat_type',C_diss_dilat_type,'stop', &
       ' C_diss_dilat_type ! 0 - 5, Type (off, constant, dynamic/clipped, dynamic) of coefficient')
-    IF(C_diss_dilat_type.LT. 0 .OR. C_diss_dilat_type .GT. 3) CALL error('Invalid selection for C_diss_dilat_type')
+    IF(C_diss_dilat_type.LT. 0 .OR. C_diss_dilat_type .GT. 5) CALL error('Invalid selection for C_diss_dilat_type')
 
     call input_integer ('C_pi_type',C_pi_type,'stop', &
       ' C_pi_type ! 0 - 3, Type (off, constant, dynamic/clipped, dynamic) of coefficient, 10 for YBIII')
-    IF(C_pi_type .LT. 0 .OR. C_pi_type .GT. 3) CALL error('Invalid selection for c_pi_type')
+    IF(C_pi_type .LT. 0 .OR. C_pi_type .GT. 1) CALL error('Invalid selection for c_pi_type')
 
     ! Fixed coefficients
     call input_real ('Cs_in',Cs_in,'stop', &
@@ -262,6 +272,17 @@ CONTAINS
     nlocal_last = nlocal
   END SUBROUTINE  keqn_compress_model_setup
 
+  SUBROUTINE keqn_compress_pre_process( u_int, nlocal )
+    USE variable_mapping 
+    USE equations_compressible_vars
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION( nlocal,n_integrated ), INTENT(INOUT) :: u_int
+
+    ! Clip ksgs to positive, realizable values
+    u_int(:,n_var_k) = MAX(0.0_pr,u_int(:,n_var_k)) 
+
+  END SUBROUTINE keqn_compress_pre_process
 
   SUBROUTINE keqn_compress_rhs( keqn_rhs,u_int, meth )
     USE error_handling 
@@ -582,7 +603,7 @@ CONTAINS
     ! ------------------- Calculate Residual coefficients ------------------------
 
 
-    IF(C_f_type .EQ.coeff_off) THEN
+    IF(C_f_type .EQ. coeff_off) THEN
        C_f = 0.0_pr
     ELSE IF (C_f_type .EQ. coeff_const) THEN
        C_f = C_f_in
@@ -607,17 +628,143 @@ CONTAINS
           C_f = tmp_array(:,1)/tmp_array(:,2)
        END WHERE
 
-       IF (C_f_type .EQ. 2 .OR. C_f_type .EQ. 4) THEN
+       IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Bar_clip ) THEN
           C_f(:) = MAX(C_f, C_f_limit(1))
           C_f(:) = MIN(C_f, C_f_limit(2))
        END IF
        CALL print_extrema( C_f, nwlt, 'LDKM: c_f (should probably be positive for stability)')
     END IF
 
+    ! Solonoidal and Dilatational dissipation
+    IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn &
+        .OR. C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
+
+      ! Leonard/Modeled(:,1) -> solonoidal dissipation coefficient
+      ! Leonard/Modeled(:,2) -> dilatational dissipation coefficient
+      ! ERIC: check the velocity gradient
+      CALL calc_keqn_dissipation_closure( Leonard_vect(:,1), Modeled_vect(:,1), Leonard_vect(:,2), Modeled_vect(:,2), u_int, ksts, du(1:dim,:,1:dim), S_ij_traceless ) 
+    END IF
+
+    ! Solonoidal coefficient
+    IF( C_diss_sol_type .EQ. coeff_off ) THEN
+       C_diss_sol = 0.0_pr
+    ELSE IF (C_diss_sol_type .EQ. coeff_const ) THEN
+       C_diss_sol = C_diss_sol_in
+    ELSE IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn ) THEN 
+
+        ! Closed equation, since these are scalars, so do not need least squares approach
+        tmp_array(:,1) = Leonard_vect(:,1)
+        tmp_array(:,2) = Modeled_vect(:,1)
+
+        !Model Coefficient:
+        IF (filt_C) THEN  !ERIC: reduce to single filter call
+          !CALL mdl_filt_by_type(E_s,1,TESTfilter)
+          !CALL mdl_filt_by_type(F_s,1,TESTfilter)
+          CALL local_lowpass_filt( tmp_array(:,1:2), j_lev, nwlt, 2, 1, 2,&
+               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+        END IF
+
+        WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+          C_diss_sol = 0.0_pr
+        ELSEWHERE
+          C_diss_sol = tmp_array(:,1)/tmp_array(:,2)  
+        END WHERE
+
+       IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Bar_clip ) THEN
+          C_diss_sol(:) = MAX(C_diss_sol, C_diss_sol_limit(1))
+          C_diss_sol(:) = MIN(C_diss_sol, C_diss_sol_limit(2))
+       END IF
+       CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
+
+    END IF
+
+    ! Dilatational coefficient
+    IF( C_diss_dilat_type .EQ. coeff_off ) THEN
+       C_diss_dilat = 0.0_pr
+    ELSE IF (C_diss_dilat_type .EQ. coeff_const ) THEN
+       C_diss_dilat = C_diss_dilat_in
+    ELSE IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
+        .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN 
+
+        ! Closed equation, since these are scalars, so do not need least squares approach
+        tmp_array(:,1) = Leonard_vect(:,2)
+        tmp_array(:,2) = Modeled_vect(:,2)
+
+        !Model Coefficient:
+        IF (filt_C) THEN  !ERIC: reduce to single filter call
+          !CALL mdl_filt_by_type(E_s,1,TESTfilter)
+          !CALL mdl_filt_by_type(F_s,1,TESTfilter)
+          CALL local_lowpass_filt( tmp_array(:,1:2), j_lev, nwlt, 2, 1, 2,&
+               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+        END IF
+
+        WHERE ( tmp_array(:,2) .LE. 0.0_pr)  !Clipping to avoid NaN and negative (unrealizable) values
+          C_diss_dilat = 0.0_pr
+        ELSEWHERE
+          C_diss_dilat = tmp_array(:,1)/tmp_array(:,2)  
+        END WHERE
+
+       IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Bar_clip ) THEN
+          C_diss_dilat(:) = MAX(C_diss_dilat, C_diss_dilat_limit(1))
+          C_diss_dilat(:) = MIN(C_diss_dilat, C_diss_dilat_limit(2))
+       END IF
+       CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
+
+    END IF
 
 
+    ! Pressure coefficient
+    IF( C_pi_type .EQ. coeff_off ) THEN
+       C_pi = 0.0_pr
+    ELSE IF (C_pi_type .EQ. coeff_const ) THEN
+       C_pi = C_pi_in
+    END IF
 
   END SUBROUTINE calc_keqn_eddy_visc
+
+  ! Initialize Ksgs by krts
+  SUBROUTINE initialize_ksgs( u_int, background_ksgs ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (INOUT)    :: u_int
+    REAL (pr), INTENT(IN) :: background_ksgs
+    REAL (pr), DIMENSION (1:nwlt,1:4)         :: filt_in  
+    REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard 
+    INTEGER :: idim
+
+    IF ( dim .NE. 3 ) CALL error('Can only initialize ksgs <- krts for dim .EQ. 3')
+
+    !Test filter to calculate L
+    filt_in(:,1:3) = u_int(:,n_mom(1:3))  !rho*u
+
+    CALL mdl_filt_by_type(filt_in(:,1:3),3,TESTfilter)
+
+    !Ordering corresponds with Sij 
+    Leonard(:,1) = -filt_in(:,1)*filt_in(:,1)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
+    Leonard(:,2) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
+    Leonard(:,3) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
+
+    filt_in(:,1) = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
+    filt_in(:,2) = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
+    filt_in(:,3) = u_int(:,n_mom(3))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*w*w 
+    
+    CALL mdl_filt_by_type(filt_in(:,1:3),3,TESTfilter)
+
+    DO idim = 1,3
+      Leonard(:,idim) = Leonard(:,idim) + filt_in(:,idim)
+    END DO
+    !L_ij diagonal terms determined
+
+    ! Modeled tensor for Germano equality
+    ! Krts
+    u_int(:,n_var_k) = 0.5_pr*SUM( Leonard(:,1:3), DIM=2 ) 
+    u_int(:,n_var_k) = MAX( u_int(:,n_var_k) , u_int(:,n_den)*background_ksgs ) 
+
+  END SUBROUTINE initialize_ksgs 
 
   ! Keqn based eddy viscosity: possibly need 
   SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
