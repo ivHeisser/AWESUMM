@@ -406,11 +406,11 @@ CONTAINS
 
        ! ENERGY
        shift=(n_eng-1)*nwlt
-       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - dF(jshift,:,j)
+       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - dF(jshift+1,:,j)
 
        ! KSGS 
        shift=(n_var_k-1)*nwlt
-       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - dF(jshift + 1,:,j)
+       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - dF(jshift+2,:,j)
     END DO
 
     !ADDITIONAL TERMS
@@ -466,6 +466,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard_vect, modeled_vect     ! LHS and RHS of Germano equality for temperature conduction triple correlation closure
 
     INTEGER :: i, l
+
+    CALL print_extrema( u_int(:,n_var_k), nwlt, 'ksgs (calc eddy visc)')
 
     !calculate native quantities  ! ERIC: put in helper functions 
     DO i = 1,dim
@@ -536,7 +538,7 @@ CONTAINS
 
     END IF 
 
-    mu_t_out = Cs * u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
+    mu_t_out = Cs * u_int(:,n_den) * SQRT( u_int(:,n_var_k) / u_int(:,n_den) ) 
     IF (deltaMij) mu_t_out = mu_t_out * delta
 
     IF(Pra_t_type .EQ. coeff_off) THEN
@@ -587,7 +589,7 @@ CONTAINS
     END IF
 
 
-    kk_t_out = cp_field(:) * u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
+    kk_t_out = cp_field(:) * u_int(:,n_den) * SQRT( u_int(:,n_var_k) / u_int(:,n_den) ) 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. coeff_off ) kk_t_out = 0.0_pr 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. coeff_off ) kk_t_out = Cs/Pra_t * kk_t_out
     IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
@@ -738,13 +740,14 @@ CONTAINS
 
     !Test filter to calculate L
     filt_in(:,1:3) = u_int(:,n_mom(1:3))  !rho*u
+    filt_in(:,4)   = u_int(:,n_den)       !rho
 
-    CALL mdl_filt_by_type(filt_in(:,1:3),3,TESTfilter)
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
 
     !Ordering corresponds with Sij 
-    Leonard(:,1) = -filt_in(:,1)*filt_in(:,1)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
-    Leonard(:,2) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
-    Leonard(:,3) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
+    Leonard(:,1) = -filt_in(:,1)*filt_in(:,1)/filt_in(:,4)  !(rho*u)(rho*u)/(rho)
+    Leonard(:,2) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,4)  !(rho*v)(rho*v)/(rho)
+    Leonard(:,3) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,4)  !(rho*w)(rho*w)/(rho)
 
     filt_in(:,1) = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
     filt_in(:,2) = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
@@ -761,6 +764,8 @@ CONTAINS
     ! Krts
     u_int(:,n_var_k) = 0.5_pr*SUM( Leonard(:,1:3), DIM=2 ) 
     u_int(:,n_var_k) = MAX( u_int(:,n_var_k) , u_int(:,n_den)*background_ksgs ) 
+
+    CALL print_extrema( u_int(:,n_var_k), nwlt, 'INITIALIZE: ksgs')
 
   END SUBROUTINE initialize_ksgs 
 

@@ -198,7 +198,6 @@ CONTAINS
 
     ! Allocate eddy viscosity terms in the compressible equations always, since they are interspersed in the pde operators
     IF ( nlocal /= nlocal_last) THEN
-
       IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
                                        ALLOCATE(   mu_turb(1:nlocal) )
       mu_turb = 0.0_pr
@@ -282,14 +281,13 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
     IF( use_comp_eddy_visc .AND. save_eddy_visc ) THEN 
-      u(:,n_var_mu_t) = mu_turb(:) 
+      IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_t) = mu_turb(:) 
     END IF
 
     IF( use_comp_eddy_visc .AND. save_diss_ratio ) THEN
-
-      u(:,n_var_mu_ratio) = mu_turb(:) / calc_dynamic_viscosity(u)  
-      u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
-      IF(Nspec .GT. 1 ) u(:,n_var_bD_ratio) = bD_turb(:) / calc_spec_diffusion(u)  
+      IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_ratio) = mu_turb(:) / calc_dynamic_viscosity(u)  
+      IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
+      IF(Nspec .GT. 1 .AND. ALLOCATED(bD_turb)) u(:,n_var_bD_ratio) = bD_turb(:) / calc_spec_diffusion(u)  
 
     END IF
 

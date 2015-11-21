@@ -262,9 +262,9 @@ CONTAINS
         u(:,n_mom(idim)) = u(:,n_mom(idim)) * EXP( -ABS(x(:,2) ) )
      END DO
 
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.1_pr, 3423, DEFINE_Y = 0.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.1_pr, 234463, DEFINE_Y = 0.0_pr )
-     IF(dim .GE.3) CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.1_pr, 233, DEFINE_Y = 0.0_pr )
+     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 1000, 0.1_pr, 3423, DEFINE_Y = 0.0_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 1000, 0.1_pr, 234463, DEFINE_Y = 0.0_pr )
+     IF(dim .GE.3) CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 1000, 0.1_pr, 233, DEFINE_Y = 0.0_pr )
 
      ! Shear layer profile
      u(:,n_mom(1)) = u(:,n_mom(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
@@ -303,8 +303,14 @@ CONTAINS
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
 
   IF ( use_freund_damping ) THEN
-    freund_damping_target(1,1:dim,n_den)    = 0.0_pr ! Min
-    freund_damping_target(2,1:dim,n_den)    = 1.0_pr ! Max
+    IF(Nspec .GT. 1) THEN
+      freund_damping_target(1,1:dim,n_den)    = MW_in(Nspec)/MW_in(1)!0.0_pr ! Min
+      freund_damping_target(2,1:dim,n_den)    = 1.0_pr ! Max
+      freund_damping_target(2,1:dim,n_spc(:)) = 0.0_pr 
+      freund_damping_target(2,1:dim,n_spc(1)) = 1.0_pr 
+    ELSE
+      freund_damping_target(1:2,1:dim,n_den) = 1.0_pr 
+    END IF
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
     freund_damping_target(1,1:dim,n_mom(1)) = -freund_damping_target(1,1:dim,n_den)
     freund_damping_target(2,1:dim,n_mom(1)) = freund_damping_target(2,1:dim,n_den)
