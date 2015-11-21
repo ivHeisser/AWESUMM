@@ -659,7 +659,7 @@ CONTAINS
       ! Lij and Mij
       CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
     
-      ! Lij and Mij traceless   ERIC: traceless helper function?
+      ! Lij and Mij traceless   ERIC: Why is this done? check Lilly's paper.  traceless helper function?
       tmp_array(:,1) = Leonard_stress(:,1) + Leonard_stress(:,2) + Leonard_stress(:,3)
       DO i = 1,3
         Leonard_stress(:,i) = Leonard_stress(:,i) - tmp_array(:,1) / 3.0_pr 
