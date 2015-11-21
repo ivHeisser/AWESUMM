@@ -46,14 +46,11 @@ CONTAINS
     IF ( use_freund_damping .OR. use_freund_convect ) THEN
       call input_real_vector ('zone_thickness',zone_input(1:2*dim),2*dim,'stop',' zone_thickness: Freund zone thickness (xmin,xmax,ymin etc.)')
       zone_thickness = 0.0_pr
-      PRINT *, 'zone_thickness'
       DO idim = 1,dim
         shift = (idim - 1)*2
         zone_thickness(1:2,idim) = zone_input(shift+1:shift+2)
-print *, zone_thickness(1:2,idim)
       END DO
     END IF
-print *, 'zone_thickness', zone_thickness
 
     IF ( use_freund_damping ) THEN 
       call input_real('coeff_damping',coeff_damping,'stop',' coeff_damping: damping coefficient for Freund BC')
