@@ -106,6 +106,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -404,6 +405,7 @@ END SUBROUTINE user_initial_conditions
   ! y0
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -458,6 +460,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) 
                    END IF
                 END IF
              END IF
@@ -468,6 +472,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -516,6 +521,8 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
              END IF
@@ -529,6 +536,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    USE sgs_compressible 
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
@@ -549,8 +557,6 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    
-
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -569,6 +575,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    END IF
                 END IF
@@ -785,56 +793,6 @@ END SUBROUTINE user_initial_conditions
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    IF (imask_obstacle) THEN
-       !Type of obstacle
-       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       call input_logical ('vp',vp,'stop','volume penalization to be used')
-       
-       !obstacle inputs for distance function
-       call input_real ('xw',xw,'stop', 'wedge apex')
-       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
-       call input_real ('xsp',xsp,'stop', 'sphere center x')
-       call input_real ('ysp',ysp,'stop', 'sphere center y')
-       call input_real ('rsp',rsp,'stop', 'sphere radius')
-       
-       call input_real ('xwall',xwall,'stop', 'wall position')
-       
-       ! multiple spheres parameters
-       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
-
-       smooth_dist = .FALSE. ! default value
-       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
-    
-       deltadel_loc = 1.0_pr
-       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
-
-
-       !brinkman parameters
-       call input_real ('eta_b',eta_b,'stop',' penalization parameter') !also for volume penalization
-       call input_real ('eta_c',eta_c,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
-       
-       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-
-
-       !eric's support parameters
-       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
-       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
-       !Nurlybek's support parameters
-       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
-       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
-       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
-       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
-
-       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
-       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
-    END IF
-     
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
@@ -1084,6 +1042,12 @@ END SUBROUTINE user_initial_conditions
        Re_tau     = SUM(Re_tau_hist    )/20.0_pr
     END IF
 
+
+
+
+       IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
+
+
        IF (modczn) THEN
           IF (t>tczn) THEN
              modczn=.FALSE.
@@ -1127,7 +1091,6 @@ END SUBROUTINE user_initial_conditions
           END IF  
        END IF
 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
 
   END SUBROUTINE user_additional_vars
 

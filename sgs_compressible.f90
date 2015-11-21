@@ -41,8 +41,8 @@ MODULE SGS_compressible
     calc_NS_momentum_residual 
 
   ! Eddy viscosity
-  LOGICAL, PRIVATE :: save_eddy_visc, save_SGSD
-  INTEGER, PRIVATE :: n_var_mu_t  
+  LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE.
+  INTEGER, PRIVATE :: n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio 
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -88,6 +88,7 @@ CONTAINS
       IF( use_comp_eddy_visc ) THEN 
         call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
         call input_logical ('save_SGSD',save_SGSD,'stop','save_SGSD: save the subgrid scale dissipations (SijTij, QkRk, DkSk)') 
+        call input_logical ('save_diss_ratio',save_diss_ratio,'stop','save_diss_radio: save modeled to physical dissipation ratios')
       END IF
 
       ! Fixed Smagorinsky
@@ -144,6 +145,16 @@ CONTAINS
         CALL keqn_compress_setup_pde  
       END IF
 
+      ! Save eddy viscosity dissipation ratios.  Not applicable non eddy-viscosity models.
+      IF( use_comp_eddy_visc .AND. save_diss_ratio ) THEN
+        CALL register_var( 'Mu_ratio',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'Kappa_ratio',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        IF (Nspec .GT. 1) CALL register_var( 'SpecDiff_ratio',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
    END SUBROUTINE  sgs_compress_setup_pde
 
 
@@ -160,6 +171,10 @@ CONTAINS
         CALL keqn_compress_finalize_setup_pde  
       END IF
    
+      n_var_mu_ratio = get_index( 'Mu_ratio' )
+      n_var_kk_ratio = get_index( 'Kappa_ratio' )
+      IF(Nspec .GT. 1)n_var_bD_ratio = get_index( 'SpecDiff_ratio' )
+
    END SUBROUTINE  sgs_compress_finalize_setup_pde
 
     !
@@ -270,6 +285,14 @@ CONTAINS
       u(:,n_var_mu_t) = mu_turb(:) 
     END IF
 
+    IF( use_comp_eddy_visc .AND. save_diss_ratio ) THEN
+
+      u(:,n_var_mu_ratio) = mu_turb(:) / calc_dynamic_viscosity(u)  
+      u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
+      IF(Nspec .GT. 1 ) u(:,n_var_bD_ratio) = bD_turb(:) / calc_spec_diffusion(u)  
+
+    END IF
+
   END SUBROUTINE sgs_compress_additional_vars
 
 
@@ -283,10 +306,24 @@ CONTAINS
     INTEGER,                                    INTENT (IN)    :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
 
+    LOGICAL,   SAVE                      :: init_flag = .TRUE. !true if we are initializing the model
+
+    ! Any initializations involving delta(:), which is not set up in time for the initial conditions
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs .AND. init_flag ) THEN
+      CALL initialize_ksgs( u_in ) 
+    END IF
+
+    ! Any stepwise pre_process
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+      CALL keqn_compress_pre_process( u_in, nlocal )
+    END IF
+
+    ! Calculation of forcing terms
     IF ( use_comp_eddy_visc ) THEN 
        CALL calc_eddy_viscosity( u_in ) 
     END IF
 
+    init_flag = .FALSE.
 
   END SUBROUTINE sgs_compress_force
 

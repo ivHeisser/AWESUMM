@@ -74,24 +74,84 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #---------- Compressible SCALES ---------
 #
-sgsmodel_compress = 0   # 1: const coeff smagorinsky
+sgsmodel_compress = 0   # 0-off, 1-fixSM, 2-RBEVM, 3-LDKM
 
 # Eddy viscosity
 save_eddy_visc = F
-pr_turb = 1.0           # pr_turb: Fixed turbulent Prandtl number
-sc_turb = 1.0           # sc_turb: Fixed turbulent Schmidt number
-
-# Constant Coefficient Smagorinsky
-cs_input = 0.09        # cs_input: Constant Smagorinsky coefficient
+save_SGSD = F
+save_diss_ratio = F   # save_diss_ratio: save ratio of modeled dissipation to physical
 
 # Residual-based eddy viscosity model (RBEVM)
 Kolmog_const = 1.4        # Kolmog_const: Kolmogorev constant in the modeled coefficient computation
 modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated
 
-# K-eqn Eddy viscosity 
-adaptk_compress = 0     # adaptk_compress: adapt on the compressible rho*ksgs variable
+# K-eqn Eddy viscosity
+#   Coefficient types: 0-off, 1-const, 2-Germano,clipped, 3-germano, 4-Bardina,clipped 5-Bardina
+    Cs_type           = 2
+    Pra_t_type        = 2
+    q_coeff_type      = 2
+    Sc_t_type         = 1
+    C_f_type          = 1
+    C_diss_sol_type   = 1
+    C_diss_dilat_type = 1
+    C_pi_type         = 0
+#   Constant coeffs 
+    Cs_in           = 0.09  # Also used for fixed smagorinsky
+    Ciso_in         = 0.09  
+    Pra_t_in        = 1.0   # Also used for fixed smagorinsky
+    Sc_t_in         = 1.0   # Also used for fixed smagorinsky
+    C_f_in          = 0.09
+    C_diss_sol_in   = 0.09
+    C_diss_dilat_in = 0.09
+    C_pi_in         = 0.0
+#   Coeff limits 
+    Cs_limit           = -1.0,1.0
+    Ciso_limit         = 0.0, 1.0
+    Pra_t_limit        = 0.0, 10.0
+    Sc_t_limit         = 0.0, 1.0
+    C_f_limit          = 0.0, 1.0
+    C_diss_sol_limit   = 0.0, 1.0
+    C_diss_dilat_limit = 0.0, 1.0
+    C_pi_limit         = 0.0, 0.0 
+adaptk = F                # adaptk: adapt on the compressible rho*ksgs variable
+ksgs_compress_scale = 1.0 # ksgs_compress_scale: Scale coefficient for ksgs adaptation
+
+filt_C = T      # use lowpass filtering for pseudo-volume averaging of coefficients
+preclip_K = T   # preclip_K ! clip Ksgs to positive values in pre-processing')
+
+background_ksgs = 1.0e-6  # background_ksgs: Background value for initialization with krts
 
 ###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  F i l t e r    T y p e s
+#
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
+                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
+                                #                5 - 2eps + adjacent zone,
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+                                #                7 - u > eps_explicit filter
+                                #                8 - u > eps_explicit filter + adjecent zone
+                                #                9 - u > 2eps_explicit filter
+                                #               10 - u > 2eps_explicit filter + adjecent zone
+mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+mdl_filt_type_test = 6          # dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 1 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
+
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
+
+Mcoeff =  2.0           # Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+              # Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
+###############################################################################################################################################################
+
 
 ###############################################################################################################################################################
 # Case Specific LES Parameters
@@ -199,22 +259,6 @@ tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
-
-###############################################################################################################################################################
-#  F i l t e r    T y p e s
-#
-                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
-                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
-                                #                5 - 2eps + adjacent zone,
-                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
-                                #                7 - u > eps_explicit filter
-                                #                8 - u > eps_explicit filter + adjecent zone
-                                #                9 - u > 2eps_explicit filter
-                                #               10 - u > 2eps_explicit filter + adjecent zone
-mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
-ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-###############################################################################################################################################################
-
 
 ###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s

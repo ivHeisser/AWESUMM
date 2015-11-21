@@ -2,11 +2,6 @@
 ! SGS models for compressible flows
 !
 
-! ERIC: need to plumb through pre_process and initialize_ksgs
-! ERIC: need to add BCs and ICs 
-! ERIC: adapt_k 
-! ERIC: SGSD ratio 
-
 MODULE SGS_compressible_keqn
 
   USE precision
@@ -45,8 +40,7 @@ MODULE SGS_compressible_keqn
       calc_keqn_triple_corr_closure, calc_keqn_dissipation_closure, &
       calc_keqn_p_dilat, symm_tensor_contract3D   
 
-  INTEGER, PRIVATE :: adaptk_compress
-  REAL (pr), PRIVATE :: ksgs_compress_scale
+  REAL (pr), PRIVATE :: ksgs_compress_scale, background_ksgs
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -102,9 +96,11 @@ CONTAINS
   SUBROUTINE keqn_compress_read_input()
     IMPLICIT NONE
 
-    call input_integer ('adaptk_compress',adaptk_compress,'stop',' adaptk_compress: adapt on the compressible rho*ksgs variable') 
     ! ERIC: make sure these scales are added
+    call input_logical ('adaptk', adaptk,'stop','adaptk: T to adapt on compressible rho*ksgs')
     call input_real ('ksgs_compress_scale',ksgs_compress_scale,'stop','ksgs_compress_scale: Scale coefficient if ksgs is to be adapted on')
+
+    call input_real ('background_ksgs',background_ksgs,'stop','background_ksgs: backround value used with krts to initialize field') 
 
     ! Coefficient types
     call input_integer ('Cs_type',Cs_type,'stop', &
@@ -211,7 +207,7 @@ CONTAINS
          PRINT *, '*****************************************************'
       END IF
 
-      CALL register_var( 'Rho_Ksgs',  integrated=.TRUE.,  adapt=(/adaptk_compress .GT. 0,adaptk_compress .GT. 0/),   interpolate=(/.TRUE.,.TRUE./), &
+      CALL register_var( 'Rho_Ksgs',  integrated=.TRUE.,  adapt=(/adaptk, adaptk/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
 
    END SUBROUTINE  keqn_compress_setup_pde
@@ -226,7 +222,9 @@ CONTAINS
       IMPLICIT NONE
 
       n_var_K = get_index('Rho_Ksgs')
-   
+  
+      IF( adaptk ) scaleCoeff( n_var_k ) = ksgs_compress_scale
+ 
    END SUBROUTINE  keqn_compress_finalize_setup_pde
 
     !
@@ -280,7 +278,7 @@ CONTAINS
     REAL (pr), DIMENSION( nlocal,n_integrated ), INTENT(INOUT) :: u_int
 
     ! Clip ksgs to positive, realizable values
-    u_int(:,n_var_k) = MAX(0.0_pr,u_int(:,n_var_k)) 
+    IF(preclip_K)u_int(:,n_var_k) = MAX(0.0_pr,u_int(:,n_var_k)) 
 
   END SUBROUTINE keqn_compress_pre_process
 
@@ -589,12 +587,13 @@ CONTAINS
     END IF
 
 
-    kk_t_out = u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
+    kk_t_out = cp_field(:) * u_int(:,n_den) * SQRT( u_int(:,n_den) / u_int(:,n_var_k) ) 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .EQ. coeff_off ) kk_t_out = 0.0_pr 
     IF(q_coeff_type .EQ.1 .AND. Pra_t_type .NE. coeff_off ) kk_t_out = Cs/Pra_t * kk_t_out
     IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
     IF(q_coeff_type .EQ.3) kk_t_out = Pra_t * kk_t_out
     IF (deltaMij) kk_t_out = kk_t_out * delta
+    
 
     CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
     CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
@@ -726,12 +725,11 @@ CONTAINS
   END SUBROUTINE calc_keqn_eddy_visc
 
   ! Initialize Ksgs by krts
-  SUBROUTINE initialize_ksgs( u_int, background_ksgs ) 
+  SUBROUTINE initialize_ksgs( u_int ) 
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (INOUT)    :: u_int
-    REAL (pr), INTENT(IN) :: background_ksgs
     REAL (pr), DIMENSION (1:nwlt,1:4)         :: filt_in  
     REAL (pr), DIMENSION (1:nwlt,1:3)         :: Leonard 
     INTEGER :: idim

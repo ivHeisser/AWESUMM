@@ -116,6 +116,8 @@ MODULE equations_compressible
   ! Helper functions
   PUBLIC :: &
     calc_dynamic_viscosity, &
+    calc_conductivity, &
+    calc_spec_diffusion, &
     fraction_avg1, &
     fraction_avg2, &
     fraction_avg3
@@ -2024,6 +2026,27 @@ CONTAINS
 
   END FUNCTION calc_dynamic_viscosity
 
+  ! Calculating thermal conductivity
+  PURE FUNCTION calc_conductivity( u_int )
+    USE variable_mapping
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (nwlt) :: calc_conductivity
+
+    CALL fraction_avg1( calc_conductivity, kk_in(:), u_int )
+
+  END FUNCTION calc_conductivity
+
+  ! Calculating viscosity
+  PURE FUNCTION calc_spec_diffusion( u_int )
+    USE variable_mapping
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (nwlt) :: calc_spec_diffusion
+
+    CALL fraction_avg1( calc_spec_diffusion, bD_in(:), u_int )
+
+  END FUNCTION calc_spec_diffusion
 
   ! Routines for species averaging
   PURE SUBROUTINE fraction_avg1( avg1, qty_in1, ulocal )

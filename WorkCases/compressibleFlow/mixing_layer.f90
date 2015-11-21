@@ -808,6 +808,7 @@ END SUBROUTINE user_initial_conditions
   !
   SUBROUTINE user_additional_vars( t_local, flag )
     USE penalization
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -817,6 +818,7 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars(t_local,flag)  
 
 
        IF (modczn) THEN
