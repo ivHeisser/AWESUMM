@@ -38,6 +38,7 @@ MODULE SGS_compressible_keqn
 
   PRIVATE :: calcStrainRateTensors, calc_u_tau, calc_sgs_production, &
       calc_keqn_momentum_closure, calc_keqn_thermal_closure, &
+      calc_keqn_momentum_closure_OPT, &
       calc_keqn_triple_corr_closure, calc_keqn_dissipation_closure, &
       calc_keqn_p_dilat, symm_tensor_contract3D   
 
@@ -947,7 +948,7 @@ CONTAINS
 
   END SUBROUTINE initialize_ksgs 
 
-  ! Keqn based eddy viscosity: possibly need 
+  ! Germano dynamic method for determining momentum closure terms 
   SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
     USE equations_compressible 
     USE variable_mapping 
@@ -1001,7 +1002,7 @@ CONTAINS
     filt_in(:,6) = u_int(:,n_mom(2))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*v*w 
     
     filt_in(:,7) = MAX(u_int(:,n_var_k),0.0_pr)   ! Ride along to minimize filtering operations
-    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+    CALL mdl_filt_by_type(filt_in(:,1:7),7,TESTfilter)
 
     DO j = 1,6
       Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j)
@@ -1036,6 +1037,97 @@ CONTAINS
     END IF
 
   END SUBROUTINE calc_keqn_momentum_closure
+
+  ! Germano dynamic method for determining momentum closure terms 
+  SUBROUTINE calc_keqn_momentum_closure_OPT( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (1:nwlt),   INTENT (OUT)   :: ksts_out
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
+
+    REAL (pr), DIMENSION (1:nwlt,1:16)         :: filt_in  ! Increased size to allow for an extra field to filter
+    REAL (pr), DIMENSION (1:nwlt)             :: rho_test
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: S2_ij, smod2
+
+    INTEGER :: i,j
+
+    !Coefficient numerator/denominator calculated in SUBROUTINE GM_terms
+    !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
+    !ERIC: check all sign conventions       
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    !Test filter to calculate L
+    filt_in(:,1) = u_int(:,n_den)  !rho 
+    filt_in(:,2:4) = u_int(:,n_mom(1:3))  !rho*u
+    !filt_in(:,5) = u_in(:,n_var_k)/u_in(:,1)  !possibly filter rho*k_sgs if ksgs2 is no longer needed
+
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
+    rho_test(:)  = filt_in(:,1) !need this variable in many other calculations
+
+    ! An intermediate quantity, this prevents function dedicated to Lij
+    ! Favre average velocities, and compute Sij_test, Smod_test ERIC: (does this commute across differential operator)
+    DO i=1,3
+      Leonard_out(:,i) = filt_in(:,i+1)/rho_test
+    END DO
+    CALL Sij( Leonard_out(:,1:3), nwlt, S2_ij, Smod2, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
+
+
+    !Ordering corresponds with Sij 
+    Leonard_out(:,1) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
+    Leonard_out(:,2) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
+    Leonard_out(:,3) = -filt_in(:,4)*filt_in(:,4)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
+    Leonard_out(:,4) = -filt_in(:,2)*filt_in(:,3)/filt_in(:,1)  !(rho*u)(rho*v)/(rho)
+    Leonard_out(:,5) = -filt_in(:,2)*filt_in(:,4)/filt_in(:,1)  !(rho*u)(rho*w)/(rho)
+    Leonard_out(:,6) = -filt_in(:,3)*filt_in(:,4)/filt_in(:,1)  !(rho*v)(rho*w)/(rho)
+
+    ! Leonard terms
+    filt_in(:,1) = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
+    filt_in(:,2) = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
+    filt_in(:,3) = u_int(:,n_mom(3))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*w*w 
+    filt_in(:,4) = u_int(:,n_mom(1))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*u*v 
+    filt_in(:,5) = u_int(:,n_mom(1))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*u*w 
+    filt_in(:,6) = u_int(:,n_mom(2))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*v*w 
+    
+    filt_in(:,7) = MAX(u_int(:,n_var_k),0.0_pr)   ! Ride along to minimize filtering operations
+    CALL mdl_filt_by_type(filt_in(:,1:7),7,TESTfilter)
+
+    DO j = 1,6
+      Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j)
+    END DO
+    !L_ij is determined, Verified 8/18/13 
+
+
+    ! Modeled tensor for Germano equality
+    ! Ksts
+    ksts_out = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
+    ksts_out = MAX(ksts_out,0.0_pr) 
+
+    DO j = 1,6
+      filt_in(:,j) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)))*(S_ij_traceless(:,j)  ) !rho sqrt(k) S_ij   
+    END DO
+    IF(deltaMij)  THEN  !Mirrored off of Guliano's code
+      DO j=1,6
+        filt_in(:,j) = delta(:)*filt_in(:,j)
+      END DO
+    END IF
+
+    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+
+    IF (deltaMij) THEN
+      DO i=1,6
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
+      END DO
+    ELSE
+      DO i=1,6
+        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
+      END DO
+    END IF
+
+  END SUBROUTINE calc_keqn_momentum_closure_OPT
+
 
   ! Keqn: Kj and Nj, closure terms for dynamic coefficient [Pra_t, 1/Pra_t, C/Pra_t] 
   SUBROUTINE calc_keqn_thermal_closure( Leonard_out, Modeled_out, u_int, cv_field, ksts ) 
