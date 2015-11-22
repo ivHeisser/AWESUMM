@@ -658,13 +658,9 @@ CONTAINS
       !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
 
       ! Lij and Mij
-      CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
-    
-      ! Lij and Mij traceless   ERIC: Why is this done? check Lilly's paper.  traceless helper function?
-      !tmp_array(:,1) = Leonard_stress(:,1) + Leonard_stress(:,2) + Leonard_stress(:,3)
-      !DO i = 1,3
-      !  Leonard_stress(:,i) = Leonard_stress(:,i) - tmp_array(:,1) / 3.0_pr 
-      !END DO
+      !CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
+      CALL calc_keqn_momentum_closure_OPT( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
+
 
       tmp_array(:,1) = symm_tensor_contract3D( Leonard_stress, Modeled_tensor, nwlt )  ! Lij * Mij
       tmp_array(:,2) = symm_tensor_contract3D( Modeled_tensor, Modeled_tensor, nwlt )  ! Mij * Mij
@@ -953,7 +949,7 @@ CONTAINS
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out 
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out  ! Traceless quantities 
     REAL (pr), DIMENSION (1:nwlt),   INTENT (OUT)   :: ksts_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
@@ -1007,13 +1003,18 @@ CONTAINS
     DO j = 1,6
       Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j)
     END DO
-    !L_ij is determined, Verified 8/18/13 
 
 
     ! Modeled tensor for Germano equality
     ! Ksts
     ksts_out = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
     ksts_out = MAX(ksts_out,0.0_pr) 
+
+    ! Lij and Mij traceless  ERIC:  traceless helper function?  
+    DO i = 1,3
+      Leonard_out(:,i) = Leonard_out(:,i) - SUM(Leonard_out(:,1:3),DIM=2) / 3.0_pr 
+    END DO
+    !L_ij is determined, Verified 8/18/13 
 
     DO j = 1,6
       filt_in(:,j) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)))*(S_ij_traceless(:,j)  ) !rho sqrt(k) S_ij   
@@ -1049,7 +1050,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
 
     REAL (pr), DIMENSION (1:nwlt,1:17)         :: filt_in  ! Increased size to allow for an extra field to filter
-    REAL (pr), DIMENSION (1:nwlt)             :: rho_test
+    !REAL (pr), DIMENSION (1:nwlt)             :: rho_test
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: S2_ij, smod2
 
     INTEGER :: i,j, pos
@@ -1067,10 +1068,10 @@ CONTAINS
     filt_in(:,3:5) = u_int(:,n_mom(1:3))          !rho*u
 
     ! Leonard terms
-    filt_in(:,6) = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
-    filt_in(:,7) = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
-    filt_in(:,8) = u_int(:,n_mom(3))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*w*w 
-    filt_in(:,9) = u_int(:,n_mom(1))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*u*v 
+    filt_in(:,6)  = u_int(:,n_mom(1))*u_int(:,n_mom(1))/u_int(:,n_den)  !rho*u*u 
+    filt_in(:,7)  = u_int(:,n_mom(2))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*v*v 
+    filt_in(:,8)  = u_int(:,n_mom(3))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*w*w 
+    filt_in(:,9)  = u_int(:,n_mom(1))*u_int(:,n_mom(2))/u_int(:,n_den)  !rho*u*v 
     filt_in(:,10) = u_int(:,n_mom(1))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*u*w 
     filt_in(:,11) = u_int(:,n_mom(2))*u_int(:,n_mom(3))/u_int(:,n_den)  !rho*v*w 
     pos = 11
@@ -1084,47 +1085,44 @@ CONTAINS
     END IF
 
     CALL mdl_filt_by_type(filt_in(:,1:6+pos),6+pos,TESTfilter)
-    ! ++++++++++++++++++++++++++++++++++++++++++++++++++++++++ERIC: Stopping point++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
     ! An intermediate quantity, this prevents function dedicated to Lij
     ! Favre average velocities, and compute Sij_test, Smod_test ERIC: (does this commute across differential operator)
     DO i=1,3
-      Leonard_out(:,i) = filt_in(:,i+1)/rho_test
+      Leonard_out(:,i) = filt_in(:,i+2)/filt_in(:,1)    ! ()/(rho)
     END DO
     CALL Sij( Leonard_out(:,1:3), nwlt, S2_ij, Smod2, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
 
-
     !Ordering corresponds with Sij 
-    Leonard_out(:,1) = -filt_in(:,2)*filt_in(:,2)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
-    Leonard_out(:,2) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
-    Leonard_out(:,3) = -filt_in(:,4)*filt_in(:,4)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
-    Leonard_out(:,4) = -filt_in(:,2)*filt_in(:,3)/filt_in(:,1)  !(rho*u)(rho*v)/(rho)
-    Leonard_out(:,5) = -filt_in(:,2)*filt_in(:,4)/filt_in(:,1)  !(rho*u)(rho*w)/(rho)
-    Leonard_out(:,6) = -filt_in(:,3)*filt_in(:,4)/filt_in(:,1)  !(rho*v)(rho*w)/(rho)
+    Leonard_out(:,1) = -filt_in(:,3)*filt_in(:,3)/filt_in(:,1)  !(rho*u)(rho*u)/(rho)
+    Leonard_out(:,2) = -filt_in(:,4)*filt_in(:,4)/filt_in(:,1)  !(rho*v)(rho*v)/(rho)
+    Leonard_out(:,3) = -filt_in(:,5)*filt_in(:,5)/filt_in(:,1)  !(rho*w)(rho*w)/(rho)
+    Leonard_out(:,4) = -filt_in(:,3)*filt_in(:,4)/filt_in(:,1)  !(rho*u)(rho*v)/(rho)
+    Leonard_out(:,5) = -filt_in(:,3)*filt_in(:,5)/filt_in(:,1)  !(rho*u)(rho*w)/(rho)
+    Leonard_out(:,6) = -filt_in(:,4)*filt_in(:,5)/filt_in(:,1)  !(rho*v)(rho*w)/(rho)
     
-    CALL mdl_filt_by_type(filt_in(:,1:7),7,TESTfilter)
-
     DO j = 1,6
-      Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j)
+      Leonard_out(:,j) = Leonard_out(:,j) + filt_in(:,j+5)
     END DO
     !L_ij is determined, Verified 8/18/13 
 
-
     ! Modeled tensor for Germano equality
     ! Ksts
-    ksts_out = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,7))/rho_test(:)
+    ksts_out = (0.5_pr*SUM( Leonard_out(:,1:3), DIM=2 ) + filt_in(:,2))/filt_in(:,1)
     ksts_out = MAX(ksts_out,0.0_pr) 
 
-
-    CALL mdl_filt_by_type(filt_in(:,1:6),6,TESTfilter)
+    ! Lij and Mij traceless  ERIC:  traceless helper function?  
+    DO i = 1,3
+      Leonard_out(:,i) = Leonard_out(:,i) - SUM(Leonard_out(:,1:3),DIM=2) / 3.0_pr 
+    END DO
 
     IF (deltaMij) THEN
       DO i=1,6
-        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*delta(:)*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
+        Modeled_out(:,i) = filt_in(:,i+pos) - Mcoeff*delta(:)*filt_in(:,1)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  2.0_pr factor not implicit in Cs
       END DO
     ELSE
       DO i=1,6
-        Modeled_out(:,i) = filt_in(:,i) - Mcoeff*rho_test(:)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
+        Modeled_out(:,i) = filt_in(:,i+pos) - Mcoeff*filt_in(:,1)*SQRT( MAX(0.0_pr,ksts_out) )*(S2_ij(:,i)  )  !M_ij  (no delta_ij terms)
       END DO
     END IF
 
