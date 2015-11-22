@@ -41,8 +41,8 @@ MODULE SGS_compressible
     calc_NS_momentum_residual 
 
   ! Eddy viscosity
-  LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE.
-  INTEGER, PRIVATE :: n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio 
+  LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
+  INTEGER, PRIVATE :: n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -89,6 +89,7 @@ CONTAINS
         call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
         call input_logical ('save_SGSD',save_SGSD,'stop','save_SGSD: save the subgrid scale dissipations (SijTij, QkRk, DkSk)') 
         call input_logical ('save_diss_ratio',save_diss_ratio,'stop','save_diss_radio: save modeled to physical dissipation ratios')
+        call input_logical ('save_delta',save_delta,'stop','save_delta: save filter width for post processing')
       END IF
 
       ! Fixed Smagorinsky
@@ -140,6 +141,11 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
+      IF( use_comp_eddy_visc .AND. save_delta ) THEN 
+        CALL register_var( 'Delta',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
         ! k_sgs 
         CALL keqn_compress_setup_pde  
@@ -174,6 +180,9 @@ CONTAINS
       n_var_mu_ratio = get_index( 'Mu_ratio' )
       n_var_kk_ratio = get_index( 'Kappa_ratio' )
       IF(Nspec .GT. 1)n_var_bD_ratio = get_index( 'SpecDiff_ratio' )
+
+
+      n_var_delta = get_index( 'Delta' )
 
    END SUBROUTINE  sgs_compress_finalize_setup_pde
 
@@ -289,6 +298,10 @@ CONTAINS
       IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
       IF(Nspec .GT. 1 .AND. ALLOCATED(bD_turb)) u(:,n_var_bD_ratio) = bD_turb(:) / calc_spec_diffusion(u)  
 
+    END IF
+
+    IF( use_comp_eddy_visc .AND. save_delta ) THEN 
+      IF( ALLOCATED(delta) ) u(:,n_var_delta) = delta(:) 
     END IF
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
