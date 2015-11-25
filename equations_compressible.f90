@@ -101,6 +101,7 @@ MODULE equations_compressible
     compressible_drhs_diag, &
     compressible_additional_vars, &
     calc_speed_of_sound, &
+    calc_temperature, &
     set_body_force, &
     set_F_compress, &
     set_thermo_props, &
@@ -121,6 +122,7 @@ MODULE equations_compressible
     internal_drhs_diag, &
     bonusvars_vel, &
     bonusvars_spc, &
+    calc_nondim_sutherland_visc, &
     fraction_avg1, &
     fraction_avg2, &
     fraction_avg3
@@ -779,10 +781,10 @@ CONTAINS
           props(:,2) = props(:,2)*p(:)
        END IF
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-         CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
-         props(:,1) = props(:,1) * (1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
-         props(:,2) = props(:,2) * (1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
-         CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
+         !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
+         props(:,1) = props(:,1) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+         props(:,2) = props(:,2) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+         !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
        END IF 
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
@@ -1005,9 +1007,9 @@ CONTAINS
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-         CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
-         props_prev(:,1) = props_prev(:,1) * (1.0_pr+sutherland_const)/( v_prev(:,dim+1) +sutherland_const)*( v_prev(:,dim+1) )**(1.5_pr)
-         props_prev(:,2) = props_prev(:,2) * (1.0_pr+sutherland_const)/( v_prev(:,dim+1) +sutherland_const)*( v_prev(:,dim+1) )**(1.5_pr)
+         !CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
+         props_prev(:,1) = props_prev(:,1) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+         props_prev(:,2) = props_prev(:,2) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
 
          props(:,1) = props(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
               + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
@@ -1209,10 +1211,10 @@ CONTAINS
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
        props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
-      CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
+      !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
 
-       props_prev(:,4) = props_prev(:,1) * (1.0_pr+sutherland_const)/( props_prev(:,3) +sutherland_const)*( props_prev(:,3) )**(1.5_pr)
-       props_prev(:,5) = props_prev(:,1) * (1.0_pr+sutherland_const)/( props_prev(:,3) +sutherland_const)*( props_prev(:,3) )**(1.5_pr)
+       props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+       props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
     END IF 
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)  ERIC: better to just average?
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
@@ -1791,6 +1793,13 @@ CONTAINS
        props1(:) = props1(:)*den_array(:)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+         tmpArray = calc_temperature(ulocal, nwlt, n_integrated) 
+         !CALL print_extrema(tmpArray,nwlt,'calc_temperature function check in CFL')
+         tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const ) 
+         !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
+         props1(:) = props1(:) * tmpArray 
+         props2(:) = props2(:) * tmpArray 
+         !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
@@ -1899,8 +1908,6 @@ CONTAINS
     USE sizes
     USE pde
     USE variable_mapping
-    USE curvilinear 
-    USE curvilinear_mesh 
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local 
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
@@ -1927,6 +1934,49 @@ CONTAINS
     calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
 
   END FUNCTION calc_speed_of_sound 
+
+  ! Helper function to calculate the speed of sound
+  PURE FUNCTION calc_temperature( ulocal, nlocal, ne_local )
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local 
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION(nlocal) :: calc_temperature
+
+    REAL (pr), DIMENSION(nlocal) :: cp_field, R_field 
+    INTEGER :: l
+
+    ! Calculating speed of sound 
+    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
+    cp_field(:) = cp_in(Nspec)
+    R_field(:) = R_in(Nspec)
+    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+    DO l=1,Nspecm
+       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    END DO
+
+    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+
+  END FUNCTION calc_temperature
+
+  ! Helper function to calculate the nondimensionalized sutherland viscosity coefficient 
+  PURE FUNCTION calc_nondim_sutherland_visc( temperature, nlocal, s_const )
+    USE precision
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                           :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT (IN)    :: temperature
+    REAL (pr), INTENT (IN)                        :: s_const
+    REAL (pr), DIMENSION(nlocal) :: calc_nondim_sutherland_visc
+
+    calc_nondim_sutherland_visc(:) = (1.0_pr+s_const)/(temperature +s_const)*(temperature)**(1.5_pr)
+
+  END FUNCTION calc_nondim_sutherland_visc
 
 
   ! Accessor to set the body force coefficient
