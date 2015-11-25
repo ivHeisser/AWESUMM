@@ -52,7 +52,8 @@ MODULE variable_mapping
 
   ! Variable register
   TYPE, PRIVATE :: VARIABLE_REGISTER 
-    CHARACTER (LEN=u_variable_name_len) :: var_name
+    CHARACTER (LEN=u_variable_name_len) :: var_name     ! Variable name
+    CHARACTER (LEN=u_variable_name_len) :: OPT_var_IC_name  ! OPTIONAL: variable name to map from for restart from IC
     LOGICAL :: integrated
     LOGICAL :: adapt(0:1)
     LOGICAL :: interpolate(0:1)
@@ -94,20 +95,34 @@ MODULE variable_mapping
 CONTAINS
 
   ! Register a new AWCM variable.  The mapping are formed from the registry
-  SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+  SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD, IC_MAP_NAME )
     USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
-    LOGICAL, OPTIONAL, INTENT(IN) :: FRONT_LOAD
+    LOGICAL,           OPTIONAL, INTENT(IN) :: FRONT_LOAD
+    CHARACTER (LEN=*), OPTIONAL, INTENT(IN) :: IC_MAP_NAME 
 
     LOGICAL :: do_front_load
 
     do_front_load = .FALSE.
     IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
+
+
     ! Ensure that the mapping has not already been set
     IF( indices_ready ) CALL error('WARNING: AWCM variable mappings have already been set, so no new variables can be registered') 
+
+    IF( PRESENT( IC_MAP_NAME ) ) THEN ! Avoid conflicting variable names with IC mapped names
+      IF( search_registery( IC_MAP_NAME ) .NE. 0 ) THEN 
+        CALL error('IC_MAP_NAME: Variable name has already been registered.  Check for errors or pick a unique name. ', IC_MAP_NAME ) 
+      END IF
+      IF( search_registery( IC_MAP_NAME, IC_MAP = .TRUE. ) .NE. 0 &
+        .OR.  TRIM(ADJUSTL(var_name)) .EQ. TRIM(ADJUSTL(''))   ) THEN  ! Only valid mapped names are not empty 
+print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
+        CALL error('IC_MAP_NAME: IC mapping name has already been registered.  Check for errors or pick a unique name. ', IC_MAP_NAME) 
+      END IF
+    END IF
 
     IF( search_registery( var_name ) .EQ. 0 ) THEN  ! variable name currently not registered
  
@@ -120,6 +135,7 @@ CONTAINS
       ! TODO: make sure that adapted are also interpolated, etc.
       n_vars_registered = n_vars_registered + 1
       WRITE(variableRegisterArray(n_vars_registered)%var_name, u_variable_names_fmt ) var_name 
+      IF( PRESENT(IC_MAP_NAME) ) WRITE(variableRegisterArray(n_vars_registered)%OPT_var_IC_name, u_variable_names_fmt ) IC_MAP_NAME 
       variableRegisterArray(n_vars_registered)%integrated       =     integrated
       variableRegisterArray(n_vars_registered)%adapt(0:1)       =     adapt(0:1)
       variableRegisterArray(n_vars_registered)%interpolate(0:1) =     interpolate(0:1)
@@ -389,19 +405,31 @@ CONTAINS
   END SUBROUTINE
 
   ! Search the register array by name for a given variable.  Return zero ('0') if variable not found 
-  FUNCTION search_registery( var_name )
+  FUNCTION search_registery( var_name, IC_MAP )
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
+    LOGICAL, OPTIONAL, INTENT(IN) :: IC_MAP
     INTEGER :: search_registery
 
+    LOGICAL :: search_ic_map
     INTEGER :: i
+
+    search_ic_map = .FALSE.
+    IF( PRESENT( IC_MAP ) ) search_ic_map = IC_MAP
 
     search_registery = 0  ! Default value indicating failure
     ! Do a linear search through all vars
     DO i = 1, n_vars_registered
-      IF( TRIM(ADJUSTL(var_name)) .EQ. TRIM(ADJUSTL(variableRegisterArray(i)%var_name)) ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
-        search_registery = i
-        EXIT
+      IF( search_ic_map ) THEN ! Search for name in the IC mapping variables
+        IF( TRIM(ADJUSTL(var_name)) .EQ. TRIM(ADJUSTL(variableRegisterArray(i)%OPT_var_ic_name)) ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
+          search_registery = i
+          EXIT
+        END IF
+      ELSE ! Search the variable names
+        IF( TRIM(ADJUSTL(var_name)) .EQ. TRIM(ADJUSTL(variableRegisterArray(i)%var_name)) ) THEN  ! TODO: check comparing of strings, and how to deal with whitespace
+          search_registery = i
+          EXIT
+        END IF
       END IF
     END DO
 
@@ -629,13 +657,14 @@ CONTAINS
 
     IF ( par_rank .EQ. 0 ) THEN
       PRINT *, '*************** Variables Registered ***************'
-      IF( print_full ) WRITE(*,'(A32, 7A8   )') 'Name','INTGRT', 'ADPT', 'INTERP', 'EXACT', 'SAVED', 'RESTART', 'FRONT' 
+      IF( print_full ) WRITE(*,'(A32, 7A6, A12 )') 'Name','INT', 'ADPT', 'INTER', 'EXACT', 'SAVED', 'REST', 'FRONT', 'ICMAP' 
       DO i = 1,n_vars_registered
         IF( print_full ) THEN     ! TODO: correct format for alignment with fields 
           WRITE (*, u_variable_names_fmt,ADVANCE="NO")  variableRegisterArray(i)%var_name
-          WRITE (*, '(1L8)', ADVANCE="NO")  variableRegisterArray(i)%integrated
-          WRITE (*, '(6L4)', ADVANCE="NO")  variableRegisterArray(i)%adapt, variableRegisterArray(i)%interpolate, variableRegisterArray(i)%exact
-          WRITE (*, '(3L8)', ADVANCE="YES") variableRegisterArray(i)%saved, variableRegisterArray(i)%req_restart, variableRegisterArray(i)%front_load
+          WRITE (*, '(1L6)', ADVANCE="NO")  variableRegisterArray(i)%integrated
+          WRITE (*, '(6L3)', ADVANCE="NO")  variableRegisterArray(i)%adapt, variableRegisterArray(i)%interpolate, variableRegisterArray(i)%exact
+          WRITE (*, '(3L6)', ADVANCE="NO") variableRegisterArray(i)%saved, variableRegisterArray(i)%req_restart, variableRegisterArray(i)%front_load
+          WRITE (*, u_variable_names_fmt,ADVANCE="YES")  variableRegisterArray(i)%OPT_var_IC_name
         ELSE
           WRITE (*, u_variable_names_fmt) variableRegisterArray(i)%var_name 
         END IF
