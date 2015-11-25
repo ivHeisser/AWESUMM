@@ -93,12 +93,12 @@ modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resoluti
     C_pi_type         = 0
 #   Constant coeffs 
     Cs_in           = 0.09  # Also used for fixed smagorinsky
-    Ciso_in         = 0.09  
+    Ciso_in         = 0.00  
     Pra_t_in        = 1.0   # Also used for fixed smagorinsky
     Sc_t_in         = 1.0   # Also used for fixed smagorinsky
-    C_f_in          = 0.05
-    C_diss_sol_in   = 0.05
-    C_diss_dilat_in = 0.05
+    C_f_in          = 0.005
+    C_diss_sol_in   = 0.01
+    C_diss_dilat_in = 0.01
     C_pi_in         = 0.0
 #   Coeff limits 
     Cs_limit           = -10.0,10.0
