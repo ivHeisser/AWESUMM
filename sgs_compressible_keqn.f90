@@ -366,7 +366,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: keqn_rhs
     INTEGER, INTENT(IN) :: meth 
 
-    REAL (pr), DIMENSION (nwlt,dim+3)         ::  v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (nwlt,dim+4)         ::  v          !velocity + Temperature + Pressure
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: tau_ij, s_ij, s_ij_traceless, tau_over_rho
     REAL (pr), DIMENSION (1:nwlt,1:dim)       :: div_tau
     REAL (pr), DIMENSION (1:nwlt,dim)         :: u_tau, q_k, f_correlation
@@ -408,8 +408,9 @@ CONTAINS
     v(:,2+dim) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
     v(:,1+dim) = v(:,2+dim)/( R_field(:)*u_int(:,n_den) ) !Temperature
     v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    !ksgs
+    v(:,4+dim) = MAX(0.0_pr,u_int(:,n_var_k))                   ! rhp * ksgs, isotropic part of tau needed for momentum
 
-    CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, nwlt, meth, 10, dim+3, 1, dim+3)
+    CALL c_diff_fast(v(:,1:dim+4), du(1:dim+4,:,:), d2u(1:dim+4,:,:), j_lev, nwlt, meth, 10, dim+4, 1, dim+4)
 
 
     !Calculate S_ij and S_ij-traceless from the velocity derivatives
@@ -490,6 +491,10 @@ CONTAINS
     !FLUX TERMS 
     DO j = 1,dim
        jshift = (j - 1)*2  ! Only 2 fields: E_resolved and Ksgs
+
+       ! MOMENTUM isotropic part of tau 
+       shift=(n_mom(j)-1)*nwlt
+       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - 2.0_pr / 3.0_pr * du(dim+4,:,j)
 
        ! ENERGY
        shift=(n_eng-1)*nwlt
