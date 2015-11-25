@@ -29,6 +29,7 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE equations_compressible_vars
+  USE error_handling
 
 
   ! Variable indices
@@ -75,8 +76,15 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
   REAL (pr), PRIVATE :: visccfl, imexcfl
   LOGICAL, PRIVATE :: convcfl, bonusCFL
-
+  
   INTEGER, PRIVATE :: kinevisc
+
+  INTEGER, PRIVATE :: viscmodel = 0 ! possibly combine with kinevisc
+  INTEGER, PARAMETER, PRIVATE :: &
+    viscmodel_const = 0, & ! Constant viscosity
+    viscmodel_sutherland = 1    ! Sutherland's law 
+
+  REAL (pr), PRIVATE :: sutherland_const  ! Sutherland temperature 
 
   !LOGICAL, PRIVATE :: adaptAt
 
@@ -157,6 +165,11 @@ CONTAINS
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
+
+    CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland') 
+    IF ( viscmodel .LT. viscmodel_const .OR. viscmodel .GT. viscmodel_sutherland ) CALL error('Invalid selection for viscous model')
+    IF ( viscmodel .EQ. viscmodel_sutherland )CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature') 
+
 
     ! Allocate and initialize  
     ALLOCATE(gr_in(1:Nspec*dim))  
@@ -781,6 +794,12 @@ CONTAINS
           props(:,1) = props(:,1)*p(:)
           props(:,2) = props(:,2)*p(:)
        END IF
+       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+         CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
+         props(:,1) = props(:,1) * (1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+         props(:,2) = props(:,2) * (1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+         CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
+       END IF 
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
@@ -1009,6 +1028,16 @@ CONTAINS
           props(:,1) = props(:,1)*p_prev(:) + props_prev(:,1)*p(:) 
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
+       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+         CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
+         props_prev(:,1) = props_prev(:,1) * (1.0_pr+sutherland_const)/( v_prev(:,dim+1) +sutherland_const)*( v_prev(:,dim+1) )**(1.5_pr)
+         props_prev(:,2) = props_prev(:,2) * (1.0_pr+sutherland_const)/( v_prev(:,dim+1) +sutherland_const)*( v_prev(:,dim+1) )**(1.5_pr)
+
+         props(:,1) = props(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
+              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
+         props(:,2) = props(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
+              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
+       END IF 
        p(:) = du(vshift+1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(vshift+i,:,i) !du'_i/dx_i
@@ -1207,6 +1236,13 @@ CONTAINS
        props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
+       props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
+      CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
+
+       props_prev(:,4) = props_prev(:,1) * (1.0_pr+sutherland_const)/( props_prev(:,3) +sutherland_const)*( props_prev(:,3) )**(1.5_pr)
+       props_prev(:,5) = props_prev(:,1) * (1.0_pr+sutherland_const)/( props_prev(:,3) +sutherland_const)*( props_prev(:,3) )**(1.5_pr)
+    END IF 
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)  ERIC: better to just average?
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
 !       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
@@ -1796,6 +1832,8 @@ CONTAINS
        CALL buffkine (den_array(:), ulocal(:,n_den), ng)  
        props1(:) = props1(:)*den_array(:)
     END IF
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+    END IF 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                          *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )

@@ -97,10 +97,10 @@ CONTAINS
     tmp_max = MAXVAL( data_array )
     CALL parallel_global_sum( REALMINVAL=tmp_min )
     CALL parallel_global_sum( REALMAXVAL=tmp_max )
-    IF( par_rank .EQ. 0 ) THEN 
+    IF( par_rank .EQ. 0 ) THEN
        WRITE (*,'("  ",A,2X)', ADVANCE='NO') TRIM(msg)
        WRITE (*,'(2X,A,5X)', ADVANCE='NO') "(MIN/MAX)"
-       WRITE (*,'(2E12.5)', ADVANCE='YES') tmp_min, tmp_max 
+       WRITE (*,'(2E12.5)', ADVANCE='YES') tmp_min, tmp_max
     END IF
 
   END SUBROUTINE print_extrema
