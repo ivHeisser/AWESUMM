@@ -33,6 +33,7 @@ MODULE SGS_compressible_keqn
     keqn_compress_drhs, &
     keqn_compress_drhs_diag, &
     keqn_compress_additional_vars, &
+    keqn_compress_cal_cfl, &
     calc_keqn_eddy_visc, &
     initialize_ksgs
 
@@ -590,6 +591,37 @@ CONTAINS
 
   END SUBROUTINE keqn_compress_additional_vars
 
+
+  FUNCTION keqn_compress_cal_cfl()
+    USE variable_mapping
+    USE sizes 
+    USE curvilinear 
+    USE field
+    USE wlt_trns_util_mod 
+    IMPLICIT NONE
+    REAL (pr) :: keqn_compress_cal_cfl
+
+    REAL (pr) :: flor 
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER idim, ibnd
+
+    flor = 1e-12_pr
+
+    !IF ( ) THEN
+      ! Calculate the CFL in computational space
+      CALL get_all_local_h (h_arr)
+      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )        
+      ELSE
+        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      END IF
+      CALL parallel_global_SUM(REALMAXVAL=keqn_compress_cal_cfl)
+      keqn_compress_cal_cfl = MAX( flor, keqn_compress_cal_cfl )
+    !END IF
+
+
+
+  END FUNCTION keqn_compress_cal_cfl
 
 
   ! Keqn based eddy viscosity: possibly need 
