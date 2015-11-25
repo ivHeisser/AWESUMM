@@ -8,7 +8,7 @@ MODULE variable_mapping
   IMPLICIT NONE
 
 !  INTEGER ,PARAMETER :: u_variable_name_len = 32snames2
-  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE, PROTECTED :: u_variable_names
+  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE, PROTECTED :: u_variable_names, u_IC_names
   CHARACTER (LEN=10), PROTECTED ::  u_variable_names_fmt 
 
   ! external globals TODO: make protected once integrated into the modules
@@ -135,7 +135,11 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
       ! TODO: make sure that adapted are also interpolated, etc.
       n_vars_registered = n_vars_registered + 1
       WRITE(variableRegisterArray(n_vars_registered)%var_name, u_variable_names_fmt ) var_name 
-      IF( PRESENT(IC_MAP_NAME) ) WRITE(variableRegisterArray(n_vars_registered)%OPT_var_IC_name, u_variable_names_fmt ) IC_MAP_NAME 
+      IF( PRESENT(IC_MAP_NAME) ) THEN
+         WRITE(variableRegisterArray(n_vars_registered)%OPT_var_IC_name, u_variable_names_fmt ) IC_MAP_NAME 
+      ELSE
+         WRITE(variableRegisterArray(n_vars_registered)%OPT_var_IC_name, u_variable_names_fmt ) ''
+      END IF
       variableRegisterArray(n_vars_registered)%integrated       =     integrated
       variableRegisterArray(n_vars_registered)%adapt(0:1)       =     adapt(0:1)
       variableRegisterArray(n_vars_registered)%interpolate(0:1) =     interpolate(0:1)
@@ -357,6 +361,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
        ! Set up the maps from the sorted registry
        DO i = 1,n_vars_registered
           WRITE (u_variable_names(i), u_variable_names_fmt) ADJUSTL(variableRegisterArray(i)%var_name)
+          WRITE (u_IC_names(i), u_variable_names_fmt) ADJUSTL(variableRegisterArray(i)%OPT_var_IC_name)
           n_var_adapt(i,0:1)          = variableRegisterArray(i)%adapt 
           n_var_interpolate(i,0:1)    = variableRegisterArray(i)%interpolate
           n_var_exact_soln(i,0:1)     = variableRegisterArray(i)%exact
@@ -466,7 +471,9 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     n_var_req_restart = .TRUE. ! require all by default
     n_var_index = 0 
     IF( .NOT. ALLOCATED(u_variable_names) )   ALLOCATE (u_variable_names(1:n_var) )
+    IF( .NOT. ALLOCATED(u_IC_names) )   ALLOCATE (u_IC_names(1:n_var) )
     u_variable_names(:) = ' '
+    u_IC_names(:) = ' '
 
     IF ( ALLOCATED( scaleCoeff ) ) DEALLOCATE( scaleCoeff )
     ALLOCATE ( scaleCoeff(1:n_var) )
@@ -638,6 +645,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     IF( ALLOCATED (n_var_req_restart) ) DEALLOCATE (n_var_req_restart)
     IF( ALLOCATED (n_var_wlt_fmly)    ) DEALLOCATE (n_var_wlt_fmly)
     IF( ALLOCATED (u_variable_names)  ) DEALLOCATE (u_variable_names)
+    IF( ALLOCATED (u_IC_names)  ) DEALLOCATE (u_IC_names)
 
     ! Spatial Adaptive Epsilon
     IF( ALLOCATED (n_var_adapt_eps)   ) DEALLOCATE ( n_var_adapt_eps )
