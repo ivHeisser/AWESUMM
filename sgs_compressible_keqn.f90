@@ -47,7 +47,6 @@ MODULE SGS_compressible_keqn
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
     Cs_in           = 0.0_pr, &
-    Ciso_in         = 0.0_pr, &
     Pra_t_in        = 0.0_pr, &
     Sc_t_in         = 0.0_pr, & 
     C_f_in          = 0.0_pr, &
@@ -60,7 +59,6 @@ MODULE SGS_compressible_keqn
 
   REAL (pr), DIMENSION(1:2), PRIVATE :: &
     Cs_limit           = (/0.0_pr,0.0_pr/), &
-    Ciso_limit         = (/0.0_pr,0.0_pr/), &
     Pra_t_limit        = (/0.0_pr,0.0_pr/), &
     Sc_t_limit         = (/0.0_pr,0.0_pr/), & 
     C_f_limit          = (/0.0_pr,0.0_pr/), &
@@ -145,9 +143,6 @@ CONTAINS
     call input_real ('Cs_in',Cs_in,'stop', &
       ' Cs_in ! Eddy viscosity coefficient (for set coefficient)')
 
-    call input_real ('Ciso_in',Ciso_in,'stop', &
-      ' Ciso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient)')
-
     call input_real ('Pra_t_in',Pra_t_in,'stop', &
       ' Pra_t_in ! Turbulent Prandtl number (for set coefficient)')
 
@@ -168,7 +163,6 @@ CONTAINS
           
     ! Limits on dynamic coefficients
     call input_real_vector ('Cs_limit',           Cs_limit(1:2),2,'stop',           ' Cs_limit: limits on the dynamic coefficient Cs')  
-    call input_real_vector ('Ciso_limit',         Ciso_limit(1:2),2,'stop',         ' Ciso_limit: limits on the dynamic coefficient Ciso')  
     call input_real_vector ('Pra_t_limit',        Pra_t_limit(1:2),2,'stop',        ' Pra_t_limit: limits on the dynamic coefficient Pra_t')  
     call input_real_vector ('Sc_t_limit',         Sc_t_limit(1:2),2,'stop',         ' Sc_t_limit: limits on the dynamic coefficient Sc_t')  
     call input_real_vector ('C_f_limit',          C_f_limit(1:2),2,'stop',          ' C_f_limit: limits on the dynamic coefficient C_f')  
@@ -177,7 +171,6 @@ CONTAINS
     call input_real_vector ('C_pi_limit',         C_pi_limit(1:2),2,'stop',         ' C_pi_limit: limits on the dynamic coefficient C_pi')  
 
     IF ( Cs_limit(1) .GT. Cs_limit(2) ) CALL error('Invalid limits on Cs')
-    IF ( Ciso_limit(1) .GT. Ciso_limit(2) )  CALL error('Invalid limits on C_iso')
     IF ( Pra_t_limit(1) .GT. Pra_t_limit(2) ) CALL error('Invalid limits on Pra_t')
     IF ( Sc_t_limit(1) .GT. Sc_t_limit(2) ) CALL error('Invalid limits on Sc_t')
     IF ( C_f_limit(1) .GT. C_f_limit(2) )  CALL error('Invalid limits on C_f')
