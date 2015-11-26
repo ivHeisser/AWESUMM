@@ -33,6 +33,7 @@ MODULE SGS_compressible_keqn
     keqn_compress_drhs, &
     keqn_compress_drhs_diag, &
     keqn_compress_additional_vars, &
+    keqn_compress_cal_cfl, &
     calc_keqn_eddy_visc, &
     initialize_ksgs
 
@@ -47,7 +48,6 @@ MODULE SGS_compressible_keqn
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
     Cs_in           = 0.0_pr, &
-    Ciso_in         = 0.0_pr, &
     Pra_t_in        = 0.0_pr, &
     Sc_t_in         = 0.0_pr, & 
     C_f_in          = 0.0_pr, &
@@ -60,7 +60,6 @@ MODULE SGS_compressible_keqn
 
   REAL (pr), DIMENSION(1:2), PRIVATE :: &
     Cs_limit           = (/0.0_pr,0.0_pr/), &
-    Ciso_limit         = (/0.0_pr,0.0_pr/), &
     Pra_t_limit        = (/0.0_pr,0.0_pr/), &
     Sc_t_limit         = (/0.0_pr,0.0_pr/), & 
     C_f_limit          = (/0.0_pr,0.0_pr/), &
@@ -145,9 +144,6 @@ CONTAINS
     call input_real ('Cs_in',Cs_in,'stop', &
       ' Cs_in ! Eddy viscosity coefficient (for set coefficient)')
 
-    call input_real ('Ciso_in',Ciso_in,'stop', &
-      ' Ciso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient)')
-
     call input_real ('Pra_t_in',Pra_t_in,'stop', &
       ' Pra_t_in ! Turbulent Prandtl number (for set coefficient)')
 
@@ -168,7 +164,6 @@ CONTAINS
           
     ! Limits on dynamic coefficients
     call input_real_vector ('Cs_limit',           Cs_limit(1:2),2,'stop',           ' Cs_limit: limits on the dynamic coefficient Cs')  
-    call input_real_vector ('Ciso_limit',         Ciso_limit(1:2),2,'stop',         ' Ciso_limit: limits on the dynamic coefficient Ciso')  
     call input_real_vector ('Pra_t_limit',        Pra_t_limit(1:2),2,'stop',        ' Pra_t_limit: limits on the dynamic coefficient Pra_t')  
     call input_real_vector ('Sc_t_limit',         Sc_t_limit(1:2),2,'stop',         ' Sc_t_limit: limits on the dynamic coefficient Sc_t')  
     call input_real_vector ('C_f_limit',          C_f_limit(1:2),2,'stop',          ' C_f_limit: limits on the dynamic coefficient C_f')  
@@ -177,7 +172,6 @@ CONTAINS
     call input_real_vector ('C_pi_limit',         C_pi_limit(1:2),2,'stop',         ' C_pi_limit: limits on the dynamic coefficient C_pi')  
 
     IF ( Cs_limit(1) .GT. Cs_limit(2) ) CALL error('Invalid limits on Cs')
-    IF ( Ciso_limit(1) .GT. Ciso_limit(2) )  CALL error('Invalid limits on C_iso')
     IF ( Pra_t_limit(1) .GT. Pra_t_limit(2) ) CALL error('Invalid limits on Pra_t')
     IF ( Sc_t_limit(1) .GT. Sc_t_limit(2) ) CALL error('Invalid limits on Sc_t')
     IF ( C_f_limit(1) .GT. C_f_limit(2) )  CALL error('Invalid limits on C_f')
@@ -373,7 +367,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: keqn_rhs
     INTEGER, INTENT(IN) :: meth 
 
-    REAL (pr), DIMENSION (nwlt,dim+3)         ::  v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (nwlt,dim+4)         ::  v          !velocity + Temperature + Pressure
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: tau_ij, s_ij, s_ij_traceless, tau_over_rho
     REAL (pr), DIMENSION (1:nwlt,1:dim)       :: div_tau
     REAL (pr), DIMENSION (1:nwlt,dim)         :: u_tau, q_k, f_correlation
@@ -415,8 +409,9 @@ CONTAINS
     v(:,2+dim) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
     v(:,1+dim) = v(:,2+dim)/( R_field(:)*u_int(:,n_den) ) !Temperature
     v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    !ksgs
+    v(:,4+dim) = MAX(0.0_pr,u_int(:,n_var_k))                   ! rhp * ksgs, isotropic part of tau needed for momentum
 
-    CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, nwlt, meth, 10, dim+3, 1, dim+3)
+    CALL c_diff_fast(v(:,1:dim+4), du(1:dim+4,:,:), d2u(1:dim+4,:,:), j_lev, nwlt, meth, 10, dim+4, 1, dim+4)
 
 
     !Calculate S_ij and S_ij-traceless from the velocity derivatives
@@ -497,6 +492,10 @@ CONTAINS
     !FLUX TERMS 
     DO j = 1,dim
        jshift = (j - 1)*2  ! Only 2 fields: E_resolved and Ksgs
+
+       ! MOMENTUM isotropic part of tau 
+       shift=(n_mom(j)-1)*nwlt
+       keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - 2.0_pr / 3.0_pr * du(dim+4,:,j)
 
        ! ENERGY
        shift=(n_eng-1)*nwlt
@@ -592,6 +591,37 @@ CONTAINS
 
   END SUBROUTINE keqn_compress_additional_vars
 
+
+  FUNCTION keqn_compress_cal_cfl()
+    USE variable_mapping
+    USE sizes 
+    USE curvilinear 
+    USE field
+    USE wlt_trns_util_mod 
+    IMPLICIT NONE
+    REAL (pr) :: keqn_compress_cal_cfl
+
+    REAL (pr) :: flor 
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER idim, ibnd
+
+    flor = 1e-12_pr
+
+    !IF ( ) THEN
+      ! Calculate the CFL in computational space
+      CALL get_all_local_h (h_arr)
+      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )        
+      ELSE
+        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      END IF
+      CALL parallel_global_SUM(REALMAXVAL=keqn_compress_cal_cfl)
+      keqn_compress_cal_cfl = MAX( flor, keqn_compress_cal_cfl )
+    !END IF
+
+
+
+  END FUNCTION keqn_compress_cal_cfl
 
 
   ! Keqn based eddy viscosity: possibly need 

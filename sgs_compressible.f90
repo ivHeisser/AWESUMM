@@ -36,6 +36,9 @@ MODULE SGS_compressible
     sgs_compress_force
 
   PRIVATE :: &
+    fixSM_compress_rhs, &
+    fixSM_compress_drhs, &
+    fixSM_compress_drhs_diag, &
     calc_fixed_eddy_visc, &              ! Calculate fixed coefficient smagorinsky eddy viscosity 
     calc_RBEVM_eddy_visc, &              ! Calculate residual-based eddy viscosity 
     calc_NS_momentum_residual 
@@ -47,6 +50,7 @@ MODULE SGS_compressible
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
     Cs_in           = 0.0_pr, &
+    C_iso_in        = 0.0_pr, &
     Pra_t_in        = 0.0_pr, &
     Sc_t_in         = 0.0_pr
 
@@ -96,6 +100,8 @@ CONTAINS
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
         call input_real ('Cs_in',Cs_in,'stop', &
           ' Cs_in ! Eddy viscosity coefficient (for set coefficient)')
+        call input_real ('C_iso_in',C_iso_in,'stop', &
+          ' C_iso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient)')
         call input_real ('Pra_t_in',Pra_t_in,'stop', &
           ' Pra_t_in ! Turbulent Prandtl number (for set coefficient)')
         call input_real ('Sc_t_in',Sc_t_in,'stop', &
@@ -241,6 +247,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: sgs_rhs
     INTEGER, INTENT(IN) :: meth 
 
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      CALL fixSM_compress_rhs(sgs_rhs,u_integrated, meth )
+    END IF
+
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_rhs(sgs_rhs,u_integrated, meth )
     END IF
@@ -253,6 +263,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: sgs_Drhs
+
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      CALL fixSM_compress_Drhs(sgs_Drhs, u_p, u_prev, meth )
+    END IF
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_Drhs(sgs_Drhs, u_p, u_prev, meth )
@@ -267,11 +281,107 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: sgs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
 
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      CALL fixSM_compress_Drhs_diag(sgs_diag,u_prev,meth)
+    END IF
+
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_Drhs_diag(sgs_diag,u_prev,meth)
     END IF
 
   END SUBROUTINE sgs_compress_Drhs_diag
+
+  SUBROUTINE fixSM_compress_rhs(fixSM_rhs,u_integrated, meth )
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: fixSM_rhs
+    INTEGER, INTENT(IN) :: meth 
+
+    REAL (pr), DIMENSION(nwlt,3) :: v 
+    REAL (pr), DIMENSION(1,nwlt,3) :: du,d2u 
+    REAL (pr), DIMENSION(nwlt,6) :: S_ij
+    REAL (pr), DIMENSION(nwlt)   :: Smod
+    INTEGER :: idim, shift
+
+    ! Isotropic part
+    IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+      DO idim = 1,dim
+        v(:,idim) = u_integrated(:,n_mom(idim)) / u_integrated(:,n_den)
+      END DO
+      CALL Sij( v(:,1:3), nwlt, S_ij, Smod, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
+
+      v(:,1) = 2.0_pr * C_iso_in * C_iso_in * u_integrated(:,n_den) * delta(:) * delta(:) * Smod(:) * Smod(:)
+      CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1)
+
+      DO idim = 1,dim
+        shift=(n_mom(idim)-1)*nwlt
+        fixSM_rhs(shift+1:shift+nwlt) = fixSM_rhs(shift+1:shift+nwlt) - du(1,:,idim)
+      END DO
+
+    END IF
+
+  END SUBROUTINE fixSM_compress_rhs
+
+
+  SUBROUTINE fixSM_compress_Drhs(fixSM_Drhs, u_p, u_prev, meth )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: fixSM_Drhs
+
+    REAL (pr), DIMENSION(nwlt,3) :: v_p, v_prev 
+    REAL (pr), DIMENSION(1,nwlt,3) :: du,d2u 
+    REAL (pr), DIMENSION(nwlt,6) :: S_ij
+    REAL (pr), DIMENSION(nwlt)   :: Smod_p, Smod_prev
+    INTEGER :: idim, shift
+    ! Isotropic part
+    IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+      DO idim = 1,dim
+        v_prev(:,idim) = u_prev(:,n_mom(idim)) / u_prev(:,n_den)
+        v_p(:,idim) = ( u_p(:,n_mom(idim)) * u_prev(:,n_den) - u_prev(:,n_mom(idim)) * u_p(:,n_den) ) / ( u_prev(:,n_den) * u_prev(:,n_den) )
+      END DO
+      CALL Sij( v_p(:,1:3), nwlt, S_ij, Smod_p, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
+      CALL Sij( v_prev(:,1:3), nwlt, S_ij, Smod_prev, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
+
+      v_p(:,1) = 2.0_pr * C_iso_in * C_iso_in * delta(:) * delta(:) * ( & 
+            u_p(:,n_den) * Smod_prev(:) * Smod_prev(:) &
+            + 2.0_pr * u_prev(:,n_den) * Smod_prev(:) * Smod_p(:) &
+          )
+
+      CALL c_diff_fast(v_p(:,1), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1)
+
+      DO idim = 1,dim
+        shift=(n_mom(idim)-1)*nwlt
+        fixSM_drhs(shift+1:shift+nwlt) = fixSM_drhs(shift+1:shift+nwlt) - du(1,:,idim)
+      END DO
+
+    END IF
+
+  END SUBROUTINE fixSM_compress_Drhs
+
+  SUBROUTINE fixSM_compress_Drhs_diag(fixSM_diag,u_prev,meth)
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: fixSM_diag
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_prev
+
+    REAL (pr), DIMENSION(nwlt,3) :: v_prev 
+    REAL (pr), DIMENSION(3,nwlt,3) :: du,d2u 
+
+   ! Isotropic part
+   IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+      ! ERIC: need to finish
+      !DO idim = 1,dim
+      !  v_prev(:,idim) = u_prev(:,n_mom(idim)) / u_prev(:,n_den)
+      !END DO
+
+      !CALL c_diff_fast(v_prev(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim)
+
+   END IF
+
+  END SUBROUTINE fixSM_compress_Drhs_diag
+
 
   !
   ! calculate any additional variables

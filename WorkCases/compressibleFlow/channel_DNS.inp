@@ -323,10 +323,11 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 visccfl = 0.9             # |visccfl|: cfl to impose on diffusion terms, set <0 to not check in time
-ComboIMEXRK = F           # ComboIMEXRK: T to use IMEX when cfl for diffusion terms becomes restrictive, RK otherwise
-imexcfl =-1.0             #  imexcfl : cfl threshold for going to imex, set <0 to not check in time
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-bonusCFL = T              #bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity
+visccfl = 0.8               # convcfl: T to use convective cfl, F to use acoustic cfl
+imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
+bonusCFL= T               # convcfl: T to use convective cfl, F to use acoustic cfl
+ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 kinevisc = 0              # kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity
     polykine = F          # polykine: T to use polynomials for kine zone BCs,  F to use tanh
@@ -347,7 +348,7 @@ Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
 Ma  = 0.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
-S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
+sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 Rep = -5.0000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use inp Re
 Gr  = -0.100000e-00          #  Gr: Mesh Grashof Number, set <0 to use inp Re
 
