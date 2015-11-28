@@ -573,10 +573,91 @@ END SUBROUTINE user_initial_conditions
     USE parallel
     USE penalization
     USE variable_mapping
+    USE io_3d_vars 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
+
+    CHARACTER (LEN=512) :: local_stats_name 
+    INTEGER :: file_unit
+
+    REAL (pr), DIMENSION(nwlt,1:dim) :: x_phys 
+
+    !================= POINT STATS ====================
+    INTEGER :: inwlt(1)
+    INTEGER :: i_point, j_point_loc, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_point(1:dim)
+    LOGICAL , SAVE :: writeheader = .TRUE.
+    REAL(pr) :: v(1:n_additional_points,1:3), p(1:n_additional_points), x_points(1:n_additional_points,1:3)
+    INTEGER :: iloc(1:n_additional_points,1:3)
+    LOGICAL, SAVE :: write_header = .TRUE.
+    !==============================================
+
+
+    ! Save pressure and velocity solutions on additional points
+
+    !IF(startup_flag /= -1) THEN !statistics accumulation
+    IF(startup_flag .EQ. 1) THEN !statistics accumulation
+
+   
+      x_phys(:,:) = user_mapping(nwlt, t )
+
+      ! Organize statistics
+      x_points = 0.0_pr
+      p = 0.0_pr
+      v = 0.0_pr
+
+      ! Locate ixyz coordinate
+      j_point_loc = MIN(j_additional_points,j_lev)
+      step = MAX(1,2**(j_mx-j_point_loc))
+      DO i_point = 1, n_additional_points
+        DO idim = 1, dim
+           ixyz_point(idim) = (MINLOC( ABS(xx(0:nxyz(idim):step,idim) - xyz_points(idim,i_point)), DIM = 1  ) - 1 )*step
+        END DO
+
+        CALL DB_get_proc_by_coordinates (ixyz_point, j_mx, proc)
+
+        ! Sample location
+        IF (proc.EQ.par_rank) THEN
+           CALL get_indices_by_coordinate(1,ixyz_point(1:dim),j_lev,inwlt(1), 0)
+           v(i_point,1) = u(inwlt(1),n_mom(1))/ u(inwlt(1),n_den)
+           IF(dim.GE.2)v(i_point,2) = u(inwlt(1),n_mom(2))/ u(inwlt(1),n_den)
+           IF(dim.GE.3)v(i_point,3) = u(inwlt(1),n_mom(3))/ u(inwlt(1),n_den)
+           p(i_point) = u(inwlt(1),n_prs)
+           x_points(i_point,1:dim)   = x_phys(inwlt(1),1:dim)
+        END IF
+     END DO
+
+    CALL parallel_vector_sum(REAL=p, LENGTH=n_additional_points)
+    CALL parallel_vector_sum(REAL=v, LENGTH=n_additional_points*(dim))
+    CALL parallel_vector_sum(REAL=x_points, LENGTH=n_additional_points*(dim))
+
+
+      IF ( par_rank.EQ.0 ) THEN !.AND. first_call ) THEN
+         ! Write these to user_stats
+         POINT_LOOP: DO i_point = 1,n_additional_points
+            WRITE(local_stats_name,'(a,a,a,a,I4.4,a)') TRIM(ADJUSTL(res_path)),'/',TRIM(ADJUSTL(file_gen)),'points',i_point,'.stat'
+            file_unit = 423 + i_point 
+            OPEN  (UNIT=file_unit, FILE = local_stats_name, FORM='formatted', STATUS='unknown', POSITION='append')
+            IF( write_header ) THEN
+               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) '%X = ' 
+               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( e15.8,1x )' )x_points(i_point,1) 
+               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) 'Y = ' 
+               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( es15.8,1x )' ) x_points(i_point,2)  
+               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) 'Z = ' 
+               WRITE(UNIT=file_unit,ADVANCE='YES', FMT='( es15.8,1x )' ) x_points(i_point,3)
+               WRITE(UNIT=file_unit,ADVANCE='YES', FMT='( a,a16,4( a17))' ) &
+                   '%','Time,',    'U,',            'V,',         'W,',    'P,'
+            END IF
+            WRITE (file_unit,'(5(es15.8,1a,1x))') t,',', v(i_point,1),',',  v(i_point,2),',',  v(i_point,3),',', p(i_point), ','
+            CLOSE (UNIT=file_unit)
+         END DO POINT_LOOP   
+      END IF
+
+      write_header = .FALSE.
+
+    END IF
 
   END SUBROUTINE user_stats
 

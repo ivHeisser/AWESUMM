@@ -3910,7 +3910,7 @@ CONTAINS
 
        call input_integer ('j_additional_points',j_additional_points,'stop', &
          ' j_additional_points - level at which points are added')
-       j_additional_lines = MIN(j_additional_lines,j_mx)
+       j_additional_points = MIN(j_additional_points,j_mx)
        
        call input_integer ('n_additional_points',n_additional_points,'stop', &
          ' n_additional_points - number of additional points to be added')
