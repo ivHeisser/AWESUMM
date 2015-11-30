@@ -1801,13 +1801,13 @@ CONTAINS
          props2(:) = props2(:) * tmpArray 
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  ) 
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify?   ! ERIC: F_compress? 
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)*F_compress     *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)*F_compress     *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
@@ -1821,9 +1821,9 @@ CONTAINS
     !CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
 
     ! ERIC: remove these
-    CFLbffv = 0.0_pr
-    CFLbfft = 0.0_pr
-    CFLbffs = 0.0_pr
+    CFLbffv = flor 
+    CFLbfft = flor
+    CFLbffs = flor
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
@@ -1863,7 +1863,9 @@ CONTAINS
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
        PRINT *, 'max SoS = ', maxsos
-       PRINT *, 'CFL    = ', cfl_out
+       PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
+       PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
+       PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
