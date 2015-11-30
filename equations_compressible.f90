@@ -1801,14 +1801,14 @@ CONTAINS
          props2(:) = props2(:) * tmpArray 
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify?   ! ERIC: F_compress? ERIC: cv? 
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*F_compress*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*F_compress*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
