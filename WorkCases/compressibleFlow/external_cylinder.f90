@@ -8,22 +8,6 @@
 !!$
 
 MODULE user_case_vars
-  USE precision
-  REAL (pr) :: xw, wa ! Wedge
-  REAL (pr) :: xsp, ysp, rsp ! Sphere
-  ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
-  INTEGER :: Nsp
-  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
-  REAL (pr) :: xwall
-  REAL (pr) :: deltadel_loc
-  LOGICAL :: smooth_dist
-  
-  REAL (pr) :: eta_b, eta_c
-  REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
-  INTEGER :: delta_pts, IB_pts
-
-
 END MODULE user_case_vars
 
 
@@ -634,6 +618,21 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
+
+    REAL (pr), DIMENSION (1:nwlt, dim)           :: v
+    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: sij
+    REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p
+    
+    INTEGER :: idim
+
+    DO idim = 1,dim
+      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+    END DO
+    CALL Sij( v, nwlt, sij, mu_loc, .TRUE.)
+
+    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
+    mu_loc =  
+ 
 
   END SUBROUTINE user_stats
 
