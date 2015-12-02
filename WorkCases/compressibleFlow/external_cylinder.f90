@@ -464,7 +464,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), PARAMETER :: s_wall = 1.2_pr, &                ! Stretching factor for the wall region
                             s_wake = 1.01_pr, &                ! Stretching factor for the wake region
                             psi_wall = 0.1_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
-                            radial_trans_param = 20.0_pr      ! Parameter controlling transition from wall to wake stretching 
+                            radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
     REAL(pr) :: stretch_const
 
     user_mapping(:,1:dim) = x(:,1:dim)
