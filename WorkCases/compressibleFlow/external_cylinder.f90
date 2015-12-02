@@ -462,18 +462,26 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
+    REAL (pr), DIMENSION (nlocal) :: support 
 
     ! Theta indicates locations of intersaction on cylinder and far-field boundary
-    !REAL (pr), PARAMETER :: theta_1=20_pr, theta_0=85.0_pr  ! ERIC: degrees?
-    REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.4835298641951802_pr
+    !REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.4835298641951802_pr
+    !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
+    REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
     REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    REAL (pr), PARAMETER :: transition_param = 10000.0_pr 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
 
     REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
+
+    ! Radial stretching params
+    REAL (pr), PARAMETER :: s_wall = 1.2_pr, &                ! Stretching factor for the wall region
+                            s_wake = 1.01_pr, &                ! Stretching factor for the wake region
+                            psi_wall = 0.1_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
+                            radial_trans_param = 20.0_pr      ! Parameter controlling transition from wall to wake stretching 
+    REAL(pr) :: stretch_const
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
@@ -486,7 +494,13 @@ END SUBROUTINE user_initial_conditions
 
       ! ******************** Moin and Beaudan 1994 *****************
       ! Radial distribution 
-      !user_mapping(:,1) = 1.0_pr + (R1 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - outer_stretch_factor )
+      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
+      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+      ! normalize into a parameter
       !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
       R1 = MINVAL( user_mapping(:,1) )
       R2 = MAXVAL( user_mapping(:,1) )
