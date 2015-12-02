@@ -115,6 +115,8 @@ MODULE equations_compressible
     compressible_additional_vars, &
     calc_speed_of_sound, &
     calc_temperature, &
+    calc_pressure, &
+    calc_dynamic_viscosity, &
     set_body_force, &
     set_F_compress, &
     set_thermo_props, &
@@ -1982,7 +1984,7 @@ CONTAINS
 
   END FUNCTION calc_speed_of_sound 
 
-  ! Helper function to calculate the speed of sound
+  ! Helper function to calculate the temperature from integrated variables 
   PURE FUNCTION calc_temperature( ulocal, nlocal, ne_local )
     USE precision
     USE sizes
@@ -2011,6 +2013,68 @@ CONTAINS
         /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
 
   END FUNCTION calc_temperature
+
+  ! Helper function to calculate the pressure from integrated variables 
+  PURE FUNCTION calc_pressure( ulocal, nlocal, ne_local )
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local 
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION(nlocal) :: calc_pressure
+
+    REAL (pr), DIMENSION(nlocal) :: cp_field, R_field 
+    INTEGER :: l
+
+    ! Calculating speed of sound 
+    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
+    cp_field(:) = cp_in(Nspec)
+    R_field(:) = R_in(Nspec)
+    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+    DO l=1,Nspecm
+       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    END DO
+
+    calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
+
+  END FUNCTION calc_pressure
+
+  ! Helper function to calculate the pressure from integrated variables 
+  PURE FUNCTION calc_dynamic_viscosity( ulocal, nlocal, ne_local )
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local 
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION(nlocal) :: calc_dynamic_viscosity
+
+    REAL (pr), DIMENSION(nlocal) :: cp_field, R_field 
+    INTEGER :: l
+
+    ! Calculating speed of sound 
+    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
+    cp_field(:) = cp_in(Nspec)
+    R_field(:) = R_in(Nspec)
+    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+    DO l=1,Nspecm
+       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    END DO
+    calc_dynamic_viscosity(:) = mu_in(Nspec)
+    !calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+    !    /(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
+
+  END FUNCTION calc_dynamic_viscosity
+
+
 
   ! Helper function to calculate the nondimensionalized sutherland viscosity coefficient 
   PURE FUNCTION calc_nondim_sutherland_visc( temperature, nlocal, s_const )

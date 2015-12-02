@@ -86,7 +86,7 @@ dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing 
 dtwrite = 5.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 5.0000000e-01 	#  cflmax
+cflmax = 7.5000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -98,9 +98,9 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0255      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0074      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results/acoustic_scatter.0255.res'
+IC_filename = './results_acoustic_scatter/acoustic_scatter.0074.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -115,7 +115,7 @@ IC_filename = './results/acoustic_scatter.0255.res'
 domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 1      # domain meth decomposition is based on . . .
+domain_meth  = 4      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -126,7 +126,7 @@ domain_meth  = 1      # domain meth decomposition is based on . . .
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 2
-domain_imbalance_tol = 0.1,0.85,0.95
+domain_imbalance_tol = 0.1,0.7,0.8
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -199,7 +199,7 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
-viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
+viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -233,7 +233,7 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 
 ########## CASE SPECIFIC CONFIGS ##########    
 mesh_clustering = T               # Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)
-BL_cluster_param = 1.0            # clustering parameter for boundary layer hyperbolic tan stretched mesh ( 0 = no stretching)
+BL_cluster_param = 1.5            # clustering parameter for boundary layer hyperbolic tan stretched mesh ( 0 = no stretching)
 azimuth_cluster_param = 0.0001       # clustering parameter for hyperbolic tan stretched mesh in the azimuthal direction
 #####################################
 
@@ -313,11 +313,11 @@ zone_thickness = 0.0, 0.5, 0.0, 0.0, 0.0, 0.0
 
 ############## Additional Points #################
 additional_points_active = T	# additional_points_active: if T adds nodes for additional user specified points and activates the module
-j_additional_points = 9         # j_additional_points - level at which points are added
+j_additional_points = 8         # j_additional_points - level at which points are added
 n_additional_points =  8        # n_additional_points - number of additional points to be added
-x_points = 5.9355,5.9355,5.9355,5.9355,5.9355,5.9355,5.9355,5.9355 # x-coordinates (intersect) for additional points
-y_points = 0.0000,0.7854,1.5708,2.3562,3.1416,3.9270,4.7124,5.4978 # y-coordinates (intersect) for additional points
-z_points = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 # z-coordinates (intersect) for additional points
+x_points=6.81,6.81,6.81,6.81,6.81,6.81,6.81,6.81 # x-coordinates (intersect) for additional points
+y_points=0.0,0.785,1.571,2.356,3.142,3.927,4.712,5.498 # y-coordinates (intersect) for additional points
+z_points=0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 # z-coordinates (intersect) for additional points
 #################################################
 
 ##########FWH Controls##################

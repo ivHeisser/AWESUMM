@@ -8,22 +8,6 @@
 !!$
 
 MODULE user_case_vars
-  USE precision
-  REAL (pr) :: xw, wa ! Wedge
-  REAL (pr) :: xsp, ysp, rsp ! Sphere
-  ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
-  INTEGER :: Nsp
-  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
-  REAL (pr) :: xwall
-  REAL (pr) :: deltadel_loc
-  LOGICAL :: smooth_dist
-  
-  REAL (pr) :: eta_b, eta_c
-  REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
-  INTEGER :: delta_pts, IB_pts
-
-
 END MODULE user_case_vars
 
 
@@ -465,6 +449,28 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
+    REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
+    REAL (pr), DIMENSION (nlocal) :: support 
+
+    ! Theta indicates locations of intersaction on cylinder and far-field boundary
+    !REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.4835298641951802_pr
+    !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
+    REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
+    REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
+
+    REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
+
+    ! Radial stretching params
+    REAL (pr), PARAMETER :: s_wall = 1.2_pr, &                ! Stretching factor for the wall region
+                            s_wake = 1.01_pr, &                ! Stretching factor for the wake region
+                            psi_wall = 0.1_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
+                            radial_trans_param = 20.0_pr      ! Parameter controlling transition from wall to wake stretching 
+    REAL(pr) :: stretch_const
+
     user_mapping(:,1:dim) = x(:,1:dim)
 
 
@@ -474,17 +480,54 @@ END SUBROUTINE user_initial_conditions
       CALL parallel_global_sum(REALMINVAL=R1)
       CALL parallel_global_sum(REALMAXVAL=R2)
 
+      ! ******************** Moin and Beaudan 1994 *****************
+      ! Radial distribution 
+      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
+      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+      ! normalize into a parameter
+      !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      R1 = MINVAL( user_mapping(:,1) )
+      R2 = MAXVAL( user_mapping(:,1) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+      ! Normalize into a parameter [0 1]
+      user_mapping(:,1) = ( user_mapping(:,1) - R1 ) / (R2-R1) 
+
+      ! Azimuthal stretching params
+      theta_0_field = user_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
+
+      WHERE( theta_0_field .LE. theta_0)
+        theta_1_field = ( theta_1/theta_0 * theta_0_field )
+      ELSE WHERE( theta_0_field .GE. 2.0_pr * PI - theta_0)
+        theta_1_field = ( theta_1/theta_0 * theta_0_field + 2.0_pr * PI * ( 1.0_pr - theta_1 / theta_0 ) )
+      ELSEWHERE
+        theta_1_field = ( A_param*theta_0_field*theta_0_field*theta_0_field + B_param*theta_0_field*theta_0_field + C_param*theta_0_field + D_param ) 
+                    !+ ( (PI-theta_1)/(PI-theta_0) * user_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
+      END WHERE
+
+      user_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
+          *user_mapping(:,1)*user_mapping(:,1) &
+          - U_0*SIN(theta_0_field(:))*user_mapping(:,1) + R1*SIN(theta_0_field(:))
+      user_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*user_mapping(:,1)*user_mapping(:,1) - U_0 *COS(theta_0_field(:))* user_mapping(:,1) + R1*COS(theta_0_field(:)) 
+      ! ******************** Moin and Beaudan 1994 *****************
+
+      ! ******************** Eric: tanh and aspect ratio stretching *****************
       ! Stretching to optimize aspect ratio towards 1 everywhere 
-      user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
 
       ! Boundary layer stretching: boundary layer on the x_min face
-      IF ( mesh_clustering ) THEN
-        user_mapping(:,:) = BL_tanh( user_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
-        user_mapping(:,:) = channel_tanh( user_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
-      END IF
+      !IF ( mesh_clustering ) THEN
+      !  user_mapping(:,:) = BL_tanh( user_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
+      !  user_mapping(:,:) = channel_tanh( user_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
+      !END IF
 
       ! Cylindrical 
-       user_mapping(:,:) = cylindrical( user_mapping(:,1:dim), nlocal ) 
+      ! user_mapping(:,:) = cylindrical( user_mapping(:,1:dim), nlocal ) 
+      ! ******************** Eric: tanh and aspect ratio stretching *****************
     END IF
 
     IF( transform_dir(1) .NE. 1 &
@@ -585,6 +628,21 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
+
+    REAL (pr), DIMENSION (1:nwlt, dim)           :: v
+    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: sij
+    REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p
+    
+    INTEGER :: idim
+
+!    DO idim = 1,dim
+!      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+!    END DO
+!    CALL Sij( v, nwlt, sij, mu_loc, .TRUE.)
+
+!    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
+!    mu_loc =  
+ 
 
   END SUBROUTINE user_stats
 

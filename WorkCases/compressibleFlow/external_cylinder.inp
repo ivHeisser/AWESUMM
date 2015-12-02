@@ -24,7 +24,8 @@ file_gen = 'external_flow_R250_M0p5.'
 #
 dimension = 2		#  dim (2,3), # of dimensions
 coord_min = 0.5, 0.0, -5.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  15.0, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
+#coord_max =  2.4555, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
+coord_max =  2.06, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 4              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4          	#  starts adapting IC by having all the points on this level of resolution
@@ -39,13 +40,14 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 9,11,4	#  Mx, etc
+M_vector = 10,6,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0
+coordinate_adapt_scale = 0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -273,9 +275,10 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
+viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = 0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
-imexcfl = -0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
+imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
@@ -296,7 +299,7 @@ Fr  = 1.0000000e+00          #  Fr: Froude Number
 Gr  = -1.0000000e+00          #  Fr: Froude Number
 Ma  = 5.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
-S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
+sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00
@@ -314,8 +317,8 @@ azimuth_cluster_param = 1.5       # clustering parameter for hyperbolic tan stre
 use_freund_damping = T    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.25     # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
-  coeff_convect = 1.6     # coeff_damping: damping coefficient for Freund BC 
-zone_thickness = 0.0, 0.4, 0.0, 0.0, 0.0, 0.0
+  coeff_convect = 0.165     # coeff_damping: damping coefficient for Freund BC 
+zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 #########################################
 
 ########## COORDZONE ##########

@@ -586,7 +586,7 @@ END SUBROUTINE user_initial_conditions
 
     !================= POINT STATS ====================
     INTEGER :: inwlt(1)
-    INTEGER :: i_point, j_point_loc, proc
+    INTEGER :: i_point, j_point_loc, resident_proc
     INTEGER :: i, idim, step, ixyz(1:dim), ixyz_point(1:dim)
     LOGICAL , SAVE :: writeheader = .TRUE.
     REAL(pr) :: v(1:n_additional_points,1:3), p(1:n_additional_points), x_points(1:n_additional_points,1:3)
@@ -595,6 +595,7 @@ END SUBROUTINE user_initial_conditions
     !==============================================
 
 
+INTEGER :: int_tmp
     ! Save pressure and velocity solutions on additional points
 
     !IF(startup_flag /= -1) THEN !statistics accumulation
@@ -610,16 +611,17 @@ END SUBROUTINE user_initial_conditions
 
       ! Locate ixyz coordinate
       j_point_loc = MIN(j_additional_points,j_lev)
-      step = MAX(1,2**(j_mx-j_point_loc))
+      step = MAX(1,2**(j_lev-j_point_loc))
       DO i_point = 1, n_additional_points
         DO idim = 1, dim
            ixyz_point(idim) = (MINLOC( ABS(xx(0:nxyz(idim):step,idim) - xyz_points(idim,i_point)), DIM = 1  ) - 1 )*step
+           !ixyz_point(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_points(idim,i_point)), DIM = 1  ) - 1 )*step
+           !ixyz_point(idim) = (MINLOC( ABS(xx_DB(0:nxyz_DB(idim):step,idim) - xyz_point(idim)         ), DIM = 1  ) - 1 )*step
         END DO
 
-        CALL DB_get_proc_by_coordinates (ixyz_point, j_mx, proc)
-
+        CALL DB_get_proc_by_coordinates (ixyz_point, j_lev, resident_proc)
         ! Sample location
-        IF (proc.EQ.par_rank) THEN
+        IF (resident_proc.EQ.par_rank) THEN
            CALL get_indices_by_coordinate(1,ixyz_point(1:dim),j_lev,inwlt(1), 0)
            v(i_point,1) = u(inwlt(1),n_mom(1))/ u(inwlt(1),n_den)
            IF(dim.GE.2)v(i_point,2) = u(inwlt(1),n_mom(2))/ u(inwlt(1),n_den)
@@ -641,16 +643,10 @@ END SUBROUTINE user_initial_conditions
             file_unit = 423 + i_point 
             OPEN  (UNIT=file_unit, FILE = local_stats_name, FORM='formatted', STATUS='unknown', POSITION='append')
             IF( write_header ) THEN
-               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) '%X = ' 
-               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( e15.8,1x )' )x_points(i_point,1) 
-               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) 'Y = ' 
-               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( es15.8,1x )' ) x_points(i_point,2)  
-               WRITE(UNIT=file_unit,ADVANCE='NO', FMT='( 5a )' ) 'Z = ' 
-               WRITE(UNIT=file_unit,ADVANCE='YES', FMT='( es15.8,1x )' ) x_points(i_point,3)
-               WRITE(UNIT=file_unit,ADVANCE='YES', FMT='( a,a16,4( a17))' ) &
-                   '%','Time,',    'U,',            'V,',         'W,',    'P,'
+               WRITE(UNIT=file_unit,ADVANCE='YES', FMT='( a,a16,7( a17))' ) &
+                   '%','Time,',    'U,', 'V,', 'W,', 'P,','X,','Y,','Z,'
             END IF
-            WRITE (file_unit,'(5(es15.8,1a,1x))') t,',', v(i_point,1),',',  v(i_point,2),',',  v(i_point,3),',', p(i_point), ','
+            WRITE (file_unit,'(8(es15.8,1a,1x))') t,',', v(i_point,1),',',  v(i_point,2),',',  v(i_point,3),',', p(i_point), ',', x_points(i_point,1),',',  x_points(i_point,2),',',  x_points(i_point,3),','
             CLOSE (UNIT=file_unit)
          END DO POINT_LOOP   
       END IF
