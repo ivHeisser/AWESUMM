@@ -625,13 +625,13 @@ END SUBROUTINE user_initial_conditions
     
     INTEGER :: idim
 
-    DO idim = 1,dim
-      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, sij, mu_loc, .TRUE.)
+!    DO idim = 1,dim
+!      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+!    END DO
+!    CALL Sij( v, nwlt, sij, mu_loc, .TRUE.)
 
-    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
-    mu_loc =  
+!    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
+!    mu_loc =  
  
 
   END SUBROUTINE user_stats
