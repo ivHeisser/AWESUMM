@@ -152,7 +152,7 @@ CONTAINS
     !
     use_default = .FALSE. 
 
-    IF( .NOT. use_default ) THEN
+    IF( .NOT. use_default .AND.ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        scl(n_map(1:dim)) =  scaleCoeff(n_map(1:dim))
        IF (par_rank.EQ.0) THEN
           WRITE(*,'("*********** CURVILINEAR MAPPING SCALES *******************")')

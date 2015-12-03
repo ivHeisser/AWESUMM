@@ -178,6 +178,12 @@ CONTAINS
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
 
+    ! Shock related params
+    REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER, SSPEED
+    REAL (pr) :: uL, uR
+    REAL (pr) :: shock_delta, shock_position 
+    REAL (pr) :: hypdelta, alpha, beta 
+    INTEGER :: j_shock
 
     x_phys(:,:) = user_mapping(nlocal, t )
     DO idim = 1,dim
@@ -188,28 +194,39 @@ CONTAINS
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
+    rhoL =  1.0_pr
+    uL =    2.0_pr
+    uR =    0.0_pr
+    pL =    1.0_pr
+    shock_delta = 0.01_pr
+    j_shock = j_mx
+    shock_position = 0.0_pr
+
+    EL = rhoL*uL**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
+    hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_shock - 1) ! sometimes hypdelta is too high. NURLYBEK
+
+    alpha = SQRT(rhoL)*(uL - uR); 
+    beta = SQRT(1 + 16.0_pr*pL*gamm(1)/(alpha**2*(1.0_pr + gamm(1))**2))
+    pRR = pL - 0.25_pr*alpha**2*(gamm(1) + 1.0_pr)*(beta - 1.0_pr)
+    rhoR = rhoL*(4.0_pr*pL*gamm(1) - alpha**2*(1.0_pr + gamm(1))*(beta - 1.0_pr))/(2*(alpha**2*(gamm(1) - 1.0_pr) + 2*pL*gamm(1)))
+    ER = rhoR*uR**2/2.0_pr + pRR/(gamm(1) - 1.0_pr)
+    SSPEED = (uL - uR)*(3.0_pr - gamm(1) + (1.0_pr + gamm(1))*beta)/4.0_pr + uR
+
+
+
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
-     ! Quiescent field
+       u(:,n_den) = rhoL + 0.5_pr*(rhoR - rhoL)*(1.0_pr + TANH((x_phys(:, 1) - shock_position)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x_phys(:, 1) - shock))
+       u(:,n_mom(1:dim)) = 0.0_pr
+       u(:,n_mom(1)) = uL + 0.5_pr*(uR - uL)*(1.0_pr + TANH((x_phys(:, 1) - shock_position)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x_phys(:, 1) - shock))
+       u(:,n_mom(1)) = u(:,n_den) * u(:,n_mom(1)) 
+       u(:,n_eng) = pL + 0.5_pr*(pRR - pL)*(1.0_pr + TANH((x_phys(:, 1) - shock_position)/hypdelta))!*0.5_pr*(1.0_pr - SIGN(1.0_pr, x_phys(:, 1) - shock))
 
-     !Set Density
-     u(:,n_den)              = 1.0_pr
+       !w = project_U(w)
 
-     !Set Background Momentum
-     DO i=1,dim
-        u(:,n_mom(i)) = 0.0_pr
-     END DO
-     u(:,n_mom(1)) = meanflow 
-    
-     ! ERIC: pressure perturbation (corresponding temperature)
-     width = 0.1_pr
-     perturb = 1.0e-3_pr * EXP( - SUM( x_phys(:,1:dim)**2,DIM=2 ) / ( 2.0_pr * width * width ) ) / ( R_in(Nspec) * u(:,n_den) )
-     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * ( 1.0_pr + perturb ) 
-     !Set species
-     IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
-
+      u(:,n_eng)  = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + F_compress * u(:,n_eng)/(gamm(1) - 1.0_pr) 
 
 
      DO i = 1,dim + 2
@@ -326,13 +343,14 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    INTEGER :: idim 
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
-    ! Tensorial channel boundary layer stretching 
-    IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
-    END IF
+    ! Tensorial stretching 
+    DO idim = 1,dim
+      IF( transform_dir(idim).EQ.1)user_mapping(:,:) = channel_sinh( x, nlocal, mesh_cluster_param, idim )
+    END DO
 
   END FUNCTION user_mapping
 
