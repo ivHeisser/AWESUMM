@@ -710,6 +710,7 @@ END SUBROUTINE user_initial_conditions
   ! 
   SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -728,6 +729,7 @@ END SUBROUTINE user_initial_conditions
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        startup_init = .FALSE.
     END IF
 

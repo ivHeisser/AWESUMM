@@ -13,6 +13,7 @@ MODULE curvilinear_mesh
        curv_mesh_setup, &
        curv_mesh_finalize_setup, &
        curv_mesh_read_input, &
+       curv_mesh_scales, &
        transform_vector_to_comp, & 
        form_curvilinear_jacobian,  &
        computational_dA,  &
@@ -126,6 +127,43 @@ CONTAINS
    END IF
 
   END SUBROUTINE curv_mesh_finalize_setup 
+
+  !
+  !************ Calculating Scales ***************************
+  !
+  ! Note that all of the variables should be passed in 
+  ! 
+  SUBROUTINE curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+       scl, scl_fltwt) !add
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    LOGICAL , INTENT(INOUT) :: use_default
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
+    LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
+    INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
+    REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+    INTEGER :: i, ie
+
+    !
+    ! Ignore the output of this routine and use default scales routine
+    !
+    use_default = .FALSE. 
+
+    IF( .NOT. use_default ) THEN
+       scl(n_map(1:dim)) =  scaleCoeff(n_map(1:dim))
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'("*********** CURVILINEAR MAPPING SCALES *******************")')
+          DO ie=1,dim
+             WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_map(ie)), scl(n_map(ie))
+          END DO
+          WRITE(*,'("**********************************************************")')
+       END IF
+    END IF
+
+  END SUBROUTINE curv_mesh_scales
 
   ! Transform a vector from physical space to computational space
   FUNCTION transform_vector_to_comp( vector )
