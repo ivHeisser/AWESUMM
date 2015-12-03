@@ -7,12 +7,6 @@
 !!$
 !!$
 
-MODULE user_case_vars
-  USE precision
-
-END MODULE user_case_vars
-
-
 MODULE user_case
 
   USE precision
@@ -35,26 +29,20 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE user_case_vars
-  USE user_case_vars
   USE equations_compressible
 
   !
   ! case specific variables
   !
-  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
-  LOGICAL, PRIVATE :: adaptAt
-  REAL (pr), PRIVATE :: peakchange
+  REAL (pr), PROTECTED :: Re, Pra, Sc, Fr, Ma
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: nmsk,n_util
-  LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL ::  saveUtil  !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
-  REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
@@ -76,11 +64,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
-    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
-    !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
- 
- 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
@@ -91,9 +75,6 @@ CONTAINS
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
 
-    !IF(do_Adp_Eps_Spatial_Evol) n_integrated = n_integrated +1  ! Variable thresholding 
-    !n_integrated = n_integrated !+ n_var_SGS                    ! LES
-
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
@@ -102,18 +83,7 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
-    ! Spatial Adaptive Epsilon
-    !IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-    !    n_var_additional = n_var_additional + 4  ! n_var_SGSD  &  n_var_RD But they will be set in    SUBROUTINE SGS_setup
-    !END IF
 
-
-!******************************************************************************************************************
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
 
@@ -157,12 +127,6 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
-
-    !Use variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_setup_pde__VT
-
-   !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
 
   END SUBROUTINE  user_setup_pde
 
@@ -603,10 +567,6 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !variable thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !     CALL VT_algebraic_BC_rhs(rhs, ne_local, nlocal, jlev) 
-
   END SUBROUTINE user_algebraic_BC_rhs
 
   FUNCTION user_chi (nlocal, t_local)
@@ -621,11 +581,6 @@ END SUBROUTINE user_initial_conditions
     REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
-     !WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
-     !   user_chi = 1.0_pr
-     !ELSEWHERE
-     !   user_chi = 0.0_pr
-     !END WHERE
 
   END FUNCTION user_chi
 
@@ -663,10 +618,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
-    !IF( do_Adp_Eps_Spatial_Evol )  THEN 
-    !   CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_rhs__VT (user_rhs, u_integrated, du, d2u) ! Cf: OPTIONAL
-    !END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -686,11 +637,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u, j_lev, ng, meth, 10, ne, 1, ne)
-    !   CALL c_diff_fast(u_p,    du(1:ne,:,:)     , d2u, j_lev, ng, meth, 11, ne, 1, ne)
-    !   CALL user_Drhs__VT (user_Drhs, u_p, u_prev, du(1:2*ne,:,:), d2u, meth)
-    !END IF
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -716,10 +662,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
-    !IF( do_Adp_Eps_Spatial_Evol ) THEN
-    !   CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth,  meth, 11) 
-    !   CALL user_Drhs_diag__VT (user_Drhs_diag, du_dummy, du_diag, d2u_diag, meth)
-    !END IF
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic_diag(user_Drhs_diag, ng)
@@ -781,22 +723,15 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
-    REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
-    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
-    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -820,78 +755,12 @@ END SUBROUTINE user_initial_conditions
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    IF (imask_obstacle) THEN
-       !Type of obstacle
-       call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       call input_logical ('vp',vp,'stop','volume penalization to be used')
-       
-       !obstacle inputs for distance function
-       call input_real ('xw',xw,'stop', 'wedge apex')
-       call input_real ('wa',wa,'stop', 'wedge angle (degree)')
-       call input_real ('xsp',xsp,'stop', 'sphere center x')
-       call input_real ('ysp',ysp,'stop', 'sphere center y')
-       call input_real ('rsp',rsp,'stop', 'sphere radius')
-       
-       call input_real ('xwall',xwall,'stop', 'wall position')
-       
-       ! multiple spheres parameters
-       call input_integer ('Nsp',Nsp,'stop', 'Number of spheres')
-       IF (.NOT. ALLOCATED(xsps)) ALLOCATE(xsps(Nsp))
-       IF (.NOT. ALLOCATED(ysps)) ALLOCATE(ysps(Nsp))
-       IF (.NOT. ALLOCATED(rsps)) ALLOCATE(rsps(Nsp))
-       call input_real_vector ('xsps',xsps(1:Nsp),Nsp,'stop', 'sphere centers x')
-       call input_real_vector ('ysps',ysps(1:Nsp),Nsp,'stop', 'sphere centers y')
-       call input_real_vector ('rsps',rsps(1:Nsp),Nsp,'stop', 'spheres radii')
-
-       smooth_dist = .FALSE. ! default value
-       call input_logical ('smooth_dist',smooth_dist,'default','T smoothes distance function prior finding the normal')
-    
-       deltadel_loc = 1.0_pr
-       call input_real ('deltadel_loc',deltadel_loc,'default', 'sets final diffusion thickness using spatial resolution (dx, dy, or dz), number of points across final thickness')
-
-
-       !brinkman parameters
-       call input_real ('eta_b',eta_b,'stop',' penalization parameter') !also for volume penalization
-       call input_real ('eta_c',eta_c,'stop',' penalization parameter for adiabatic conditions') !also for volume penalization
-       
-       call input_real ('porosity',porosity,'stop',' porosity for brinkman')
-
-
-       !eric's support parameters
-       call input_integer ('delta_pts',delta_pts,'stop', 'Number of points to transition from convection to diffusion')
-       call input_integer ('IB_pts',IB_pts,'stop', 'Number of points (distance) for convection inside of the immersed boundary')
-       !Nurlybek's support parameters
-       call input_real ('delta_conv',delta_conv,'stop', 'transition thickness of the convective penalization zone')
-       call input_real ('delta_diff',delta_diff,'stop', 'transition thickness of the diffusion penalization zone')
-       call input_real ('shift_conv',shift_conv,'stop', 'thickness when convections is off')
-       call input_real ('shift_diff',shift_diff,'stop', 'thickness of the diffusion is on')
-
-       call input_real ('visc_factor_n',visc_factor_n,'stop','visc_factor_n: multiplier on numerical viscosity for penalization stability on neumann terms')
-       call input_real ('visc_factor_d',visc_factor_d,'stop','visc_factor_d: multiplier on numerical viscosity for penalization stability on dirichlet terms')
-    END IF
      
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
  
-    IF (Nspec<2) THEN
-       At = 0.0_pr
-    END IF
-    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
-       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
-       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
-       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
-    END IF
-
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
-    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
-       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
-       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
     END IF
 
     CALL set_F_compress( 1.0_pr/Ma**2 / gamm(1) )
@@ -929,11 +798,6 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    !variable thresholding
-    !CALL user_read_input__VT
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) nu = 1.0_pr/Re   ! to be used as timescale for eps_forcing
-
-    !CALL SGS_compressible_read_input
 
   END SUBROUTINE user_read_input
 
@@ -1265,11 +1129,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed,gam
 
-    !user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den))) ! pressure
-    !PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "n_den = ", n_den, MINVAL(u(:, n_den)), MAXVAL(u(:, n_den))
-
-    gam(:) = cp_in(Nspec)
-    user_sound_speed(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/u(:,n_den))! spd of snd = sqrt(gamma p/rho)
+    user_sound_speed(:) = calc_speed_of_sound( u, nwlt, neq )
 
   END FUNCTION user_sound_speed
 

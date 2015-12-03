@@ -7,26 +7,6 @@
 !!$
 !!$
 
-MODULE user_case_vars
-  USE precision
-  REAL (pr) :: xw, wa ! Wedge
-  REAL (pr) :: xsp, ysp, rsp ! Sphere
-  ! Spheres
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: xsps, ysps, rsps
-  INTEGER :: Nsp
-  REAL (pr) :: delta_conv, delta_diff, shift_conv, shift_diff
-  REAL (pr) :: xwall
-  REAL (pr) :: deltadel_loc
-  LOGICAL :: smooth_dist
-  
-  REAL (pr) :: eta_b, eta_c
-  REAL (pr) :: visc_factor_d,visc_factor_n  !parameters for viscous zone around penalized obstacle
-  INTEGER :: delta_pts, IB_pts
-
-
-END MODULE user_case_vars
-
-
 MODULE user_case
 
   USE precision
@@ -49,22 +29,17 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE user_case_vars
-  USE user_case_vars
   USE equations_compressible
   USE freundBC 
 
   !
   ! case specific variables
   !
-  REAL (pr), PROTECTED :: Re, Rep, Pra, Sc, Fr, Ma, At, Gr
-  LOGICAL, PRIVATE :: adaptAt
-  REAL (pr), PRIVATE :: peakchange
+  REAL (pr), PROTECTED :: Re, Pra, Sc, Fr, Ma
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: nmsk,n_util
-  LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL ::  saveUtil  !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
@@ -350,11 +325,6 @@ END SUBROUTINE user_initial_conditions
     REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
-     !WHERE ( SQRT( (x(:,1)- SIGN(2.5_pr/3.0_pr,x(:,2)))**2.0_pr + (ABS(x(:,2)) - 0.7_pr )**2.0_pr) <= 0.2_pr )
-     !   user_chi = 1.0_pr
-     !ELSEWHERE
-     !   user_chi = 0.0_pr
-     !END WHERE
 
   END FUNCTION user_chi
 
@@ -490,22 +460,16 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
-    REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('At',At,'stop',' At: Atwood Number')
-    call input_real ('Gr',Gr,'stop',' Gr: Mesh Grashof Number, set <0 to use inp Re')
-    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
-    call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
 
     call input_real ('meanflow',meanflow,'stop',' meanflow: mean flow velocity')
 
@@ -527,25 +491,8 @@ END SUBROUTINE user_initial_conditions
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
  
-    IF (Nspec<2) THEN
-       At = 0.0_pr
-    END IF
-    IF (adaptAt .AND. (At*(1.0_pr/(1.0_pr-2.0_pr*peakchange)) .LT. 1.0_pr)  ) THEN
-       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
-       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
-       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
-    END IF
-
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
-    IF (Gr>0.0_pr)  Re=SQRT(Gr*Fr**2/2.0_pr/At/MINVAL(delxyz)**3)
-    IF (Rep>0.0_pr) Re=Rep*SQRT((1.0_pr+At)/At)
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
-       PRINT *, 'Using Rep=', Re*SQRT(At/(1.0_pr+At))     
-       PRINT *, 'Using Gr=', Re**2/Fr**2*2.0_pr*At*MINVAL(delxyz)**3     
     END IF
 
     CALL set_F_compress( 1.0_pr/Ma**2 / gamm(1) )
@@ -793,11 +740,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed,gam
 
-    !user_sound_speed(:) = SQRT( gamm(1)*(gamm(1)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den))) ! pressure
-    !PRINT *, "c = ", MINVAL(user_sound_speed), MAXVAL(user_sound_speed), "n_den = ", n_den, MINVAL(u(:, n_den)), MAXVAL(u(:, n_den))
-
-    gam(:) = cp_in(Nspec)
-    user_sound_speed(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/u(:,n_den))! spd of snd = sqrt(gamma p/rho)
+    user_sound_speed(:) = calc_speed_of_sound( u, nwlt, neq )
 
   END FUNCTION user_sound_speed
 
