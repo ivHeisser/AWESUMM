@@ -413,18 +413,18 @@ CONTAINS
        
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
-             visc(1:n)=u(1:n,i)
+             visc(1:nlocal)=u(1:nlocal,i)
              CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
              
              ! Try volume filter
              vMask_loc = ABS(visc)
-             CALL hyper_filter(vMask_loc, j_lev, n, 1)
+             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
              uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
           END IF
        END DO
        vMask_loc = ABS(uTemp)
        
-       DO i=1,n
+       DO i=1,nlocal
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
@@ -444,7 +444,7 @@ CONTAINS
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
        DO i=1,2
-          CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
+          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
        END DO
        
        ! Time average viscosity
@@ -454,30 +454,30 @@ CONTAINS
        q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
+       tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
-          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
-          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nwlt)
+          visc(1:nlocal) = MAX(exp(-q_wght)*u(1:nlocal,n_visc),visc)
+          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nlocal)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
     END IF
 
     DO i=1,dim
-       vMask(1:nwlt,i) = visc(1:nwlt)
+       vMask(1:nlocal,i) = visc(1:nlocal)
     END DO
 
-    CALL shift_by(vMask, phiTemp, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
-    CALL shift_by(vMask, phiTemp, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
+    CALL shift_by(vMask, phiTemp, nlocal, 1)
+    v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    CALL shift_by(vMask, phiTemp, nlocal, -1)
+    v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
 
 !08.15.2012, Oleg: I commented this, because it is non-conservative
 !!$    ! Non-conservative formulation
 !!$    DO i=1,dim
-!!$       v_for(1:nwlt,i) = visc(1:nwlt)
-!!$       v_back(1:nwlt,i) = visc(1:nwlt)
+!!$       v_for(1:nlocal,i) = visc(1:nlocal)
+!!$       v_back(1:nlocal,i) = visc(1:nlocal)
 !!$    END DO
 
 
