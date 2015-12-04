@@ -29,6 +29,7 @@ MODULE curvilinear_mesh
         spherical    
 
   REAL (pr), PRIVATE :: coordinate_adapt_scale
+  LOGICAL, PRIVATE :: curv_low_asymmetry  
 
 
 CONTAINS
@@ -46,6 +47,10 @@ CONTAINS
     coordinate_adapt_scale = 1.0_pr
     call input_real ('coordinate_adapt_scale',coordinate_adapt_scale,'default', &
          '  coordinate_adapt_scale: Scale for adapting on the coordinate map')
+
+    curv_low_asymmetry = .FALSE. 
+    call input_logical ('curv_low_asymmetry ',curv_low_asymmetry ,'default', &
+         '  curv_low_asymmetry : Use low boundary asymmetry for stencils in conjunction with curvilinear transforms')
 
   END SUBROUTINE curv_mesh_read_input 
 
@@ -98,7 +103,7 @@ CONTAINS
 
    ! Set stencils asymmetry for stability on curvilinear meshes
    ! ERIC: this functionality should really be made into a central function of the trunk
-   IF ( ANY( transform_dir(:) .EQ. 1 ) ) THEN
+   IF ( ANY( transform_dir(:) .EQ. 1 ) .AND. curv_low_asymmetry ) THEN
      !**************** Predefine maximum assymetry allowed
      !***********************************
      !CALL set_max_assymetry   ! from wlt_vars module
