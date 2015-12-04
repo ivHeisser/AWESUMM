@@ -337,8 +337,8 @@ CONTAINS
     ! Calculate rBack and rFor
     ! Start with calculating derivatives in forward and backward directions
     ! First test with only total energy as signaling variable
-    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
-    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1 )   
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1 ) 
      
     ! Apply corrections to prevent overflow
     ! First start with single direction dim=1
@@ -371,6 +371,8 @@ CONTAINS
     USE equations_compressible
     USE PDE
     USE parallel
+    USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: nlocal, ieq
     REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
@@ -380,6 +382,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(nlocal) :: c
+    REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
@@ -413,18 +416,18 @@ CONTAINS
        
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
-             visc(1:n)=u(1:n,i)
+             visc(1:nlocal)=u(1:nlocal,i)
              CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
              
              ! Try volume filter
              vMask_loc = ABS(visc)
-             CALL hyper_filter(vMask_loc, j_lev, n, 1)
+             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
              uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
           END IF
        END DO
        vMask_loc = ABS(uTemp)
        
-       DO i=1,n
+       DO i=1,nlocal
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
@@ -436,7 +439,18 @@ CONTAINS
        IF(.NOT.ALLOCATED(n_mom) .OR. ( ALLOCATED(n_mom) .AND. MAXVAL(ABS(n_mom) ) == 0) .OR. n_den .EQ. 0) THEN  ! Compressible variables not defined
           visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
        ELSE
-          visc = MAX(SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+             ! Transform acoustic characteristic
+             v(:,1) = 0.0_pr   ! Temporary usage
+             DO i=1,dim
+                v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             END DO
+             visc = v(:,1)
+             v(:,1:dim) = transform_vector_to_comp( u(:,n_mom(1:dim)) )         ! Find contravarient momentum vector
+             visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          ELSE
+             visc = MAX(SQRT(SUM(u(:,n_mom    (1:dim))**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          END IF
        END IF
        
        visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
@@ -444,7 +458,7 @@ CONTAINS
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
        DO i=1,2
-          CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
+          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
        END DO
        
        ! Time average viscosity
@@ -454,30 +468,30 @@ CONTAINS
        q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
-       tmpl = (MAXVAL(u(1:n,n_visc)) > 0.0_pr)
+       tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
-          visc(1:n) = MAX(exp(-q_wght)*u(1:n,n_visc),visc)
-          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nwlt)
+          visc(1:nlocal) = MAX(exp(-q_wght)*u(1:nlocal,n_visc),visc)
+          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nlocal)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
        END IF
 
     END IF
 
     DO i=1,dim
-       vMask(1:nwlt,i) = visc(1:nwlt)
+       vMask(1:nlocal,i) = visc(1:nlocal)
     END DO
 
-    CALL shift_by(vMask, phiTemp, nwlt, 1)
-    v_for(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
-    CALL shift_by(vMask, phiTemp, nwlt, -1)
-    v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
+    CALL shift_by(vMask, phiTemp, nlocal, 1)
+    v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    CALL shift_by(vMask, phiTemp, nlocal, -1)
+    v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
 
 !08.15.2012, Oleg: I commented this, because it is non-conservative
 !!$    ! Non-conservative formulation
 !!$    DO i=1,dim
-!!$       v_for(1:nwlt,i) = visc(1:nwlt)
-!!$       v_back(1:nwlt,i) = visc(1:nwlt)
+!!$       v_for(1:nlocal,i) = visc(1:nlocal)
+!!$       v_back(1:nlocal,i) = visc(1:nlocal)
 !!$    END DO
 
 
@@ -608,12 +622,12 @@ CONTAINS
     ! Shift in positive direction
     IF ( dir == 1) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
           newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
        END DO
     ELSE IF ( dir == -1 ) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
           newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
        END DO
     ELSE
@@ -782,8 +796,8 @@ CONTAINS
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
-       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
@@ -804,7 +818,7 @@ CONTAINS
     ELSE ! Non-conservative formulation
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
-            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
+            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
