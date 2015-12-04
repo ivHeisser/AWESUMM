@@ -370,6 +370,7 @@ CONTAINS
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
     USE PDE
     USE parallel
+    USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
