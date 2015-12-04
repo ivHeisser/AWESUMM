@@ -52,8 +52,8 @@ MODULE user_case
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
 
-  REAL (pr) :: width 
   REAL (pr) :: meanflow 
+  REAL (pr) :: rhoL, pL, uL
 
 CONTAINS
 
@@ -179,8 +179,8 @@ CONTAINS
     INTEGER :: nwlt_total, nwlt_max
 
     ! Shock related params
-    REAL (pr) :: rhoL, pL, EL, rhoR, pRR, ER, SSPEED
-    REAL (pr) :: uL, uR
+    REAL (pr) :: EL, rhoR, pRR, ER, SSPEED
+    REAL (pr) :: uR
     REAL (pr) :: shock_delta, shock_position 
     REAL (pr) :: hypdelta, alpha, beta 
     INTEGER :: j_shock
@@ -290,6 +290,38 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
+    INTEGER :: ie, i, ii, shift, denshift,eshift
+    INTEGER, DIMENSION (dim) :: velshift 
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+   
+    !shift markers for BC implementation
+    denshift  = nlocal*(n_den-1)
+ 
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) .EQ. -1  ) THEN  ! x_min (radius_min) face
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN  !Momentums
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -298,6 +330,44 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
+    INTEGER :: ie, i, ii, shift, denshift
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER, PARAMETER :: methprev=1
+
+    !BC for both 2D and 3D cases
+    INTEGER :: lowvar, highvar
+
+    denshift = nlocal*(n_den-1)
+
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) .EQ. -1  ) THEN 
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN  !Momentums
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    !varibale thresholding for evolution eps
+    !IF ( do_Adp_Eps_Spatial_Evol ) &
+    !CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -312,13 +382,40 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: duall, d2uall
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, du, d2u  
     REAL (pr) :: p_bc
-    INTEGER :: lowvar, highvar
 
+    denshift=nlocal*(n_den-1)
+
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) .EQ. -1  ) THEN              
+                   IF(ie == n_mom(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoL * uL 
+                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == n_den) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoL 
+                   ELSE IF(ie == n_eng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr * uL * uL + F_compress*pL/(gamm(1) - 1.0_pr)  
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
 
   END SUBROUTINE user_algebraic_BC_rhs
+
 
   FUNCTION user_chi (nlocal, t_local)
     USE parallel
@@ -349,7 +446,7 @@ END SUBROUTINE user_initial_conditions
 
     ! Tensorial stretching 
     DO idim = 1,dim
-      IF( transform_dir(idim).EQ.1)user_mapping(:,:) = channel_sinh( x, nlocal, mesh_cluster_param, idim )
+      IF( transform_dir(idim).EQ.1)user_mapping(:,:) = channel_sinh( user_mapping, nlocal, mesh_cluster_param, idim )
     END DO
 
   END FUNCTION user_mapping
