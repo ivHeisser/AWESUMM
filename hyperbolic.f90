@@ -371,6 +371,7 @@ CONTAINS
     USE PDE
     USE parallel
     USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
@@ -441,7 +442,7 @@ CONTAINS
              ! Transform acoustic characteristic
              v(:,1) = 0.0_pr   ! Temporary usage
              DO i=1,dim
-                v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) )  
+                v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
              visc = v(:,1)
              v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom(1:dim)) )         ! Find contravarient momentum vector
