@@ -68,6 +68,7 @@ MODULE SGS_compressible_keqn
     C_pi_limit        = (/0.0_pr,0.0_pr/)
 
   INTEGER, PARAMETER, PRIVATE :: &
+    coeff_alt       =-1, &  ! Alternate formulation 
     coeff_off       = 0, &  ! Coefficient is off
     coeff_const     = 1, &  ! Coefficient is constant (fixed)
     coeff_Ger_clip  = 2, &  ! Coefficient is dynamic (Germano), but clipped
@@ -126,7 +127,7 @@ CONTAINS
 
     call input_integer ('C_f_type',C_f_type,'stop', &
       ' C_f_type ! 0 - 5, Type (off, constant, dynamic/clipped, dynamic) of coefficient, 10 for DSM')
-    IF(C_f_type.LT. 0 .OR. C_f_type .GT. 5 ) CALL error('Invalid selection for C_f_type')
+    IF(C_f_type.LT. -1 .OR. C_f_type .GT. 5 ) CALL error('Invalid selection for C_f_type')
 
     call input_integer ('C_diss_sol_type',C_diss_sol_type,'stop', &
       ' C_diss_sol_type ! 0 - 5, Type (off, constant, dynamic/clipped, dynamic) of coefficient')
@@ -373,6 +374,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim)         :: u_tau, q_k, f_correlation
     REAL (pr), DIMENSION (1:nwlt)             :: diss_sol, diss_dilat, sgs_production, p_dilatation
     REAL (pr), DIMENSION (1:nwlt)             :: R_field, cp_field 
+    REAL (pr), DIMENSION (1:nwlt)             :: dyn_visc_loc 
 
     REAL (pr), DIMENSION (nwlt,dim*2)           :: F  !fluxes: energy and k-eqn
     REAL (pr), DIMENSION (dim*2,nwlt,dim)       :: dF, d2F
@@ -447,17 +449,22 @@ CONTAINS
        !IF(q_coeff_type .EQ. 3) q_k(:,j) = -Pra_t(:) * du(dim+1,:,j) !ERIC: reconcile q_coeff_type == 3 
 
        IF(deltaMij .AND. q_coeff_type .EQ. 3) q_k(:,j) = q_k(:,j)*delta(:)
-
-       f_correlation(:,j) = C_f(:) * u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)  ) ) * du(dim+3,:,j)
-       IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
     END DO
+
+    f_correlation = 0.0_pr
+    IF (C_f_type .NE. coeff_const .AND. C_f_type .NE. coeff_alt )
+       DO j = 1,dim
+          f_correlation(:,j) = C_f(:) * u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)  ) ) * du(dim+3,:,j)
+          IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
+       END DO
+    END IF 
 
 
    !SGS_production
     sgs_production(:) = calc_sgs_production(tau_ij,S_ij, nwlt)
 
     !PRESSURE DILATATION
-    IF( C_pi_type .NE. 0 ) THEN 
+    IF( C_pi_type .NE. coeff_const ) THEN 
       p_dilatation = calc_keqn_p_dilat( du(1:dim,:,1:dim), du(2+dim,:,1:dim), nwlt, meth ) 
     ELSE
       p_dilatation = 0.0_pr
@@ -465,7 +472,7 @@ CONTAINS
   
 
     F(:,:) = 0.0_pr ! Variable is fastest varying, then direction
-
+    dyn_visc_loc(:) = calc_dynamic_viscosity( u_int )
     DO j = 1,dim
        jshift = (j - 1)*2  ! Only 2 fields: E_resolved and Ksgs
 
@@ -477,7 +484,13 @@ CONTAINS
        !KSGS  
        F(:,jshift+2) =  F(:,jshift+2) +  f_correlation(:,j)  ! check the divergence of this term for stability
        F(:,jshift+2) =  F(:,jshift+2) + MAX(0.0_pr,u_int(:,n_var_k)) * u_int(:,n_mom(j))/u_int(:,n_den) - R_field(:)*q_k(:,j) - u_tau(:,j) &
-                     - calc_dynamic_viscosity( u_int ) * ( du(dim+3,:,j) - div_tau(:,j) )  !ERIC: check with diagnostic
+                     - dyn_visc_loc(:) * div_tau(:,j)   !ERIC: check with diagnostic
+
+       IF ( C_f_type .EQ. coeff_alt ) THEN
+          F(:,jshift+2) =  F(:,jshift+2) - MAX(0.0_pr, dyn_visc_loc(:) + mu_turb(:) ) * du(dim+3,:,j) &  ! Use mu_t to model the triple correlation term (aligns eddy diffusions)
+       ELSE
+          F(:,jshift+2) =  F(:,jshift+2) - dyn_visc_loc(:) * du(dim+3,:,j) &
+       END IF
     END DO
 
 
@@ -790,7 +803,7 @@ CONTAINS
     ! ------------------- Calculate Residual coefficients ------------------------
 
 
-    IF(C_f_type .EQ. coeff_off) THEN
+    IF(C_f_type .EQ. coeff_off .OR. C_f_type .EQ. coeff_alt ) THEN  ! Alternate formulation is by using nu_t dk/dx for triple correlation model (align with momentum model)
        C_f = 0.0_pr
     ELSE IF (C_f_type .EQ. coeff_const) THEN
        C_f = C_f_in
