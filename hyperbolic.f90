@@ -337,8 +337,8 @@ CONTAINS
     ! Calculate rBack and rFor
     ! Start with calculating derivatives in forward and backward directions
     ! First test with only total energy as signaling variable
-    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1)   
-    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1) 
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. )   
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
      
     ! Apply corrections to prevent overflow
     ! First start with single direction dim=1
@@ -379,6 +379,7 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c
+    REAL (pr), DIMENSION(n,dim) :: v
     REAL (pr), DIMENSION (dim,n) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
@@ -435,7 +436,18 @@ CONTAINS
        IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
           visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
        ELSE
-          visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+             ! Transform acoustic characteristic
+             v(:,1) = 0.0_pr   ! Temporary usage
+             DO i=1,dim
+                v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) )  
+             END DO
+             visc = v(:,1)
+             v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom(1:dim)) )         ! Find contravarient momentum vector
+             visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          ELSE
+             visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+          END IF
        END IF
        
        visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
@@ -607,12 +619,12 @@ CONTAINS
     ! Shift in positive direction
     IF ( dir == 1) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
           newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
        END DO
     ELSE IF ( dir == -1 ) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
           newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
        END DO
     ELSE
@@ -781,8 +793,8 @@ CONTAINS
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
-       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
@@ -803,7 +815,7 @@ CONTAINS
     ELSE ! Non-conservative formulation
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
-            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
+            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
