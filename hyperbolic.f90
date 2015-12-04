@@ -337,8 +337,8 @@ CONTAINS
     ! Calculate rBack and rFor
     ! Start with calculating derivatives in forward and backward directions
     ! First test with only total energy as signaling variable
-    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. )   
-    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1 )   
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1 ) 
      
     ! Apply corrections to prevent overflow
     ! First start with single direction dim=1
