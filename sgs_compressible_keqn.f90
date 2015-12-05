@@ -452,7 +452,7 @@ CONTAINS
     END DO
 
     f_correlation = 0.0_pr
-    IF (C_f_type .NE. coeff_const .AND. C_f_type .NE. coeff_alt )
+    IF (C_f_type .NE. coeff_const .AND. C_f_type .NE. coeff_alt ) THEN
        DO j = 1,dim
           f_correlation(:,j) = C_f(:) * u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)  ) ) * du(dim+3,:,j)
           IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
@@ -487,9 +487,9 @@ CONTAINS
                      - dyn_visc_loc(:) * div_tau(:,j)   !ERIC: check with diagnostic
 
        IF ( C_f_type .EQ. coeff_alt ) THEN
-          F(:,jshift+2) =  F(:,jshift+2) - MAX(0.0_pr, dyn_visc_loc(:) + mu_turb(:) ) * du(dim+3,:,j) &  ! Use mu_t to model the triple correlation term (aligns eddy diffusions)
+          F(:,jshift+2) =  F(:,jshift+2) - MAX(0.0_pr, dyn_visc_loc(:) + mu_turb(:) ) * du(dim+3,:,j)  ! Use mu_t to model the triple correlation term (aligns eddy diffusions)
        ELSE
-          F(:,jshift+2) =  F(:,jshift+2) - dyn_visc_loc(:) * du(dim+3,:,j) &
+          F(:,jshift+2) =  F(:,jshift+2) - dyn_visc_loc(:) * du(dim+3,:,j) 
        END IF
     END DO
 
