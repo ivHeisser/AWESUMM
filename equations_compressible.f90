@@ -1932,6 +1932,29 @@ CONTAINS
     INTEGER :: i, l, ie, shift
     CHARACTER(LEN=8):: numstrng
     CHARACTER(LEN=100):: commandstrng
+
+    INTEGER, SAVE        :: nlocal_last = 0
+
+    ! Allocate eddy viscosity terms in the compressible equations always, since they are interspersed in the pde operators
+    IF ( nwlt /= nlocal_last) THEN
+      IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
+                                       ALLOCATE(   mu_turb(1:nwlt) )
+      mu_turb = 0.0_pr
+
+      IF( ALLOCATED(kk_turb) )         DEALLOCATE( kk_turb )
+                                       ALLOCATE(   kk_turb(1:nwlt) )
+      kk_turb = 0.0_pr
+
+      IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
+      IF( Nspec > 1          ) THEN
+                                       ALLOCATE(   bD_turb(1:nwlt) )
+        bD_turb = 0.0_pr
+      END IF
+                                 
+    END IF
+    nlocal_last = nwlt 
+
+
     IF (boundY .AND. Nspec>1 ) THEN
        DO i=1,nwlt
           u(i,n_spc(1)) = MIN(MAX(u(i,n_spc(1)),0.0_pr),u(i,n_den))

@@ -378,7 +378,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (nwlt,dim*2)           :: F  !fluxes: energy and k-eqn
     REAL (pr), DIMENSION (dim*2,nwlt,dim)       :: dF, d2F
-    REAL (pr), DIMENSION (dim+3,nwlt,dim)       :: du, d2u
+    REAL (pr), DIMENSION (dim+4,nwlt,dim)       :: du, d2u
     REAL (pr), DIMENSION (6,nwlt,dim)           :: dtau, d2tau
 
     INTEGER :: i, j, l, jshift, shift

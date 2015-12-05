@@ -211,24 +211,6 @@ CONTAINS
     INTEGER              :: i, k, ii, j, j_df, wlt_type, face_type, idim
     REAL (pr)            :: tmp1, tmp2
 
-    ! Allocate eddy viscosity terms in the compressible equations always, since they are interspersed in the pde operators
-    IF ( nlocal /= nlocal_last) THEN
-      IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
-                                       ALLOCATE(   mu_turb(1:nlocal) )
-      mu_turb = 0.0_pr
-
-      IF( ALLOCATED(kk_turb) )         DEALLOCATE( kk_turb )
-                                       ALLOCATE(   kk_turb(1:nlocal) )
-      kk_turb = 0.0_pr
-
-      IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
-      IF( Nspec > 1          ) THEN
-                                       ALLOCATE(   bD_turb(1:nlocal) )
-        bD_turb = 0.0_pr
-      END IF
-                                 
-    END IF
-    
     ! Set up Ksgs model
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_model_setup(nlocal)
