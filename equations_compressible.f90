@@ -1747,6 +1747,9 @@ CONTAINS
     sos(:) = calc_speed_of_sound( ulocal, nwlt, n_integrated )
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
+    
+    ! Termination check, to kill jobs that have blown up
+    IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
 
     ! ERIC: why is there a multiplication by sqrt(gamma), if it is legit, why isn't it done above?
     !maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:)*SQRT(gam(:)))
