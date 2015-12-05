@@ -452,7 +452,7 @@ CONTAINS
     END DO
 
     f_correlation = 0.0_pr
-    IF (C_f_type .NE. coeff_const .AND. C_f_type .NE. coeff_alt ) THEN
+    IF ( C_f_type .NE. coeff_alt ) THEN
        DO j = 1,dim
           f_correlation(:,j) = C_f(:) * u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)  ) ) * du(dim+3,:,j)
           IF(deltaMij) f_correlation(:,j) = f_correlation(:,j)*delta(:)
