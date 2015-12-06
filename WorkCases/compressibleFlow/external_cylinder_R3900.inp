@@ -58,7 +58,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-1  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-2  	#  EPS used in run  
-eps_adapt_steps = 25000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 50000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
