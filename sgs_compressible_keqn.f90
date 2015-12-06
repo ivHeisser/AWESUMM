@@ -343,9 +343,11 @@ CONTAINS
 
       IF( ALLOCATED(C_pi) )           DEALLOCATE( C_pi )
                                       ALLOCATE(   C_pi(1:nlocal) )
+
     END IF
 
     nlocal_last = nlocal
+
   END SUBROUTINE  keqn_compress_model_setup
 
   SUBROUTINE keqn_compress_pre_process( u_int, nlocal )

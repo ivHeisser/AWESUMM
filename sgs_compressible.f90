@@ -50,7 +50,7 @@ MODULE SGS_compressible
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
     Cs_in           = 0.0_pr, &
-    C_iso_in        = 0.0_pr, &
+    Ciso_in         = 0.0_pr, &
     Pra_t_in        = 0.0_pr, &
     Sc_t_in         = 0.0_pr
 
@@ -100,8 +100,8 @@ CONTAINS
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
         call input_real ('Cs_in',Cs_in,'stop', &
           ' Cs_in ! Eddy viscosity coefficient (for set coefficient)')
-        call input_real ('C_iso_in',C_iso_in,'stop', &
-          ' C_iso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient)')
+        call input_real ('Ciso_in',Ciso_in,'stop', &
+          ' Ciso_in ! Eddy viscosity coefficient for modeled isotropic part (for set coefficient)')
         call input_real ('Pra_t_in',Pra_t_in,'stop', &
           ' Pra_t_in ! Turbulent Prandtl number (for set coefficient)')
         call input_real ('Sc_t_in',Sc_t_in,'stop', &
@@ -207,9 +207,26 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
-    INTEGER, SAVE        :: nlocal_last = 0
+    INTEGER, SAVE        :: nlocal_last = -1
     INTEGER              :: i, k, ii, j, j_df, wlt_type, face_type, idim
     REAL (pr)            :: tmp1, tmp2
+
+    ! Set up Ksgs model: ERIC: some of these might not be needed since we have turb dissipation
+    IF ( nlocal /= nlocal_last) THEN
+      IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
+                                       ALLOCATE(   mu_turb(1:nlocal) )
+      mu_turb = 0.0_pr
+
+      IF( ALLOCATED(kk_turb) )         DEALLOCATE( kk_turb )
+                                       ALLOCATE(   kk_turb(1:nlocal) )
+      kk_turb = 0.0_pr
+
+      IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
+      IF( Nspec > 1          ) THEN
+                                       ALLOCATE(   bD_turb(1:nlocal) )
+        bD_turb = 0.0_pr
+      END IF
+    END IF
 
     ! Set up Ksgs model
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
@@ -286,13 +303,13 @@ CONTAINS
     INTEGER :: idim, shift
 
     ! Isotropic part
-    IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+    IF( Ciso_in .GT. 1.0e-10_pr ) THEN
       DO idim = 1,dim
         v(:,idim) = u_integrated(:,n_mom(idim)) / u_integrated(:,n_den)
       END DO
       CALL Sij( v(:,1:3), nwlt, S_ij, Smod, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
 
-      v(:,1) = 2.0_pr * C_iso_in * C_iso_in * u_integrated(:,n_den) * delta(:) * delta(:) * Smod(:) * Smod(:)
+      v(:,1) = 2.0_pr * Ciso_in * Ciso_in * u_integrated(:,n_den) * delta(:) * delta(:) * Smod(:) * Smod(:)
       CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1)
 
       DO idim = 1,dim
@@ -317,7 +334,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt)   :: Smod_p, Smod_prev
     INTEGER :: idim, shift
     ! Isotropic part
-    IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+    IF( Ciso_in .GT. 1.0e-10_pr ) THEN
       DO idim = 1,dim
         v_prev(:,idim) = u_prev(:,n_mom(idim)) / u_prev(:,n_den)
         v_p(:,idim) = ( u_p(:,n_mom(idim)) * u_prev(:,n_den) - u_prev(:,n_mom(idim)) * u_p(:,n_den) ) / ( u_prev(:,n_den) * u_prev(:,n_den) )
@@ -325,7 +342,7 @@ CONTAINS
       CALL Sij( v_p(:,1:3), nwlt, S_ij, Smod_p, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
       CALL Sij( v_prev(:,1:3), nwlt, S_ij, Smod_prev, .TRUE. ) !calculate both Sij* and |S*|, assume correct 
 
-      v_p(:,1) = 2.0_pr * C_iso_in * C_iso_in * delta(:) * delta(:) * ( & 
+      v_p(:,1) = 2.0_pr * Ciso_in * Ciso_in * delta(:) * delta(:) * ( & 
             u_p(:,n_den) * Smod_prev(:) * Smod_prev(:) &
             + 2.0_pr * u_prev(:,n_den) * Smod_prev(:) * Smod_p(:) &
           )
@@ -352,7 +369,7 @@ CONTAINS
     REAL (pr), DIMENSION(3,nwlt,3) :: du,d2u 
 
    ! Isotropic part
-   IF( C_iso_in .GT. 1.0e-10_pr ) THEN
+   IF( Ciso_in .GT. 1.0e-10_pr ) THEN
       ! ERIC: need to finish
       !DO idim = 1,dim
       !  v_prev(:,idim) = u_prev(:,n_mom(idim)) / u_prev(:,n_den)
