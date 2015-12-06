@@ -371,6 +371,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth 
 
     REAL (pr), DIMENSION (nwlt,dim+4)         ::  v          !velocity + Temperature + Pressure
+    REAL (pr), DIMENSION (dim+4,nwlt,dim)       :: du, d2u
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: tau_ij, s_ij, s_ij_traceless, tau_over_rho
     REAL (pr), DIMENSION (1:nwlt,1:dim)       :: div_tau
     REAL (pr), DIMENSION (1:nwlt,dim)         :: u_tau, q_k, f_correlation
@@ -380,7 +381,6 @@ CONTAINS
 
     REAL (pr), DIMENSION (nwlt,dim*2)           :: F  !fluxes: energy and k-eqn
     REAL (pr), DIMENSION (dim*2,nwlt,dim)       :: dF, d2F
-    REAL (pr), DIMENSION (dim+4,nwlt,dim)       :: du, d2u
     REAL (pr), DIMENSION (6,nwlt,dim)           :: dtau, d2tau
 
     INTEGER :: i, j, l, jshift, shift
@@ -466,10 +466,10 @@ CONTAINS
     sgs_production(:) = calc_sgs_production(tau_ij,S_ij, nwlt)
 
     !PRESSURE DILATATION
-    IF( C_pi_type .NE. coeff_const ) THEN 
-      p_dilatation = calc_keqn_p_dilat( du(1:dim,:,1:dim), du(2+dim,:,1:dim), nwlt, meth ) 
-    ELSE
+    IF( C_pi_type .EQ. coeff_off ) THEN 
       p_dilatation = 0.0_pr
+    ELSE
+      p_dilatation = calc_keqn_p_dilat( du(1:dim,:,1:dim), du(2+dim,:,1:dim), nwlt, meth ) 
     END IF 
   
 
@@ -533,11 +533,12 @@ CONTAINS
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - diss_sol - diss_dilat
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) + SGS_production + p_dilatation
 
+    CALL print_extrema( keqn_rhs(shift+1:shift+nwlt), nwlt, 'RHS: k eqn' )
 
-    !CALL print_extrema( diss_sol, nwlt, 'RHS: diss_sol')
-    !CALL print_extrema( diss_dilat, nwlt, 'RHS: diss_dilat')
-    !CALL print_extrema( sgs_production, nwlt, 'RHS: sgs_production')
-    !CALL print_extrema( p_dilatation, nwlt, 'RHS: p_dilatation')
+    CALL print_extrema( diss_sol, nwlt, 'RHS: diss_sol')
+    CALL print_extrema( diss_dilat, nwlt, 'RHS: diss_dilat')
+    CALL print_extrema( sgs_production, nwlt, 'RHS: sgs_production')
+    CALL print_extrema( p_dilatation, nwlt, 'RHS: p_dilatation')
 
 
   END SUBROUTINE keqn_compress_rhs
@@ -735,8 +736,10 @@ CONTAINS
 
     END IF 
 
+    CALL print_extrema( delta, nwlt, 'LDKM: delta') 
     mu_t_out = Cs * u_int(:,n_den) * SQRT( MAX(0.0_pr,u_int(:,n_var_k)) / u_int(:,n_den) ) 
     IF (deltaMij) mu_t_out = mu_t_out * delta
+    CALL print_extrema( mu_t_out, nwlt, 'LDKM: mu_t_out') 
 
     IF(Pra_t_type .EQ. coeff_off) THEN
        Pra_t(:) = 0.0_pr
@@ -983,6 +986,7 @@ CONTAINS
     ! Modeled tensor for Germano equality
     ! ksts = Krts + background
     u_int(:,n_var_k) = 0.5_pr*SUM( Leonard(:,1:3), DIM=2 ) + u_int(:,n_den)*background_ksgs
+    CALL mdl_filt_by_type(u_int(:,n_var_k),1,TESTfilter)
     u_int(:,n_var_k) = init_ksts_scale * u_int(:,n_var_k)
 
     CALL print_extrema( u_int(:,n_var_k), nwlt, 'INITIALIZE: ksgs')
@@ -1539,7 +1543,7 @@ CONTAINS
      REAL (pr), DIMENSION(nloc)               :: calc_keqn_p_dilat 
 
      REAL (pr), DIMENSION(nloc,1)       :: v
-     REAL (pr), DIMENSION(dim,nloc,dim) :: du, d2u 
+     REAL (pr), DIMENSION(1,nloc,dim) :: du, d2u 
 
    
      INTEGER :: idim 
@@ -1549,12 +1553,14 @@ CONTAINS
      DO idim = 2,3
        v(:,1)  = v(:,1) + grad_v(idim,:,idim)
      END DO
+     !CALL print_extrema(v(:,1), nloc,'P_DILAT: div velocity')
      CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, nloc, meth, 10, 1, 1, 1)
      calc_keqn_p_dilat(:) = C_pi(:)*dp(:,1)*du(1,:,1)
      DO idim = 2,3
-       calc_keqn_p_dilat(:) = calc_keqn_p_dilat(:) + C_pi(:)*dp(:,idim)*du(idim,:,idim)
+       calc_keqn_p_dilat(:) = calc_keqn_p_dilat(:) + C_pi(:)*dp(:,idim)*du(1,:,idim)
      END DO
      IF(deltaMij) calc_keqn_p_dilat(:) = calc_keqn_p_dilat(:)*delta(:)*delta(:)
+     !CALL print_extrema(calc_keqn_p_dilat, nloc,'P_DILAT: out')
 
    END FUNCTION calc_keqn_p_dilat 
 
