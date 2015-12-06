@@ -119,6 +119,7 @@ CONTAINS
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
+       IF( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) n_var_hyper_active(n_var_k) = .FALSE.  ! Do not smooth the ksgs field 
 
     END IF
 
