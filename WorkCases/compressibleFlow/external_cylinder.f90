@@ -313,7 +313,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
-                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
                    END IF
                 END IF
@@ -361,7 +361,7 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
@@ -411,7 +411,7 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   ELSE IF(ie .AND. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    END IF
                 END IF
