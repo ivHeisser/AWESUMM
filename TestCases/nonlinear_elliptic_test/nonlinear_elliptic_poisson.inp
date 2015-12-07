@@ -155,7 +155,7 @@ y_patches = -2., -2., -1., -1., 3., 3., 2.,  2. #  y-coordinates for additioanl 
 
 
 ###Nonlinear Solver Options#####
-nlswitch = T #True to turn nonlinear solver on
+nlswitch = F #True to turn nonlinear solver on
 # solver parameters
 # smoother takes kryp sweeps of Jacobian free sweeps, and
 # pre/postsmooth sweeps of nonlinear sweeps
