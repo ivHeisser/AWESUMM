@@ -35,6 +35,8 @@ MODULE hyperbolic_solver
   PUBLIC :: hyper_read_input, hyper_setup, hyper_finalize_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag, shift_by
 
+  REAL (pr), PRIVATE :: visc_scale
+
   ! ERIC: visc zone is just a local hack, do not merge
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
   LOGICAL, PRIVATE :: use_visc_zone
@@ -110,6 +112,9 @@ CONTAINS
          ' min_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
     call input_integer_vector ('max_wall_type',max_wall_type(1:dim),dim,'stop',&
          ' max_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
+
+    visc_scale = 1.0_pr
+    call input_real ('visc_scale',visc_scale,'default',' visc_scale: Scaling coefficient for controlling the computed viscosity')
 
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
@@ -431,6 +436,13 @@ CONTAINS
        END DO
        
        visc = c
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
+          v(:,1) = 0.0_pr   ! Temporary usage
+          DO i=1,dim
+             v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+          END DO
+          visc = v(:,1)
+       END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
        tmp1 = MAXVAL(visc)
@@ -439,12 +451,6 @@ CONTAINS
           visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
        ELSE
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-             ! Transform acoustic characteristic
-             v(:,1) = 0.0_pr   ! Temporary usage
-             DO i=1,dim
-                v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
-             END DO
-             visc = v(:,1)
              v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom(1:dim)) )         ! Find contravarient momentum vector
              visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
           ELSE
@@ -452,8 +458,10 @@ CONTAINS
           END IF
        END IF
        
-       visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
+       ! Scale the viscosity function
+       visc = visc_scale * visc
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
        DO i=1,2
