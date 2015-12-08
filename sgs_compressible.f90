@@ -22,6 +22,7 @@ MODULE SGS_compressible
   USE equations_compressible 
   USE sgs_compressible_keqn 
   USE SGS_compressible_SM
+  USE SGS_compressible_AMD
   USE sgs_util 
   USE error_handling
 
@@ -54,10 +55,11 @@ MODULE SGS_compressible
   REAL (pr), PRIVATE :: Kolmog_const, modeled_grid_ratio
 
 ! Model numbers
+  INTEGER, PARAMETER :: sgsmodel_compress_RBEVM  = -1 ! 2 - Residual based eddy viscosity model (Oberai 2014), not ready 
   INTEGER, PROTECTED :: sgsmodel_compress = 0
   INTEGER, PARAMETER :: sgsmodel_compress_none   = 0 ! 0 - none 
   INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
-  INTEGER, PARAMETER :: sgsmodel_compress_RBEVM  = 2 ! 2 - Residual based eddy viscosity model (Oberai 2014) 
+  INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
   INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
 
 CONTAINS
@@ -82,6 +84,7 @@ CONTAINS
     ! Set flag from compressible equations module over whether to use the eddy viscosity ERIC: is there a more elegant way to deal with this?
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM .OR. & 
           sgsmodel_compress .EQ. sgsmodel_compress_RBEVM .OR. & 
+          sgsmodel_compress .EQ. sgsmodel_compress_AMD .OR. & 
           sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       use_comp_eddy_visc = .TRUE.
     END IF
@@ -99,6 +102,11 @@ CONTAINS
       ! Fixed Smagorinsky
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
         CALL fixSM_compress_read_input 
+      END IF
+
+      ! Anisotropic Minimum Dissipation 
+      IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN
+        CALL AMD_compress_read_input 
       END IF
 
       ! RBEVM 
@@ -370,6 +378,8 @@ CONTAINS
     ! ERIC: better interfaces
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN 
       CALL calc_fixSM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
+    ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN 
+      CALL calc_AMD_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
       mu_turb(:) = calc_RBEVM_eddy_visc( u_in ) 
       ! Calculation of conductivity. Could use an averaging function 
