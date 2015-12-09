@@ -381,13 +381,14 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: nlocal, ieq
     REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
     INTEGER :: i
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(nlocal) :: c
     REAL (pr), DIMENSION(nlocal,dim) :: v
+    REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
@@ -436,27 +437,38 @@ CONTAINS
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
-       visc = c
+       c_comp = c
        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
-          v(:,1) = 0.0_pr   ! Temporary usage
+          c_comp = 0.0_pr   ! Temporary usage
           DO i=1,dim
-             v(:,1) = MAX( v(:,1), visc * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             c_comp = MAX( c_comp, c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
           END DO
-          visc = v(:,1)
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
-       tmp1 = MAXVAL(visc)
+       tmp1 = MAXVAL(c_comp)
        CALL parallel_global_sum( REALMAXVAL=tmp1 )
-       IF(.NOT.ALLOCATED(n_mom) .OR. ( ALLOCATED(n_mom) .AND. MAXVAL(ABS(n_mom) ) == 0) .OR. n_den .EQ. 0) THEN  ! Compressible variables not defined
-          visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
+       IF(.NOT.ALLOCATED(n_mom)     .OR. (ALLOCATED(n_mom)     .AND. MAXVAL(ABS(n_mom    )) == 0) .OR. n_den .EQ. 0) THEN  ! Compressible variables not defined
+          visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
        ELSE
+             visc = 0.0_pr
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
              v(:,1:dim) = transform_vector_to_comp( u(:,n_mom(1:dim)) )         ! Find contravarient momentum vector
-             visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+             !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_den)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             DO i=1,dim
+                visc = MAX( visc, ABS(v(:,i)/u(:,n_den)) )
+               !visc = MAX( visc, ABS(v(:,i)/u(:,n_den)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             END DO
           ELSE
-             visc = MAX(SQRT(SUM(u(:,n_mom    (1:dim))**2,DIM=2)/u(:,n_den)**2)+visc, tmp1*vMask_loc)*vMask_loc
+             !visc = MAX(SQRT(SUM(u(:,n_mom    (1:dim))**2,DIM=2)/u(:,n_den)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             DO i=1,dim
+                visc = MAX( visc, ABS(u(:,n_mom(i))/u(:,n_den)))
+               !visc = MAX( visc, ABS(u(:,n_mom(i))/u(:,n_den)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             END DO
           END IF
+          visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
+          !visc = visc*vMask_loc
        END IF
        
        visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
@@ -473,7 +485,7 @@ CONTAINS
        !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
        !      we need to play with this parameter to make it as large as possible, yet have quality results.
        visc_tail_thickness = 2.0_pr
-       q_wght = MIN( visc_tail_thickness*MAXVAL(c*dt/MINVAL(hh)),0.5_pr)
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
