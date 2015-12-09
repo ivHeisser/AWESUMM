@@ -86,7 +86,7 @@ CONTAINS
     CALL c_diff_fast(v(:,1:dim), dv_comp(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
     CALL c_diff_fast(v(:,1:dim), dv_phys(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.FALSE.)
     ! ERIC: should this be traceless?
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
     ! map from symmetric tensor to i,j indices
     S_ij_nonsymm(1,:,1) = s_ij(:,1)
     S_ij_nonsymm(1,:,2) = s_ij(:,4)
