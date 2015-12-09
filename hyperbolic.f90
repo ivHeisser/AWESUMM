@@ -448,26 +448,27 @@ CONTAINS
        tmp1 = MAXVAL(c_comp)
        CALL parallel_global_sum( REALMAXVAL=tmp1 )
        IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
-          visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
+          visc = c_comp*vMask_loc
        ELSE
              visc = 0.0_pr
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
              v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom(1:dim)) )         ! Find contravarient momentum vector
              !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,1)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
-                visc = MAX( visc, ABS(v(:,i)/u(:,1)) )
-               !visc = MAX( visc, ABS(v(:,i)/u(:,1)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+                !visc = MAX( visc, ABS(v(:,i)/u(:,1)) )
+                visc = MAX( visc, ABS(v(:,i)/u(:,1)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           ELSE
              !visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
-                visc = MAX( visc, ABS(u(:,n_var_mom(i))/u(:,1)))
-               !visc = MAX( visc, ABS(u(:,n_var_mom(i))/u(:,1)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+                !visc = MAX( visc, ABS(u(:,n_var_mom(i))/u(:,1)))
+                visc = MAX( visc, ABS(u(:,n_var_mom(i))/u(:,1)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           END IF
-          visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
           !visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
-          !visc = visc*vMask_loc
+          visc = visc*vMask_loc
        END IF
        
        visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
