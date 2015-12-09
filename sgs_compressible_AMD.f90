@@ -115,7 +115,7 @@ CONTAINS
     END DO
 
     ! Calculate the eddy viscosity
-    mu_t_out = C_AMD_in * num / ( denom + conditioning_factor ) ! Denom will always be positive
+    mu_t_out = C_AMD_in * u_in(:,n_den) * num / ( denom + conditioning_factor ) ! Denom will always be positive
 
 
     ! Calculation of conductivity. Could use an averaging function 
