@@ -436,7 +436,7 @@ CONTAINS
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
-       !c_comp = c
+       c_comp = c
        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
           c_comp = 0.0_pr   ! Temporary usage
           DO i=1,dim
@@ -466,6 +466,8 @@ CONTAINS
              END DO
           END IF
           visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
+          !visc = visc*vMask_loc
        END IF
        
        visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
