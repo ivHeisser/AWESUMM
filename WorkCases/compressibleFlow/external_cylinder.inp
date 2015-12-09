@@ -295,11 +295,15 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
       normSScale   = 1.0
     adaptGradY   = 0  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
       gradYScale   = 1.0
+    adaptDivU    = 0  # adaptDivU: T to adapt on div(u) term: 0 - off, 1 - const scale, 2 - dynamic scale
+      divUScale  = 1.0
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
+    saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
+    saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 #####################################
 

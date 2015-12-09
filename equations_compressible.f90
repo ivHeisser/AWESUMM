@@ -31,7 +31,9 @@ MODULE equations_compressible
     n_temp  = 0, &  ! Temperature
     n_mvort = 0, &  ! Magnitude of vorticity
     n_mvel  = 0, &  ! Magnitude of velocity
-    n_mods  = 0     ! Modulus of strain rate
+    n_mods  = 0, &  ! Modulus of strain rate
+    n_qcrit = 0, &  ! Q-criterion (vortex visualizatin) 
+    n_divu  = 0     ! Divergence of velocity 
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom(:), &     ! Momentum vector
     n_spc(:), &     ! Species mass fraction array
@@ -77,12 +79,15 @@ MODULE equations_compressible
   !LOGICAL, PRIVATE :: adaptAt
 
   ! Variables control
-  INTEGER, PRIVATE :: adaptMagVort, adaptComVort, adaptMagVel, adaptNormS, adaptGradY, adaptbuoy
-  INTEGER, PRIVATE :: adaptden, adaptmom, adapteng, adaptspc, adaptprs, adapttmp
-  LOGICAL, PRIVATE :: adaptvelonly, adaptspconly, adaptengonly                   
-  REAL (pr), PRIVATE :: magVortScale, comVortScale, magVelScale, normSScale, gradYScale, buoyScale
-  REAL (pr), PRIVATE :: denScale, momScale, engScale, specScale, prsScale, tempScale
-  LOGICAL, PRIVATE :: saveMagVort, saveComVort, saveMagVel, saveNormS, saveGradY, savebuoys, savetmp  !!!!
+  INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
+  INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
+  INTEGER, PRIVATE :: adaptDivU = 0
+  LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
+  REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
+  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr
+  REAL (pr), PRIVATE :: divUScale=1.0_pr
+  LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
+  LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
 
 
 
@@ -143,6 +148,10 @@ CONTAINS
     CHARACTER(LEN=8):: numstrng
     LOGICAL :: checkit 
     LOGICAL :: fail
+
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '*******************Compressible Equation Inputs*******************'
+    END IF
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
@@ -237,6 +246,10 @@ CONTAINS
       call input_real    ('comVortScale',comVortScale,'stop','   comVortScale: scale/coefficient for components of vorticity')
       call input_logical ('saveComVort',saveComVort,'stop',  'saveComVort: if T adds and saves components of vorticity')
     END IF
+    call input_logical ('saveQCrit',saveQCrit,'stop',       'saveQCrit: if T adds and saves Q-criterion')
+    call input_integer ('adaptDivU',adaptDivU,'stop',       'adaptDivU: T to adapt on div(u) term: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
+    call input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
 
     ! Sanity checks
     fail = .FALSE.
@@ -277,6 +290,10 @@ CONTAINS
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
 
     CFLnonl=0.1_pr
+
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '********************************************************'
+    END IF
 
   END SUBROUTINE compressible_read_input
 
@@ -418,6 +435,18 @@ CONTAINS
         END IF
       END IF
 
+      ! Q-criterion 
+      IF( saveQCrit   ) THEN
+        CALL register_var( 'QCriterion  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveQCrit,saveQCrit/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveQCrit, req_restart=.FALSE. )
+      END IF
+
+      ! Q-criterion 
+      IF( adaptDivU .GT. 0 .OR. saveDivU   ) THEN
+        CALL register_var( 'UDivergence  ',       integrated=.FALSE.,  adapt=(/adaptDivU .GT. 0,adaptDivU .GT. 0/),   interpolate=(/saveDivU,saveDivU/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveDivU, req_restart=.FALSE. )
+      END IF
+
    END SUBROUTINE  compressible_setup_pde
 
   
@@ -539,6 +568,13 @@ CONTAINS
         n_gdy(l) = get_index(specname) 
       END DO
       IF (adaptGradY .GT. 0) scaleCoeff(n_gdy(:))            = gradYScale 
+
+      ! Q-Criterion 
+      n_qcrit = get_index('QCriterion') 
+
+      ! Divergence of velocity
+      n_divu = get_index('VelDivergence') 
+      IF (adaptDivU .GT. 0) scaleCoeff(n_divu)             = divUScale 
 
       IF (par_rank.EQ.0) THEN
          PRINT *, '*******************Variable Names*******************'
@@ -1427,7 +1463,9 @@ CONTAINS
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
-        .OR. adaptNormS .GT. 0  .OR. saveNormS ) THEN
+        .OR. adaptNormS .GT. 0  .OR. saveNormS &
+        .OR. saveQCrit &
+        .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
        DO i=1,dim
           du(1,:,i) = u(:,n_mom(i))/u(:,n_den)
        END DO
@@ -1465,12 +1503,16 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION(nwlt) :: Smod
     INTEGER :: i
 
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
-        .OR. adaptNormS .OR. saveNormS) THEN
+        .OR. adaptNormS .OR. saveNormS &
+        .OR. saveQCrit &
+        .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
        tmp = 0.0_pr
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .GT. 0  .OR. saveMagVort .OR. adaptComVort .GT. 0  .OR.  saveComVort ) THEN
@@ -1496,6 +1538,21 @@ CONTAINS
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .GT. 0  .OR. saveMagVel) THEN
           u(:,n_mvel) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
+       END IF
+       ! Calculate the Q-criterion 
+       IF( saveQCrit ) THEN
+          CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
+          u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+       END IF
+       ! Calculate the Divergence of U 
+       IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
+          CALL c_diff_fast(velvec(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt,HIGH_ORDER, 10, dim, 1, dim)  !du/dx
+          u(:,n_divu) = du(1,:,1) 
+          DO i = 2,dim
+            u(:,n_divu) = du(i,:,i) 
+          END DO
        END IF
     END IF
   END SUBROUTINE bonusvars_vel
