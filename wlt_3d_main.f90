@@ -60,6 +60,7 @@ PROGRAM wavelet_transform
   USE curvilinear_mesh 
   USE distance 
   USE nonlinear
+
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
