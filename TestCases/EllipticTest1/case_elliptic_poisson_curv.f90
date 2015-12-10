@@ -239,7 +239,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal,ne_local) :: f
+    REAL (pr), DIMENSION (nlocal,ne_local) :: f, f_ex
     REAL (pr), DIMENSION (nlocal,dim) :: x_loc
     REAL (pr), INTENT (IN)   :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -248,11 +248,17 @@ CONTAINS
 
     INTEGER :: i, nb, idim !TEST
     INTEGER, DIMENSION(ne_local) :: clip
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
 !!$    INTEGER :: seed(2)
 !!$    seed(1)=123456789; seed(2)=987654321
 !!$    RETURN
 
-    clip = 1.0_pr !BCtype !no clipping for Dirichlet BC
+    clip = 0.0_pr  !REAL(1-MIN(1,BCtype),pr) !BCtype !no clipping for Dirichlet BC
     scl_u = 1.0_pr
     !
     ! Set Mean flow
@@ -314,20 +320,43 @@ CONTAINS
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
     END IF
-    !--------- Dirichlet boundary conditions -------------------- 
-    IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
-       nb = Nwlt_lev(j_lev,0)
-       IF( dim == 1 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype),pr)*( 1.0_pr + exp(-0.5_pr* (x_loc(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
-               + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) ) )
-       ELSE IF( dim == 2 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype))*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
-               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2) ) ) )
-       ELSE IF( dim == 3 ) THEN
-          f(nb+1:nlocal,1) =  REAL(1-MIN(1,BCtype))*( 1.0_pr + exp(-0.5_pr*( (x_loc(nb+1:nlocal,1)-x0_loc(1))**2+(x_loc(nb+1:nlocal,2)-x0_loc(2))**2+ (x_loc(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
-               + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) ) )
-       END IF
+    !--------- exact -------------------- 
+    IF( dim == 1 ) THEN
+       f_ex(:,n_var_scalar) =  REAL(1-MIN(1,BCtype),pr)*( 1.0_pr + exp(-0.5_pr* (x_loc(:,1)-x0_loc(1))**2/nu_loc(0) ) &
+               + exp(-0.5_pr*xp(:,1)**2/nu_loc(1) ) ) 
+    ELSE IF( dim == 2 ) THEN
+       f_ex(:,n_var_scalar) =  REAL(1-MIN(1,BCtype),pr)*( 1.0_pr + exp(-0.5_pr*( (x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2 )/nu_loc(0) ) &
+               + exp(-0.5_pr*( xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2) ) ) )
+    ELSE IF( dim == 3 ) THEN
+       f_ex(:,n_var_scalar) =  REAL(1-MIN(1,BCtype),pr)*( 1.0_pr + exp(-0.5_pr*( (x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2+ (x_loc(:,3)-x0_loc(3))**2 )/nu_loc(0) ) &
+            + exp(-0.5_pr*( xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3) ) ) )
     END IF
+
+    !--Boundary points
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+             !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC 
+             IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN                                
+                f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
+             ELSE IF( face(1) == -1 ) THEN                             
+                IF(BCtype == 0) THEN
+                   f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
+                ELSE IF(BCtype ==1) THEN
+                   f(iloc(1:nloc),n_var_scalar) = 0.0_pr
+                ELSE IF(BCtype ==2) THEN
+                   f(iloc(1:nloc),n_var_scalar) = 0.0_pr
+                END IF
+             END IF
+          END IF
+       END IF
+    END DO
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, 1, clip, Laplace, Laplace_diag, SCL=scl_u)  !
 
@@ -565,7 +594,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
     INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u, du_comp, d2u_comp
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
     REAL (pr), DIMENSION (nlocal,dim) :: norm
@@ -639,6 +668,8 @@ CONTAINS
                   d2u(ie ,1:Nwlt_lev(jlev,0),idim)
           END DO
        END IF
+
+       IF(BCtype > 0) CALL c_diff_fast (u, du_comp, d2u_comp, jlev, nlocal, meth, 11, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
 !!$       PRINT *,'Laplace: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
        !--Boundary points
        i_p_face(0) = 1
@@ -651,22 +682,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! 2-D & 3-D cases
                 !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC 
-                IF( face(1) == 1  ) THEN                                
+                IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN                                
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
-                ELSE IF( face(1) == -1 ) THEN                             
+                ELSE IF( face(1) == -1 .OR. ABS(face(2)) == 1) THEN                             
                    IF(BCtype == 0) THEN
                       Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
                    ELSE IF(BCtype ==1) THEN
-                      Laplace(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2))
+!!$                      Laplace(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2))
+                      Laplace(shift+iloc(1:nloc)) = face(1)*du_comp(ie,iloc(1:nloc),1)
                    ELSE IF(BCtype ==2) THEN
-                      Laplace(shift+iloc(1:nloc)) = 0.0_pr
-                      DO idim = 1,dim
-                         Laplace(shift+iloc(1:nloc)) = Laplace(shift+iloc(1:nloc)) +  (1.0_pr-norm(iloc(1:nloc),idim)**2)*d2u_divgrad((ie-1)*dim+idim ,iloc(1:nloc),idim)
-                         DO jdim = idim+1,dim
-                            Laplace(shift+iloc(1:nloc)) = Laplace(shift+iloc(1:nloc)) &
-                                 - norm(iloc(1:nloc),idim)*norm(iloc(1:nloc),jdim)*(d2u_divgrad((ie-1)*dim+jdim ,iloc(1:nloc),idim)+d2u_divgrad((ie-1)*dim+idim ,iloc(1:nloc),jdim))
-                         END DO
-                      END DO
+                      Laplace(shift+iloc(1:nloc)) = SUM(d2u_comp(ie,iloc(1:nloc),2:dim),DIM=2)
                    END IF
                 END IF
              END IF
@@ -686,7 +711,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
-    REAL (pr), DIMENSION (nlocal,dim) :: du_meth1, d2u, du_meth2
+    REAL (pr), DIMENSION (nlocal,dim) :: du_meth1, d2u, du_meth2, du_comp, d2u_comp
     REAL (pr), DIMENSION (nlocal,dim) :: norm
 
     INTEGER :: face_type, nloc
@@ -724,6 +749,8 @@ CONTAINS
           i_p_face(i) = i_p_face(i-1)*3
        END DO
 
+       IF(BCtype > 0) CALL c_diff_diag ( du_comp, d2u_comp, jlev, nlocal, meth, meth, 11, FORCE_RECTILINEAR=.TRUE.)
+
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
@@ -731,23 +758,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
 
              IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-                IF( face(1) == 1  ) THEN                                    ! Xmin face, entire face
+                IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN                                    ! Xmin face, entire face
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 ELSE IF( face(1) == -1 ) THEN                                 ! Xmax face, entire face
                    IF(BCtype == 0) THEN
                       Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF(BCtype ==1) THEN
-                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),2))
+!!$                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),2))
+                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*du_comp(iloc(1:nloc),1)
                    ELSE IF(BCtype ==2) THEN
-                      idim = 1
-                      Laplace_diag(shift+iloc(1:nloc)) = 0.0_pr
-                      DO idim = 1,dim
-                         Laplace_diag(shift+iloc(1:nloc)) = Laplace_diag(shift+iloc(1:nloc)) + (1.0_pr-norm(iloc(1:nloc),idim)**2)*d2u(iloc(1:nloc),idim)
-!!$                         DO jdim = idim+1,dim
-!!$                            Laplace_diag(shift+iloc(1:nloc)) = Laplace_diag(shift+iloc(1:nloc)) &
-!!$                                 - norm(iloc(1:nloc),idim)*norm(iloc(1:nloc),jdim)*(du_meth1(iloc(1:nloc),idim)*du_meth2(iloc(1:nloc),jdim)+du_meth1(iloc(1:nloc),jdim)*du_meth2(iloc(1:nloc),idim))
-!!$                         END DO
-                      END DO
+                      Laplace_diag(shift+iloc(1:nloc)) = SUM(d2u_comp(iloc(1:nloc),2:dim),DIM=2)
                    END IF
                 END IF
              END IF
@@ -939,24 +959,78 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
-    REAL (pr), DIMENSION (nlocal) :: RR
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xh
+    REAL (pr), DIMENSION (nlocal) :: RR, theta, CSN, SN, scale_factor
     REAL (pr) :: R1, R2
     REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
+    CHARACTER (LEN=32) :: mapping_type
+    REAL (pr) :: AA, BB, Xc
+    INTEGER :: idim
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
+    mapping_type = ' rectangular '
+!!$    mapping_type = ' disk '
+!!$    mapping_type = ' square '
+!!$    mapping_type = ' ellipse '
+
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       
-       PI = 2.0_pr*ASIN(1.0_pr)
 
-       R1 = MINVAL(x(:,1))
-       R2 = MAXVAL(x(:,1))
+       IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('rectangular'))) THEN
+          DO idim = 1,dim
+             user_mapping(:,idim) =  -1.0_pr+2.0_pr*(x(:,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))
+          END DO
 
-       RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+       ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
+          PI = 2.0_pr*ASIN(1.0_pr)
+          
+          R1 = MINVAL(x(:,1))
+          R2 = MAXVAL(x(:,1))
+          
+          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+          
+          user_mapping(:,1) =  COS(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+          user_mapping(:,2) =  SIN(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
-       user_mapping(:,1) =  COS(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
-       user_mapping(:,2) =  SIN(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+       ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('square'))) THEN
+          
+          PI = 2.0_pr*ASIN(1.0_pr)
+          BB = 5.0_pr
+          AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
+          theta =  PI*(0.25_pr+0.5_pr*(INT((4.0_pr+x(:,2)-0.25_pr)/0.5_pr)-8)+0.25_pr*(1.0_pr+SINH(BB*(2.0_pr*MOD(4.0_pr+x(:,2)-0.25_pr,0.5_pr)-AA))/SINH(BB*AA)))
+
+!!$       user_mapping(:,1) =  x(:,1)*COS(PI*x(:,2))
+!!$       user_mapping(:,2) =  x(:,1)*SIN(PI*x(:,2))
+
+          R1 = MINVAL(x(:,1))
+          R2 = MAXVAL(x(:,1))
+
+          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+          
+          user_mapping(:,1) =  COS(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+          user_mapping(:,2) =  SIN(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+
+       ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
+          
+          PI = 2.0_pr*ASIN(1.0_pr)
+          R1 = MINVAL(x(:,1))
+          R2 = MAXVAL(x(:,1))
+          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+          BB = 4.0_pr
+          AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
+          theta =  PI*SINH(BB*(0.5_pr*(x(:,2)+1.0_pr)-AA))/SINH(BB*AA)
+          CSN = COS(theta)
+          SN  = SIN(theta)
+          XC = 2.0_pr*R1
+          AA = 3.0_pr*R1
+          BB = 1.25_pr*R1
+          scale_factor = (Xc*CSN+SQRT((AA*CSN)**2+(AA**2-XC**2)*(AA/BB*SN)**2))/(CSN**2+(AA*SN/BB)**2)/R1
+          
+
+          user_mapping(:,1) =  CSN * (1.0_pr-RR+RR*scale_factor) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+          user_mapping(:,2) =   SN * (1.0_pr-RR+RR*scale_factor) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+
+       END IF
 
     END IF
 

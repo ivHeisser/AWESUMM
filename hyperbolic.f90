@@ -438,7 +438,7 @@ CONTAINS
           visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
        END IF
        
-       visc = vMask_loc*tmp1*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
