@@ -44,6 +44,7 @@ CONTAINS
     USE parallel
     USE variable_mapping 
     IMPLICIT NONE
+    LOGICAL :: adapt_loc
     
     IF (par_rank.EQ.0) THEN
        PRINT *, '************** Setting up Curvilinear Mesh function ****************'
@@ -51,9 +52,17 @@ CONTAINS
 
     ! If mappings in any direction are used, all are tracked for consistency
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      adapt_loc = transform_dir(1) .EQ. 1
+      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(2) .EQ. 1
+      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(3) .EQ. 1
+      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
     END IF
 
   END SUBROUTINE curv_mesh_setup 
