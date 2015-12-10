@@ -59,7 +59,7 @@ PROGRAM wavelet_transform
   USE curvilinear 
   USE curvilinear_mesh 
   USE distance 
-  USE nonlinear 
+  USE nonlinear
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -170,7 +170,7 @@ PROGRAM wavelet_transform
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
 
-  ! read nputs for nonlinear solver
+  ! read inputs for nonlinear solver
   CALL nonlinear_solver_input
 
   ! Finalize reading of inputs

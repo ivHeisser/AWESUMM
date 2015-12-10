@@ -1,5 +1,5 @@
 function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ... 
-    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm)
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curv)
 
 global POSTPROCESS_DIR
 if ispc
@@ -23,8 +23,8 @@ xstm=0; ystm=0; zstm=0; cstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
 fprintf(fid,'%s\n',file);
-fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i\n',...
-	eps,bounds,j_min,j_max,station_num,station_num,do_par_read);
+fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
+	eps,bounds,j_min,j_max,station_num,station_num,do_par_read,curv);
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
