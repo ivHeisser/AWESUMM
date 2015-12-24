@@ -132,6 +132,10 @@ SUBROUTINE user_setup_pde (VERB)
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
     
+    IF(problem_ID == 4) THEN
+       n_var_adapt(4:5,0) = .FALSE.
+       n_var_adapt(4:5,1) = .FALSE.
+    END IF
 
 !!$    n_var_adapt(2:3,0)     = .FALSE. !--Initially adapted variables at first time level
 !!$    n_var_adapt(2:3,1)     = .FALSE. !--After first time step adapt on 
@@ -345,16 +349,16 @@ SUBROUTINE user_setup_pde (VERB)
             DO i=1,nwlt
                IF (x(i,1) > 10.0_pr) THEN !! post shock condition:
                   
-                  rho2(i) = 1.377076_pr
+                  rho2(i) = 2.1111_pr!!1.377076_pr
                   rho1(i) = 0.0_pr
-                  v(i) = -0.3335_pr
+                  v(i) = -0.8668_pr
                   alpha(i) = 0.0_pr;
-                  p(i) = 1.12129_pr
+                  p(i) = 2.1428_pr!!1.12129_pr
                   
                ELSE IF ((x(i,1) - 5.0_pr)**2 + x(i,2)**2 .LT. 2.5_pr**2 ) THEN !! bubble
                   
-                  rho1(i) = 0.158_pr/1.204_pr 
-                  rho2(i) = 0.061_pr/1.204_pr
+                  rho1(i) = 0.158_pr/1.205_pr 
+                  rho2(i) = 0.061_pr/1.205_pr
                   v(i) = 0.0_pr;
                   p(i) = 0.714289_pr
                   alpha(i) = 0.95_pr

@@ -13,14 +13,14 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = '2D_shock_bubble.'
+file_gen = '2D_shock_Helium_bubble.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
 
-IC_restart_mode 	= 0   #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/2D_baseline.0035.p0.res'
-IC_restart_station 	= 35   #  it_start, restart file number to use (NOT iteration!)
+IC_restart_mode 	= 2   #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/2D_shock_Helium_bubble..0015.p0.res'
+IC_restart_station 	= 15   #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -34,11 +34,11 @@ problem_ID =4 # Shock bubble interaction
 startup_flag = 0                 #  flag for stats file
 multi_flag = 1                   #  flag if there is another component (alpha2)
 
-gamma1= 1.40000000e+00   #  gamma: Specific Heat Ratio
-pi_inf1 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
+gamma2= 1.40000000e+00   #  gamma: Specific Heat Ratio
+pi_inf2 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
 
-gamma2= 1.67000000e+00   #  gamma: Specific Heat Ratio
-pi_inf2 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
+gamma1= 1.67000000e+00   #  gamma: Specific Heat Ratio
+pi_inf1 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
 
 Re = 2.0000000e+04    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
@@ -60,8 +60,8 @@ coord_max =  25.0, 5.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-04 	#  EPS used to adapt initial grid  
-eps_run =  1.0000000e-04  	#  EPS used in run  
+eps_init = 1.0000000e-03 	#  EPS used to adapt initial grid  
+eps_run =  1.0000000e-03  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 #*******************************************************************#
@@ -74,7 +74,7 @@ j_mn_init = 2            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             		#  J_MN
-J_MX = 8          		#  J_MX
+J_MX = 7          		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
@@ -190,7 +190,7 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 ###############################################################################################################################################################
 #  D e b u g     F l a g s
 
-verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed   DefaultValue=1
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed   DefaultValue=1
 
 ###############################################################################################################################################################
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n

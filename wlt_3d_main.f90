@@ -1236,9 +1236,10 @@ PROGRAM wavelet_transform
      
      CALL user_post_process
 
-!!$     ! Steepen rho and alpha
-!!$     CALL steepen
-
+     ! Steepen rho and alpha
+     IF (STEEPEN_flag) THEN
+        CALL steepen
+     END IF		
      !debug
      IF ( BTEST(debug_level,0) ) THEN
         IF (par_rank.EQ.0) PRINT *,'Field var stats, After time advancement'
