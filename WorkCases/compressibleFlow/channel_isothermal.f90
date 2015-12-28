@@ -38,8 +38,10 @@ MODULE user_case
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
+  INTEGER, PRIVATE :: n_var_wallS = 0
   INTEGER :: nmsk,n_util
-  LOGICAL ::  saveUtil  !4extra - this whole line
+  LOGICAL ::  saveUtil
+  LOGICAL ::  saveWallS 
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
@@ -84,9 +86,12 @@ CONTAINS
     END IF
 
     IF ( saveUtil) THEN 
-        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
+    IF ( saveWallS ) THEN 
+        CALL register_var( 'S_12',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    END IF
 
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
@@ -101,6 +106,7 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+    n_var_wallS = get_index('S_12') 
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -768,6 +774,9 @@ END SUBROUTINE user_initial_conditions
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
+
+    ! Channel-flow specific variable
+    call input_logical ('saveWallS',saveWallS,'stop', 'saveWallS: Save wall normal strain rate for channel flow (S_12)') 
    
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
@@ -872,6 +881,9 @@ END SUBROUTINE user_initial_conditions
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+
+    IF (saveWallS ) u(:,n_var_wallS) = s_ij(:,dim+1) 
+
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
