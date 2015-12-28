@@ -1477,6 +1477,8 @@ CONTAINS
     INTEGER :: counter_tmp                               ! loop counter for 'read indx_DB'
 !#endif
     
+   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
+
     NULLIFY(scl_rst_file)
     NULLIFY(indx_DB_ptr)
     NULLIFY(mxyz_tmp, prd_tmp)
@@ -2018,15 +2020,19 @@ CONTAINS
        ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
        CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
     END IF
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
-       ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
+    !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+    !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !END IF
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly_local)  ) THEN
+       ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )  ! ERIC: updated to reflect deprecation 
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
     
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
-    CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
+    CALL RES_READ( it_2, n_var_wlt_fmly_local, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
 
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
@@ -2875,6 +2881,7 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
+   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
     
     NULLIFY(scl_rst_file)
     NULLIFY(indx_DB_ptr)
@@ -3067,15 +3074,19 @@ CONTAINS
        ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)                             ! 04/03/2006: Oleg's change
        CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
     END IF
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
-       ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )               ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
+    !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )               ! 04/03/2006: Oleg's change
+    !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !END IF
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly_local)  ) THEN
+       ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )               ! ERIC: updated to reflect deprection 
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
     
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                  ! scl(1:n_var_rst_file)
-    CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
+    CALL RES_READ( it_2, n_var_wlt_fmly_local, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
 
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
@@ -5046,6 +5057,8 @@ CONTAINS
     INTEGER   ::  version ! file format version number
     INTEGER :: alloc_stat
    
+    INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
+
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
@@ -5296,12 +5309,16 @@ CONTAINS
           ALLOCATE ( scl_global(1:n_var_rst_file), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
           CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_0', n_var_rst_file )
        END IF
-       IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
-          ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
-          CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_0', n_var_rst_file )
+       !IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
+       !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+       !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_0', n_var_rst_file )
+       !END IF
+       IF( .NOT. ALLOCATED(n_var_wlt_fmly_local) ) THEN
+          ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )  ! ERIC: updated to reflect deprecation 
+          CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_0', n_var_rst_file )
        END IF
        READ (10)  scl(1:n_var_rst_file); scl_global = scl
-       READ (10)  n_var_wlt_fmly(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
+       READ (10)  n_var_wlt_fmly_local(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
 
        WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
@@ -5754,7 +5771,7 @@ CONTAINS
     
     IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
     IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
-    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
+    !IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
     IF (ALLOCATED(xx)) DEALLOCATE (xx)
     IF( ALLOCATED(indx_DB) ) CALL deallocate_indx_DB
     
