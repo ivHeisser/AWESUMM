@@ -1,3 +1,6 @@
+! Level set user case
+
+
 MODULE user_case
   ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
   USE precision
