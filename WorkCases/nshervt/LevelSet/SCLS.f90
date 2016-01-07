@@ -23,11 +23,13 @@ MODULE user_case
   USE input_file_reader
   USE debug_vars
   USE hyperbolic_solver
+  USE variable_mapping
   !
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
   INTEGER n_var_ctrl
+  INTEGER n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
@@ -55,12 +57,17 @@ CONTAINS
   ! to the next times step and if any exeact solution exists to compare to during the run.
   ! We also set the variable names that are used when the result files are written.
   !
-  ! The following variables must be setup in this routine:
-  !
-  !
-  ! n_integrated     ! first n_integrated eqns will be acted on for time integration
-  ! n_var_additional ! 
-  ! n_var
+
+  FUNCTION user_mapping (nlocal, t_local)
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal, DIM) :: user_mapping
+    user_mapping(:, 1:dim)=x(:, 1:dim)
+
+  END FUNCTION user_mapping
+
   SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
@@ -73,82 +80,17 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 1
 
-    !    n_var_additional = 1 !-- heat flux pressure
-    n_var_additional = 1 !-- Control level we can resolve
-    n_var = n_integrated + n_var_additional !--Total number of variables
+    CALL register_var( var_name='phi', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.TRUE.,.TRUE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='ctrl', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
-    n_var_exact = 2 !--One exact solution for u,v,w
+    CALL setup_mapping()
 
-    n_var_pressure  = n_integrated + 1 !pressure
-    n_var_ctrl  = n_integrated + 1 !control
-
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-
-
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    IF( dim <= 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'phi  '
-       WRITE (u_variable_names(n_var_ctrl), u_variable_names_fmt) 'ctrl'
-    END IF
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
-
-    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-
-    !--integrated variables at first time level
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_var,0) = .TRUE.  
-
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var,1) = .TRUE. 
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1:n_integrated,0:1) = .TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var) = .TRUE. ! save all for restarting code
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
+    n_var_phi = get_index('phi')
+    n_var_ctrl = get_index('ctrl')
+    
+    ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
