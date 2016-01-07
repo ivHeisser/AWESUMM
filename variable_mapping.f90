@@ -423,6 +423,7 @@ CONTAINS
     u_variable_names(:) = ' '
 
 
+    IF ( ALLOCATED(scaleCoeff) ) DEALLOCATE ( scaleCoeff )
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 
