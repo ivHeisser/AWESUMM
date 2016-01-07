@@ -219,42 +219,37 @@ CONTAINS
      !do nothing
 
 
-    IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
-       IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+    IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
 
       ! Store current pressure and velocity field
       p(:) = calc_pressure( u, nlocal, ne_local ) 
       DO idim = 1,dim
-        u(:,n_mom(:,idim)) = u(:,n_mom(:,idim))/u(:,n_den)
+        u(:,n_mom(idim)) = u(:,n_mom(idim))/u(:,n_den)
       END DO  
 
-      u(:,n_den) = 
+      IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
+        IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
+        WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
+          u(:,n_den) = 0.7_pr 
+        END WHERE
+
+      ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
+        IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+
+        u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
+        WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
+          u(:,n_den) = 0.38_pr 
+        END WHERE
+      END IF
+
       CALL renormalize_density( u, nlocal, ne_local )
 
       DO idim = 1,dim
-        u(:,n_mom(:,idim)) =  u(:,n_den) * u(:,n_mom(:,idim))
+        u(:,n_mom(idim)) =  u(:,n_den) * u(:,n_mom(idim))
       END DO  
      
-      p(:) = p(:)/(R_in(Nspec))/u_integrated(:,n_den) ! Calculate temperature ERIC: single species
-      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * p(:) 
-
-    ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
-      IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
-
-      ! Store current pressure and velocity field
-      p(:) = calc_pressure( u, nlocal, ne_local ) 
-      DO idim = 1,dim
-        u(:,n_mom(:,idim)) = u(:,n_mom(:,idim))/u(:,n_den)
-      END DO  
-
-      u(:,n_den) = 
-      CALL renormalize_density( u, nlocal, ne_local )
-
-      DO idim = 1,dim
-        u(:,n_mom(:,idim)) =  u(:,n_den) * u(:,n_mom(:,idim))
-      END DO  
-     
-      p(:) = p(:)/(R_in(Nspec))/u_integrated(:,n_den) ! Calculate temperature ERIC: single species
+      p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species
       u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * p(:) 
 
     END IF
