@@ -383,12 +383,22 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 
 ############## Additional Planes #################
     additional_planes_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
-    j_additional_planes         = 6	# j_additional_planes - level at which points on the planes are added
-    n_additional_planes         = 2	# n_additional_planes - number of additional planes to be added
-    x_planes                    = 0.0, 0.0 	# x-coordinates for additional planes
-    y_planes                    = 1.0,-1.0 	# y-coordinates for additional planes
+    j_additional_planes         = 5	# j_additional_planes - level at which points on the planes are added
+    n_additional_planes         = 1	# n_additional_planes - number of additional planes to be added
+    x_planes                    = 0.5, 0.0 	# x-coordinates for additional planes
+    y_planes                    = 0.0,-1.0 	# y-coordinates for additional planes
     z_planes                    = 0.0, 0.0 	# z-coordinates for additional planes
-    dir_planes                  =   2,   2	# directions of additional planes
+    dir_planes                  =   1,   2	# directions of additional planes
+#################################################
+
+############## Additional Lines #################
+    additional_lines_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    j_additional_lines         = 4	# j_additional_planes - level at which points on the planes are added
+    n_additional_lines         = 1	# n_additional_planes - number of additional planes to be added
+    x_lines                   =  0.5, 0.0 	# x-coordinates for additional planes
+    y_lines                   = 0.0,-1.0 	# y-coordinates for additional planes
+    z_lines                   = 0.0, 0.0 	# z-coordinates for additional planes
+    dir_lines                 =   2,   2	# directions of additional planes
 #################################################
 
 ##########FWH Controls##################

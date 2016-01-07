@@ -50,6 +50,8 @@ MODULE user_case
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
 
+  INTEGER :: correct_thermo = -1
+
   LOGICAL :: use_OS_IC 
 
   REAL (pr) :: mesh_cluster_param 
@@ -187,7 +189,7 @@ CONTAINS
 
     REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
-    !REAL (pr), DIMENSION(nlocal) :: p
+    REAL (pr), DIMENSION(nlocal) :: p
     REAL (pr), DIMENSION(nlocal) :: x_rndm
     REAL (pr), DIMENSION(nlocal) :: rand_array
     REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
@@ -229,6 +231,44 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
+
+
+    IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
+
+      ! Store current pressure and velocity field
+      p(:) = calc_pressure( u, nlocal, ne_local ) 
+      DO idim = 1,dim
+        u(:,n_mom(idim)) = u(:,n_mom(idim))/u(:,n_den)
+      END DO  
+
+      IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
+        IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
+        WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
+          u(:,n_den) = 0.7_pr 
+        END WHERE
+
+      ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
+        IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+
+        u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
+        WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
+          u(:,n_den) = 0.38_pr 
+        END WHERE
+      END IF
+
+      CALL renormalize_density( u, nlocal, ne_local )
+
+      DO idim = 1,dim
+        u(:,n_mom(idim)) =  u(:,n_den) * u(:,n_mom(idim))
+      END DO  
+     
+      p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species
+      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * p(:) 
+
+    END IF
+
+
   ELSE IF (IC_restart_mode .EQ. 0) THEN
      !Set Density
      u(:,n_den)              = 1.0_pr
@@ -754,6 +794,11 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
+
+    !Correct thermo averages
+    correct_thermo = -1
+    call input_integer ('correct_thermo',correct_thermo,'default',' Correct thermodynamic average profiles: 0-none, 1-Ma=1.5, 2-Ma=3' ) 
+    IF (correct_thermo .GT. 2) CALL error( 'Unknown selection to correct channer thermodynamics')
 
     call input_logical ('use_OS_IC',use_OS_IC,'stop', 'use_OS_IC: Use the Orr-Sommerfield solution from file for the IC')
 
@@ -1409,5 +1454,30 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REAL=total_KE )
 
   END SUBROUTINE calc_total_KE
+
+  ! Renormalize density based on the bulk density
+  SUBROUTINE renormalize_density( u, nlocal, ne_local ) 
+    IMPLICIT NONE
+    INTEGER,                        INTENT(IN)  :: nlocal, ne_local
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(INOUT)  :: u
+
+    REAL (pr) :: rho_m, volume_total
+
+    INTEGER   :: idim
+
+    !Bulk averaged values
+    rho_m        = SUM(u(:,n_den)*dA)
+    volume_total = SUM(dA)
+   
+    CALL parallel_global_sum(REAL    = rho_m                      )   
+    CALL parallel_global_sum(REAL    = volume_total               )   
+
+    !Bulk Averaging
+    rho_m    = rho_m/volume_total
+
+    u(:,n_den) = u(:,n_den) / rho_m
+
+  END SUBROUTINE renormalize_density 
+
 
 END MODULE user_case

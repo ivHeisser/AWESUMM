@@ -630,6 +630,12 @@ END SUBROUTINE user_initial_conditions
     
     INTEGER :: idim
 
+    REAL (pr), DIMENSION(1) :: circle_area
+    REAL (pr), DIMENSION(1:nwlt,1) :: ONES
+
+    ONES(:,:) = 1.0_pr 
+    
+
 !    DO idim = 1,dim
 !      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
 !    END DO
@@ -638,6 +644,11 @@ END SUBROUTINE user_initial_conditions
 !    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
 !    mu_loc =  
  
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( circle_area, ONES, 1,  nwlt, 1 ) 
+    IF( dim .EQ. 3 ) CALL integrate_additional_plane( circle_area, ONES, 1,  nwlt, 1 ) 
+
+
+    PRINT *, 'ERIC: integrate', circle_area
 
   END SUBROUTINE user_stats
 
@@ -1000,6 +1011,180 @@ END SUBROUTINE user_initial_conditions
 
 
   END SUBROUTINE user_post_process
+
+  ! Area integration (physical space) across an additional_plane
+  SUBROUTINE integrate_additional_plane( result_out, integrand, i_plane,  nlocal, ne_local ) 
+    USE parallel
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to integrate
+    INTEGER,                               INTENT(IN)  :: i_plane 
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
+    REAL (pr), DIMENSION(ne_local),        INTENT(OUT) :: result_out        ! Vector of results, reduced across all ranks
+
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    INTEGER :: j_plane_loc, proc
+    INTEGER :: dir_1, dir_2 
+    INTEGER :: inwlt(1)
+
+    REAL (pr) :: da_plane, tmp1, tmp2, tmp3 
+
+    result_out = 0.0_pr
+
+    ! Only valid in 3 dimensions
+    IF( dim .GE. 3 .AND. additional_planes_active .AND. i_plane .LE. n_additional_planes ) THEN
+
+      x_phys(:,:) = user_mapping(nlocal, t )
+      CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+      DO idim = 1, dim
+        IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,idim) = 0.0_pr
+          du(idim,:,1:dim) = 0.0_pr
+          du(idim,:,idim)  = 1.0_pr
+        END IF
+      END DO
+
+      j_plane_loc = MIN(j_additional_planes,j_lev)
+      step = MAX(1,2**(j_lev-j_plane_loc))
+
+      !---------- go through all points on the plane for  j <= j_plane ------------------
+      DO idim = 1, dim
+        ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+      END DO
+
+      ! Determine in-plane directions
+      idim = 1
+      dir_1 = 0
+      dir_2 = 0
+      DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+        IF( idim .NE. dir_planes(i_plane) ) dir_1 = idim
+        idim = idim + 1
+      END DO
+      DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+        IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+      END DO
+
+      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+
+      ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+      DO i=0,nxyz(dir_1)-prd(dir_1),STEP
+        DO j=0,nxyz(dir_2)-prd(dir_2),STEP
+          ixyz(dir_1) = i
+          ixyz(dir_2) = j
+
+          ! ERIC: j_lev????
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+            ! Calculate discrete area
+            da_plane = h(j_plane_loc,dir_1)*h(j_plane_loc,dir_2)
+            IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+              tmp1 = 0.0_pr
+              tmp2 = 0.0_pr
+              tmp3 = 0.0_pr
+              DO idim = 1, dim
+                !tmp1 = tmp1 + 1.0_pr*(curvilinear_jacobian(dir_1,idim,inwlt(1))*curvilinear_jacobian(dir_1,idim,inwlt(1)) )
+                !tmp2 = tmp2 + 1.0_pr*(curvilinear_jacobian(dir_2,idim,inwlt(1))*curvilinear_jacobian(dir_2,idim,inwlt(1)) )
+                !tmp3 = tmp3 + 1.0_pr*(curvilinear_jacobian(dir_1,idim,inwlt(1))*curvilinear_jacobian(dir_2,idim,inwlt(1)) )
+                tmp1 = tmp1 + du(idim,inwlt(1),dir_1)*du(idim,inwlt(1),dir_1) 
+                tmp2 = tmp2 + du(idim,inwlt(1),dir_2)*du(idim,inwlt(1),dir_2) 
+                tmp3 = tmp3 + du(idim,inwlt(1),dir_1)*du(idim,inwlt(1),dir_2) 
+              END DO
+!print *, 'ERIC: tmp check', tmp1, tmp2, tmp3
+              da_plane = SQRT( tmp1 * tmp2 - tmp3*tmp3 )*h(j_plane_loc,dir_1)*h(j_plane_loc,dir_2)
+            END IF
+
+            DO ie = 1, ne_local
+              result_out(ie) = result_out(ie) + integrand(inwlt(1),ie)* da_plane
+            END DO
+
+          END IF
+        END DO
+      END DO
+      CALL parallel_vector_sum( REAL=result_out, LENGTH=ne_local)
+    END IF 
+
+  END SUBROUTINE integrate_additional_plane
+
+
+  ! Length integration (physical space) across an additional_line
+  SUBROUTINE integrate_additional_line( result_out, integrand, i_line,  nlocal, ne_local ) 
+    USE parallel
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to integrate
+    INTEGER,                               INTENT(IN)  :: i_line 
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
+    REAL (pr), DIMENSION(ne_local),        INTENT(OUT) :: result_out        ! Vector of results, reduced across all ranks
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim)
+    INTEGER :: j_line_loc, proc
+    INTEGER :: inwlt(1)
+
+    REAL (pr) :: da_line, h_phys
+
+    result_out = 0.0_pr
+
+    ! Only valid in 3 dimensions
+    IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
+
+      x_phys(:,:) = user_mapping(nlocal, t )
+      CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+      DO idim = 1, dim
+        IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,idim) = 0.0_pr
+          du(idim,:,1:dim) = 0.0_pr
+          du(idim,:,idim)  = 1.0_pr
+        END IF
+      END DO
+
+
+      j_line_loc = MIN(j_additional_lines,j_lev)
+      step = MAX(1,2**(j_lev-j_line_loc))
+
+      !---------- go through all points on the line for  j <= j_line ------------------
+      DO idim = 1, dim
+        ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i_line)), DIM = 1  ) - 1 )*step
+      END DO
+
+      ! Determine in-line direction
+
+      ixyz(1:dim) = ixyz_line(1:dim)
+      DO i=0,nxyz(dir_lines(i_line))-prd(dir_lines(i_line)),STEP
+        ixyz(dir_lines(i_line)) = i
+
+        CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+        IF (proc.EQ.par_rank) THEN
+          CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+          ! Calculate discrete area
+          da_line = h(j_line_loc,dir_lines(i_line))
+          IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+            h_phys = 0.0_pr
+            DO idim = 1,dim 
+              !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
+              h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
+            END DO
+            da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+!print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
+          END IF
+
+          DO ie = 1, ne_local
+            result_out(ie) = result_out(ie) + integrand(inwlt(1),ie)* da_line
+          END DO
+
+        END IF
+      END DO
+
+      CALL parallel_vector_sum( REAL=result_out, LENGTH=ne_local)
+
+    END IF 
+
+  END SUBROUTINE integrate_additional_line
 
 END MODULE user_case
 
