@@ -12,50 +12,13 @@ MODULE Level_Set
 
   PRIVATE
 
-  PUBLIC :: level_set_correction, IC_LS
-  REAL (pr) :: delta, AA, BB, CC  ! Used in the additional variable
-  REAL (pr) ::  eps1   !Geometry information
-  INTEGER :: N_corr_steps  !Number of correction steps
-  REAL (pr) :: CFL_corr    !CFL in level set correction
+  PUBLIC :: level_set_correction
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
+  REAL (pr) :: eps1   !Geometry information
 
 CONTAINS
 
-  SUBROUTINE IC_LS(u)
-    USE parallel
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt, n_var), INTENT(inout) :: u
-
-    REAL (pr) ::  AA1, BB1, CC1
-    INTEGER :: NN1
-
-    !--Save current values
-    AA1 = AA
-    BB1 = BB
-    CC1 = CC
-    NN1 = N_corr_steps
-    !--New values for initialization
-    AA = 0.0_pr
-    BB = 0.0_pr
-    CC = 1.0_pr
-    N_corr_steps = 200
-    Call level_set_correction(u)
-
-    AA = 1.0_pr
-    BB = 1.0_pr
-    CC = 0.0_pr
-    N_corr_steps = 100
-    Call level_set_correction(u)
-
-    !-- retrieving original value
-    AA = AA1
-    BB = BB1
-    CC = CC1
-    N_corr_steps = NN1
-
-  END SUBROUTINE IC_LS
-
-  SUBROUTINE level_set_correction(u)!,IC_LS_Check)
+  SUBROUTINE level_set_correction(u, LS_CFL, LS_steps, A_coef, B_coef, C_coef, LS_delta)
     USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, n_var), INTENT(inout) :: u
@@ -66,13 +29,16 @@ CONTAINS
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u
 
-    REAL (pr) :: dtau, hmin, AA1, BB1, CC1, eta_frac
-    INTEGER :: i, ie, meth_central, j, NN1
+    REAL (pr), INTENT(in) :: LS_CFL, A_coef, B_coef, C_coef, LS_delta 
+    INTEGER, INTENT(in) :: LS_steps
+
+    REAL (pr) :: dtau, hmin, eta_frac
+    INTEGER :: i, ie, meth_central, j
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE   
 
-    eps1 = delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
+    eps1 = LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
     IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
 
     IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
@@ -86,24 +52,25 @@ CONTAINS
     u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
     scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))
 
-    DO j=1,N_corr_steps
+    DO j=1,LS_steps
        ! hmin = MINVAL(h_arr(1:dim,:))
        ! CALL parallel_global_sum( REALMINVAL=hmin )
-       dtau = CFL_corr*eps1
+       dtau = LS_CFL*eps1
        eta_frac= 0.06_pr
        DO ie = 1, 1
-          CALL LS_catalyst(u, dv, ie, scl_fact)
+          CALL LS_catalyst(u, dv, ie, scl_fact, A_coef, B_coef, C_coef)
           u(:,ie) =  u(:,ie) + (dtau*(dv(1,:,1)+dv(2,:,2))-scl_fact(:)*(u(:,ie)-u_tar(:,ie))*eta_frac)/(1.0_pr+scl_fact(:)*eta_frac)
        END DO
     END DO
 
   END SUBROUTINE Level_set_correction
 
-  SUBROUTINE LS_catalyst(u, dv, ie, scl_fact)
+  SUBROUTINE LS_catalyst(u, dv, ie, scl_fact, A_coef, B_coef, C_coef)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(in) :: u
     REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
     REAL (pr), DIMENSION (dim,nwlt,dim), INTENT(out) :: dv
+    REAL (pr), INTENT(in) :: A_coef, B_coef, C_coef 
     INTEGER , INTENT(in):: ie
 
     REAL (pr), DIMENSION (n_var,nwlt,dim) :: du, d2u, a1
@@ -116,10 +83,10 @@ CONTAINS
 
     CALL c_diff_fast(u(:,1:n_var), du, d2u, j_lev, nwlt, meth_central, 10, n_var, 1, n_var)
 
-    d2u(ie,:,1)= -u(:,ie)*(1.0_pr-u(:,ie)) + AA* eps1*SUM(du(ie,:,1:dim)*normal_vec(:,1:dim),DIM=2)
+    d2u(ie,:,1)= -u(:,ie)*(1.0_pr-u(:,ie)) + A_coef* eps1*SUM(du(ie,:,1:dim)*normal_vec(:,1:dim),DIM=2)
     DO i=1,dim
        !--Conservative
-       a1(ie,:,i)= d2u(ie,:,1) * normal_vec(:,i) + BB * scl_fact(:) * eps1 * du(ie,:,i) + CC * eps1 * du(ie,:,i) 
+       a1(ie,:,i)= d2u(ie,:,1) * normal_vec(:,i) + B_coef * scl_fact(:) * eps1 * du(ie,:,i) + C_coef * eps1 * du(ie,:,i) 
     END DO
 
     CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
