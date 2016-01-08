@@ -1,6 +1,4 @@
 ! Level set user case
-
-
 MODULE user_case
   ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
   USE precision
@@ -24,6 +22,7 @@ MODULE user_case
   USE debug_vars
   USE hyperbolic_solver
   USE variable_mapping
+  ! USE Level_Set
   !
   ! case specific variables
   !
@@ -40,7 +39,7 @@ MODULE user_case
   INTEGER :: N_corr_steps  !Number of correction steps
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   REAL (pr) :: CFL_corr    !CFL in level set correction
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
+ REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vel_field
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick  !thickness of buffer region
@@ -453,7 +452,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: b1,b2
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
-    REAL (pr), DIMENSION(ng) :: scl_fact
+    ! REAL (pr), DIMENSION(ng) :: scl_fact
 
     INTEGER :: ie, shift
     INTEGER, PARAMETER :: meth=1
@@ -473,7 +472,7 @@ CONTAINS
     !    meth_backward = high_ORDER + BIASING_NONE!BACKWARD
     !    meth_forward  = high_ORDER + BIASING_NONE!FORWARD
 
-    scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
+    ! scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
 
     ! sign_time=1.0_pr-t
     user_rhs = 0.0_pr
@@ -507,6 +506,7 @@ CONTAINS
        END DO
        !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
+       !--Freund BC
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
 
     END IF
@@ -520,7 +520,7 @@ CONTAINS
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc,b1,b2
     REAL (pr), DIMENSION (n) :: user_Drhs
-    REAL (pr), DIMENSION(ng) :: scl_fact
+    ! REAL (pr), DIMENSION(ng) :: scl_fact
 
     INTEGER :: ie, shift
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du, d2u, a1
@@ -542,7 +542,7 @@ CONTAINS
     ! meth_backward = high_ORDER + BIASING_BACKWARD
     ! meth_forward  = high_ORDER + BIASING_FORWARD
 
-    scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
+    ! scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
 
     ! sign_time=1.0_pr-t
     user_Drhs = 0.0_pr
@@ -575,6 +575,7 @@ CONTAINS
 
        END DO
 
+       !--Freund BC
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, LOW_ORDER) !add artificial convection to bufferzone/obstacle
 
     END IF
@@ -596,7 +597,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim) :: du, d2u, a1, a2, da1x, da1y, da2x, da2y ,db1,db2
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    REAL (pr), DIMENSION (ng) :: scl_fact
+    ! REAL (pr), DIMENSION (ng) :: scl_fact
     REAL (pr) :: sign_time
 
     INTEGER :: meth_central, meth_backward, meth_forward  
@@ -613,7 +614,7 @@ CONTAINS
     ! meth_backward = high_ORDER + BIASING_BACKWARD
     ! meth_forward  = high_ORDER + BIASING_FORWARD
 
-    scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
+    ! scl_fact = 1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.43_pr*d)/0.035_pr))
 
     ! sign_time=1.0_pr-t
     user_Drhs_diag = 0.0_pr
@@ -647,6 +648,7 @@ CONTAINS
 
        END DO
 
+       !--Freund BC
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
 
     END IF
@@ -802,7 +804,7 @@ end if
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     DO i =1, nwlt
-       u(i,n_var_ctrl) = SQRT((normal_vec(i,1))**2+(normal_vec(i,2))**2)!SQRT( du(i,1)**2+du(i,2)**2)  
+       u(i,n_var_ctrl) = 10.0_pr!SQRT((normal_vec(i,1))**2+(normal_vec(i,2))**2)!SQRT( du(i,1)**2+du(i,2)**2)  
        ! (1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(i,1)-x0)**2+(x(i,2)-y0)**2)-0.43_pr*d)/0.035_pr)))!0.5_pr*(1.0_pr+TANH(20.0_pr*(ABS(u(i,1)-0.5_pr)-0.4825_pr)))
        ! u(:,n_var_ctrl)=exp(-((u(:,1)-0.5_pr)/(delta*MINVAL(h_arr(1:dim,:))))**2)
        !    u(:,n_var_ctrl) = 0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.35_pr*d)/1.0E-01_pr))
@@ -977,7 +979,6 @@ end if
   END SUBROUTINE user_post_process
 
   SUBROUTINE level_set_correction(u,IC_LS_Check)
-    !-- LS time integration and parameters setting
     USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_var),INTENT(inout) :: u
@@ -997,50 +998,46 @@ end if
     meth_backward = high_ORDER + BIASING_BACKWARD
     meth_forward  = high_ORDER + BIASING_FORWARD
 
+    eps1 = delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
+    IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
+
+    IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
+    ALLOCATE(normal_vec(nwlt,1:dim))
+
+    CALL c_diff_fast(u(1:nwlt,1), dua, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+
+    DO i=1,dim
+       normal_vec(:,i)= dua(:,i) / SQRT( SUM(dua(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2)      
+    END DO
+    u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
+    scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))
+
     IF (PRESENT(IC_LS_Check)) THEN
-       !--IC_LS_Check: T:LS on IC for smoothing, F:LS not on IC
        IF (IC_LS_Check==.TRUE.) THEN
           !--Save current values
           AA1=AA
           BB1=BB
           CC1=CC
           NN1=N_corr_steps
-          !--Alternative config for IC smoothing
+          !--New values for initialization
           AA=0.0_pr
           BB=0.0_pr
           CC=1.0_pr
-          N_corr_steps=150
+          N_corr_steps= 200
        END IF
     END IF
 
-    !--interface zone width
-    CALL get_all_local_h (h_arr)
-    eps1 = delta*MINVAL(h_arr(1:dim,:))
-    CALL parallel_global_sum( REALMINVAL=eps1 )
-
-    IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
-    ALLOCATE(normal_vec(nwlt,1:dim))
-
-    CALL c_diff_fast(u(1:nwlt,1), dua, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
-    !--renormalized vector
-    DO i=1,dim
-       normal_vec(:,i)= eps1*dua(:,i) / SQRT( SUM(eps1**2*dua(:,1:dim)**2,DIM=2)+0.00001_pr*4.0_pr*(u(:,1)-0.5_pr)**2)      
-    END DO
-    !--Target psi
-    u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
-    scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))
-
     DO j=1,N_corr_steps
-       !--LS numerical psuedo time integration
-       hmin = MINVAL(h_arr(1:dim,:))
-       CALL parallel_global_sum( REALMINVAL=hmin )
-       dtau = CFL_corr*hmin
-       !--Dumping term coeff
+
+!!$       hmin = MINVAL(h_arr(1:dim,:))
+!!$       CALL parallel_global_sum( REALMINVAL=hmin )
+       dtau = CFL_corr*eps1
+
        eta_frac= 0.06_pr
 
        DO ie = 1, 1
 
-          CALL LS_catalyst(u, dv, ie, scl_fact)
+          CALL RK_catalyst(u, dv, ie, scl_fact)
 
           u(:,ie) =  u(:,ie) + (dtau*(dv(1,:,1)+dv(2,:,2))-scl_fact(:)*(u(:,ie)-u_tar(:,ie))*eta_frac)/(1.0_pr+scl_fact(:)*eta_frac)
 
@@ -1050,7 +1047,44 @@ end if
 
     IF (PRESENT(IC_LS_Check)) THEN
        IF (IC_LS_Check==.TRUE.) THEN
-          !--Set back IC smoothing config to pseudo time integration config
+          !--New values for initialization
+          AA=1.0_pr
+          BB=1.0_pr
+          CC=0.0_pr
+          N_corr_steps= 100
+          !-------------
+          eps1 = delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
+          IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
+
+          IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
+          ALLOCATE(normal_vec(nwlt,1:dim))
+
+          CALL c_diff_fast(u(1:nwlt,1), dua, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+
+          DO i=1,dim
+             normal_vec(:,i)= dua(:,i) / SQRT( SUM(dua(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2)      
+          END DO
+          u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
+          scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))
+
+          DO j=1,N_corr_steps
+
+!!$       hmin = MINVAL(h_arr(1:dim,:))
+!!$       CALL parallel_global_sum( REALMINVAL=hmin )
+             dtau = CFL_corr*eps1
+
+             eta_frac= 0.06_pr
+
+             DO ie = 1, 1
+
+                CALL RK_catalyst(u, dv, ie, scl_fact)
+
+                u(:,ie) =  u(:,ie) + (dtau*(dv(1,:,1)+dv(2,:,2))-scl_fact(:)*(u(:,ie)-u_tar(:,ie))*eta_frac)/(1.0_pr+scl_fact(:)*eta_frac)
+
+             END DO
+
+          END DO
+          !-------------
           AA=AA1
           BB=BB1
           CC=CC1
@@ -1060,8 +1094,7 @@ end if
 
   END SUBROUTINE Level_set_correction
 
-  SUBROUTINE LS_catalyst(u, dv, ie, scl_fact)
-    !--Main LS formulation
+  SUBROUTINE RK_catalyst(u, dv, ie, scl_fact)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(in) :: u
     REAL (pr), DIMENSION (dim,nwlt,dim), INTENT(out) :: dv
@@ -1088,7 +1121,116 @@ end if
 
     CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
 
-  END SUBROUTINE LS_catalyst
+  END SUBROUTINE RK_catalyst
+
+
+  ! SUBROUTINE level_set_correction(u,IC_LS_Check)
+  !   !-- LS time integration and parameters setting
+  !   USE parallel
+  !   IMPLICIT NONE
+  !   REAL (pr), DIMENSION (nwlt,n_var),INTENT(inout) :: u
+  !   LOGICAL, INTENT(in), OPTIONAL :: IC_LS_Check
+  !   REAL (pr), DIMENSION (nwlt,n_var) :: u_tar
+  !   REAL (pr), DIMENSION (n_var,nwlt,dim) :: du, d2u
+  !   REAL (pr), DIMENSION (nwlt,dim) :: dua
+  !   REAL (pr), DIMENSION (dim,nwlt,dim) :: dv
+  !   REAL (pr), DIMENSION (dim,nwlt) :: h_arr
+  !   REAL (pr), DIMENSION (nwlt) :: scl_fact
+  !   REAL (pr) :: dtau, hmin, AA1, BB1, CC1, eta_frac
+  !   INTEGER :: i, ie, meth_central, j, NN1
+
+  !   !order is set in calling function
+  !   meth_central  = HIGH_ORDER + BIASING_NONE
+
+  !   IF (PRESENT(IC_LS_Check)) THEN
+  !      !--IC_LS_Check: T:LS on IC for smoothing, F:LS not on IC
+  !      IF (IC_LS_Check==.TRUE.) THEN
+  !         !--Save current values
+  !         AA1=AA
+  !         BB1=BB
+  !         CC1=CC
+  !         NN1=N_corr_steps
+  !         !--Alternative config for IC smoothing
+  !         AA=0.0_pr
+  !         BB=0.0_pr
+  !         CC=1.0_pr
+  !         N_corr_steps=150
+  !      END IF
+  !   END IF
+
+  !   !--interface zone width
+  !   CALL get_all_local_h (h_arr)
+  !   eps1 = delta*MINVAL(h_arr(1:dim,:))
+  !   CALL parallel_global_sum( REALMINVAL=eps1 )
+
+  !   IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
+  !   ALLOCATE(normal_vec(nwlt,1:dim))
+
+  !   CALL c_diff_fast(u(1:nwlt,1), dua, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+  !   !--renormalized vector
+  !   DO i=1,dim
+  !      normal_vec(:,i)= eps1*dua(:,i) / SQRT( SUM(eps1**2*dua(:,1:dim)**2,DIM=2)+0.00001_pr*4.0_pr*(u(:,1)-0.5_pr)**2)      
+  !   END DO
+  !   !--Target psi
+  !   u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
+  !   scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))
+
+  !   DO j=1,N_corr_steps
+  !      !--LS numerical psuedo time integration
+  !      hmin = MINVAL(h_arr(1:dim,:))
+  !      CALL parallel_global_sum( REALMINVAL=hmin )
+  !      dtau = CFL_corr*hmin
+  !      !--Dumping term coeff
+  !      eta_frac= 0.06_pr
+
+  !      DO ie = 1, 1
+
+  !         CALL LS_catalyst(u, dv, ie, scl_fact)
+
+  !         u(:,ie) =  u(:,ie) + (dtau*(dv(1,:,1)+dv(2,:,2))-scl_fact(:)*(u(:,ie)-u_tar(:,ie))*eta_frac)/(1.0_pr+scl_fact(:)*eta_frac)
+
+  !      END DO
+
+  !   END DO
+
+  !   IF (PRESENT(IC_LS_Check)) THEN
+  !      IF (IC_LS_Check==.TRUE.) THEN
+  !         !--Set back IC smoothing config to pseudo time integration config
+  !         AA=AA1
+  !         BB=BB1
+  !         CC=CC1
+  !         N_corr_steps=NN1
+  !      END IF
+  !   END IF
+
+  ! END SUBROUTINE Level_set_correction
+
+  ! SUBROUTINE LS_catalyst(u, dv, ie, scl_fact)
+  !   !--Main LS formulation
+  !   IMPLICIT NONE
+  !   REAL (pr), DIMENSION (nwlt,n_var), INTENT(in) :: u
+  !   REAL (pr), DIMENSION (dim,nwlt,dim), INTENT(out) :: dv
+  !   REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
+
+  !   INTEGER , INTENT(in):: ie
+  !   REAL (pr), DIMENSION (n_var,nwlt,dim) :: du, d2u, a1
+  !   REAL (pr), DIMENSION (dim,nwlt,dim) :: d2v
+  !   INTEGER :: i, meth_central
+
+  !   !order is set in calling function
+  !   meth_central  = HIGH_ORDER + BIASING_NONE
+
+  !   CALL c_diff_fast(u(:,1:n_var), du, d2u, j_lev, nwlt, meth_central, 10, n_var, 1, n_var)
+
+  !   d2u(ie,:,1)= -u(:,ie)*(1.0_pr-u(:,ie)) + AA* eps1*SUM(du(ie,:,1:dim)*normal_vec(:,1:dim),DIM=2)
+  !   DO i=1,dim
+  !      !--Conservative
+  !      a1(ie,:,i)= d2u(ie,:,1) * normal_vec(:,i) + BB * scl_fact(:) * eps1 * du(ie,:,i) + CC * eps1 * du(ie,:,i) 
+  !   END DO
+
+  !   CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+
+  ! END SUBROUTINE LS_catalyst
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
