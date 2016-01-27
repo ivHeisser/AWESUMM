@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'heat_transfer_anis_eps1e-2.'
+file_gen = 'heat_transfer_anis_eps1e-3.'
 results_dir = './results_anis/'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -28,14 +28,14 @@ do_Sequential_run       = F
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min =-1.0,-1.0, -1.0            #  XMIN, YMIN, ZMIN, etc
-coord_max = 1.0, 1.0,  1.0   		#  XMAX, YMAX, ZMAX, etc
+coord_min =-0.0,-0.0, -1.0            #  XMIN, YMIN, ZMIN, etc
+coord_max = 3.14159265358979323846, 3.14159265358979323846, 1.0   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run = 1.0000000e-2  	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -47,7 +47,7 @@ J_MN = 2             	#  J_MN
 J_MX = 9             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 8,8,8  	#  Mx, etc
+M_vector = 4,4,4  	#  Mx, etc
 periodic = 0,0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,1
@@ -74,7 +74,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
-t_begin = 0.0000e-02    	#  tbeg  0.2500000e+00
+t_begin = 1.0000e-05    	#  tbeg  0.2500000e+00
 t_end = 2.50000e-01	#  tend  1.50000e+00
 dt = 1.0000000e-07	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax

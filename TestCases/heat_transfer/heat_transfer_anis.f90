@@ -31,8 +31,8 @@ MODULE user_case
   REAL (pr) :: T_1    ! Temperature of the fin 
 
   ! Fourier series parameters for the exact solution
-  INTEGER, PARAMETER :: a_modes = 100, c_modes = 200
-  REAL (pr) :: fourierA(a_modes), fourierC(a_modes,c_modes)
+  INTEGER :: a_modes = 5, c_modes = 5
+  REAL (pr), ALLOCATABLE:: fourierA(:), fourierC(:,:)
 
 CONTAINS
 
@@ -136,6 +136,17 @@ CONTAINS
     LOGICAL, SAVE :: first_call = .TRUE.
 
     IF ( first_call ) THEN
+      a_modes =  mxyz(1)*2**(j_mx - 1 - 2) ! x_nyquist
+      c_modes =  mxyz(2)*2**(j_mx - 1 - 2) ! x_nyquist
+
+      a_modes = MIN( 100, a_modes) 
+      c_modes = MIN( 200, c_modes)
+      
+      PRINT *, 'xmodes:', a_modes, 'ymodes:', c_modes
+
+      IF( ALLOCATED( fourierA ) ) DEALLOCATE( fourierA)
+      IF( ALLOCATED( fourierC ) ) DEALLOCATE( fourierC)
+      ALLOCATE( fourierA(a_modes), fourierC(a_modes,c_modes))
       CALL generate_coeffs( fourierA, fourierC, a_modes, c_modes )
       first_call = .FALSE.
     END IF
@@ -701,9 +712,13 @@ END SUBROUTINE  user_sgs_force
     REAL (pr), INTENT(OUT) :: coeffA(size_A), coeffC(size_A,size_C)
 
     INTEGER :: k,m,n
-    REAL(pr) :: support
+    !REAL(pr) :: support
+    REAL(pr) :: alph
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
+
+    ! y support steepness parameter
+    alph = 20.0_pr
 
 
     ! BC coefficients 
@@ -713,11 +728,11 @@ END SUBROUTINE  user_sgs_force
 
     DO m=1,size_A
       DO n=1,size_C
-        support = 0.0_pr
-        IF( n .LE. 20 ) THEN
-          support = -( (-1.0_pr)**n - COS(3.0_pr*REAL(n,pr))   )/REAL(n,pr)
-        END IF
-        coeffC(m,n) = 2.0_pr/PI * coeffA(m) * ( REAL(n,pr)*(-1.0_pr)**n/REAL(m**2+n**2,pr) +  support     )
+        !support = 0.0_pr
+        !IF( n .LE. 20 ) THEN
+        !  support = -( (-1.0_pr)**n - COS(3.0_pr*REAL(n,pr))   )/REAL(n,pr)
+        !END IF
+        coeffC(m,n) = 2.0_pr/PI * coeffA(m) * ( (REAL(n,pr)*(-1.0_pr)**n)/REAL(m**2+n**2,pr) - (REAL(n,pr)*(-1.0_pr)**n)/REAL(alph**2+n**2,pr) )
       END DO
     END DO
 
@@ -743,11 +758,10 @@ END SUBROUTINE  user_sgs_force
       DO m=1,a_modes
         k = m
 
-        sum_Part(:) = sum_part(:) + fourierA(m) * COS( REAL(k,pr)*x_ph(:,1) ) * SINH( REAL(k,pr)*x_ph(:,2)) / SINH( REAL(k,pr)*PI)
+        sum_Part(:) = sum_part(:) + fourierA(m) * COS( REAL(k,pr)*x_ph(:,1) ) * SINH( REAL(k,pr)*x_ph(:,2)) / SINH( REAL(k,pr)*PI )
 
         DO n=1,c_modes
-          sum_v(:) = sum_v(:) + fourierC(m,n) * COS( REAL(m,pr)*x_ph(:,1) ) * SIN( REAL(n,pr)*x_ph(:,2))
-          sum_v(:) = sum_v(:) * EXP( -( REAL( m**2+n**2,pr)  )*t )
+          sum_v(:) = sum_v(:) + EXP( -( PI*PI*REAL( m**2+n**2,pr)  )*t )*fourierC(m,n) * COS( REAL(m,pr)*x_ph(:,1) ) * SIN( REAL(n,pr)*x_ph(:,2))
         END DO
       END DO
 
