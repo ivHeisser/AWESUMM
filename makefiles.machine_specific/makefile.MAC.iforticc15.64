@@ -174,7 +174,11 @@ RSIZE8 =  -r8
 
 
 # temporary compiler files that need to be cleaned
+<<<<<<< HEAD
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il *.i *.i90
+=======
 CLEANFLS =  *.o *.mod *.il *.i90 *.i fft/*.o fft/*.mod fft/*.il
+>>>>>>> trunk
 
 #tar flags
 FTAR =  cvzf

@@ -997,19 +997,24 @@ void DB_FINALIZE ()
 //   printf ("Warninig: DB_finalize has not been tested,\n");
 //   printf ("          memory leaks might occur!\n");
 
-  delete amr;           // OK
-  delete f;             // OK, tree roots are deleted through stack
+  if( amr ) delete amr;           // OK
+  amr = NULL;
+  if( f ) delete f;             // OK, tree roots are deleted through stack
+  f = NULL;
 #ifdef xgraphics
-  delete XG;            // OK
+  if( XG ) delete XG;            // OK
+  XG = NULL;
 #endif
-  delete m;             // OK
-  delete g;             // OK
+  if( m ) delete m;             // OK
+  m = NULL;
+  if( g ) delete g;             // OK
+  g = NULL;
 }
 
 /*----------------------------------------------------------------------
-  Returns the value of the parameter */
-void DB_GET_PARAMETER (int* par) {
-  *par = g->VAL_NUM;
+  Returns the value of the parameter VAL_NUM (number of values in DB) */
+void DB_GET_N_VALUES (int* n_vals ) {
+  *n_vals = g->VAL_NUM;
 }
 
 /*----------------------------------------------------------------------

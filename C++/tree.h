@@ -30,6 +30,7 @@ typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 
 #include <bitset>
 using std::vector;
 
+#include <execinfo.h>
 
 
 
@@ -349,12 +350,20 @@ class Type_level
     {
 #ifdef EBUG_SAFE
       if ( (level<1) || (level > g->J_MAX) || (type<0) || (type>=g->TYPES_NUM) ||
-	   (proc<0) || (proc>=g->par_size) || (face_type<0) || (face_type>=pow3) ) {
-	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
-		  << type << ", level=" << level << ", face_type=" << face_type
-		  << ", proc=" << proc << " )"
-		  << std::endl << "  wrong parameter value" << std::endl;
-	exit(1);
+          (proc<0) || (proc>=g->par_size) || (face_type<0) || (face_type>=pow3) ) {
+        std::cout << "  DEBUG: error in Type_level::tlp_index( "
+          << "type (EXPECT[0," << g->TYPES_NUM << "])=" << type 
+          << ", level (EXPECT [1," << g->J_MAX << "])=" << level 
+          << ", face_type (EXPECT [0," << pow3 - 1 << "])=" << face_type
+          << ", proc (EXPECT [0," << g->par_size - 1 << "] ) =" << proc << " )"
+          << std::endl << "  wrong parameter value" << std::endl;
+          // BACKTRACE stuff
+          void *array[10];
+          size_t size;
+          size = backtrace(array, 10);// get void*'s for all entries on the stack
+          backtrace_symbols_fd(array, size, STDERR_FILENO);
+
+        exit(1);
       }
       test_index( face_type + type*pow3 + (level-1)*pow4 + proc*pow5, "tlp_index()" );
 #endif
