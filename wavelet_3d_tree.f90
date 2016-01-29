@@ -110,6 +110,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE variable_mapping 
     USE db_tree
     USE wlt_vars
     USE debug_vars
@@ -394,7 +395,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, meth_vect)
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -402,6 +403,7 @@ CONTAINS
     USE db_tree 
     USE debug_vars
     USE parallel
+    USE curvilinear 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
     INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -411,9 +413,63 @@ CONTAINS
     INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+    REAL (pr), DIMENSION (ie*dim, 1:nlocal,dim) :: du_dim,d2u_dim
+    REAL (pr), DIMENSION (1:nlocal, ie*dim) :: v
     LOGICAL :: var_mask(ie)
-    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
-    
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: METH_VECT
+
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+    LOGICAL :: skip_transform  
+ 
+    REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
+
+    IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
+       !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
+       CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+       DO i = 1,dim
+          DO ii = 1, ie
+             v(:,ie*(i-1)+ii) = du(ii,:,i)
+          END DO
+       END DO
+       CALL c_diff_fast_curv(v, du_dim, d2u_dim, j_in, nlocal, meth, 10, ie*dim, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+       DO i = 1,dim
+          DO ii = 1, ie
+             d2u(ii,:,i) = du_dim(ie*(i-1)+ii,:,i)
+          END DO
+       END DO
+   ELSE
+      CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+   END IF
+
+  END SUBROUTINE c_diff_fast
+
+  SUBROUTINE c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+    USE precision
+    USE sizes
+    USE wlt_vars    ! dim
+    USE user_case_db      ! max_dim, n_var_db
+    USE db_tree 
+    USE debug_vars
+    USE parallel
+    USE curvilinear 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
+    INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+    INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+    !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
+    INTEGER :: i, idim, ii, i_map, i_phys
+    INTEGER :: j, j_df, wlt_type, face_type, iloc
+    INTEGER :: n_diff_cycles, diff_cycle, diff_size, diff_l, diff_h
+    REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+    LOGICAL :: var_mask(ie)
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: METH_VECT
+
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+    LOGICAL :: skip_transform  
+ 
+    REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
+ 
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
        DO i = 1,ie
@@ -428,31 +484,71 @@ CONTAINS
     ELSE
        n_diff_cycles = (ie - MOD(ie,n_var_db))/n_var_db+1
     END IF
-    DERIVATIVE_LOOP: DO diff_cycle = 1, n_diff_cycles
-       diff_size = MIN(ie - (diff_cycle-1)*n_var_db,n_var_db)
-       diff_l = (diff_cycle-1)*n_var_db+1
-       diff_h = (diff_cycle-1)*n_var_db+diff_size
 
-       CALL  write_DB (u(:,diff_l:diff_h), nlocal, 1, diff_size, j_in)
-
-       IF( debug_c_diff_fast>=2) THEN
-          PRINT *, 'in c_diff_fast before wlt_diff_DB'
-          CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
-       END IF
-       IF( debug_c_diff_fast>=3) THEN
-          DO i=1,nlocal
-             WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
-          END DO
-          PAUSE 'before wlt_diff_DB'
-       END IF
-       
-       IF( PRESENT(meth_vect) ) THEN
-          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id, METH_VECT=meth_vect)          
-       ELSE
-          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
-       END IF
-    END DO DERIVATIVE_LOOP
-
+   DERIVATIVE_LOOP: DO diff_cycle = 1, n_diff_cycles
+      diff_size = MIN(ie - (diff_cycle-1)*n_var_db,n_var_db)
+      diff_l = (diff_cycle-1)*n_var_db+1
+      diff_h = (diff_cycle-1)*n_var_db+diff_size
+      
+      CALL  write_DB (u(:,diff_l:diff_h), nlocal, 1, diff_size, j_in)
+      
+      IF( debug_c_diff_fast>=2) THEN
+         PRINT *, 'in c_diff_fast before wlt_diff_DB'
+         CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+      END IF
+      IF( debug_c_diff_fast>=3) THEN
+         DO i=1,nlocal
+            WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+         END DO
+         PAUSE 'before wlt_diff_DB'
+      END IF
+      
+      IF( PRESENT(METH_VECT) ) THEN
+         CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id, METH_VECT=METH_VECT)          
+      ELSE
+         CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
+      END IF
+   END DO DERIVATIVE_LOOP
+   
+   skip_transform = .FALSE.
+   IF( PRESENT(FORCE_RECTILINEAR) ) skip_transform = FORCE_RECTILINEAR
+   IF( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. .NOT.(skip_transform) ) THEN ! Curvilinear transform
+!!$      IF(MOD(ID,10) == 1 ) THEN
+!!$         PRINT *, 'CANNOT DO DIRECT SECOND DERIVATIVE WITH CURVILINEAR TRANSFORM.  EXITING...'; STOP
+!!$      END IF
+      IF(j_in == j_lev) THEN
+         DO i = 1,nlocal
+            d_tmp(1:ie,1:dim)=0.0_pr 
+            DO i_phys = 1,dim
+               DO i_map = 1, dim
+                  d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,i,i_map)
+               END DO
+            END DO
+            du(1:ie,i,1:dim) = d_tmp(1:ie,1:dim)
+         END DO
+      ELSE
+         DO j = 1,j_in
+            DO wlt_type = MIN(j-1,1),2**dim-1
+               DO face_type = 0, 3**dim - 1
+                  DO j_df = j, j_lev
+                     DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                        i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                        iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                        d_tmp(1:ie,1:dim)=0.0_pr 
+                        DO i_phys = 1,dim
+                           DO i_map = 1, dim
+                              d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,iloc,i_map)
+                           END DO
+                        END DO
+                        du(1:ie,iloc,1:dim) = d_tmp(1:ie,1:dim)
+                     END DO
+                  END DO
+               END DO
+            END DO
+         END DO
+      END IF
+   END IF
+   
     IF( debug_c_diff_fast>=1) THEN
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
@@ -481,8 +577,8 @@ CONTAINS
        PAUSE 'after wlt_diff_DB'
     END IF
     
-  END SUBROUTINE c_diff_fast
-
+  END SUBROUTINE c_diff_fast_curv
+  
 
   !
   ! 
@@ -507,7 +603,7 @@ CONTAINS
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !  
   !PUBLIC
-  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var )
+  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR )
     !ERIC: which modules to use?
     USE precision
     USE sizes
@@ -515,6 +611,7 @@ CONTAINS
     USE user_case_db      ! max_dim, n_var_db
     USE db_tree 
     USE debug_vars
+    USE curvilinear 
     !USE parallel
     !ERIC: remove unused integers for memory efficiency
     IMPLICIT NONE
@@ -529,6 +626,8 @@ CONTAINS
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u          
     LOGICAL :: var_mask(ie)
 
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+
     INTEGER, DIMENSION(nmeth) :: order_check
     DO i =1,nmeth
        order_check(i) = MOD(meth(i),2)
@@ -538,8 +637,11 @@ CONTAINS
        STOP
     END IF
     
-
-    CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
+    IF( PRESENT(FORCE_RECTILINEAR) ) THEN
+       CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, FORCE_RECTILINEAR = FORCE_RECTILINEAR, METH_VECT=meth )  
+    ELSE
+       CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
+    END IF
 
   END SUBROUTINE c_diff_fast_vector
 
@@ -556,18 +658,29 @@ CONTAINS
   !    if ID > 0 then the second derivative is central difference D_central
   !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
-  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
+  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID, FORCE_RECTILINEAR )
     USE precision
     USE sizes
     USE wlt_vars   ! dim
     USE db_tree
+    USE curvilinear
+
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal, meth, meth1, id
-    REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
-    REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
-    INTEGER :: j
+    REAL (pr), DIMENSION (1:nlocal,dim) :: du_comp_meth, du_comp_meth1, d2u_comp
+    REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du, d2u
+    INTEGER :: i, j, i_phys, i_map
     INTEGER :: ibndr
-    
+    INTEGER :: ii, ij, ik, j_df, wlt_type, face_type, iloc
+    INTEGER :: meth2
+
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+    LOGICAL :: skip_transform
+    REAL (pr), DIMENSION(1:dim)    :: d_tmp 
+
+
+    meth2 = meth1 
+    IF(ID < 0) meth2 = meth
     !
     !----------------  inverse transform ----------------------
     !
@@ -577,22 +690,86 @@ CONTAINS
        !----------------- Calculation of first derivative ---------------
        !
        IF(INT(ABS(ID)/10) == 1) THEN
-          CALL diff_diag_aux_DB ( du, nlocal, j, meth, meth, 1) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( du_comp_meth,  nlocal, j, meth,  meth,  1) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( du_comp_meth1, nlocal, j, meth2, meth2, 1) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative D^2 ---------------
        !
        IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth, 2) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( d2u_comp, nlocal, j, meth, meth, 2) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative DD ---------------
        !
        IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth1, 3) !Nwlt_lev(j,1)
+          CALL diff_diag_aux_DB ( d2u_comp, nlocal, j, meth, meth2, 3) !Nwlt_lev(j,1)
        END IF
 
     END DO
+
+    skip_transform = .FALSE.
+    IF( PRESENT(FORCE_RECTILINEAR) ) skip_transform = FORCE_RECTILINEAR
+    IF( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. .NOT.(skip_transform) ) THEN ! Curvilinear transform
+!!$       IF(MOD(ID,10) == 1 ) THEN
+!!$          PRINT *, 'CANNOT DO DIRECT SECOND DERIVATIVE (DIAG) WITH CURVILINEAR TRANSFORM.  EXITING...'; STOP
+!!$       END IF
+       IF(j_in == j_lev) THEN
+          IF(INT(ABS(ID)/10) == 1) THEN
+             DO i = 1,nlocal
+                DO i_phys =1,dim
+                   du(i,i_phys) =    SUM(curvilinear_jacobian(1:dim,i_phys,i) * du_comp_meth(i,1:dim),DIM=1)  
+                END DO
+             END DO
+          END IF
+          IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
+             DO i = 1,nlocal
+                DO i_phys =1,dim
+                   d2u(i,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(i,1:dim),DIM=1) 
+!!$                   !OLEG: off diagonal derivative term seem to cause convergnece problems, thus commented out until more accurate representaion is available
+!!$                   DO  ij = 1, dim
+!!$                      DO  ik = 1, dim
+!!$                         d2u(i,i_phys) = d2u(i,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(i,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(i,ik))
+!!$                      END DO
+!!$                      d2u(i,i_phys) = d2u(i,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(i,ij)*du_comp_meth1(i,ij)
+!!$                   END DO
+                END DO
+             END DO
+          END IF
+       ELSE
+          DO j = 1,j_in
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO j_df = j, j_lev
+                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                         i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                         iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                         IF(INT(ABS(ID)/10) == 1) THEN
+                            DO i_phys =1,dim
+                               du(iloc,i_phys) =    SUM(curvilinear_jacobian(1:dim,i_phys,i) * du_comp_meth(iloc,1:dim),DIM=1)  
+                            END DO
+                         END IF
+                         IF( (MOD(ID,10) == 1 .AND. ID > 0) .OR. (MOD(-ID,10) == 1 .AND. ID < 0) ) THEN
+                            DO i_phys =1,dim
+                               d2u(iloc,i_phys) = SUM(curvilinear_jacobian(1:dim,i_phys,i)**2 * d2u_comp(iloc,1:dim),DIM=1)
+!!$                   !OLEG: off diagonal derivative term seem to cause convergnece problems, thus commented out until more accurate representaion is available!!$                               DO  ij = 1, dim
+!!$                                  DO  ik = 1, dim
+!!$                                     d2u(iloc,i_phys) = d2u(iloc,i_phys) + (curvilinear_jacobian(ij,i_phys,i)*du_comp_meth(iloc,ij))*(curvilinear_jacobian(ik,i_phys,i)*du_comp_meth1(iloc,ik))
+!!$                                  END DO
+!!$                                  d2u(iloc,i_phys) = d2u(iloc,i_phys) - curvilinear_jacobian(ij,i_phys,i)**2*du_comp_meth(iloc,ij)*du_comp_meth1(iloc,ij)
+!!$                               END DO
+                            END DO
+                         END IF
+                      END DO
+                   END DO
+                END DO
+             END DO
+          END DO
+       END IF
+    ELSE
+      du = du_comp_meth
+      d2u = d2u_comp
+    END IF
 
   END SUBROUTINE c_diff_diag
 
@@ -750,6 +927,7 @@ CONTAINS
     USE precision
     USE share_consts
     USE pde
+    USE variable_mapping 
     USE sizes            ! nwlt
     USE field
     USE db_tree          ! ..._DB
@@ -870,6 +1048,10 @@ CONTAINS
     END IF
 #endif
     
+    IF (ANY( dosymm == 1 )) THEN
+       CALL symmetry_wlt_DB (dosymm, par_rank, par_rank)
+       CALL make_list_and_inform (1, list_sig, pos_sig) 
+    END IF   
     
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
@@ -1611,6 +1793,7 @@ CONTAINS
     USE precision
     USE user_case_db            ! max_dim, n_var_db
     USE pde                     ! n_var, nwlt
+    USE variable_mapping 
     USE share_consts
     USE field
     USE wlt_vars                ! nxyz, n_prdct
@@ -1670,7 +1853,8 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
-       CALL set_max_assymetry(is_post_process)
+       !CALL set_max_assymetry(is_post_porcess)
+       CALL set_max_assymetry_from_resfile(is_post_process)
     END IF
     
     
@@ -2027,6 +2211,7 @@ CONTAINS
     USE wlt_trns_util_mod
     USE debug_vars
     USE pde               ! n_var, nwlt
+    USE variable_mapping 
     USE field             ! U
     USE parallel          ! par_size
     IMPLICIT NONE
@@ -2686,6 +2871,7 @@ CONTAINS
     USE db_tree 
     USE wlt_trns_vars             ! indx_DB
     USE parallel
+    USE curvilinear 
     USE debug_vars
 !!$    USE field ! --------- DEBUG
     IMPLICIT NONE
@@ -2728,6 +2914,9 @@ CONTAINS
     !INTEGER, PARAMETER :: DU = 553
     INTEGER            :: FILE_1, FILE_2, io_status, id             
 #endif
+
+    REAL (pr), DIMENSION(1:nwlt) :: jacobian_determinant
+    LOGICAL :: curvilinear_transform = .FALSE.
 
     NULLIFY(valuebuffer_recv, nodebuffer_recv)
 
@@ -2802,7 +2991,10 @@ CONTAINS
 !!$#endif
 
 !!$    CALL debug_print_u( u, nwlt, 1)
-
+    !IF ( par_rank .EQ. 0 ) PRINT *, 'Calculating dA'
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) )  curvilinear_transform = .TRUE. 
+    IF ( curvilinear_transform ) jacobian_determinant(:) = calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nwlt), dim, nwlt)
+    
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
        !==========================================================================================
@@ -2813,7 +3005,7 @@ CONTAINS
           WRITE(*,'(A)')  "************************************************************"
           WRITE(*,'(A)')  " "
        END IF
-       
+              
 !!$       nwlt_global = nwlt
 !!$#ifdef MULTIPROC
 !!$       CALL parallel_global_sum (INTEGER=nwlt_global)
@@ -2825,6 +3017,23 @@ CONTAINS
           CALL parallel_global_sum (INTEGER=nwlt_tmp)
           dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_tmp
        END DO
+       IF ( curvilinear_transform ) THEN
+          DO j = 1,j_lev
+             DO jj = 1, j
+                DO wlt_type = MIN(jj-1,1),2**dim-1
+                   DO face_type = 0, 3**dim - 1
+                      DO j_df = jj, j_lev
+                         DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
+                            i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
+                            iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+                            dA_level(iloc,j)= ABS(dA_level(iloc,j)/jacobian_determinant(i))
+                         END DO
+                      END DO
+                   END DO
+                END DO
+             END DO          
+          END DO
+       END IF
 
        !==========================================================================================
     ELSE
@@ -2888,14 +3097,18 @@ CONTAINS
              END DO
           END DO
        END DO
-       
+
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j,wlt_type,face_type,j)%shift
-                   dA_level(iloc,j)=dA(i)
+                   IF ( curvilinear_transform )  THEN
+                      dA_level(iloc,j)=ABS(dA(i)/jacobian_determinant(i))
+                   ELSE
+                      dA_level(iloc,j)=dA(i)
+                   END IF
 
 #ifdef WEIGHTSDEBUG
                    ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
@@ -3130,6 +3343,7 @@ CONTAINS
           CALL clean_DB(list_sig,.TRUE.,.FALSE.)
 #endif
           ! ---------------------------------------------------------------------------------------------------------------------
+       
 
           DO jj = 1, j
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -3138,7 +3352,11 @@ CONTAINS
                       DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         dA_level(iloc,j)=dA(i)
+                         IF ( curvilinear_transform ) THEN
+                            dA_level(iloc,j)=ABS(dA(i)/jacobian_determinant(i))
+                         ELSE
+                            dA_level(iloc,j)=dA(i)
+                         END IF
 
 #ifdef WEIGHTSDEBUG
                          ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
@@ -3163,16 +3381,23 @@ CONTAINS
        PRINT *,'WARNING: dA is negative'
        !STOP
     END IF
-    
+
+    sumdA_computational = sum(dA)                         ! calculate here to use in varies places (local)
+    sumdA_computational_global = sumdA_computational      !                                        (global)
+
+    IF ( curvilinear_transform )  dA(:) = ABS( dA(:)/jacobian_determinant(:) ) ! Monotonic, negative jacobians valid
+
     sumdA = sum(dA)           ! calculate here to use in varies places (local)
     sumdA_global = sumdA      !                                        (global)
-    
+
 #ifdef MULTIPROC
+    CALL parallel_global_sum (REAL=sumdA_computational_global)
     CALL parallel_global_sum (REAL=sumdA_global)
 #endif
     
 #ifdef WEIGHTSDEBUG
     WRITE (DU,*) 'sumdA(local)=',sumdA,'sumdA(global)=',sumdA_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
+    WRITE (DU,*) 'sumdA_comp(local)=',sumdA_computational,'sumdA_comp(global)=',sumdA_computational_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 #endif
     DO j = 1, j_lev
        sumdA = sum(dA_level(1:Nwlt_lev(j,1),j)) ! calculate here to use in varies places

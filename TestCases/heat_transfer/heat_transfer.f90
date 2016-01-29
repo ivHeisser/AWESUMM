@@ -13,6 +13,7 @@ MODULE user_case
   USE util_vars
   USE share_consts
   USE pde
+  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -23,6 +24,7 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
+  INTEGER n_var_temp      ! start of temperature 
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
@@ -46,6 +48,7 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
+    USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
@@ -57,82 +60,16 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 1
+    !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    n_var_additional = 1 !-- heat flux pressure
-    n_var = n_integrated + n_var_additional !--Total number of variables
+    n_var_pressure  = get_index('pressure ')  
+    n_var_temp      = get_index('  T    ')  
 
-    n_var_exact = 2 !--One exact solution for u,v,w
-
-    n_var_pressure  = n_integrated + 1 !pressure
-
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-
-
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-    IF( dim <= 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'T  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'pressure '
-    END IF
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapt on integrated variables at first time level
-
-    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-
-    !--integrated variables at first time level
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_integrated,0) = .TRUE.  
-    
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_integrated,1) = .TRUE. 
-
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1:n_integrated,0:1) = .TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var) = .TRUE. ! save all for restarting code
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-
-
+    ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
     IF (verb_level.GT.0) THEN
@@ -170,7 +107,7 @@ CONTAINS
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     DO i =1, nlocal
-       u(i,1) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+       u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
             /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
     END DO
 
@@ -193,10 +130,13 @@ CONTAINS
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
-    DO i =1, nlocal
-       u(i,1) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
-            /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
-    END DO
+
+    IF ( IC_restart_mode .EQ. 0 ) THEN
+       DO i =1, nlocal
+          u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+               /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+       END DO
+    END IF
 
   END SUBROUTINE user_initial_conditions
 
@@ -372,7 +312,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_rhs(shift+1:shift+ng) = 0.0_pr
        END DO
@@ -383,7 +323,7 @@ CONTAINS
        CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
        
        !--Form right hand side of heat equations
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
@@ -410,7 +350,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_Drhs(shift+1:shift+ng) = 0.0_pr
        END DO
@@ -420,7 +360,7 @@ CONTAINS
 
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
 
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
@@ -446,7 +386,7 @@ CONTAINS
 
     IF (IMEXswitch .LE. 0) THEN
        
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           user_Drhs_diag(shift+1:shift+ng) = 1.0_pr
        END DO
@@ -459,7 +399,7 @@ CONTAINS
        !
        CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
        
-       DO ie = 1, 1
+       DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
@@ -479,6 +419,16 @@ CONTAINS
   END FUNCTION user_chi
 
 
+  FUNCTION user_mapping (nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = x(:,1:dim)
+
+  END FUNCTION user_mapping
   !
   ! Calculate any statitics
   !

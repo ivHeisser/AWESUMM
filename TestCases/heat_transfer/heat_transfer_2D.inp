@@ -15,7 +15,7 @@
 file_gen = 'IMEX.'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/IMEX.0001.res'
+IC_filename 		= 'results/IMEX.0010.res'
 IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted

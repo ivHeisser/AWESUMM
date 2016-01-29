@@ -1,11 +1,11 @@
 function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ... 
-    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm)
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curv)
 
 global POSTPROCESS_DIR
-if isunix
-  res2matlab_processor = 'res2matlab.out';
-else
+if ispc
   res2matlab_processor = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'res2matlab.exe'];
+else
+  res2matlab_processor = 'res2matlab.out';
 end
 if size(bounds,2) ~= 6
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
@@ -23,17 +23,31 @@ xstm=0; ystm=0; zstm=0; cstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
 fprintf(fid,'%s\n',file);
-fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i\n',...
-	eps,bounds,j_min,j_max,station_num,station_num,do_par_read);
+fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
+	eps,bounds,j_min,j_max,station_num,station_num,do_par_read,curv);
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
-eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
+%eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
 
-if isunix
-  !\rm inp.dat
+res2matlab_status_run=system([POSTPROCESS_DIR slsh res2matlab_processor]);
+if res2matlab_status_run == 0 
+    disp('res2matlab: res2matlab is completed');
 else
+    disp('WARNING res2matlab: res2matlab is not completed');
+end
+
+if ispc
   delete('inp.dat')
+else
+  %!\rm inp.dat
+  res2matlab_status_delinp=system('rm inp.dat');
+  if res2matlab_status_delinp == 0 
+    disp('res2matlab: file inp.dat is deleted');
+  else
+    disp('WARNING res2matlab: file inp.dat is not deleted');
+  end
+
 end
 
 %------------------- reading unformated file written by res2matlab.f90
@@ -90,10 +104,16 @@ clear arr
 status = fclose(fid);
 
 
-if isunix
-  !\rm wrk.dat
+if ispc
+  delete('wrk.dat') 
 else
-  delete('wrk.dat')
+ %!\rm wrk.dat  
+ res2matlab_status_delwrk=system('rm wrk.dat');
+  if res2matlab_status_delwrk == 0 
+    disp('res2matlab: file wrk.dat is deleted');
+  else
+    disp('WARNING res2matlab: file wrk.dat is not deleted');
+  end
 end
 
 istm=0;
@@ -107,7 +127,6 @@ if exist('x0') & exist('n0') % find the grid points between planes
   for i = 1:nplanes
     [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
     igrd(ii)=1;
-    
   end
   [ii]=find( igrd == 1); 
   xstm=xstm(ii);

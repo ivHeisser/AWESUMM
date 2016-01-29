@@ -16,6 +16,7 @@ CONTAINS
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -408,6 +409,7 @@ FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
 END FUNCTION Kry_drhs
 
 SUBROUTINE project_BC (Uvec, meth, homogeneous)
+  USE variable_mapping
   IMPLICIT NONE
   REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: Uvec
   INTEGER, INTENT(IN) :: meth

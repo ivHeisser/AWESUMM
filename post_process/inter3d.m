@@ -1,12 +1,11 @@
 function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num,spm)
      global POSTPROCESS_DIR
      
-
      OUTPUT_MODE = 1;
-     if isunix
-       WLT_INTERPOLATION = 'c_wlt_inter.out';
+     if ispc
+        WLT_INTERPOLATION = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'wlt_inter.exe'];
      else
-       WLT_INTERPOLATION = ['..' slsh 'MVS_P2012' slsh 'Debug' slsh 'wlt_inter.exe'];
+        WLT_INTERPOLATION = 'c_wlt_inter.out';
      end
      if size(bounds,2) ~= 6
        bounds = [-10.^5 10.^5 -10.^5 10.^5  -10.^5 10.^5];
@@ -29,14 +28,25 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      fprintf(fid,'%s\n',plot_component);
      status = fclose(fid);
      
-     eval(['!' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
-     
-     if isunix
-       !\rm inp.dat
+     %eval(['!' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
+     inter3d_status_run=system([POSTPROCESS_DIR slsh WLT_INTERPOLATION]);
+     if inter3d_status_run == 0 
+        disp('inter3d: wavelet interpolation is completed');
      else
-       delete('inp.dat')
+        disp('WARNING inter3d: wavelet interpolation is not completed');
      end
-
+     
+     if ispc
+       delete('inp.dat')
+     else
+       %!\rm inp.dat
+       inter3d_status_delinp=system('rm inp.dat');
+       if inter3d_status_delinp == 0 
+            disp('inter3d: file inp.dat is deleted');
+       else
+            disp('WARNING inter3d: file inp.dat is not deleted');
+       end
+     end
      %------------------- reading unformated file
      % 
      ffl=  'wrk.dat';
@@ -73,7 +83,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      u=v;
      
      % read time  
-     time = fread(fid,1,'double')
+     time = fread(fid,1,'double');
      
      status = fclose(fid);
      fid=fopen('vorticity3','w');
@@ -82,8 +92,14 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
 
      clear arr v
 
-if isunix
-    !\rm wrk.dat
+if ispc
+    delete('wrk.dat');
 else
-    delete('wrk.dat')
+    %!\rm wrk.dat
+    inter3d_status_delwrk=system('rm wrk.dat');
+    if inter3d_status_delwrk == 0 
+        disp('inter3d: file wrk.dat is deleted');
+    else
+        disp('WARNING inter3d: file wrk.dat is not deleted');
+    end
 end

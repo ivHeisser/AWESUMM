@@ -56,6 +56,11 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
+  USE curvilinear 
+  USE curvilinear_mesh 
+  USE distance 
+  USE nonlinear
+
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -156,6 +161,7 @@ PROGRAM wavelet_transform
   CALL user_read_input		                    
 
   ! read inputs for SGS model
+  CALL curv_mesh_read_input 
   IF(sgsmodel > 0) CALL SGS_read_input
   IF( (sgsmodel > 0) .AND. (do_const_diss .OR. do_const_k) ) THEN
      eps_run  = eps
@@ -165,6 +171,8 @@ PROGRAM wavelet_transform
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
 
+  ! read inputs for nonlinear solver
+  CALL nonlinear_solver_input
 
   ! Finalize reading of inputs
   ! (clean reader, set assymetry, check some inputs)
@@ -178,32 +186,21 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
   ELSE
-     CALL SGS_setup(0)
+     CALL SGS_setup()
   END IF
-  IF(hypermodel /= 0) THEN
-     CALL hyper_setup(0)
-  END IF
+  IF(hypermodel /= 0) CALL hyper_setup()
+  IF( use_dist ) CALL distance_setup()
 
   CALL user_setup_pde( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
-  IF(sgsmodel /=0) THEN
-     CALL SGS_setup(1)
-  END IF
-  IF(interpolate_dist) THEN
-     n_var_interpolate(ndist,:)    = .TRUE.
-     IF (n_var_req_restart(ndist)) n_var_save(ndist) = .TRUE.
-  END IF
-  IF(hypermodel /= 0) THEN
-     CALL hyper_setup(1)
-  END IF
-
-  !
-  ! Do some sanity checks to see that the code can solve the pde defined by the user
-  !
-  CALL check_setup_pde
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_finalize_setup() 
+  IF(sgsmodel /=0)    CALL SGS_finalize_setup()
+  IF(hypermodel /= 0) CALL hyper_finalize_setup()
+  IF( use_dist )      CALL distance_finalize_setup()
 
   DO i=1,n_var        
      n_var_index(i) = i        
@@ -282,6 +279,13 @@ PROGRAM wavelet_transform
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
           (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
+
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+     END IF 
 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -405,6 +409,7 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -473,6 +478,13 @@ PROGRAM wavelet_transform
         END DO
      END IF
      
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+     END IF 
+
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -567,6 +579,13 @@ PROGRAM wavelet_transform
      iter = 0 ; iter_max = 100 ; new_grid = .TRUE. ; it = 0 ; t = t_begin 
      !--- Analytical Initial Conditions or IC from a data file
 
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+     END IF 
+
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -659,6 +678,7 @@ PROGRAM wavelet_transform
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
+
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
         CALL user_post_process
@@ -671,7 +691,6 @@ PROGRAM wavelet_transform
         ! what about the scales no model or cvs cases.. we still want the run time stats..
         IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
-
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -704,11 +723,11 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
         CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
-
 
         !
         !************ Forward Wavelet Transform ****************
@@ -781,7 +800,7 @@ PROGRAM wavelet_transform
         END IF
 
         !--Save the solution at the most recent time step
-        CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+       CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -799,7 +818,7 @@ PROGRAM wavelet_transform
 
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
-        
+
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
            IF (par_rank.EQ.0) THEN
@@ -816,6 +835,12 @@ PROGRAM wavelet_transform
            END IF
         END IF
 
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+           IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+           ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+           CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+           curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        END IF 
 
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
@@ -993,6 +1018,7 @@ PROGRAM wavelet_transform
   new_grid = .TRUE.
   
   IF (IC_restart_mode .eq. 2) THEN 
+
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
      iwrite = iwrite + 1
@@ -1023,6 +1049,12 @@ PROGRAM wavelet_transform
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_start(1)
 
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+     IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+     ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+     CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+     curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+  END IF 
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
@@ -1039,7 +1071,6 @@ PROGRAM wavelet_transform
         WRITE (*,'(" ")')
         WRITE (*,'(A,I10)') 'Begin Iteration ',it
      END IF
-
      
      !debug
      IF ( BTEST(debug_level,0) ) THEN
@@ -1279,6 +1310,7 @@ PROGRAM wavelet_transform
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
@@ -1459,6 +1491,12 @@ PROGRAM wavelet_transform
         END IF
      END IF
 
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+     END IF 
 
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()

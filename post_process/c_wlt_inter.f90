@@ -10,6 +10,7 @@ PROGRAM wavelet_interpolation
   USE sizes
   USE io_3D_vars
   USE wlt_vars
+  USE variable_mapping
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -46,6 +47,8 @@ PROGRAM wavelet_interpolation
        output_mode, &                                      ! not used here
        do_par_read                                         ! 0-read single .res files, 1-multiple parallel files
 
+    NULLIFY (c)
+    NULLIFY (scl)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
   wlt_fmly = 1 !temporarily fix, need to be read form the input variables
@@ -53,7 +56,10 @@ PROGRAM wavelet_interpolation
 
 
   ! make format for reading u_variable_names_fmt
-  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+  !WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+  PRINT *,' u_variable_names 4:', SIZE(u_variable_names), u_variable_names
+  CALL set_variable_name_format()
 
 
   ! READ ARGUMENTS
@@ -89,12 +95,12 @@ PROGRAM wavelet_interpolation
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
      mag =  0
-     ALLOCATE (u_variable_names(1) )
-     u_variable_names(:) = ' '
-     u_variable_names(1) = plot_component
-
-  PRINT *,' u_variable_names ', u_variable_names;
-  n_var = SIZE(u_variable_names)
+     !ALLOCATE (u_variable_names(1) )
+     !u_variable_names(:) = ' '
+     !u_variable_names(1) = plot_component
+    CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
+    CALL setup_mapping()
+  !n_var = SIZE(u_variable_names)
 
 
   ! set global parameters to be used directly in read_solution
@@ -230,9 +236,8 @@ PROGRAM wavelet_interpolation
      IF (ALLOCATED(u_out)) DEALLOCATE (u_out)
      IF (ALLOCATED(xx_out)) DEALLOCATE (xx_out)
      CALL  c_wlt_trns_interp_free() !
-     PRINT *, 'done'
-
   END DO !loop through stations
+  PRINT *,'c_wlt_inter is complete'
 END PROGRAM wavelet_interpolation
 
 

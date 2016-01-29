@@ -154,6 +154,7 @@ CONTAINS
     USE precision
     USE share_consts
     USE pde
+    USE variable_mapping 
     USE sizes
     USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
     USE field              ! u
@@ -169,6 +170,10 @@ CONTAINS
     INTEGER   :: i, do_verb_level
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
+
 
     
     
@@ -247,12 +252,14 @@ CONTAINS
     !-----------------------------------------------------------
     !  CALL alloc_variable_mappings
     !  CALL map_veloc_timesteps
-    IF(.NOT.ALLOCATED(n_var_adapt) )       ALLOCATE (n_var_adapt(1:n_var,0:1))
-    IF(.NOT.ALLOCATED(n_var_interpolate) ) ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var,0:1))
+    IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var,0:1))
     IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var))
-    n_var_adapt(:,0) = .TRUE.
-    n_var_interpolate(:,0) = .TRUE.
+    n_var_adapt_loc(:,0) = .TRUE.
+    n_var_interpolate_loc(:,0) = .TRUE.
     DO i=1,n_var        
+        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
+        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
         n_var_index(i) = i        
     END DO
 
@@ -298,8 +305,8 @@ CONTAINS
     IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) CALL DB_finalize
     !-----------------------------------------------------------
     
-    DEALLOCATE (n_var_adapt)
-    DEALLOCATE (n_var_interpolate)
+    DEALLOCATE (n_var_adapt_loc)
+    DEALLOCATE (n_var_interpolate_loc)
     DEALLOCATE (n_var_index)
     
     IF (par_rank.EQ.0.AND.do_verb_level.GT.0) THEN

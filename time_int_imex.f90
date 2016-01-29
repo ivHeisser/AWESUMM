@@ -18,6 +18,7 @@ CONTAINS
 SUBROUTINE time_adv_imex (u, p,  nwlt_in, ddt, t_local)
   USE debug_vars
   USE parallel
+  USE variable_mapping
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in

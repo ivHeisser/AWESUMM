@@ -1,0 +1,314 @@
+MODULE curvilinear_mesh 
+  USE precision
+  USE curvilinear
+  USE wlt_vars!, ONLY: dim 
+  USE sizes!, ONLY: nwlt 
+  IMPLICIT NONE
+
+  ! Protected variables
+  INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
+  
+  ! Public routines
+  PUBLIC :: &
+       curv_mesh_setup, &
+       curv_mesh_finalize_setup, &
+       curv_mesh_read_input, &
+       transform_vector_to_comp, & 
+       form_curvilinear_jacobian,  &
+       computational_dA,  &
+       write_curvilinear_mappings 
+
+  ! Public coordinate mapping helper functions 
+  PUBLIC :: &
+        channel_tanh, &
+        cylindrical, &
+        spherical    
+
+CONTAINS
+ 
+  ! Read parameters from input files 
+  SUBROUTINE  curv_mesh_read_input() 
+    USE input_file_reader
+    USE pde
+    IMPLICIT NONE
+
+    transform_dir(:) = 0
+    call input_integer_vector ('transform_dir',transform_dir,dim,'default', &
+         '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
+
+
+  END SUBROUTINE curv_mesh_read_input 
+
+
+  SUBROUTINE  curv_mesh_setup () 
+    USE parallel
+    USE variable_mapping 
+    IMPLICIT NONE
+    LOGICAL :: adapt_loc
+    
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '************** Setting up Curvilinear Mesh function ****************'
+    END IF
+
+    ! If mappings in any direction are used, all are tracked for consistency
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      adapt_loc = transform_dir(1) .EQ. 1
+      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(2) .EQ. 1
+      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      adapt_loc = transform_dir(3) .EQ. 1
+      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
+  END SUBROUTINE curv_mesh_setup 
+
+  ! Called after all variables and mappings and counts are established
+  SUBROUTINE curv_mesh_finalize_setup 
+    USE variable_mapping 
+    USE wlt_trns_vars
+    IMPLICIT NONE
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
+    INTEGER :: i
+    
+    IF (ALLOCATED(n_map)) DEALLOCATE(n_map); ALLOCATE(n_map(dim))
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      n_map(1) = get_index('XCoord')
+      IF( dim .GE. 2 ) n_map(2) = get_index('YCoord')
+      IF( dim .GE. 3 ) n_map(3) = get_index('ZCoord')
+    END IF
+
+
+   ! Set stencils asymmetry for stability on curvilinear meshes
+   ! ERIC: this functionality should really be made into a central function of the trunk
+   IF ( ANY( transform_dir(:) .EQ. 1 ) ) THEN
+     !**************** Predefine maximum assymetry allowed
+     !***********************************
+     !CALL set_max_assymetry   ! from wlt_vars module
+
+     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+     !**********************************************************************************
+
+     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
+   END IF
+
+  END SUBROUTINE curv_mesh_finalize_setup 
+
+  ! Transform a vector from physical space to computational space
+  FUNCTION transform_vector_to_comp( vector )
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT (IN) :: vector
+    REAL (pr), DIMENSION(1:nwlt,1:dim)              :: transform_vector_to_comp
+    INTEGER :: i, imap
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       DO imap = 1, dim
+          DO i =1, nwlt
+             transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(1:dim,imap,i) * vector(i,1:dim) )
+          END DO
+       END DO
+    ELSE
+       transform_vector_to_comp(1:nwlt,1:dim) = vector(1:nwlt,1:dim)
+    END IF
+
+  END FUNCTION transform_vector_to_comp
+
+  ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
+  ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
+  FUNCTION form_curvilinear_jacobian( x_phys, nlocal)
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE error_handling 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)       :: x_phys 
+    INTEGER :: idim
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
+    INTEGER :: flag
+   
+    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
+    !transform_mapping = user_mapping(nlocal, t_local)
+    CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+
+    DO idim = 1,dim
+       IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,idim) = 0.0_pr
+          du(idim,:,1:dim) = 0.0_pr
+          du(idim,:,idim)  = 1.0_pr
+       END IF
+    END DO
+
+    IF( dim .EQ. 3) THEN
+      jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
+                          - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &
+                          + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
+      flag = 0
+      IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+      END IF
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
+      form_curvilinear_jacobian(3,1,:) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
+      form_curvilinear_jacobian(3,2,:) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
+
+      form_curvilinear_jacobian(1,3,:) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
+      form_curvilinear_jacobian(2,3,:) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
+      form_curvilinear_jacobian(3,3,:) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
+           
+    ELSE IF( dim .EQ. 2) THEN
+
+      jacobian_det(:) =    du(1,:,1) * du(2,:,2) &
+                         - du(1,:,2) * du(2,:,1) 
+      flag = 0
+      IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        jacobian_det(:) = 1.0_pr/jacobian_det(:) 
+      END IF
+
+
+      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
+      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
+
+      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
+      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
+
+    ELSE IF( dim .EQ. 1) THEN
+      flag = 0
+      IF ( MINVAL( ABS( du(1,:,1) ) ) .LT. 1.0e-10_pr ) flag = 1
+      CALL parallel_global_sum( INTEGERMAXVAL= flag )
+      IF ( flag .EQ. 1 ) THEN
+        CALL error('Transform Jacobian Determinant is zero.')
+      ELSE
+        form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+      END IF
+    ELSE
+      CALL error( 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).' )
+    END IF
+   
+  END FUNCTION form_curvilinear_jacobian
+
+
+  ! Helper function to compute the computational space weights, dA, with checks
+  FUNCTION computational_dA( nlocal )
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE util_vars
+    USE error_handling 
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal) :: computational_dA
+   
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      computational_dA(:) = dA(:)*calc_jacobian_determinant( curvilinear_jacobian(1:dim,1:dim,1:nlocal), dim, nlocal)
+    ELSE
+      computational_dA(:) = dA(:)
+    END IF
+   
+  END FUNCTION computational_dA
+
+
+  ! Routine to write mappings to the u_vector
+  SUBROUTINE write_curvilinear_mappings( x_phys )
+    USE precision
+    USE curvilinear
+    USE field
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN)       :: x_phys 
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,n_map(1:dim)) = x_phys
+
+  END SUBROUTINE write_curvilinear_mappings
+
+  ! Mapping library
+  ! These are prepackaged mappings for easy implementations in user case.
+  ! Since they are helper functions that do not access global variables, they can be called successively to compound algebraic transforms
+  ! Warning: there are no checks for proper use of transform_dir.  This must be performed by the user
+
+  ! A Tanh function for channel flow
+  FUNCTION channel_tanh( x_comp, nlocal, mesh_cluster_param, stretch_dir )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal, stretch_dir
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), INTENT(IN) :: mesh_cluster_param
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_tanh         ! Mapped coordinates output
+
+    channel_tanh = x_comp
+    IF ( dim .GE. stretch_dir ) THEN 
+       channel_tanh(:,stretch_dir) = 1.0_pr * ( 0.0_pr + TANH( mesh_cluster_param * 0.5_pr * x_comp(:,stretch_dir)  ) / TANH( mesh_cluster_param / 2.0_pr ) )
+    END IF
+
+  END FUNCTION channel_tanh
+
+  ! x_computational -> radius
+  ! y_computational -> theta 
+  FUNCTION cylindrical( x_comp, nlocal )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: cylindrical ! Mapped coordinates output
+
+    cylindrical = x_comp
+    IF ( dim .GE. 2 ) THEN 
+       cylindrical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) 
+       cylindrical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) 
+    END IF
+
+  END FUNCTION cylindrical 
+
+  ! x_computational -> radius
+  ! y_computational -> phi 
+  ! y_computational -> theta 
+  FUNCTION spherical( x_comp, nlocal )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp   ! Current coordinates in
+    REAL (pr), DIMENSION(1:nlocal,1:dim) :: spherical ! Mapped coordinates output
+
+    spherical = x_comp
+    IF ( dim .GE. 3 ) THEN 
+       spherical(:,1) = x_comp(:,1) * COS(x_comp(:,2)) * SIN(x_comp(:,3)) 
+       spherical(:,2) = x_comp(:,1) * SIN(x_comp(:,2)) * SIN(x_comp(:,3))
+       spherical(:,3) = x_comp(:,1) * COS(x_comp(:,3)) 
+    END IF
+
+  END FUNCTION spherical
+
+END MODULE curvilinear_mesh 

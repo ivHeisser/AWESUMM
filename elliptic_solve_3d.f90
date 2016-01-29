@@ -196,8 +196,8 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
-       PRINT *, 'sumdA_global=',sumdA_global
-       PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
+!!$       PRINT *, 'sumdA_global=',sumdA_global
+       WRITE(*,'("after exactsolver: ||res||=", 3(2x,E15.8))') SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
             tmp2, SQRT( tmp3/sumdA_global )
     END IF
 
@@ -545,7 +545,7 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
           
-          PRINT *, 'After exact solver: ||res||=', &
+          WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
                SQRT( tmp3/sumdA_global )
        END IF
@@ -589,9 +589,9 @@ CONTAINS
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              CALL parallel_global_sum( REAL=tmp3 )
              
-             PRINT *, 'After GMRES correction: ||res||=', &
-                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-                  SQRT( tmp3/sumdA_global )
+          WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
+               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+               SQRT( tmp3/sumdA_global )
           END IF
           
           IF (ALL(w_correction==w_min) ) THEN
@@ -1179,7 +1179,7 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
           
-          PRINT *, 'After exact solver: ||res||=', &
+          WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
                SQRT( tmp3/sumdA_global )
        END IF
@@ -1223,9 +1223,9 @@ CONTAINS
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              CALL parallel_global_sum( REAL=tmp3 )
              
-             PRINT *, 'After GMRES correction: ||res||=', &
-                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-                  SQRT( tmp3/sumdA_global )
+             WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
+               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+               SQRT( tmp3/sumdA_global )
           END IF
           
           IF (ALL(w_correction==w_min) ) THEN
