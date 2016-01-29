@@ -25,6 +25,7 @@ MODULE user_case
   !
   INTEGER n_var_pressure  ! start of pressure in u array
   INTEGER n_var_temp      ! start of temperature 
+  INTEGER n_var_error      ! start of error 
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Background temperature 
@@ -66,11 +67,13 @@ CONTAINS
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='T_old'  )
+    CALL register_var( 'T_err ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
     n_var_pressure  = 0 
     n_var_temp      = get_index('  T    ')  
+    n_var_error      = get_index('  T_err    ')  
 
     ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
@@ -136,11 +139,11 @@ CONTAINS
     LOGICAL, SAVE :: first_call = .TRUE.
 
     IF ( first_call ) THEN
-      a_modes =  mxyz(1)*2**(j_mx - 1 - 2) ! x_nyquist
-      c_modes =  mxyz(2)*2**(j_mx - 1 - 2) ! x_nyquist
+      a_modes =  mxyz(1)*2**(j_mx - 1 - 3) ! x_nyquist
+      c_modes =  mxyz(2)*2**(j_mx - 1 - 3) ! x_nyquist
 
-      a_modes = MIN( 100, a_modes) 
-      c_modes = MIN( 200, c_modes)
+      a_modes = MIN( 128, a_modes) 
+      c_modes = MIN( 1024, c_modes)
       
       PRINT *, 'xmodes:', a_modes, 'ymodes:', c_modes
 
@@ -465,24 +468,50 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr), DIMENSION(nlocal) :: blending
-    REAL (pr), PARAMETER :: x_ratio = 0.3_pr
+    REAL (pr) :: polyA, polyB, polyC, polyD
+
+    REAL (pr), PARAMETER :: x_ratio = 0.7_pr
     REAL (pr), PARAMETER :: y_ratio = 0.3_pr
 
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
 
-    !user_mapping(:,2) = -0.5_pr*(y_ratio - 1.0_pr) * x(:,2) * x(:,2) + x(:,2) + 0.5_pr*(y_ratio - 1.0_pr)  
+    IF ( transform_dir(2) .EQ. 1  ) THEN 
+      polyA = y_ratio - 0.9_pr
+      polyB = 0.8_pr - y_ratio
+      polyC = 1.1_pr
+      polyD = 0.0_pr
 
-    !WHERE ( x(:,1) .LT. 0.0_pr ) 
-    !  user_mapping(:,1) = ( x_ratio - 1.0_pr ) * x(:,1) * x(:,1) + x_ratio * x(:,1)
-    !ELSEWHERE
-    !  user_mapping(:,1) = ( 1.0_pr - x_ratio ) * x(:,1) * x(:,1) + x_ratio * x(:,1)
-    !END WHERE
+      polyA = polyA / (PI*PI)
+      polyB = polyB / (PI)
+      polyD = polyD * (PI)
 
+      user_mapping(:,2) = polyA * x(:,2) * x(:,2)* x(:,2) + polyB* x(:,2)* x(:,2)+polyC* x(:,2) + polyD
+    END IF
 
-    !blending = 0.25_pr * x(:,2)*x(:,2)*x(:,2) - 0.75_pr * x(:,2) + 0.5_pr
-    !user_mapping(:,1) = user_mapping(:,1) * ( blending(:) ) + x(:,1) * (1.0_pr - blending(:) ) 
+    IF ( transform_dir(1) .EQ. 1 ) THEN 
+      !WHERE ( x(:,1) .LT. 0.5_pr * PI ) 
+      !  user_mapping(:,1) = ( x_ratio - 1.0_pr ) * x(:,1) * x(:,1)/PI + x_ratio * x(:,1)
+      !ELSEWHERE
+      !  user_mapping(:,1) = ( 1.0_pr - x_ratio ) * x(:,1) * x(:,1)/PI + x_ratio * x(:,1)
+      !END WHERE
+
+      polyA = 2.0_pr * x_ratio 
+      polyB = -3.0_pr * x_ratio
+      polyC = 1.0_pr + x_ratio
+      polyD = 0.0_pr 
+
+      polyA = polyA / (PI*PI)
+      polyB = polyB / (PI)
+      polyD = polyD * (PI)
+
+      user_mapping(:,1) = polyA * x(:,1) * x(:,1)* x(:,1) + polyB* x(:,1)* x(:,1)+polyC* x(:,1) + polyD
+
+      blending = 0.25_pr * x(:,2)*x(:,2)*x(:,2)/PI/PI - 0.75_pr * x(:,2) + 0.5_pr
+      user_mapping(:,1) = user_mapping(:,1) * ( 1.0_pr - blending(:) ) + x(:,1) * (blending(:) ) 
+    END IF
 
 
   END FUNCTION user_mapping
@@ -552,8 +581,10 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr) :: t_zero
     INTEGER :: i
-    DOUBLE PRECISION :: DERF
-    EXTERNAL :: DERF
+    REAL (pr), DIMENSION(nwlt,dim) :: x_phys
+
+    x_phys(:,:) = user_mapping (nwlt, t )
+    u(:,n_var_error) =  exact_fourier_solution( x_phys, t_local, nwlt)
 
   END SUBROUTINE user_additional_vars
 
@@ -723,7 +754,7 @@ END SUBROUTINE  user_sgs_force
 
     ! BC coefficients 
     DO k=1,size_A
-      coeffA(k) = (-1.0_pr)**k * ( -24.0_pr/( (PI*REAL(k,pr) )**4) ) 
+      coeffA(k) = (-1.0_pr)**k * ( -48.0_pr/( (PI*REAL(k,pr) )**4) ) 
     END DO
 
     DO m=1,size_A
@@ -735,6 +766,8 @@ END SUBROUTINE  user_sgs_force
         coeffC(m,n) = 2.0_pr/PI * coeffA(m) * ( (REAL(n,pr)*(-1.0_pr)**n)/REAL(m**2+n**2,pr) - (REAL(n,pr)*(-1.0_pr)**n)/REAL(alph**2+n**2,pr) )
       END DO
     END DO
+
+    IF (par_rank .EQ. 0) PRINT *, 'Coeffs final:',coeffA(size_A),coeffC(size_A,size_C), coeffC(1,size_C)
 
   END SUBROUTINE generate_coeffs
 
@@ -758,10 +791,11 @@ END SUBROUTINE  user_sgs_force
       DO m=1,a_modes
         k = m
 
-        sum_Part(:) = sum_part(:) + fourierA(m) * COS( REAL(k,pr)*x_ph(:,1) ) * SINH( REAL(k,pr)*x_ph(:,2)) / SINH( REAL(k,pr)*PI )
+        sum_Part(:) = sum_part(:) + fourierA(m) * COS( REAL(k,pr)*x_ph(:,1) ) * ( SINH( REAL(k,pr)*x_ph(:,2)) / SINH( REAL(k,pr)*PI ) )
 
         DO n=1,c_modes
-          sum_v(:) = sum_v(:) + EXP( -( PI*PI*REAL( m**2+n**2,pr)  )*t )*fourierC(m,n) * COS( REAL(m,pr)*x_ph(:,1) ) * SIN( REAL(n,pr)*x_ph(:,2))
+          !sum_v(:) = sum_v(:) + EXP( -( PI*PI*REAL( m**2+n**2,pr)  )*t )*fourierC(m,n) * COS( REAL(m,pr)*x_ph(:,1) ) * SIN( REAL(n,pr)*x_ph(:,2))
+          sum_v(:) = sum_v(:) + EXP( -( REAL( m**2+n**2,pr)  )*t )*fourierC(m,n) * COS( REAL(m,pr)*x_ph(:,1) ) * SIN( REAL(n,pr)*x_ph(:,2))
         END DO
       END DO
 
