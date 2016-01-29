@@ -470,7 +470,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: blending
     REAL (pr) :: polyA, polyB, polyC, polyD
 
-    REAL (pr), PARAMETER :: x_ratio = 0.7_pr
+    REAL (pr), PARAMETER :: x_ratio = -0.3_pr
     REAL (pr), PARAMETER :: y_ratio = 0.3_pr
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
