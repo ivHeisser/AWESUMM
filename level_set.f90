@@ -40,7 +40,7 @@ CONTAINS
 
     eps1 = LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
 
-    print*,'dx  =', ' ', MINVAL(h(:,:))
+    print*,'dx  =', ' ', MINVAL(h(:,:))   
 
     IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
 
