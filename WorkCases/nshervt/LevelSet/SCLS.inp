@@ -27,8 +27,8 @@ do_Sequential_run       = F
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min = -0.75, -0.75            #  XMIN, YMIN, ZMIN, etc
-coord_max = 0.75, 0.75   		#  XMAX, YMAX, ZMAX, etc
+coord_min = -1.00, -1.00            #  XMIN, YMIN, ZMIN, etc
+coord_max = 1.00, 1.00   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
@@ -62,12 +62,12 @@ scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*sc
 j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 3             	#  J_MN
-J_MX = 8            	#  J_MX
-j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
+J_MN = 2             	#  J_MN
+J_MX = 2            	#  J_MX
+j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 10,10  	#  Mx, etc
+M_vector = 100,100  	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -180,7 +180,7 @@ q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
 delta = 1.0        # 
 N_corr_steps = 5   #  Number of correction steps
-CFL_corr = 0.1     #  CFL in level set correction
+CFL_corr = 0.01     #  CFL in level set correction
 AA = 1.0     #  
 BB = 1.0     #
 CC = 0.0     #

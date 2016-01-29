@@ -39,7 +39,7 @@ MODULE user_case
   INTEGER :: N_corr_steps  !Number of correction steps
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   REAL (pr) :: CFL_corr    !CFL in level set correction
- REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vel_field
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick  !thickness of buffer region
@@ -85,7 +85,7 @@ CONTAINS
 
     n_var_phi = get_index('phi')
     n_var_ctrl = get_index('ctrl')
-    
+
     ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
@@ -173,93 +173,93 @@ CONTAINS
     IF (IC_restart_mode == 0 ) THEN  ! If we want to restart and countinue from a res file, it shouldn't read the initial condition. 
 
        !-- circle disk
-       ! DO i =1, nlocal
-       !    u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*eps1))+1.0_pr)
-       !    ! u(i,1)= 0.2_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.15_pr))**2)
-       ! END DO
+       DO i =1, nlocal
+          u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*eps1))+1.0_pr)
+          ! u(i,1)= 0.2_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.15_pr))**2)
+       END DO
 
        ! u(:,n_var_ctrl) = u(:,1)
 
        !-- Zalesak's Disk
 
-       r = 0.15_pr
-       x_cent = x0
-       y_cent = y0 + 0.25_pr
+       ! r = 0.15_pr
+       ! x_cent = x0
+       ! y_cent = y0 + 0.25_pr
 
-       x1 = x_cent - 0.025_pr
-       x2 = x1
-       x3 = x_cent + 0.025_pr
-       x4 = x3
+       ! x1 = x_cent - 0.025_pr
+       ! x2 = x1
+       ! x3 = x_cent + 0.025_pr
+       ! x4 = x3
 
-       y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
-       y2 = y_cent + 0.10_pr
-       y3 = y2
-       y4 = y1
+       ! y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
+       ! y2 = y_cent + 0.10_pr
+       ! y3 = y2
+       ! y4 = y1
 
-       l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
-       l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
-       l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
+       ! l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
+       ! l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
+       ! l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
 
-       !-- for line 1
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
-             df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
-          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
-             df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
-          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
-             df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-          END IF
-       END DO
+       ! !-- for line 1
+       ! DO  i =1, nlocal
+       !    IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
+       !         .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
+       !       df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
+       !    ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
+       !       df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
+       !    ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
+       !       df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+       !    END IF
+       ! END DO
 
-       !-- for line 2
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
-             df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
-          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
-             df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
-             df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-          END IF
-       END DO
+       ! !-- for line 2
+       ! DO  i =1, nlocal
+       !    IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
+       !         .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
+       !       df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
+       !    ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
+       !       df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+       !    ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
+       !       df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+       !    END IF
+       ! END DO
 
-       !-- for line 3
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
-             df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
-          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
-             df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
-             df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
-          END IF
-       END DO
+       ! !-- for line 3
+       ! DO  i =1, nlocal
+       !    IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
+       !         .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
+       !       df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
+       !    ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
+       !       df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+       !    ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
+       !       df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
+       !    END IF
+       ! END DO
 
-       !-- for circle
-       DO i =1, nlocal
-          df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
-          IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
-             df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
-          END IF
-       END DO
+       ! !-- for circle
+       ! DO i =1, nlocal
+       !    df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
+       !    IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
+       !       df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
+       !    END IF
+       ! END DO
 
-       DO i =1, nlocal
-          del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
-          IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
-             del(i)=-del(i)
-          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
-             del(i)=-del(i)
-          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
-             del(i)=-del(i)
-          end if
-       END DO
+       ! DO i =1, nlocal
+       !    del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
+       !    IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
+       !       del(i)=-del(i)
+       !    else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
+       !       del(i)=-del(i)
+       !    else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
+       !       del(i)=-del(i)
+       !    end if
+       ! END DO
 
-       CALL get_all_local_h (h_arr)
+       ! CALL get_all_local_h (h_arr)
 
-       DO i =1, nlocal
-          u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*eps1))+1.0_pr)
-       END DO
+       ! DO i =1, nlocal
+       !    u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*eps1))+1.0_pr)
+       ! END DO
 
        !%%%%%%
        IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
@@ -269,8 +269,8 @@ CONTAINS
        !%%%%%%
 
        !--Smoothing IC with LS equations
-       CALL level_set_correction(u, CFL_corr, 200, 0.0_pr, 0.0_pr, 1.0_pr, delta)
-       CALL level_set_correction(u, CFL_corr, 100, 1.0_pr, 1.0_pr, 0.0_pr, delta)
+       ! CALL level_set_correction(u, CFL_corr, 200, 0.0_pr, 0.0_pr, 1.0_pr, delta)
+       ! CALL level_set_correction(u, CFL_corr, 100, 1.0_pr, 1.0_pr, 0.0_pr, delta)
 
     END IF
 
@@ -463,12 +463,12 @@ CONTAINS
     user_rhs = 0.0_pr
 
     IF (IMEXswitch .LE. 0) THEN
-       
+
        ! DO ie = 1, 1
        !    shift = ng*(ie-1)
        !    user_rhs(shift+1:shift+ng) = 0.0_pr
        ! END DO
-       
+
     END IF
     IF (IMEXswitch .GE. 0) THEN
 
@@ -631,20 +631,30 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    !  REAL (pr)::l                
+
     !===============================
     REAL (pr), SAVE             :: area
     !==============================================
 
-    Call user_cal_LS_area (u, area)
+    ! Call user_cal_LS_area (u, area)
+    CALL area_calc (u, area)
 
     ! OPEN(UNIT=1, FILE ='file_name_user_stats' , STATUS = 'UNKNOWN', form="FORMATTED") 
     ! WRITE(1,sformat) t, u_interpolate(i,:)
 
-IF (par_rank==0) then
-    OPEN(UNIT=1,FILE="LS_stats",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-    WRITE (UNIT=1, FMT=* ), area, t
-    CLOSE(1)
-end if
+
+    ! l=pi*0.15_pr**2.0_pr
+    ! print*,'**********'
+    ! print*,l
+    ! print*,'**********'
+
+
+    IF (par_rank==0) then
+       OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       WRITE (UNIT=1, FMT=* ), area, t!,l
+       CLOSE(1)
+    end if
 
   END SUBROUTINE user_stats
 
@@ -810,7 +820,7 @@ end if
 
     !
     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
-    !       Use the subroutine scales of default_util.f90 as an example,
+    !       use the subroutine scales of default_util.f90 as an example,
     !       subroutine parallel_global_sum of parallel.f90 may be helpful.
     !       Already synchronized: sumdA_global
   END SUBROUTINE user_scales
@@ -1014,7 +1024,7 @@ end if
                 DO i = 1, dim
                    myrhs_loc(shift+iloc(1:nloc)) = myrhs_loc(shift+iloc(1:nloc)) + (1.0_pr-ABS( REAL(face(i),pr) ))*buff_visc&
                         *(v_for(iloc(1:nloc),i)*duF(ie,iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duB(ie,iloc(1:nloc),i) )  
-                 END DO
+                END DO
              END IF
           END DO
        END IF
@@ -1254,5 +1264,240 @@ end if
     CALL parallel_global_sum( REAL=area )    
 
   END SUBROUTINE user_cal_LS_area
+
+  SUBROUTINE area_calc(u, area)
+    !   USE parallel
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN)  :: u
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: D1, D2, D3, D4
+    REAL (pr), ALLOCATABLE, DIMENSION (:) :: C1, C2, C3, C4
+
+    REAL (pr), INTENT (OUT) :: area
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER, DIMENSION (dim, 4) :: ixyz
+    INTEGER, DIMENSION (4) :: ind_vec
+    INTEGER :: i, j, step, n_res
+    REAL (pr):: s
+
+    CALL get_all_local_h (h_arr)
+
+    n_res=100
+
+    !--bilinear stuff
+    IF(ALLOCATED(D1)) DEALLOCATE(D1)
+    ALLOCATE ( D1(n_res+1,n_res+1) )
+    IF(ALLOCATED(D2)) DEALLOCATE(D2)
+    ALLOCATE ( D2(n_res+1,n_res+1) )
+    IF(ALLOCATED(D3)) DEALLOCATE(D3)
+    ALLOCATE ( D3(n_res+1,n_res+1) )
+    IF(ALLOCATED(D4)) DEALLOCATE(D4)
+    ALLOCATE ( D4(n_res+1,n_res+1) )
+
+    CALL pre_calc_bilinear(D1, D2, D3, D4, n_res)
+    !--
+
+    !--bicubic stuff
+    IF(ALLOCATED(C1)) DEALLOCATE(C1)
+    ALLOCATE ( C1(n_res+1) )
+    IF(ALLOCATED(C2)) DEALLOCATE(C2)
+    ALLOCATE ( C2(n_res+1) )
+    IF(ALLOCATED(C3)) DEALLOCATE(C3)
+    ALLOCATE ( C3(n_res+1) )
+    IF(ALLOCATED(C4)) DEALLOCATE(C4)
+    ALLOCATE ( C4(n_res+1) )
+
+    CALL pre_calc_cubic(C1, C2, C3, C4, n_res)
+    !--
+
+    area=0.0_pr !initialization
+
+    step = 2**(j_mx-j_lev)
+
+    DO i = 1, nxyz(1) - 1
+       DO j = 1, nxyz(2) - 1
+          ixyz(1,1) = i
+          ixyz(1,2) = i+step
+          ixyz(1,3) = i
+          ixyz(1,4) = i+step
+          ixyz(2,1) = j
+          ixyz(2,2) = j
+          ixyz(2,3) = j+step
+          ixyz(2,4) = j+step
+
+          CALL get_indices_by_coordinate(4, ixyz, j_lev, ind_vec, 0)
+
+          !--ind_vec indices: 1=i00, 2=i10, 3=i01, 4=i11
+
+          IF (MIN(u(ind_vec(1),1),u(ind_vec(2),1),u(ind_vec(3),1),u(ind_vec(4),1)) .GT. 0.5_pr) THEN
+             area=area+1.0_pr
+          ELSE IF (MAX(u(ind_vec(1),1),u(ind_vec(2),1),u(ind_vec(3),1),u(ind_vec(4),1)) .LT. 0.5_pr) THEN
+          ELSE
+             ! CALL bicubic (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), C1, C2, C3, C4, n_res)
+             CALL bilinear (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
+             area=area+s
+          END IF
+       END DO
+    END DO
+    area=area*MINVAL(h_arr(1,:))*MINVAL(h_arr(2,:))
+  END SUBROUTINE area_calc
+
+  SUBROUTINE bilinear (s, i00, i10, i01, i11, D1, D2, D3, D4, n_res)
+    IMPLICIT NONE
+
+    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
+    REAL (pr), DIMENSION (n_res+1,n_res+1), INTENT (IN) :: D1, D2, D3, D4
+    REAL (pr), INTENT (out)  :: s
+
+    REAL (pr), DIMENSION (n_res+1,n_res+1) :: f
+
+    REAL (pr), DIMENSION (2, 2) :: Q
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER :: i, j
+
+    CALL get_all_local_h (h_arr)
+
+    DO j = 1, n_res+1
+          f(:,j)=u(i00,1)*D1(:,j)+u(i10,1)*D2(:,j)+u(i01,1)*D3(:,j)+u(i11,1)*D4(:,j)
+    END DO
+
+    s=0.0_pr
+    DO j=1, n_res
+       DO i=1, n_res
+
+          !--bilnear on psi
+          ! s=s+max(0.0_pr,sign(1.0_pr,(MIN(MINVAL(f(i:i+1,j)),MINVAL(f(i:i+1,j+1)))-0.5_pr)))
+          s=s+max(0.0_pr,sign(1.0_pr,(MIN(f(i,j),f(i+1,j),f(i,j+1),f(i+1,j+1)) -0.5_pr)))
+          ! IF (MIN(f(i,j),f(i+1,j),f(i,j+1),f(i+1,j+1)) .GT. 0.5_pr) then
+          !--bilnear on phi
+          ! IF (MIN(f(i,j),f(i+1,j),f(i,j+1),f(i+1,j+1)) .GT. 0.0_pr) then
+          !    s=s+1.0_pr  
+          ! END IF
+       END DO
+    END DO
+    s=s/n_res**2
+
+  END SUBROUTINE bilinear
+
+  SUBROUTINE pre_calc_bilinear(D1, D2, D3, D4, n_res)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: n_res
+    REAL (pr), DIMENSION (n_res+1,n_res+1), INTENT (OUT) :: D1, D2, D3, D4
+    REAL (pr), DIMENSION (n_res+1) :: t1
+    INTEGER :: i, j
+
+    DO i=1,n_res+1
+       t1(i)=REAL(i-1)/REAL(n_res)
+    END DO
+
+    DO j = 1, n_res+1
+       D1(:,j)= (1-t1(:))*(1-t1(j))   ! u(i00,1)*
+       D2(:,j)= (t1(:))*(1-t1(j))     ! u(i10,1)*
+       D3(:,j)= (1-t1(:))*(t1(j))     ! u(i01,1)*
+       D4(:,j)= (t1(:))*(t1(j))       ! u(i11,1)*
+    END DO
+
+  END SUBROUTINE pre_calc_bilinear
+
+  SUBROUTINE bicubic (s, i00, i10, i01, i11, C1, C2, C3, C4, n_res)
+    IMPLICIT NONE
+
+    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
+    REAL (pr), INTENT (out)  :: s
+    REAL (pr)  :: sudo_dx, sudo_dy, xa, xb, ya, yb, x1, y1
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: f_vec
+    REAL (pr), ALLOCATABLE, DIMENSION (:) :: u1, u2, dy1, dy2, t1
+    REAL (pr), DIMENSION (n_res+1), INTENT (IN) :: C1, C2, C3, C4
+    REAL (pr), DIMENSION (nwlt, dim) :: du, dxy
+    REAL (pr), DIMENSION (n_var, nwlt, dim) :: d2u
+
+    REAL (pr), DIMENSION (2, 2) :: Q
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER :: i, j, meth_central
+
+    meth_central  = HIGH_ORDER + BIASING_NONE   
+    !--du(:,1), du(:,1) 
+    CALL c_diff_fast(u(:,1), du, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+    !--dxy(:,2)
+    CALL c_diff_fast(du(:,1), dxy, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+
+    CALL get_all_local_h (h_arr)
+
+    IF(ALLOCATED(t1)) DEALLOCATE(t1)
+    ALLOCATE ( t1(n_res+1) )
+    IF(ALLOCATED(u1)) DEALLOCATE(u1)
+    ALLOCATE ( u1(n_res+1) )
+    IF(ALLOCATED(u2)) DEALLOCATE(u2)
+    ALLOCATE ( u2(n_res+1) )
+    IF(ALLOCATED(dy1)) DEALLOCATE(dy1)
+    ALLOCATE ( dy1(n_res+1) )
+    IF(ALLOCATED(dy2)) DEALLOCATE(dy2)
+    ALLOCATE ( dy2(n_res+1) )
+
+    IF(ALLOCATED(f_vec)) DEALLOCATE(f_vec)
+    ALLOCATE ( f_vec(n_res+1,n_res+1) )
+
+    CALL cubic(u1, u(i00,1), u(i10,1), du(i00,1), du(i10,1), n_res, C1, C2, C3, C4)
+    CALL cubic(u2, u(i01,1), u(i11,1), du(i01,1), du(i11,1), n_res, C1, C2, C3, C4)
+
+    CALL cubic(dy1, du(i00,2), du(i10,2), dxy(i00,2), dxy(i10,2), n_res, C1, C2, C3, C4)
+    CALL cubic(dy2, du(i01,2), du(i11,2), dxy(i01,2), dxy(i11,2), n_res, C1, C2, C3, C4)
+
+    DO i=1,n_res+1
+
+       CALL cubic(f_vec(:,i), u1(i), u2(i), dy1(i), dy2(i), n_res, C1, C2, C3, C4)
+
+    END DO
+
+    s=0.0_pr
+    DO j=1, n_res
+       DO i=1, n_res
+
+          ! s=s+max(0.0_pr,sign(1.0_pr,(MIN(MINVAL(f_vec(i:i+1,j)),MINVAL(f_vec(i:i+1,j+1)))-0.5_pr)))
+          s=s+max(0.0_pr,sign(1.0_pr,(MIN(f_vec(i,j),f_vec(i+1,j),f_vec(i,j+1),f_vec(i+1,j+1))-0.5_pr)))
+
+       END DO
+    END DO
+    s=s/n_res**2
+  END SUBROUTINE bicubic
+
+  SUBROUTINE pre_calc_cubic(C1, C2, C3, C4, n_res)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (n_res+1), INTENT (OUT) :: C1, C2, C3, C4
+
+    INTEGER , INTENT (IN) :: n_res
+    REAL (pr), DIMENSION (n_res+1) :: t1
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER :: i
+
+    CALL get_all_local_h (h_arr)
+
+    DO i=1,n_res+1
+       t1(i)=REAL(i-1)/REAL(n_res)
+    END DO
+
+    C1(:)= (2.0_pr*t1(:)**3-3.0_pr*t1(:)**2+1)                    !      *u1
+    C2(:)= (t1(:)**3-2.0_pr*t1(:)**2+t1(:))*MINVAL(h_arr(1,:))    !      *du1! &
+    C3(:)= (-2.0_pr*t1(:)**3+3.0_pr*t1(:)**2)                     !      *u2
+    C4(:)= (t1(:)**3-t1(:)**2)*MINVAL(h_arr(1,:))                 !      *du2
+
+  END SUBROUTINE pre_calc_cubic
+
+
+  SUBROUTINE cubic(f_vec, u1, u2, du1, du2, n_res, C1, C2, C3, C4)
+    IMPLICIT NONE
+
+    REAL (pr), INTENT (IN) :: u1, u2, du1, du2
+    INTEGER , INTENT (IN) :: n_res
+    REAL (pr), DIMENSION (n_res+1), INTENT (OUT) :: f_vec
+    REAL (pr), DIMENSION (n_res+1), INTENT (IN) :: C1, C2, C3, C4
+
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER :: i
+
+    CALL get_all_local_h (h_arr)
+
+    f_vec(:)= C1(:)*u1 + C2(:)*du1 + C3(:)*u2 + C4(:)*du2
+
+  END SUBROUTINE cubic
 
 END MODULE user_case

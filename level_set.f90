@@ -39,6 +39,9 @@ CONTAINS
     meth_central  = HIGH_ORDER + BIASING_NONE   
 
     eps1 = LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
+
+    print*,'dx  =', ' ', MINVAL(h(:,:))
+
     IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
 
     IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
@@ -47,7 +50,8 @@ CONTAINS
     CALL c_diff_fast(u(1:nwlt,1), dua, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
 
     DO i=1,dim
-       normal_vec(:,i)= dua(:,i) / SQRT( SUM(dua(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2)      
+       normal_vec(:,i)= dua(:,i) / SQRT( SUM(dua(:,1:dim)**2,DIM=2)+eps1**2*4.0_pr*(u(:,1)-0.5_pr)**2)      
+       ! normal_vec(:,i)= dua(:,i) / SQRT( SUM(dua(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2) 
     END DO
     u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
     scl_fact = 1.0_pr-(SUM((normal_vec(:,1:dim))**2,DIM=2))

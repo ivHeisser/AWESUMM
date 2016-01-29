@@ -3443,6 +3443,11 @@ CONTAINS
   
   !************************** Auxliary functions that are DB specific
   !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
+  ! nvec      - INTEGER SCALAR Number of indices to get
+  ! ixyz_vec  - INTEGER ARRAY  Coordinates
+  ! j_vec     - INTEGER SCALAR Likely the j_level of coordinate
+  ! i_vec     - INTEGER VECTOR of indices (OUT)
+  ! ireg      - INTEGER SCALAR Mode (see code for more detail)
   SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
     USE precision
     USE db_tree
