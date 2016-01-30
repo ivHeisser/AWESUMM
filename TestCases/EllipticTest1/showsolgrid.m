@@ -16,9 +16,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
     el_watchit = 0;
     el_saveit = 0;
     if nargin > 5 
-        my_curvilinear = 1
+        mesh_curv = 1
     else
-        my_curvilinear = 0
+        mesh_curv = 0
     end
 %
 %___________________________________________________________________________________________
@@ -41,7 +41,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         subplot(2,1,2)
     end
     if solgrid>1
-            showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
+            showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num,mesh_curv)
     end
     if solgrid==3
         subplot(1,2,1)
@@ -49,7 +49,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         subplot(2,1,1)
     end
     if solgrid~=2
-        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,my_curvilinear)
+        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,mesh_curv)
     end
 
     function showsol_gen(saveit,spm,myplot_comp,filebase,station_num,curvilinear)
@@ -224,7 +224,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         end
     end
 
-    function showgrid_gen(jcs,j_mx_grid,watchit,saveit,spm,filebase,iter)
+    function showgrid_gen(jcs,j_mx_grid,watchit,saveit,spm,filebase,iter,mesh_curv)
         %plot grid in variable colors
         %written by Scot Reckinger
         %___________________________________________________________________________________________
@@ -292,7 +292,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 cd('..')
             end
             [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
-                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
+                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,mesh_curv);
             if slicenum>0 && dim==3
                 if dimtoslice==1
                     stmsrt=sort(xstm);
@@ -421,7 +421,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                     cd('..')
                 end
                 [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
-                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
+                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,mesh_curv);
                 cd(local_dir)
                 
                 if zmax == zmin

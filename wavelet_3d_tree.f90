@@ -1834,7 +1834,7 @@ CONTAINS
 #endif
 
     LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
-    
+
     ! To ensure that set_max_assymetry is properly set up for visualization from restart file 
     is_post_process = .FALSE.
     IF (PRESENT(POST_PROCESS)) is_post_process = POST_PROCESS
@@ -2918,6 +2918,8 @@ CONTAINS
     REAL (pr), DIMENSION(1:nwlt) :: jacobian_determinant
     LOGICAL :: curvilinear_transform = .FALSE.
 
+    NULLIFY(valuebuffer_recv, nodebuffer_recv)
+
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
     ! (function at nvarI_wgh will store hanging out weights)
@@ -3517,6 +3519,7 @@ CONTAINS
   SUBROUTINE release_memory_DB
     USE precision
     USE field
+    USE db_tree
     USE util_vars               ! x
     USE additional_nodes        ! free_additional_nodes
     IMPLICIT NONE
@@ -3535,6 +3538,7 @@ CONTAINS
     
     ! clean other modules
     CALL free_additional_nodes
+    CALL clean_db_tree
 
     !--- WARNING ---
     ! there are still some variables to clean

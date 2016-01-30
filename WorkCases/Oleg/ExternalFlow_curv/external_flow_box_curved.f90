@@ -2565,6 +2565,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
 !    REAL (pr), DIMENSION (nlocal,2) :: wdist                  ! 2015
     REAL (pr) :: tmp1, tmp2                                   ! 2015
+    INTEGER :: i
 
     !default SGS_force, can be explicitely deifined below instead of calling default SGS_force
 !    IF(sgsmodel /= 0) CALL sgs_force ( u, nlocal)
@@ -2601,7 +2602,7 @@ CONTAINS
 !       IF (par_rank.EQ.0) PRINT *,'MINMAX wdistdplus', tmp1, tmp2
 !    END IF
 
-    IF (verb_level.GT.0 .AND. sgsmodel == sgsmodel_KOME ) THEN
+    IF (verb_level.GT.0 .AND. sgsmodel >= sgsmodel_Keps ) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
        tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -2617,7 +2618,7 @@ CONTAINS
     IF(sgsmodel /= 0) CALL sgs_force ( u, nlocal)
 !    IF(sgsmodel /= 0) CALL sgs_force ( u, nlocal, wdist)
 
-    IF (verb_level.GT.0 .AND. sgsmodel == sgsmodel_KOME ) THEN
+    IF (verb_level.GT.0 .AND. sgsmodel >= sgsmodel_Keps ) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
        tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -2633,7 +2634,6 @@ CONTAINS
     !Saving the WTF width field (Giuliano jan 2014)
     IF( saveDelta )  u(:,n_var_Delta) = delta(:)
     
-
   END SUBROUTINE user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)

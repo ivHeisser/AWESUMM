@@ -1,6 +1,7 @@
 MODULE user_case
   !
   ! Case sphere
+  !
   USE precision
   USE elliptic_vars
   USE elliptic_mod
@@ -30,6 +31,7 @@ MODULE user_case
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel
   INTEGER n_var_vorticity ! start of vorticity in u array (Must exist)
   INTEGER n_var_pressure  ! start of pressure in u array  (Must exist)
+  INTEGER :: BCtype, BCclip
 
   INTEGER n_var_modvort   ! location of modulus of vorticity
   INTEGER n_var_modSij    ! location of modulus of Sij
@@ -42,9 +44,11 @@ MODULE user_case
   LOGICAL :: saveVort     ! Giuliano oct 2010
   LOGICAL :: saveMagVort, saveNormS, initialize_SGS
 
-  REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
+  REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow, Kdiss_inflow, d_dtau, d0_dtau
+  REAL(pr) :: delta_n !   Komeg value inside the obstacle = 800*nu/delta_n**2
   REAL(pr) :: length, height, angle, stretch  !not here because already in VT ???
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
+  REAL (pr) :: MAX_COS_INFLOW
   REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:), eta_sponge(:)
   LOGICAL :: sponge_active
   LOGICAL :: divergence_correction
@@ -56,6 +60,7 @@ MODULE user_case
   REAL(pr) :: expl_filt_diss                                      ! by Giuliano
   LOGICAL :: doassym
   INTEGER :: iter_stat = 0
+
 CONTAINS
 
   !
@@ -289,7 +294,12 @@ CONTAINS
 !!$  doassym = .FALSE.
 !!$  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
 
+   call input_integer ('BCtype', BCtype, 'stop',' BCtype: 0 - Dirichlet, 1 - Neuman')
 
+   call input_integer ('BCclip', BCclip, 'stop',' BCclip: 0 - no clipping, 1 - clipping is on')
+   
+   MAX_COS_INFLOW = 0.0_pr 
+   call input_real ('MAX_COS_INFLOW',  MAX_COS_INFLOW, 'default', 'boundary is considered as inlet for COS(Pi*X2) <= MAX_COS_INFLOW')
 
   IF (sgsmodel /= 0) THEN
 
@@ -297,13 +307,17 @@ CONTAINS
     call input_logical ('initialize_SGS',initialize_SGS,'default', &
        '  if .TRUE. SGS variables are initialized')
 
-     IF( sgsmodel == sgsmodel_LDM ) THEN
-!        n_var_Ilm       = n_integrated - 1
-!        n_var_Imm       = n_integrated
-     ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+     IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
         Ksgs_inflow = 0.0_pr
         call input_real ('Ksgs_inflow',Ksgs_inflow,'default', &
           ' Ksgs_inflow: inflow conditions for Ksgs')
+     ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+        Ksgs_inflow = 0.0_pr
+        call input_real ('Ksgs_inflow',Ksgs_inflow,'default', &
+          ' Ksgs_inflow: inflow conditions for Ksgs')
+        Kdiss_inflow = 0.0_pr
+        call input_real ('Kdiss_inflow',Kdiss_inflow,'default', &
+          ' Kdiss_inflow: inflow conditions for Kdiss')
      END IF
 
   END IF
@@ -359,16 +373,17 @@ CONTAINS
        ! 
        !u(:,n_var_pressure) = 1.0_pr
 
-             IF (sgsmodel /= 0 .AND. initialize_SGS) THEN
-                  IF( sgsmodel == sgsmodel_LDM ) THEN
-!                      n_var_Ilm       = n_integrated - 1
-!                      n_var_Imm       = n_integrated
-                  ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!                      n_var_K = n_integrated
-                       u(:,n_var_K) = Ksgs_init
-                  END IF
-                  IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
-               END IF
+       IF (sgsmodel /= 0 .AND. initialize_SGS) THEN
+          IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+               u(:,n_var_K) = Ksgs_init
+               IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
+          ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+               u(:,n_var_K) = Ksgs_init
+               u(:,n_var_KD) = Kdiss_init
+               IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
+               IF(par_rank.EQ.0) PRINT *,'Kdiss parameters:', Kdiss_init, Kdiss_inflow
+          END IF
+       END IF
 
     ELSE !initialization from random field
 !!$       CALL randspecU(iter)
@@ -396,14 +411,15 @@ CONTAINS
        u(:,1:dim) = Uprime/SQRT(U2mean/3.0_pr)*u(:,1:dim)
 
        IF (sgsmodel /= 0) THEN
-                  IF( sgsmodel == sgsmodel_LDM ) THEN
-!                      n_var_Ilm       = n_integrated - 1
-!                      n_var_Imm       = n_integrated
-                  ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!                      n_var_K = n_integrated
-                       u(:,n_var_K) = Ksgs_init
-                  END IF
-                  IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Ksgs_inflow:', Ksgs_init, Ksgs_inflow
+          IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+               u(:,n_var_K) = Ksgs_init
+               IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Ksgs_inflow:', Ksgs_init, Ksgs_inflow
+          ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+               u(:,n_var_K) = Ksgs_init
+               u(:,n_var_KD) = Kdiss_init
+               IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
+               IF(par_rank.EQ.0) PRINT *,'Kdiss parameters:', Kdiss_init, Kdiss_inflow
+          END IF
        END IF
 
     END IF
@@ -447,7 +463,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
+    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
 
     INTEGER :: i, ie, ii, shift
@@ -460,6 +476,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
+    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
@@ -471,24 +488,17 @@ CONTAINS
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
                 END IF
                 IF( face(1) ==  1  ) THEN
-                  WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
+                  WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
                   END WHERE
                 END IF
-!                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
-!                   IF(ie == 2) THEN                                   !impermeability
-!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                   ELSE
-!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-!                   END IF
-!                END IF
              END IF
           END IF
        END DO
@@ -499,11 +509,7 @@ CONTAINS
 
     !Below BC for SGS module are defined
     IF(sgsmodel /= 0) THEN
-       IF( sgsmodel == sgsmodel_LDM ) THEN
-!!$            n_var_Ilm       = n_integrated - 1
-!!$            n_var_Imm       = n_integrated
-       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!!$            n_var_K = n_integrated
+       IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           ie = n_var_K
           shift=(n_var_K-1)*ng
           !--Go through all Boundary points that are specified
@@ -513,18 +519,73 @@ CONTAINS
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
                 CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
                 IF(nloc > 0) THEN 
                    IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
                    END IF
-!                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
-!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)     !Neuman conditions
-!                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
+                   END WHERE
+                   END IF
                 END IF
              END IF
           END DO
+       ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+
+          ie = n_var_K
+          shift=(n_var_K-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0) THEN 
+                   IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     ! Dirichlet conditions
+                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
+!                      Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),1)     ! Neumann conditions
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+
+          !  secondary variable: Kdiss/Komeg
+          ie = n_var_KD
+          shift=(n_var_KD-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0) THEN 
+                   IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     ! Dirichlet conditions
+                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))     !Dirichlet conditions
+!                      Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),1)     ! Neumann conditions
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+
        END IF
     END IF
 
@@ -538,7 +599,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
 
     INTEGER :: i, ie, ii, shift
     ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
@@ -550,6 +611,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
+    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
     CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
@@ -561,24 +623,17 @@ CONTAINS
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                 END IF
                 IF( face(1) ==  1  ) THEN
-                  WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
+                  WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                   END WHERE
                 END IF
-!                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
-!                   IF(ie == 2) THEN                                   !impermeability
-!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            !Dirichlet conditions
-!                   ELSE
-!                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!Newman conditions
-!                   END IF
-!                END IF
              END IF
           END IF
        END DO
@@ -589,11 +644,7 @@ CONTAINS
 
     !Below BC for SGS module are defined
     IF(sgsmodel /= 0) THEN
-       IF( sgsmodel == sgsmodel_LDM ) THEN
-!!$            n_var_Ilm       = n_integrated - 1
-!!$            n_var_Imm       = n_integrated
-       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!!$            n_var_K = n_integrated
+       IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           ie = n_var_K
           shift=(n_var_K-1)*ng
           !--Go through all Boundary points that are specified
@@ -603,18 +654,73 @@ CONTAINS
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
                 CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
                 IF(nloc > 0 ) THEN 
                    IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                    END IF
-!                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1 ) THEN                    ! Ymin & Ymax face (entire face) except inflow points
-!                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!Newman conditions
-!                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
+                   END WHERE
+                   END IF
                 END IF
              END IF
           END DO
+       ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+
+          ie = n_var_K
+          shift=(n_var_K-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
+                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
+!                      Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),1)! Neumann conditions
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+
+          !  secondary variable: Kdiss/Komeg
+          ie = n_var_KD
+          shift=(n_var_KD-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
+                   END IF
+                   IF( face(1) ==  1  ) THEN
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
+!                      Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),1)! Neumann conditions
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+
        END IF
     END IF
 
@@ -629,7 +735,6 @@ CONTAINS
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
-
     INTEGER :: i, ie, ii, shift
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -647,7 +752,7 @@ CONTAINS
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
@@ -655,18 +760,15 @@ CONTAINS
                 END IF
                 IF( face(1) ==  1  ) THEN                          ! Xmin face (entire face) 
                    IF ( ie == n_var_vel(1) ) THEN
-                      WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
                          rhs(shift+iloc(1:nloc)) = 1.0_pr
                       END WHERE
                    ELSEIF ( ie == n_var_vel(2) ) THEN
-                      WHERE ( -COS(x(iloc(1:nloc),2)) <= 0.5_pr )
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       END WHERE
                    END IF
                 END IF
-!                IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
-!                END IF
              END IF
           END IF
        END DO
@@ -677,11 +779,7 @@ CONTAINS
 
     !Below BC for SGS module are defined
     IF(sgsmodel /= 0) THEN
-       IF( sgsmodel == sgsmodel_LDM ) THEN
-!!$            n_var_Ilm       = n_integrated - 1
-!!$            n_var_Imm       = n_integrated
-       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!!$            n_var_K = n_integrated
+       IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           ie = n_var_K
           shift=(n_var_K-1)*ng
           !--Go through all Boundary points that are specified
@@ -691,15 +789,70 @@ CONTAINS
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
                 CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
                 IF(nloc > 0 ) THEN 
                    IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                      rhs(shift+iloc(1:nloc)) = Ksgs_inflow           ! constant level imposed by input
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr                ! constant level imposed by input
                    END IF
-!                   IF(  ABS(face(2)) == 1 .AND. face(1) /= -1) THEN ! Ymin & Ymax face (entire face) except inflow points
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
-!                   END IF
+                   IF( face(1) ==  1  ) THEN                          ! Xmin face (entire face) 
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      rhs(shift+iloc(1:nloc)) = Ksgs_inflow           ! constant level imposed by input
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+       ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+
+          ie = n_var_K
+          shift=(n_var_K-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr           ! constant level imposed by input
+                   END IF
+                   IF( face(1) ==  1  ) THEN                          ! Xmin face (entire face) 
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      rhs(shift+iloc(1:nloc)) = Ksgs_inflow           ! constant level imposed by input
+                   END WHERE
+                   END IF
+                END IF
+             END IF
+          END DO
+
+          ie = n_var_KD
+          shift=(n_var_KD-1)*ng
+          !--Go through all Boundary points that are specified
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                   IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                      IF(sgsmodel == sgsmodel_KEPS) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr           ! constant level imposed by input
+                      ELSE IF(sgsmodel == sgsmodel_KOME) THEN
+                         rhs(shift+iloc(1:nloc)) = 800.0_pr*nu/delta_n**2           ! constant level imposed by input
+                      END IF
+                   END IF
+                   IF( face(1) ==  1  ) THEN                          ! Xmin face (entire face) 
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) <= MAX_COS_INFLOW )
+                      rhs(shift+iloc(1:nloc)) = Kdiss_inflow           ! constant level imposed by input
+                   END WHERE
+                   END IF
                 END IF
              END IF
           END DO
@@ -723,7 +876,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: dp, dp0
-    REAL (pr), DIMENSION (nlocal,ne_local) :: f
+    REAL (pr), DIMENSION (nlocal,ne_local) :: f, f0
     REAL (pr), DIMENSION(ne_local) :: scl_p
     REAL (pr), DIMENSION(dim) :: du, dS
     REAL (pr) :: tmp1, tmp2           
@@ -778,7 +931,7 @@ CONTAINS
     dp = 0.0_pr 
     dp0 = 0.0_pr
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth_p)
-    clip = 0
+    clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Dirichlet, then clip = 0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     IF(par_rank.EQ.0) PRINT *, 'scl_p=',scl_p
@@ -786,11 +939,14 @@ CONTAINS
     IF(two_step_pressure) THEN
        IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 0
-       clip = 0
+       BCtype = 2 
+       clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
+
        CALL Linsolve (dp0, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
        IF (par_rank.EQ.0) PRINT *,'-------- user_project - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
        pressure_BC_type = 1
-       clip = 1
+       BCtype = 1
+       clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
        f = f - RESHAPE(Laplace (j_lev, dp0, nlocal, ne_local, meth_p), (/nlocal, ne_local/) )
 
        CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
@@ -798,18 +954,39 @@ CONTAINS
     ELSE
        IF (par_rank.EQ.0) PRINT *,'-------- user_project - ONE-STEP PRESSURE: pressure_BC_type = 0 --------'
        pressure_BC_type = 1
-       clip = 1
-       CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-       !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-       
+       clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
+       IF(.TRUE.) THEN
+          d_dtau = 0.0_pr
+          dp = 0.0_pr
+          CALL Linsolve (dp, f, tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+       ELSE
+          d0_dtau = 1.0_pr/dt
+          dp  = 0.0_pr
+          dp0 = 0.0_pr
+          i = 0
+          DO WHILE( ALL(MAXVAL(ABS(f)) > scl_p*tol2) .AND. d0_dtau > MAXVAL(scl_p)*tol2 )
+             i = i + 1
+             dp0 = 0.0_pr
+             !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+             dp = dp + dp0
+             d_dtau = 0.0_pr
+             f = f - RESHAPE(Laplace (j_lev, dp0, nwlt, ne_local, meth_p), (/nwlt, ne_local/) )
+             WRITE(*,'("External loop for LINSOLVE, i=",I4," d_dtau=",E12.5," |f|=",E15.8)'), i, d0_dtau,  MAXVAL(ABS(f))
+             d0_dtau = 0.8_pr*d0_dtau
+          END DO
+          PRINT *, 'External loop for LINSOLVE is finished'
+          PAUSE
+       END IF
     END IF
+    
+
     IF(div_grad) THEN
+       p = p + dp(:,1)/dt - 0.5_pr*nu*div(u(:,1:dim),nlocal,j_lev, meth_p+BIASING_FORWARD) 
        u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+BIASING_BACKWARD)
     ELSE   !! second derivative also
+       p = p + dp(:,1)/dt - 0.5_pr*nu*div(u(:,1:dim),nlocal,j_lev, meth_p+BIASING_NONE) 
        u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+BIASING_NONE)
     END IF
-
-    p = p + dp(:,1)/dt
 
     IF (set_to_zero_if_diverged .AND. MAXVAL(ABS(dp(:,1))) == 0.0_pr ) p = 0.0_pr
 
@@ -823,13 +1000,14 @@ CONTAINS
 
     INTEGER :: i, ii, ie, ie1, idim, shift
     INTEGER :: meth, meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
-    REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
-    REAL (pr), DIMENSION (dim, nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
+    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, d2u, du_comp, d2u_comp
+    REAL (pr), DIMENSION (ne_local*dim, nlocal, dim)      :: d2u_divgrad, du_dummy
+    REAL (pr), DIMENSION (nlocal, dim) :: normal
+    INTEGER :: face_type, nloc, j, wlt_type, j_df
+
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER, DIMENSION(nwlt) :: iloc, iloc_lev
 
     IF(pressure_high_order) THEN
        meth = meth_in
@@ -839,6 +1017,11 @@ CONTAINS
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
 
     !
     ! Find 1st deriviative of u. 
@@ -850,28 +1033,55 @@ CONTAINS
     END IF
 
     IF(div_grad) THEN
-       CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
+       CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
+!====================================================================================
+       normal = 0.0_pr
+       IF(BCtype == 1) THEN ! setting dp/dn = 0 on the boundary
+          DO ie = 1, ne_local
+             shift=(ie-1)*nlocal
+             !--Boundary points
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
+                   DO j = 1, jlev
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      nloc = indx_DB(j_df,wlt_type,face_type,j)%length
+                      IF(nloc > 0 ) THEN ! ANY dimension
+                         iloc_lev(1:nloc) = indx_DB(j_df,wlt_type,face_type,j)%p(1:nloc)%i !index on j_lev mesh
+                         iloc(1:nloc) = iloc_lev(1:nloc) + indx_DB(jlev,wlt_type,face_type,j)%shift  !index on jlev mesh used by multilevel solver
+                         normal(iloc(1:nloc),1) =  COS(PI*x(iloc_lev(1:nloc),2))
+                         normal(iloc(1:nloc),2) =  SIN(PI*x(iloc_lev(1:nloc),2))
+                         DO idim = 1, dim
+                            du(ie,iloc(1:nloc),idim) = du(ie,iloc(1:nloc),idim) - SUM(du(ie,iloc(1:nloc),1:dim)*normal(iloc(1:nloc),1:dim),DIM=2)*normal(iloc(1:nloc),idim)
+                         END DO
+                      END IF
+                   END DO
+                   END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!====================================================================================
+       CALL c_diff_fast(du, d2u_divgrad, du_dummy, jlev, nlocal, meth_forward, 10, ne_local*dim, 1, ne_local*dim )
     ELSE   !! second derivative also
-       CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_central, 11, ne_local, 1, ne_local)
+       CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth_central, 11, ne_local, 1, ne_local)
     END IF
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        IF(div_grad) THEN
-          !--- Internal points
-          CALL c_diff_fast(du(ie,1:nlocal,1:dim), d2u(1:dim, 1:nlocal, 1:dim), du_dummy(1:dim, 1:nlocal, 1:dim), &
-               jlev, nlocal, meth_forward, 10, dim, 1, dim )
-          !--- div(grad)
           idim = 1
-          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( idim ,1:Nwlt_lev(jlev,0),idim)
+          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = -d_dtau*u(shift+1:shift+Nwlt_lev(jlev,0)) + d2u_divgrad( (ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),1)
           DO idim = 2,dim
              Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
-                  d2u(idim ,1:Nwlt_lev(jlev,0),idim)
+                  d2u_divgrad((ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),idim)
           END DO
        ELSE
           !--- grad^2
           idim = 1
-          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( ie ,1:Nwlt_lev(jlev,0),idim)
+          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = -d_dtau*u(shift+1:shift+Nwlt_lev(jlev,0)) + d2u( ie ,1:Nwlt_lev(jlev,0),idim)
           DO idim = 2,dim
              Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
                   d2u(ie ,1:Nwlt_lev(jlev,0),idim)
@@ -879,40 +1089,45 @@ CONTAINS
        END IF
     END DO
 
-    IF(div_grad) THEN
-       CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_central, 10, ne_local, 1, ne_local)
-    END IF
+    IF(BCtype > 0) CALL c_diff_fast (u, du_comp, d2u_comp, jlev, nlocal, meth_backward, 11, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
-
-
-                IF( face(1) ==  1  ) THEN
-                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-                      Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   ELSEWHERE
-                      Laplace(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(ie,iloc(1:nloc),2) ) 
-                   END WHERE
+             DO j = 1, jlev
+             DO wlt_type = MIN(j-1,1),2**dim-1
+             DO j_df = j, j_lev
+                nloc = indx_DB(j_df,wlt_type,face_type,j)%length
+                IF(nloc > 0 ) THEN ! ANY dimension
+                   iloc_lev(1:nloc) = indx_DB(j_df,wlt_type,face_type,j)%p(1:nloc)%i !index on j_lev mesh
+                   iloc(1:nloc) = iloc_lev(1:nloc) + indx_DB(jlev,wlt_type,face_type,j)%shift  !index on jlev mesh used by multilevel solver
+                   IF( ABS(face(1)) == 1 ) THEN
+                      IF(BCtype == 0) THEN
+                         Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
+                      ELSE IF(BCtype ==1) THEN
+!!$                         Laplace(shift+iloc(1:nloc)) = -face(1)*du_comp(ie,iloc(1:nloc),1)
+                         Laplace(shift+iloc(1:nloc)) = -face(1)*(COS(PI*x(iloc_lev(1:nloc),2))*du(ie,iloc(1:nloc),1)+SIN(PI*x(iloc_lev(1:nloc),2))*du(ie,iloc(1:nloc),2))
+                      ELSE IF(BCtype ==2) THEN
+                         Laplace(shift+iloc(1:nloc)) = SUM(d2u_comp(ie,iloc(1:nloc),2:dim),DIM=2)
+                      END IF
+                   END IF
+!!$                   IF( face(1) == 1  ) THEN                                
+!!$                      WHERE ( COS(PI*x(iloc_lev(1:nloc),2)) < -0.0_pr )
+!!$                         Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                      END WHERE
+!!$                   END IF
+!!$                   IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
+!!$                      WHERE ( -COS(PI*x(iloc_lev(1:nloc),2)) > MAX_COS_INFLOW )
+!!$                      Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                     END WHERE
+!!$                   END IF
                 END IF
-
-                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
-!!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
-!!$                  WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                  END WHERE
-                END IF
-             END IF
+             END DO
+             END DO
+             END DO
           END IF
        END DO
     END DO
@@ -925,11 +1140,11 @@ CONTAINS
 
     INTEGER :: i, ii, ie, ie1, idim, shift
     INTEGER :: meth, meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
-    INTEGER :: face_type, nloc
+    REAL (pr), DIMENSION (nlocal,dim) :: dub, duf, du, d2u, du_comp, d2u_comp
+    INTEGER :: face_type, nloc, j, wlt_type, j_df
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER, DIMENSION(nwlt) :: iloc, iloc_lev
 
     IF(pressure_high_order) THEN
        meth = meth_in
@@ -939,9 +1154,14 @@ CONTAINS
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
 
     IF(div_grad) THEN
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_forward, meth_backward, -11)
+       CALL c_diff_diag ( duf, d2u, jlev, nlocal, meth_forward, meth_backward, 10)
+       CALL c_diff_diag ( dub, d2u, jlev, nlocal, meth_backward, meth_forward, -11)
     ELSE
        CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_central, meth_central,  11)
     END IF
@@ -953,44 +1173,51 @@ CONTAINS
        !PRINT *,'--- jlev, nlocal, meth1, meth2', jlev, nlocal, meth1, meth2
 
        idim = 1
-       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),idim)
+       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = -d_dtau + d2u(1:Nwlt_lev(jlev,0),idim)
        DO idim = 2,dim
           Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + &
                d2u(1:Nwlt_lev(jlev,0),idim)
        END DO
     END DO
-    IF(div_grad) THEN
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_backward, meth_forward,  10)
-    END IF
+    IF(BCtype > 0) CALL c_diff_diag ( du_comp, d2u_comp, jlev, nlocal, meth_backward, meth_forward, -11, FORCE_RECTILINEAR=.TRUE.)
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN ! ANY dimension
-                   Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
-
-                IF( face(1) ==  1  ) THEN
-                   WHERE ( -COS(x(iloc(1:nloc),2)) >  0.5_pr )
-                      Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSEWHERE
-                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*( -COS(x(iloc(1:nloc),2))*du(iloc(1:nloc),1) + SIN(x(iloc(1:nloc),2))*du(iloc(1:nloc),2) ) 
-                   END WHERE
+             DO j = 1, jlev
+             DO wlt_type = MIN(j-1,1),2**dim-1
+             DO j_df = j, j_lev
+                nloc = indx_DB(j_df,wlt_type,face_type,j)%length
+                IF(nloc > 0 ) THEN ! ANY dimension
+                   iloc_lev(1:nloc) = indx_DB(j_df,wlt_type,face_type,j)%p(1:nloc)%i !index on j_lev mesh
+                   iloc(1:nloc) = iloc_lev(1:nloc) + indx_DB(jlev,wlt_type,face_type,j)%shift  !index on jlev mesh used by multilevel solver
+                   IF( ABS(face(1)) == 1 ) THEN
+                      IF(BCtype == 0) THEN
+                         Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
+                      ELSE IF(BCtype ==1) THEN
+!!$                        PRINT *, 'LAPLACE_DIAG X_BC:', face, x(iloc_lev(1:nloc),1)
+!!$                         Laplace_diag(shift+iloc(1:nloc)) = -face(1)*du_comp(iloc(1:nloc),1)
+                         Laplace_diag(shift+iloc(1:nloc)) = -face(1)*(COS(PI*x(iloc_lev(1:nloc),2))*dub(iloc(1:nloc),1)+SIN(PI*x(iloc_lev(1:nloc),2))*dub(iloc(1:nloc),2))
+                      ELSE IF(BCtype ==2) THEN
+                         Laplace_diag(shift+iloc(1:nloc)) = SUM(d2u_comp(iloc(1:nloc),2:dim),DIM=2)
+                      END IF
+                   END IF
+!!$                   IF( face(1) == 1  ) THEN                                
+!!$                      WHERE ( COS(PI*x(iloc_lev(1:nloc),2)) < -0.0_pr )
+!!$                         Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                      END WHERE
+!!$                   END IF
+!!$                   IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
+!!$                      WHERE ( -COS(PI*x(iloc_lev(1:nloc),2)) > MAX_COS_INFLOW )
+!!$                      Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                     END WHERE
+!!$                   END IF
                 END IF
-
-                IF(pressure_BC_type == 0 .AND. ABS(face(1)) == 1 ) THEN ! left and right face
-!!$                IF(pressure_BC_type == 0 .AND. face(1) == 1 ) THEN ! left and right face
-!!$                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-!!$                  END WHERE
-                END IF
-             END IF
+             END DO
+             END DO
+             END DO
           END IF
        END DO
     END DO
@@ -1053,6 +1280,7 @@ CONTAINS
     USE curvilinear
     USE penalization
 !    USE parallel                                       !!! by Giuliano
+    USE curvilinear
     USE elliptic_vars                                  !!! by Giuliano
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -1128,6 +1356,17 @@ CONTAINS
        DO ie1 = 1,dim
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (-Uav(ie1)+Umn(ie1))*du(ie,:,ie1)
        END DO
+    ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (-Uav(ie1)+Umn(ie1))*du(ie,:,ie1)
+       END DO
+       ie = n_var_KD
+       shift=(n_var_KD-1)*ng
+       DO ie1 = 1,dim
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (-Uav(ie1)+Umn(ie1))*du(ie,:,ie1)
+       END DO
     END IF
 
     IF(imask_obstacle) THEN
@@ -1137,14 +1376,24 @@ CONTAINS
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*(u_integrated(:,ie)-Uav(ie)+Umn(ie))     !!!by Giuliano
        END DO
        IF(sgsmodel /= 0) THEN
-         IF( sgsmodel == sgsmodel_LDM ) THEN
-!            n_var_Ilm       = n_integrated - 1
-!            n_var_Imm       = n_integrated
-         ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!            n_var_K = n_integrated
+         IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
             ie = n_var_K
             shift=(n_var_K-1)*ng
             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 2.0_pr*penal/eta_chi*u_integrated(:,ie) !penalizing 2k_sgs = 0 (2012)
+         ELSE IF( sgsmodel == sgsmodel_KEPS ) THEN
+            ie = n_var_K
+            shift=(n_var_K-1)*ng
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*u_integrated(:,ie)  !penalizing k_sgs = 0 (2015)
+            ie = n_var_KD
+            shift=(n_var_KD-1)*ng
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*u_integrated(:,ie)  !penalizing k_diss = 0 (2015)
+         ELSE IF( sgsmodel == sgsmodel_KOME ) THEN
+            ie = n_var_K
+            shift=(n_var_K-1)*ng
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*u_integrated(:,ie)  !penalizing k_sgs = 0 (2015)
+            ie = n_var_KD
+            shift=(n_var_KD-1)*ng
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta_chi*(u_integrated(:,ie)-800.0_pr*nu/delta_n**2)  !penalizing Komeg = Komeg_wall (2015)
          END IF
        END IF
     END IF
@@ -1174,7 +1423,7 @@ CONTAINS
     END DO
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
           IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
@@ -1182,26 +1431,43 @@ CONTAINS
                    shift = ng*(ie-1)
                    user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
-                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
 !!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
 !                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
                       user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
                                                     MAX(0.0_pr,(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!! by Giuliano
-                  END WHERE
+                   END WHERE
                    END DO
                 END DO
                 IF (sgsmodel /= 0) THEN
-                  IF( sgsmodel == sgsmodel_LDM ) THEN
-!                      n_var_Ilm       = n_integrated - 1
-!                      n_var_Imm       = n_integrated
-                  ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!                      n_var_K = n_integrated
+                  IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
                       ie = n_var_K
                       shift=(n_var_K-1)*ng 
                       user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                       DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                           user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
                                                     face(ie1)*MAX(0.0_pr,face(ie1)*(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!!free convection of k_sgs 
+                      END WHERE
+                      END DO
+                  ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+                      ie = n_var_K
+                      shift=(n_var_K-1)*ng 
+                      user_rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                          user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
+                                                    face(ie1)*MAX(0.0_pr,face(ie1)*(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!!free convection of k_sgs 
+                      END WHERE
+                      END DO
+                      ie = n_var_KD
+                      shift=(n_var_KD-1)*ng 
+                      user_rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                          user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
+                                                    face(ie1)*MAX(0.0_pr,face(ie1)*(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)   !!!free convection of k_sgs 
+                      END WHERE
                       END DO
                   END IF
                 END IF
@@ -1212,8 +1478,10 @@ CONTAINS
                   shift = (n_var_EpsilonEvol-1)*ng
                   user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                   DO ie1 = 1,dim
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                           user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - &
                                                     face(ie1)*MAX(0.0_pr,face(ie1)*(u_integrated(iloc(1:nloc),ie1)-Uav(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1)
+                      END WHERE
                   END DO
                 END IF
 
@@ -1310,6 +1578,17 @@ CONTAINS
        DO ie1 = 1,dim
          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) - (-Uav(ie1))*du(ne+ie,:,ie1)
        END DO
+    ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) - (-Uav(ie1))*du(ne+ie,:,ie1)
+       END DO
+       ie = n_var_KD
+       shift=(n_var_KD-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) - (-Uav(ie1))*du(ne+ie,:,ie1)
+       END DO
     END IF
 
     IF(imask_obstacle) THEN
@@ -1319,14 +1598,17 @@ CONTAINS
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi*(u(:,ie)-Uav(ie))  !!! by Giuliano
        END DO
        IF(sgsmodel /= 0) THEN
-         IF( sgsmodel == sgsmodel_LDM ) THEN
-!            n_var_Ilm       = n_integrated - 1
-!            n_var_Imm       = n_integrated
-         ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!            n_var_K = n_integrated
+         IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
             ie = n_var_K
             shift=(n_var_K-1)*ng
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * 2.0_pr*penal/eta_chi*u(:,ie) !penalizing 2k_sgs = 0 (2012)
+         ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+            ie = n_var_K
+            shift=(n_var_K-1)*ng
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi*u(:,ie) !penalizing 2k_sgs = 0 (2012)
+            ie = n_var_KD
+            shift=(n_var_KD-1)*ng
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi*u(:,ie) !penalizing 2k_sgs = 0 (2012)
          END IF
       END IF
     END IF
@@ -1356,7 +1638,7 @@ CONTAINS
     END DO
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
           IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
@@ -1364,7 +1646,7 @@ CONTAINS
                    shift = ng*(ie-1)
                    user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
-                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
 !!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
 !                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
 !                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
@@ -1373,24 +1655,47 @@ CONTAINS
                                                     - ( MAX(0.0_pr,(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
                                                                  -MAX(0.0_pr,(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
                                                                *du(ne+ie,iloc(1:nloc),ie1) 
-                  END WHERE
+                   END WHERE
                    END DO
                 END DO
                 IF (sgsmodel /= 0) THEN
-                  IF( sgsmodel == sgsmodel_LDM ) THEN
-!                      n_var_Ilm       = n_integrated - 1
-!                      n_var_Imm       = n_integrated
-                  ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!                      n_var_K = n_integrated
+                  IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
                       ie = n_var_K
                       shift=(n_var_K-1)*ng 
                       user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                       DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                          user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
                                                        - face(ie1)*MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
                                                        - face(ie1)*( MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
                                                                     -MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
                                                                   *du(ne+ie,iloc(1:nloc),ie1) 
+                      END WHERE
+                      END DO
+                  ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+                      ie = n_var_K
+                      shift=(n_var_K-1)*ng 
+                      user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                         user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
+                                                       - face(ie1)*MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
+                                                       - face(ie1)*( MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
+                                                                    -MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
+                                                                  *du(ne+ie,iloc(1:nloc),ie1) 
+                      END WHERE
+                      END DO
+                      ie = n_var_KD
+                      shift=(n_var_KD-1)*ng 
+                      user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                         user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
+                                                       - face(ie1)*MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
+                                                       - face(ie1)*( MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
+                                                                    -MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
+                                                                  *du(ne+ie,iloc(1:nloc),ie1) 
+                      END WHERE
                       END DO
                   END IF
                 END IF
@@ -1401,11 +1706,13 @@ CONTAINS
                   shift = (n_var_EpsilonEvol-1)*ng
                       user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                       DO ie1 = 1,dim
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                          user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
                                                        - face(ie1)*MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)))*du(ie,iloc(1:nloc),ie1) &
                                                        - face(ie1)*( MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)+u(iloc(1:nloc),ie1)-Uav(ie1))) &
                                                                     -MAX(0.0_pr,face(ie1)*(u_prev(iloc(1:nloc),ie1)-Uav_prev(ie1)+Umn(ie1)                             ))) &
                                                                   *du(ne+ie,iloc(1:nloc),ie1) 
+                      END WHERE
                       END DO
                 END IF
 
@@ -1490,6 +1797,17 @@ CONTAINS
        DO ie1 = 1,dim
          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
        END DO
+    ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+       ie = n_var_K
+       shift=(n_var_K-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
+       END DO
+       ie = n_var_KD
+       shift=(n_var_KD-1)*ng
+       DO ie1 = 1,dim
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
+       END DO
     END IF
 
     IF(imask_obstacle) THEN
@@ -1498,14 +1816,17 @@ CONTAINS
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi
        END DO
        IF(sgsmodel /= 0) THEN
-         IF( sgsmodel == sgsmodel_LDM ) THEN
-!            n_var_Ilm       = n_integrated - 1
-!            n_var_Imm       = n_integrated
-         ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!            n_var_K = n_integrated
+         IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
             ie = n_var_K
             shift=(n_var_K-1)*ng
             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * 2.0_pr*penal/eta_chi !penalizing 2k_sgs = 0 (2012)
+         ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+            ie = n_var_K
+            shift=(n_var_K-1)*ng
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi !penalizing 2k_sgs = 0 (2012)
+            ie = n_var_KD
+            shift=(n_var_KD-1)*ng
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta_chi !penalizing 2k_sgs = 0 (2012)
          END IF
       END IF
     END IF
@@ -1534,46 +1855,65 @@ CONTAINS
     END DO
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
           IF( face(1) == 1 ) THEN  ! Xmax face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 DO ie = 1, dim
                    shift = ng*(ie-1)
-                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                    user_Drhs_diag(shift+iloc(1:nloc)) = &
                       - MAX(0.0_pr,SIGN(1.0_pr,(u_prev_timestep(shift+iloc(1:nloc))-Uav_prev(ie)+Umn(ie))))*du_prev_timestep(ie,iloc(1:nloc),ie)
-                  END WHERE
+                   END WHERE
                 END DO
                 DO ie = dim+1, ne
                    shift = ng*(ie-1)
-                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                   WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                    user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
-                  END WHERE
+                   END WHERE
                 END DO
                 DO ie = 1, ne
                    shift = ng*(ie-1)
                    DO ie1 = 1,dim !convection with the mean
                       shift1=(ie1-1)*ng
-                  WHERE ( -COS(x(iloc(1:nloc),2)) > 0.5_pr )
+                      WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
                                                          - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
-                  END WHERE
+                      END WHERE
                    END DO
                 END DO
                 IF (sgsmodel /= 0) THEN
-                  IF( sgsmodel == sgsmodel_LDM ) THEN
-!                      n_var_Ilm       = n_integrated - 1
-!                      n_var_Imm       = n_integrated
-                  ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-!                      n_var_K = n_integrated
+                  IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
                       ie = n_var_K
                       shift=(n_var_K-1)*ng 
                       user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
                       DO ie1 = 1,dim !convection with the mean
                          shift1=(ie1-1)*ng                                                                                                         !!! by Giuliano
+                         WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                          user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
                                                             - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                         END WHERE
+                      END DO
+                  ELSEIF( sgsmodel_KEPS <= sgsmodel  .AND. sgsmodel <= sgsmodel_KOME ) THEN
+                      ie = n_var_K
+                      shift=(n_var_K-1)*ng 
+                      user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                         shift1=(ie1-1)*ng                                                                                                         !!! by Giuliano
+                         WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                         user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
+                                                            - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                         END WHERE
+                      END DO
+                      ie = n_var_KD
+                      shift=(n_var_KD-1)*ng 
+                      user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+                      DO ie1 = 1,dim !convection with the mean
+                         shift1=(ie1-1)*ng                                                                                                         !!! by Giuliano
+                         WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
+                         user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
+                                                            - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                         END WHERE
                       END DO
                   END IF
                 END IF
@@ -1585,8 +1925,10 @@ CONTAINS
                       user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
                       DO ie1 = 1,dim
                          shift1=(ie1-1)*ng
+                         WHERE ( COS(PI*x(iloc(1:nloc),2)) > MAX_COS_INFLOW )
                          user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
                                                             - MAX(0.0_pr,(u_prev_timestep(shift1+iloc(1:nloc))-Uav_prev(ie1)+Umn(ie1)))*du(iloc(1:nloc),ie1)
+                         END WHERE
                       END DO
                 END IF
 
@@ -1650,22 +1992,24 @@ CONTAINS
     ! Stretching (0 < RR = (r-R1)/(R2-R1) < 1)
     REAL (pr), DIMENSION (nlocal) :: RR
     REAL (pr) :: R1, R2
-    REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
+    REAL (pr) :: a = -0.0_pr                ! MUST BE -1 < a < 3
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 
-!!$       user_mapping(:,1) = -x(:,1)*COS(x(:,2))
-!!$       user_mapping(:,2) =  x(:,1)*SIN(x(:,2))
+       PI = 2.0_pr*ASIN(1.0_pr)
+
+!!$       user_mapping(:,1) =  x(:,1)*COS(PI*x(:,2))
+!!$       user_mapping(:,2) =  x(:,1)*SIN(PI*x(:,2))
 
        R1 = MINVAL(x(:,1))
        R2 = MAXVAL(x(:,1))
 
        RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
 
-       user_mapping(:,1) = -COS(x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
-       user_mapping(:,2) =  SIN(x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+       user_mapping(:,1) =  COS(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+       user_mapping(:,2) =  SIN(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
     END IF ! transform_dir
 
@@ -1956,8 +2300,8 @@ CONTAINS
            CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
            IF(nloc > 0 ) THEN 
               IF( face(1) == -1  ) THEN                             ! Xmin face (entire face) 
-                 drag = SUM(   pressure(iloc(1:nloc)) * COS(x(iloc(1:nloc),2)) * x(iloc(1:nloc),1) )
-                 lift = SUM( - pressure(iloc(1:nloc)) * SIN(x(iloc(1:nloc),2)) * x(iloc(1:nloc),1) )
+                 drag = SUM(   pressure(iloc(1:nloc)) * COS(PI*x(iloc(1:nloc),2)) * x(iloc(1:nloc),1) )
+                 lift = SUM( - pressure(iloc(1:nloc)) * SIN(PI*x(iloc(1:nloc),2)) * x(iloc(1:nloc),1) )
               END IF
            END IF
         END IF
@@ -2014,15 +2358,11 @@ CONTAINS
 !       IF( adaptMagVort .OR. saveMagVort ) THEN 
        IF( adaptMagVort .OR. saveMagVort .OR. saveVort ) THEN        !by Giuliano
           CALL cal_vort (u(:,1:dim), tmp(:,1:3-MOD(dim,3)), nwlt)
-          IF (dim==2) THEN
-             u(:,n_var_modvort) = tmp(:,1)
-          ELSE
-             IF (saveMagVort) u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
-             IF (saveVort) THEN
-                DO i =1,3-MOD(dim,3)
-                   u(:,n_var_vorticity + i-1) = tmp(:,i)     !by Giuliano 
-                END DO
-             END IF
+          IF (saveMagVort) u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
+          IF (saveVort) THEN
+             DO i =1,3-MOD(dim,3)
+                u(:,n_var_vorticity + i-1) = tmp(:,i)     !by Giuliano 
+             END DO
           END IF
        END IF
 
@@ -2296,6 +2636,8 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr), DIMENSION(dim,nwlt) :: normal
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: du_comp, d2u_comp
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! added by Giuliano on 30 sept 2010 to be checked
@@ -2361,17 +2703,20 @@ CONTAINS
        dp0 = 0.0_pr
        
        f = Laplace_rhs (u(:,1:dim), nwlt, dim, meth_p)
-       clip = MINVAL(prd(1:dim))
+       clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
        
        scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
        IF(two_step_pressure) THEN
           IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 0 --------'
           pressure_BC_type = 0
-          clip = 0
+          BCtype = 2
+          clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
+
           CALL Linsolve (dp0, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling  
           IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - TWO-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
-          clip = 1
+          BCtype = 1
+          clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
           f = f - RESHAPE(Laplace (j_lev, dp0, nwlt, ne_local, meth_p), (/nwlt, ne_local/) )
 
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
@@ -2379,7 +2724,7 @@ CONTAINS
        ELSE
           IF (par_rank.EQ.0) PRINT *,'-------- user_pre_process - ONE-STEP PRESSURE: pressure_BC_type = 1 --------'
           pressure_BC_type = 1
-          clip = 1
+          clip = MIN(1,BCtype,BCclip) ! if no part of the boundary explicetely set up as Diricket, then clip = 0
           CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
           !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
           
@@ -2404,6 +2749,31 @@ CONTAINS
        END DO
        chi_sponge = 1.0_pr - chi_sponge    !!! to be commented for the strip version
     END IF
+
+    !========================================================================
+    IF(sgsmodel == sgsmodel_KOME) THEN
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( face(1) == -1 ) THEN
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                normal(1:dim,iloc(1:nloc)) = 0.0_pr
+                normal(1,iloc(1:nloc)) =  COS(PI*x(iloc(1:nloc),2))
+                normal(2,iloc(1:nloc)) =  SIN(PI*x(iloc(1:nloc),2))
+                CALL c_diff_fast (user_mapping (nwlt, t ), du_comp, d2u_comp, j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
+                delta_n=h(1,1)/(2.0_pr**(J_mx-1))*MINVAL(ABS(SUM(du_comp(1:dim,iloc(1:nloc),1)*normal(1:dim,iloc(1:nloc)),DIM=1)))
+                CALL parallel_global_sum( REALMINVAL=delta_n )
+                IF(par_rank == 0) PRINT *, 'delta_n=', delta_n
+             END IF
+          END IF
+       END DO
+    END IF
+    !========================================================================
+
 
   END SUBROUTINE user_pre_process
 
