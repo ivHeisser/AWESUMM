@@ -66,7 +66,7 @@ CONTAINS
     END IF
 
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
-    CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='T_old'  )
+    CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='T_old'  )
     CALL register_var( 'T_err ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
@@ -470,7 +470,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: blending
     REAL (pr) :: polyA, polyB, polyC, polyD
 
-    REAL (pr), PARAMETER :: x_ratio = -0.3_pr
+    REAL (pr), PARAMETER :: x_ratio = -0.5_pr
     REAL (pr), PARAMETER :: y_ratio = 0.3_pr
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
@@ -525,6 +525,61 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+
+    REAL (pr), DIMENSION(nwlt,dim) :: x_phys
+    REAL (pr), DIMENSION(nwlt) :: u_ex_loc 
+    INTEGER, PARAMETER :: UNIT_ERROR = 145
+
+    REAL (pr), SAVE :: t_stats = -1.0_pr
+
+    REAL (pr), PARAMETER :: dt_stats = 0.005_pr
+    REAL (pr) :: L2error_scale,Linferror_scale,relL2err,relLinferr, absL2err,absLinferr 
+
+    IF( t > t_stats ) THEN
+
+      IF( t_stats < 0.0_pr ) THEN
+        IF( par_rank .EQ. 0) THEN
+          OPEN(UNIT=UNIT_ERROR, FILE = TRIM(res_path)//TRIM(file_gen)//'_err.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+
+          WRITE( UNIT_ERROR, '(3(A20))' ) '%Time', 'L_2_err', 'L_inf_err' , 'L_2_err_rel', 'L_inf_err_rel'
+        END IF
+        
+        t_stats = t
+      END IF
+
+      ! Calc error
+      x_phys(:,:) = user_mapping (nwlt, t )
+      u_ex_loc =  exact_fourier_solution( x_phys, t, nwlt)
+      L2error_scale = SUM(u_ex_loc(:)**2.0_pr*dA) !--L2 error 
+      Linferror_scale = MAXVAL( ABS(u_ex_loc(:))) !--Linf error
+
+      absL2err = SUM( (u(:,n_var_temp)-u_ex_loc(:))**2.0_pr*dA )
+      absLinferr = MAXVAL( ABS( u(:,n_var_temp)-u_ex_loc(:)))
+
+      CALL parallel_global_sum (REAL=L2error_scale)
+      CALL parallel_global_sum (REAL=absL2err)
+      CALL parallel_global_sum (REALMAXVAL=Linferror_scale)
+      CALL parallel_global_sum (REALMAXVAL=absLinferr)
+
+      IF( L2error_scale == 0.0_pr ) L2error_scale = 1.0_pr
+      IF( Linferror_scale == 0.0_pr ) Linferror_scale = 1.0_pr
+
+      
+      relL2err = SQRT(absL2err/L2error_scale)
+      relLinferr = absLinferr/Linferror_scale
+
+      
+      absL2err = SQRT(absL2err)/sumdA_global
+
+
+      ! Write Error
+      IF( par_rank .EQ. 0) WRITE( UNIT_ERROR, '(5(E20.12))' ) t, absL2err, absLinferr,relL2err, relLinferr 
+
+      t_stats = t_stats + dt_stats
+    END IF
+
+
+
   END SUBROUTINE user_stats
 
 
@@ -744,17 +799,19 @@ END SUBROUTINE  user_sgs_force
 
     INTEGER :: k,m,n
     !REAL(pr) :: support
-    REAL(pr) :: alph
+    REAL(pr) :: alph, center_slope
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
     ! y support steepness parameter
-    alph = 20.0_pr
+    alph = 15.0_pr
+    center_slope = 20.0_pr
 
 
     ! BC coefficients 
     DO k=1,size_A
-      coeffA(k) = (-1.0_pr)**k * ( -48.0_pr/( (PI*REAL(k,pr) )**4) ) 
+      !coeffA(k) = (-1.0_pr)**k * ( -48.0_pr/( (PI*REAL(k,pr) )**4) ) 
+      coeffA(k) =  ((-1.0_pr)**k - 1.0_pr) * ( 8.0_pr*center_slope - 25.0_pr + (240.0_pr-80.0_pr*center_slope)/(REAL(k*k,pr)*PI*PI)  ) * (-48.0_pr/(REAL(k**4,pr)*PI**4))  
     END DO
 
     DO m=1,size_A
