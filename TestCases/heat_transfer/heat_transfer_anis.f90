@@ -142,8 +142,8 @@ CONTAINS
       a_modes =  mxyz(1)*2**(j_mx - 1 - 3) ! x_nyquist
       c_modes =  mxyz(2)*2**(j_mx - 1 - 3) ! x_nyquist
 
-      a_modes = MIN( 128, a_modes) 
-      c_modes = MIN( 1024, c_modes)
+      a_modes = MIN( 64, a_modes) 
+      c_modes = MIN( 2048, c_modes)
       
       PRINT *, 'xmodes:', a_modes, 'ymodes:', c_modes
 
@@ -246,7 +246,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth,10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -471,7 +471,7 @@ CONTAINS
     REAL (pr) :: polyA, polyB, polyC, polyD
 
     REAL (pr), PARAMETER :: x_ratio = -0.5_pr
-    REAL (pr), PARAMETER :: y_ratio = 0.3_pr
+    REAL (pr), PARAMETER :: y_ratio = 0.5_pr
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
@@ -509,8 +509,9 @@ CONTAINS
 
       user_mapping(:,1) = polyA * x(:,1) * x(:,1)* x(:,1) + polyB* x(:,1)* x(:,1)+polyC* x(:,1) + polyD
 
-      blending = 0.25_pr * x(:,2)*x(:,2)*x(:,2)/PI/PI - 0.75_pr * x(:,2) + 0.5_pr
-      user_mapping(:,1) = user_mapping(:,1) * ( 1.0_pr - blending(:) ) + x(:,1) * (blending(:) ) 
+      !blending = 0.25_pr * x(:,2)*x(:,2)*x(:,2)/PI/PI - 0.75_pr * x(:,2) + 0.5_pr
+      blending = -2.0_pr * x(:,2)*x(:,2)*x(:,2)/(PI*PI*PI) +3.0_pr * x(:,2)*x(:,2)/(PI*PI) 
+      user_mapping(:,1) = user_mapping(:,1) * ( blending(:) ) + x(:,1) * (1.0_pr - blending(:) ) 
     END IF
 
 
@@ -541,7 +542,7 @@ CONTAINS
         IF( par_rank .EQ. 0) THEN
           OPEN(UNIT=UNIT_ERROR, FILE = TRIM(res_path)//TRIM(file_gen)//'_err.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
 
-          WRITE( UNIT_ERROR, '(3(A20))' ) '%Time', 'L_2_err', 'L_inf_err' , 'L_2_err_rel', 'L_inf_err_rel'
+          WRITE( UNIT_ERROR, '(5(A20))' ) '%Time', 'L_2_err', 'L_inf_err' , 'L_2_err_rel', 'L_inf_err_rel'
         END IF
         
         t_stats = t
@@ -692,6 +693,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+    USE curvilinear
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -701,6 +703,8 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+  REAL(pr) :: CFLvisc
 
   use_default = .FALSE.
 
@@ -714,13 +718,24 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
 !!$     cfl_out = MAX (cfl_out, MAXVAL(cfl))
 !!$  END DO
 
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
+    CFLvisc = MAXVAL( 2.0_pr*dt*nu*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1) )
+  ELSE
+    CFLvisc = MAXVAL( 2.0_pr*dt*nu*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+  END IF
+  CALL parallel_global_sum(REALMAXVAL=CFLvisc)
+
   cfl_out = 1.0_pr ! no CFL condition
+  IF ( time_integration_method .EQ. 3 ) THEN
+    cfl_out = CFLvisc ! no CFL condition
+  END IF
 
   
   IF (par_rank .EQ. 0) THEN
     PRINT *, '************************************'
     PRINT *, 'nwlt:  ', nwlt_global/par_size
     PRINT *, 'twrite:', twrite
+    PRINT *, 'CFLvisc:', CFLvisc, 'CFL out', cfl_out 
     PRINT *, '************************************'
   END IF
 
