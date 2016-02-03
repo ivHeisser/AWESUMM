@@ -270,7 +270,7 @@ CONTAINS
 
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u, CFL_corr, 200, 0.0_pr, 0.0_pr, 1.0_pr, delta)
-       ! CALL level_set_correction(u, CFL_corr, 100, 1.0_pr, 1.0_pr, 0.0_pr, delta)
+       CALL level_set_correction(u, CFL_corr, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr, delta)
 
     END IF
 
@@ -934,7 +934,7 @@ CONTAINS
     ALLOCATE(vel_field(nwlt,1:dim))
 
     vel_field(:,1)= -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
-    vel_field(:,2)= 2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr     
+    vel_field(:,2)= 2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr      
 
   END SUBROUTINE user_pre_process
 

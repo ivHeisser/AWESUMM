@@ -27,8 +27,8 @@ do_Sequential_run       = F
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min = -1.00, -1.00            #  XMIN, YMIN, ZMIN, etc
-coord_max = 1.00, 1.00   		#  XMAX, YMAX, ZMAX, etc
+coord_min = -0.80, -0.80            #  XMIN, YMIN, ZMIN, etc
+coord_max = 0.80, 0.80   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
@@ -67,7 +67,7 @@ J_MX = 2            	#  J_MX
 j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 100,100    	#  Mx, etc
+M_vector = 40,40     	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -178,9 +178,11 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
-delta = 1.0        # 
-N_corr_steps = 5   #  Number of correction steps
-CFL_corr = 0.01     #  CFL in level set correction
+delta = 2.0        # 
+N_corr_steps = 75  #  Number of correction steps
+CFL_corr = 0.1     #  CFL in level set correction
 AA = 1.0     #  
 BB = 1.0     #
 CC = 0.0     #
+
+# eta_frac >= LS_CFL
