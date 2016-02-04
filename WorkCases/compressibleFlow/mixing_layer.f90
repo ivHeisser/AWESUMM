@@ -90,7 +90,10 @@ CONTAINS
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
-    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
+    IF(hypermodel .NE. 0 ) THEN
+      n_var_mom_hyper(1:dim) = n_mom(1:dim)
+      n_var_den_hyper = n_den
+    END IF
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
