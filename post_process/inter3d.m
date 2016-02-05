@@ -83,7 +83,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      u=v;
      
      % read time  
-     time = fread(fid,1,'double')
+     time = fread(fid,1,'double');
      
      status = fclose(fid);
      fid=fopen('vorticity3','w');

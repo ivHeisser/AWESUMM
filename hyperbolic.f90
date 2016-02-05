@@ -25,7 +25,8 @@ MODULE hyperbolic_solver
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
   INTEGER :: n_visc
   INTEGER :: limiter_type
-  INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
+  INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom_hyper
+  INTEGER, PUBLIC :: n_var_den_hyper
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
@@ -54,6 +55,7 @@ CONTAINS
   SUBROUTINE  hyper_setup () 
     USE PDE
     USE parallel
+    USE equations_compressible
     IMPLICIT NONE
     
     IF (par_rank.EQ.0) THEN
@@ -63,9 +65,10 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
-    ALLOCATE(n_var_mom(1:dim))
-    n_var_mom = 0
+    IF(ALLOCATED(n_var_mom_hyper))DEALLOCATE(n_var_mom_hyper)
+    ALLOCATE(n_var_mom_hyper(1:dim))
+    n_var_mom_hyper = 0
+    n_var_den_hyper = 0
 
     ! TODO: are all saved variables required for restart?
     CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
@@ -143,7 +146,7 @@ CONTAINS
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
 !!$    ALLOCATE(n_var_mtm(1:dim))
-!!$    n_var_mtm(1:dim) = n_mom
+!!$    n_var_mtm(1:dim) = n_var_mom_hyper
 
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
     ALLOCATE(vMask(1:n,1:dim))
@@ -229,7 +232,7 @@ CONTAINS
     DO idim=1,dim
        DO ieq=1,neq 
           ! Don't base flux limiter on momentum equations
-          if ( (ieq.ge.minval(n_var_mom)) .and. (ieq.le.maxval(n_var_mom)) ) cycle
+          if ( (ieq.ge.minval(n_var_mom_hyper)) .and. (ieq.le.maxval(n_var_mom_hyper)) ) cycle
 
           ! Calculate r values
           CALL calc_r (u(1:n,ieq), n, r_back, r_for)
@@ -256,11 +259,11 @@ CONTAINS
     vMask = 0.0_pr
     ! Use different viscosity in different directions
     DO i=1,dim
-       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+       vMask(1:n,i) = (abs(u(1:n,n_var_mom_hyper(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
     END DO
     ! Use maximum viscosity in all directions
 !!$    DO i=1,dim
-!!$       uTemp = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+!!$       uTemp = (abs(u(1:n,n_var_mom_hyper(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
 !!$       vMask(1:n,i) = max(vMask(1:n,i),uTemp(1:n))
 !!$    END DO
 
@@ -373,7 +376,6 @@ CONTAINS
 ! Calculate wavelet based artificial viscosity
 !
   SUBROUTINE set_diffusion (u, nlocal, ieq, c) !--Set Localized diffusion
-    USE equations_compressible
     USE PDE
     USE parallel
     USE curvilinear
@@ -445,26 +447,26 @@ CONTAINS
           END DO
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
-       !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
+       !       the form below assumes that u(:,1)=density and u(:,n_var_mom_hyper) is momentum
        tmp1 = MAXVAL(c_comp)
        CALL parallel_global_sum( REALMAXVAL=tmp1 )
-       IF(.NOT.ALLOCATED(n_mom)     .OR. (ALLOCATED(n_mom)     .AND. MAXVAL(ABS(n_mom    )) == 0) .OR. n_den .EQ. 0) THEN  ! Compressible variables not defined
+       IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
           !visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
           visc = c_comp*vMask_loc
        ELSE
              visc = 0.0_pr
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-             v(:,1:dim) = transform_vector_to_comp( u(:,n_mom(1:dim)) )         ! Find contravarient momentum vector
-             !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_den)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom_hyper(1:dim)) )         ! Find contravarient momentum vector
+             !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
-                !visc = MAX( visc, ABS(v(:,i)/u(:,n_den)) )
-                visc = MAX( visc, ABS(v(:,i)/u(:,n_den)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+                !visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) )
+                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           ELSE
-             !visc = MAX(SQRT(SUM(u(:,n_mom    (1:dim))**2,DIM=2)/u(:,n_den)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             !visc = MAX(SQRT(SUM(u(:,n_var_mom_hyper    (1:dim))**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
-                !visc = MAX( visc, ABS(u(:,n_mom(i))/u(:,n_den)))
-                visc = MAX( visc, ABS(u(:,n_mom(i))/u(:,n_den)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+                !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)))
+                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           END IF
           !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc

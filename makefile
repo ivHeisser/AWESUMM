@@ -262,7 +262,7 @@ OBJ     =  ${SHARED_OBJ} \
 		sgs_util.o sgs_incompressible.o \
 		sgs_compressible_keqn.o sgs_compressible_SM.o sgs_compressible_AMD.o sgs_compressible.o \
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
-		lagrangian.o \
+		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
 		io.cc.o io_3d.o \

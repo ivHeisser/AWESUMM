@@ -46,7 +46,7 @@ extern "C"
   
   /*----------------------------------------------------------------------
     Returns the value of the parameter */
-  void DB_GET_PARAMETER (int* par);
+  void DB_GET_N_VALUES (int* n_vals );
   /*----------------------------------------------------------------------
     Cleans the memory occupied by database */
   void DB_FINALIZE ();

@@ -92,7 +92,10 @@ CONTAINS
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
-    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = n_mom(1:dim)
+    IF(hypermodel .NE. 0 ) THEN
+      n_var_mom_hyper(1:dim) = n_mom(1:dim)
+      n_var_den_hyper = n_den
+    END IF
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
@@ -619,36 +622,75 @@ END SUBROUTINE user_initial_conditions
     USE parallel
     USE penalization
     USE variable_mapping
+    USE error_handling 
+    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
 
     REAL (pr), DIMENSION (1:nwlt, dim)           :: v
-    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: sij
-    REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p
+    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij
+    REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
+    REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: idim
+    INTEGER :: i,idim
 
-    REAL (pr), DIMENSION(1) :: circle_area
-    REAL (pr), DIMENSION(1:nwlt,1) :: ONES
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
 
-    ONES(:,:) = 1.0_pr 
+    ! Calculate the surface normal    
+    x_phys(:,:) = user_mapping(nwlt, t )
+
+    ! Outward facing normal
+    rad = SQRT( SUM( x_phys(:,1:2)*x_phys(:,1:2), DIM = 2 ) ) + 1.0e-10_pr
+    cyl_norm(:,1) = x_phys(:,1) / rad
+    cyl_norm(:,2) = x_phys(:,2) / rad
+    IF( dim .GE. 3 ) cyl_norm(:,3:dim) = 0.0_pr
+
+    ! Calculate the normal pressure at each point
+    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
+
+    ! Calculate the shear stress
+    DO idim = 1,dim
+      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+    END DO
+    CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
+
     
-
-!    DO idim = 1,dim
-!      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
-!    END DO
-!    CALL Sij( v, nwlt, sij, mu_loc, .TRUE.)
-
-!    p = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated )
-!    mu_loc =  
- 
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( circle_area, ONES, 1,  nwlt, 1 ) 
-    IF( dim .EQ. 3 ) CALL integrate_additional_plane( circle_area, ONES, 1,  nwlt, 1 ) 
+    ! Assume isothermal single species
+    DO i = 1,dim*(dim+1)/2
+      s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
+    END DO
+    DO i = 1,dim 
+      s_ij(:,i) = s_ij(:,i) - p(:) 
+    END DO
 
 
-    PRINT *, 'ERIC: integrate', circle_area
+    IF (dim .EQ. 2) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+    ELSE IF (dim .EQ. 3) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
+      stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
+    ELSE
+      CALL error('Lift/Drag calc only valid for 2D/3D')
+    END IF 
+
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
+
+
+    IF (par_rank .EQ. 0) THEN
+      OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+      WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
+      DO idim = 1,dim-1
+         WRITE( UNIT=431, ADVANCE='NO', FMT='((E20.12),A)') force(idim), ','
+      END DO
+      WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
+
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -761,7 +803,6 @@ END SUBROUTINE user_initial_conditions
 
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
-
 
   END SUBROUTINE user_read_input
 
@@ -1121,9 +1162,12 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
     REAL (pr), DIMENSION(ne_local),        INTENT(OUT) :: result_out        ! Vector of results, reduced across all ranks
 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+
     INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim)
     INTEGER :: j_line_loc, proc
     INTEGER :: inwlt(1)
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 
     REAL (pr) :: da_line, h_phys
 

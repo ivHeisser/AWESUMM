@@ -766,7 +766,7 @@ CONTAINS
     
 #ifdef MULTIPROC
     ! 1) test if it is enough storage in the DB to keep there the data required for the interpolation
-    CALL DB_GET_PARAMETER (n_var_of_DB)
+    CALL DB_GET_N_VALUES (n_var_of_DB)
     error = .FALSE.
     IF (interpolation_order.EQ.3) THEN
        IF (var_size*(1+dim).GT.n_var_DB) error = .TRUE.

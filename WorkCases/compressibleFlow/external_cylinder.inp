@@ -27,8 +27,8 @@ coord_min = 0.5, 0.0, -5.0	#  XMIN, YMIN, ZMIN, etc
 #coord_max =  2.4555, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
 coord_max =  2.06, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 4              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
 J_MX = 7            	#  J_MX
@@ -47,7 +47,7 @@ M_vector = 10,6,4	#  Mx, etc
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0
-coordinate_adapt_scale = 0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
+coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -175,7 +175,7 @@ t_end = 2.50000e+02	#  tend
 dt = 1.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 2.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -336,8 +336,9 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 ########## EXTRA VARIABLES ##########
     adaptden = 0  # adapt on density
     denScale = 1.0
-    adaptmom = 1  # adapt on momentum
+    adaptmom = 2  # adapt on momentum
     momScale = 1.0
+    vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
     adapteng = 2  # adapt on energy
     engScale = 1.0
     adaptspc = 0  # adapt on species equations
@@ -379,6 +380,12 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    
+    saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
+      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
+      fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
+
 #####################################
 
 ############## Additional Planes #################

@@ -38,7 +38,7 @@
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer_
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node_
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node_
-#define DB_GET_PARAMETER db_get_parameter_
+#define DB_GET_N_VALUES db_get_n_values_
 #define DB_GET_PROC_BY_COORDINATES db_get_proc_by_coordinates_
 #define DB_INTERPOLATE db_interpolate_
 #define DB_MAKE_AMR db_make_amr_
@@ -84,7 +84,7 @@
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node
-#define DB_GET_PARAMETER db_get_parameter
+#define DB_GET_N_VALUES db_get_n_values
 #define DB_GET_PROC_BY_COORDINATES db_get_proc_by_coordinates
 #define DB_INTERPOLATE db_interpolate
 #define DB_MAKE_AMR db_make_amr
