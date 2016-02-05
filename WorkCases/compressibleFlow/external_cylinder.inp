@@ -47,7 +47,7 @@ M_vector = 10,6,4	#  Mx, etc
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0
-coordinate_adapt_scale = 0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
+coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -264,6 +264,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     denScale = 1.0
     adaptmom = 2  # adapt on momentum
     momScale = 1.0
+    vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
     adapteng = 2  # adapt on energy
     engScale = 1.0
     adaptspc = 0  # adapt on species equations
@@ -307,9 +308,9 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-      exp_avg_coeff = 0.99998   #   exp_avg_coeff: exponential moving average coefficint (Reynolds Avg)
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
-      fluct_scales_vel = T     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
+      fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 
 #####################################
 
@@ -350,7 +351,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 ########################################
 
 ###########Hyperbolic Module############
-    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 

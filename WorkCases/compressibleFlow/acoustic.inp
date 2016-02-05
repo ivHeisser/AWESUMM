@@ -48,6 +48,7 @@ M_vector = 4,4,4	#  Mx, etc
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 0,0,0
+coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -67,7 +68,7 @@ N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -261,6 +262,7 @@ zone_thickness = 1.0, 1.0, 1.0, 1.0, 1.0, 1.0
     denScale = 1.0
     adaptmom = 1  # adapt on momentum
     momScale = 1.0
+    vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
     adapteng = 0  # adapt on energy
     engScale = 1.0
     adaptspc = 0  # adapt on species equations
@@ -302,6 +304,12 @@ zone_thickness = 1.0, 1.0, 1.0, 1.0, 1.0, 1.0
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    
+    saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
+      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
+      fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
+
 #####################################
 
 ############## Additional Planes #################

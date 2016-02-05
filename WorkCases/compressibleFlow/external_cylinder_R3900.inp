@@ -264,6 +264,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     denScale = 1.0
     adaptmom = 1  # adapt on momentum
     momScale = 1.0
+    vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
     adapteng = 2  # adapt on energy
     engScale = 1.0
     adaptspc = 0  # adapt on species equations
@@ -301,6 +302,12 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    
+    saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
+      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
+      fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
+
 #####################################
 
 ############## Additional Planes #################

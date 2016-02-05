@@ -46,6 +46,7 @@ M_vector = 5,5,5	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 #transform_dir = 0,1,0
+coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -429,6 +430,12 @@ buff_thick = 0.1
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    
+    saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
+      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
+      fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
+
 #####################################
 
 ############## Additional Planes #################
