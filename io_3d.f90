@@ -1222,7 +1222,7 @@ CONTAINS
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
-    PRINT *, 'u_variable_names 0:',u_variable_names( : )
+    !PRINT *, 'u_variable_names 0:',u_variable_names( : )
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -1233,7 +1233,6 @@ CONTAINS
        END IF
     END IF
     !============== GENERAL SECTION END ===========================================================
-
 
     
     !-----------------------------------------
@@ -1478,6 +1477,7 @@ CONTAINS
     INTEGER :: counter_tmp                               ! loop counter for 'read indx_DB'
 !#endif
     
+   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
 
     NULLIFY(scl_rst_file)
     NULLIFY(indx_DB_ptr)
@@ -2020,15 +2020,19 @@ CONTAINS
        ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
        CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
     END IF
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
-       ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
+    !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+    !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !END IF
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly_local)  ) THEN
+       ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )  ! ERIC: updated to reflect deprecation 
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
-    
+
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
-    CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
+    CALL RES_READ( it_2, n_var_wlt_fmly_local, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
 
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
@@ -2059,7 +2063,7 @@ CONTAINS
           CALL RES_READ( it_2, u_slot, 1_4 )
 
           found = .FALSE.
-          PRINT *, 'u_variable_names 1:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 1:',u_variable_names( : ), tmp_name_str
 
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
@@ -2080,7 +2084,7 @@ CONTAINS
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names1  : ', u_variable_names
           END IF
-          PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
        END DO
        scl_global = scl
        DO ie = 1,  n_var
@@ -2089,7 +2093,7 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       PRINT *, 'u_variable_names 3:',u_variable_names( : ), tmp_name_str
+       !PRINT *, 'u_variable_names 3:',u_variable_names( : ), tmp_name_str
 
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
@@ -2119,7 +2123,7 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
 
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
@@ -2133,7 +2137,7 @@ CONTAINS
                 i = i+1
              END IF
              !PRINT *,' found i', found, i
-             PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
         END DO
 
           IF( found ) THEN  ! If the variable is found
@@ -2155,7 +2159,7 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
-             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
+             !IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
 
           num_4 = nwlt_tmp
@@ -2858,6 +2862,7 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
+   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
     
     NULLIFY(scl_rst_file)
     NULLIFY(indx_DB_ptr)
@@ -2876,7 +2881,6 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD))  do_clean_ic_dd = CLEAN_IC_DD
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
 
-    
     
     ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
     len_uvars       = len_uvars__aux_2__global
@@ -3051,15 +3055,19 @@ CONTAINS
        ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)                             ! 04/03/2006: Oleg's change
        CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
     END IF
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
-       ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )               ! 04/03/2006: Oleg's change
-       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !IF( .NOT. ALLOCATED(n_var_wlt_fmly)  ) THEN
+    !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )               ! 04/03/2006: Oleg's change
+    !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    !END IF
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly_local)  ) THEN
+       ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )               ! ERIC: updated to reflect deprection 
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
     
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                  ! scl(1:n_var_rst_file)
-    CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
+    CALL RES_READ( it_2, n_var_wlt_fmly_local, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
 
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
@@ -3093,7 +3101,7 @@ CONTAINS
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
              !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
-             PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
              IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
@@ -3107,7 +3115,7 @@ CONTAINS
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
+             !PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
           END IF
        END DO
        scl_global = scl
@@ -3117,7 +3125,7 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       PRINT *, 'u_variable_names 9:',u_variable_names( : )
+       !PRINT *, 'u_variable_names 9:',u_variable_names( : )
 
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
@@ -3148,10 +3156,12 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
              !!PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. &
+             IF( do_read_all_vars ) THEN !.OR. &
+                found = .TRUE. 
+                num_found = num_found+1
                  !( INDEX(TRIM(ADJUSTL(u_variable_names(i))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
                  !    LEN_TRIM(ADJUSTL(u_variable_names(i)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
-                 ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+             ELSE IF ( ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
                 found = .TRUE. 
                 num_found = num_found+1
              ELSE
@@ -3159,7 +3169,7 @@ CONTAINS
              END IF
              !PRINT *,' found i', found, i
           END DO
-          PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
@@ -3182,15 +3192,18 @@ CONTAINS
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
-          IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
-             UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+          IF( ALLOCATED( u_variable_names ) ) THEN
+            IF  ( INDEX(TRIM(ADJUSTL('DOMAINFORMATLAB')), TRIM(ADJUSTL(u_variable_names(1))))==1 .AND. LEN_TRIM(ADJUSTL('DOMAINFORMATLAB'))==LEN_TRIM(ADJUSTL(u_variable_names(1))) )   THEN
+              UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
+            END IF
           END IF
-          PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
+          !PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
 
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
-          IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+          ! ERIC: why is this subroutine called twice?  This is attempting to register vars again
+          IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
              !CALL register_var( tmp_name_str, .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
             CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
           END IF
@@ -3211,7 +3224,7 @@ CONTAINS
        !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
        
-       IF( do_read_all_vars ) CALL setup_mapping()
+       IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) CALL setup_mapping()
 
        IF (verb.GE.2) THEN
           DO i = 1,  len_uvars
@@ -3864,7 +3877,7 @@ CONTAINS
 
        call input_integer ('j_additional_points',j_additional_points,'stop', &
          ' j_additional_points - level at which points are added')
-       j_additional_lines = MIN(j_additional_lines,j_mx)
+       j_additional_points = MIN(j_additional_points,j_mx)
        
        call input_integer ('n_additional_points',n_additional_points,'stop', &
          ' n_additional_points - number of additional points to be added')
@@ -5000,6 +5013,8 @@ CONTAINS
     INTEGER   ::  version ! file format version number
     INTEGER :: alloc_stat
    
+    INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
+
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
@@ -5250,12 +5265,16 @@ CONTAINS
           ALLOCATE ( scl_global(1:n_var_rst_file), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
           CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_0', n_var_rst_file )
        END IF
-       IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
-          ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
-          CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_0', n_var_rst_file )
+       !IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
+       !   ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+       !   CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_0', n_var_rst_file )
+       !END IF
+       IF( .NOT. ALLOCATED(n_var_wlt_fmly_local) ) THEN
+          ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )  ! ERIC: updated to reflect deprecation 
+          CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_0', n_var_rst_file )
        END IF
        READ (10)  scl(1:n_var_rst_file); scl_global = scl
-       READ (10)  n_var_wlt_fmly(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
+       READ (10)  n_var_wlt_fmly_local(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
 
        WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
@@ -5686,7 +5705,7 @@ CONTAINS
     
     IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
     IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
-    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
+    !IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
     IF (ALLOCATED(xx)) DEALLOCATE (xx)
     IF( ALLOCATED(indx_DB) ) CALL deallocate_indx_DB
     
