@@ -2028,7 +2028,7 @@ CONTAINS
        ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )  ! ERIC: updated to reflect deprecation 
        CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
-    
+
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
@@ -2135,6 +2135,7 @@ CONTAINS
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
+             !PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
 
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
@@ -2180,6 +2181,7 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
+             !IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
 
           num_4 = nwlt_tmp
