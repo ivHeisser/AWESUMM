@@ -75,7 +75,7 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       }
       // allocate coordinates
       // xx.resize(g->DIM_NUM);
-      for ( i=0; i<g->DIM_NUM; ++i) xx[i] = 0;
+      for ( i=0; i<g->DIM_NUM; ++i) xx[i] = NULL;
       break;
     }
   default:
@@ -85,10 +85,15 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 
 //-----------------------------------------------------------------------------------
 AMR::~AMR () {
-  for (int i=0; i<g->DIM_NUM; ++i)
-    delete [] xx[i];
-  if (ielem)
-    delete [] ielem;
+  for (int i=0; i<g->DIM_NUM; ++i) {
+    if( xx[i] ) {
+      delete [] xx[i];
+      xx[i] = NULL;
+    }
+  }
+
+  if (ielem) delete [] ielem;
+  ielem = NULL;
 }
 
 //-----------------------------------------------------------------------------------
@@ -326,12 +331,14 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
     fprintf(stderr,  "Error: opening file: %s\n", q_file.c_str());
     exit(1);
   }
-  
-  printf ("Opening ");
-  if ( is_binary ) printf ("binary ");
-  else             printf ("ASCI ");
-  printf ("files %s.[xyz,q] ... ",c);
-  fflush (stdout);
+ 
+  if ( g->par_rank == 0 ) { 
+    printf ("Opening ");
+    if ( is_binary ) printf ("binary ");
+    else             printf ("ASCI ");
+    printf ("files %s.[xyz,q] ... ",c);
+    fflush (stdout);
+  }
   
   // count the number of points
   set_points_plot3d (0);
@@ -519,7 +526,7 @@ void AMR::write_amr (const char* c, const char* file_type) {
 
 
 
-  std::string filename = c;
+  std::string filename ( c );
   filename += ".vtk";                         // VTK extension
   const bool
     is_binary = ( file_type[0] == 'b' );
@@ -529,11 +536,16 @@ void AMR::write_amr (const char* c, const char* file_type) {
     fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
     exit(1);
   }
-  printf ("Opening ");
-  if ( is_binary ) printf ("binary ");
-  else             printf ("ASCI ");
-  printf ("file %s ... ",filename.c_str());
-  fflush (stdout);
+  if ( g->par_rank == 0 ) { 
+    printf ("Opening ");
+    if ( is_binary ) printf ("binary ");
+    else             printf ("ASCI ");
+    printf ("file %s ... ",filename.c_str());
+#ifdef MULTIPROC
+    printf(" (%d processes). Proc0: ", g->par_size );
+#endif
+    fflush (stdout);
+  }
   
   fprintf (f, "# vtk DataFile Version 3.0\n");            // write VTK header
   fprintf (f,  "# %s\n",string_header.c_str());           // ...
@@ -552,9 +564,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
     fprintf (f,  "POINTS %10d float\n", size);            // Assume real coordinates
   set_points (f, is_binary);                              // write VTK points, set size
 #ifdef EBUG_AMR
-  printf ("%d ",size);
+  if ( g->par_rank == 0 ) printf ("%d ",size);
 #endif
-  printf ("points ... ");
+  if ( g->par_rank == 0 ) printf ("points ... ");
   fflush (stdout);
   fgetpos (f,&end_pos);
   fsetpos (f,&points_pos);
@@ -578,18 +590,20 @@ void AMR::write_amr (const char* c, const char* file_type) {
       MULT = 9;             // VTK_VOXEL
   
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);
+printf("about to set cells on proc %d/n", g->par_rank);
   set_cells (f, is_binary);                               // write VTK cells, count them
+printf("FINISH set cells on proc %d", g->par_rank);
   fgetpos (f,&end_pos);
   fsetpos (f,&cells_pos);
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);    // print actual number of cells
   fsetpos (f,&end_pos);                                      // continue
 #ifdef EBUG_AMR
-  printf ("%d ",cells);
+  if ( g->par_rank == 0 ) printf ("%d ",cells);
 #endif
-  printf ("cells ... ");
+  if ( g->par_rank == 0 ) printf ("cells ... ");
   fflush (stdout);
 
-  printf ("data ... ");
+  if ( g->par_rank == 0 ) printf ("data ... ");
   fflush (stdout);
   set_point_data (f, is_binary);
   
@@ -599,7 +613,8 @@ void AMR::write_amr (const char* c, const char* file_type) {
   box_list.clear ();
   next_box_list.clear ();
 
-  printf ("done\n");
+  printf ("Proc %d/%d wrote %d cells\n", g->par_rank, g->par_size, cells );
+  
   fflush (stdout);
   // Set internal AMR state ready for another writing
   size = 0;
@@ -964,7 +979,7 @@ inline int AMR::htonl( int a ) {
 // call from AMR::interpolate (format==3)
 // Ensight Gold format (format==4)
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
-  
+
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))           // called from 2-3D section only
     return;
   
@@ -975,6 +990,8 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     create_box_tree(1);                                  // compute tll_info
   else
     create_box_tree();                                   // create boxes, set AMR::cells
+  box_list.clear ();
+  next_box_list.clear ();
 
 #ifdef EBUG_AMR
   int a=0;

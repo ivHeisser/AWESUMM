@@ -273,6 +273,7 @@ CONTAINS
         CALL pre_init_DB
         
 #ifdef MULTIPROC
+        ! Stop at pre-initialization
         RETURN
 #endif     
     END IF
@@ -283,7 +284,7 @@ CONTAINS
     DO i=1,dim
         xyzlimits(1,i) = xx(0,i)
         xyzlimits(2,i) = xx(nxyz(i),i)
-        IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
+        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
     END DO
     
         
@@ -291,7 +292,7 @@ CONTAINS
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
             j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
-    WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
+    !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
 
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
@@ -354,7 +355,7 @@ CONTAINS
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
-    INTEGER*8 :: ii, i_p(0:dim), i_pm(0:dim)                                                                           !AR 2/23/2011! added by AR
+    INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                                      !AR 2/23/2011! added by AR
           
          
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
@@ -389,7 +390,6 @@ CONTAINS
     NULLIFY(add_coord)
     NULLIFY(add_u)
  
-    
     ! set integer variable numbers
     i_level = 0
     i_domain = 0
@@ -486,12 +486,13 @@ CONTAINS
 
     
     ! initialize i_p array for 1d into 3d coordinate transform
-    i_p(0) = 1
-    i_pm(0) = 1
+    i_p(0)    = 1
+    i_p_db(0) = 1
+    i_pm(0)   = 1
     DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
-!!$       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
-       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
+       i_p(i)    = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
+       i_p_db(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
+       i_pm(i)   = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
     END DO
     lev_stat(1:j_lev) = 0
     dom_stat = 0
@@ -650,6 +651,8 @@ CONTAINS
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
+    !  All to all communication: j_max_to_consider not used
+    !  Returns add_coord in db_j_max coordinates
     CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
 #else
     ! db_wrk and others do not have that subroutine
@@ -658,12 +661,15 @@ CONTAINS
     ! add boundary nodes to the current database
     ! (with zero level)
     DO iwlt=1,add_size
-       xyz(1:dim) = INT(MOD(add_coord(iwlt)-1,i_pm(1:dim))/i_pm(0:dim-1))        ! 3D coordinate \in [0..N-1]
+       ! ERIC: these could be on the current j_max_db, NEED TO GENERALLY CLEAN UP THE USE OF J_MAX AND GLOBALS
+       ! xyz is in db_j_max, and i_pm is in j_mx, though i_p is in j_lev (eq db_j_max?)
+       xyz(1:dim) = INT( MOD( add_coord(iwlt)-1,i_p_db(1:dim) )/i_p_db(0:dim-1))        ! 3D coordinate \in [0..N-1]
        
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var) = add_u(1:n_var,iwlt)
        
-       CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
+       !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
+       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
        
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN
@@ -708,32 +714,34 @@ CONTAINS
     
     
     ! statistics
-    IF (i_level.GT.0) THEN
-       ii = j_lev
-       kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+    IF ( par_rank .EQ. 0 ) THEN
+      IF ( par_size .GT. 1 ) PRINT *, 'Proc0 Stats:'
+      IF (i_level.GT.0) THEN
+         ii = j_lev
+         kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+  
+         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
 
-       WRITE(WRITE_NUM_FMT,'(I)') ii
-       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+         WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
+        !WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+              '  number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+      END IF
+      IF (i_domain.GT.0) THEN
+         ii = par_size                                                     ! active length of dom_stat
+         IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
+         kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
 
-       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
-      !WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
-            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
+  
+         WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
+              '  number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
+      END IF
+      IF (add_size.GT.0) THEN
+         WRITE (*,'("  number of boundary nodes:",I8)') add_size
+      END IF
     END IF
-    IF (i_domain.GT.0) THEN
-       ii = par_size                                                     ! active length of dom_stat
-       IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
-       kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
-
-       WRITE(WRITE_NUM_FMT,'(I)') ii
-       WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
-
-       WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
-            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
-    END IF
-    IF (add_size.GT.0) THEN
-       WRITE (*,'(" number of boundary nodes:",I8)') add_size
-    END IF
-
     
     ! clean locals
     IF (ALLOCATED(dom_stat)) DEALLOCATE (dom_stat)
@@ -831,6 +839,8 @@ CONTAINS
        WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
        WRITE (*,'("       res2vis [OPTIONS] [IN_FILE] [TIME_END] [TIME_STEP]")')
        WRITE (*,'("       [mpirun -np [N_PROC]] res2vis -m [PARTITION METHOD] [OPTIONS] ...")')
+       WRITE (*,'(" ")')
+       WRITE (*,'(" ")')
        WRITE (*,'("Convert data from .res file(s) to a visualizable format.")')
        WRITE (*,'(" ")')
        WRITE (*,'("Help options:")')
@@ -842,7 +852,7 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            Required for parallel execution, ignored in serial: ")')
+       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
        WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
        WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
@@ -1020,6 +1030,12 @@ CONTAINS
     RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     ! default values -------
 
+#ifdef MULTIPROC
+    ! Initialize, domain splitting
+    domain_split(:) = 1
+    domain_split(2) = 0
+#endif
+
     i = 1
     name_counter = 0
     DO WHILE ( i.LE.iargc() )
@@ -1145,10 +1161,14 @@ CONTAINS
        IF( par_rank .EQ. 0 ) THEN
           WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")') 
           WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")') 
-          WRITE (*,'("  res2vis to be run on the same number of processors). See help for other options")')
+          WRITE (*,'("  res2vis to be run on the same number of processors).")')
+          WRITE (*,'(" ")')
+          WRITE (*,'("  See res2vis --help for other options")')
           WRITE (*,'(" ")')
        END IF
-       CALL usage_res2vis
+       !CALL usage_res2vis
+        CALL parallel_finalize
+        STOP 1
     END IF
 #endif
     ! --- WARNING ---
@@ -1339,7 +1359,6 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr                                ! (Fortran's native pointer)
 #endif
-    
     
     DO i=1,dim
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN

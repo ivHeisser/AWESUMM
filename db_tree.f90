@@ -46,7 +46,7 @@ MODULE db_tree
   INTEGER*8, DIMENSION(:), ALLOCATABLE :: i_p     
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: ivec
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
-  INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
+  INTEGER, ALLOCATABLE, PRIVATE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx_DB, h_DB
 #ifdef COP_1
   ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
@@ -55,8 +55,8 @@ MODULE db_tree
   PRIVATE :: wgh_df_DB 
 #else
   !         default is undefined and wgh_DB() is an allocatable array
-  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:)
-  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)  
+  REAL(pr), ALLOCATABLE, PRIVATE :: wgh_DB(:,:,:,:,:,:)
+  REAL(pr), ALLOCATABLE, PRIVATE :: wgh_df_DB(:,:,:,:,:,:)  
 #endif
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
@@ -126,8 +126,9 @@ MODULE db_tree
        diagnostics_list_id,    & ! used to check IDs on a given list
        add_plane_DB,           & ! adds plane
        add_line_DB,            & ! adds line
-       add_point_DB              ! adds point
-     
+       add_point_DB,           & ! adds point
+       clean_DB_tree     
+
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
@@ -2616,7 +2617,9 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)  
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
-    
+   
+    NULLIFY(nodebuffer_recv)
+ 
     do_clean = .TRUE.
     IF (PRESENT( CLEAN )) do_clean = CLEAN
     maxlevel = j_mx
@@ -4616,7 +4619,9 @@ CONTAINS
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
     ! buffers for transfer values have been allocated as valuebuffer_to_send/recv(:)
-    
+   
+    NULLIFY(valuebuffer_to_recv_ptr)
+ 
     ! number of active variables
     anvar = COUNT( var(1:var_size) )
 
@@ -4694,7 +4699,9 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)   
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index 
     INTEGER*8, POINTER     :: nodebuffer_recv(:) 
-    
+   
+    NULLIFY(nodebuffer_recv)
+ 
     ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
     procbuffer(0:par_size-1) = 0
     DO proc = 0, par_size-1
@@ -5087,7 +5094,7 @@ CONTAINS
          tree_to_recv(:), tree_to_recv_sorted(:)       ! trees to receive (keep face direction)
     INTEGER :: prbuff(0:par_size-1), &                 ! number of trees to receive from each processor
          startbuff(0:par_size-1), cbuff(0:par_size-1)  ! tmp storage for sorting
-    
+   
     ! nothing to do in serial mode
     IF (par_size.EQ.1) THEN
        add_size = 0
@@ -5269,6 +5276,16 @@ CONTAINS
 #endif
    
   END SUBROUTINE diagnostics_list_id
+
+  SUBROUTINE clean_db_tree()
+    IMPLICIT NONE
+    
+    IF (ALLOCATED(wgh_DB)) DEALLOCATE( wgh_DB )
+    IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
+    IF (ALLOCATED(lh_diff) ) DEALLOCATE(lh_diff)
+    IF (ALLOCATED(lh_wlt) ) DEALLOCATE(lh_wlt)
+
+  END SUBROUTINE clean_db_tree
 
 END MODULE db_tree
 
