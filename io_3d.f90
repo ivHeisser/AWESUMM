@@ -2078,11 +2078,23 @@ CONTAINS
                 exit ! exit loop
              END IF
           END DO
+          IF( .NOT. found ) THEN ! Seach for IC mapped names
+             DO ie2 = 1,  n_var
+                IF( TRIM(ADJUSTL(u_IC_names(ie2))) .EQ.     TRIM(ADJUSTL(tmp_name_str))) THEN
+                   num_4 = nwlt_tmp
+                   CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
+                   scl(ie2) = scl_rst_file(u_slot)
+                   ie_found(ie2) = .TRUE.
+                   found = .TRUE.
+                   IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var  : ', tmp_name_str,' into ', u_variable_names(ie2)
+                   exit ! exit loop
+                END IF
+             END DO
+          END IF
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
-             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names1  : ', u_variable_names
           END IF
           !PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
        END DO
@@ -2138,8 +2150,18 @@ CONTAINS
              END IF
              !PRINT *,' found i', found, i
              !PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
-        END DO
-
+          END DO
+          IF( .NOT. found ) THEN ! Seach for IC mapped names
+             i=1; found = .FALSE.
+             DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
+                IF ( TRIM(ADJUSTL(u_IC_names(i))) .EQ.     TRIM(ADJUSTL(tmp_name_str)) ) THEN
+                   found = .TRUE. 
+                   num_found = num_found+1
+                ELSE
+                   i = i+1
+                END IF
+             END DO
+          END IF
           IF( found ) THEN  ! If the variable is found
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN      ! Diagnostic
                 IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
@@ -2301,7 +2323,6 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
-
     IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
     IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
     NULLIFY(IC_mxyz_global)  
@@ -3112,6 +3133,19 @@ CONTAINS
                 exit ! exit loop
              END IF
           END DO
+          IF( .NOT. found ) THEN  ! Search for variable mapping to read into another var 
+             DO ie2 = 1,  n_var
+                IF( TRIM(ADJUSTL(u_IC_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
+                   num_4 = nwlt_tmp
+                   CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
+                   scl(ie2) = scl_rst_file(u_slot)
+                   ie_found(ie2) = .TRUE.
+                   found = .TRUE.
+                   IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var  : ', tmp_name_str
+                   exit ! exit loop
+                END IF
+             END DO
+          END IF
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
@@ -3170,6 +3204,18 @@ CONTAINS
              !PRINT *,' found i', found, i
           END DO
           !PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
+
+          IF( .NOT. found ) THEN
+             i=1; found = .FALSE.
+             DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+                IF ( ( TRIM(ADJUSTL(u_IC_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+                   found = .TRUE. 
+                   num_found = num_found+1
+                ELSE
+                   i = i+1
+                END IF
+             END DO
+          END IF
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
@@ -5294,6 +5340,17 @@ CONTAINS
                 END IF
              END DO
              IF( .NOT. found ) THEN
+                DO ie2 = 1,  n_var
+                   IF( INDEX(u_IC_names(ie2),TRIM(ADJUSTL(tmp_name_str))) /= 0 ) THEN
+                      READ (10) u(1:nwlt,u_slot)
+                      ie_found(ie2) = .TRUE.
+                      found = .TRUE.
+                      PRINT *, 'Reading var: ', tmp_name_str
+                      exit ! exit loop
+                   END IF
+                END DO
+             END IF
+             IF( .NOT. found ) THEN
                 READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
              END IF
           END DO
@@ -5341,6 +5398,17 @@ CONTAINS
                 END IF
                 !PRINT *,' found i', found, i
              END DO
+             IF( .NOT. found ) THEN
+                i=1; found = .FALSE.
+                DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+                   IF ( INDEX(u_IC_names(i),TRIM(ADJUSTL(tmp_name_str))) /= 0 ) THEN
+                      found = .TRUE. 
+                      num_found = num_found+1
+                   ELSE
+                      i = i+1
+                   END IF
+                END DO
+             END IF
 
              IF( found ) THEN
                 IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN

@@ -3,7 +3,7 @@
 MODULE error_handling
   IMPLICIT NONE
 
-  PUBLIC :: error
+  PUBLIC :: error, print_extrema
 
 CONTAINS  
   !--------------------------------------------------------------------------------------------
@@ -81,5 +81,28 @@ CONTAINS
     END IF
     
   END SUBROUTINE error
+
+
+  ! Diagnostic tool for checking the extrema of an array
+  SUBROUTINE print_extrema ( data_array, nlocal, msg )
+    USE parallel
+    USE precision
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(1:nlocal), INTENT(IN) :: data_array
+    CHARACTER (LEN=*), INTENT(IN)  :: msg     ! messages to display
+    REAL (pr) :: tmp_min, tmp_max
+
+    tmp_min = MINVAL( data_array )
+    tmp_max = MAXVAL( data_array )
+    CALL parallel_global_sum( REALMINVAL=tmp_min )
+    CALL parallel_global_sum( REALMAXVAL=tmp_max )
+    IF( par_rank .EQ. 0 ) THEN
+       WRITE (*,'("  ",A,2X)', ADVANCE='NO') TRIM(msg)
+       WRITE (*,'(2X,A,5X)', ADVANCE='NO') "(MIN/MAX)"
+       WRITE (*,'(2E12.5)', ADVANCE='YES') tmp_min, tmp_max
+    END IF
+
+  END SUBROUTINE print_extrema
 
 END MODULE error_handling

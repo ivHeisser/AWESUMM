@@ -7,10 +7,12 @@ MODULE input_file_reader
 
   IMPLICIT NONE  
 
-  PUBLIC :: start_reader, stop_reader,           & ! global user functions
-       input_string,      input_logical,         & ! of the reader
-       input_integer,     input_real,            & !
-       input_integer_vector, input_real_vector     !
+  PUBLIC :: start_reader, stop_reader,            & ! global user functions
+       input_string,      input_logical,          & ! of the reader
+       input_integer,     input_real,             & !
+       input_integer_vector, input_real_vector,   & !
+       check_highlimit_real, check_lowlimit_real, & ! Check that inputs are rational 
+       check_highlimit_int, check_lowlimit_int      !
   
   LOGICAL, PRIVATE  :: verbose ! print on screen while reading the data from file (set by start_reader() optional parameter VERB)
   LOGICAL, PRIVATE, PARAMETER  :: overwrite_similar = .TRUE.   ! if similar entries are found in the file, use the last one
@@ -515,5 +517,100 @@ CONTAINS
 
   END SUBROUTINE initialize_hash_table
   !-----------------------------------------------------------------
+
+  ! Check the upper limit on a real scalar, throwing an error and exiting upon fail
+  ! input - scalar to check
+  ! name_in - the variable name
+  ! limit - value to compare agains
+  ! comment - comment to print in error message
+  SUBROUTINE check_highlimit_real( name_in, input, limit, comment )
+    USE parallel
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: input, limit
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: comment 
+
+    IF ( input .GT. limit ) THEN
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, '; ', comment
+       WRITE (*,FMT='(1A)') &
+              'Exiting...'
+       CALL parallel_finalize
+       STOP
+    END IF
+
+  END SUBROUTINE check_highlimit_real
+
+  ! Check the lower limit on a real scalar, throwing an error and exiting upon fail
+  ! input - scalar to check
+  ! name_in - the variable name
+  ! limit - value to compare agains
+  ! comment - comment to print in error message
+  SUBROUTINE check_lowlimit_real( name_in, input, limit, comment )
+    USE parallel
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: input, limit
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: comment 
+
+    IF ( input .LT. limit ) THEN
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, '; ', comment
+       WRITE (*,FMT='(1A)') &
+              'Exiting...'
+       CALL parallel_finalize
+       STOP
+    END IF
+
+  END SUBROUTINE check_lowlimit_real
+     
+  ! Check the upper limit on an integer scalar, throwing an error and exiting upon fail
+  ! input - scalar to check
+  ! name_in - the variable name
+  ! limit - value to compare agains
+  ! comment - comment to print in error message
+  SUBROUTINE check_highlimit_int( name_in, input, limit, comment )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: input, limit
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: comment 
+
+
+    IF ( input .GT. limit ) THEN
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_int_format//',1A,'//output_int_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' > ', limit, '; ', comment
+       WRITE (*,FMT='(1A)') &
+              'Exiting...'
+       CALL parallel_finalize
+       STOP
+    END IF
+
+  END SUBROUTINE check_highlimit_int
+
+  ! Check the lower limit on an integer scalar, throwing an error and exiting upon fail
+  ! input - scalar to check
+  ! name_in - the variable name
+  ! limit - value to compare agains
+  ! comment - comment to print in error message
+  SUBROUTINE check_lowlimit_int( name_in, input, limit, comment )
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: input, limit
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: comment 
+
+
+    IF ( input .LT. limit ) THEN
+       WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_int_format//',1A,'//output_int_format//',2A)') &
+               'ERROR on Proc ', par_rank, ': ',  TRIM(name_in), ' = ', input , ' < ', limit, '; ', comment
+       WRITE (*,FMT='(1A)') &
+              'Exiting...'
+       CALL parallel_finalize
+       STOP
+    END IF
+
+  END SUBROUTINE check_lowlimit_int
+
 
 END MODULE input_file_reader
