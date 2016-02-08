@@ -31,10 +31,10 @@ do_Sequential_run       = F
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =3 # Advectionp problem
 
-gamma2= 1.40000000e+00   #  gamma1: component 1
-gamma1= 6.12000000e+00   #6.12000000e+00   #  gamma2: component 2
-pi_inf2= 0.000000e+00	 # pi_inf1: for stiffened-gas EOS
-pi_inf1= 2.491000e+03    #2421.470e+00        #0.158161e+00   # pi_inf2: for stiffened-gas EOS
+gamma1= 1.40000000e+00   #  gamma1: component 1
+gamma2= 6.12000000e+00   #6.12000000e+00   #  gamma2: component 2
+pi_inf1= 0.000000e+00	 # pi_inf1: for stiffened-gas EOS
+pi_inf2= 2.491000e+03    #2421.470e+00        #0.158161e+00   # pi_inf2: for stiffened-gas EOS
 
 startup_flag = 0                 #  flag for stats file
 multi_flag = 1                   #  flag if there is another component (alpha2)

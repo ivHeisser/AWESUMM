@@ -1,4 +1,4 @@
-function [VarName1,VarName4,VarName5,VarName7,VarName8] = importfile_1D(filename, startRow, endRow)
+function [VarName1,VarName2,VarName4,VarName5,VarName7,VarName8] = importfile_1D(filename, startRow, endRow)
 %IMPORTFILE Import numeric data from a text file as column vectors.
 %   [VARNAME1,VARNAME2,VARNAME3,VARNAME4,VARNAME5,VARNAME6,VARNAME7,VARNAME8,VARNAME9,VARNAME10,VARNAME11]
 %   = IMPORTFILE(FILENAME) Reads data from text file FILENAME for the
@@ -65,6 +65,7 @@ fclose(fileID);
 
 %% Allocate imported array to column variable names
 VarName1 = dataArray{:, 1};
+VarName2 = dataArray{:, 2};
 VarName4 = dataArray{:, 4};
 VarName5 = dataArray{:, 5};
 VarName7 = dataArray{:, 7};

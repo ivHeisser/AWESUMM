@@ -35,16 +35,17 @@ steepen_iter =1 # number of steepening
 steepen_CFL =0.1 # CFL steepening
 
 #****************** CASE SPECIFIC PARAMETERES ***********************#
-gamma1= 1.40000000e+00   #  gamma: Specific Heat Ratio
-pi_inf1 = 0.000000e+02	# pi_inf: for stiffened-gas EOS
-gamma2= 1.4000000e+00   #  gamma: Specific Heat Ratio
-pi_inf2 = 0.000000e+02	# pi_inf: for stiffened-gas EOS
-mu21 = 1.00000e+00	# mu2/mu1
+gamma1= 1.4000000e+00   #  gamma: Specific Heat Ratio
+pi_inf1 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
 
-NS=1
+gamma2= 1.4000000e+00   #  gamma: Specific Heat Ratio
+pi_inf2 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
+mu21 = 4.5000000e+01	# mu2/mu1
+
+NS=10
 Re = 1.0000000e+02    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
-Sc = 0.1000000e+00    #  Sc: Schmidt number
+Sc = 0.100000e+00    #  Sc: Schmidt number
 m_visc = 0.00000e+00  # viscosity temp power
 
 delta = 1.00000000e-04	# delta: width of initial condition
@@ -76,7 +77,7 @@ j_mn_init = 3            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 3            		#  J_MN
-J_MX = 3           		#  J_MX
+J_MX = 3          		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
@@ -99,7 +100,7 @@ IJ_ADJ = 1,1,1			# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1		#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  		#  BNDzone
-BCtype = 2             		#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+BCtype = 0             		#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 #*****************************************************************#
 
@@ -114,14 +115,14 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000000e+00   	#  tbeg  
-t_end   = 1000.00000e-00         #  tend  
-dt      = 1.0000000e-01  	#  dt
+t_end   = 1.00000000+03         #  tend  
+dt      = 1.0000000e-02  	#  dt
 dtmax   = 1.0000000e-00 	#  dtmax
 dtmin   = 1.0000000e-09 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-00 	#  dtwrite 1.0000000e-02 
-t_adapt = 0.0000000e+00      	#  when t > t_adapt use an adaptive time step if possible
+t_adapt = 0.0000000e+08      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.8000000e+00 	#  cflmax
+cflmax = 0.1000000e+00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#

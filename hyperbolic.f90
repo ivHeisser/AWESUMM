@@ -179,6 +179,7 @@ CONTAINS
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
     REAL (pr), DIMENSION (n) :: phiMin, vMax
     REAL (pr) :: tmp2
+    REAL (pr), DIMENSION (n) :: Umag
 
 
     CALL get_all_local_h (h_arr)
@@ -187,6 +188,7 @@ CONTAINS
        CALL parallel_global_sum( REALMINVAL=hh(i) )
     END DO
     ! ----------------------------------------------------------------
+
 
     IF(ALLOCATED(visc)) THEN
        IF(SIZE(visc) /= n) THEN
@@ -212,14 +214,14 @@ CONTAINS
           
           ! Take minimum limiter of different integrated variables
           phi_tmp(1:n,idim) = min(limiter(r_for(1:n,idim),n), limiter(r_back(1:n,idim),n))
-          tmp2 = MAXVAL(phi_tmp)
+          !!tmp2 = MAXVAL(phi_tmp)
           tmp2 = abs(maxval(u(1:n,ieq))-minval(u(1:n,ieq)))
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           IF (tmp2.GT.1E-6) THEN
              phi(1:n,idim) = min(phi(1:n,idim),phi_tmp(1:n,idim))
           END IF
        END DO
-       phiMin = min(phiMin,phi(1:n,idim))
+       !!phiMin = min(phiMin,phi(1:n,idim))
    END DO
 
     ! For debugging
@@ -231,10 +233,16 @@ CONTAINS
     ! as conventionally done in flux limited methods
     vMask = 0.0_pr
     ! Use different viscosity in different directions
+    Umag = SQRT(SUM(u(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2))/u(1:n,1)	
+    !!Umag = SQRT(u(1:n,n_var_mom(1))**2 + u(1:n,n_var_mom(2))**2)/u(1:n,1)
+
     DO i=1,dim
-       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
-       !!vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/(u(1:n,neq-1)+u(1:n,1)))+c)*(1.0_pr-phi(1:n,i))	!! Modified to fit the 5eq model
-!       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1)))*(1.0_pr-phi(1:n,i))
+!      vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
+       vMask(1:n,i) = (Umag+c)*(1.0_pr-phi(1:n,i))
+!!     vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/(u(1:n,neq-1)+u(1:n,1)))+c)*(1.0_pr-phi(1:n,i))	!! Modified to fit the 5eq model
+       !!vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))  !! Modified to fit the 5eq model
+       
+       !!vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1)))*(1.0_pr-phi(1:n,i))
     END DO
 !!$    ! Use maximum viscosity in all directions
 !!$    DO i=1,dim

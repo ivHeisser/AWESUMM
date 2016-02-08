@@ -29,7 +29,7 @@ do_Sequential_run       = F
 
 #****************** CASE SPECIFIC PARAMETERES ***********************#
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
-problem_ID =3 # Gas-Liq Riemann problem
+problem_ID =3 # Advectionp problem
 
 gamma2= 1.40000000e+00   #  gamma1: component 1
 gamma1= 6.12000000e+00   #6.12000000e+00   #  gamma2: component 2
