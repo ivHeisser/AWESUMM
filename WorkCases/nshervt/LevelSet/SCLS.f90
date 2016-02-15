@@ -270,7 +270,7 @@ CONTAINS
 
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u, CFL_corr, 200, 0.0_pr, 0.0_pr, 1.0_pr, delta)
-       CALL level_set_correction(u, CFL_corr, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr, delta)
+       ! CALL level_set_correction(u, CFL_corr, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr, delta)
 
     END IF
 
@@ -472,13 +472,13 @@ CONTAINS
     END IF
     IF (IMEXswitch .GE. 0) THEN
 
-       CALL c_diff_fast(u_integrated(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
+    !   CALL c_diff_fast(u_integrated(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
 
        DO ie = 1, 1
 
           do i=1,dim
              !--Conservative 
-             a1(ie,:,i)= -u(:,ie)*vel_field(:,i)
+             a1(ie,:,i)= -u_integrated(:,ie)*vel_field(:,i)
           end do
 
           CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, ng, meth_central, 10, dim, 1, dim)
@@ -527,7 +527,7 @@ CONTAINS
     END IF
     IF (IMEXswitch .GE. 0) THEN
 
-       CALL c_diff_fast(u(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
+!       CALL c_diff_fast(u(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
 
        DO ie = 1, 1
 
@@ -591,7 +591,7 @@ CONTAINS
        !
        ! does not rely on u so we can call it once here
        !
-       CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, -11)
+       CALL c_diff_diag(du, d2u, j_lev, ng, meth_central, meth_central, -11)
 
        DO ie = 1, 1
 
@@ -857,7 +857,7 @@ CONTAINS
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
 
-    ! cfl_out = 1.0_pr ! no CFL condition
+    cfl_out = 1.0_pr !1.0_pr ! no CFL condition
 
   END SUBROUTINE user_cal_cfl
 
@@ -933,13 +933,14 @@ CONTAINS
     IF(ALLOCATED(vel_field)) DEALLOCATE(vel_field)
     ALLOCATE(vel_field(nwlt,1:dim))
 
-    vel_field(:,1)= -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
-    vel_field(:,2)= 2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr      
+    vel_field(:,1)=0.0_pr! -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
+    vel_field(:,2)=0.0_pr! 2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr      
 
   END SUBROUTINE user_pre_process
 
   SUBROUTINE user_post_process
     IMPLICIT NONE
+
 
   END SUBROUTINE user_post_process
 

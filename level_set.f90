@@ -40,6 +40,7 @@ CONTAINS
 
     eps1 =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
 
+    print*,'!--LS Parameters'    
     print*,'dx  =', ' ', MINVAL(h(:,:))    
 
     IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'eps1=', eps1
@@ -58,10 +59,11 @@ CONTAINS
     u_tar(:,1)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
 
     dtau = LS_CFL*eps1
-
-    eta_frac= 0.1_pr   ! eta_frac >= LS_CFL
+    eta_frac= LS_CFL   ! eta_frac = LS_CFL
 
     print*,'eta_LS  =', ' ', dtau/eta_frac 
+    print*,'dtau    =', ' ', dtau 
+    print*,'!---'    
 
     DO j=1,LS_steps
        ! hmin = MINVAL(h_arr(1:dim,:))
