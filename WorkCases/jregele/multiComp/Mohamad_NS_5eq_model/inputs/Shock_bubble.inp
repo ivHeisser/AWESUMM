@@ -18,7 +18,7 @@ file_gen = '2D_shock_bubble.'
 
 #******************** IC_RESTART OPTIONS **************************#
 
-IC_restart_mode 	= 2   #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_restart_mode 	=0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/2D_shock_bubble.0007.p0.res'
 IC_restart_station 	= 7   #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
@@ -30,7 +30,7 @@ do_Sequential_run       = F
 #****************** CASE SPECIFIC PARAMETERES ***********************#
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =4 # Shock bubble interaction
-STEEPEN_flag = 1 # if you want to steepen the interface or not
+STEEPEN_flag = 0 # if you want to steepen the interface or not
 
 steepen_iter = 1 # number of steepening
 steepen_CFL = 0.1 # CFL steepening
@@ -45,10 +45,16 @@ pi_inf1 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
 gamma2= 1.67000000e+00   #  gamma: Specific Heat Ratio
 pi_inf2 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
 
-Re = 2.0000000e+04    #  Re: Reynolds Number
+mu21 = 1.0000000e+00	# mu2/mu1
+cv21 = 1.0000000e+00    # cv2/cv1
+q_T1 = 0.0000000e+00    # q for phase 1- zero for gas
+q_T2 = 0.0000000e+00    # q for phase 2
+
+NS=10
+Re = 1.0000000e+02   #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
-Sc = 1.0000000e+00    #  Sc: Schmidt number
-m_visc = 0.70000e+00  # viscosity temp power
+Sc = 0.100000e+00    #  Sc: Schmidt number
+m_visc = 0.00000e+00  # viscosity temp power
 
 delta = 1.00000000e-04	# delta: width of initial condition
 radius = 0.40000000e-00  # radius: where initial discontinuity lies
@@ -79,7 +85,7 @@ j_mn_init = 2            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             		#  J_MN
-J_MX = 6          		#  J_MX
+J_MX = 5          		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
@@ -184,7 +190,7 @@ hypermodel =2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 1.00000e-03	# eps_low: lower bound error threshold
 eps_high = 1.0000e-01	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
-limiter_type = 2	# limiter_type: Minbee=1, van Leer=2, Superbee=3
+limiter_type = 0	# limiter_type: Minbee=1, van Leer=2, Superbee=3
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 

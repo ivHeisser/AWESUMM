@@ -238,9 +238,9 @@ CONTAINS
 
     DO i=1,dim
 !      vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))
-       vMask(1:n,i) = (Umag+c)*(1.0_pr-phi(1:n,i))
+!!     vMask(1:n,i) = (Umag+c)*(1.0_pr-phi(1:n,i))
 !!     vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/(u(1:n,neq-1)+u(1:n,1)))+c)*(1.0_pr-phi(1:n,i))	!! Modified to fit the 5eq model
-       !!vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))  !! Modified to fit the 5eq model
+       vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1))+c)*(1.0_pr-phi(1:n,i))  !! Modified to fit the 5eq model
        
        !!vMask(1:n,i) = (abs(u(1:n,n_var_mom(i))/u(1:n,1)))*(1.0_pr-phi(1:n,i))
     END DO

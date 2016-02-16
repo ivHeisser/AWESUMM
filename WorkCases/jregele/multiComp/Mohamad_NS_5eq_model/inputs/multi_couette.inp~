@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'multi_couette2D_Y.'
+file_gen = 'multi_couette2D_YY.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -35,18 +35,22 @@ steepen_iter =1 # number of steepening
 steepen_CFL =0.1 # CFL steepening
 
 #****************** CASE SPECIFIC PARAMETERES ***********************#
-gamma1= 1.4000000e+00   #  gamma: Specific Heat Ratio
-pi_inf1 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
+gamma1= 1.400000e+00   #  gamma1: component 1
+gamma2= 1.400000e+00#2.35000000e+00   #6.12000000e+00   #  gamma2: component 2
+pi_inf1= 0.000000e+00	 # pi_inf1: for stiffened-gas EOS
+pi_inf2= 0.0000000e+00 #7.178854e+03    #2421.470e+00        #0.158161e+00   # pi_inf2: for stiffened-gas EOS
+mu21= 4.5000000e+01
 
-gamma2= 1.4000000e+00   #  gamma: Specific Heat Ratio
-pi_inf2 = 0.000000e+03	# pi_inf: for stiffened-gas EOS
-mu21 = 4.5000000e+01	# mu2/mu1
+cv21 = 0.00000e+00#2.5292480e+00
+q_T1 = 0.000000e+00
+q_T2 =0.0000000e+00#!!-1.01001e-02
 
-NS=11
-Re = 1.0000000e+02    #  Re: Reynolds Number
+NS=10
+Re = 5.0000000e+02   #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
 Sc = 0.100000e+00    #  Sc: Schmidt number
 m_visc = 0.00000e+00  # viscosity temp power
+he_cond= 0
 
 delta = 1.00000000e-04	# delta: width of initial condition
 radius = 0.40000000e-00  # radius: where initial discontinuity lies
@@ -72,12 +76,12 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 #*********************** j_lev ************************************#
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.5           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 3            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 3            		#  J_MN
-J_MX = 3          		#  J_MX
+J_MN = 4            		#  J_MN
+J_MX = 4          		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
@@ -93,7 +97,7 @@ uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456      		#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 1111        		#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 2             	#  N_predict
-N_update = 2            	#  N_update
+N_update = 0            	#  N_update
 N_diff = 2             		#  N_diff
 
 IJ_ADJ = 1,1,1			# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -117,12 +121,12 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 t_begin = 0.0000000e+00   	#  tbeg  
 t_end   = 1.00000000+03         #  tend  
 dt      = 1.0000000e-02  	#  dt
-dtmax   = 1.0000000e-00 	#  dtmax
+dtmax   = 1.0000000e-01 	#  dtmax
 dtmin   = 1.0000000e-09 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-00 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e+00 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+08      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.1000000e+00 	#  cflmax
+cflmax = 0.4500000e+00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#

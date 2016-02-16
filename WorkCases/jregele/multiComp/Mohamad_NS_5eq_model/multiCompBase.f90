@@ -276,7 +276,7 @@ SUBROUTINE user_setup_pde (VERB)
             alpha = fun2 - fun4 + fun5 !!fun2 + fun3 - fun6 !! here alpha is alpha1
             
             rho1 = (1.0_pr - 0.0_pr)*(fun2(:) - fun4(:) + fun5(:))
-            rho2 = (1000.0_pr - 0.0_pr)*(fun1(:) - fun3(:) + fun6(:))
+            rho2 = (823.1092415_pr - 0.0_pr)*(fun1(:) - fun3(:) + fun6(:))
  
             !! Can define gamma in another way too:
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1_pr)!! (1.0_pr/(gamma2 - 1.0_pr) - 1.0_pr/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
@@ -286,8 +286,10 @@ SUBROUTINE user_setup_pde (VERB)
             !!(pi_inf2*gamma2/(gamma2 - 1.0_pr) -  pi_inf1*gamma1/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
             !!g_pi_inf = g_pi_inf + pi_inf1*gamma1/(gamma1 - 1.0_pr)
             
+            !!$ find rho*q term: rho1alpha1*q1 + rho2*alpha2*q2
+            fun1(:) = rho1*q_T1 + rho2*q_T2
             p(:) = 1.0_pr*1E-0 !!
-            v(:) = 1.0_pr
+            v(:) = 0.1_pr
          ELSE IF (problem_ID == 8) THEN !! Shock bubble interaction in 1D, Meng and Colonius
               DO i=1,nwlt
                IF (x(i,1) > 20.00_pr) THEN !! post shock condition:
@@ -327,11 +329,26 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_den2)= rho2
          u(:,n_var_alpha) = alpha
          u(:,n_var_vel(1))= (rho1+rho2)*v
-         u(:,n_var_eng)   = p*gamma + g_pi_inf + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
+         u(:,n_var_eng)   = p*gamma + g_pi_inf + fun1 + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
 
       ELSE IF (dim ==2) THEN 
       
-         IF (problem_ID == 10) THEN !! Steepening test problem
+         
+         IF (problem_ID == 10) THEN !! Couette Flow problem
+
+            fun1 = 0.5_pr - 0.5_pr*TANH(10.0_pr*x(:,2))
+            p=1.0_pr
+     
+            rho1 = 1.0_pr*(1.0_pr - fun1)
+            rho2 = 10.0_pr*fun1 !! 841.1032_pr
+            alpha = 1.0_pr - fun1
+            v(:) = 0.0_pr
+ 
+            fun1(:) = rho1*q_T1 + rho2*q_T2 
+            gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
+            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+            
+         ELSE IF (problem_ID == 11) THEN !! Couette Flow problem
 
             fun1 = 0.5_pr - 0.5_pr*TANH(10.0_pr*x(:,2))
             p=1.0_pr
@@ -343,6 +360,7 @@ SUBROUTINE user_setup_pde (VERB)
 
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+
 
          ELSE IF (problem_ID == 0) THEN !! Steepening test problem
             CALL get_all_local_h (h_arr)
@@ -468,7 +486,7 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_alpha)= alpha
          u(:,n_var_vel(1)) = (rho1+rho2)*v
          u(:,n_var_vel(2)) = 0.0_pr!!(rho1+rho2)*v
-         u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
+         u(:,n_var_eng)    = p*gamma + g_pi_inf + fun1(:) + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
          
       END IF
    END IF
@@ -883,13 +901,13 @@ END SUBROUTINE user_algebraic_BC
                    ! ************* Ymin *********************** !
                 ELSE IF( face(2) == -1 ) THEN   ! Entire Ymin face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 10.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 2) THEN 
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 3) THEN 
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      rhs(shift+iloc(1:nloc)) = 10.0_pr!!841.1032_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr*Sc  
+                      rhs(shift+iloc(1:nloc)) = 10.0_pr*Sc!!841.1032_pr*Sc!!1.0_pr*Sc  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -902,9 +920,9 @@ END SUBROUTINE user_algebraic_BC
                    IF(ie == 1) THEN           
                       rhs(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF (ie == 2) THEN 
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!1.0_pr
                    ELSE IF (ie == 3) THEN 
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr 
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF (ie == 4) THEN              
                       rhs(shift+iloc(1:nloc)) = -1.0_pr*Sc!!0.0_pr  
                    ELSE IF (ie == 5) THEN              
@@ -1001,7 +1019,7 @@ END SUBROUTINE user_algebraic_BC
     REAL (pr), DIMENSION(nwlt,dim) :: du_FXshifted_Cdiff, du_FYshifted_Cdiff, du_BXshifted_Cdiff, du_BYshifted_Cdiff
 
     REAL (pr), DIMENSION (ng) :: muT_Xshifted,muT_Yshifted   !! Forwarded values
-    REAL (pr), DIMENSION(nwlt,dim) :: du_Xshifted_Bdiff, du_Yshifted_Bdiff,u_Xshifted,u_Yshifted
+    REAL (pr), DIMENSION(nwlt,dim) :: du_Xshifted_Bdiff, du_Yshifted_Bdiff,u_FXshifted,u_FYshifted,u_BXshifted,u_BYshifted
 
    CALL get_all_local_h (h_arr)
    ! Setting up pressure from the general EOS function
@@ -1014,6 +1032,7 @@ END SUBROUTINE user_algebraic_BC
      v(:,i+1) = u_integrated(:,n_var_vel(i))/u_integrated(:,n_var_den) ! u_i
   END DO
 
+  !! Calculate central differnce
   CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim),  d2u(1:dim+1,:,1:dim) , j_lev, ng, meth, 10, dim+1, 1, dim+1)
 
   muT(:) = u_integrated(:,n_var_alpha) + (1.0_pr - u(:,n_var_alpha))*mu21
@@ -1045,7 +1064,6 @@ END SUBROUTINE user_algebraic_BC
 
     IF (NS == 11 .AND. dim .GE. 2) THEN
        
-   
        !! FORWARD-BACKWARD BIASED FORMULATION OF TRANSPORT TERMS
        CALL c_diff_fast(v(:,1:dim+1), duF(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, 4, 10, dim+1, 1, dim+1)
        CALL c_diff_fast(v(:,1:dim+1), duB(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, 2, 10, dim+1, 1, dim+1)
@@ -1066,10 +1084,10 @@ END SUBROUTINE user_algebraic_BC
        du_Yshifted_Bdiff(:,1) = duB(2,:,1) + d2uFX(1,:,2)*h_arr(2,:)  !! d(du/dx)_B)/dy at (i,j+1)
 
        !!$ Shift velocities for energy terms
-       u_Xshifted(:,1) = v(:,2) + duF(2,:,1)*h_arr(1,:)
-       u_Xshifted(:,2) = v(:,3) + duF(3,:,1)*h_arr(1,:)
-       u_Yshifted(:,1) = v(:,2) + duF(2,:,2)*h_arr(2,:)
-       u_Yshifted(:,2) = v(:,3) + duF(3,:,2)*h_arr(2,:)
+       u_FXshifted(:,1) = v(:,2) + duF(2,:,1)*h_arr(1,:)
+       u_FXshifted(:,2) = v(:,3) + duF(3,:,1)*h_arr(1,:)
+       u_FYshifted(:,1) = v(:,2) + duF(2,:,2)*h_arr(2,:)
+       u_FYshifted(:,2) = v(:,3) + duF(3,:,2)*h_arr(2,:)
        !! Shift alpha for transport terms ( physical viscosity)
        muT_Xshifted(:) = muT(:) + h_arr(1,:)*duF(1,:,1)
        muT_Yshifted(:) = muT(:) + h_arr(2,:)*duF(1,:,2)
@@ -1078,29 +1096,29 @@ END SUBROUTINE user_algebraic_BC
        !! X-momentum Diagonal terms
        Fd(:,1) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*muT_Xshifted(:) - duB(2,:,1)*muT(:)) - 2.0_pr*(du_Xshifted_Bdiff(:,2)*muT_Xshifted(:) - duB(3,:,2)*muT(:)))/h_arr(1,:) 
        !! Energy Diagonal
-       Fd(:,3) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*u_Xshifted(:,1)*muT_Xshifted(:) - duB(2,:,1)*v(:,2)*muT(:)) &
-                                 - 2.0_pr*(du_Xshifted_Bdiff(:,2)*u_Xshifted(:,1)*muT_Xshifted(:) - duB(3,:,2)*v(:,2)*muT(:)))/h_arr(1,:) 
+       Fd(:,3) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*u_FXshifted(:,1)*muT_Xshifted(:) - duB(2,:,1)*v(:,2)*muT(:)) &
+                                 - 2.0_pr*(du_Xshifted_Bdiff(:,2)*u_FXshifted(:,1)*muT_Xshifted(:) - duB(3,:,2)*v(:,2)*muT(:)))/h_arr(1,:) 
        
        !! Y-momentum Diagonal terms
        Fd(:,2) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*muT_Yshifted(:) - duB(3,:,2)*muT(:)) - 2.0_pr*(du_Yshifted_Bdiff(:,1)*muT_Yshifted(:) - duB(2,:,1)*muT(:)))/h_arr(2,:)  
        !! Energy Diagonal
-       Fd(:,3) = Fd(:,3) + 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*u_Yshifted(:,2)*muT_Yshifted(:) - duB(3,:,2)*v(:,3)*muT(:)) &
-                                           - 2.0_pr*(du_Yshifted_Bdiff(:,1)*u_Yshifted(:,2)*muT_Yshifted(:) - duB(2,:,1)*v(:,3)*muT(:)))/h_arr(2,:) 
+       Fd(:,3) = Fd(:,3) + 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*u_FYshifted(:,2)*muT_Yshifted(:) - duB(3,:,2)*v(:,3)*muT(:)) &
+                                           - 2.0_pr*(du_Yshifted_Bdiff(:,1)*u_FYshifted(:,2)*muT_Yshifted(:) - duB(2,:,1)*v(:,3)*muT(:)))/h_arr(2,:) 
 
        !! X-momentum off-Diagonal terms
        Fd(:,1) = Fd(:,1) + 1.0_pr/Re*(duF(2,:,2)*muT_Yshifted(:) - duB(2,:,2)*muT(:) + du_Yshifted_Bdiff(:,2)*muT_Yshifted(:) - duB(3,:,1)*muT(:))/h_arr(2,:)
        !! Energy off-Diagonal
-       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(duF(2,:,2)*u_Yshifted(:,1)*muT_Yshifted(:) - duB(2,:,2)*v(:,2)*muT(:) & 
-                                    + du_Yshifted_Bdiff(:,2)*u_Yshifted(:,1)*muT_Yshifted(:) - duB(3,:,1)*v(:,2)*muT(:))/h_arr(2,:)
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(duF(2,:,2)*u_FYshifted(:,1)*muT_Yshifted(:) - duB(2,:,2)*v(:,2)*muT(:) & 
+                                    + du_Yshifted_Bdiff(:,2)*u_FYshifted(:,1)*muT_Yshifted(:) - duB(3,:,1)*v(:,2)*muT(:))/h_arr(2,:)
        
        !! Y-momentum off-Diagonal terms
        Fd(:,2) = Fd(:,2) + 1.0_pr/Re*(du_Xshifted_Bdiff(:,1)*muT_Xshifted(:) - duB(2,:,2)*muT(:) + duF(3,:,1)*muT_Xshifted(:) - duB(3,:,1)*muT(:))/h_arr(1,:)
        !! Energy off-diagonal
-       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(du_Xshifted_Bdiff(:,1)*u_Xshifted(:,2)*muT_Xshifted(:) - duB(2,:,2)*v(:,3)*muT(:) & 
-                                    + duF(3,:,1)*u_Xshifted(:,2)*muT_Xshifted(:) - duB(3,:,1)*v(:,3)*muT(:))/h_arr(1,:)
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(du_Xshifted_Bdiff(:,1)*u_FXshifted(:,2)*muT_Xshifted(:) - duB(2,:,2)*v(:,3)*muT(:) & 
+                                    + duF(3,:,1)*u_FXshifted(:,2)*muT_Xshifted(:) - duB(3,:,1)*v(:,3)*muT(:))/h_arr(1,:)
        
  
-    ELSE IF (NS == 10 .AND. dim .GE. 2) THEN
+    ELSE IF (NS .EQ. 10 .AND. dim .GE. 2) THEN
        
        !! Central flux based Transport terms (Finite volume like)
        CALL c_diff_fast(v(:,1:dim+1), duF(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, 4, 10, dim+1, 1, dim+1)
@@ -1132,39 +1150,76 @@ END SUBROUTINE user_algebraic_BC
        du_BXshifted_Cdiff(:,1) = du(2,:,2) - d2uFX(1,:,1)*h_arr(1,:)/2.0_pr
        du_BXshifted_Cdiff(:,2) = du(3,:,2) - d2uFX(2,:,1)*h_arr(1,:)/2.0_pr
 
+       !!$ Shift velocities for energy terms
+       u_FXshifted(:,1) = v(:,2) + duF(2,:,1)*h_arr(1,:)/2.0_pr
+       u_FXshifted(:,2) = v(:,3) + duF(3,:,1)*h_arr(1,:)/2.0_pr
+       u_FYshifted(:,1) = v(:,2) + duF(2,:,2)*h_arr(2,:)/2.0_pr
+       u_FYshifted(:,2) = v(:,3) + duF(3,:,2)*h_arr(2,:)/2.0_pr
+
+       u_BXshifted(:,1) = v(:,2) - duB(2,:,1)*h_arr(1,:)/2.0_pr
+       u_BXshifted(:,2) = v(:,3) - duB(3,:,1)*h_arr(1,:)/2.0_pr
+       u_BYshifted(:,1) = v(:,2) - duB(2,:,2)*h_arr(2,:)/2.0_pr
+       u_BYshifted(:,2) = v(:,3) - duB(3,:,2)*h_arr(2,:)/2.0_pr
 
        !! Shift and average alpha for transport terms ( physical viscosity)
-       muT_FavX(:) = muT(:) + h_arr(1,:)*duF(1,:,1)/2.0_pr
-       muT_FavY(:) = muT(:) + h_arr(2,:)*duF(1,:,2)/2.0_pr
+       muT_FavX(:) = muT(:) + h_arr(1,:)*duF(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       muT_FavY(:) = muT(:) + h_arr(2,:)*duF(1,:,2)/2.0_pr*(1.0_pr - mu21)
 
-       muT_BavX(:) = muT(:) - h_arr(1,:)*duB(1,:,1)/2.0_pr
-       muT_BavY(:) = muT(:) - h_arr(2,:)*duB(1,:,2)/2.0_pr
+       muT_BavX(:) = muT(:) - h_arr(1,:)*duB(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       muT_BavY(:) = muT(:) - h_arr(2,:)*duB(1,:,2)/2.0_pr*(1.0_pr - mu21)
 
        !! X-momentum Diagonal terms
        Fd(:,1) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*muT_FavX(:) - duB(2,:,1)*muT_BavX(:))  - &
                                    2.0_pr*(du_FXshifted_Cdiff(:,2)*muT_FavX(:) - du_BXshifted_Cdiff(:,2)*muT_BavX(:)))/h_arr(1,:)
-       
+
+       Fd(:,3) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*muT_FavX(:)*u_FXshifted(:,1)  - duB(2,:,1)*muT_BavX(:)*u_BXshifted(:,1))  - &
+                                   2.0_pr*(du_FXshifted_Cdiff(:,2)*muT_FavX(:)*u_FXshifted(:,1) - du_BXshifted_Cdiff(:,2)*muT_BavX(:)*u_BXshifted(:,1)))/h_arr(1,:)
+
        !! Y-momentum Diagonal terms
        Fd(:,2) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*muT_FavY(:) - duB(3,:,2)*muT_BavY(:))  - &
                                    2.0_pr*(du_FYshifted_Cdiff(:,1)*muT_FavY(:) - du_BYshifted_Cdiff(:,1)*muT_BavY(:)))/h_arr(2,:)
        
+       Fd(:,3) = Fd(:,3) + 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*muT_FavY(:)*u_FXshifted(:,2) - duB(3,:,2)*muT_BavY(:)*u_BXshifted(:,2))  - &
+                                   2.0_pr*(du_FYshifted_Cdiff(:,1)*muT_FavY(:)*u_FXshifted(:,2) - du_BYshifted_Cdiff(:,1)*muT_BavY(:)*u_BXshifted(:,2)))/h_arr(2,:)
+
        !! Off-diagonal terms X-momentum terms
        Fd(:,1) =  Fd(:,1) + 1.0_pr/Re*(muT_FavY(:)*du_FYshifted_Cdiff(:,2) - muT_BavY(:)*du_BYshifted_Cdiff(:,2) + & 
                                        muT_FavY(:)*duF(2,:,2) - muT_BavY(:)*duB(2,:,2))/h_arr(2,:)
        
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(muT_FavY(:)*du_FYshifted_Cdiff(:,2)*u_FYshifted(:,1) - muT_BavY(:)*du_BYshifted_Cdiff(:,2)*u_BYshifted(:,1) + & 
+                                      muT_FavY(:)*duF(2,:,2)*u_FYshifted(:,1) - muT_BavY(:)*duB(2,:,2)*u_BYshifted(:,1))/h_arr(2,:)
        !! Off-diagonal terms Y-momentum terms
-       Fd(:,2) =  Fd(:,2) + 1.0_pr/Re*(muT_FavX(:)*du_FXshifted_Cdiff(:,1) - muT_BavX(:)*du_BXshifted_Cdiff(:,1) + & 
-                                       muT_FavX(:)*duF(3,:,1) - muT_BavX(:)*duB(3,:,1))/h_arr(1,:)
+       Fd(:,2) = Fd(:,2) + 1.0_pr/Re*(muT_FavX(:)*du_FXshifted_Cdiff(:,1) - muT_BavX(:)*du_BXshifted_Cdiff(:,1) + & 
+                                      muT_FavX(:)*duF(3,:,1) - muT_BavX(:)*duB(3,:,1))/h_arr(1,:)
 
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(muT_FavX(:)*du_FXshifted_Cdiff(:,1)*u_FXshifted(:,2) - muT_BavX(:)*du_BXshifted_Cdiff(:,1)*u_BXshifted(:,2) + & 
+                                      muT_FavX(:)*duF(3,:,1)*u_FXshifted(:,2) - muT_BavX(:)*duB(3,:,1)*u_BXshifted(:,2))/h_arr(1,:) 
        
     END IF
    
-    !!$F(:,4,1) = F(:,4,1) - 1.0_pr/Re/Pra/(gamma - 1.0_pr)*du(3,:,1) ! Conduction term in Energy EQ. X
-    !!$F(:,4,2) = F(:,4,2) - 1.0_pr/Re/Pra/(gamma - 1.0_pr)*du(3,:,2) ! Conduction term in Energy EQ. Y
+    IF ( he_cond .EQ.  1) THEN
+       
+       !! kappa or heat condictivity  (use of a variable, muT)
+       muT(:) = u_integrated(:,n_var_alpha) + (1.0_pr - u(:,n_var_alpha))*mu21
+
+       CALL c_diff_fast(Tmp, duF(1,:,1:dim), d2u(1,:,1:dim), j_lev, ng, 4, 10, 1, 1, 1)
+       CALL c_diff_fast(Tmp, duB(1,:,1:dim), d2u(1,:,1:dim), j_lev, ng, 2, 10, 1, 1, 1)
+
+       muT_FavX(:) = muT(:) + h_arr(1,:)*duF(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       muT_BavX(:) = muT(:) - h_arr(1,:)*duB(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       Fd(:,dim+1) = Fd(:,dim+1) + 1.0_pr/Re/Pra/(gamma1 - 1.0_pr)*(duF(1,:,1)*muT_FavX(:) - & 
+                                                                    duB(1,:,1)*muT_BavX(:))/h_arr(1,:) ! Conduction term in Energy EQ. X
+
+       IF (dim .EQ. 2) THEN
+          muT_FavY(:) = muT(:) + h_arr(2,:)*duF(1,:,2)/2.0_pr*(1.0_pr - mu21)
+          muT_BavY(:) = muT(:) - h_arr(2,:)*duB(1,:,2)/2.0_pr*(1.0_pr - mu21)
+          Fd(:,dim+1) = Fd(:,dim+1) + 1.0_pr/Re/Pra/(gamma1 - 1.0_pr)*(duF(1,:,2)*muT_FavY(:) - & 
+                                                                       duB(1,:,2)*muT_BavY(:))/h_arr(2,:) ! Conduction term in Energy EQ. Y
+       END IF
+    END IF
 
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
-
     S(:,n_var_vel(1:dim)) = Fd(:,1:dim)
     S(:,n_var_eng) = Fd(:,dim+1)
 
@@ -1179,9 +1234,16 @@ END SUBROUTINE user_algebraic_BC
        CALL c_diff_fast(F(:,1:n_integrated,j), du(1:n_integrated,:,:), d2u, j_lev, ng, meth, 10,n_integrated , 1, n_integrated) ! du(i,:,k)=dF_ij/dx_k
        DO i = 1, n_integrated
           shift=(i-1)*ng
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j) + S(:,i)  ! - dF_ij/dx_j
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! - dF_ij/dx_j
        END DO
     END DO
+
+ ! Add source terms
+    DO i = 1, n_integrated
+       shift=(i-1)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + S(:,i)  ! - dF_ij/dx_j
+    END DO
+    
     ! Create flux limiter/diffusion for current solution iteration
     IF (hypermodel /= 0) THEN
        c = user_sound_speed(u_integrated,n_integrated,ng)
@@ -1473,33 +1535,42 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, Tmp, c_sound)
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nwlt, neq
   REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_prev, u
-  REAL (pr), DIMENSION (nwlt) :: alpha,gamma, g_pi_inf,rho
+  REAL (pr), DIMENSION (nwlt) :: Paiq,gamma, g_pi_inf
   REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: p_prev, p, c_sound,Tmp
      
   !! find the alpha
-  alpha = u_prev(:,n_var_alpha)
-  rho = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)
+  !!alpha = u_prev(:,n_var_alpha)
+  !!rho = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)
   
   !! find the gamma and gamma*pi_inf
-  gamma(:) = alpha(:)/(gamma1 - 1.0_pr) + (1.0_pr - alpha(:))/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
+  gamma(:) = u_prev(:,n_var_alpha)/(gamma1 - 1.0_pr) + (1.0_pr - u_prev(:,n_var_alpha))/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
 
-  g_pi_inf(:) = alpha(:)*gamma1*pi_inf1/(gamma1 - 1.0_pr) 
-  g_pi_inf(:) = g_pi_inf(:) + (1.0_pr - alpha(:))*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+  g_pi_inf(:) = u_prev(:,n_var_alpha)*gamma1*pi_inf1/(gamma1 - 1.0_pr) 
+  g_pi_inf(:) = g_pi_inf(:) + (1.0_pr - u_prev(:,n_var_alpha))*gamma2*pi_inf2/(gamma2 - 1.0_pr) !! actually :: gamma*pi/(gamma-1)
 
-  !!p_prev(:) = (u_prev(:,n_var_eng) - 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/rho)/gamma
+  !!$ q term
+  Paiq(:) = u_prev(:,n_var_den1)*q_T1 + u_prev(:,n_var_den2)*q_T2
+
+  p_prev(:) = u_prev(:,n_var_eng) - 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u_prev(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,n_var_den)
+  p_prev(:) = (p_prev(:) - g_pi_inf(:) - Paiq(:))/gamma(:)
   
-  p_prev(:) = u_prev(:,n_var_eng) - 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u_prev(:,n_var_vel(1:dim)),DIM=2)/rho
-  p_prev(:) = (p_prev(:) - g_pi_inf(:))/gamma(:)
+  !!$ BIG PI term
+  Paiq(:) = u_prev(:,n_var_alpha)*pi_inf1 +  (1.0_pr - u_prev(:,n_var_alpha))*pi_inf2 
   
-  Tmp(:) = p_prev(:)*gamma + g_pi_inf(:) - alpha(:)*pi_inf1 - (1.0_pr - alpha(:))*pi_inf2
-  Tmp(:) = Tmp(:)/(u_prev(:,n_var_den1)/(gamma1 - 1.0_pr) + u_prev(:,n_var_den2)/(gamma2 - 1.0_pr)*(pi_inf2+1.0_pr)/rho21)
+  Tmp(:) = p_prev(:)*gamma(:) + g_pi_inf(:) - Paiq(:)
+  !!$ Cv term 
+  Paiq(:) = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)*cv21
+  
+  !!$ Finally find temperature using:
+  Tmp(:) = Tmp(:)*(gamma1 - 1.0_pr)/Paiq(:)
   
 !!$    ! Pressure prime term for stiffened gas should be same because gamma and pi_inf are constants for single phase
 !!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,1) &
 !!$                                + 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
   p(:) =  gamma(:)!!
+
   ! Calculate sound speed for ideal gas
-  c_sound = SQRT( (p_prev*(1.0_pr/gamma+1.0_pr)+g_pi_inf/gamma)/rho)
+  c_sound = SQRT( (p_prev*(1.0_pr/gamma+1.0_pr)+g_pi_inf/gamma)/u_prev(:,n_var_den))
   
 END SUBROUTINE user_eos
 
