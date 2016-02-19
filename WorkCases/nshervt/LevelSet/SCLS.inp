@@ -178,11 +178,12 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
-delta = 1.2        # 
+LS_delta = 1.2        # 
+LS_alph = 0.0001    #  parameter controlling th eflatness of m-vector
 N_corr_steps = 1   #  Number of correction steps
-CFL_corr = 0.1     #  CFL in level set correction
-AA = 1.0           #  
-BB = 1.0           #
-CC = 0.0           #
+LS_CFL = 0.1     #  CFL in level set correction
+LS_A = 1.0           #  
+LS_B = 1.0           #
+LS_C = 0.0           #
 
                    # eta_frac = LS_CFL

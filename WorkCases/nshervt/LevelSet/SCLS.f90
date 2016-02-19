@@ -33,25 +33,25 @@ MODULE user_case
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
   REAL (pr) :: T_1    ! Temperature of the lower wall
-  REAL (pr) :: omega  ! Angular velocity
-  REAL (pr) :: delta, AA, BB, CC  ! Used in the additional variable
-  REAL (pr) :: x0, y0, d, eps1   !Geometry information
-  INTEGER :: N_corr_steps  !Number of correction steps
+  !--Geometry and Evolution
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vel_field    ! Velocity field for evolution
+  REAL (pr) :: omega                                      ! Angular velocity
+  REAL (pr) :: x0, y0, d                                  ! Geometry information
+  INTEGER, PARAMETER :: Tdim = 1
+  !--Level Set
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec   ! Normal vector
+  !--Freund Boundary Condition
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
-  REAL (pr) :: CFL_corr    !CFL in level set correction
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vel_field
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
-  REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick  !thickness of buffer region
+  REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick      ! Thickness of buffer region
   REAL (pr), DIMENSION (5) :: buffcvd
   LOGICAL ::  polyconv
   REAL (pr) :: buffU0
   REAL (pr) :: buff_visc
 
-  INTEGER, PARAMETER :: Tdim = 1
 CONTAINS
   ! In user_setup_pde() we setup how many variables are integrated, which are interpolated
-  ! to the next times step and if any exeact solution exists to compare to during the run.
+  ! to the next times step and if any exact solution exists to compare to during the run.
   ! We also set the variable names that are used when the result files are written.
   !
 
@@ -106,12 +106,12 @@ CONTAINS
   !
   ! Set the exact solution for comparison to the simulated solution
   !
-  ! u          - array to fill in the exact solution
-  ! nlocal       - number of active wavelets   
-  ! ne_local        - total number of equations
-  ! t          - time of current time step 
-  ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
-  !                            find the exact solution
+  ! u                           - Array to fill in the exact solution
+  ! nlocal                      - Number of active wavelets   
+  ! ne_local                    - Total number of equations
+  ! t                           - Time of current time step 
+  ! l_n_var_exact_soln_index    - Index into the elements of u for which we need to 
+  !                               find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
@@ -146,15 +146,12 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION(nlocal,4):: df
     REAL (pr), DIMENSION(nlocal):: del
-    REAL (pr) :: t_zero, x1, x2, x3, x4, x5, x6, x7, x8, y1, y2, y3, y4, y5, y6, y7, y8, x_cent, y_cent, r, scl_zal
-    REAL (pr) :: l1, l2, l3, l4, l5, l6, l7
-    REAL (pr), DIMENSION (nwlt) :: ones
-    INTEGER :: i,z,ie
+    REAL (pr) :: t_zero, x1, x2, x3, x4, y1, y2, y3, y4, x_cent, y_cent, r
+    REAL (pr) :: l1, l2, l3
+    INTEGER :: i, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
     EXTERNAL :: DERF
-
-    ones=1.0_pr
 
     !-- Initial value for First variable
 
@@ -164,18 +161,13 @@ CONTAINS
     d  = (xyzlimits(2,2)-xyzlimits(1,2))
     t_zero = 0.0_pr
 
-    CALL get_all_local_h (h_arr)
-    eps1 = delta*MINVAL(h_arr(1:dim,:))
-    CALL parallel_global_sum( REALMINVAL=eps1 )
-
     IF(t_local == 0) t_zero = 1.0e-12_pr
 
     IF (IC_restart_mode == 0 ) THEN  ! If we want to restart and countinue from a res file, it shouldn't read the initial condition. 
 
        !-- circle disk
        DO i =1, nlocal
-          u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*eps1))+1.0_pr)
-          ! u(i,1)= 0.2_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.15_pr))**2)
+          u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
        END DO
 
        ! u(:,n_var_ctrl) = u(:,1)
@@ -258,19 +250,18 @@ CONTAINS
        ! CALL get_all_local_h (h_arr)
 
        ! DO i =1, nlocal
-       !    u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*eps1))+1.0_pr)
+       !    u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
        ! END DO
 
-       !%%%%%%
+       !-- Freund Boundary Condition
        IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
        ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
-
        bndvals(n_integrated,:)                  =  1.0_pr 
-       !%%%%%%
+       !--
 
        !--Smoothing IC with LS equations
-       ! CALL level_set_correction(u, CFL_corr, 200, 0.0_pr, 0.0_pr, 1.0_pr, delta)
-       ! CALL level_set_correction(u, CFL_corr, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr, delta)
+       ! CALL level_set_correction(u, 200, 0.0_pr, 0.0_pr, 1.0_pr)
+       ! CALL level_set_correction(u, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr)
 
     END IF
 
@@ -280,8 +271,8 @@ CONTAINS
   !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
-  ! nlocal      - number of active points
-  ! ne_local       - number of equations
+  ! nlocal    - number of active points
+  ! ne_local  - number of equations
   ! t         - current time
   !
   ! Global variables used
@@ -449,39 +440,27 @@ CONTAINS
     REAL (pr), DIMENSION (ng, ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
-    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u, a1
+    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
-    INTEGER  , DIMENSION (nwlt) :: iloc
-    INTEGER  , PARAMETER :: meth=1
-    INTEGER :: meth_central, i, nloc, ie, shift
-    REAL (pr) :: sign_time
+    INTEGER :: meth_central, i, ie, shift
 
-    !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE   
 
-    ! sign_time=1.0_pr-t
     user_rhs = 0.0_pr
 
     IF (IMEXswitch .LE. 0) THEN
 
-       ! DO ie = 1, 1
-       !    shift = ng*(ie-1)
-       !    user_rhs(shift+1:shift+ng) = 0.0_pr
-       ! END DO
-
     END IF
     IF (IMEXswitch .GE. 0) THEN
-
-    !   CALL c_diff_fast(u_integrated(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
 
        DO ie = 1, 1
 
           do i=1,dim
              !--Conservative 
-             a1(ie,:,i)= -u_integrated(:,ie)*vel_field(:,i)
+             d2u(ie,:,i)= -u_integrated(:,ie)*vel_field(:,i)
           end do
 
-          CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, ng, meth_central, 10, dim, 1, dim)
+          CALL c_diff_fast(d2u(ie,:,1:dim), dv, d2v, j_lev, ng, meth_central, 10, dim, 1, dim)
 
           shift = ng*(ie-1)
           DO i = 1, dim
@@ -489,10 +468,10 @@ CONTAINS
           END DO
 
        END DO
-       !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+       !-- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
-       !--Freund BC, !add artificial convection to bufferzone/obstacle
-       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, LOW_ORDER) 
+       !-- Freund BC, add artificial convection to bufferzone/obstacle
+       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, HIGH_ORDER) 
 
     END IF
 
@@ -505,38 +484,28 @@ CONTAINS
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng , ne) :: u, u_prev_timestep_loc
     REAL (pr), DIMENSION (n) :: user_Drhs
-    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u, a1, du_dummy ! passed when only calculating 1st derivative.
+    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u ! passed when only calculating 1st derivative.
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
-    INTEGER  , DIMENSION (nwlt) :: iloc
-    REAL (pr) :: sign_time
-    INTEGER :: meth_central, i, nloc, ie, shift
+    INTEGER :: meth_central, i, ie, shift
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE 
 
-    ! sign_time=1.0_pr-t
     user_Drhs = 0.0_pr
 
     IF (IMEXswitch .LE. 0) THEN
 
-       ! DO ie = 1, 1
-       !    shift = ng*(ie-1)
-       !    user_Drhs(shift+1:shift+ng) = 0.0_pr
-       ! END DO
-
     END IF
     IF (IMEXswitch .GE. 0) THEN
-
-!       CALL c_diff_fast(u(:,1:ne), du, d2u, j_lev, ng, meth_central, 10, ne, 1, ne)
 
        DO ie = 1, 1
 
           do i=1,dim
              !--Conservative
-             a1(ie,:,i)= -u(:,ie)*vel_field(:,i)
+             d2u(ie,:,i)= -u(:,ie)*vel_field(:,i)
           end do
 
-          CALL c_diff_fast(a1(ie,:,1:dim), dv, d2v, j_lev, ng, meth_central, 10, dim, 1, dim)
+          CALL c_diff_fast(d2u(ie,:,1:dim), dv, d2v, j_lev, ng, meth_central, 10, dim, 1, dim)
 
           shift = ng*(ie-1)
           DO i = 1, dim
@@ -545,14 +514,12 @@ CONTAINS
 
        END DO
 
-       !--Freund BC, !add artificial convection to bufferzone/obstacle
-       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, LOW_ORDER) 
+       !--Freund BC, add artificial convection to bufferzone/obstacle
+       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, HIGH_ORDER) 
 
     END IF
 
   END FUNCTION user_Drhs
-
-
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
@@ -562,11 +529,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng, ne) :: u_p, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng, dim) :: du, d2u
-    REAL (pr), DIMENSION (ne, ng, dim) :: du_prev_timestep
-    REAL (pr), DIMENSION (ne, ng, dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER  , DIMENSION (nwlt) :: iloc
-    INTEGER :: i, nloc, meth_central, ie, shift
-    REAL (pr) :: sign_time
+    ! REAL (pr), DIMENSION (ne, ng, dim) :: du_prev_timestep
+    INTEGER :: i, meth_central, ie, shift
 
     !order is set in calling function
     meth_central  = high_ORDER + BIASING_NONE   
@@ -575,11 +539,6 @@ CONTAINS
     user_Drhs_diag = 0.0_pr
 
     IF (IMEXswitch .LE. 0) THEN
-
-       ! DO ie = 1, 1
-       !    shift = ng*(ie-1)
-       !    user_Drhs_diag(shift+1:shift+ng) = 1.0_pr
-       ! END DO
 
     END IF
     IF (IMEXswitch .GE. 0) THEN
@@ -596,15 +555,13 @@ CONTAINS
        DO ie = 1, 1
 
           shift = ng*(ie-1)
-          DO i = 1, dim
              !--Conservative 
-             user_Drhs_diag(shift+1:shift+ng) =  user_Drhs_diag(shift+1:shift+ng) -du(:,i)* vel_field(:,i)
-          END DO
+             user_Drhs_diag(shift+1:shift+ng) = -SUM(du(:,1:dim)* vel_field(:,1:dim),DIM=2)
 
        END DO
 
        !--Freund BC
-       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, LOW_ORDER)
+       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, HIGH_ORDER)
 
     END IF
 
@@ -697,23 +654,6 @@ CONTAINS
     call input_real ('omega',omega,'stop', &
          ' omega: angular velocity')
 
-    call input_real ('delta',delta,'stop', &
-         ' delta: used in the additional variable')
-
-    call input_real ('AA',AA,'stop', &
-         ' AA: used in the')
-
-    call input_real ('BB',BB,'stop', &
-         ' BB: used in the')
-
-    call input_real ('CC',CC,'stop', &
-         ' CC: used in the')
-
-    call input_real ('CFL_corr',CFL_corr,'stop',' CFL_corr')
-
-    call input_integer ('N_corr_steps',N_corr_steps,'stop', &
-         ' N_corr_steps: Number of correction steps')
-
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
 
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
@@ -737,6 +677,8 @@ CONTAINS
     diffBC = .FALSE.
     IF(buffBC .OR. cnvtBC) call input_logical ('diffBC',diffBC,'stop', &
          'diffBC: T to use diffusive zone damping BCs, F to use algebraic BCs')
+
+    CALL level_set_input
 
   END SUBROUTINE user_read_input
 
@@ -771,7 +713,7 @@ CONTAINS
     DO i =1, nwlt
        u(i,n_var_ctrl) = 10.0_pr!SQRT((normal_vec(i,1))**2+(normal_vec(i,2))**2)!SQRT( du(i,1)**2+du(i,2)**2)  
        ! (1.0_pr-0.5_pr*(1.0_pr-TANH((SQRT((x(i,1)-x0)**2+(x(i,2)-y0)**2)-0.43_pr*d)/0.035_pr)))!0.5_pr*(1.0_pr+TANH(20.0_pr*(ABS(u(i,1)-0.5_pr)-0.4825_pr)))
-       ! u(:,n_var_ctrl)=exp(-((u(:,1)-0.5_pr)/(delta*MINVAL(h_arr(1:dim,:))))**2)
+       ! u(:,n_var_ctrl)=exp(-((u(:,1)-0.5_pr)/(LS_delta*MINVAL(h_arr(1:dim,:))))**2)
        !    u(:,n_var_ctrl) = 0.5_pr*(1.0_pr-TANH((SQRT((x(:,1)-x0)**2+(x(:,2)-y0)**2)-0.35_pr*d)/1.0E-01_pr))
 
        !       u(i,n_var_pressure) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
@@ -857,7 +799,7 @@ CONTAINS
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
 
-    cfl_out = 1.0_pr !1.0_pr ! no CFL condition
+   ! cfl_out = 1.0_pr ! no CFL condition
 
   END SUBROUTINE user_cal_cfl
 
@@ -918,23 +860,20 @@ CONTAINS
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_var) :: up
-    REAL (pr), DIMENSION (nwlt) :: ones
-    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
-    INTEGER, PARAMETER :: meth=1
     INTEGER :: t, i,n,f
     REAL (pr):: dtr
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
     INTEGER :: meth_central, meth_backward, meth_forward
 
-    CALL level_set_correction(u, CFL_corr, N_corr_steps, AA, BB, CC, delta)
+    CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C)
 
     !--Conservative Rotation
-    IF(ALLOCATED(vel_field)) DEALLOCATE(vel_field)
-    ALLOCATE(vel_field(nwlt,1:dim))
+    IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)
+    IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
 
-    vel_field(:,1)=0.0_pr! -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
-    vel_field(:,2)=0.0_pr! 2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr      
+    PRINT *, 'pi =', pi
+    vel_field(:,1)= -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
+    vel_field(:,2)=  2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr  
 
   END SUBROUTINE user_pre_process
 
@@ -1277,7 +1216,7 @@ CONTAINS
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     INTEGER, DIMENSION (dim, 4) :: ixyz
     INTEGER, DIMENSION (4) :: ind_vec
-    INTEGER :: i, j, step, n_res
+    INTEGER :: i, ii, j, step, n_res
     REAL (pr):: s
 
     CALL get_all_local_h (h_arr)
@@ -1311,11 +1250,12 @@ CONTAINS
     !--
 
     area=0.0_pr !initialization
+    ixyz = 0 ! initialization
 
-    step = 2**(j_mx-j_lev)
+    step = 1  !OLEG: you are going through j_lev level, ixyz is indexed on j_lev
 
-    DO i = 1, nxyz(1) - 1
-       DO j = 1, nxyz(2) - 1
+    DO i = 0, nxyz(1) - 1, step !OLEG: it should be 0
+       DO j = 0, nxyz(2) - 1, step !OLEG: it should be 0
           ixyz(1,1) = i
           ixyz(1,2) = i+step
           ixyz(1,3) = i
@@ -1325,13 +1265,18 @@ CONTAINS
           ixyz(2,3) = j+step
           ixyz(2,4) = j+step
 
+          !OLEG: treatment of periodic case, wrapping up indeices
+          DO ii = 1, 4
+             ixyz(1:dim,ii) = (1-prd(1:dim))*ixyz(1:dim,ii) + prd(1:dim)*MOD(ixyz(1:dim,ii)+9*nxyz(1:dim),nxyz(1:dim))
+          END DO
+
           CALL get_indices_by_coordinate(4, ixyz, j_lev, ind_vec, 0)
 
           !--ind_vec indices: 1=i00, 2=i10, 3=i01, 4=i11
 
-          IF (MIN(u(ind_vec(1),1),u(ind_vec(2),1),u(ind_vec(3),1),u(ind_vec(4),1)) .GT. 0.5_pr) THEN
+          IF (MINVAL(u(ind_vec(1:4),1)) .GE. 0.5_pr) THEN !OLEG 0.5 level should be included
              area=area+1.0_pr
-          ELSE IF (MAX(u(ind_vec(1),1),u(ind_vec(2),1),u(ind_vec(3),1),u(ind_vec(4),1)) .LT. 0.5_pr) THEN
+          ELSE IF (MAXVAL(u(ind_vec(1:4),1)) .LT. 0.5_pr) THEN
           ELSE
              ! CALL bicubic (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), C1, C2, C3, C4, n_res)
              CALL bilinear (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
@@ -1342,7 +1287,7 @@ CONTAINS
     area=area*MINVAL(h_arr(1,:))*MINVAL(h_arr(2,:))
   END SUBROUTINE area_calc
 
-  SUBROUTINE bilinear (s, i00, i10, i01, i11, D1, D2, D3, D4, n_res)
+  SUBROUTINE bilinear (s, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
     IMPLICIT NONE
 
     INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
@@ -1375,7 +1320,7 @@ CONTAINS
           ! END IF
        END DO
     END DO
-    s=s/n_res**2
+    s=s/REAL(n_res**2,pr)
 
   END SUBROUTINE bilinear
 
@@ -1458,7 +1403,8 @@ CONTAINS
 
        END DO
     END DO
-    s=s/n_res**2
+    s=s/REAL(n_res**2,pr)
+
   END SUBROUTINE bicubic
 
   SUBROUTINE pre_calc_cubic(C1, C2, C3, C4, n_res)
