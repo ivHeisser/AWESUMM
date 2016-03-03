@@ -67,7 +67,7 @@ J_MX = 2            	#  J_MX
 j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 40,40     	#  Mx, etc
+M_vector = 80,80     	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -178,7 +178,7 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
-LS_delta = 1.2        # 
+LS_delta = 2.0        # 
 LS_alph = 0.0001    #  parameter controlling th eflatness of m-vector
 N_corr_steps = 1   #  Number of correction steps
 LS_CFL = 0.1     #  CFL in level set correction

@@ -151,6 +151,11 @@ CONTAINS
     INTEGER :: i, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
+
+    REAL (pr), SAVE             :: area
+
+
+
     EXTERNAL :: DERF
 
     !-- Initial value for First variable
@@ -261,8 +266,18 @@ CONTAINS
 
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u, 200, 0.0_pr, 0.0_pr, 1.0_pr)
-       ! CALL level_set_correction(u, N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr)
+       do i=1,400
+          CALL level_set_correction(u(:,1), N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr)
 
+          CALL area_calc (u, area)
+
+          IF (par_rank==0) then
+             OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+             WRITE (UNIT=1, FMT=* ), area, t!,l
+             CLOSE(1)
+          end if
+
+       end do
     END IF
 
 
@@ -595,23 +610,13 @@ CONTAINS
     !==============================================
 
     ! Call user_cal_LS_area (u, area)
-    CALL area_calc (u, area)
+    ! CALL area_calc (u, area)
 
-    ! OPEN(UNIT=1, FILE ='file_name_user_stats' , STATUS = 'UNKNOWN', form="FORMATTED") 
-    ! WRITE(1,sformat) t, u_interpolate(i,:)
-
-
-    ! l=pi*0.15_pr**2.0_pr
-    ! print*,'**********'
-    ! print*,l
-    ! print*,'**********'
-
-
-    IF (par_rank==0) then
-       OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), area, t!,l
-       CLOSE(1)
-    end if
+    ! IF (par_rank==0) then
+    !    OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+    !    WRITE (UNIT=1, FMT=* ), area, t!,l
+    !    CLOSE(1)
+    ! end if
 
   END SUBROUTINE user_stats
 
@@ -799,7 +804,7 @@ CONTAINS
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
 
-   ! cfl_out = 1.0_pr ! no CFL condition
+   cfl_out = 1.0_pr ! no CFL condition
 
   END SUBROUTINE user_cal_cfl
 
@@ -872,8 +877,8 @@ CONTAINS
     IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
 
     PRINT *, 'pi =', pi
-    vel_field(:,1)= -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr
-    vel_field(:,2)=  2.0_pr*pi*(x(:,1)-x0)  ! 0.0_pr  
+    vel_field(:,1)= 0.0_pr ! -2.0_pr*pi*(x(:,2)-y0)
+    vel_field(:,2)= 0.0_pr !  2.0_pr*pi*(x(:,1)-x0)
 
   END SUBROUTINE user_pre_process
 

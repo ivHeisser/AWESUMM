@@ -82,7 +82,7 @@ CONTAINS
     u_tar(:)=0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
     dtau = LS_CFL*LS_eps
-    eta_frac= LS_CFL   ! eta_frac = LS_CFL
+    eta_frac=0.0_pr! LS_CFL   ! eta_frac = LS_CFL
 
     print*,'eta_LS  =', ' ', dtau/eta_frac 
     print*,'dtau    =', ' ', dtau 
