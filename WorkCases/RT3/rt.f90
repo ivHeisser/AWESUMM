@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, CFLdiff, maxsos, mydt_orig
+  REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, CFLbaro, CFLdiff, maxsos, mydt_orig
   REAL (pr) :: peakchange, Amp_in, mytol, maxMa, lammag, layertop, layerbot, input_dt, cfldt
   REAL (pr) :: sm_dfac, pert_dfac, smTP_dfac, sm_delta, pert_delta, smTP_delta, sm_deltadel, pert_deltadel, smTP_deltadel
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
@@ -60,10 +60,10 @@ MODULE user_case
   INTEGER :: dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
-  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY  !4extra - this whole line
+  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS, adaptGradY, saveGradY, revgrav, saveDivVel, adaptDivVel, saveBaro, adaptBaro  !4extra - this whole line
   LOGICAL :: same_filename, erase_old, ComboIMEXRK
   CHARACTER (LEN=64)  ::  stat_filebase
-  INTEGER :: nmvt, ncvt(3), nmvl, nnms !4extra - this whole line
+  INTEGER :: nmvt, ncvt(3), nmvl, nnms, ndvl, nbar !4extra - this whole line
   INTEGER, ALLOCATABLE :: ngdy(:) !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: docent, boundY, modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
@@ -146,6 +146,12 @@ CONTAINS
        IF( adaptGradY   .OR. saveGradY   ) n_var_additional = n_var_additional + 1
        ngdy(l) = n_integrated + n_var_additional
     END DO
+
+    IF ( adaptDivVel .OR. saveDivVel  ) n_var_additional = n_var_additional + 1
+    ndvl = n_integrated + n_var_additional
+
+    IF ( adaptBaro .OR. saveBaro  ) n_var_additional = n_var_additional + 1
+    nbar = n_integrated + n_var_additional
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
@@ -243,6 +249,10 @@ CONTAINS
        END DO
     END IF
 
+    IF( adaptDivVel  .OR. saveDivVel  )  WRITE (u_variable_names(ndvl), u_variable_names_fmt) 'DivVel  '
+
+    IF( adaptBaro  .OR. saveBaro  )  WRITE (u_variable_names(nbar), u_variable_names_fmt) 'Baro  '
+
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -274,6 +284,8 @@ CONTAINS
     IF( adaptMagVel  ) n_var_adapt(nmvl,:)                  = .TRUE.
     IF( adaptNormS   ) n_var_adapt(nnms,:)                  = .TRUE.
     IF( adaptGradY   ) n_var_adapt(ngdy(1):ngdy(Nspecm),:) = .TRUE.
+    IF( adaptDivVel  ) n_var_adapt(ndvl,:)                  = .TRUE.
+    IF( adaptBaro    ) n_var_adapt(nbar,:)                  = .TRUE.
 
     !--integrated variables at first time level
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -295,6 +307,8 @@ CONTAINS
     IF( saveMagVel  ) n_var_interpolate(nmvl,:)                   = .TRUE.
     IF( saveNormS   ) n_var_interpolate(nnms,:)                   = .TRUE.
     IF( saveGradY   ) n_var_interpolate(ngdy(1):ngdy(Nspecm),:)  = .TRUE.
+    IF( saveDivVel  ) n_var_interpolate(ndvl,:)                   = .TRUE.
+    IF( saveBaro    ) n_var_interpolate(nbar,:)                   = .TRUE.
 
     !
     ! setup which components we have an exact solution for
@@ -321,6 +335,8 @@ CONTAINS
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
     IF( saveGradY   ) n_var_save(ngdy(1):ngdy(Nspecm)) = .TRUE.
+    IF( saveDivVel  ) n_var_save(ndvl)     = .TRUE.
+    IF( saveBaro    ) n_var_save(nbar)     = .TRUE.
     n_var_req_restart = n_var_save
 
     !
@@ -4897,7 +4913,7 @@ CONTAINS
        WRITE(*,'("*  CFLreport=",E12.5,"         CFLnonl=",E12.5,"   CFLvisc=",E12.5,5x," *")') &
                      CFLreport,CFLnonl,MAX(CFLvisc,CFLthrm,CFLspec)
        WRITE(*,'("*    CFLbuff=",E12.5,"        CFLvy/sr=",E12.5,"   CFLdiff=",E12.5,5x," *")') &
-                     MAX(CFLbffv,CFLbfft,CFLbffs),MAX(CFLvort,CFLmods),CFLdiff
+                     MAX(CFLbffv,CFLbfft,CFLbffs),MAX(CFLvort,CFLmods,CFLbaro),CFLdiff
        WRITE(*,'("*   layertop=",E12.5,"        layerbot=",E12.5,"  layerwid=",E12.5,5x," *")') &
                      layertop, layerbot, layerwidth
        WRITE(*,'("*centlinerho=",E12.5,"       centlineY=",E12.5," centlineX=",E12.5,5x," *")') &
@@ -5155,11 +5171,16 @@ CONTAINS
     call input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
     call input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
     call input_logical ('adaptGradY',adaptGradY,'stop', 'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|')
+    call input_logical ('adaptDivVel',adaptDivVel,'stop','adaptDivVel: Adapt on the divergence of velocity')
+    call input_logical ('adaptBaro',adaptBaro,'stop','adaptBaro: Adapt on the baroclinic term')
     call input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
     call input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
     call input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
     call input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
     call input_logical ('saveGradY',saveGradY,'stop', 'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
+    call input_logical ('saveDivVel',saveDivVel,'stop','saveDivVel: if T adds and saves divergence of velocity')
+    call input_logical ('saveBaro',saveBaro,'stop','saveBaro: if T adds and saves baroclinic term')
+    call input_logical ('revgrav',revgrav,'stop', 'revgrav: if T reverses gravity')
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
  
@@ -5217,6 +5238,7 @@ CONTAINS
     gr_in(:) = 0.0_pr  !g's by species, then dimension
     IF (GRAV) gr_in(1:Nspec) = 1.0_pr
     gr_in(:) = gr_in(:)/Fr**2
+    IF (revgrav) gr_in(:) = -gr_in(:)
 
     MW_in(1) = 1.0_pr+At
     MW_in(2) = 1.0_pr-At
@@ -5599,6 +5621,7 @@ CONTAINS
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
     CHARACTER(LEN=8):: numstrng
+    REAL (pr) :: tmp(nwlt,6)
     
     IF (adaptbuffRe) THEN
        IF (dobuffRe) THEN
@@ -5644,7 +5667,15 @@ CONTAINS
        END DO
        IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS ) THEN
+    IF (adaptBaro .OR. saveBaro) THEN
+       tmp = 0.0_pr
+       tmp(:,1:3-MOD(3,dim)) = grad(u(:,nden),nwlt,j_lev,meth)
+       tmp(:,4:6-MOD(3,dim)) = grad(u(:,nprs),nwlt,j_lev,meth)
+       tmp(:,1:3-MOD(3,dim)) = cross_prod(tmp(:,1:3-MOD(3,dim)),tmp(:,4:6-MOD(3,dim)),nwlt)
+       u(:,nbar) = SQRT(tmp(:,1)**2+tmp(:,2)**2+tmp(:,3)**2)
+       u(:,nbar) = 1/(u(:,nden)**2)*u(:,nbar)
+    END IF
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS .OR. adaptDivVel .OR. saveDivVel ) THEN
        DO i=1,dim
           du(1,:,i) = u(:,nvel(i))/u(:,nden)
        END DO
@@ -5659,9 +5690,11 @@ CONTAINS
     IF (bonusCFL) THEN   !--Updating cfl
        CFLvort = MAXVAL(u(:,nmvt))*dt
        CFLmods = MAXVAL(u(:,nnms))*dt
+       CFLbaro = MAXVAL(u(:,nbar))*dt
        CALL parallel_global_sum(REALMAXVAL=CFLvort)
        CALL parallel_global_sum(REALMAXVAL=CFLmods)
-       cfl = MAX(cfl,CFLvort,CFLmods)
+       CALL parallel_global_sum(REALMAXVAL=CFLbaro)
+       cfl = MAX(cfl,CFLvort,CFLmods,CFLbaro)
        IF (cfl>cflmax) THEN !--Limit time step
           IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
           dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
@@ -5731,8 +5764,9 @@ CONTAINS
     REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
     REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
     INTEGER :: i
+    INTEGER, PARAMETER :: meth=1
 
-    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS .OR. adaptDivVel .OR. saveDivVel) THEN
        tmp = 0.0_pr
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
@@ -5758,6 +5792,9 @@ CONTAINS
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .OR. saveMagVel) THEN
           u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
+       END IF
+       IF( adaptDivVel .OR. saveDivVel) THEN
+          u(:,ndvl) = div( velvec, nwlt, j_lev, meth)
        END IF
     END IF
   END SUBROUTINE bonusvars_vel
@@ -5944,6 +5981,8 @@ CONTAINS
           END IF
           !END IF
        END DO
+
+       IF (adaptDivVel) scl(ndvl) = scl(nnms)!!!scl(nmvt)
        
        !scl_old = scl !save scl for this time step
        startup_init = .FALSE.

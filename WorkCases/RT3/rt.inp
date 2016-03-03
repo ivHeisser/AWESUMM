@@ -78,7 +78,7 @@ IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(
                             # (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 5.000000e+00 	#  tend  
+t_end = 1.000000e+02 	#  tend  
 dt = 1.0000000e-06      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin
@@ -99,7 +99,7 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/rt_wavetest_5.0018.com.res'
+IC_filename = 'results/rt_wavetest.0300/rt_wavetest.0300.com.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data ARE read.
@@ -386,11 +386,15 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
     adaptNormS   = T  # adaptNormS: Adapt on the L2 of Sij
     adaptGradY   = T  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
+    adaptDivVel  = F  # adaptDivVel: Adapt on the divergence of velocity
+    adaptBaro    = T  # adaptBaro: Adapt on the baroclinic term
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = T  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
+    saveDivVel   = F  # saveDivVel: Adapt on the divergence of velocity	
+    saveBaro     = T  # saveBaro: Adapt on the baroclinic term			
 
     bonusCFL = T      #bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity
 #####################################
@@ -417,5 +421,7 @@ docent = F         #docent: T to save cents
     savevisc = T
 
 #######################################
+
+    revgrav = F			# revgrav : if T reverses gravity
 
 ###############################################################################################################################################################
