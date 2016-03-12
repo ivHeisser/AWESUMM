@@ -14,9 +14,9 @@ MODULE Level_Set
 
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), PUBLIC :: LS_eps   !Geometry information
-  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C
+  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C, dtauprint
   REAL (pr) :: LS_delta, LS_CFL, LS_alph
-  INTEGER, PUBLIC :: N_corr_steps  !Number of correction steps
+  INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
 
   PUBLIC :: level_set_correction, level_set_input
 
@@ -40,7 +40,16 @@ CONTAINS
     call input_real ('LS_alph',LS_alph,'default',' LS_alph')
 
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
+    N_corr_steps_init = N_corr_steps
+    call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
+    !--Delete me
+    IF (par_rank==0) THEN
+       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE level_set_input'
+       CLOSE(1)
+    END IF
+    !--
   END SUBROUTINE level_set_input
 
   SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local)
@@ -48,7 +57,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(inout) :: u_level_set
     REAL (pr), DIMENSION (nwlt) :: u_tar
-    REAL (pr), DIMENSION (nwlt) :: scl_fact
+    REAL (pr), DIMENSION (nwlt) :: scl_fact, f_local
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
 
@@ -56,10 +65,13 @@ CONTAINS
     INTEGER, INTENT(in) :: LS_steps
 
     REAL (pr) :: dtau, hmin, eta_frac
-    INTEGER :: i, meth_central, j
+    INTEGER :: i, meth_central, j, Nwlt_intrnl
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE
+    Nwlt_intrnl = Nwlt_lev(j_lev,0)
+    ! PRINT *, 'Nwlt_intrnl=',Nwlt_intrnl,' Nwlt=', nwlt
+    ! PAUSE
 
     LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
 
@@ -73,29 +85,38 @@ CONTAINS
 
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    scl_fact = SQRT( LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*(2.0_pr*u_level_set(:)-1.0_pr)**2) 
+    scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(LS_alph/LS_eps)**2*(2.0_pr*u_level_set(:)-1.0_pr)**2) 
     DO i=1,dim
-       normal_vec(:,i)= LS_eps*du(:,i) /  scl_fact(:)    
+       normal_vec(:,i)= du(:,i) /  scl_fact(:)    
        ! normal_vec(:,i)= du(:,i) / SQRT( SUM(du(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2) 
     END DO
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
     u_tar(:)=0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
     dtau = LS_CFL*LS_eps
-    eta_frac=0.0_pr! LS_CFL   ! eta_frac = LS_CFL
+    dtauprint=dtau
+    eta_frac=  0.0_pr !LS_CFL   ! eta_frac = LS_CFL  
 
     print*,'eta_LS  =', ' ', dtau/eta_frac 
     print*,'dtau    =', ' ', dtau 
     print*,'!---'    
 
+    u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
+       
        ! hmin = MINVAL(h_arr(1:dim,:))
        ! CALL parallel_global_sum( REALMINVAL=hmin )
-       u_level_set(:) =  u_level_set(:) &
-            + (dtau*f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local) &
-            -eta_frac*scl_fact(:)*(u_level_set(:)-u_tar(:)) )/(1.0_pr+eta_frac*scl_fact(:))
+       f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+       u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
+            -eta_frac*scl_fact(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact(1:Nwlt_intrnl))
     END DO
-
+    !--Delete me
+    IF (par_rank==0) THEN
+       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE Level_set_correction'
+       CLOSE(1)
+    END IF
+    !--
   END SUBROUTINE Level_set_correction
 
   FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
@@ -126,7 +147,13 @@ CONTAINS
     DO i = 2, dim
        f_level_set(:) = f_level_set(:) + dv(i,:,i)
     END DO
-
+    !--Delete me
+    IF (par_rank==0) THEN
+       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION f_level_set'
+       CLOSE(1)
+    END IF
+    !--
   END FUNCTION f_level_set
 
 END MODULE Level_Set
