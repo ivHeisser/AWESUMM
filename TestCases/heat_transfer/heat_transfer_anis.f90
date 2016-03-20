@@ -26,6 +26,7 @@ MODULE user_case
   INTEGER n_var_pressure  ! start of pressure in u array
   INTEGER n_var_temp      ! start of temperature 
   INTEGER n_var_error      ! start of error 
+  INTEGER n_var_area      ! start of area 
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Background temperature 
@@ -68,12 +69,14 @@ CONTAINS
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
     CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='T_old'  )
     CALL register_var( 'T_err ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    CALL register_var( 'Area ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
     n_var_pressure  = 0 
     n_var_temp      = get_index('  T    ')  
     n_var_error      = get_index('  T_err    ')  
+    n_var_area      = get_index('  Area    ')  
 
     ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
@@ -470,8 +473,8 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: blending
     REAL (pr) :: polyA, polyB, polyC, polyD
 
-    REAL (pr), PARAMETER :: x_ratio = -0.5_pr
-    REAL (pr), PARAMETER :: y_ratio = 0.5_pr
+    REAL (pr), PARAMETER :: x_ratio = -0.95_pr
+    REAL (pr), PARAMETER :: y_ratio = 0.25_pr
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
@@ -641,6 +644,7 @@ CONTAINS
 
     x_phys(:,:) = user_mapping (nwlt, t )
     u(:,n_var_error) =  exact_fourier_solution( x_phys, t_local, nwlt)
+    u(:,n_var_area) =  dA 
 
   END SUBROUTINE user_additional_vars
 

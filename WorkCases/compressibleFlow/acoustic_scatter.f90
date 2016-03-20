@@ -779,8 +779,8 @@ INTEGER :: int_tmp
     LOGICAL :: dummy(1:n_var)
  
     IF (saveUtil) THEN
-      CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
-      u(:,n_util) = s_ij(:,1) 
+      !CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
+      u(:,n_util) = dA !s_ij(:,1) 
     END IF
     IF (imask_obstacle) u(:,nmsk) = penal
 

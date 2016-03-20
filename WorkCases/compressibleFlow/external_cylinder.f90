@@ -632,8 +632,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (1:nwlt, dim)           :: v
     REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
-    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
-    REAL (pr), DIMENSION(1:dim) :: force 
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress, stress_p, stress_visc
+    REAL (pr), DIMENSION(1:dim) :: force, force_p, force_visc 
     
     INTEGER :: i,idim
 
@@ -649,7 +649,7 @@ END SUBROUTINE user_initial_conditions
     IF( dim .GE. 3 ) cyl_norm(:,3:dim) = 0.0_pr
 
     ! Calculate the normal pressure at each point
-    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
+    p(:) = F_compress * calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
 
     ! Calculate the shear stress
     DO idim = 1,dim
@@ -662,14 +662,18 @@ END SUBROUTINE user_initial_conditions
     DO i = 1,dim*(dim+1)/2
       s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
     END DO
-    DO i = 1,dim 
-      s_ij(:,i) = s_ij(:,i) - p(:) 
-    END DO
+    !DO i = 1,dim 
+    !  s_ij(:,i) = s_ij(:,i) - p(:) 
+    !END DO
 
 
     IF (dim .EQ. 2) THEN
-      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
-      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+      stress(:,1)      = cyl_norm(:,1) * (s_ij(:,1)-p(:)) + cyl_norm(:,2) *  s_ij(:,3)
+      stress(:,2)      = cyl_norm(:,1) *  s_ij(:,3)       + cyl_norm(:,2) * (s_ij(:,2)-p(:)) 
+      stress_p(:,1)    = -cyl_norm(:,1)*p(:) 
+      stress_p(:,2)    = -cyl_norm(:,2)*p(:)
+      stress_visc(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+      stress_visc(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
     ELSE IF (dim .EQ. 3) THEN
       stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
       stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
@@ -677,12 +681,21 @@ END SUBROUTINE user_initial_conditions
     ELSE
       CALL error('Lift/Drag calc only valid for 2D/3D')
     END IF 
-
+    
     IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_p, stress_p, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_visc, stress_visc, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
+    ! Factor of two for the force coefficients
+    force      = 2.0_pr*force
+    force_p    = 2.0_pr*force_p
+    force_visc = 2.0_pr*force_visc
 
     IF (par_rank .EQ. 0) THEN
+      PRINT *, 'Force', force
+      PRINT *, 'Force_P', force_p
+      PRINT *, 'Force_VISC', force_visc
       OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
       WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
       DO idim = 1,dim-1
@@ -691,6 +704,13 @@ END SUBROUTINE user_initial_conditions
       WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
 
     END IF
+
+    ! TEST
+    !stress = 1.0_pr
+    !IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    !PRINT *, 'surface', force
+     
+
 
   END SUBROUTINE user_stats
 
@@ -1207,19 +1227,22 @@ END SUBROUTINE user_initial_conditions
 
           ! Calculate discrete area
           da_line = h(j_line_loc,dir_lines(i_line))
+          !PRINT *, 'da_line_comp',da_line
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
             h_phys = 0.0_pr
             DO idim = 1,dim 
               !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
               h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
             END DO
-            da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            !da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            da_line = SQRT(h_phys) * h(j_line_loc,dir_lines(i_line)) 
 !print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
           END IF
 
           DO ie = 1, ne_local
             result_out(ie) = result_out(ie) + integrand(inwlt(1),ie)* da_line
           END DO
+          !PRINT *, 'da_line',da_line
 
         END IF
       END DO
