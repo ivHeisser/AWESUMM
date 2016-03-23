@@ -61,6 +61,8 @@ MODULE user_case
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
 
+  LOGICAL :: add_extract_planes = .FALSE.
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -755,6 +757,27 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
+    REAL (pr), DIMENSION(nwlt,1:dim) :: x_phys 
+
+    INTEGER :: i
+    INTEGER, DIMENSION (:), ALLOCATABLE :: plane_ids 
+    CHARACTER (LEN=u_variable_name_len), DIMENSION(:), ALLOCATABLE  :: var_names 
+
+    IF ( startup_flag .AND. add_extract_planes ) THEN
+      x_phys(:,:) = user_mapping(nwlt, t )
+
+      ALLOCATE(plane_ids(n_additional_planes-2), var_names(n_var) )
+
+      DO i = 1, n_additional_planes-2
+          plane_ids(i) = i + 2
+      END DO
+      DO i = 1,n_var
+        var_names(i) = u_variable_names(i)
+      END DO
+      CALL extract_planes ( u, x_phys, VAR_NAMES, n_var, 1, plane_ids )
+
+      DEALLOCATE(plane_ids, var_names )
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -831,7 +854,11 @@ END SUBROUTINE user_initial_conditions
 
     ! LES van driest damping parameter
     call input_real ('van_driest_damping',van_driest_damping,'stop',' van_driest_damping: Van Driest number for scaling the eddy viscosity damping function' ) 
- 
+
+    ! Extract additional planes for statistics 
+    call input_logical ('add_extract_planes',add_extract_planes,'default', 'add_extract_planes: extract field values on additional planes')
+
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -1482,5 +1509,153 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE renormalize_density 
 
+
+  !
+  ! Calculate plane statitics
+  !
+  ! u_plane: variables to extract on the planes 
+  ! abscissa: abscissa to plot against, for generality
+  ! var_names: variable names to include in files
+  ! plane_ids: vector of plane ids to extract (allows subset)
+  !
+  SUBROUTINE extract_planes ( u_plane, abscissa, var_names, n_var_loc, n_planes_loc, plane_ids )
+    USE precision
+    USE db_tree
+    USE wlt_vars
+    USE vector_util_mod
+    USE parallel            ! par_size
+    USE variable_mapping 
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: n_var_loc, n_planes_loc
+    REAL (pr), DIMENSION (nwlt,1:n_var_loc), INTENT (IN) :: u_plane
+    REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN) :: abscissa 
+    INTEGER, DIMENSION (n_planes_loc), INTENT (IN) :: plane_ids 
+    CHARACTER (LEN=u_variable_name_len), DIMENSION(n_var_loc)  :: var_names 
+    CHARACTER (LEN=256)  :: plane_filename
+
+    INTEGER :: i_var, i_loc, ii
+    INTEGER :: next_dim1, next_dim2 
+
+    REAL(pr), DIMENSION(:,:), ALLOCATABLE :: extracted_vars, extracted_coords 
+
+    !================= PLANE STATS ====================
+    INTEGER, DIMENSION(dim) :: plane_size
+    REAL (pr) TMPij(nwlt,2*dim), tmp(nwlt)  !tmp for Sij
+
+    INTEGER, DIMENSION(:), ALLOCATABLE :: momN, momSHIFT, dir_line
+    INTEGER :: dir_homog, mom, inwlt(1)
+    INTEGER :: i_plane, j_plane, i_line, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    LOGICAL , SAVE :: start = .TRUE.
+    !==============================================
+
+    INTEGER, PARAMETER :: LOCAL_UNIT = 9324
+
+    !--Calculate statistics on the additional planes
+    IF (additional_planes_active .AND. dim .EQ. 3 ) THEN
+       IF (par_rank.EQ.0) WRITE(*,'("STATISTICS ON THE ADDITIONAL PLANES")')
+
+       j_plane = MIN(j_additional_planes,j_lev)
+       step = MAX(1,2**(j_lev-j_plane))
+       DO idim = 1,dim
+         next_dim1 = MOD(idim,dim) + 1
+         next_dim2 = MOD(idim+1,dim) + 1
+         plane_size(idim) =  (nxyz(next_dim1)/step+1-prd(next_dim1)) * (nxyz(next_dim2)/step+1-prd(next_dim2))
+       END DO
+       ALLOCATE( extracted_vars(n_var_loc,MAXVAL(plane_size)), extracted_coords(dim,MAXVAL(plane_size))  )
+       ALLOCATE(momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes))
+
+
+       DO ii = 1,n_planes_loc!n_additional_planes
+          i_plane = plane_ids(ii)
+          IF ( i_plane .LT. 1 .OR. i_plane .GT. n_additional_planes ) THEN
+             CALL error('Invalid plane ID in EXTRACT_PLANES')
+          END IF
+
+          HOMOG_LOOP: DO idim=1,dim
+             IF(prd(idim) == 1 .AND. idim .NE. dir_planes(i_plane)) THEN
+                dir_homog = idim
+                !dir_homog = 3 
+                EXIT HOMOG_LOOP
+             END IF
+          END DO HOMOG_LOOP
+
+          !IF(prd(dir_planes(i_plane)) /= 1) THEN
+          IF(.TRUE.) THEN
+             DO idim=1,dim
+                IF(idim /= dir_homog .AND. idim /= dir_planes(i_plane)) dir_line(i_plane)=idim
+             END DO
+             i=0
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) <= xyzzone(1,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) < xyzlimits(2,dir_line(i_plane)) )
+                i=i+1
+             END DO
+             momSHIFT(i_plane)=i-1
+             i=nxyz(dir_line(i_plane))/STEP
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) >= xyzzone(2,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) > xyzlimits(1,dir_line(i_plane)) )
+                i=i-1
+             END DO
+             momN(i_plane)=i-momSHIFT(i_plane)
+
+             DO idim = 1, dim
+                ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+             END DO
+             !---------- go through all points on the plane for  j <= j_plane ------------------
+             extracted_vars = 0.0_pr
+             extracted_coords = 0.0_pr
+             ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+             i_loc = 0
+             DO i_line = 1 ,momN(i_plane)
+                ixyz(dir_line(i_plane)) = (momSHIFT(i_plane)+i_line)*STEP
+                DO i=0,nxyz(dir_homog)-prd(dir_homog),STEP
+                   ixyz(dir_homog) = i
+                   i_loc = i_loc + 1
+                   CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+                   IF (proc.EQ.par_rank) THEN
+                      CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+                      DO i_var = 1,n_var_loc
+                         extracted_vars(i_var,i_loc) = u_plane(inwlt(1),i_var)
+                      END DO
+                      DO i_var = 1,dim
+                         extracted_coords(i_var,i_loc) = abscissa(inwlt(1),i_var)
+                      END DO
+                   END IF
+                END DO
+             END DO
+             CALL parallel_vector_sum( REAL=extracted_vars, LENGTH=(plane_size(dir_planes(i_plane))*n_var_loc) )
+             CALL parallel_vector_sum( REAL=extracted_coords, LENGTH=(plane_size(dir_planes(i_plane))*dim) )
+             IF (par_rank.EQ.0)  THEN
+                !---------- write output file for time-average ------------------
+                WRITE(plane_filename,'(A,I4.4,A,I4.4,A)') TRIM(res_path)//TRIM(file_gen),iwrite,'_plane_', i_plane,'.dat'
+                ! Overwrite plane file
+                OPEN (LOCAL_UNIT , FILE = plane_filename, FORM='formatted', STATUS='unknown')
+                WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A1,A11,A2,A12,A2,A12,A2)' ) '%','X',', ','Y ',', ', 'Z',', '
+                DO i_var = 1,n_var_loc-1
+                   WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A12,A2)' ) var_names(i_var), ', ' 
+                END DO
+                WRITE(LOCAL_UNIT ,ADVANCE='YES', FMT='(A12)' ) var_names(n_var_loc) 
+                DO i_loc = 1,plane_size(dir_planes(i_plane))
+                  DO i_var = 1,dim
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(E12.5)' ) extracted_coords(i_var,i_loc) 
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A2)' ) ', ' 
+                  END DO
+                  DO i_var = 1,n_var_loc-1
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(E12.5)' ) extracted_vars(i_var,i_loc) 
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A2)' ) ', ' 
+                  END DO
+                  WRITE(LOCAL_UNIT ,ADVANCE='YES', FMT='(E12.5)' ) extracted_vars(n_var_loc,i_loc) 
+                END DO
+                CLOSE (LOCAL_UNIT)
+             END IF
+
+          END IF
+
+       END DO
+
+       DEALLOCATE( extracted_vars, extracted_coords )
+       DEALLOCATE(momN,momSHIFT,dir_line)
+    END IF
+
+  END SUBROUTINE extract_planes 
+  
 
 END MODULE user_case
