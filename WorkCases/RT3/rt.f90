@@ -39,7 +39,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Rep, Pra, Sc, Fr, Ma, At, Gr, icerfdelta, ictanhdelta, threshforpts, dellen, diffdely, diffdelz, diffvisc, diffcfl, difffac
   INTEGER :: Nspec, Nspecm, methpdic, methpd, mykry, mylen, curspec, diffstab, adddifftype, adddiffvisc, adddiffhiord
-  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
+  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, nlev, BCver, ICver, ptsacross, j_ptsacross, delpts
   INTEGER :: limitj_pts, minpts, ptsdiff, ptsdiffy,ptsdiffz,ptsdifftot
   INTEGER :: sm_j, smTP_j, pert_j
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
@@ -91,7 +91,7 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim + 1 + Nspec      
+    n_integrated = dim + 1 + Nspec       
 
     n_var_additional = 1
 
