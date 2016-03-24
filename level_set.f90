@@ -85,7 +85,7 @@ CONTAINS
 
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(LS_alph/LS_eps)**2*(2.0_pr*u_level_set(:)-1.0_pr)**2) 
+    scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(LS_alph/LS_eps)**2*(2.0_pr*u_level_set(:)-1.0_pr)**24000000) 
     DO i=1,dim
        normal_vec(:,i)= du(:,i) /  scl_fact(:)    
        ! normal_vec(:,i)= du(:,i) / SQRT( SUM(du(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2) 
@@ -93,9 +93,10 @@ CONTAINS
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
     u_tar(:)=0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
+    !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
     dtau = LS_CFL*LS_eps
     dtauprint=dtau
-    eta_frac=  0.0_pr !LS_CFL   ! eta_frac = LS_CFL  
+    eta_frac= LS_CFL   ! eta_frac = LS_CFL 0.0_pr ! 
 
     print*,'eta_LS  =', ' ', dtau/eta_frac 
     print*,'dtau    =', ' ', dtau 
