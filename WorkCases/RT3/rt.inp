@@ -400,12 +400,12 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 #####################################
 
 ########## STATS ##########
-useorgfiles = T      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
-savemyres = T        # savemyres: T to use save myres files in real space
+useorgfiles = F      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
+savemyres = F        # savemyres: T to use save myres files in real space
 layerthresh = 0.01   # layerthresh: threshold for layer width calculation
 ptsdiff = 4          # ptsdiff: points in y and z to calc diffusion layer height, negative to use M_vector
 stat_filebase = 'stats/noname'
-same_filename = T  #use filegen for stat_filebase
+same_filename = F  #use filegen for stat_filebase
 erase_old     = F  #write over existing stat_filebase
 cent_j = 0         #j: level for centerline resolution, <=0 to set equal to  j_mx+cent_j
 docent = F         #docent: T to save cents

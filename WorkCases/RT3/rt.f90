@@ -91,7 +91,7 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim + 1 + Nspec       
+    n_integrated = dim + 1 + Nspec! + 1      
 
     n_var_additional = 1
 
