@@ -95,7 +95,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 1.0000e-02    	#  tbeg  0.2500000e+00
 t_end = 1.00000e+02	#  tend  1.50000e+00
-dt = 2.0000000e-03    #  dt
+dt = 1.0000000e-03    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.00000000e-03	#  dtwrite 1.0000000e-02 
@@ -178,7 +178,7 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
-LS_delta = 4.0     # 
+LS_delta = 2.0     # 
 LS_alph = 1  #  parameter controlling th eflatness of m-vector
 
 N_corr_steps = 5        #  Number of correction steps during user_pre_process

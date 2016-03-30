@@ -711,7 +711,7 @@ CONTAINS
     CALL area_calc (u, area)
 
     IF (par_rank==0) then
-       OPEN(UNIT=1,FILE="LS_stats_dx1e-2_d4.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       OPEN(UNIT=1,FILE="LS_stats_dx1e-2_d2.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
        WRITE (UNIT=1, FMT=* ), area, t!,l
        CLOSE(1)
     end if
