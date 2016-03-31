@@ -91,7 +91,7 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim + 1 + Nspec! + 1      
+    n_integrated = dim + 1 + Nspec + 1      
 
     n_var_additional = 1
 
@@ -173,7 +173,12 @@ CONTAINS
     DO i=1,Nspecm
        nspc(i) = dim+2+i
     END DO
-    nprs = dim+2+Nspec
+    nlev = dim+2+Nspec
+    nprs = dim+3+Nspec
+
+ print*,'%%%%%%%%%%%%%%'
+ print*, nden!, neng, Nspecm, nprs, dim!, nvel(1), nvel(2), nspc(1), nspc(2)
+ print*,'%%%%%%%%%%%%%%'
 
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
@@ -209,6 +214,7 @@ CONTAINS
        WRITE (specnum,'(I8)') l          
        WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
     END DO
+    WRITE (u_variable_names(nlev), u_variable_names_fmt) 'Level Set  '
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
 
     IF (adapttmp .OR. savetmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
@@ -806,6 +812,8 @@ CONTAINS
      DO j=1,Nspecm
         uin(:,nspc(j))=uin(:,nspc(j))*uin(:,nden)  !rho*Y_l
      END DO 
+
+     uin(:,nlev) = uin(:,nspc(1))/uin(:,nden)
 
      IF (savepardom) uin(:,ndom) = REAL(par_rank,pr)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -4335,12 +4343,33 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
+!     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u, dv, d2v
+
+    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u
+    REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
+    INTEGER :: ie, shift, i
+
     INTEGER, PARAMETER :: meth=1
     IF (evolBC) THEN
        CALL internal_rhs(user_rhs,u_integrated,0,1)
     ELSE
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
+
+    ie = nlev 
+
+    do i=1,dim
+       !--Conservative 
+       d2u(ie,:,i)= -u_integrated(:,ie)*u_integrated(:,nvel(i))
+    end do
+
+    CALL c_diff_fast(d2u(ie,:,1:dim), dv, d2v, j_lev, ng, meth, 10, dim, 1, dim)
+
+    shift = ng*(ie-1)
+    DO i = 1, dim
+       user_rhs(shift+1:shift+ng) =  user_rhs(shift+1:shift+ng) + dv(i,:,i)
+    END DO
+
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -4356,11 +4385,27 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u, dv, d2v
+    INTEGER :: ie, shift, i
     IF (evolBC) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
     ELSE
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
+
+    ! ie = nlev 
+
+    ! do i=1,dim
+    !    !--Conservative
+    !    d2u(ie,:,i)= -u(:,ie)*u(:,nvel(i))
+    ! end do
+
+    ! CALL c_diff_fast(d2u(ie,:,1:dim), dv, d2v, j_lev, ng, meth, 10, dim, 1, dim)
+
+    ! shift = ng*(ie-1)
+    ! DO i = 1, dim
+    !    user_Drhs(shift+1:shift+ng) =  user_Drhs(shift+1:shift+ng) + dv(i,:,i)
+    ! END DO
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
     IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -4375,6 +4420,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
+    REAL (pr), DIMENSION (ng, dim) :: du, d2u
     INTEGER :: ie, shift
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -4386,6 +4432,14 @@ CONTAINS
     ELSE
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
+
+    ! CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, -11)
+
+    ! ie = nlev 
+    ! shift = ng*(ie-1)
+    ! !--Conservative 
+    ! user_Drhs_diag(shift+1:shift+ng) = -SUM(du(:,1:dim)* u(:,nvel(1:dim)) ,DIM=2)
+
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
