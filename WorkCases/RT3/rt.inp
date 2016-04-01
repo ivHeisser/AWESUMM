@@ -63,48 +63,7 @@ scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*sc
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 dosymm = 0,1,1          #  dosymm(1:3) => set to 1 to enforce symmetric grid in each direction
-###############################################################################################################################################################
-
-###############################################################################################################################################################
-#  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
-#
-time_integration_method = 3 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
-RKtype = 3                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
-IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 
-                            # 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T1), 11=(332)LTVD(T2)
-                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
-                            # A = A-stable implicit method (R_inf follows in parentheses); L = L-stable implicit method (R_inf = 0)
-                            # TVD = explicit scheme is TVD
-                            # (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems 
-
-t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.000000e+02 	#  tend  
-dt = 1.0000000e-06      #  dt
-dtmax = 1.0000000e-00 	#  dtmax
-dtmin = 1.0000000e-08 	#  dtmin
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
-
-cflmax = 0.5000000e-00 	#  cflmax
-cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
-###############################################################################################################################################################
-
-###############################################################################################################################################################
-#  R e s t a r t     F i l e      I n f o r m a t i o n
-#
-do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
-                                             # Hard restart - restart a previous run (without changing any parameters)
-                                                             # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
-                                                                             # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
-IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/rt_wavetest.0300/rt_wavetest.0300.com.res'
-#IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
-#IC_from_file        = F         # Do a new run with IC from a restart file
-#IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data ARE read.
-#Data_file_format    = F         # T = formatted, F = unformatted
-###############################################################################################################################################################
+#--
 
 ###############################################################################################################################################################
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
@@ -123,7 +82,7 @@ domain_meth  = 3      # domain meth decomposition is based on . . .
                       #           (during restart or in postprocessing only)
 #IC_processors = 1
 #domain_imbalance_tol = 0.75,0.75,0.75
-###############################################################################################################################################################
+#--
 
 ###############################################################################################################################################################
 #  D e b u g     F l a g s
@@ -136,7 +95,7 @@ diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diag
 GMRESflag                 = F      #  GMRESflag
 BiCGSTABflag              = F      #  BiCGSTABflag
 wlog                      = F      #  wlog: elliptic verb
-###############################################################################################################################################################
+#--
 
 ###############################################################################################################################################################
 #  S o l v e r    S e t t i n g s
@@ -165,7 +124,7 @@ tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
-###############################################################################################################################################################
+#--
 
 ###############################################################################################################################################################
 #  F i l t e r    T y p e s
@@ -180,8 +139,7 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
                                 #               10 - u > 2eps_explicit filter + adjecent zone
 mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-###############################################################################################################################################################
-
+#--
 
 ###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s
@@ -199,7 +157,7 @@ kinevisc = 1              # kinevisc: scale mu and kk by density (1=global, 2=us
     polykine = F          # polykine: T to use polynomials for kine zone BCs,  F to use tanh
     kineviscbuff = 0.5    # kineviscbuff: size of buffer until kinevisc is used beyond layertop/bot, <0 to do global 
     kinevisctran = 0.5    # kinevisctran: size of transition for kinevisc
-################################
+#--
 
 ########## NONDIMENSIONALS ##########
 Re  = 5.0000000e+03          #  Re: Reynolds Number
@@ -214,7 +172,7 @@ Rep = 5.0000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 adaptAt = T                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
-#####################################
+#--
 
 ########## VISCOUS BUFFER LAYER ##########
 buffRe      = F            # buffRe: T to change Reynolds number near boundaries
@@ -229,7 +187,7 @@ buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
 buffRed  =  2.00,  0.50,  0.50,  0.50,  1.00     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
-###########################################
+#--
 
 ########## BOUNDARY CONDITIONS ##########
 BCver = 15      # BCver: BCver>0 for wall, BCver<0 for infinite domain... 0=no algebraic BCs, -1=no algebraic BCs 
@@ -273,13 +231,13 @@ diffBC = T     # diffBC: T to use a diffusion zone
    polydiff = F       # polydiff: T to use polynomials for diff zone BCs,  F to use tanh
    buffdfd  =  1.00,  0.50,  2.00,  0.30,  0.30     # buffdfd(1:5): diffusion zone distances
    buffdff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffdff(1:5): diffusion zone distance fractions
-#########################################
+#--
 
 ########## COORDZONE ##########
 Lczn = 0.500000e-00      # Lcoordzn: length of coord_zone on one side
 tfacczn  = -1.000000e-00  # tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification
 itfacczn = -1.100000e-00  # itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0
-###############################
+#--
 
 ########## INITIAL CONDITIONS ##########
 ICver = 3         # ICver: version for IC -> 1:flat no pert
@@ -360,7 +318,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
          smTP_delta = -1.00000e-01    # delta: diffusion width after smoothing, set <0 to use deltadel
          smTP_deltadel = 5.00000e+00  # deltadel: delta/deltaxyz ratio 
             smTP_j = -2               # j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1
-########################################
+#--########################################
 
 ########## EXTRA VARIABLES ##########
     adaptden = F  # adapt on density
@@ -397,9 +355,9 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     saveBaro     = T  # saveBaro: Adapt on the baroclinic term			
 
     bonusCFL = T      #bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity
-#####################################
+#--
 
-########## STATS ##########
+#-- STATS 
 useorgfiles = F      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
 savemyres = F        # savemyres: T to use save myres files in real space
 layerthresh = 0.01   # layerthresh: threshold for layer width calculation
@@ -409,9 +367,13 @@ same_filename = T  #use filegen for stat_filebase
 erase_old     = T  #write over existing stat_filebase
 cent_j = 0         #j: level for centerline resolution, <=0 to set equal to  j_mx+cent_j
 docent = F         #docent: T to save cents
-###########################
+#--
 
-###########Hyperbolic Module############
+#--Level Set parameters
+
+#--
+
+#-- Hyperbolic Module
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
@@ -420,8 +382,6 @@ docent = F         #docent: T to save cents
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
 
-#######################################
+!--
 
     revgrav = F			# revgrav : if T reverses gravity
-
-###############################################################################################################################################################

@@ -19,6 +19,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
+  USE Level_Set
   !
   ! case specific variables
   !
@@ -5553,6 +5554,9 @@ CONTAINS
     IF (NOT(diffBC)) diffcfl=-1.0_pr
 
     CFLnonl=0.1_pr
+
+    CALL level_set_input
+
   END SUBROUTINE user_read_input
 
   SUBROUTINE ptsdelta(localj,delta,isiterf,pts,curx)
@@ -6273,6 +6277,9 @@ CONTAINS
        END IF
        iwriteclean = iwrite-1
     END IF
+
+    CALL level_set_correction(u(:,nlev), N_corr_steps, LS_A, LS_B, LS_C)
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
