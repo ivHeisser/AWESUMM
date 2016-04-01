@@ -318,9 +318,9 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
          smTP_delta = -1.00000e-01    # delta: diffusion width after smoothing, set <0 to use deltadel
          smTP_deltadel = 5.00000e+00  # deltadel: delta/deltaxyz ratio 
             smTP_j = -2               # j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1
-#--########################################
+#--
 
-########## EXTRA VARIABLES ##########
+#------------- EXTRA VARIABLES
     adaptden = F  # adapt on density
     adaptvel = F  # adapt on momentum
     adapteng = F  # adapt on energy
@@ -357,7 +357,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     bonusCFL = T      #bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity
 #--
 
-#-- STATS 
+#------------- STATS 
 useorgfiles = F      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
 savemyres = F        # savemyres: T to use save myres files in real space
 layerthresh = 0.01   # layerthresh: threshold for layer width calculation
@@ -369,19 +369,31 @@ cent_j = 0         #j: level for centerline resolution, <=0 to set equal to  j_m
 docent = F         #docent: T to save cents
 #--
 
-#--Level Set parameters
+#------------- Level Set parameters
+LS_delta = 2.0          # 
+LS_alph = 1             # parameter controlling th eflatness of m-vector
 
+N_corr_steps = 5        #  Number of correction steps during user_pre_process
+N_corr_steps_init = 5   #  Number of correction steps during initial conditions
+N_loop = 1              #  Number of correction loops
+ 
+LS_CFL = 0.01           #  CFL in level set correction
+
+LS_A = 1.0              #  
+LS_B = 1.0              #
+LS_C = 0.0              #
+                        # eta_frac = LS_CFL
 #--
 
-#-- Hyperbolic Module
+#------------- Hyperbolic Module
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
-    min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
-    max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
+    min_wall_type = 0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
+    max_wall_type = 0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
 
-!--
+#--
 
     revgrav = F			# revgrav : if T reverses gravity

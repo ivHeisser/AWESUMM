@@ -19,7 +19,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE Level_Set
+!  USE Level_Set
   !
   ! case specific variables
   !
@@ -5055,6 +5055,8 @@ CONTAINS
     REAL (pr) :: halfdomsize
     REAL (pr), DIMENSION (dim) :: delxyz
 
+  !  CALL level_set_input
+
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Rep',Rep,'stop',' Rep: Perturbation Reynolds Number')
     call input_real ('Rebnd',Rebnd,'stop',' Rebnd: Reynolds Number on boundaries')
@@ -5555,7 +5557,7 @@ CONTAINS
 
     CFLnonl=0.1_pr
 
-    CALL level_set_input
+   
 
   END SUBROUTINE user_read_input
 
@@ -6278,7 +6280,7 @@ CONTAINS
        iwriteclean = iwrite-1
     END IF
 
-    CALL level_set_correction(u(:,nlev), N_corr_steps, LS_A, LS_B, LS_C)
+  !  CALL level_set_correction(u(:,nlev), N_corr_steps, LS_A, LS_B, LS_C)
 
   END SUBROUTINE user_pre_process
 
