@@ -8,7 +8,7 @@ MODULE Level_Set
   USE sizes
   USE wlt_trns_util_mod
   USE vector_util_mod
-  USE variable_mapping
+  !USE variable_mapping
 
   PRIVATE
 
