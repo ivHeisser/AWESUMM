@@ -74,9 +74,10 @@ CONTAINS
     ! PAUSE
 
     LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
-
-    print*,'!--LS Parameters'    
-    print*,'dx  =', ' ', MINVAL(h(:,:))    
+    IF(par_rank == 0)THEN
+       print*,'!--LS Parameters'    
+       print*,'dx  =', ' ', MINVAL(h(:,:))   
+    ENDIF
 
     IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'LS_eps=', LS_eps
 
@@ -98,11 +99,13 @@ CONTAINS
     dtauprint=dtau
     eta_frac= 0.0_pr  ! LS_CFL   ! eta_frac = LS_CFL 0.0_pr ! 
 
-    print*,'eta_LS  =', ' ', dtau/eta_frac 
-    print*,'dtau    =', ' ', dtau 
-    print*,'!---'    
+    IF(par_rank == 0)THEN
+       print*,'eta_LS  =', ' ', dtau/eta_frac 
+       print*,'dtau    =', ' ', dtau 
+       print*,'!---'    
+    ENDIF
 
-    u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
+    !u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
        
        ! hmin = MINVAL(h_arr(1:dim,:))
