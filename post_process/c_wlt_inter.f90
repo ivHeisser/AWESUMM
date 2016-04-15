@@ -92,7 +92,7 @@ PROGRAM wavelet_interpolation
   END IF
   
 
-  PRINT *,'after  read_solution_dim , dim = ', dim
+  !PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
      mag =  0
      !ALLOCATE (u_variable_names(1) )

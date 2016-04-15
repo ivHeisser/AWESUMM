@@ -41,7 +41,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         subplot(2,1,2)
     end
     if solgrid>1
-            showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
+       showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
     end
     if solgrid==3
         subplot(1,2,1)
@@ -210,7 +210,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 colorbar(colorbarloc);
             end
             set(gca,'clim',[cmin,cmax]);
-            set(gca,'FontSize',16)
+            set(gca,'FontSize',16);
             set(gca,'Position',mypos);
             if( sweeps ~= 1 )
                 display(['Sweeping through domain - on ',dirstr,'-plane ', num2str(myzslice), ' of ', num2str(nd) ' - Hit ENTER to continue'])
@@ -279,6 +279,21 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         
         station_num=iter;
         
+        if curvilinear == 1
+            j_range = [0 20];
+            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            Xpmin=min(Xp(:));
+            Xpmax=max(Xp(:));
+            Ypmin=min(Yp(:));
+            Ypmax=max(Yp(:));
+            if dim == 3
+                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                Zpmin=min(Zp(:));
+                Zpmax=max(Zp(:));
+            end
+        end   
+
         plot_component='x';
         foundjmx=0;
         jmxiter=1;
@@ -421,10 +436,35 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 end
                 [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
                     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curvilinear);
-                cd(local_dir)
-                
+                           
                 if zmax == zmin
                     zmin=zmax-1;
+                end
+                
+                if curvilinear
+                    if dim == 2
+                        for i = 1:length(xstm)
+                            xstm(i)=Xp(stm_indx(i,2)+1,stm_indx(i,1)+1);
+                            ystm(i)=Yp(stm_indx(i,2)+1,stm_indx(i,1)+1);
+                        end
+                        xmin = Xpmin;
+                        xmax = Xpmax;
+                        ymin = Ypmin;
+                        ymax = Ypmax;
+                    end
+                    if dim == 3
+                        for i = 1:length(xstm)
+                            xstm(i)=Xp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                            ystm(i)=Yp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                            zstm(i)=Zp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                        end
+                        xmin = Xpmin;
+                        xmax = Xpmax;
+                        ymin = Ypmin;
+                        ymax = Ypmax;
+                        zmin = Zpmin;
+                        zmax = Zpmax;
+                    end
                 end
                 
                 minlen=min((xmax-xmin),(ymax-ymin));
@@ -441,26 +481,26 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 else
                     if dim==2
                         plot(xstm,ystm,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                        asp=[xasp,yasp,zasp]
-                        xmx=[xmin,xmax]
-                        ymx=[ymin,ymax]
+                        asp=[xasp,yasp,zasp];
+                        xmx=[xmin,xmax];
+                        ymx=[ymin,ymax];
                         set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
                         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                     else
                         if dimtoslice==1
                             mask=abs(xstm-xslice)<1.0e-10;
                             plot(ystm(mask),zstm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[yasp,zasp,xasp])
+                            set(gca,'PlotBoxAspectRatio',[yasp,zasp,xasp]);
                             set(gca,'xlim',[ymin,ymax],'ylim',[zmin,zmax]);
                         elseif dimtoslice==2
                             mask=abs(ystm-xslice)<1.0e-10;
                             plot(xstm(mask),zstm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[xasp,zasp,yasp])
+                            set(gca,'PlotBoxAspectRatio',[xasp,zasp,yasp]);
                             set(gca,'xlim',[xmin,xmax],'ylim',[zmin,zmax]);
                         else
                             mask=abs(zstm-xslice)<1.0e-10;
                             plot(xstm(mask),ystm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
                             set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                         end
                     end

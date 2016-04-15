@@ -50,7 +50,7 @@ J_MX = 5             	#  J_MX
 j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 2,2,2  	#  Mx, etc
+M_vector = 4,3,2  	#  Mx, etc
 periodic = 0,0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 use_transform = T

@@ -23,8 +23,8 @@ xstm=0; ystm=0; zstm=0; cstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
 fprintf(fid,'%s\n',file);
-fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
-	eps,bounds,j_min,j_max,station_num,station_num,do_par_read,curv);
+fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i\n',...
+	eps,bounds,j_min,j_max,station_num,station_num,do_par_read);
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
@@ -99,7 +99,6 @@ cstm = transpose(arr);
   stm_indx(1:stm_num,3) = arr(1:stm_num);
   
 %end
-
 clear arr
 status = fclose(fid);
 
@@ -124,16 +123,21 @@ if exist('x0') & exist('n0') % find the grid points between planes
     n0(:,i)=n0(:,i)./norm(n0(:,i),2);
   end
   igrd=zeros(size(xstm));
-  for i = 1:nplanes
-    [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
-    igrd(ii)=1;
+  if curv == 1 
+      szstm = size(xstm);
+      ii = linspace(szstm(1),szstm(2),szstm(2));
+  else
+      for i = 1:nplanes
+        [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
+        igrd(ii)=1;
+      end
+      [ii]=find( igrd == 1);
   end
-  [ii]=find( igrd == 1); 
   xstm=xstm(ii);
   ystm=ystm(ii);
   zstm=zstm(ii);
   cstm=cstm(ii);
-  stm_indx=stm_indx(ii);
+  stm_indx=stm_indx(ii,1:3);
   istm=length(xstm);
 end
 if  istm  == 0 

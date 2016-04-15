@@ -49,7 +49,7 @@ J_MX = 7             	#  J_MX
 j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 2,2,2  	#  Mx, etc
+M_vector = 4,2,2  	#  Mx, etc
 periodic = 0,0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 use_transform = T
@@ -69,12 +69,11 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
-
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 5.0000e-01    	#  tbeg  0.2500000e+00
 t_end = 1.00000e+01	#  tend  1.50000e+00
-dt = 1.0000000e-07	    #  dt
+dt = 1.0000000e-05	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -126,7 +125,7 @@ m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
 tol1 = 1.0000000e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.0000000e-06 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.0e-6           #  tol3 used to set tolerence for time step
+tol3 = 1.0000000e-04           #  tol3 used to set tolerence for time step
 tol_gmres = 1.0e-4        #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T              	#  wlog

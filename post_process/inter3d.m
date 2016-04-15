@@ -51,7 +51,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      % 
      ffl=  'wrk.dat';
      fid = fopen(ffl,'rb','n'); % Original line
-     dim = fread(fid,1,'int32')  %read dim (plus begin/end record)
+     dim = fread(fid,1,'int32');  %read dim (plus begin/end record)
      arr = fread(fid,3,'int32'); %read nx,ny,nz (plus begin/end record)
      nx=arr(1);
      ny=arr(2);
