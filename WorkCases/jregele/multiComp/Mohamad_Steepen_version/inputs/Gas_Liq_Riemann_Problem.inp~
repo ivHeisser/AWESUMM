@@ -30,7 +30,8 @@ do_Sequential_run       = F
 #****************** CASE SPECIFIC PARAMETERES ***********************#
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =1 # Gas-Liq Riemann problem
-
+steepen_iter = 1 # number of steepening
+steepen_CFL = 0.5 # CFL steepening
 # Stiffened-gas water
 gamma1= 1.40000000e+00   #  gamma1: component 1
 gamma2= 6.12000000e+00   #  gamma2: component 2
@@ -82,7 +83,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 100,20  	#  Mx, etc
+M_vector = 10,20  	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 

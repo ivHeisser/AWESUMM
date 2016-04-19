@@ -26,6 +26,7 @@ MODULE hyperbolic_solver
   INTEGER :: limiter_type
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
+  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: v_backN, v_forN
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
@@ -129,6 +130,12 @@ CONTAINS
     IF(ALLOCATED(v_for)) DEALLOCATE(v_for)
     ALLOCATE(v_for(1:n,1:dim))
 
+    IF(ALLOCATED(v_backN)) DEALLOCATE(v_backN)
+    ALLOCATE(v_backN(1:neq,1:n,1:dim))
+    IF(ALLOCATED(v_forN)) DEALLOCATE(v_forN)
+    ALLOCATE(v_forN(1:neq,1:n,1:dim))
+
+
     IF(ALLOCATED(visc)) DEALLOCATE(visc)
     ALLOCATE(visc(n))
 
@@ -137,6 +144,10 @@ CONTAINS
        CALL set_diffusion(u, n, neq, c)
     CASE(2) ! Flux limited method
        CALL set_diffusion2(u, n, neq, c)
+    CASE(4) ! Flux limited method
+       CALL set_diffusion4(u, n, neq, c)
+    CASE(5) ! Flux limited method
+       CALL set_diffusion5(u, n, neq, c)
     END SELECT
 
     CALL add_bc(n, j_lev)
@@ -156,6 +167,449 @@ CONTAINS
     u(1:nwlt,n_visc) = visc(1:nwlt)
 
   END SUBROUTINE hyper_additional_vars
+
+!
+! Set flux for limiter: NEW version Mohamad ASLANI
+!
+  SUBROUTINE set_diffusion4 (u, n, neq, c) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    USE precision
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, neq
+    REAL (pr), DIMENSION (n, neq), INTENT (IN) :: u
+    INTEGER :: i, ieq, idim
+    REAL (pr) :: epsNH=1E-3
+
+    ! --------------- Viscosity Modifications ------------------------
+    REAL (pr), DIMENSION (n) :: c,tmp1,tmp2,alpha,U0
+    REAL (pr), DIMENSION (n) :: r_back, r_for
+    REAL (pr), DIMENSION (n,n_integrated,dim) :: phi
+    REAL (pr), DIMENSION (n) :: phiF,phiB
+    REAL (pr), DIMENSION (n_integrated,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (dim,n,dim) :: duF, duB
+    REAL (pr), DIMENSION (n_integrated,n,dim) :: du_for, du_back
+    REAL (pr), DIMENSION (n,dim) :: v             ! velocity components
+    REAL (pr), DIMENSION (n,dim) :: u_Fshifted,u_Bshifted
+    ! ----------------------------------------------------------------
+    CALL get_all_local_h (h_arr)
+
+    !! Find the derivatives first:
+    CALL c_diff_fast(u(1:n,1:n_integrated), du_for (1:n_integrated,1:n,1:dim), d2u, j_lev, n, 4, 10, n_integrated, 1, n_integrated)   
+    CALL c_diff_fast(u(1:n,1:n_integrated), du_back(1:n_integrated,1:n,1:dim), d2u, j_lev, n, 2, 10, n_integrated, 1, n_integrated) 
+    
+    DO idim=1,dim
+       DO ieq=1,n_integrated
+          
+          ! Calculate r values
+          r_back = SIGN(1.0_pr,du_back(ieq,1:n,idim))*SIGN(1.0_pr,du_for (ieq,1:n,idim))*(ABS(du_back(ieq,1:n,idim))+epsNH)/(ABS(du_for(ieq,1:n,idim ))+epsNH)
+          r_for  = SIGN(1.0_pr,du_for (ieq,1:n,idim))*SIGN(1.0_pr,du_back(ieq,1:n,idim))*(ABS(du_for (ieq,1:n,idim))+epsNH)/(ABS(du_back(ieq,1:n,idim))+epsNH)
+
+          !! CORRECT the Derivatives:
+
+!!$          r_back = SIGN(1.0_pr,du_back(ieq,1:n,idim))*SIGN(1.0_pr,du_for (ieq,1:n,idim))*(ABS(du_back(ieq,1:n,idim))*h_arr(idim,1:n) + epsNH)/(ABS(du_for(ieq,1:n,idim ))*h_arr(idim,1:n)+epsNH)
+!!$          r_for  = SIGN(1.0_pr,du_for (ieq,1:n,idim))*SIGN(1.0_pr,du_back(ieq,1:n,idim))*(ABS(du_for (ieq,1:n,idim))*h_arr(idim,1:n) + epsNH)/(ABS(du_back(ieq,1:n,idim))*h_arr(idim,1:n)+epsNH)
+
+!!$          r_back =SIGN(1.0_pr,du_for (ieq,1:n,idim))*(du_back(ieq,1:n,idim))/(ABS(du_for(ieq,1:n,idim )) + epsNH)
+!!$          r_for  =SIGN(1.0_pr,du_back(ieq,1:n,idim))*(du_for (ieq,1:n,idim))/(ABS(du_back(ieq,1:n,idim)) + epsNH)
+
+
+!!$          r_back(1:n) = SIGN(1.0_pr,du_for (ieq,1:n,idim))*(du_back(ieq,1:n,idim)*h_arr(idim,1:n))/(ABS(du_for(ieq,1:n,idim ))*h_arr(idim,1:n)+epsNH)
+!!$          r_for(1:n)  = SIGN(1.0_pr,du_back(ieq,1:n,idim))*(du_for (ieq,1:n,idim)*h_arr(idim,1:n))/(ABS(du_back(ieq,1:n,idim))*h_arr(idim,1:n)+epsNH)
+
+!!$          r_back(1:n) =(du_back(ieq,1:n,idim)*h_arr(idim,1:n))/(du_for(ieq,1:n,idim)*h_arr(idim,1:n) + epsNH)
+!!$          r_for(1:n)  =(du_for (ieq,1:n,idim)*h_arr(idim,1:n))/(du_back(ieq,1:n,idim)*h_arr(idim,1:n) + epsNH)
+
+          !! Calculate the limtiers
+!!$          phiF(1:n) = MAX(MIN(r_for ,1.0_pr),0.0_pr) !! Minmod hard coded
+!!$          phiB(1:n) = MAX(MIN(r_back,1.0_pr),0.0_pr) !! Minmod hard coded
+
+          phiF(1:n) = (r_for(1:n)  + ABS(r_for(1:n)))/(1.0_pr  + ABS(r_for(1:n))) ! van Leer hard coded
+          phiB(1:n) = (r_back(1:n) + ABS(r_back(1:n)))/(1.0_pr + ABS(r_back(1:n)))! van Leer hard coded
+
+!!$          phiF(1:n) = MAX(MIN(MAX(MIN(2.0_pr*r_for,1.0_pr),r_for),2.0_pr),0.0_pr) !! SuperBee 
+!!$          phiB(1:n) = MAX(MIN(MAX(MIN(2.0_pr*r_back,1.0_pr),r_back),2.0_pr),0.0_pr) !! Superbee
+
+!!$          phiF(1:n) = 0.0_pr!!(ABS(r_for) + r_for )/(1.0_pr  + r_for**2) ! 1st order
+!!$          phiB(1:n) = 0.0_pr!!(ABS(r_back)+ r_back)/(1.0_pr  + r_back**2) ! 1st order
+
+!!$          phiF(1:n) = (ABS(r_for) + r_for )/(1.0_pr  + r_for**2) ! van Albada 2
+!!$          phiB(1:n) = (ABS(r_back)+ r_back)/(1.0_pr  + r_back**2) ! van Albada 2
+
+
+          !! find the min of backward/Forward values
+          !!phi(1:n,ieq,idim)  = MIN(phiB(1:n),phiF(1:n))
+
+!!$          phi(1:n,ieq,idim)  = MIN(phiB(1:n),phiF(1:n))*(1.0_pr - 4.0_pr*u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))
+!!$          phi(1:n,ieq,idim)  = MIN(phiB(1:n),phiF(1:n))*(1.0_pr - TANH((u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))**2*100))
+!!$          phiI(1:n,ieq,idim)  =MIN(phiB(1:n),phiF(1:n))*(1.0_pr - TANH((u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))**2*100))
+
+          phi(1:n,ieq,idim)  = MIN(phiB(1:n),phiF(1:n))
+!!$          phiF(1:n,ieq,idim)  = MIN(phiB(1:n),phiF(1:n))*4.0_pr*u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated))
+       END DO
+    END DO
+
+
+!!$  DO idim=1,dim
+!!$       DO ieq=n_integrated,n_integrated 
+          
+          ! Calculate r values
+!!$          r_back = SIGN(1.0_pr,du_back(ieq,1:n,idim))*SIGN(1.0_pr,du_for (ieq,1:n,idim))*(ABS(du_back(ieq,1:n,idim)))/(ABS(du_for(ieq,1:n,idim ))+epsNH)
+!!$          r_for  = SIGN(1.0_pr,du_for (ieq,1:n,idim))*SIGN(1.0_pr,du_back(ieq,1:n,idim))*(ABS(du_for (ieq,1:n,idim)))/(ABS(du_back(ieq,1:n,idim))+epsNH)
+
+          !! Calculate the limtiers
+!!$          phiF(1:n) = MAX(MIN(r_for ,1.0_pr),0.0_pr) !! Minmod hard coded
+!!$          phiB(1:n) = MAX(MIN(r_back,1.0_pr),0.0_pr) !! Minmod hard coded
+
+!!$          phiF(1:n) = (r_for(1:n)  + ABS(r_for(1:n)))/(1.0_pr  + ABS(r_for(1:n))) ! van Leer hard coded
+!!$          phiB(1:n) = (r_back(1:n) + ABS(r_back(1:n)))/(1.0_pr + ABS(r_back(1:n)))! van Leer hard coded
+
+!!$          phiF(1:n) = MAX(MIN(MAX(MIN(2.0_pr*r_for,1.0_pr),r_for),2.0_pr),0.0_pr) !! SuperBee 
+!!$          phiB(1:n) = MAX(MIN(MAX(MIN(2.0_pr*r_back,1.0_pr),r_back),2.0_pr),0.0_pr) !! Superbee
+
+!!$          phiF(1:n) = 0.0_pr!!(ABS(r_for) + r_for )/(1.0_pr  + r_for**2) ! 1st order
+!!$          phiB(1:n) = 0.0_pr!!(ABS(r_back)+ r_back)/(1.0_pr  + r_back**2) ! 1st order
+
+!!$          phiF(1:n) = (ABS(r_for) + r_for )/(1.0_pr  + r_for**2) ! van Albada 2
+!!$          phiB(1:n) = (ABS(r_back)+ r_back)/(1.0_pr  + r_back**2) ! van Albada 2
+
+!!$          phi(1:n,ieq,idim)  =MIN(phiB(1:n),phiF(1:n))*(1.0_pr - TANH((u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))**2*100))
+!!$
+!!$       END DO
+!!$    END DO
+
+
+!!$    visc = phi(1:n,7,1)
+
+    !! shift velocity/phi to calculate the flux limiter:
+    v(1:n,1:dim) = 0.0_pr
+    DO i=1,dim
+       v(1:n,i) = ABS(u(1:n,n_var_mom(i))/u(1:n,1)) + c(1:n) ! u_i
+    END DO
+    
+!!$    v(1:n,1) = MAX(v(1:n,1),v(1:n,2))
+!!$    alpha = u(:,n_integrated)
+!!$
+!!$    U0 = SQRT(v(1:n,1)**2 + v(1:n,2)**2)
+!!$    U0 = MAXVAL(4.0_pr*alpha*(1.0_pr - alpha)*U0)
+    
+    
+    CALL c_diff_fast(v(1:n,1:dim), duF(1:dim,1:n,1:dim), d2u, j_lev, n, 4, 10, dim, 1, dim)
+    CALL c_diff_fast(v(1:n,1:dim), duB(1:dim,1:n,1:dim), d2u, j_lev, n, 2, 10, dim, 1, dim)
+
+    DO idim=1,dim
+       u_Fshifted(1:n,idim) =  (v(1:n,idim) + duF(idim,1:n,idim)*h_arr(idim,1:n)/2.0_pr)
+       u_Bshifted(1:n,idim) =  (v(1:n,idim) - duB(idim,1:n,idim)*h_arr(idim,1:n)/2.0_pr)
+    END DO
+
+!!! ************************ CHeck
+!!$    v_for (1:n,1:dim ) = 0.0_pr
+!!$    v_back(1:n,1:dim ) = 0.0_pr
+!!$    phiF = 0.0_pr
+!!$    phiB = 0.0_pr
+!!!!!!! ********************!!!!!!
+
+    DO idim=1,dim
+
+       !! Find the derivatives first:
+       du_for(1:neq,1:n,1:dim)  = 0.0_pr
+       du_back(1:neq,1:n,1:dim) = 0.0_pr
+
+       CALL c_diff_fast(phi(1:n,1:n_integrated,idim), du_for (1:n_integrated,:,1:dim), d2u, j_lev, n, 4, 10, n_integrated, 1, n_integrated)   
+       CALL c_diff_fast(phi(1:n,1:n_integrated,idim), du_back(1:n_integrated,:,1:dim), d2u, j_lev, n, 2, 10, n_integrated, 1, n_integrated) 
+       
+       DO ieq=1,1!!n_integrated   
+          
+          du_for(ieq,1:n,idim)  = phi(1:n,ieq,idim) + du_for (ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+          du_back(ieq,1:n,idim) = phi(1:n,ieq,idim) - du_back(ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+
+!!$          du_for(ieq,1:n,idim)  = MAX(phi(1:n,ieq,idim),phi(1:n,ieq,idim) + du_for (ieq,1:n,idim)*h_arr(idim,1:n))
+!!$          du_back(ieq,1:n,idim) = MAX(phi(1:n,ieq,idim),phi(1:n,ieq,idim) - du_back(ieq,1:n,idim)*h_arr(idim,1:n))
+
+!!$          phiF = 0.5_pr*(1.0_pr - du_for (ieq,:,idim)*(1.0_pr - u_Fshifted(:,idim))) 
+!!$          phiB = 0.5_pr*(1.0_pr - du_back(ieq,:,idim)*(1.0_pr - u_Bshifted(:,idim)))
+
+          !! DR. REGELE's method
+!!$          phiF =MAX((1.0_pr - du_for (ieq,1:n,idim))*u_Fshifted(1:n,idim),(1.0_pr - phi(1:n,ieq,idim))*v(1:n,idim))
+!!$          phiB =MAX((1.0_pr - du_back(ieq,1:n,idim))*u_Bshifted(1:n,idim),(1.0_pr - phi(1:n,ieq,idim))*v(1:n,idim))
+          
+!!$          phiF =(1.0_pr - du_for (ieq,1:n,idim))*u_Fshifted(1:n,idim)
+!!$          phiB =(1.0_pr - du_back(ieq,1:n,idim))*u_Bshifted(1:n,idim)
+
+!!$          phiF =(1.0_pr - du_for (ieq,1:n,idim))*U0
+!!$          phiB =(1.0_pr - du_back(ieq,1:n,idim))*U0
+          
+          !! Take the maximum
+!!$          v_for(1:n,idim ) = MAX(phiF(1:n),v_for(1:n,idim))
+!!$          v_back(1:n,idim) = MAX(phiB(1:n),v_back(1:n,idim))
+
+          v_forN (ieq,1:n,idim) = (1.0_pr - du_for (ieq,1:n,idim))*u_Fshifted(1:n,idim)
+          v_backN(ieq,1:n,idim) = (1.0_pr - du_back(ieq,1:n,idim))*u_Bshifted(1:n,idim)
+
+!!$          v_forN (1,1:n,idim) = MAX(phiF(1:n),v_forN (1,1:n,idim))
+!!$          v_backN(1,1:n,idim) = MAX(phiB(1:n),v_backN(1,1:n,idim))
+
+       END DO
+    END DO
+
+
+!!$    DO idim=1,dim
+
+       !! Find the derivatives first:
+!!$       du_for(1:neq,1:n,1:dim)  = 0.0_pr
+!!$       du_back(1:neq,1:n,1:dim) = 0.0_pr
+!!$
+!!$       CALL c_diff_fast(phi(1:n,1:n_integrated,idim), du_for (1:n_integrated,:,1:dim), d2u, j_lev, n, 4, 10, n_integrated, 1, n_integrated)   
+!!$       CALL c_diff_fast(phi(1:n,1:n_integrated,idim), du_back(1:n_integrated,:,1:dim), d2u, j_lev, n, 2, 10, n_integrated, 1, n_integrated) 
+!!$       
+!!$       DO ieq=n_integrated,n_integrated    
+!!$          
+!!$          du_for(ieq,1:n,idim)  = phi(1:n,ieq,idim) + du_for (ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+!!$          du_back(ieq,1:n,idim) = phi(1:n,ieq,idim) - du_back(ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+
+!!$          du_for(ieq,1:n,idim)  = MAX(phi(1:n,ieq,idim),phi(1:n,ieq,idim) + du_for (ieq,1:n,idim)*h_arr(idim,1:n))
+!!$          du_back(ieq,1:n,idim) = MAX(phi(1:n,ieq,idim),phi(1:n,ieq,idim) - du_back(ieq,1:n,idim)*h_arr(idim,1:n))
+
+!!$          phiF = 0.5_pr*(1.0_pr - du_for (ieq,:,idim)*(1.0_pr - u_Fshifted(:,idim))) 
+!!$          phiB = 0.5_pr*(1.0_pr - du_back(ieq,:,idim)*(1.0_pr - u_Bshifted(:,idim)))
+
+          !! DR. REGELE's method
+!!$          phiF =MAX((1.0_pr - du_for (ieq,1:n,idim))*u_Fshifted(1:n,idim),(1.0_pr - phi(1:n,ieq,idim))*v(1:n,idim))
+!!$          phiB =MAX((1.0_pr - du_back(ieq,1:n,idim))*u_Bshifted(1:n,idim),(1.0_pr - phi(1:n,ieq,idim))*v(1:n,idim))
+          
+!!$          phiF =(1.0_pr - du_for (ieq,1:n,idim))*u_Fshifted(1:n,idim)/2.0_pr*TANH((u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))**2*100)
+!!$          phiB =(1.0_pr - du_back(ieq,1:n,idim))*u_Bshifted(1:n,idim)/2.0_pr*TANH((u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated)))**2*100)
+          
+          !! Take the maximum
+!!$          v_for(1:n,idim ) = MAX(phiF(1:n),v_for(1:n,idim))
+!!$          v_back(1:n,idim) = MAX(phiB(1:n),v_back(1:n,idim))
+
+!!$          v_forN (ieq,1:n,idim) = phiF(1:n)
+!!$          v_backN(ieq,1:n,idim) = phiB(1:n)
+
+!!$          v_forN (1,1:n,idim) = MAX(phiF(1:n),v_forN (1,1:n,idim))
+!!$          v_backN(1,1:n,idim) = MAX(phiB(1:n),v_backN(1,1:n,idim))
+
+!!$       END DO
+!!$    END DO
+
+
+
+    !! SOME ENFORCEMENT
+!!$    v_forN (2,1:n,1:dim) =  v_forN(7,1:n,1:dim) +  v_forN (1,1:n,1:dim)
+!!$    v_backN(2,1:n,1:dim) =  v_backN(7,1:n,1:dim) +  v_backN (1,1:n,1:dim)
+!!$
+!!$    v_forN (3,1:n,1:dim) =  v_forN(7,1:n,1:dim) +  v_forN (1,1:n,1:dim)
+!!$    v_backN(3,1:n,1:dim) =  v_backN(7,1:n,1:dim) +  v_backN (1,1:n,1:dim)
+!!$
+!!$    v_forN (4,1:n,1:dim) =  v_forN(7,1:n,1:dim) +  v_forN (1,1:n,1:dim)
+!!$    v_backN(4,1:n,1:dim) =  v_backN(7,1:n,1:dim) +  v_backN (1,1:n,1:dim)
+!!$
+!!$    v_forN (5,1:n,1:dim) =  v_forN(7,1:n,1:dim) +  v_forN (1,1:n,1:dim)
+!!$    v_backN(5,1:n,1:dim) =  v_backN(7,1:n,1:dim) +  v_backN (1,1:n,1:dim)
+!!$
+!!$    v_forN (6,1:n,1:dim) =  v_forN(7,1:n,1:dim) +  v_forN (1,1:n,1:dim)
+!!$    v_backN(6,1:n,1:dim) =  v_backN(7,1:n,1:dim) +  v_backN (1,1:n,1:dim)
+!!$
+!!$    v_forN (1,1:n,1:dim) = v_forN (2,1:n,1:dim)
+!!$    v_backN(1,1:n,1:dim) = v_backN(2,1:n,1:dim)  
+!!$
+!!$    v_forN (7,1:n,1:dim) = v_forN (2,1:n,1:dim)
+!!$    v_backN(7,1:n,1:dim) = v_backN(2,1:n,1:dim)
+!!$
+!!$
+!!$    visc = v_forN(2,1:n,1)
+    v_forN (2,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(2,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+    v_forN (3,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(3,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+    v_forN (4,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(4,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+    v_forN (5,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(5,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+    v_forN (6,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(6,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+    v_forN (7,1:n,1:dim) =  v_forN(1,1:n,1:dim)
+    v_backN(7,1:n,1:dim) =  v_backN(1,1:n,1:dim)
+
+
+!!$!! ** DEBUGGING **  
+   visc = v_forN(1,:,1) !!$- v_backN(1,:,1)
+    
+  END SUBROUTINE set_diffusion4
+
+ SUBROUTINE set_diffusion5 (u, n, neq, c) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    USE precision
+    USE sizes
+    USE wlt_vars
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, neq
+    REAL (pr), DIMENSION (n, neq), INTENT (IN) :: u
+    INTEGER :: i, ieq, idim
+    REAL (pr) :: epsNH=1E-6,tmp2,tmp4
+
+    ! --------------- Viscosity Modifications ------------------------
+!!$    REAL (pr), DIMENSION (n) :: r_back, r_for
+!!$    REAL (pr), DIMENSION (n,n_integrated,dim) :: phi
+!!$    REAL (pr), DIMENSION (n) :: phiF,phiB,limV
+    REAL (pr), DIMENSION (n) :: c,tmp1,tmp3,Vimax
+    REAL (pr), DIMENSION (n,dim) :: limVF,limVB
+    REAL (pr), DIMENSION (n_integrated,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (n_integrated,n,dim) :: du_for, du_back
+    REAL (pr), DIMENSION (n,dim) :: du_forp, du_backp
+    REAL (pr), DIMENSION (n,dim) :: pFshifted,pBshifted     
+    REAL (pr), DIMENSION (n_integrated,n,dim) :: uintFshifted,uintBshifted
+    REAL (pr) :: gamma1=4.4_pr,gamma2=1.4_pr
+    REAL (pr) :: pi_inf1=100.0_pr,pi_inf2=0.0_pr
+    ! ----------------------------------------------------------------
+    CALL get_all_local_h (h_arr)
+
+    !! ******************** START SHIFTING VARIABLES **************************************
+    CALL c_diff_fast(u(1:n,1:n_integrated), du_for (1:n_integrated,1:n,1:dim), d2u, j_lev, n, 4, 10, n_integrated, 1, n_integrated)   
+    CALL c_diff_fast(u(1:n,1:n_integrated), du_back(1:n_integrated,1:n,1:dim), d2u, j_lev, n, 2, 10, n_integrated, 1, n_integrated) 
+
+    DO idim=1,dim
+       DO ieq=1,n_integrated
+          !! in FORWARD dir
+          uintFshifted(ieq,1:n,idim) = u(1:n,ieq) + du_for(ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+          !! in BACKWARD dir
+          uintBshifted(ieq,1:n,idim) = u(1:n,ieq) - du_back(ieq,1:n,idim)*h_arr(idim,1:n)/2.0_pr
+       END DO
+    END DO
+    !! **************************************************************************************
+    
+    !! ********** Find the Vis limiting function
+    limVF(:,:) = 1.0_pr
+    limVB(:,:) = 1.0_pr
+
+!!$    DO idim=1,dim
+!!$       limVF(1:n,idim) = TANH((uintFshifted(n_integrated,1:n,idim)*(1.0_pr - uintFshifted(n_integrated,1:n,idim)))**2*100.0_pr)
+!!$       limVB(1:n,idim) = TANH((uintBshifted(n_integrated,1:n,idim)*(1.0_pr - uintBshifted(n_integrated,1:n,idim)))**2*100.0_pr)
+!!$    END DO
+
+    !! **************************************
+
+    !!******************** FIND THE INTERFACE VELOCITY [MAX velocity] ***********************
+    Vimax = 0.0_pr
+    DO idim=1,dim
+       Vimax = Vimax + ABS(u(1:n,n_var_mom(idim))/u(1:n,1))
+    END DO
+    visc = Vimax
+            
+    tmp2 = MAXVAL(4.0_pr*u(1:n,n_integrated)*(1.0_pr - u(1:n,n_integrated))*Vimax)
+    CALL parallel_global_sum(REALMAXVAL=tmp2)
+
+!!$ Limited Velocity:
+
+!!$    DO idim=1,dim
+!!$       limVF(1:n,idim) = limVF(1:n,idim) +  ABS(uintFshifted(n_var_mom(idim),1:n,idim)/uintFshifted(1,1:n,idim))
+!!$       limVB(1:n,idim) = limVB(1:n,idim) +  ABS(uintBshifted(n_var_mom(idim),1:n,idim)/uintBshifted(1,1:n,idim))
+!!$    END DO
+!!$
+!!$    DO idim=1,dim
+!!$       limVF(1:n,idim) = ABS (limVF(1:n,idim)*4.0_pr*uintFshifted(n_integrated,1:n,idim)*(1.0_pr - uintFshifted(n_integrated,1:n,idim)))
+!!$       limVB(1:n,idim) = ABS (limVB(1:n,idim)*4.0_pr*uintBshifted(n_integrated,1:n,idim)*(1.0_pr - uintBshifted(n_integrated,1:n,idim)))
+!!$    END DO
+!!$!! 
+!!$
+!!$    visc = limVF(:,1)
+
+    !! **************************************************************************************
+
+    !! ************* FLUX BASED: Find the associated diffusion FLUX in each direction, first:
+    !!
+    !! ************* Find the density and interface function viscosities
+    DO idim=1,dim
+
+       !! Density 1
+       v_forN (2,1:n,idim) = tmp2*du_for (2,1:n,idim)*limVF(1:n,idim)
+       v_backN(2,1:n,idim) = tmp2*du_back(2,1:n,idim)*limVB(1:n,idim)
+       !! Debsity 2
+       v_forN (3,1:n,idim) = tmp2*du_for (3,1:n,idim)*limVF(1:n,idim)
+       v_backN(3,1:n,idim) = tmp2*du_back(3,1:n,idim)*limVB(1:n,idim)
+
+       !! Density
+       v_forN (1,1:n,idim) =  v_forN (2,1:n,idim)+ v_forN (3,1:n,idim)
+       v_backN(1,1:n,idim) =  v_backN(2,1:n,idim)+ v_backN (3,1:n,idim)
+       
+       !! interface function 
+       v_forN (n_integrated,1:n,idim) = tmp2*du_for (n_integrated,1:n,idim)*limVF(1:n,idim)
+       v_backN(n_integrated,1:n,idim) = tmp2*du_back(n_integrated,1:n,idim)*limVB(1:n,idim)
+    END DO
+
+    !! ***************** Momentum Eq. diffusion
+    !! DIAG TERMS
+    DO idim=1,dim 
+       v_forN (n_var_mom(idim),1:n,idim)= uintFshifted(n_var_mom(idim),1:n,idim)/uintFshifted(1,1:n,idim)*v_forN (1,1:n,idim)  
+       v_backN(n_var_mom(idim),1:n,idim)= uintBshifted(n_var_mom(idim),1:n,idim)/uintBshifted(1,1:n,idim)*v_backN(1,1:n,idim) 
+    END DO
+    !! CROSS TERMS
+    v_forN (n_var_mom(1),1:n,2)= uintFshifted(n_var_mom(1),1:n,2)/uintFshifted(1,1:n,2)*v_forN (1,1:n,2)  
+    v_backN(n_var_mom(1),1:n,2)= uintBshifted(n_var_mom(1),1:n,2)/uintBshifted(1,1:n,2)*v_backN(1,1:n,2) 
+    
+    v_forN (n_var_mom(2),1:n,1)= uintFshifted(n_var_mom(2),1:n,1)/uintFshifted(1,1:n,1)*v_forN (1,1:n,1)  
+    v_backN(n_var_mom(2),1:n,1)= uintBshifted(n_var_mom(2),1:n,1)/uintBshifted(1,1:n,1)*v_backN(1,1:n,1) 
+
+    !! ***************** ENERGY EQ. -->> MAKE sure the same EQ. of state is being used as in the main code:
+    !! Kinetic Energy part for Energy diffusion:
+    DO idim=1,dim
+       v_forN (n_integrated-1,1:n,idim) = (uintFshifted(n_var_mom(1),1:n,idim)**2 + uintFshifted(n_var_mom(2),1:n,idim)**2)/uintFshifted(1,1:n,idim)**2*v_forN(1,1:n,idim)/2.0_pr 
+       v_backN(n_integrated-1,1:n,idim) = (uintBshifted(n_var_mom(1),1:n,idim)**2 + uintBshifted(n_var_mom(2),1:n,idim)**2)/uintBshifted(1,1:n,idim)**2*v_backN(1,1:n,idim)/2.0_pr 
+    END DO
+
+    !! **** PRESSURE Calculation
+    !! CONSTANTS: GAMMA and PI terms
+    tmp2 = 1.0_pr/(gamma1 - 1.0_pr) - 1.0_pr/(gamma2 - 1.0_pr)
+    tmp4 = gamma1*pi_inf1/(gamma1 - 1.0_pr) - gamma2*pi_inf2/(gamma2 - 1.0_pr)
+
+    !! Non-constant terms for pressure calc.
+    DO idim=1,dim
+
+       !! shift gamma and pi_inf: FORWARD
+       tmp1 = uintFshifted(n_integrated,1:n,idim)/(gamma1 - 1.0_pr) + (1.0_pr - uintFshifted(n_integrated,1:n,idim))/(gamma2 - 1.0_pr)
+
+       tmp3 = uintFshifted(n_integrated,1:n,idim)*gamma1*pi_inf1/(gamma1 - 1.0_pr)
+       tmp3 = tmp3 + (1.0_pr - uintFshifted(n_integrated,1:n,idim))*gamma2*pi_inf2/(gamma2 - 1.0_pr) 
+       tmp3 = tmp3/tmp1
+
+       pFshifted(1:n,idim) = uintFshifted(n_integrated-1,1:n,idim) - 0.5_pr*(uintFshifted(n_var_mom(1),1:n,idim)**2 + uintFshifted(n_var_mom(2),1:n,idim)**2)/uintFshifted(1,1:n,idim)
+       
+       pFshifted(1:n,idim) = pFshifted(1:n,idim)/tmp1 
+       pFshifted(1:n,idim) = pFshifted(1:n,idim)-tmp3 
+
+       !! shift gamma and pi_inf: BACKWARD
+       tmp1 = uintBshifted(n_integrated,1:n,idim)/(gamma1 - 1.0_pr) + (1.0_pr - uintBshifted(n_integrated,1:n,idim))/(gamma2 - 1.0_pr)
+
+       tmp3 = uintBshifted(n_integrated,1:n,idim)*gamma1*pi_inf1/(gamma1 - 1.0_pr)
+       tmp3 = tmp3 + (1.0_pr - uintBshifted(n_integrated,1:n,idim))*gamma2*pi_inf2/(gamma2 - 1.0_pr) 
+       tmp3 = tmp3/tmp1
+
+       pBshifted(1:n,idim) = uintBshifted(n_integrated-1,1:n,idim) - 0.5_pr*(uintBshifted(n_var_mom(1),1:n,idim)**2 + uintBshifted(n_var_mom(2),1:n,idim)**2)/uintBshifted(1,1:n,idim)
+     
+       pBshifted(1:n,idim) = pBshifted(1:n,idim)/tmp1 
+       pBshifted(1:n,idim) = pBshifted(1:n,idim)-tmp3 
+
+    END DO
+    
+    !! ADD the pressure terms to the kinetic terms for the eneryg equation
+    DO idim=1,dim
+       v_forN (n_integrated-1,1:n,idim) = v_forN (n_integrated-1,1:n,idim) + (tmp2*pFshifted(1:n,idim) + tmp4)*v_forN (n_integrated,1:n,idim)
+       v_backN(n_integrated-1,1:n,idim) = v_backN(n_integrated-1,1:n,idim) + (tmp2*pBshifted(1:n,idim) + tmp4)*v_backN(n_integrated,1:n,idim)    
+    END DO
+
+!!$   visc = v_forN(n_integrated-1,1:n,1)
+
+  END SUBROUTINE set_diffusion5
+
 
 !
 ! Set flux limiter based artifical diffusion
@@ -225,7 +679,7 @@ CONTAINS
    END DO
 
     ! For debugging
-    !visc = 1.0_pr-phiMin
+    visc = 1.0_pr-phi(:,1)
 
     ! Setup vMask
     ! Maximum characteristic speed x (1-phi)
@@ -591,6 +1045,48 @@ CONTAINS
 
   END SUBROUTINE shift_by
 
+!!$  SUBROUTINE shift_byF (phiFlux, newPhi, n, nvarinp) !--Maintain Monotonicity
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN)  :: n, nvarinp
+!!$    REAL (pr), DIMENSION (n,nvarinp, dim), INTENT (IN) :: phiFlux
+!!$    REAL (pr), DIMENSION (n,nvarinp, dim), INTENT (OUT) :: newPhi
+!!$    REAL (pr), DIMENSION (nvarinp,n, dim) :: du, d2u
+!!$    INTEGER :: i,j
+!!$    REAL (pr), DIMENSION(dim,n) :: h_arr
+!!$
+!!$    CALL get_all_local_h (h_arr)
+!!$
+!!$    ! Shift in backward direction
+!!$    DO i=1,dim
+!!$       CALL c_diff_fast(phiFlux(1:n,1:nvarinp,i), du(:,:,:), d2u(:,:,:), j_lev, n, 4, 10, varinp, 1, varinp) 
+!!$       DO j=1,nvarinp
+!!$          newPhi(:,j,i) = phiFlux(:,j,i) + h_arr(i,:)*du(j,:,i)
+!!$       END DO
+!!$    END DO
+!!$
+!!$  END SUBROUTINE shift_byF
+!!$
+!!$  SUBROUTINE shift_byB (phiFlux, newPhi, n, nvarinp) !--Maintain Monotonicity
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN)  :: n, nvarinp
+!!$    REAL (pr), DIMENSION (n,nvarinp, dim), INTENT (IN) :: phiFlux
+!!$    REAL (pr), DIMENSION (n,nvarinp, dim), INTENT (OUT) :: newPhi
+!!$    REAL (pr), DIMENSION (nvarinp,n, dim) :: du, d2u
+!!$    INTEGER :: i,j
+!!$    REAL (pr), DIMENSION(dim,n) :: h_arr
+!!$
+!!$    CALL get_all_local_h (h_arr)
+!!$
+!!$    ! Shift in backward direction
+!!$    DO i=1,dim
+!!$       CALL c_diff_fast(phiFlux(1:n,1:nvarinp,i), du(:,:,:), d2u(:,:,:), j_lev, n, 2, 10, varinp, 1, varinp) 
+!!$       DO j=1,nvarinp
+!!$          newPhi(:,j,i) = phiFlux(:,j,i) - h_arr(i,:)*du(j,:,i)
+!!$       END DO
+!!$    END DO
+!!$    
+!!$  END SUBROUTINE shift_byB
+
   SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
     USE precision
     USE sizes
@@ -701,6 +1197,7 @@ CONTAINS
                               + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                       END DO
                       CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
+
                       FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
                       u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
                    END DO
@@ -723,6 +1220,7 @@ CONTAINS
 
   SUBROUTINE hyperbolic(uh, ng, rhs)
     USE parallel
+    USE precision
     IMPLICIT NONE
     INTEGER :: ng, ieq,idim
     REAL (pr), DIMENSION (ng,n_integrated) :: uh
@@ -762,9 +1260,18 @@ CONTAINS
                 IF(n_var_hyper_active(ieq)) THEN
                    shift=(ieq-1)*ng
                    DO idim=1,dim
-                      rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                            ( - 0.5_pr*v_back(iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
-                                              + 0.5_pr*v_for(iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
+                      IF (hypermodel .EQ. 4) THEN
+                         rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
+                                                  ( - 0.5_pr*v_backN(ieq,iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
+                                                    + 0.5_pr*v_forN(ieq,iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
+                      ELSEIF(hypermodel .EQ. 5)  THEN
+                         rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
+                                                  (-v_backN(ieq,iloc(1:nloc),idim) + v_forN(ieq,iloc(1:nloc),idim))!!/h_arr(idim,iloc(1:nloc))
+                      ELSE
+                         rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
+                              ( - 0.5_pr*v_back(iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
+                              + 0.5_pr*v_for(iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
+                      END IF
                    END DO
                 END IF
              END DO

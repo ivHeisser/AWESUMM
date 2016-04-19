@@ -82,7 +82,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 100,20  	#  Mx, etc
+M_vector = 10,20  	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 

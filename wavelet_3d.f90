@@ -18,6 +18,7 @@ MODULE wlt_trns_util_mod
 
   PUBLIC ::  get_all_indices_by_face,         & !
        get_all_local_h,                       & !
+       get_all_local_h_TEST,                  &
        get_indices_and_coordinates_by_types,  & !
        set_xx,                                & !
        test_indx_DB,                          & !
@@ -471,6 +472,8 @@ CONTAINS
 
                       h_arr(idim,i) = MAX ( xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim), &
                            xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) )
+
+
                    END DO
                 END DO
              END DO
@@ -479,7 +482,84 @@ CONTAINS
     END DO
 
   END SUBROUTINE get_all_local_h
-  
+
+!!$ *********************** LOCAL RIGHT and LEFT h values   
+  SUBROUTINE get_all_local_h_TEST (h_arr_TEST)
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE wlt_trns_vars
+    USE io_3d_vars
+    USE util_vars
+
+    IMPLICIT NONE
+    REAL (pr), INTENT (INOUT)    :: h_arr_TEST(2,nwlt)
+    REAL (pr) ::h_arr_tmp(2,nwlt)
+    INTEGER, DIMENSION (dim)   :: ixyz
+    INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim,mysum              
+    INTEGER*8 :: ii                                                        
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                     
+
+    h_arr_TEST(:,:) = 0.0_pr
+    h_arr_tmp(:,:) = 0.0_pr
+    
+    mysum=0
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j,j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   DO idim = 1, dim
+
+!!$                      PRINT*, 'before:',h_arr_TEST(1,i), x(i,1),j
+!!$                      
+!!$                      h_arr_tmp(1,i) = MAX ( xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim), &
+!!$                           xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) )
+!!$!! xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim) !!$ RIGHT VALUE
+!!$                      h_arr_tmp(2,i) =  xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) !!$ LEFT VALUE
+!!$                      
+!!$                      h_arr_TEST(1,i) = h_arr_tmp(1,i)
+!!$                      h_arr_TEST(2,i) = h_arr_tmp(2,i)
+!!$
+!!$                      mysum=mysum+1
+!!$                      
+!!$                      PRINT*, 'after:',h_arr_TEST(1,i),mysum
+                      
+                      
+!!$                      IF  (h_arr_TEST(1,i) .EQ. h_arr_tmp(1,i)) THEN 
+!!$                         PRINT*, 'right value is equal',i 
+!!$                      ELSE 
+!!$                         PRINT*, 'NOT EQUAL',i
+!!$                      END IF
+!!$                      IF  (h_arr_TEST(2,i) .EQ. h_arr_tmp(2,i)) THEN 
+!!$                         PRINT*, 'left value is equal' ,i  
+!!$                      ELSE 
+!!$                         PRINT*, 'NOT EQUAL',i
+!!$                      END IF
+
+
+                      
+!!$                      IF (xx(MAX(ixyz(idim)-1,0),1) - xx(ixyz(idim),1) - h_arr_TEST(2,i) .GE. 0.00001_pr) THEN
+!!$                         h_arr_TEST(2,i) = 2.0_pr*h_arr_TEST(2,i)
+!!$                      END IF
+                      
+                      
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+  END SUBROUTINE get_all_local_h_TEST
+!!$ *************************************************************************************************
+
   SUBROUTINE test_indx_DB (ulocal, nlocal, ne)
     USE precision
     USE sizes

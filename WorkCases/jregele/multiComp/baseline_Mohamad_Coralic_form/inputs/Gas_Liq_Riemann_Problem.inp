@@ -30,6 +30,8 @@ do_Sequential_run       = F
 #****************** CASE SPECIFIC PARAMETERES ***********************#
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =1 # Gas-Liq Riemann problem
+steepen_iter = 1 # number of steepening
+steepen_CFL = 0.5 # CFL steepening
 
 # Stiffened-gas water
 gamma1= 1.40000000e+00   #  gamma1: component 1

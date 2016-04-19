@@ -3469,7 +3469,6 @@ CONTAINS
        END DO
     END DO
 
-
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, A, 4I12)')       'delta_from_mask  ', ' i_p     =', i_p
     WRITE (*,'(A, A, 4I12, A)')    'delta_from_mask  ', ' i_p_cube=', i_p_cube, '    CHECK !!!!!!!!!!!!!!!!!!'
