@@ -41,7 +41,7 @@ if ispc
   delete('inp.dat')
 else
   %!\rm inp.dat
-  res2matlab_status_delinp=system('rm inp.dat');
+  %res2matlab_status_delinp=system('rm inp.dat');
   if res2matlab_status_delinp == 0 
     disp('res2matlab: file inp.dat is deleted');
   else
@@ -53,7 +53,7 @@ end
 %------------------- reading unformated file written by res2matlab.f90
 ffl = 'wrk.dat';
 fid = fopen(ffl,'rb','n');
-arr = fread(fid,4,'int32');           % dim,np,num,nxyz(dim)
+arr = fread(fid,4,'int32');          % dim,np,num,nxyz(dim)
 dim = arr(1);
 np = arr(2);
 nz = arr(3);

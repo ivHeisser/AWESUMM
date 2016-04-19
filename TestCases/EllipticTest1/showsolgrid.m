@@ -26,9 +26,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
     casefoldersup = 0; %number of folders to climb up to get to the root of the case
     ppfoldersup = 2;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
+    slicenum = 2;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
                                                %with pauses in between, and plot3d for grid
-    dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
+    dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
 
     colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc   = 'EastOutside';  %location of legend, set to 0 to not display legend
