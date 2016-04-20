@@ -97,7 +97,7 @@ CONTAINS
     !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
     dtau = LS_CFL*LS_eps
     dtauprint=dtau
-    eta_frac= 0.0_pr  ! LS_CFL   ! eta_frac = LS_CFL 0.0_pr ! 
+    eta_frac= 0.01_pr*LS_CFL   ! eta_frac = LS_CFL 0.0_pr ! 
 
     IF(par_rank == 0)THEN
        print*,'eta_LS  =', ' ', dtau/eta_frac 
