@@ -173,8 +173,6 @@ CONTAINS
 
     REAL (pr), SAVE             :: area
 
-
-
     EXTERNAL :: DERF
 
     !-- Initial value for First variable
@@ -284,7 +282,7 @@ CONTAINS
        !--
 
        !--Smoothing IC with LS equations
-       ! CALL level_set_correction(u, N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
+       ! CALL level_set_correction(u(:,1), N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
 
        !--
        ! CALL area_calc (u, area)
@@ -294,7 +292,7 @@ CONTAINS
        !    CLOSE(1)
        ! END IF
        ! DO i=1,N_loop
-       !    CALL level_set_correction(u(:,1), N_corr_steps_init, 1.0_pr, 1.0_pr, 0.0_pr)
+          ! CALL level_set_correction(u(:,1), N_corr_steps_init, 1.0_pr, 1.0_pr, 0.0_pr)
        !    dumtau=1.0E-2_pr+N_corr_steps_init*dtauprint*i
        !    CALL area_calc (u, area)
        !    IF (par_rank==0) THEN
@@ -711,7 +709,7 @@ CONTAINS
     CALL area_calc (u, area)
 
     IF (par_rank==0) then
-       OPEN(UNIT=1,FILE="LS_stats_dx1e-2_d2.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       OPEN(UNIT=1,FILE="LS_stats_beta1000000.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
        WRITE (UNIT=1, FMT=* ), area, t!,l
        CLOSE(1)
     end if
@@ -936,7 +934,7 @@ CONTAINS
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
 
-   cfl_out = 1.0_pr ! no CFL condition
+    ! cfl_out = 1.0_pr ! no CFL condition
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -1034,8 +1032,8 @@ CONTAINS
     IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
 
     ! PRINT *, 'pi =', pi
-    vel_field(:,1)= 0.0_pr ! -2.0_pr*pi*(x(:,2)-y0)
-    vel_field(:,2)= 0.0_pr !  2.0_pr*pi*(x(:,1)-x0)
+    vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0)! 0.0_pr !  
+    vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0)! 0.0_pr !  
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")

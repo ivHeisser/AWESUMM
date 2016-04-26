@@ -13,6 +13,7 @@
 #------------------------------------------------------------------#
 
 file_gen = 'IMEX.'
+results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/IMEX.0001.res'
@@ -95,7 +96,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 1.0000e-02    	#  tbeg  0.2500000e+00
 t_end = 1.00000e+02	#  tend  1.50000e+00
-dt = 1.0000000e-03    #  dt
+dt = 5.0000000e-03    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.00000000e-03	#  dtwrite 1.0000000e-02 
@@ -179,13 +180,13 @@ T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 omega = 30.0       #  Angular velocity
 LS_delta = 2.0     # 
-LS_alph = 1  #  parameter controlling th eflatness of m-vector
+LS_alph = 0.01      #  parameter controlling th eflatness of m-vector
 
 N_corr_steps = 5        #  Number of correction steps during user_pre_process
-N_corr_steps_init = 5   #  Number of correction steps during initial conditions
+N_corr_steps_init = 100 #  Number of correction steps during initial conditions
 N_loop = 1              #  Number of correction loops
 
-LS_CFL = 0.01     #  CFL in level set correction
+LS_CFL = 0.03     #  CFL in level set correction
 
 LS_A = 1.0           #  
 LS_B = 1.0           #
