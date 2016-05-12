@@ -189,8 +189,10 @@ PROGRAM wavelet_transform
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
-  ELSE
+  ELSE IF(sgsmodel <= sgsmodel_max) THEN
      CALL SGS_setup()
+  ELSE IF(sgsmodel > sgsmodel_max) THEN
+     CALL URANS_setup()
   END IF
   IF(hypermodel /= 0) CALL hyper_setup()
   IF( use_dist ) CALL distance_setup()

@@ -875,6 +875,7 @@ CONTAINS
     !
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN 
+       !OLEG: possible BUG, v(:,dim+1+Nspec) = no species derivatives at this point
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))

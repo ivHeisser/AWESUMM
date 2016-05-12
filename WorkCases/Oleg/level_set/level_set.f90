@@ -1,0 +1,122 @@
+! This module provides Stabilized Conservative Level Set (SCLS) methodology.
+!-- By Navid 1.7.2016.
+MODULE Level_Set
+  !-- correct these stuff
+  USE precision
+  USE parallel
+  USE wlt_vars
+  USE sizes
+  USE wlt_trns_util_mod
+  USE vector_util_mod
+  USE variable_mapping
+
+  PRIVATE
+
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
+  REAL (pr), PUBLIC :: LS_eps   !Geometry information
+  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C
+  REAL (pr) :: LS_delta, LS_CFL, LS_alph
+  INTEGER, PUBLIC :: N_corr_steps  !Number of correction steps
+
+  PUBLIC :: level_set_correction, level_set_input
+
+CONTAINS
+
+  SUBROUTINE level_set_input
+    USE input_file_reader
+    IMPLICIT NONE
+
+    call input_real ('LS_delta',LS_delta,'stop',' delta: used in the additional variable')
+
+    call input_real ('LS_A',LS_A,'stop',' LS_A: used in the')
+
+    call input_real ('LS_B',LS_B,'stop',' LS_B: used in the')
+
+    call input_real ('LS_C',LS_C,'stop',' LS_C: used in the')
+
+    call input_real ('LS_CFL',LS_CFL,'stop',' LS_CFL')
+
+    LS_alph = 1.0E-3_pr
+    call input_real ('LS_alph',LS_alph,'default',' LS_alph')
+
+    call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
+
+    LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
+
+
+  END SUBROUTINE level_set_input
+
+
+  SUBROUTINE level_set_correction(u_level_set,LS_steps,LS_A_local,LS_B_local,LS_C_local)
+    USE parallel
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt), INTENT(inout) :: u_level_set
+    REAL (pr), DIMENSION (nwlt) :: u_tar
+    REAL (pr), DIMENSION (nwlt) :: scl_fact
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
+
+    REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
+    INTEGER, INTENT(in) :: LS_steps
+
+    REAL (pr) :: dtau, hmin, eta_frac
+    INTEGER :: i, ie, meth_central, j
+
+    !order is set in calling function
+    meth_central  = HIGH_ORDER + BIASING_NONE  
+
+    IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
+    IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
+
+    CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
+
+    scl_fact = SQRT( LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*(2.0_pr*u_level_set(:)-1.0_pr)**2) 
+    DO i=1,dim
+       normal_vec(:,i)= LS_eps*du(:,i) /  scl_fact(:)    
+    END DO
+    scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
+    u_tar(:)=0.5_pr*(1.0_pr+sign(1.0_pr,u_level_set(:)-0.5_pr))
+
+    dtau = LS_CFL*LS_eps
+    eta_frac= LS_CFL   ! eta_frac = LS_CFL
+
+    DO j=1,LS_steps
+       u_level_set(:) =  u_level_set(:) &
+                      +( dtau*f_level_set(u_level_set,scl_fact,LS_A_local,LS_B_local,LS_C_local) &
+                        -eta_frac*scl_fact(:)*(u_level_set(:)-u_tar(:)) )/(1.0_pr+eta_frac*scl_fact(:))
+    END DO
+
+  END SUBROUTINE Level_set_correction
+
+  FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local) 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt), INTENT(in) :: u_level_set
+    REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
+    REAL (pr), DIMENSION (nwlt)  :: f_level_set
+    REAL (pr), DIMENSION (dim,nwlt,dim):: dv, d2v
+    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
+
+    REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
+    INTEGER :: i, meth_central
+
+    !order is set in calling function
+    meth_central  = HIGH_ORDER + BIASING_NONE    
+
+    CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
+
+    f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local*LS_eps*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
+    DO i=1,dim
+       !--Conservative
+       d2u(:,i)= f_level_set(:) * normal_vec(:,i) + (LS_B_local * scl_fact(:)  + LS_C_local)* LS_eps * du(:,i)  
+    END DO
+
+    CALL c_diff_fast(d2u(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+    
+    f_level_set = dv(1,:,1)
+    DO i = 2, dim
+       f_level_set(:) = f_level_set(:) + dv(i,:,i)
+    END DO
+
+  END FUNCTION f_level_set
+
+END MODULE Level_Set
