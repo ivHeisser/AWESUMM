@@ -246,7 +246,7 @@ CONTAINS
     freund_damping_target(1:2,1:dim,n_mom(1)) = 1.0_pr 
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
                                                 + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
-    IF ( sgsmodel > 10 ) THEN
+    IF ( sgsmodel > sgsmodel_max ) THEN
        freund_damping_target(1:2,1:dim,n_var_K)    = Ksgs_init
        freund_damping_target(1:2,1:dim,n_var_KD)   = Kdiss_init
     END IF
@@ -267,7 +267,7 @@ CONTAINS
   END IF
 
   ! Initialize URANS variables 
-  IF ( sgsmodel > 10 ) THEN
+  IF ( sgsmodel > sgsmodel_max ) THEN
        u(:,n_var_K) = Ksgs_init
        u(:,n_var_KD) = Kdiss_init
        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
@@ -329,9 +329,9 @@ END SUBROUTINE user_initial_conditions
                       ! For multi species implementation, will need to average for cv
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_K) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_KD) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - 80.0_pr*mu_in(Nspec)/(delta_n**2)*u(denshift+iloc(1:nloc))  ! wall level (delta_n by input)  ! Dirichlet condition
                    END IF
                 END IF
@@ -381,9 +381,9 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_K) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_KD) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
@@ -432,9 +432,9 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_K) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
-                   ELSE IF(sgsmodel > 10 .AND. ie == n_var_KD) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    END IF
                 END IF
@@ -582,7 +582,7 @@ END SUBROUTINE user_initial_conditions
 !       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
 !       CALL OLD_URANS_compressible_rhs( user_rhs, u_integrated, du, d2u )
 !    END IF
-    IF ( sgsmodel > 10 ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -613,12 +613,12 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
     !
-!    IF ( sgsmodel > 10 ) THEN 
+!    IF ( sgsmodel > sgsmodel_max ) THEN 
 !      CALL c_diff_fast( u_p, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne, 1, ne )
 !      CALL c_diff_fast( u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne, 1, ne )
 !      CALL OLD_URANS_compressible_Drhs ( user_Drhs, u_p, u_prev, du, d2u, meth )
 !    END IF
-    IF ( sgsmodel > 10 ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+!    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -654,12 +654,12 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
     !
-!    IF ( sgsmodel > 10 ) THEN 
+!    IF ( sgsmodel > sgsmodle_max ) THEN 
 !      CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 !      CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 !      CALL OLD_URANS_compressible_Drhs_diag ( user_Drhs_diag, du_prev_timestep, du, d2u, meth )
 !    END IF
-    IF ( sgsmodel > 10 ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+!    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1064,7 +1064,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
-    IF( sgsmodel > 10 ) CALL sgs_force ( u_loc, nlocal, Re )
+    IF( sgsmodel > sgsmodel_max ) CALL URANS_compressible_force ( u_loc, nlocal, Re )
 
   END SUBROUTINE  user_sgs_force
 

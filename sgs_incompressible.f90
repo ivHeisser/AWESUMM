@@ -78,20 +78,6 @@ MODULE SGS_incompressible
   REAL(PR):: Ilm_gain        ! gain for modifying Ilm
   REAL(PR):: max_eps_scale   ! max change in (eps/eps_old)**2 -1.0
 
-! Model numbers
-  INTEGER, PARAMETER:: sgsmodel_none  = 0 ! 0 - none 
-  INTEGER, PARAMETER:: sgsmodel_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
-  INTEGER, PARAMETER:: sgsmodel_dynSM = 2 ! 2 - local dynamic Smagorinsky model (dynSM)
-  INTEGER, PARAMETER:: sgsmodel_GDM   = 3 ! 3 - global dynamic Smagorinsky (GDM), 
-  INTEGER, PARAMETER:: sgsmodel_LDM   = 4 ! 4 - Lagrangian dynamic Smagorinsky model (LDM)
-  INTEGER, PARAMETER:: sgsmodel_DSM   = 5 ! 5 - dynamic structure model (DSM), 
-  INTEGER, PARAMETER:: sgsmodel_LKM   = 6 ! 6 - localized kinetic energy based model (LKM)
-  INTEGER, PARAMETER:: sgsmodel_LDKMB = 7 ! 7 - localized dynamic(based on Bardina) kinetic energy based model (LDKMB)
-  INTEGER, PARAMETER:: sgsmodel_LDKMG = 8 ! 8 - localized dynamic(based on Germano) kinetic energy based model (LDKMG)
-  INTEGER, PARAMETER:: sgsmodel_max   = 8 ! 8 - localized dynamic(based on Germano) kinetic energy based model (LDKMG)
-
-
-
 CONTAINS
 
   !
@@ -261,11 +247,11 @@ CONTAINS
 
    do_const_diss = .FALSE. !default
    call input_logical ('do_const_diss',do_const_diss,'default', &
-       ' Adjust eps for constant dissipation')
+        ' Adjust eps for constant dissipation')
 
    do_const_k = .FALSE. !default
    call input_logical ('do_const_k',do_const_k,'default', &
-       ' Adjust eps for constant k_SGS')
+        ' Adjust eps for constant k_SGS')
 
    call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
         ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
