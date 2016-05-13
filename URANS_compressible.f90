@@ -31,7 +31,7 @@ MODULE URANS_compressible
   REAL (pr) :: C_nu_art_k
   REAL (pr) :: total_resolved_diss, total_sgs_diss
   REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n
-  REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS     ! constant parameters
+  REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS     ! constant parameters
 
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: ASTAR, BSTAR, CSTAR            
@@ -252,6 +252,9 @@ CONTAINS
       C5_RANS = 0.5_pr
       call input_real ('C5_RANS_KOME',C5_RANS,'default', &
                        'C5_RANS, constant parameter for cross-diffusion of Komeg')
+      C6_RANS = 8.0_pr/9.0_pr
+      call input_real ('C6_RANS_KOME',C6_RANS,'default', &
+                       'C6_RANS, turbulent Prandtl number')
 
      END IF
 
@@ -324,45 +327,93 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
     INTEGER, INTENT(IN) :: meth 
 
-    INTEGER :: i, j, l, ie, shift, tempintd, jshift
+    INTEGER :: i, j, k, l, idim, ie, shift, tempintd, jshift
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,2*dim) :: F
+    REAL (pr), DIMENSION (1:ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
+    REAL (pr), DIMENSION (1:ng) :: Smod
 
-    INTEGER :: dimp1, dimp2
+    INTEGER, DIMENSION(dim,dim) :: ij2k
+    INTEGER :: dimp1, dimp2, dimp3, nS
     REAL (pr), DIMENSION (ng,dim+2) :: v               ! velocity components + k + omega
 
-    REAL (pr), DIMENSION (ng) :: cross, Pi
+    REAL (pr), DIMENSION (ng) :: cross, prod
 
+    ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
        STOP
     END IF 
+    IF(MAXVAL(ABS(int_rhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
+      IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible rhs: int_rhs /= 0'
+      STOP
+    END IF
+    !===================================================================
+
+    PRINT *, 'URANS rhs'
+    PAUSE
 
     dimp1 = dim + 1
     dimp2 = dim + 2
+    dimp3 = dim + 3
+    nS = dim*(dim+1)/2
 
     !
     !-- Form right hand side of the two URANS equations
     !
 
-    int_rhs = 0.0_pr
-
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den)        ! u_i
     END DO
-    v(:,dimp1) = u_integrated(:,n_var_K) / u_integrated(:,n_den)        ! k
-    v(:,dimp2) = u_integrated(:,n_var_KD) / u_integrated(:,n_den)       ! omega
+    v(:,dimp1) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(cp_in(Nspec)-R_in(Nspec))/u_integrated(:,n_den)  !Temperature
+    v(:,dimp2) = u_integrated(:,n_var_K) / u_integrated(:,n_den)        ! k
+    v(:,dimp3) = u_integrated(:,n_var_KD) / u_integrated(:,n_den)       ! omega
 
-    CALL c_diff_fast( v(:,1:dimp2), du(1:dimp2,:,:), d2u(1:dimp2,:,:), j_lev, ng, meth, 10, dimp2, 1, dimp2 )  
+    CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
-    cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp1,:,1:dim)*du(dimp2,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp2)
-!    Pi(:) =
+    cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3)
 
-    DO j = 1, dim
-       jshift=ne*(j-1)
-       F(:,n_var_K+jshift) = ( mu_in(Nspec)*u_integrated(:,n_den) + C3_RANS*u_integrated(:,n_var_K)/v(:,dimp2) ) * du(dimp1,:,j)                        
-       F(:,n_var_KD+jshift) = (  mu_in(Nspec)*u_integrated(:,n_den) + C4_RANS*u_integrated(:,n_var_K)/v(:,dimp2) ) * du(dimp2,:,j)                        
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)
+
+    prod(:) = 2.0_pr*u_integrated(:,n_var_K)/v(:,dimp3)
+    DO idim = 1,nS
+       tau_ij(:,idim) = prod(:)*S0_ij(:,idim)
     END DO
+    DO idim = 1, dim	
+       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_integrated(:,n_var_K)
+    END DO
+
+    prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2)
+          
+    k = dim
+    DO i = 1, dim
+       ij2k(i,i) = i 
+       DO j = i+1, dim
+          k= k + 1
+          ij2k(i,j)=k
+          ij2k(j,i)=k
+       END DO
+    END DO
+    DO i = 1, dim
+       DO j = 1, dim
+          PRINT *, i,j, ij2k(i,j)
+       END DO
+    END DO
+    PAUSE
+    
+
+!!$    F(:,:) = 0.0_pr
+!!$    DO j = 1, dim
+!!$       jshift=ne*(j-1)
+!!$       DO i = 1, dim
+!!$          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j)) !rho*tau_turb_ij 
+!!$       END DO
+!!$       F(:,n_eng+jshift) =  cp_in(Nspec)/R_in(Nspec)*u_integrated(:,n_var_K)/v(:,dimp3)/C6_RANS*du(dimp1,:,j)  !  Cp/R mu_t/Pr_t*dT/dx_j
+!!$F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - F_compress * props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
+!!$       F(:,n_var_K+jshift) = ( mu_in(Nspec)*u_integrated(:,n_den) + C3_RANS*u_integrated(:,n_var_K)/v(:,dimp2) ) * du(dimp1,:,j)                        
+!!$       F(:,n_var_KD+jshift) = (  mu_in(Nspec)*u_integrated(:,n_den) + C4_RANS*u_integrated(:,n_var_K)/v(:,dimp2) ) * du(dimp2,:,j)                        
+!!$    END DO
 
     tempintd=2*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
@@ -376,10 +427,10 @@ CONTAINS
     END DO
 
     shift=(n_var_K-1)*ng
-    int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + Pi(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp2)                                                             
+    int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp2)                                                             
 
     shift=(n_var_KD-1)*ng
-    int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + C1_RANS*Pi(:)*v(:,dimp2)/v(:,dimp1)- C2_RANS*u_integrated(:,n_var_KD)*v(:,dimp2) + cross(:)                                                           
+    int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + C1_RANS*prod(:)*v(:,dimp2)/v(:,dimp1)- C2_RANS*u_integrated(:,n_var_KD)*v(:,dimp2) + cross(:)                                                           
 
   END SUBROUTINE URANS_compressible_rhs
 
