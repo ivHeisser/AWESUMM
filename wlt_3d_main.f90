@@ -361,7 +361,7 @@ PROGRAM wavelet_transform
 
      CALL user_post_process
 
-     IF(flag == 1 .AND. sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) THEN
+     IF(flag == 1) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
@@ -371,10 +371,8 @@ PROGRAM wavelet_transform
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
            PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
         END IF
-        CALL sgs_model_setup( nwlt )
-        CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
-     ELSE IF(flag == 1 .AND. sgsmodel > sgsmodel_max) THEN
-        CALL URANS_compressible_model_setup( nwlt )
+        IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL sgs_model_setup( nwlt )
+        IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
      IF(print_SGS_stats .OR. sgsmodel > 0) THEN
@@ -1119,7 +1117,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  (sgsmodel >= 1 .AND. sgsmodel <= sgsmodel_max) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  sgsmodel >= 1  .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -1146,7 +1144,7 @@ PROGRAM wavelet_transform
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
         END IF
      END IF
-     
+
      !
      ! Calculate any SGS model forcing
      ! 
@@ -1164,7 +1162,7 @@ PROGRAM wavelet_transform
         !-- SGS model step
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
         CALL URANS_compressible_model_setup( nwlt )
-           
+
         IF(URANS_TimeIntegrationType /= 1 ) THEN
            CALL user_sgs_force(u, nwlt) 
         ELSE IF(URANS_TimeIntegrationType == 1 .AND.  N_URANS_TimeIntegration < n_integrated ) THEN
@@ -1172,7 +1170,7 @@ PROGRAM wavelet_transform
            sgs_mdl_force(:,1:N_URANS_TimeIntegration) = 0.0_pr
         END IF
      END IF
-     
+
      !
      ! Calculate hyperbolic module variables
      ! 

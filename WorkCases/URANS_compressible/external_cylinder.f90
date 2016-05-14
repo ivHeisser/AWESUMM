@@ -235,6 +235,13 @@ CONTAINS
      CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
+     ! Initialize URANS variables 
+     IF ( sgsmodel > sgsmodel_max ) THEN
+        u(:,n_var_K) = Ksgs_init
+        u(:,n_var_KD) = Kdiss_init
+        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+     END IF
+
   END IF
 
   ! Initialize Freund zone
@@ -264,13 +271,6 @@ CONTAINS
         PRINT *, '* j_lev = ',j_lev,        '  *' 
         PRINT *, '* nwlt  = ', nwlt_total,  '  *' 
         PRINT *, '********************************************'
-  END IF
-
-  ! Initialize URANS variables 
-  IF ( sgsmodel > sgsmodel_max ) THEN
-       u(:,n_var_K) = Ksgs_init
-       u(:,n_var_KD) = Kdiss_init
-       IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
   END IF
 
 END SUBROUTINE user_initial_conditions
@@ -578,10 +578,6 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
     !
-!    IF ( sgsmodel > 10 ) THEN 
-!       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
-!       CALL OLD_URANS_compressible_rhs( user_rhs, u_integrated, du, d2u )
-!    END IF
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
@@ -613,11 +609,6 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
     !
-!    IF ( sgsmodel > sgsmodel_max ) THEN 
-!      CALL c_diff_fast( u_p, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne, 1, ne )
-!      CALL c_diff_fast( u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne, 1, ne )
-!      CALL OLD_URANS_compressible_Drhs ( user_Drhs, u_p, u_prev, du, d2u, meth )
-!    END IF
 !    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
@@ -654,11 +645,6 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
     !
-!    IF ( sgsmodel > sgsmodle_max ) THEN 
-!      CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
-!      CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
-!      CALL OLD_URANS_compressible_Drhs_diag ( user_Drhs_diag, du_prev_timestep, du, d2u, meth )
-!    END IF
 !    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
@@ -1063,9 +1049,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
-    ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
-    IF( sgsmodel > sgsmodel_max ) CALL URANS_compressible_force ( u_loc, nlocal, Re )
-
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -1083,6 +1066,9 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_pre_process() 
+
+    !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
+
 
   END SUBROUTINE user_pre_process
 

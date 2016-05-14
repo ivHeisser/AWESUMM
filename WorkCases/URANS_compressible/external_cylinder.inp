@@ -20,6 +20,25 @@ file_gen = 'external_flow_R250_M0p5_URANS.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
+#  R e s t a r t     F i l e      I n f o r m a t i o n
+#
+do_Sequential_run   = F         # do_Sequential_run
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+                                             # Hard restart - restart a previous run (without changing any parameters)
+                                                             # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
+                                                                             # Restart from IC - some parameters can be changed and user initial conditions can be imposed
+IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_filename = './results/IC.0000.res'
+#IC_single_loop       = T
+#IC_repartition      = T
+#IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
+#IC_from_file        = F         # Do a new run with IC from a restart file
+#IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+#Data_file_format    = F         # T = formatted, F = unformatted
+###############################################################################################################################################################
+
+###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
@@ -29,11 +48,11 @@ coord_max =  2.06, 6.283185307179586, 5.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
-#j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+#j_IC = 6                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+J_MN = 3         	#  J_MN
+J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
+J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 #j_zn = 2                #  j_zone
@@ -56,8 +75,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -77,7 +96,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
 time_integration_method = 3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
-RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+RKtype = 2                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
@@ -96,25 +115,6 @@ t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if 
 
 cflmax = 5.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
-###############################################################################################################################################################
-
-###############################################################################################################################################################
-#  R e s t a r t     F i l e      I n f o r m a t i o n
-#
-do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
-                                             # Hard restart - restart a previous run (without changing any parameters)
-                                                             # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
-                                                                             # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
-IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0032.com.res'
-#IC_single_loop       = T
-#IC_repartition      = T
-#IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
-#IC_from_file        = F         # Do a new run with IC from a restart file
-#IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-#Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -207,7 +207,7 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
-viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
+viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -368,22 +368,22 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 
 ########### URANS Module (KOME) ##############
 
-    SGS_model = 22                 #  0: none, URANS compressible: 21: KEPS, 22: KOME, 23: KOMET
+    SGS_model = 0                 #  0: none, URANS compressible: 21: KEPS, 22: KOME, 23: KOMET
     SGS_mdl_form = 1               #  models have different forms
     URANS_TimeIntegrationType = 2    #  0: explicit 1st order, 1: semi-implicit 1st order, 2: semi-implicit 2nd order
     SGS_Homogeneity = 1            #  to be removed
 
     initialize_SGS = F
 
-    adaptK    = T                  # Adapt on Ksgs
-    adaptKD   = T                  # Adapt on Kdiss
+    adaptK    = F                  # Adapt on Ksgs
+    adaptKD   = F                  # Adapt on Kdiss
     Prod_index = 0                 # Index for turbulence production altered: 0-SS, 1-SW, 2-WW
 
-    delta_n = 1.86E-3              # Minimum wall-normal spacing
+    delta_n = 2.0E-2              # Minimum wall-normal spacing
     lowRe_flag   = F               # Low-Reynolds formulation for wall bounded turbulence
-    Ksgs_init_KOME = 1.0E-6        # Uniform initial value for Ksgs
+    Ksgs_init_KOME = 1.0E-3        # Uniform initial value for Ksgs
     Ksgs_inflow_KOME = 1.0E-6      # Inflow value for Ksgs
-    Ksgs_min_KOME = 1.0E-9         # Minimum value for Ksgs
+    Ksgs_min_KOME = 1.0E-6         # Minimum value for Ksgs
     Kdiss_init_KOME = 2.0E-1       # Uniform initial value for Komeg
     Kdiss_inflow_KOME = 2.0E-1     # Inflow value for Komeg
     Kdiss_min_KOME = 2.0E-1        # Minimum value for Komeg
@@ -392,7 +392,8 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     C2_RANS_KOME = 0.075           # 2nd constant parameter at RHS of Komeg equation              
     C3_RANS_KOME = 0.667           # Constant parameter for turbulent diffusion of Ksgs
     C4_RANS_KOME = 0.500           # Constant parameter for turbulent diffusion of Komeg
-    C5_RANS_KOME = 0.500            # Constant parameter for cross-diffusion of Komeg
+    C5_RANS_KOME = 0.500           # Constant parameter for cross-diffusion of Komeg
+    C6_RANS_KOME = 0.900           # Turbulent Prandtl number
 
 ###############################################
 
