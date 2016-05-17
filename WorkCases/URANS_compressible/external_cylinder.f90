@@ -576,9 +576,11 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
     !
-    ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    IF ( sgsmodel > sgsmodel_max ) THEN
+       CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 

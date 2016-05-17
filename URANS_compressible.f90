@@ -284,6 +284,8 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_initial_conditions
 
+
+
   SUBROUTINE URANS_algebraic_BC (Lu, u_in, nlocal, ne_local, jlev, meth)
     !--Defines default SGS boundary conditions for the URANS eqns
     IMPLICIT NONE
@@ -311,29 +313,47 @@ CONTAINS
 
 
 
-  SUBROUTINE URANS_compressible_rhs ( int_rhs, u_integrated, meth )
-
+  SUBROUTINE URANS_compressible_rhs ( urans_rhs, u_integrated, meth )
+    !
+    !-- Form RHS of URANS equations
+    !
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
-    REAL (pr), DIMENSION (ng*ne) :: inc_rhs ! incremental rhs
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_rhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
     INTEGER, INTENT(IN) :: meth 
 
-    INTEGER :: i, j, k, l, idim, ie, shift, tempintd, jshift
-    REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (ng,ne*dim) :: F
-    REAL (pr), DIMENSION (1:ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
-    REAL (pr), DIMENSION (1:ng) :: Smod
+    IF( sgsmodel == sgsmodel_KOME ) THEN
+       CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
+    END IF
 
-    INTEGER, DIMENSION(dim,dim) :: ij2k
-    INTEGER :: dimp1, dimp2, dimp3, nS
-    REAL (pr), DIMENSION (ng,dim+3) :: v               ! velocity components + k + omega
+  END SUBROUTINE URANS_compressible_rhs
 
-    REAL (pr), DIMENSION (ng) :: cross, prod, mu_t
+
+
+  SUBROUTINE KOME_compressible_rhs ( int_rhs, u_integrated, meth )
+    !
+    !-- Form RHS of KOME model equations
+    !
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+    INTEGER, INTENT(IN) :: meth 
+
+    INTEGER                                 :: i, j, k, idim, ie, shift, tempintd, jshift
+    INTEGER                                 :: dimp1, dimp2, dimp3, nS
+    INTEGER, DIMENSION(dim,dim)             :: ij2k
+    REAL (pr), DIMENSION (ng*ne)            :: inc_rhs          ! incremental rhs
+    REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
+    REAL (pr), DIMENSION (ng,ne*dim)        :: F
+    REAL (pr), DIMENSION (ng)               :: Smod, cross, prod, mu_t
+    REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
+    REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + k + omega
+    REAL (pr), DIMENSION (ng,1)             :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr) :: cv_in
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        STOP
     END IF 
     IF(MAXVAL(ABS(int_rhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
@@ -342,117 +362,172 @@ CONTAINS
     END IF
     !===================================================================
 
-    dimp1 = dim + 1
-    dimp2 = dim + 2
-    dimp3 = dim + 3
+    dimp1 = dim + 1                  ! temperature
+    dimp2 = dim + 2                  ! k 
+    dimp3 = dim + 3                  ! omega
     nS = dim*(dim+1)/2
 
-
-    !
-    !-- Form RHS of URANS equations
-    !
-
     DO i = 1, dim
-       v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den)        ! u_i
+        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den)       ! u_i
     END DO
-    v(:,dimp1) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(cp_in(Nspec)-R_in(Nspec))/u_integrated(:,n_den)  !Temperature
-    v(:,dimp2) = u_integrated(:,n_var_K) / u_integrated(:,n_den)        ! k
-    v(:,dimp3) = u_integrated(:,n_var_KD) / u_integrated(:,n_den)       ! omega
 
-    DO i=1,ne
-       PRINT *, 'rhs_in:', MINVAL(ABS(int_rhs((i-1)*ng+1:i*ng))), MAXVAL(ABS(int_rhs((i-1)*ng+1:i*ng)))
-    END DO
-    PRINT *, mu_in(Nspec), cp_in(Nspec), R_in(Nspec), C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS
+    ! temperature
+    cv_in = cp_in(Nspec)-R_in(Nspec)   ! one species 
+    v(:,dimp1) = ((u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/cv_in/u_integrated(:,n_den))/F_compress
+
+    ! turbulence energy
+!    v(:,dimp2) = u_integrated(:,n_var_K)  / u_integrated(:,n_den)  
+    v(:,dimp2) = MAX(0.0_pr,u_integrated(:,n_var_K)) / u_integrated(:,n_den)    
+
+    ! turbulence specific dissipation rate
+    v(:,dimp3) = u_integrated(:,n_var_KD) / u_integrated(:,n_den)
+
+    props(:,1)=mu_in(Nspec)  !mu_Nspec
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+       props(:,1) = props(:,1) * calc_nondim_sutherland_visc( v(:,dimp1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+    END IF
+
+!    DO i=1,ne
+!       PRINT *, 'rhs_in:', MINVAL(ABS(int_rhs((i-1)*ng+1:i*ng))), MAXVAL(ABS(int_rhs((i-1)*ng+1:i*ng)))
+!    END DO
+    PRINT *, 'URANS coefficients:', C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS
+    PRINT *, 'termodynamic properties:', mu_in(Nspec), cp_in(Nspec), R_in(Nspec), kk_in(Nspec), 'Pr=', mu_in(Nspec)*cp_in(Nspec)/kk_in(Nspec)
     PRINT *, 'min|k|=',MINVAL(ABS(v(:,dimp2))), 'min|omega|=',MINVAL(ABS(v(:,dimp3)))
     PRINT *, 'min|T|=',MINVAL(ABS(v(:,dimp1))), 'max|T|=',MAXVAL(ABS(v(:,dimp1)))
+    PRINT *, 'F_compress=', F_compress
 
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
+    ! cross term for the omega equation
     cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3)
 
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
-    ! stress limiter (Wilcox)
-    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),Clim_RANS*Smod)
-    PRINT *, '======================================='
-    PRINT *, 'MINVAL mu_t:',MINVAL(prod),MAXVAL(prod)
-    PRINT *, '======================================='
-    DO idim = 1,nS
+    ! turbulent viscosity with stress limiter (Wilcox)
+!    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),Clim_RANS*Smod)
+    mu_t(:) = MAX(0.0_pr,u_integrated(:,n_var_K))/MAX(v(:,dimp3),Clim_RANS*Smod)
+
+    ! Reynolds stresses (rho*tau_ij)
+    DO idim = 1, nS
        tau_ij(:,idim) = 2.0_pr*mu_t(:)*S0_ij(:,idim)
     END DO
-    DO idim = 1, dim	
-       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_integrated(:,n_var_K)
+    DO idim = 1, dim
+!       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_integrated(:,n_var_K)
+       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_integrated(:,n_var_K))
     END DO
 
-    prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2)
+    ! turbulence production (rho*tau_ij*S_ij)
+    prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )
           
+    ! mapping from (i,j) to 1:nS
     k = dim
     DO i = 1, dim
        ij2k(i,i) = i 
        DO j = i+1, dim
-          k= k + 1
-          ij2k(i,j)=k
-          ij2k(j,i)=k
+          k = k+1
+          ij2k(i,j) = k
+          ij2k(j,i) = k
        END DO
     END DO
 
+    ! fluxes
     F(:,:) = 0.0_pr
     DO j = 1, dim
-       jshift=ne*(j-1)
+       jshift = ne*(j-1)
        DO i = 1, dim
-          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j)) !rho*tau_turb_ij 
+          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
-       F(:,n_eng+jshift)    =  cp_in(Nspec)/R_in(Nspec)*mu_t(:)/C6_RANS*du(dimp1,:,j)  !  Cp/R mu_t/Pr_t*dT/dx_j
-       F(:,n_var_K+jshift)  = -u_integrated(:,n_var_K)*v(:,j)  + ( mu_in(Nspec)*u_integrated(:,n_den) + C3_RANS*u_integrated(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
-       F(:,n_var_KD+jshift) = -u_integrated(:,n_var_KD)*v(:,j) + ( mu_in(Nspec)*u_integrated(:,n_den) + C4_RANS*u_integrated(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+
+       F(:,n_eng+jshift)    =  cp_in(Nspec)/R_in(Nspec)*mu_t(:)/C6_RANS*F_compress*du(dimp1,:,j)  ! Cp mu_t/Pr_t*dT/dx_j
+
+       F(:,n_var_K+jshift)  = -u_integrated(:,n_var_K )*v(:,j) + ( props(:,1) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j)                        
+
+       F(:,n_var_KD+jshift) = -u_integrated(:,n_var_KD)*v(:,j) + ( props(:,1) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j)                        
+
     END DO
 
-    tempintd=ne*dim
-    CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+    tempintd = ne*dim
+    CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,k)=dF_ij/dx_k
 
-    inc_rhs(:) = 0
+    ! adding the divergence of fluxes
+    inc_rhs(:) = 0.0_pr
     DO j = 1, dim
-       jshift=ne*(j-1)
+       jshift = ne*(j-1)
        DO i = 1, ne
-          shift=(i-1)*ng
-          inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j
+          shift = (i-1)*ng
+          inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+jshift,:,j)  ! dF_ij/dx_j
        END DO
     END DO
 
-    jshift=(n_eng-1)*ng
+    ! additional source terms for the energy equation
+    jshift = (n_eng-1)*ng
     DO i = 1, dim
-       shift=(n_mom(i)-1)*ng
-       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)      ! + u_i d(rho tau_ij)/dx_j
+       shift = (n_mom(i)-1)*ng
+       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)  ! u_i d(rho tau_ij)/dx_j
     END DO
-    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)       ! + beta*rho*k*omega
+!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
+    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)  ! beta*rho*k*omega
 
+    ! source terms for the two model equations
     shift=(n_var_K-1)*ng
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
+!    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)                                                             
+    ! controlled decay for external flows (Menter)    ambient mass density ? 
+!    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*1.0_pr*Ksgs_init*Kdiss_init ! reference density is rho=1.0
 
     shift=(n_var_KD-1)*ng
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2)-C2_RANS*u_integrated(:,n_var_KD)*v(:,dimp3) + cross(:)                                                           
+!    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_KD)*v(:,dimp3)
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/MAX(0.0_pr,v(:,dimp2)) &
+                                                                     - C2_RANS*MAX(0.0_pr,u_integrated(:,n_var_KD))*v(:,dimp3)
+    ! controlled decay for external flows (Menter)    ambient mass density ? 
+!    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*1.0_pr*Kdiss_init**2  ! reference density is rho=1.0
+ 
+    ! finalizing int_rhs
     int_rhs = int_rhs + inc_rhs
 
-  END SUBROUTINE URANS_compressible_rhs
+  END SUBROUTINE KOME_compressible_rhs
 
 
-  SUBROUTINE URANS_compressible_Drhs (int_Drhs, u_p, u_prev, meth )
+
+  SUBROUTINE URANS_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
+    !
+    !-- Form DRHS of URANS equations
+    !
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_Drhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+
+    IF( sgsmodel == sgsmodel_KOME ) THEN
+       CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
+    END IF
+
+  END SUBROUTINE URANS_compressible_Drhs
+
+
+
+  SUBROUTINE KOME_compressible_Drhs (int_Drhs, u_p, u_prev, meth )
+    !
+    !-- Form DRHS of KOME model equations
+    !
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    REAL (pr), DIMENSION (ng*ne) ::                inc_Drhs ! incremental Drhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
 
-    INTEGER :: i, j, k, l, idim, ie, shift, tempintd, jshift, vshift, Fshift
-    REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim - previous, ne*dim+1...2*ne*dim - perturbations
-    REAL (pr), DIMENSION (ng,2*ne*dim) :: F
-    REAL (pr), DIMENSION (1:ng,dim*(dim+1)) :: S_ij, S0_ij, tau_ij  ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbations
-    REAL (pr), DIMENSION (1:ng,2) :: Smod, cross, prod, mu_t        ! 1 - previous, 2 - prerturbation
-    REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! velocity components + k + omega : (1..dim+3) - previous, dim+3+1...2(dim+3) preturbations)
+    REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
+    REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
+    REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
+    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij, tau_ij    ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
+    REAL (pr), DIMENSION (ng,2) :: Smod, cross, prod, mu_t          ! 1                - previous, 2                           - perturbation
+    REAL (pr), DIMENSION (ng,1) :: props, props_prev           ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr) :: cv_in
 
-    INTEGER, DIMENSION(dim,dim) :: ij2k
+    INTEGER :: i, j, k, idim, ie, shift, tempintd, jshift, vshift, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
+    INTEGER, DIMENSION(dim,dim) :: ij2k
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -460,7 +535,7 @@ CONTAINS
        STOP
     END IF 
     IF(MAXVAL(ABS(int_Drhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
-      IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible rhs: int_rhs /= 0'
+      IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible rhs: int_Drhs /= 0'
       STOP
     END IF
     !===================================================================
@@ -472,92 +547,125 @@ CONTAINS
     vshift = dimp3
     Fshift = ne*dim
 
-    !
-    !-- Form DRHS of URANS equations
-    !
-
+    ! velocity vector components
     DO i = 1, dim
-       v(:,i)   = u_prev(:,n_mom(i)) / u_prev(:,n_den)                                                                     ! u_i
-       v(:,vshift+i)      = u_p(:,n_mom(i)) / u_prev(:,n_den)  - u_p(:,n_den)*u_prev(:,n_mom(i)) / u_prev(:,n_den)**2      ! u'_i
+       v(:,i) = u_prev(:,n_mom(i))/u_prev(:,n_den)                                                            ! u_i
+       v(:,vshift+i) = u_p(:,n_mom(i))/u_prev(:,n_den) - u_p(:,n_den)*u_prev(:,n_mom(i))/u_prev(:,n_den)**2   ! u'_i
     END DO
-    v(:,dimp1) = (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(cp_in(Nspec)-R_in(Nspec))/u_prev(:,n_den)  !T
-    v(:,vshift+dimp1) = (u_p(:,n_eng)-(u_prev(:,n_eng)-SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/u_prev(:,n_den)*u_p(:,n_den)  & !T'
-                      - SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den))/(cp_in(Nspec)-R_in(Nspec))/u_prev(:,n_den)  
-    v(:,dimp2)        = u_prev(:,n_var_K) / u_prev(:,n_den)                                                         ! k
-    v(:,vshift+dimp2) = u_p(:,n_var_K) / u_prev(:,n_den) -u_prev(:,n_var_K)*u_p(:,n_den)/u_prev(:,n_den)**2         ! k'
-    v(:,dimp3)        = u_prev(:,n_var_KD) / u_prev(:,n_den)                                                        ! omega
-    v(:,vshift+dimp3) = u_p(:,n_var_KD) / u_prev(:,n_den) -u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den)**2       ! omega'
 
+    ! temperature
+    cv_in = cp_in(Nspec)-R_in(Nspec)   ! one species 
+    v(:,dimp1) = (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/cv_in/u_prev(:,n_den)/F_compress              !T
+    v(:,vshift+dimp1) = (u_p(:,n_eng)-(u_prev(:,n_eng)-SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/u_prev(:,n_den)*u_p(:,n_den)  & !T'
+                      - SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den))/cv_in/u_prev(:,n_den)/F_compress  
+
+    ! turbulence energy
+!    v(:,dimp2)        = u_prev(:,n_var_K)/u_prev(:,n_den)                                                     ! k
+    v(:,dimp2)        = MAX(0.0_pr,u_prev(:,n_var_K))/u_prev(:,n_den)                                                     ! k
+!    v(:,vshift+dimp2) = u_p(:,n_var_K)/u_prev(:,n_den) - u_p(:,n_den)*u_prev(:,n_var_K)/u_prev(:,n_den)**2    ! k'
+    v(:,vshift+dimp2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))/u_prev(:,n_den)*(u_p(:,n_var_K) - u_p(:,n_den)*u_prev(:,n_var_K)/u_prev(:,n_den))           ! k'
+
+
+
+
+    ! turbulence specific dissipation
+    v(:,dimp3)        = u_prev(:,n_var_KD)/u_prev(:,n_den)                                                    ! omega
+    v(:,vshift+dimp3) = u_p(:,n_var_KD)/u_prev(:,n_den) - u_p(:,n_den)*u_prev(:,n_var_KD)/u_prev(:,n_den)**2  ! omega'
+
+    props_prev(:,1)= mu_in(Nspec)  !mu_Nspec
+    props(:,1)     = 0.0_pr        !mu_Nspec
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+       props_prev(:,1) = props_prev(:,1) * calc_nondim_sutherland_visc( v(:,dimp1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+       props(:,1) = (1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*v(:,dimp1)**0.5_pr*(1.5_pr - v(:,dimp1)/(v(:,dimp1)+sutherland_const))*v(:,vshift+dimp1)
+    END IF
+
+    ! first spatial derivatives
     CALL c_diff_fast( v(:,1:2*dimp3), du(1:2*dimp3,:,:), d2u(1:2*dimp3,:,:), j_lev, ng, meth, 10, 2*dimp3, 1, 2*dimp3 )  
 
+    ! cross term for the omega equation
     cross(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
     cross(:,2) = C5_RANS*MAX(0.0_pr,SIGN(1.0_pr,cross(:,1)))*(cross(:,1)*(2.0_pr*u_p(:,n_den)/v(:,dimp3)-u_p(:,n_var_KD)/v(:,dimp3)**2) &
                + SUM(du(dimp2,:,1:dim)*du(vshift+dimp3,:,1:dim)+du(vshift+dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)*u_prev(:,n_den)/v(:,dimp3))
     cross(:,1) = C5_RANS*MAX(0.0_pr,cross(:,1))*u_prev(:,n_den)/v(:,dimp3)
 
+    ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:,1), .FALSE.)   !S_ij
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
 
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,nS+1:2*nS),  Smod(:,2), .FALSE.)   !S'_ij
+    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
     CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
-    Smod(:,2) = (SUM( S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM( S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|'
 
-    ! stress limiter (Wilcox)
-    mu_t(:,1) = MAX(v(:,dimp3),Clim_RANS*Smod(:,1))
+    Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|'
+
+    ! turbulent viscosity with stress limiter (Wilcox)
+    mu_t(:,1) = MAX(v(:,dimp3),Clim_RANS*Smod(:,1))             ! omega_tilde
+
     WHERE(v(:,dimp3)>=Clim_RANS*Smod(:,1))
        mu_t(:,2)=u_p(:,n_var_KD)/u_prev(:,n_den)
     ELSEWHERE
        mu_t(:,2)=Clim_RANS*(Smod(:,1)*u_p(:,n_den)/u_prev(:,n_den)+Smod(:,2))
     END WHERE
-    mu_t(:,2) = -u_prev(:,n_var_K)/mu_t(:,1)**2*mu_t(:,2)+ (u_p(:,n_var_K)+ u_prev(:,n_var_K)*u_p(:,n_den)/u_prev(:,n_den))/mu_t(:,1)  !mu_t'
-    mu_t(:,1) =  u_prev(:,n_var_K)/mu_t(:,1)                                                                                         !mu_t
+!    mu_t(:,2) = -u_prev(:,n_var_K)/mu_t(:,1)**2*mu_t(:,2) + (u_p(:,n_var_K) + u_prev(:,n_var_K)*u_p(:,n_den)/u_prev(:,n_den))/mu_t(:,1)  !mu_t'
+!    mu_t(:,1) =  u_prev(:,n_var_K)/mu_t(:,1)                                                                                             !mu_t
 
-    DO idim = 1,nS
+    mu_t(:,2) = - mu_t(:,2)/mu_t(:,1)*u_prev(:,n_var_K) + u_p(:,n_var_K)  
+    mu_t(:,2) =  MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*mu_t(:,2)/mu_t(:,1)   !mu_t'
+    mu_t(:,1) =  MAX(0.0_pr,u_prev(:,n_var_K))/mu_t(:,1)                          !mu_t
+
+    ! turbulent stresses
+    DO idim = 1, nS
        tau_ij(:,idim) = 2.0_pr*mu_t(:,1)*S0_ij(:,idim)
        tau_ij(:,nS+idim) = 2.0_pr*(mu_t(:,2)*S0_ij(:,idim)+mu_t(:,1)*S0_ij(:,nS+idim))
     END DO
-    DO idim = 1, dim	
-       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_prev(:,n_var_K)                                                       !tau_ij
-       tau_ij(:,nS+idim) = tau_ij(:,nS+idim) - 2.0_pr/REAL(dim,pr)*u_p(:,n_var_K)                                                    !tau_ij'
+    DO idim = 1, dim
+!       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_prev(:,n_var_K)                                                       !tau_ij
+       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_prev(:,n_var_K))                                                       !tau_ij
+       tau_ij(:,nS+idim) = tau_ij(:,nS+idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_p(:,n_var_K)                                                    !tau_ij'
     END DO
 
-    prod(:,1) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2)                 !prod
-    prod(:,2) = SUM( tau_ij(:,nS+1:nS+dim)*S_ij(:,1:dim)+tau_ij(:,1:dim)*S_ij(:,nS+1:nS+dim), DIM=2) &
-       + 2.0_pr*SUM( tau_ij(:,nS+dim+1:2*nS)*S_ij(:,dim+1:nS)+tau_ij(:,dim+1:nS)*S_ij(:,nS+dim+1:2*nS), DIM=2)                       !prod'
+    prod(:,1) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )               !prod
+    prod(:,2) = SUM( tau_ij(:,nS+1:nS+dim)*S_ij(:,1:dim) + tau_ij(:,1:dim)*S_ij(:,nS+1:nS+dim), DIM=2) &
+       + 2.0_pr*SUM( tau_ij(:,nS+dim+1:2*nS)*S_ij(:,dim+1:nS) + tau_ij(:,dim+1:nS)*S_ij(:,nS+dim+1:2*nS), DIM=2)                     !prod'
           
     k = dim
     DO i = 1, dim
        ij2k(i,i) = i 
        DO j = i+1, dim
-          k= k + 1
-          ij2k(i,j)=k
-          ij2k(j,i)=k
+          k = k+1
+          ij2k(i,j) = k
+          ij2k(j,i) = k
        END DO
     END DO
 
     F(:,:) = 0.0_pr
     DO j = 1, dim
        jshift=ne*(j-1)
+       !
        !fluxes at previous time step
+       !
        DO i = 1, dim
-          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j)) !rho*tau_turb_ij 
+          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
-       F(:,n_eng+jshift)    =  cp_in(Nspec)/R_in(Nspec)*mu_t(:,1)/C6_RANS*du(dimp1,:,j)  !  Cp/R mu_t/Pr_t*dT/dx_j
-       F(:,n_var_K+jshift)  = -u_prev(:,n_var_K)*v(:,j)  + ( mu_in(Nspec)*u_prev(:,n_den) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
-       F(:,n_var_KD+jshift) = -u_prev(:,n_var_KD)*v(:,j) + ( mu_in(Nspec)*u_prev(:,n_den) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+       F(:,n_eng   +jshift) =  cp_in(Nspec)/R_in(Nspec)*mu_t(:,1)/C6_RANS*F_compress*du(dimp1,:,j)
+       F(:,n_var_K +jshift) = -u_prev(:,n_var_K)*v(:,j)  + ( props_prev(:,1) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
+       F(:,n_var_KD+jshift) = -u_prev(:,n_var_KD)*v(:,j) + ( props_prev(:,1) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+       !
        ! perturbation of fluxes
+       !
        DO i = 1, dim
-          F(:,Fshift+n_mom(i)+jshift) = tau_ij(:,nS+ij2k(i,j))                                !rho*tau_ij 
+          F(:,Fshift+n_mom(i)+jshift) = tau_ij(:,nS+ij2k(i,j))  ! (rho*tau_ij)' 
        END DO
-       F(:,Fshift+n_eng+jshift)    =  cp_in(Nspec)/R_in(Nspec)/C6_RANS*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j))  !  Cp/R mu_t/Pr_t*dT/dx_j
+       F(:,Fshift+n_eng+jshift)    =  cp_in(Nspec)/R_in(Nspec)/C6_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j))  ! (Cp mu_t/Pr_t*dT/dx_j)'
+
        F(:,Fshift+n_var_K+jshift)  = -u_p(:,n_var_K)*v(:,j) -u_prev(:,n_var_K)*v(:,vshift+j)  &
-            + ( mu_in(Nspec)*u_prev(:,n_den) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
-            + ( mu_in(Nspec)*u_p(:,n_den)    + C3_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                  - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp2,:,j)                        
+            + ( props_prev(:,1) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
+            + ( props(:,1)      + C3_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp2,:,j)                        
+
        F(:,Fshift+n_var_KD+jshift)  = -u_p(:,n_var_KD)*v(:,j) -u_prev(:,n_var_KD)*v(:,vshift+j)  &
-            + ( mu_in(Nspec)*u_prev(:,n_den) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
-            + ( mu_in(Nspec)*u_p(:,n_den)    + C4_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                  - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp3,:,j)                        
+            + ( props_prev(:,1) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
+            + ( props(:,1)      + C4_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp3,:,j)                        
     END DO
 
     tempintd=2*ne*dim
@@ -574,35 +682,76 @@ CONTAINS
     jshift=(n_eng-1)*ng
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
-       int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! + u'_i d(rho tau_ij)/dx_j
+       int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j
     END DO
 
+    ! adding the divergence of fluxes perturbation
     inc_Drhs(:) = 0
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, ne
           shift=(i-1)*ng
-          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+i+jshift,:,j)        ! dF_ij/dx_j preturbations
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+i+jshift,:,j)        ! dF_ij/dx_j preturbation
        END DO
     END DO
 
+    ! temperature
     jshift=(n_eng-1)*ng
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
-       inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! + u_i d(rho tau_ij)'/dx_j
+       inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
     END DO
-    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,shift+dimp3))       ! + beta*((rho*k)'*omega+(rho*k)*omega')
+    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3))       ! beta*((rho*k)'*omega+(rho*k)*omega')
 
+    ! turbulence energy
     shift=(n_var_K-1)*ng
-    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + prod(:,2) - C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,shift+dimp3))    !+prod' - beta*((rho*k)'*omega+(rho*k)*omega')                         
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + prod(:,2) - C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3)) ! prod'-beta*((rho*k)'*omega+(rho*k)*omega')
 
+    ! turbulence specific dissipation
     shift=(n_var_KD-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
                                + C1_RANS*(prod(:,2)*v(:,dimp3)/v(:,dimp2)+prod(:,1)*(u_p(:,n_var_KD)/u_prev(:,n_var_K)-u_prev(:,n_var_KD)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2))&
                                - C2_RANS*(2.0_pr*v(:,dimp3)*u_p(:,n_var_KD)-v(:,dimp3)**2*u_p(:,n_den)) + cross(:,2)                                                           
+    ! finalizing int_Drhs
     int_Drhs = int_Drhs + inc_Drhs
 
-  END SUBROUTINE URANS_compressible_Drhs
+  END SUBROUTINE KOME_compressible_Drhs
+
+
+
+  SUBROUTINE URANS_compressible_Drhs_diag (urans_diag,u_prev,meth)
+    !
+    !-- Form DRHS_diag of URANS model
+    !
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_diag
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+    IF( sgsmodel == sgsmodel_KOME ) THEN
+       CALL KOME_compressible_Drhs_diag (urans_diag,u_prev,meth)
+    END IF
+
+  END SUBROUTINE URANS_compressible_Drhs_diag
+
+
+  SUBROUTINE KOME_compressible_Drhs_diag (int_diag,u_prev,meth)
+    !
+    !-- Form DRHS_diag of KOME model equations
+    !
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+
+
+
+  END SUBROUTINE KOME_compressible_Drhs_diag
+
+
 
 
 
