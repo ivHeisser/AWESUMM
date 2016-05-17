@@ -609,9 +609,9 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
     !
-    ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
-!    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -645,9 +645,9 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
     !
-    ! URANS models ( sgsmodel = 11 (KEPS), 12 (KOME), 13 (KOMET) ) 
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
-!    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
