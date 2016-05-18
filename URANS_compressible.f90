@@ -390,11 +390,11 @@ CONTAINS
 !    DO i=1,ne
 !       PRINT *, 'rhs_in:', MINVAL(ABS(int_rhs((i-1)*ng+1:i*ng))), MAXVAL(ABS(int_rhs((i-1)*ng+1:i*ng)))
 !    END DO
-    PRINT *, 'URANS coefficients:', C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS
-    PRINT *, 'termodynamic properties:', mu_in(Nspec), cp_in(Nspec), R_in(Nspec), kk_in(Nspec), 'Pr=', mu_in(Nspec)*cp_in(Nspec)/kk_in(Nspec)
+!    PRINT *, 'URANS coefficients:', C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS
+!    PRINT *, 'termodynamic properties:', mu_in(Nspec), cp_in(Nspec), R_in(Nspec), kk_in(Nspec), 'Pr=', mu_in(Nspec)*cp_in(Nspec)/kk_in(Nspec)
     PRINT *, 'min|k|=',MINVAL(ABS(v(:,dimp2))), 'min|omega|=',MINVAL(ABS(v(:,dimp3)))
     PRINT *, 'min|T|=',MINVAL(ABS(v(:,dimp1))), 'max|T|=',MAXVAL(ABS(v(:,dimp1)))
-    PRINT *, 'F_compress=', F_compress
+!    PRINT *, 'F_compress=', F_compress
 
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 

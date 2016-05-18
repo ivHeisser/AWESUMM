@@ -15,7 +15,8 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'external_flow_R2500_M0p3_URANS.'
+#file_gen = 'external_flow_R2500_M0p3_URANS.'
+file_gen = 'external_flow_R250_M0p3_no_mdl.'
 #results_dir = './results/'
 ###############################################################################################################################################################
 
@@ -23,13 +24,13 @@ file_gen = 'external_flow_R2500_M0p3_URANS.'
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results/IC.0000.res'
+IC_filename = './results/external_flow_R250_M0p3_no_mdl.0001.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -75,8 +76,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-3  	#  EPS used in run  
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -107,10 +108,10 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 2.50000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 5.00000e-04      #  dt
+dt = 1.000000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -222,7 +223,7 @@ dervFlux = 0
 kinevisc = 0 
 
 ########## NONDIMENSIONALS ##########
-Re  = 2.5000000e+03          #  Re: Reynolds Number
+Re  = 2.5000000e+02          #  Re: Reynolds Number
 Rep  = -3.0000000e+03          #  Re: Reynolds Number
 Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
@@ -368,7 +369,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 
 ########### URANS Module (KOME) ##############
 
-    SGS_model = 22                 #  0: none, URANS compressible: 21: KEPS, 22: KOME, 23: KOMET
+    SGS_model = 0                 #  0: none, URANS compressible: 21: KEPS, 22: KOME, 23: KOMET
     SGS_mdl_form = 1               #  models have different forms
     URANS_TimeIntegrationType = 2    #  0: explicit 1st order, 1: semi-implicit 1st order, 2: semi-implicit 2nd order
     SGS_Homogeneity = 1            #  to be removed
@@ -379,13 +380,13 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     adaptKD   = T                  # Adapt on Kdiss
     Prod_index = 0                 # Index for turbulence production altered: 0-SS, 1-SW, 2-WW
 
-    delta_n = 2.0E-1              # Minimum wall-normal spacing
+    delta_n = 2.0E-2              # Minimum wall-normal spacing
     lowRe_flag   = F               # Low-Reynolds formulation for wall bounded turbulence
     Ksgs_init_KOME = 1.0E-6        # Uniform initial value for Ksgs
     Ksgs_inflow_KOME = 1.0E-6      # Inflow value for Ksgs
     Ksgs_min_KOME = 1.0E-6         # Minimum value for Ksgs
-    Kdiss_init_KOME = 2.0E-1       # Uniform initial value for Komeg
-    Kdiss_inflow_KOME = 2.0E-1     # Inflow value for Komeg
+    Kdiss_init_KOME = 2.0E-2       # Uniform initial value for Komeg
+    Kdiss_inflow_KOME = 2.0E-2     # Inflow value for Komeg
     Kdiss_min_KOME = 2.0E-1        # Minimum value for Komeg
     C0_RANS_KOME = 0.090           # Constant parameter for eddy-viscosity definition
     C1_RANS_KOME = 0.500           # 1st constant parameter at RHS of Komeg equation              

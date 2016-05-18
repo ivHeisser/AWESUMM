@@ -332,7 +332,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - 80.0_pr*mu_in(Nspec)/(delta_n**2)*u(denshift+iloc(1:nloc))  ! wall level (delta_n by input)  ! Dirichlet condition
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! wall level (delta_n by input)  ! Dirichlet condition
                    END IF
                 END IF
              END IF
@@ -435,7 +435,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
+                      rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)                   ! wall level
                    END IF
                 END IF
              END IF
