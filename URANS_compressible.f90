@@ -11,16 +11,14 @@ MODULE URANS_compressible
   USE share_kry
   USE util_mod
   USE vector_util_mod
-  USE wavelet_filters_vars
-  USE wavelet_filters_mod
+!  USE wavelet_filters_vars
+!  USE wavelet_filters_mod
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
 
 
   INTEGER, PROTECTED :: n_var_KD                 ! location of Kdiss/Komeg in u array
-  INTEGER, PROTECTED :: URANS_TimeIntegrationType, N_URANS_TimeIntegration
-  INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 
 
   INTEGER   :: Prod_index                        ! 0 - SS (unaltered), 1 - SW (Kato-Launder) , 2 - WW (Menter)
   INTEGER   :: mdl_form
@@ -38,8 +36,6 @@ MODULE URANS_compressible
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: ASTAR, BSTAR, CSTAR            
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK 
 
-! Adaptive eps
-!  LOGICAL :: model_rescale   ! if .TRUE. - rescale model
   REAL(pr):: Psgs_diss                 ! Percent SGS dissipation
 
 CONTAINS
@@ -86,16 +82,6 @@ CONTAINS
       scaleCoeff(n_var_KD)  = 1.0_pr
     END IF
 
-    ! set up semi-implicit integration: TODO: get Oleg's sign off
-    ! this index is used for updating velocity in time integration procedure when SGS force is NOT treated EXPLICITLY
-    IF( sgsmodel == compressible_KEPS )  THEN
-      N_URANS_TimeIntegration = get_index('Kdiss           ' ) ! the last variable with non-zero sgs_force
-    ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET )  THEN
-      N_URANS_TimeIntegration = get_index('Komeg           ' ) ! the last variable with non-zero sgs_force
-    ELSE
-      N_URANS_TimeIntegration = n_integrated
-    END IF
-
     IF (par_rank.EQ.0) THEN
        PRINT * ,''; PRINT * ,''
        PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
@@ -115,7 +101,6 @@ CONTAINS
           WRITE (*, u_variable_names_fmt) u_variable_names(i)
        END DO
        PRINT *, '****************************************************'
-       PRINT *, 'N_URANS_TimeIntegration = ',N_URANS_TimeIntegration 
     END IF
 
   
@@ -143,12 +128,6 @@ CONTAINS
 
      call input_integer ('SGS_mdl_form',mdl_form,'stop', &
         ' SGS_mdl_form,  only relevant to sgsmodel > 3')
-
-     call input_integer ('URANS_TimeIntegrationType',URANS_TimeIntegrationType,'stop', &
-        ' URANS_TimeIntegrationType of URANS term: 0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order')
-
-     SGS_Homogeneity = 1
-     call input_integer ('SGS_Homogeneity', SGS_Homogeneity, 'stop', ' SGS_Homogeneity (SGS problem type):  0 - Incompressible HIT,   1 - Incompressible External Flow')
 
      adaptK = .FALSE.
      call input_logical ('adaptK',adaptK,'default', &
@@ -392,17 +371,24 @@ CONTAINS
 !    END DO
 !    PRINT *, 'URANS coefficients:', C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS
 !    PRINT *, 'termodynamic properties:', mu_in(Nspec), cp_in(Nspec), R_in(Nspec), kk_in(Nspec), 'Pr=', mu_in(Nspec)*cp_in(Nspec)/kk_in(Nspec)
-    PRINT *, 'min|k|=',MINVAL(ABS(v(:,dimp2))), 'min|omega|=',MINVAL(ABS(v(:,dimp3)))
-    PRINT *, 'min|T|=',MINVAL(ABS(v(:,dimp1))), 'max|T|=',MAXVAL(ABS(v(:,dimp1)))
+    WRITE(*,'("min(k)=",E12.5," max(k)=",E12.5," min(omega)=",E12.5," max(omega)=",E12.5)') MINVAL(v(:,dimp2)),MAXVAL(v(:,dimp2)),MINVAL(v(:,dimp3)),MAXVAL(v(:,dimp3))
+!    WRITE(*,'("min(T)=    ",E12.5," max(T)=    ",E12.5)') MINVAL(v(:,dimp1)),MAXVAL(v(:,dimp1))
+!!$    PRINT *, 'min(k)=',MINVAL(v(:,dimp2)), 'max(k)=',MAXVAL(v(:,dimp2))
+!!$    PRINT *, 'min(omega)=',MINVAL(v(:,dimp3)), 'max(omega)=',MAXVAL(v(:,dimp3))
+!!$    PRINT *, 'min(T)=',MINVAL(v(:,dimp1)), 'max(T)=',MAXVAL(v(:,dimp1))
+!    PRINT *, 'min|T|=',MINVAL(ABS(v(:,dimp1))), 'max|T|=',MAXVAL(ABS(v(:,dimp1)))
 !    PRINT *, 'F_compress=', F_compress
 
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
-    ! cross term for the omega equation
-    cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3)
-
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+
+    !cliping omega 
+    v(:,dimp3) = MAX(Clim_RANS*Smod,v(:,dimp3)) 
+
+    ! cross term for the omega equation
+    cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3)
 
     ! turbulent viscosity with stress limiter (Wilcox)
 !    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),Clim_RANS*Smod)
@@ -467,19 +453,19 @@ CONTAINS
        inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)  ! u_i d(rho tau_ij)/dx_j
     END DO
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
-    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)  ! beta*rho*k*omega
+    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
 
     ! source terms for the two model equations
     shift=(n_var_K-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)                                                             
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))                                                             
     ! controlled decay for external flows (Menter)    ambient mass density ? 
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*1.0_pr*Ksgs_init*Kdiss_init ! reference density is rho=1.0
 
     shift=(n_var_KD-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_KD)*v(:,dimp3)
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/MAX(0.0_pr,v(:,dimp2)) &
-                                                                     - C2_RANS*MAX(0.0_pr,u_integrated(:,n_var_KD))*v(:,dimp3)
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+                                                                     - C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)*v(:,dimp3))*v(:,dimp3)
     ! controlled decay for external flows (Menter)    ambient mass density ? 
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*1.0_pr*Kdiss_init**2  ! reference density is rho=1.0
  
@@ -567,7 +553,7 @@ CONTAINS
 
     ! turbulence specific dissipation
     v(:,dimp3)        = u_prev(:,n_var_KD)/u_prev(:,n_den)                                                    ! omega
-    v(:,vshift+dimp3) = u_p(:,n_var_KD)/u_prev(:,n_den) - u_p(:,n_den)*u_prev(:,n_var_KD)/u_prev(:,n_den)**2  ! omega'
+    v(:,vshift+dimp3) = u_p(:,n_var_KD)/u_prev(:,n_den) - u_p(:,n_den)*v(:,dimp3)/u_prev(:,n_den)  ! omega'
 
     props_prev(:,1)= mu_in(Nspec)  !mu_Nspec
     props(:,1)     = 0.0_pr        !mu_Nspec
@@ -579,12 +565,6 @@ CONTAINS
     ! first spatial derivatives
     CALL c_diff_fast( v(:,1:2*dimp3), du(1:2*dimp3,:,:), d2u(1:2*dimp3,:,:), j_lev, ng, meth, 10, 2*dimp3, 1, 2*dimp3 )  
 
-    ! cross term for the omega equation
-    cross(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
-    cross(:,2) = C5_RANS*MAX(0.0_pr,SIGN(1.0_pr,cross(:,1)))*(cross(:,1)*(2.0_pr*u_p(:,n_den)/v(:,dimp3)-u_p(:,n_var_KD)/v(:,dimp3)**2) &
-               + SUM(du(dimp2,:,1:dim)*du(vshift+dimp3,:,1:dim)+du(vshift+dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)*u_prev(:,n_den)/v(:,dimp3))
-    cross(:,1) = C5_RANS*MAX(0.0_pr,cross(:,1))*u_prev(:,n_den)/v(:,dimp3)
-
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:,1), .FALSE.)   !S_ij
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
@@ -593,6 +573,16 @@ CONTAINS
     CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
 
     Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|'
+
+    !cliping omega 
+    v(:,dimp3) = MAX(Clim_RANS*Smod(:,1),v(:,dimp3)) 
+    v(:,vshift+dimp3) = u_p(:,n_var_KD)/u_prev(:,n_den) - u_p(:,n_den)*v(:,dimp3)/u_prev(:,n_den)  ! omega'
+
+    ! cross term for the omega equation
+    cross(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
+    cross(:,2) = C5_RANS*MAX(0.0_pr,SIGN(1.0_pr,cross(:,1)))*(cross(:,1)*(2.0_pr*u_p(:,n_den)/v(:,dimp3)-u_p(:,n_var_KD)/v(:,dimp3)**2) &
+               + SUM(du(dimp2,:,1:dim)*du(vshift+dimp3,:,1:dim)+du(vshift+dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)*u_prev(:,n_den)/v(:,dimp3))
+    cross(:,1) = C5_RANS*MAX(0.0_pr,cross(:,1))*u_prev(:,n_den)/v(:,dimp3)
 
     ! turbulent viscosity with stress limiter (Wilcox)
     mu_t(:,1) = MAX(v(:,dimp3),Clim_RANS*Smod(:,1))             ! omega_tilde
@@ -656,13 +646,13 @@ CONTAINS
 
        F(:,Fshift+n_var_K+jshift)  = -u_p(:,n_var_K)*v(:,j) -u_prev(:,n_var_K)*v(:,vshift+j)  &
             + ( props_prev(:,1) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
-            + ( props(:,1)      + C3_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp2,:,j)                        
+            + ( props(:,1)      + C3_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp2,:,j)                        
 
        F(:,Fshift+n_var_KD+jshift)  = -u_p(:,n_var_KD)*v(:,j) -u_prev(:,n_var_KD)*v(:,vshift+j)  &
             + ( props_prev(:,1) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
-            + ( props(:,1)      + C4_RANS*u_prev(:,n_den)*(u_p(:,n_var_K)/u_prev(:,n_var_KD)+u_prev(:,n_var_K)/u_prev(:,n_var_KD)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_var_KD)**2) ) * du(dimp3,:,j)                        
+            + ( props(:,1)      + C4_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_KD)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp3,:,j)                        
     END DO
 
     tempintd=2*ne*dim
@@ -698,16 +688,19 @@ CONTAINS
        shift=(n_mom(i)-1)*ng
        inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
     END DO
-    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3))       ! beta*((rho*k)'*omega+(rho*k)*omega')
+    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)*v(:,dimp3))) &
+                                 * (u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3))       ! beta*((rho*k)'*omega+(rho*k)*omega')
 
     ! turbulence energy
     shift=(n_var_K-1)*ng
-    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + prod(:,2) - C0_RANS*(u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3)) ! prod'-beta*((rho*k)'*omega+(rho*k)*omega')
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + prod(:,2) - C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)*v(:,dimp3))) &
+                               * (u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3)) ! prod'-beta*((rho*k)'*omega+(rho*k)*omega')
 
     ! turbulence specific dissipation
     shift=(n_var_KD-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
-                               + C1_RANS*(prod(:,2)*v(:,dimp3)/v(:,dimp2)+prod(:,1)*(u_p(:,n_var_KD)/u_prev(:,n_var_K)-u_prev(:,n_var_KD)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2))&
+                               + C1_RANS*(prod(:,2)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
+                               * (u_p(:,n_var_KD)/u_prev(:,n_var_K)-u_prev(:,n_den)*v(:,dimp3)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2)) &
                                - C2_RANS*(2.0_pr*v(:,dimp3)*u_p(:,n_var_KD)-v(:,dimp3)**2*u_p(:,n_den)) + cross(:,2)                                                           
     ! finalizing int_Drhs
     int_Drhs = int_Drhs + inc_Drhs
@@ -748,7 +741,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij  ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
     REAL (pr), DIMENSION (ng,2) :: mu_t        ! mu_t(:,1) previous time; mu_t(:,2)= d mu_t/d (rho k) or mu_t(:,2)= d (omega mu_t/k) /d (rho omega)
-    REAL (pr), DIMENSION (ng) :: Smod, cross        
+    REAL (pr), DIMENSION (ng) :: Smod, cross, tmp        
     REAL (pr), DIMENSION (ng) :: props_prev
     REAL (pr) :: cv_in
     INTEGER :: i, shift
@@ -796,13 +789,17 @@ CONTAINS
     ! first spatial derivatives
     CALL c_diff_fast( v_prev(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )
 
-    ! cross term for the omega equation
-    Smod(:) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
-    cross(:) = C5_RANS*MAX(0.0_pr,SIGN(1.0_pr,Smod(:)))*(-Smod(:)/v_prev(:,dimp3)**2 + SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim),DIM=2)/v_prev(:,dimp3))
-
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:), .FALSE.)   !S_ij @ previous time 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:), .TRUE.)    !S0_ij @ previous time
+
+    !cliping omega 
+    v_prev(:,dimp3) = MAX(Clim_RANS*Smod,v_prev(:,dimp3)) 
+
+    ! cross term for the omega equation
+    tmp(:) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
+    cross(:) = C5_RANS*MAX(0.0_pr,SIGN(1.0_pr,tmp(:)))*(-tmp(:)/v_prev(:,dimp3)**2 + SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim),DIM=2)/v_prev(:,dimp3))
+
     ! turbulent viscosity with stress limiter (Wilcox)
     mu_t(:,1) =  MAX(0.0_pr,u_prev(:,n_var_K))/MAX(v_prev(:,dimp3),Clim_RANS*Smod(:))             !mu_t
     mu_t(:,2)=MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))/MAX(v_prev(:,dimp3),Clim_RANS*Smod(:))   !d mu_t/d (rho k)
@@ -824,9 +821,9 @@ CONTAINS
                                     - SUM(v_prev(:,1:dim)*du_diag(:,1:dim),DIM=2) &
                                     +  2.0_pr*mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 ))&
                                     - 2.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) &
-                                    - C0_RANS*v_prev(:,dimp3) &
+                                    - C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)*v_prev(:,dimp3))) *v_prev(:,dimp3) &
                                     + (props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v_prev(:,dimp3) )/u_prev(:,n_den) * SUM(d2u_diag(:,:),DIM=2)  &    
-                                    + C3_RANS/u_prev(:,n_var_KD)*SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim),DIM=2)
+                                    + C3_RANS/u_prev(:,n_den)/v_prev(:,dimp3)*SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim),DIM=2)
 
     WHERE(v_prev(:,dimp3)>=Clim_RANS*Smod(:))
        mu_t(:,2)= 0.0_pr                                     !d (omega mu_t/k) /d (rho omega) 
@@ -838,11 +835,12 @@ CONTAINS
     shift=(n_var_KD-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                                     - SUM(v_prev(:,1:dim)*du_diag(:,1:dim),DIM=2) &
-                                    +  2.0_pr*C1_RANS*mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )) &
-                                    - 2.0_pr*C1_RANS/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) &
+                                    +  2.0_pr*C1_RANS*MAX(0.0_pr,SIGN(1.0_pr,v_prev(:,dimp3)/v_prev(:,dimp2))) &
+                                    * (mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )) &
+                                    - 1.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) )  &
                                     - 2.0_pr*C2_RANS*v_prev(:,dimp3) + cross(:) &
                                     + (props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v_prev(:,dimp3) )/u_prev(:,n_den) * SUM(d2u_diag(:,:),DIM=2)  &    
-                                    - C4_RANS*u_prev(:,n_var_K)/u_prev(:,n_var_KD)**2*SUM(du(dimp3,:,1:dim)*du_diag(:,1:dim),DIM=2)
+                                    - C4_RANS*u_prev(:,n_var_K)/u_prev(:,n_den)**2/v_prev(:,dimp3)**2*SUM(du(dimp3,:,1:dim)*du_diag(:,1:dim),DIM=2)
 
   END SUBROUTINE KOME_compressible_Drhs_diag
 
@@ -990,17 +988,8 @@ CONTAINS
     INTEGER              :: i, k, ii, j, j_df, wlt_type, face_type, idim
     REAL (pr)            :: tmp1, tmp2
 
-!    model_rescale = .TRUE.  ! set it to .TRUE. during time integartion 
-                            ! and to .FALSE. during initial condition or restart,
-
     IF( nlocal /= nlocal_last) THEN
 
-       IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
-           PRINT *,' Reallocating sgs_mdl_force(1:nlocal, n_integrated) ', nlocal,n_integrated
-
-       IF( ALLOCATED(sgs_mdl_force) )  DEALLOCATE( sgs_mdl_force )
-                                       ALLOCATE(   sgs_mdl_force(1:nlocal, n_integrated) )
-   
        IF( ALLOCATED(delta) )       DEALLOCATE( delta )
                                     ALLOCATE(   delta(1:nlocal) )
 
@@ -1021,8 +1010,6 @@ CONTAINS
 
     END IF
 
-    sgs_mdl_force = 0.0_pr ! setting SGS force to zero for different SGS_TimeIntegrationType
-    
     !
     ! this part to find grid-filter local width delta(:)
     !

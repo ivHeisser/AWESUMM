@@ -115,6 +115,21 @@ CONTAINS
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
+       
+       IF(sgsmodel > sgsmodel_max) THEN
+          n_var_hyper = .FALSE.
+!!$          IF( n_mvort > 0 ) THEN
+!!$             n_var_hyper(n_mvort) = .TRUE.
+!!$          ELSE
+!!$             n_var_hyper(n_var_K) = .TRUE.
+!!$             n_var_hyper(n_var_KD) = .TRUE.
+!!$          END IF
+          n_var_hyper(n_var_K) = .TRUE.
+          n_var_hyper(n_var_KD) = .TRUE.
+          n_var_hyper_active = .FALSE.
+          n_var_hyper_active(n_var_K) = .TRUE.
+          n_var_hyper_active(n_var_KD) = .TRUE.
+       END IF
 
     END IF
 
@@ -196,6 +211,12 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
+     IF ( sgsmodel > sgsmodel_max .AND. IC_restart_mode .EQ. 3) THEN
+        distance = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
+        u(:,n_var_K)  = Ksgs_init*(1.0_pr-EXP(-0.5_pr*distance(:)/delta_n))
+        u(:,n_var_KD) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.5_pr*distance(:)/delta_n)
+        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+     END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      ! Quiescent field
@@ -210,7 +231,7 @@ CONTAINS
 
      ! Add mean flow damped to the boundary conditions
      ! For cylindrical coordinates
-     distance = SQRT( SUM( x_phys(:,1:dim)**2, DIM=2 ) ) - xyzlimits(1,1) 
+     distance = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
      IF( dim .EQ. 2 )u(:,n_mom(1)) = TANH( ( 1.0_pr + 0.10_pr * SIN( x(:,2) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
      IF( dim .EQ. 3 )u(:,n_mom(1)) = TANH( ( 1.0_pr &
                   + 0.07_pr * SIN( x(:,2) + 6.0_pr * PI * x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)) ) &
@@ -235,10 +256,10 @@ CONTAINS
      CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
-     ! Initialize URANS variables 
+     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*nu/delta_n**2) 
      IF ( sgsmodel > sgsmodel_max ) THEN
-        u(:,n_var_K) = Ksgs_init
-        u(:,n_var_KD) = Kdiss_init
+        u(:,n_var_K)  = Ksgs_init*(1.0_pr-EXP(-0.5_pr*distance(:)/delta_n))
+        u(:,n_var_KD) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.5_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
      END IF
 

@@ -1163,12 +1163,6 @@ PROGRAM wavelet_transform
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
         CALL URANS_compressible_model_setup( nwlt )
 
-        IF(URANS_TimeIntegrationType /= 1 ) THEN
-           CALL user_sgs_force(u, nwlt) 
-        ELSE IF(URANS_TimeIntegrationType == 1 .AND.  N_URANS_TimeIntegration < n_integrated ) THEN
-           CALL user_sgs_force(u, nwlt) 
-           sgs_mdl_force(:,1:N_URANS_TimeIntegration) = 0.0_pr
-        END IF
      END IF
 
      !
