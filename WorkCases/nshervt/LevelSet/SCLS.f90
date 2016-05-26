@@ -176,8 +176,8 @@ CONTAINS
     EXTERNAL :: DERF
 
     !-- Initial value for First variable
-
-
+    
+    
     x0 = (xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr
     y0 = (xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr
     d  = (xyzlimits(2,2)-xyzlimits(1,2))
@@ -192,7 +192,7 @@ CONTAINS
           u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
        END DO
 
-       ! u(:,n_var_ctrl) = u(:,1)
+       u(:,n_var_ctrl) = u(:,1)
 
        !-- Zalesak's Disk
 
@@ -269,11 +269,14 @@ CONTAINS
        !    end if
        ! END DO
 
+
        ! CALL get_all_local_h (h_arr)
 
        ! DO i =1, nlocal
        !    u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
        ! END DO
+
+       ! u(:,n_var_ctrl) = u(:,1)
 
        !-- Freund Boundary Condition
        IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
@@ -292,7 +295,7 @@ CONTAINS
        !    CLOSE(1)
        ! END IF
        ! DO i=1,N_loop
-          ! CALL level_set_correction(u(:,1), N_corr_steps_init, 1.0_pr, 1.0_pr, 0.0_pr)
+       ! CALL level_set_correction(u(:,1), N_corr_steps_init, 1.0_pr, 1.0_pr, 0.0_pr)
        !    dumtau=1.0E-2_pr+N_corr_steps_init*dtauprint*i
        !    CALL area_calc (u, area)
        !    IF (par_rank==0) THEN
@@ -317,7 +320,7 @@ CONTAINS
     END IF
     !--
 
-  ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
+    ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
   ! PAUSE
 
 
@@ -521,6 +524,7 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: user_rhs
     REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
+
     INTEGER :: meth_central, i, ie, shift
 
     meth_central  = HIGH_ORDER + BIASING_NONE   
@@ -704,15 +708,18 @@ CONTAINS
     !===============================
     REAL (pr), SAVE             :: area
     !==============================================
-
+    ! Weight function area calculator:
     ! Call user_cal_LS_area (u, area)
-    CALL area_calc (u, area)
+    !-
+    
+    ! CALL area_calc (u, area)
+    
+    ! IF (par_rank==0) then
+    !    OPEN(UNIT=1,FILE="LS_stats_Z3i.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+    !    WRITE (UNIT=1, FMT=* ), area, t!,l
+    !    CLOSE(1)
+    ! end if
 
-    IF (par_rank==0) then
-       OPEN(UNIT=1,FILE="LS_stats_beta1000000.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), area, t!,l
-       CLOSE(1)
-    end if
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -1004,6 +1011,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
     INTEGER :: i, meth_central, meth_backward, meth_forward
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
@@ -1019,8 +1027,8 @@ CONTAINS
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    INTEGER :: t, i,n,f
-    REAL (pr):: dtr
+    INTEGER :: i,n,f
+    REAL (pr):: dtr, myT
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
     INTEGER :: meth_central, meth_backward, meth_forward
     do i=1,N_loop
@@ -1031,9 +1039,10 @@ CONTAINS
     IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)
     IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
 
-    ! PRINT *, 'pi =', pi
-    vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0)! 0.0_pr !  
-    vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0)! 0.0_pr !  
+    myT=3.4_pr
+    vel_field(:,1)=  2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT)!   -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
+    vel_field(:,2)= -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)!    2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
+
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
