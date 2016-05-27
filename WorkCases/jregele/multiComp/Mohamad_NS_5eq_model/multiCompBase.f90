@@ -39,6 +39,7 @@ MODULE user_case
   INTEGER :: n_var_den,n_var_eng,n_var_den1,n_var_den2,n_var_pressure,n_var_alpha,n_var_temp,n_var_p
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel 
   INTEGER :: problem_ID, STEEPEN_flag=0, he_cond=0,NS=0, ST_calc=0
+  
 CONTAINS
 
   !
@@ -350,7 +351,7 @@ SUBROUTINE user_setup_pde (VERB)
             
          ELSE IF (problem_ID == 11) THEN !! Couette Flow problem
 
-            fun1 = 0.5_pr - 0.5_pr*TANH(10.0_pr*x(:,2))
+            fun1 = 0.5_pr - 0.5_pr*TANH(100.0_pr*(x(:,2)+2.0_pr))
             p=1.0_pr
      
             rho1 = 1.0_pr*(1.0_pr - fun1)
@@ -543,7 +544,7 @@ SUBROUTINE user_setup_pde (VERB)
          
          u(:,n_var_alpha)= alpha
          u(:,n_var_vel(1)) = (rho1+rho2)*v
-         u(:,n_var_vel(2)) = 0.0_pr!!(rho1+rho2)*v
+         u(:,n_var_vel(2)) = (rho1+rho2)*v
          u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
          
 !!!!! STEEPENING correction
@@ -983,13 +984,13 @@ END SUBROUTINE user_algebraic_BC
                    ! ************* Ymin *********************** !
                 ELSE IF( face(2) == -1 ) THEN   ! Entire Ymin face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 10.0_pr!!841.1032_pr!!1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 2) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 3) THEN 
-                      rhs(shift+iloc(1:nloc)) = 10.0_pr!!841.1032_pr 
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!841.1032_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = 10.0_pr*Sc!!841.1032_pr*Sc!!1.0_pr*Sc  
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr*Sc!!1.0_pr*Sc  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -1006,7 +1007,7 @@ END SUBROUTINE user_algebraic_BC
                    ELSE IF (ie == 3) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = -1.0_pr*Sc!!0.0_pr  
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr!!-1.0_pr*Sc!!0.0_pr  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -1121,7 +1122,7 @@ END SUBROUTINE user_algebraic_BC
     !! CALCULATE the fluxed and source terms for surface tension
     FLX_ST(:,:) = 0.0_pr
     SRC_ST(:,:) = 0.0_pr
-    IF (ST_calc .EQ. 1) CALL Surface_Tension(v,FLX_ST,SRC_ST)
+!!$    IF (ST_calc .EQ. 1) CALL Surface_Tension(v,SRC_ST)
 
     !! Calculate central differnce
     CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim),  d2u(1:dim+1,:,1:dim) , j_lev, ng, meth, 10, dim+1, 1, dim+1)
@@ -1695,16 +1696,12 @@ END SUBROUTINE user_post_process
 SUBROUTINE  Surface_Tension
   IMPLICIT NONE 
   
-END SUBROUTINE user_post_process
+END SUBROUTINE Surface_Tension
 
+SUBROUTINE  steepen
+  IMPLICIT NONE 
 
-
-
-
-
-
-
-
+END SUBROUTINE steepen
 
 
 END MODULE user_case

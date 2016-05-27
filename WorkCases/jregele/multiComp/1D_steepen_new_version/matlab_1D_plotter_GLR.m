@@ -8,26 +8,26 @@ clc;
 % plot(VarName1,VarName2,'^g'); hold on;
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-Density = [-0.992304	1.24219;
--0.342854	1.24096;
--0.229797	0.9204;
-0.0970929	0.9205;
-0.10773	1.154;
-0.72	1.154;
-0.72	0.991482;
-0.996596	0.990446
-];
-
-plot(Density(:,1),Density(:,2),'b'); hold on;
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Alpha = [-0.999658	1.00235;
-% 0.0928103	1.00363;
-% 0.0967691	0.00128428;
-% 0.995699	-5.03639e-06
+% Density = [-0.992304	1.24219;
+% -0.342854	1.24096;
+% -0.229797	0.9204;
+% 0.0970929	0.9205;
+% 0.10773	1.154;
+% 0.72	1.154;
+% 0.72	0.991482;
+% 0.996596	0.990446
 % ];
 % 
-% 
-% plot(Alpha(:,1),Alpha(:,2),'b'); hold on;
+% plot(Density(:,1),Density(:,2),'b'); hold on;
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Alpha = [-0.999658	1.00235;
+0.0928103	1.00363;
+0.0967691	0.00128428;
+0.995699	-5.03639e-06
+];
+
+
+plot(Alpha(:,1),Alpha(:,2),'b'); hold on;
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % pressure =[-0.98626	2.75;
 % -0.347581	2.75662;
@@ -54,8 +54,10 @@ filename = ['Gas_Liq_Riemman_resolved.dat'];
 [VarName1,VarName2,VarName3,VarName4,VarName5,VarName6,VarName7,VarName8,VarName9,VarName10,VarName11] = importfile_1D(filename);
 %plot(VarName1,VarName5./VarName2,'or'); 
 %plot(VarName1,VarName8,'or'); 
-% plot(VarName1,VarName7,'or'); 
-plot(VarName1,VarName2,'or'); 
+ plot(VarName1,VarName7,'or'); 
+ VarName7 = max(VarName7,0.0);
+ VarName7 = min(VarName7,1.0);
+%plot(VarName1,VarName2,'or'); 
   %%'$j_max=8$', ...
 h1=legend('$Exact$', ...
     '$Adapted$', ...
@@ -73,5 +75,5 @@ axis square;
 h1 = xlabel('Position','Interpreter','TeX','fontsize',16);
 set(h1,'Interpreter','latex');
 
-h1 = ylabel('$\rho$','Interpreter','TeX','fontsize',18);
+h1 = ylabel('$\alpha$','Interpreter','TeX','fontsize',18);
 set(h1,'Interpreter','latex');

@@ -30,7 +30,7 @@ MODULE user_case
   REAL (pr),PRIVATE :: Re  ! Reynolds number
   REAL (pr),PRIVATE :: Pra  ! Prandtle number
   REAL (pr),PRIVATE :: gamma1,gamma2 ! Gamma number C_p / C_v
-  REAL (pr),PRIVATE :: pi_inf1,pi_inf2 ! Gamma number C_p / C_v
+  REAL (pr),PRIVATE :: pi_inf1,pi_inf2,cv21,q_T1,q_T2 ! stiffened gas eos! Gamma number C_p / C_v
   REAL (pr),PRIVATE :: mu21 ! physical viscosity
   REAl (pr),PRIVATE :: m_visc !! power law for viscosity
   REAL (pr),PRIVATE :: Sc !! Schmidt Number
@@ -39,7 +39,7 @@ MODULE user_case
 
   INTEGER :: n_var_den,n_var_eng,n_var_den1,n_var_den2,n_var_pressure,n_var_alpha,n_var_temp,n_var_dentot,n_var_p
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel 
-  INTEGER :: problem_ID, STEEPEN_flag, he_cond=0,NS=0
+  INTEGER :: problem_ID, STEEPEN_flag=0, he_cond=0,NS=0, ST_calc=0
 CONTAINS
 
   !
@@ -265,8 +265,34 @@ SUBROUTINE user_setup_pde (VERB)
                   g_pi_inf(i)= gamma2*pi_inf2/(gamma2 - 1.0_pr)
                END IF
             END DO
+            ELSEIF(problem_ID == 30) THEN !! Interface Advection Problem from Colonius
+            fun1(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1)))
+            fun2(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1)))
+            fun3(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1) - 1.0_pr))
+            fun4(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1) - 1.0_pr))
+            fun5(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1) + 1.0_pr))
+            fun6(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1) + 1.0_pr))
             
+            alpha = fun2 - fun4 + fun5 !!fun2 + fun3 - fun6 !! here alpha is alpha1
+            
+            rho1 = (1.0_pr - 0.0_pr)*(fun2(:) - fun4(:) + fun5(:))
+            rho2 = (823.1092415_pr - 0.0_pr)*(fun1(:) - fun3(:) + fun6(:))
+ 
+            !! Can define gamma in another way too:
+            gamma = alpha/(gamma1-1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1_pr)!! (1.0_pr/(gamma2 - 1.0_pr) - 1.0_pr/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
+            !!gamma = gamma + 1.0_pr/(gamma1 - 1.0_pr)
+            
+            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1-1.0_pr) + (1.0_pr-alpha)*gamma2*pi_inf2/(gamma2-1.0_pr)!!
+            !!(pi_inf2*gamma2/(gamma2 - 1.0_pr) -  pi_inf1*gamma1/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
+            !!g_pi_inf = g_pi_inf + pi_inf1*gamma1/(gamma1 - 1.0_pr)
+            
+            !!$ find rho*q term: rho1alpha1*q1 + rho2*alpha2*q2
+            fun1(:) = rho1*q_T1 + rho2*q_T2
+            p(:) = 1.0_pr*1E-0 !!
+            v(:) = 1.0_pr 
+                       
          ELSEIF(problem_ID == 3) THEN !! Interface Advection Problem from Colonius
+         
             fun1(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1)))
             fun2(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1)))
             fun3(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1) - 1.0_pr))
@@ -288,6 +314,7 @@ SUBROUTINE user_setup_pde (VERB)
             
             p(:) = 1.0_pr*1E-0 !!
             v(:) = 1.0_pr
+            
          ELSE IF (problem_ID == 8) THEN !! Shock bubble interaction in 1D, Meng and Colonius
               DO i=1,nwlt
                IF (x(i,1) > 20.00_pr) THEN !! post shock condition:
@@ -355,17 +382,10 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_den1)= rho1
          u(:,n_var_den2)= rho2
          u(:,n_var_alpha) = alpha
-         u(:,n_var_vel(1))= (rho1+rho2)*v
-         u(:,n_var_eng)   = p*gamma + g_pi_inf + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
+         u(:,n_var_vel(1))= 0.0_pr!!(rho1+rho2)*v
+         u(:,n_var_eng)   = p*gamma + g_pi_inf + fun1(:) + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
 
-      
-      
-      
-      
-      
-      
-      
-      
+     
       
       ELSE IF (dim ==2) THEN 
       
@@ -1042,13 +1062,14 @@ SUBROUTINE user_setup_pde (VERB)
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F  ! Flux terms
     REAL (pr), DIMENSION (ng,dim+2) :: v             ! velocity components + temp + alpha
-    REAL (pr), DIMENSION (ng) :: p,pDum              ! pressures
+    REAL (pr), DIMENSION (ng) :: p,pDum,Tmp              ! pressures
     REAL (pr), DIMENSION (ng,n_integrated) :: S      ! Source terms
     REAL (pr), DIMENSION (ng) :: c,muT                   ! User speed of sound
     
     ! Setting up pressure from the general EOS function
-    CALL user_eos (u_integrated, u_integrated, ne, ng, p, pDum, c)
-
+    !!CALL user_eos (u_integrated, u_integrated, ne, ng, p, pDum, c)
+    CALL user_eos (u_integrated, u_integrated, ne, ng, p, pDum,Tmp, c)
+    
     ! Finding the velocities and total density
     v(:,1) = u_integrated(:,n_var_den1) + u_integrated(:,n_var_den2) !! Total density
     
@@ -1109,7 +1130,7 @@ SUBROUTINE user_setup_pde (VERB)
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
     DO j=1,dim
-       !S(:,n_var_alpha) = S(:,n_var_alpha) + u_integrated(:,n_var_alpha)*du(j+1,:,j)
+       S(:,n_var_alpha) = S(:,n_var_alpha) + u_integrated(:,n_var_alpha)*du(j+1,:,j)
     END DO
     ! Create right hand side
     user_rhs = 0.0_pr
@@ -1261,6 +1282,10 @@ SUBROUTINE user_setup_pde (VERB)
     call input_real ('xR',xR,'stop',' xR: right boundary for heat addition')
     call input_real ('delta',delta,'stop',' delta: width of initial shock')
     call input_real ('radius',radius,'stop',' radius: Where initial discontinuity lies')
+    call input_real ('q_T1',q_T1,'stop','q_T1: EOS parameter')
+    call input_real ('q_T2',q_T2,'stop','q_T2: EOS parameter')
+    call input_integer ('ST_calc',ST_calc,'stop','calculate surface tension in calculation or not')
+    call input_real ('cv21',cv21,'stop','cv21: ratio of the phases density')
 !!$    call input_real ('pi_inf',pi_inf,'stop',' pi_inf: for stiffend-gas eos')
   END SUBROUTINE user_read_input
 
@@ -1268,11 +1293,12 @@ SUBROUTINE user_setup_pde (VERB)
     IMPLICIT NONE
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
-    REAL (pr), DIMENSION (nwlt) :: p,pDum,c
+    REAL (pr), DIMENSION (nwlt) :: p,pDum,c,Tmp
 
-    CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
-
+    !!CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
+    CALL user_eos (u, u, n_integrated, nwlt, p, pDum,Tmp, c)
     u(:,n_var_pressure) = p(:)
+    u(:,n_var_temp) = Tmp(:)
     !u(:,n_var_temp)     = pDum(:) !!$p(:)/(u(:,n_var_den1)+u(:,n_var_den2)*(2.0_pr - 1.0_pr-1.0_pr*u(:,n_var_alpha)))
     !u(:,n_var_dentot)   = u(:,n_var_den1) + u(:,n_var_den2)
    
@@ -1329,15 +1355,16 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr)                  :: cflx,cfly,cSum
     REAL (pr), DIMENSION(nwlt) :: c
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL (pr), DIMENSION (nwlt) :: p,pDum
+    REAL (pr), DIMENSION (nwlt) :: p,pDum,Tmp
 
     use_default = .FALSE.
 
     floor = 1e-12_pr
     cfl_out = floor
 
-    CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
-    
+    !!CALL user_eos (u, u, n_integrated, nwlt, p, pDum, c)
+    CALL user_eos (u, u, n_integrated, nwlt, p, pDum,Tmp, c)
+        
     CALL get_all_local_h (h_arr)
 
     cSum = 0.0_pr
@@ -1398,40 +1425,87 @@ SUBROUTINE user_setup_pde (VERB)
     INTEGER, INTENT(IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
-    REAL (pr), DIMENSION (nwlt) :: p, pDum
+    REAL (pr), DIMENSION (nwlt) :: p, pDum,Tmp
 
-    CALL user_eos (u, u, neq, nwlt, p, pDum, user_sound_speed)
-
+    !!CALL user_eos (u, u, neq, nwlt, p, pDum, user_sound_speed)
+    CALL user_eos (u, u, neq, nwlt, p, pDum,Tmp, user_sound_speed)
+    
   END FUNCTION user_sound_speed
 
-SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nwlt, neq
-    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_prev, u
-    REAL (pr), DIMENSION (nwlt) :: alpha, gamma, g_pi_inf,rho
-    REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: p_prev, p, c_sound
+!SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
+!    IMPLICIT NONE
+!    INTEGER, INTENT(IN) :: nwlt, neq
+!    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_prev, u
+!    REAL (pr), DIMENSION (nwlt) :: alpha, gamma, g_pi_inf,rho
+!    REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: p_prev, p, c_sound
+!     
+!    !! find the alpha
+!    alpha = u_prev(:,n_var_alpha)
+!    rho = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)
+
+!    !! find the gamma and gamma*pi_inf
+!    gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
+!    g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) 
+!    g_pi_inf = g_pi_inf + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+!    g_pi_inf = g_pi_inf/gamma
+!    
+!    p_prev(:) = (u_prev(:,n_var_eng)-0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/rho)/gamma
+!    p_prev = p_prev - g_pi_inf  
+
+!!!$    ! Pressure prime term for stiffened gas should be same because gamma and pi_inf are constants for single phase
+!!!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,1) &
+!!!$                                + 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
+!    p = g_pi_inf !!gamma
+!    ! Calculate sound speed for ideal gas
+!    c_sound = SQRT( (p_prev*(1.0_pr/gamma+1.0_pr)+g_pi_inf)/rho)
+!    
+!  END SUBROUTINE user_eos
+
+SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, Tmp, c_sound)
+  USE precision
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nwlt, neq
+  REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u_prev, u
+  REAL (pr), DIMENSION (nwlt) :: Paiq,gamma, g_pi_inf
+  REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: p_prev, p, c_sound,Tmp
      
-    !! find the alpha
-    alpha = u_prev(:,n_var_alpha)
-    rho = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)
+  !! find the alpha
+  !!alpha = u_prev(:,n_var_alpha)
+  !!rho = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)
+  
+  !! find the gamma and gamma*pi_inf
+  gamma(:) = u_prev(:,n_var_alpha)/(gamma1 - 1.0_pr) + (1.0_pr - u_prev(:,n_var_alpha))/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
 
-    !! find the gamma and gamma*pi_inf
-    gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
-    g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) 
-    g_pi_inf = g_pi_inf + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-    g_pi_inf = g_pi_inf/gamma
-    
-    p_prev(:) = (u_prev(:,n_var_eng)-0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/rho)/gamma
-    p_prev = p_prev - g_pi_inf  
+  g_pi_inf(:) = u_prev(:,n_var_alpha)*gamma1*pi_inf1/(gamma1 - 1.0_pr) 
+  g_pi_inf(:) = g_pi_inf(:) + (1.0_pr - u_prev(:,n_var_alpha))*gamma2*pi_inf2/(gamma2 - 1.0_pr) !! actually :: gamma*pi/(gamma-1)
 
+  !!$ q term
+  Paiq(:) = u_prev(:,n_var_den1)*q_T1 + u_prev(:,n_var_den2)*q_T2
+
+  p_prev(:) = u_prev(:,n_var_eng) - 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))*u_prev(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,n_var_den)
+  p_prev(:) = (p_prev(:) - g_pi_inf(:) - Paiq(:))/gamma(:)
+  
+  !!$ BIG PI term
+  Paiq(:) = u_prev(:,n_var_alpha)*pi_inf1 +  (1.0_pr - u_prev(:,n_var_alpha))*pi_inf2 
+  
+  Tmp(:) = p_prev(:)*gamma(:) + g_pi_inf(:) - Paiq(:)
+  !!$ Cv term 
+  Paiq(:) = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)*cv21
+  
+  !!$ Finally find temperature using:
+  Tmp(:) = Tmp(:)*(gamma1 - 1.0_pr)/Paiq(:)
+  
 !!$    ! Pressure prime term for stiffened gas should be same because gamma and pi_inf are constants for single phase
 !!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,1) &
 !!$                                + 0.5_pr*SUM(u_prev(:,n_var_vel(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure prime
-    p = g_pi_inf !!gamma
-    ! Calculate sound speed for ideal gas
-    c_sound = SQRT( (p_prev*(1.0_pr/gamma+1.0_pr)+g_pi_inf)/rho)
-    
-  END SUBROUTINE user_eos
+  p(:) =  gamma(:)!!
+
+  ! Calculate sound speed for ideal gas
+  c_sound = SQRT( (p_prev*(1.0_pr/gamma+1.0_pr)+g_pi_inf/gamma)/u_prev(:,n_var_den))
+  
+END SUBROUTINE user_eos
+
+
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
@@ -1519,11 +1593,11 @@ u(:,n_var_dentot)=F(2,:,1)+F(3,:,1)
       
       
       
-   DO k=1,nwlt
-      IF (alpha(k)>0.999_pr)   alpha(k)=1.0_pr 
-      IF (alpha(k)<0.0001_pr)  alpha(k)=0.0_pr
-      
-   END DO 
+!   DO k=1,nwlt
+!      IF (alpha(k)>0.999_pr)   alpha(k)=1.0_pr 
+!      IF (alpha(k)<0.0001_pr)  alpha(k)=0.0_pr
+!      
+!   END DO 
 
     END DO
 
@@ -1568,7 +1642,7 @@ u(:,n_var_dentot)=F(2,:,1)+F(3,:,1)
     REAL (pr), DIMENSION (nwlt,dim) :: normal
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 !new variables
-REAL (pr), PARAMETER :: c_eps=0.5_pr,meps=1E-6
+REAL (pr), PARAMETER ::  c_eps=0.5_pr*sqrt(2.0_pr), meps=1E-6
 REAL (pr) :: alpha_w,alpha_shift_R, alpha_shift_L,alpha_R,alpha_L,FR,FL,Fc_rho1,Fc_rho2,FD_rho1,FD_rho2,H,F_D,F_C,factor_c 
 REAL (pr), DIMENSION (nwlt) ::alpha, rho1,rho2, psi
 
@@ -1581,9 +1655,9 @@ REAL (pr), DIMENSION (nwlt,dim) ::  nc,nL,nR
 REAL (pr), DIMENSION (nwlt,dim) ::  flux_alpha,flux_rho
 
 
-
+    
     alpha_w = 0.1_pr
-    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w)
+    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+meps)
      CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
      CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
      CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
@@ -1633,7 +1707,7 @@ REAL (pr), DIMENSION (nwlt,dim) ::  flux_alpha,flux_rho
          
    ! F_C=(FR-FL)/h_arr(1,i)
     !F_C=h_arr(1,i)*((1-alpha(i))*d_alpha_c(i,1)-d_alpha2_c(i,1)/2)
-    F_C=((1-alpha(i))*d_alpha_c(i,1)-d_alpha2_c(i,1)/2)
+    F_C=((1-alpha(i))*d_alpha_c(i,1)-d_alpha2_c(i,1)/2.0_pr)
     F_D=-C_eps*h_arr(1,i)*(abs(d_alpha_R(i,1))-abs(d_alpha_L(i,1)))/h_arr(1,i)
     
     
@@ -1696,10 +1770,10 @@ nR(i,1)=d_alpha_R(i,1)/(abs( d_alpha_R(i,1))+meps)
 Fc_rho1 = -(1-2*alpha(i))*nc(i,1)*d_rho1_c(i,1)
 Fc_rho2 = -(1-2*alpha(i))*nc(i,1)*d_rho2_c(i,1) 
 !   
-FD_rho1 = -C_eps*h_arr(1,1)*(nR(i,1)*d_rho1_R(i,1)-nL(i,1)*d_rho1_L(i,1))/h_arr(1,1)
-FD_rho2 = -C_eps*h_arr(1,1)*(nR(i,1)*d_rho2_R(i,1)-nL(i,1)*d_rho2_L(i,1))/h_arr(1,1)
+FD_rho1 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho1_R(i,1)-nL(i,1)*d_rho1_L(i,1))/h_arr(1,i)
+FD_rho2 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho2_R(i,1)-nL(i,1)*d_rho2_L(i,1))/h_arr(1,i)
 !    
- H= tanh((alpha(i)*(1-alpha(i))/1E-4)**2)
+ H= tanh((alpha(i)*(1-alpha(i))/1E-2)**2)
 !flux_rho(i,1) =H*( (Fc_rho1+Fc_rho2) -(FD_rho1+FD_rho2)*nc(i,1))
 
 
@@ -1942,7 +2016,7 @@ END IF
     INTEGER :: i
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_cons
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(OUT) :: u_prim
-    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, alpha, p, pDum, c
+    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, alpha, p, pDum, c,Tmp
     REAL (pr), DIMENSION (nwlt,dim) :: vel
 
     ! Calculate primitive variables
@@ -1952,7 +2026,7 @@ END IF
     DO i=1,dim
        vel(:,i) = u(:,n_var_vel(i))/(rho1+rho2)
     END DO
-    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum, c)
+    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum,Tmp, c)
     alpha = u(:,n_var_alpha)
 
     ! Export primitive variables

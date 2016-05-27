@@ -348,7 +348,7 @@ SUBROUTINE user_setup_pde (VERB)
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
             
-         ELSE IF (problem_ID == 11) THEN !! Couette Flow problem
+         ELSE IF (problem_ID == 110) THEN !! Couette Flow problem
 
             fun1 = 0.5_pr - 0.5_pr*TANH(10.0_pr*x(:,2))
             p=1.0_pr
@@ -521,8 +521,8 @@ SUBROUTINE user_setup_pde (VERB)
             !fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(2.0_pr*epsH)))
             !fun2  = 1.0_pr/(1.0_pr+exp(fun1/(4*epsH*c_eps)))
             !fun1 = - x(:,2) !! Dist function
-            
-            fun1 = 1.0_pr - sqrt( SUM(x(:,1:dim)**2,DIM=2) ) !! Dist function
+             
+            fun1 = 0.75_pr - sqrt( SUM(x(:,1:dim)**2,DIM=2) ) !! Dist function
            ! fun1 = xR - sqrt( (x(:,1)**2/2.0_pr)+(x(:,2)**2/1.0_pr) ) !! Dist function
             !fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(8*epsH*c_eps)))
             !fun2 = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1/ ( C_eps*8.0_pr*epsH ) ) )
@@ -531,7 +531,7 @@ SUBROUTINE user_setup_pde (VERB)
             
             p = 1.0_pr
             p=fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
-            rho1 = fun2*1000
+            rho1 = fun2*1
             rho2 = (1.0_pr-fun2)
             alpha = fun2
 
@@ -541,6 +541,18 @@ SUBROUTINE user_setup_pde (VERB)
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
            !*********************************************************************
+         ELSE IF (problem_ID == 11) THEN !! Couette Flow problem
+            
+            fun1 = 0.5_pr - 0.5_pr*TANH(100.0_pr*(x(:,2)+1.0_pr))
+            p=1.0_pr
+            
+            rho1 = 1.0_pr*(1.0_pr - fun1)
+            rho2 = 1.0_pr*fun1
+            alpha = 1.0_pr - fun1
+            v(:) = 0.0_pr
+            
+            gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
+            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
             
          ELSE IF (problem_ID == 200) THEN !! surface tension test for ellips
             
@@ -552,8 +564,8 @@ SUBROUTINE user_setup_pde (VERB)
             epsH = minval(hh)
             !!hh(1)=0.5_pr*sqrt(2.0_pr)
             print*, 'epsH=' , epsH
-            a_ellips = 4.0_pr/3.0_pr
-            b_ellips = 3.0_pr/4.0_pr
+            a_ellips = 3.0_pr/3.0_pr
+            b_ellips = 9.0_pr/16.0_pr
             
             fun1 = 1.0_pr - sqrt( x(:,1)**2/a_ellips**2 + x(:,2)**2/b_ellips**2 ) !! Dist function for ellips
             !!fun2 = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1/ ( c_eps*8.0_pr*epsH ) ) )
@@ -563,7 +575,7 @@ SUBROUTINE user_setup_pde (VERB)
             fun4 = a_ellips*b_ellips/(b_ellips**2*COS(fun3)**2 + a_ellips**2*SIN(fun3)**2)**1.5_pr !! KAppa for ellips
 
             p = 1.0_pr
-            !!p=fun2*(p+fun4/Sc)+(1.0_pr-fun2)*p
+            p=fun2*(p+fun4/Sc)+(1.0_pr-fun2)*p
 
             rho1 = fun2*1000.0_pr
             rho2 = (1.0_pr-fun2)*1.0_pr
@@ -586,32 +598,34 @@ SUBROUTINE user_setup_pde (VERB)
          u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
          
 !!!!! STEEPENING correction
-         DO i=1,10
-            CALL steepen
-         END DO
-
-         fun2 = u(:,n_var_alpha)
-
+!!$         DO i=1,10
+!!$            CALL steepen
+!!$         END DO
+!!$
+!!$         fun2 = u(:,n_var_alpha)
+!!$
          !! for an ellips
 !!$         fun3 = ATAN(a_ellips*x(:,2)/b_ellips/(x(:,1)+1E-16)) !! t in ellips kappa calculation
 !!$         fun4 = a_ellips*b_ellips/(b_ellips**2*COS(fun3)**2 + a_ellips**2*SIN(fun3)**2)**1.5_pr !! KAppa for ellips
 !!$         p = 1.0_pr
-         !!p=fun2*(p+fun4/Sc)+(1.0_pr-fun2)*p
-
+!!$         p=fun2*(p+fun4/Sc)+(1.0_pr-fun2)*p
+!!$
          !! for a circle
-         p = 1.0_pr
-         p= fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
-         alpha = fun2
+!!$         p = 1.0_pr
+!!$         p= fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
+!!$
+!!$
+!!$         alpha = fun2
 !!$         
-         g_pi_inf = 0.0_pr;
-         gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
-         g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-         u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/u(:,n_var_den)
+!!$         g_pi_inf = 0.0_pr;
+!!$         gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
+!!$         g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+!!$         u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/u(:,n_var_den)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
       END IF
    END IF
-   
+
  END SUBROUTINE user_initial_conditions
 
   !--********************************  
@@ -714,15 +728,15 @@ SUBROUTINE user_setup_pde (VERB)
                    ! ************* Ymin Face ****************!
                 ELSE IF (face(2) == -1) THEN   ! Entire Ymin face
                    IF(ie == 1) THEN        				
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 2) THEN                               
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 3) THEN                                
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
                    ELSE IF (ie == 4) THEN  			        
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !!(shift+iloc(1:nloc)) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !!(shift+iloc(1:nloc)) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 5) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 6) THEN
                       Lu(shift+iloc(1:nloc)) =  du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 7) THEN
@@ -731,15 +745,15 @@ SUBROUTINE user_setup_pde (VERB)
                    ! ************* Ymax Face ****************!
                 ELSE IF(face(2) == 1) THEN   ! Entire Ymax face
                    IF(ie == 1) THEN        				
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 2) THEN                               
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!!  u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!!  u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 3) THEN                                
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2) 
                    ELSE IF (ie == 4) THEN  			        
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!!  du(ie,iloc(1:nloc),2) !!  u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc)) !!du(ie,iloc(1:nloc),2)! u(shift+iloc(1:nloc))!!  du(ie,iloc(1:nloc),2) !!  u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 5) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !!u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2) !!u(shift+iloc(1:nloc))!! du(ie,iloc(1:nloc),2)!! u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 6) THEN
                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)! du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                    ELSE IF (ie == 7) THEN
@@ -870,15 +884,15 @@ END SUBROUTINE user_algebraic_BC
                    ! ************* Ymin *********************** !
                    ELSE IF( face(2) == -1 ) THEN   ! Entire Ymin face
                      IF(ie == 1) THEN                                                     
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !! du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN 
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !! du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN  
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!1 1.0_pr!!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !! du(iloc(1:nloc),2)!1 1.0_pr!!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 4) THEN                           
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!! 1.0_pr!!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !! du(iloc(1:nloc),2)!! 1.0_pr!!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !! du(iloc(1:nloc),2)  !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
                          Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 7) THEN
@@ -887,15 +901,15 @@ END SUBROUTINE user_algebraic_BC
                       ! ************* Ymax *********************** !
                    ELSE IF( face(2) == 1  ) THEN ! ENTIRE Ymax face
                       IF(ie == 1) THEN                                                     
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr  !!du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 2) THEN 
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr  !!du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 3) THEN  
-                         Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr  !!du(iloc(1:nloc),2) !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 4) THEN                           
-                         Lu_diag(shift+iloc(1:nloc)) =  du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !! du(iloc(1:nloc),2)!! 1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) =  du(iloc(1:nloc),2)!! 1.0_pr !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr !!  du(iloc(1:nloc),2)!! 1.0_pr !!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
                          Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2)!!1.0_pr !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 7) THEN
@@ -1022,11 +1036,11 @@ END SUBROUTINE user_algebraic_BC
                    ! ************* Ymin *********************** !
                 ELSE IF( face(2) == -1 ) THEN   ! Entire Ymin face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr!!1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 2) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr!!1.0_pr
                    ELSE IF (ie == 3) THEN 
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr 
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!841.1032_pr 
                    ELSE IF (ie == 4) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!!841.1032_pr*Sc!!1.0_pr*Sc  
                    ELSE IF (ie == 5) THEN              
@@ -1039,13 +1053,13 @@ END SUBROUTINE user_algebraic_BC
                    ! ************* Ymax *********************** !
                 ELSE IF( face(2) == 1  ) THEN ! ENTIRE Ymax face
                    IF(ie == 1) THEN           
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF (ie == 2) THEN 
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!!1.0_pr
+                      rhs(shift+iloc(1:nloc)) = 1.0_pr!!1.0_pr
                    ELSE IF (ie == 3) THEN 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF (ie == 4) THEN              
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  
+                      rhs(shift+iloc(1:nloc)) = 0.1_pr  
                    ELSE IF (ie == 5) THEN              
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF (ie == 6) THEN              
@@ -1742,8 +1756,8 @@ SUBROUTINE Surface_Tension(u_ST,SRC)
     REAL (pr), DIMENSION (nwlt) :: kappaFx,kappaBx,kappaBy,kappaFy,kappaFxFy,kappaFxBy,kappaBxFy,kappaBxBy
     REAL (pr), DIMENSION (nwlt,dim) :: dkappaF,dkappaB
     
-    !!REAL (pr), DIMENSION (nwlt) :: alphaFx,alphaFy,alphaBx,alphaBy,alphaFxFy,alphaFxBy,alphaBxBy,alphaBxFy
-    REAL (pr), DIMENSION (nwlt,dim) :: dalphac,ddalphac!!,dalphaB
+    REAL (pr), DIMENSION (nwlt) :: alphaFx,alphaFy,alphaBx,alphaBy,alphaFxFy,alphaFxBy,alphaBxBy,alphaBxFy
+    REAL (pr), DIMENSION (nwlt,dim) :: dalphac,ddalphac,dalphaB,dalphaF
 
     INTEGER :: i
     REAL (pr), PARAMETER ::  meps=1E-16,lpsi = 1
@@ -1757,6 +1771,13 @@ SUBROUTINE Surface_Tension(u_ST,SRC)
     REAL (pr), DIMENSION(nwlt,dim+1), INTENT(IN) :: u_ST
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
+    !!** for new surface tension
+    REAL (pr), DIMENSION(nwlt,dim) :: dpsiF,dpsiB,magkappaX,magkappaY,dpsiC
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: d2psiF,d2psiB
+    REAL (pr), DIMENSION(nwlt) :: dpsiFXshifted,dpsiBXshifted,dpsiBYshifted,dpsiFYshifted
+    !!************************************************************************************
+
+    CALL get_all_local_h (h_arr)
    !! Alpha and Psi calculations
     alpha(:) = u_ST(:,1)
     alpha_w = 0.1_pr
@@ -1767,27 +1788,30 @@ SUBROUTINE Surface_Tension(u_ST,SRC)
     !! ***** DEBUGGING **** !!
     psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+meps)
 
+
+!!***************************** START of OLD SURFACE TENSION
+
     !! 4th order central derivatives
     !! CALL c_diff_fast(alpha, dalpha_c(:,:), ddu(:,:),j_lev, nwlt, 1, 10, 1, 1, 1)  
-    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 1, 10, 1, 1, 1)   
-    
-    !! Find derivative of alpha based on Psi terms
-    factor_c(:) = 1.0_pr/alpha_w*( alpha(:)*(1.0_pr- alpha(:)))**(1.0_pr-alpha_w)*( alpha(:)**alpha_w + (1.0_pr-alpha(:))**alpha_w )**2 
+!!$    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 1, 10, 1, 1, 1)   
+!!$    
+!!$    !! Find derivative of alpha based on Psi terms
+!!$    factor_c(:) = 1.0_pr/alpha_w*( alpha(:)*(1.0_pr- alpha(:)))**(1.0_pr-alpha_w)*( alpha(:)**alpha_w + (1.0_pr-alpha(:))**alpha_w )**2 
+!!$
+!!$
+!!$    alpha_x(:)=dpsi_c(:,1)!*factor_c(:)
+!!$    alpha_y(:)=dpsi_c(:,2)!*factor_c(:)
+!!$    
+!!$    nx(:) = alpha_x/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
+!!$    ny(:) = alpha_y/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
+!!$    
+!!$    CALL c_diff_fast(nx, nxx(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
+!!$    CALL c_diff_fast(ny, nyy(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
+!!$    
+!!$    kappa(:) =  nxx(:,1) + nyy(:,2)
+!!$    kappa = -1.0_pr*kappa
 
 
-    alpha_x(:)=dpsi_c(:,1)*factor_c(:)
-    alpha_y(:)=dpsi_c(:,2)*factor_c(:)
-    
-    nx(:) = alpha_x/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
-    ny(:) = alpha_y/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
-    
-    CALL c_diff_fast(nx, nxx(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
-    CALL c_diff_fast(ny, nyy(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
-    
-    kappa(:) =  nxx(:,1) + nyy(:,2)
-    kappa = -1.0_pr*kappa
-
-    psi(:) = alpha(:)
 !!$ filter kappa --> makes zero 
 !!$    DO i=1,nwlt
 !!$       IF(alpha(i)*(1.0_pr - alpha(i)) < 0.001_pr) THEN          
@@ -1798,154 +1822,182 @@ SUBROUTINE Surface_Tension(u_ST,SRC)
     !!$ if factor_c != 1 then we are using psi otherwise it is phi
     !!$ get back to alpha
 
+!!****************************** START of NEW SURFACE TENSION
+    CALL c_diff_fast(psi, dpsiF, ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(psi, dpsiB, ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)
+    CALL c_diff_fast(psi, dpsiC, ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1)
+
+    CALL c_diff_fast(dpsiC, d2psiF, ddu(:,:), j_lev, nwlt, 4, 10, 2, 1, 2)  
+    CALL c_diff_fast(dpsiC, d2psiB, ddu(:,:), j_lev, nwlt, 2, 10, 2, 1, 2)
+    
+    dpsiFXshifted(:) = dpsiC(:,2) + d2psiF(2,:,1)*h_arr(1,:)/2.0_pr
+    dpsiBXshifted(:) = dpsiC(:,2) - d2psiB(2,:,1)*h_arr(1,:)/2.0_pr
+    dpsiFYshifted(:) = dpsiC(:,1) + d2psiF(1,:,2)*h_arr(2,:)/2.0_pr
+    dpsiBYshifted(:) = dpsiC(:,1) - d2psiB(1,:,2)*h_arr(2,:)/2.0_pr
+
+    magkappaX(:,1) = SQRT(dpsiF(:,1)**2 + dpsiFXshifted(:)**2) + meps !! forward  ||Dalpha||_i+1/2
+    magkappaX(:,2) = SQRT(dpsiB(:,1)**2 + dpsiBXshifted(:)**2) + meps !! backward ||Dalpha||_i-1/2    
+    magkappaY(:,1) = SQRT(dpsiF(:,2)**2 + dpsiFYshifted(:)**2) + meps !! forward  ||Dalpha||_j+1/2
+    magkappaY(:,2) = SQRT(dpsiB(:,2)**2 + dpsiBYshifted(:)**2) + meps !! backward ||Dalpha||_j-1/2
+
+    kappa =         ( dpsiF(:,1)/magkappaX(:,1) - dpsiB(:,1)/magkappaX(:,2) )/h_arr(1,:)
+    kappa = kappa + ( dpsiF(:,2)/magkappaY(:,1) - dpsiB(:,2)/magkappaY(:,2) )/h_arr(2,:)
+    
+    kappa = -1.0_pr*kappa
+
 !!$ ****** FILTERING, 5point stencil ********
 
-!!$
-!!$    !! SHIFTING alpha*(1-alpha)
-!!$    !!alpha(:) = alpha(:)*(1.0_pr - alpha(:))
-!!$    CALL c_diff_fast(alpha, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$    CALL c_diff_fast(alpha, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$    
-!!$    alphaFx(:) = alpha(:) + dalphaF(:,1)*h_arr(1,:) !! alpha in i+1
-!!$    alphaFy(:) = alpha(:) + dalphaF(:,2)*h_arr(2,:) !! alpha in j+1
-!!$    
-!!$    alphaBx(:) = alpha(:) - dalphaB(:,1)*h_arr(1,:) !! alpha in i-1
-!!$    alphaBy(:) = alpha(:) - dalphaB(:,2)*h_arr(2,:) !! alpha in j-1
-!!$    
-!!$    CALL c_diff_fast(alphaFx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$    CALL c_diff_fast(alphaFx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$
-!!$    alphaFxFy = alphaFx + dalphaF(:,2)*h_arr(2,:)
-!!$    alphaFxBy = alphaFx - dalphaB(:,2)*h_arr(2,:)
-!!$
-!!$    CALL c_diff_fast(alphaBx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$    CALL c_diff_fast(alphaBx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$
-!!$    alphaBxFy = alphaBx + dalphaF(:,2)*h_arr(2,:)
-!!$    alphaBxBy = alphaBx - dalphaB(:,2)*h_arr(2,:)
-!!$ !!! Find the weights
-!!$    alphaFx(:) = alphaFx(:)*(1.0_pr - alphaFx(:))
-!!$    alphaFy(:) = alphaFy(:)*(1.0_pr - alphaFy(:))
-!!$
-!!$    alphaBx(:) = alphaBx(:)*(1.0_pr - alphaBx(:))
-!!$    alphaBy(:) = alphaBy(:)*(1.0_pr - alphaBy(:))
-!!$
-!!$    alphaFxFy(:) = alphaFxFy(:)*(1.0_pr - alphaFxFy(:)) 
-!!$    alphaFxBy(:) = alphaFxBy(:)*(1.0_pr - alphaFxBy(:))
-!!$
-!!$    alphaBxFy(:) = alphaBxFy(:)*(1.0_pr - alphaBxFy(:))
-!!$    alphaBxBy(:) = alphaBxBy(:)*(1.0_pr - alphaBxBy(:))
+    psi(:) = alpha(:)
+    !! SHIFTING alpha*(1-alpha)
+    !!alpha(:) = alpha(:)*(1.0_pr - alpha(:))
+    CALL c_diff_fast(alpha, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alpha, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+    
+    alphaFx(:) = alpha(:) + dalphaF(:,1)*h_arr(1,:) !! alpha in i+1
+    alphaFy(:) = alpha(:) + dalphaF(:,2)*h_arr(2,:) !! alpha in j+1
+    
+    alphaBx(:) = alpha(:) - dalphaB(:,1)*h_arr(1,:) !! alpha in i-1
+    alphaBy(:) = alpha(:) - dalphaB(:,2)*h_arr(2,:) !! alpha in j-1
+    
+    CALL c_diff_fast(alphaFx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alphaFx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
 
-!!$    alpha(:)   = alpha(:)*(1.0_pr - alpha(:))
+    alphaFxFy = alphaFx + dalphaF(:,2)*h_arr(2,:)
+    alphaFxBy = alphaFx - dalphaB(:,2)*h_arr(2,:)
 
- !!$ Capping the interpolated values!!
-!!$    alpha = MAX(alpha,0.0_pr)
-!!$    alpha = MIN(alpha,0.25_pr)
+    CALL c_diff_fast(alphaBx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alphaBx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
 
-!!$    alphaFx = MAX(alphaFx,0.0_pr)
-!!$    alphaFx = MIN(alphaFx,0.25_pr)
-!!$    
-!!$    alphaFy = MAX(alphaFy,0.0_pr)
-!!$    alphaFy = MIN(alphaFy,0.25_pr)
-!!$
-!!$    alphaBx = MAX(alphaBx,0.0_pr)
-!!$    alphaBx = MIN(alphaBx,0.25_pr)
-!!$
-!!$    alphaBy = MAX(alphaBy,0.0_pr)
-!!$    alphaBy = MIN(alphaBy,0.25_pr)
-!!$
-!!$    alphaFxFy = MAX(alphaFxFy,0.0_pr)
-!!$    alphaFxFy = MIN(alphaFxFy,0.25_pr)
-!!$    
-!!$    alphaFxBy = MAX(alphaFxBy,0.0_pr)
-!!$    alphaFxBy = MIN(alphaFxBy,0.25_pr)
-!!$
-!!$    alphaBxFy = MAX(alphaBxFy,0.0_pr)
-!!$    alphaBxFy = MIN(alphaBxFy,0.25_pr)
-!!$
-!!$    alphaBxBy = MAX(alphaBxBy,0.0_pr)
-!!$    alphaBxBy = MIN(alphaBxBy,0.25_pr)
-!!$
-!!$    Filt_kappa = kappa
-!!$
-!!$    !!u(:,n_var_pressure) = kappa(:)
-!!$
-!!$ !!$ SHIFTING kappa
-!!$    DO i=1,5
-!!$       CALL c_diff_fast(Filt_kappa, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$       CALL c_diff_fast(Filt_kappa, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$       
-!!$       kappaFx(:) = Filt_kappa(:) + dkappaF(:,1)*h_arr(1,:) !! kappa in i+1
-!!$       kappaFy(:) = Filt_kappa(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in j+1
-!!$       
-!!$       kappaBx(:) = Filt_kappa(:) - dkappaB(:,1)*h_arr(1,:) !! kappa in i-1
-!!$       kappaBy(:) = Filt_kappa(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in j-1
-!!$
-!!$       CALL c_diff_fast(kappaFx,dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$       CALL c_diff_fast(kappaFx,dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$       
-!!$       kappaFxFy(:) = kappaFx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i+1,j+1
-!!$       kappaFxBy(:) = kappaFx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i+1,j-1
-!!$
-!!$       CALL c_diff_fast(kappaBx, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
-!!$       CALL c_diff_fast(kappaBx, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
-!!$       
-!!$       kappaBxFy(:) = kappaBx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i-1,j+1
-!!$       kappaBxBy(:) = kappaBx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i-1,j-1
-!!$       
-!!$       !! Nomerator
-!!$       Filt_kappa_nom(:) = 0.0_pr
-!!$
-!!$       Filt_kappa_nom(:) = alpha(:)*Filt_kappa(:) + alphaFx(:)*kappaFx(:)+ alphaFy(:)*kappaFy(:)+ &
-!!$            alphaBx(:)*kappaBx(:)+ alphaBy(:)*kappaBy(:)
-!!$       
-!!$       Filt_kappa_nom(:) = Filt_kappa_nom(:) + alphaFxFy(:)*kappaFxFy + alphaFxBy(:)*kappaFxBy &
-!!$            + alphaBxFy(:)*kappaBxFy + alphaBxBy(:)*kappaBxBy
-!!$ 
-!!$       !! Nomerator/Denomerator
-!!$       Filt_kappa(:) = Filt_kappa_nom(:)/(alpha(:) + alphaFx(:) + alphaFy(:) +  alphaBx(:) + alphaBy(:) + &
-!!$                                                     alphaFxFy(:) + alphaFxBy(:) + alphaBxFy(:) +  alphaBxBy(:) + meps)
-!!$       
-!!$    END DO
+    alphaBxFy = alphaBx + dalphaF(:,2)*h_arr(2,:)
+    alphaBxBy = alphaBx - dalphaB(:,2)*h_arr(2,:)
+ !!! Find the weights
+    alphaFx(:) = alphaFx(:)*(1.0_pr - alphaFx(:))
+    alphaFy(:) = alphaFy(:)*(1.0_pr - alphaFy(:))
 
+    alphaBx(:) = alphaBx(:)*(1.0_pr - alphaBx(:))
+    alphaBy(:) = alphaBy(:)*(1.0_pr - alphaBy(:))
 
-!! Laplace based filtering for the kappa term 
-    CALL get_all_local_h (h_arr)
+    alphaFxFy(:) = alphaFxFy(:)*(1.0_pr - alphaFxFy(:)) 
+    alphaFxBy(:) = alphaFxBy(:)*(1.0_pr - alphaFxBy(:))
+
+    alphaBxFy(:) = alphaBxFy(:)*(1.0_pr - alphaBxFy(:))
+    alphaBxBy(:) = alphaBxBy(:)*(1.0_pr - alphaBxBy(:))
+!!$
     alpha(:)   = alpha(:)*(1.0_pr - alpha(:))
-
- !!$ Capping the interpolated values!!
+!!$
+!!$ !!$ Capping the interpolated values!!
     alpha = MAX(alpha,0.0_pr)
     alpha = MIN(alpha,0.25_pr)
+!!$
+    alphaFx = MAX(alphaFx,0.0_pr)
+    alphaFx = MIN(alphaFx,0.25_pr)
+    
+    alphaFy = MAX(alphaFy,0.0_pr)
+    alphaFy = MIN(alphaFy,0.25_pr)
 
+    alphaBx = MAX(alphaBx,0.0_pr)
+    alphaBx = MIN(alphaBx,0.25_pr)
 
-    !!$ filter alpha first
+    alphaBy = MAX(alphaBy,0.0_pr)
+    alphaBy = MIN(alphaBy,0.25_pr)
+
+    alphaFxFy = MAX(alphaFxFy,0.0_pr)
+    alphaFxFy = MIN(alphaFxFy,0.25_pr)
+    
+    alphaFxBy = MAX(alphaFxBy,0.0_pr)
+    alphaFxBy = MIN(alphaFxBy,0.25_pr)
+
+    alphaBxFy = MAX(alphaBxFy,0.0_pr)
+    alphaBxFy = MIN(alphaBxFy,0.25_pr)
+
+    alphaBxBy = MAX(alphaBxBy,0.0_pr)
+    alphaBxBy = MIN(alphaBxBy,0.25_pr)
+
     Filt_kappa = kappa
-!!$    Filt_kappa = Filt_kappa*alpha
 
-    CALL c_diff_fast(alpha, dalphac, ddalphac,j_lev, nwlt, 0, 01, 1, 1, 1)
-    !!alpha = (1.0_pr + 0.001_pr)*alpha + 0.001_pr*(ddalphac(:,1)*h_arr(1,:)**2 + ddalphac(:,2)*h_arr(:,2)**2)
-    alpha = 5.0_pr*alpha + ddalphac(:,1)*h_arr(1,:)**2 + ddalphac(:,2)*h_arr(:,2)**2
+    !!u(:,n_var_pressure) = kappa(:)
+!!$    DO i=1,5
+!!$       CALL local_lowpass_filt (Filt_kappa, j_lev, n, 1, 1, 1, 1, 1, .FALSE.) 
+!!$    END DO
+
+ !!$ SHIFTING kappa
+    DO i=1,10
+
+       CALL c_diff_fast(Filt_kappa, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(Filt_kappa, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaFx(:) = Filt_kappa(:) + dkappaF(:,1)*h_arr(1,:) !! kappa in i+1
+       kappaFy(:) = Filt_kappa(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in j+1
+       
+       kappaBx(:) = Filt_kappa(:) - dkappaB(:,1)*h_arr(1,:) !! kappa in i-1
+       kappaBy(:) = Filt_kappa(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in j-1
+
+       CALL c_diff_fast(kappaFx,dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(kappaFx,dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaFxFy(:) = kappaFx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i+1,j+1
+       kappaFxBy(:) = kappaFx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i+1,j-1
+
+       CALL c_diff_fast(kappaBx, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(kappaBx, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaBxFy(:) = kappaBx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i-1,j+1
+       kappaBxBy(:) = kappaBx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i-1,j-1
+       
+       !! Nomerator
+       Filt_kappa_nom(:) = 0.0_pr
+
+       Filt_kappa_nom(:) = alpha(:)*Filt_kappa(:) + alphaFx(:)*kappaFx(:)+ alphaFy(:)*kappaFy(:)+ &
+            alphaBx(:)*kappaBx(:)+ alphaBy(:)*kappaBy(:)
+       
+       Filt_kappa_nom(:) = Filt_kappa_nom(:) + alphaFxFy(:)*kappaFxFy + alphaFxBy(:)*kappaFxBy &
+            + alphaBxFy(:)*kappaBxFy + alphaBxBy(:)*kappaBxBy
+ 
+       !! Nomerator/Denomerator
+       Filt_kappa(:) = Filt_kappa_nom(:)/(alpha(:) + alphaFx(:) + alphaFy(:) +  alphaBx(:) + alphaBy(:) + &
+                                                     alphaFxFy(:) + alphaFxBy(:) + alphaBxFy(:) +  alphaBxBy(:) + meps)
+       
+    END DO
+
+    kappa = 1.0_pr!! Filt_kappa
+
+!! Laplace based filtering for the kappa term 
+!!$    CALL get_all_local_h (h_arr)
+!!$    alpha(:)   = alpha(:)*(1.0_pr - alpha(:))
+!!$
+!!$ !!$ Capping the interpolated values!!
 !!$    alpha = MAX(alpha,0.0_pr)
 !!$    alpha = MIN(alpha,0.25_pr)
-
-    DO i=1,1
-
-       Filt_kappa = Filt_kappa*alpha
-       CALL c_diff_fast(Filt_kappa, dkappaF, ddu(:,:),j_lev, nwlt, 0, 01, 1, 1, 1)
+!!$
+!!$
+!!$    !!$ filter alpha first
+!!$    Filt_kappa = kappa
+!!$    Filt_kappa = Filt_kappa*alpha
+!!$
+!!$    CALL c_diff_fast(alpha, dalphac, ddalphac,j_lev, nwlt, 0, 01, 1, 1, 1)
+!!$    !!alpha = (1.0_pr + 0.001_pr)*alpha + 0.001_pr*(ddalphac(:,1)*h_arr(1,:)**2 + ddalphac(:,2)*h_arr(:,2)**2)
+!!$    alpha = 5.0_pr*alpha + ddalphac(:,1)*h_arr(1,:)**2 + ddalphac(:,2)*h_arr(:,2)**2
+!!$    alpha = MAX(alpha,0.0_pr)
+!!$    alpha = MIN(alpha,0.25_pr)
+!!$
+!!$    DO i=1,1
+!!$
+!!$       Filt_kappa = Filt_kappa*alpha
+!!$       CALL c_diff_fast(Filt_kappa, dkappaF, ddu(:,:),j_lev, nwlt, 0, 01, 1, 1, 1)
 !!$       kappa = 5.0_pr*Filt_kappa(:) + ddu(:,1)*h_arr(1,:)**2 + ddu(:,2)*h_arr(1,:)**2
-
-       kappa = (1.0_pr + 0.006_pr)*Filt_kappa(:) + 0.006_pr*(ddu(:,1)*h_arr(1,:)**2 + ddu(:,2)*h_arr(2,:)**2)
-
-       Filt_kappa(:) = kappa(:)/(alpha + meps)
-
-    END DO
+!!$
+!!$       kappa = (1.0_pr + 0.006_pr)*Filt_kappa(:) + 0.006_pr*(ddu(:,1)*h_arr(1,:)**2 + ddu(:,2)*h_arr(2,:)**2)
+!!$
+!!$       Filt_kappa(:) = kappa(:)/(alpha + meps)
+!!$
+!!$    END DO
 
     !!$ Debugging
 !!$    u(:,n_var_temp) = ddu(:,1)
     
 !!$    Filt_kappa = Filt_kappa/(alpha + meps)
 
-    kappa = Filt_kappa
+
     
 !!$ filter kappa --> makes zero 
 !!$    DO i=1,nwlt
@@ -1958,6 +2010,7 @@ SUBROUTINE Surface_Tension(u_ST,SRC)
     !! *** debugging *** !!
     u(:,n_var_temp) = kappa(:)
 !!$************************************
+    
 
     CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1)   
     !! DAN's method to calcualte the source terms
@@ -2054,6 +2107,7 @@ rho2_0=rho2
       rho2 = rho2 + Loss_rho2*(alpha*(1.0_pr-alpha))*h_arr(1,:)*h_arr(2,:)/dS
 
    END DO
+
     
 !        alpha = MIN(alpha,1.0_pr)
 !    alpha = MAX(alpha,0.0_pr)

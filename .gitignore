@@ -12,6 +12,8 @@ results
 *.eps
 *.ps
 *.gif
+*.avi
+*.mp4
 # archives
 *.rar
 *.zip

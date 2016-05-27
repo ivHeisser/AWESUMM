@@ -31,10 +31,10 @@ startup_flag = 0                 #  flag for stats file
 #****************** CASE SPECIFIC PARAMETERES ***********************#
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =3 # Advectionp problem
-STEEPEN_flag = 0 # if you want to steepen the interface or not
+STEEPEN_flag = 1 # if you want to steepen the interface or not
 
 steepen_iter = 1 # number of steepening
-steepen_CFL = 1.0 # CFL steepening
+steepen_CFL = 0.1 # CFL steepening
 ##*******************************************************************
 gamma1= 1.400000e+00   #  gamma1: component 1
 gamma2= 2.350000e+00   #6.12000000e+00   #  gamma2: component 2
@@ -46,7 +46,7 @@ cv21 = 2.529248e+00
 q_T1 = 0.000000e+00
 q_T2 =-1.010040e-02
 he_cond=1
-
+ST_calc=0
 NS=0
 Re = 1.0000000e+03    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
@@ -82,7 +82,7 @@ j_mn_init = 2            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             		#  J_MN
-J_MX = 4         		#  J_MX
+J_MX = 5         		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#

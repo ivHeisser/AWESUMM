@@ -2,6 +2,7 @@
 *.res
 *.vtk
 *.dat
+*.csv
 # results folder, excludes everything in it, at any level of deepness
 results
 # images and documents

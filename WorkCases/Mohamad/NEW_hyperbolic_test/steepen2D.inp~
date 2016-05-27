@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'new_hyper.'
+file_gen = 'Hyper_test.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -38,7 +38,7 @@ STEEPEN_flag=1
 problem_ID=101
 
 steepen_iter =1 # number of steepening
-steepen_CFL = 0.25 # CFL steepening
+steepen_CFL = 0.1 # CFL steepening
 
 gamma1= 4.40000000e+00   #  gamma: Specific Heat Ratio
 pi_inf1 = 1.000000e+02	# pi_inf: for stiffened-gas EOS
@@ -74,7 +74,7 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 #*********************** j_lev ************************************#
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.5           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 1           	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init =1			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
@@ -86,7 +86,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 80,80  	#  Mx, etc
+M_vector = 100,100 	#  Mx, etc
 periodic = 1,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -96,7 +96,7 @@ i_h = 123456      		#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6
 i_l = 1111        		#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 2             	#  N_predict
 N_update = 0          	        #  N_update
-N_diff = 1             		#  N_diff
+N_diff = 2            		#  N_diff
 
 IJ_ADJ = 1,1,1			# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1		#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -117,8 +117,8 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000000e+00   	#  tbeg  
-t_end   = 5.0000000e+01         #  tend  
-dt      = 1.0000000e-03  	#  dt
+t_end   = 5.0000000e+00         #  tend  
+dt      = 1.0000000e-01  	#  dt
 dtmax   = 1.0000000e-02 	#  dtmax
 dtmin   = 1.0000000e-09 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
@@ -180,7 +180,7 @@ wlog = T              		#  wlog
 #*******************************************************************#
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
-hypermodel = 4 		# hypermodel: flag to turn on hyperbolic module
+hypermodel =5 		# hypermodel: flag to turn on hyperbolic module
 eps_low = 5.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-01	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative

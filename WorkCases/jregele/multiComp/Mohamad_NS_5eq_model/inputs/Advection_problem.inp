@@ -34,7 +34,7 @@ problem_ID =3 # Advectionp problem
 STEEPEN_flag = 0 # if you want to steepen the interface or not
 
 steepen_iter = 1 # number of steepening
-steepen_CFL = 1.0 # CFL steepening
+steepen_CFL = 0.1 # CFL steepening
 ##*******************************************************************
 gamma1= 1.400000e+00   #  gamma1: component 1
 gamma2= 2.350000e+00   #6.12000000e+00   #  gamma2: component 2
@@ -46,7 +46,7 @@ cv21 = 2.529248e+00
 q_T1 = 0.000000e+00
 q_T2 =-1.010040e-02
 he_cond=1
-
+ST_calc=0
 NS=0
 Re = 1.0000000e+03    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number

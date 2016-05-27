@@ -386,16 +386,15 @@ SUBROUTINE user_setup_pde (VERB)
            ! fun1 = xR - sqrt( (x(:,1)**2/2.0_pr)+(x(:,2)**2/1.0_pr) ) !! Dist function
             !fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(8*epsH*c_eps)))
             !fun2 = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1/ ( C_eps*8.0_pr*epsH ) ) )
-            fun2 = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1/ ( sqrt(2.0_pr)/8.0_pr ) ) )
-            
+            fun2 = 1.0_pr - 0.5_pr*(1.0_pr + TANH(-fun1/SQRT(2.0_pr)*8.0_pr))
             
             p = 1.0_pr
 !!$            p=fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
-            rho1 = fun2*1000
-            rho2 = (1.0_pr-fun2)
+            rho1 = fun2*1.0_pr!!1000
+            rho2 = (1.0_pr-fun2)*0.2_pr
             alpha = fun2
 
-            v(:) = 1.0_pr
+            v(:) = -1.0_pr
            !print*, 'I am here and v(50)' , v(50)
             g_pi_inf = 0.0_pr
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
@@ -403,33 +402,47 @@ SUBROUTINE user_setup_pde (VERB)
            !*********************************************************************
          ELSE IF(problem_ID == 4) THEN ! 2D Helium bubble model
             
-            DO i=1,nwlt
-               IF (x(i,1) > 10.0_pr) THEN !! post shock condition:
-                  
-                  rho2(i) = 2.111111_pr
-                  rho1(i) = 0.0_pr
-                  v(i) = -0.86706_pr
-                  alpha(i) = 0.0_pr;
-                  p(i) = 2.142857_pr
-                  
-               ELSE IF ((x(i,1) - 5.0_pr)**2 + x(i,2)**2 .LT. 2.5_pr**2 ) THEN !! bubble
-                  
-                  rho1(i) = 0.158_pr/1.204_pr 
-                  rho2(i) = 0.061_pr/1.204_pr
-                  v(i) = 0.0_pr;
-                  p(i) = 0.714289_pr
-                  alpha(i) = 1.0_pr
-                  
-               ELSE
-                  !! pre shock conditions
-                  rho2(i) = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
-                  rho1(i) = 0.0_pr
-                  v(i) = 0.0_pr 
-                  alpha(i) = 0.0_pr !! here alpha is alpha1
-                  p(i)     = 0.714289_pr
-                  
-               END IF
-            END DO
+            fun1 = 1.0_pr - SQRT((x(:,1) - 40.0_pr)**2 + (x(:,2) - 4.0_pr)**2)
+            fun1 = 1.0_pr - 0.5_pr*(1.0_pr + TANH(-fun1/SQRT(2.0_pr)*10.0_pr))
+
+            fun2 = 0.5_pr + 0.5_pr*TANH((x(:,1) - 45.0_pr)*10.0_pr)
+
+            alpha = 0.0_pr*fun2 + fun1
+
+            !!rho1 = 0.0_pr + fun1*0.158_pr/1.204_pr
+            rho1 = 0.0_pr + fun1*998.0_pr/1.204_pr
+            rho2 = fun2*2.11111111_pr + (1.0_pr - fun2)*1.0_pr - fun1*1.0_pr
+
+            p = fun2*2.142857142_pr + (1.0_pr - fun2)*0.714285714_pr
+ 
+            v = 0.0_pr*fun1 + fun2*(-0.8671099477_pr)
+!!$            DO i=1,nwlt
+!!$               IF (x(i,1) > 10.0_pr) THEN !! post shock condition:
+!!$                  
+!!$                  rho2(i) = 2.111111_pr
+!!$                  rho1(i) = 0.0_pr
+!!$                  v(i) = -0.86706_pr
+!!$                  alpha(i) = 0.0_pr;
+!!$                  p(i) = 2.142857_pr
+!!$                  
+!!$               ELSE IF ((x(i,1) - 5.0_pr)**2 + x(i,2)**2 .LT. 2.5_pr**2 ) THEN !! bubble
+!!$                  
+!!$                  rho1(i) = 0.158_pr/1.204_pr 
+!!$                  rho2(i) = 0.061_pr/1.204_pr
+!!$                  v(i) = 0.0_pr;
+!!$                  p(i) = 0.714289_pr
+!!$                  alpha(i) = 1.0_pr
+!!$                  
+!!$               ELSE
+!!$                  !! pre shock conditions
+!!$                  rho2(i) = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
+!!$                  rho1(i) = 0.0_pr
+!!$                  v(i) = 0.0_pr 
+!!$                  alpha(i) = 0.0_pr !! here alpha is alpha1
+!!$                  p(i)     = 0.714289_pr
+!!$                  
+!!$               END IF
+!!$            END DO
             
             !! find the gamma and gamma*pi_inf
             gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
@@ -501,7 +514,7 @@ SUBROUTINE user_setup_pde (VERB)
          
          u(:,n_var_alpha)= alpha
          u(:,n_var_vel(1)) = (rho1+rho2)*v
-         u(:,n_var_vel(2)) = 0.0_pr!!(rho1+rho2)*v!! 0.0_pr
+         u(:,n_var_vel(2)) = 0.0_pr!!(rho1+rho2)*v !! 0.0_pr
          u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
          
       END IF
@@ -619,8 +632,10 @@ SUBROUTINE user_setup_pde (VERB)
                       ELSE IF (ie == 4) THEN  			        
                          Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc))!!du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      ELSE IF (ie == 7) THEN
                          Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       END IF
                    ! ************* Ymax Face ****************!
@@ -634,9 +649,11 @@ SUBROUTINE user_setup_pde (VERB)
                       ELSE IF (ie == 4) THEN  			        
                          Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                         Lu(shift+iloc(1:nloc)) =u(shift+iloc(1:nloc))!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
                          Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2)!! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
+                      ELSE IF (ie == 7) THEN
+                         Lu(shift+iloc(1:nloc)) =du(ie,iloc(1:nloc),2) !! D BC: u(shift+iloc(1:nloc)) // N BC: du(ie,iloc(1:nloc),2)
                       END IF
                    END IF
                 END IF
@@ -758,8 +775,10 @@ SUBROUTINE user_setup_pde (VERB)
                       ELSE IF (ie == 4) THEN                           
                          Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr!!du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                       ELSE IF (ie == 7) THEN
                          Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       END IF
                       ! ************* Ymax *********************** !
@@ -773,8 +792,10 @@ SUBROUTINE user_setup_pde (VERB)
                       ELSE IF (ie == 4) THEN                           
                          Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 5) THEN
-                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                         Lu_diag(shift+iloc(1:nloc)) =1.0_pr!!du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       ELSE IF (ie == 6) THEN
+                         Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
+                      ELSE IF (ie == 7) THEN
                          Lu_diag(shift+iloc(1:nloc)) =du(iloc(1:nloc),2) !!D BC: 1.0_pr // N BC: du(iloc(1:nloc),2)
                       END IF
                    END IF
@@ -897,6 +918,8 @@ SUBROUTINE user_setup_pde (VERB)
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 6) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      ELSE IF (ie == 7) THEN              
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
                       END IF
                       ! ************* Ymax *********************** !
                    ELSE IF( face(2) == 1  ) THEN ! ENTIRE Ymax face
@@ -911,6 +934,8 @@ SUBROUTINE user_setup_pde (VERB)
                       ELSE IF (ie == 5) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       ELSE IF (ie == 6) THEN              
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      ELSE IF (ie == 7) THEN              
                          rhs(shift+iloc(1:nloc)) = 0.0_pr
                       END IF
                    END IF
@@ -1195,10 +1220,8 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     REAL (pr), DIMENSION (nwlt) :: p,pDum,c
-    REAL (pr), DIMENSION (nwlt,dim) :: h_arr
 
     CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
-    CALL get_all_local_h (h_arr)
 
     u(:,n_var_pressure) = p(:)
     u(:,n_var_temp)     =  pDum(:) !!$p(:)/(u(:,n_var_den1)+u(:,n_var_den2)*(2.0_pr - 1.0_pr-1.0_pr*u(:,n_var_alpha)))

@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'multi_couette2D_YY.'
+file_gen = 'multi_couette2D.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -27,9 +27,9 @@ do_Sequential_run       = F
 #*******************************************************************#
 
 #%%%%%%%%%%%%%%%%%%%%** STEEPENING PARAMETERS **%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#
-
+ST_calc=0
 STEEPEN_flag=0
-problem_ID=10
+problem_ID=11
 
 steepen_iter =1 # number of steepening
 steepen_CFL =0.1 # CFL steepening
@@ -39,7 +39,7 @@ gamma1= 1.400000e+00   #  gamma1: component 1
 gamma2= 1.400000e+00#2.35000000e+00   #6.12000000e+00   #  gamma2: component 2
 pi_inf1= 0.000000e+00	 # pi_inf1: for stiffened-gas EOS
 pi_inf2= 0.0000000e+00 #7.178854e+03    #2421.470e+00        #0.158161e+00   # pi_inf2: for stiffened-gas EOS
-mu21= 1.0000000e+00
+mu21= 1.0000000e+01
 
 cv21 = 0.00000e+00#2.5292480e+00
 q_T1 = 0.000000e+00
@@ -48,7 +48,7 @@ q_T2 =0.0000000e+00#!!-1.01001e-02
 NS=10
 Re = 5.0000000e+02   #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
-Sc = 0.100000e+00    #  Sc: Schmidt number
+Sc = 0.500000e+00    #  Sc: Schmidt number
 m_visc = 0.00000e+00  # viscosity temp power
 he_cond= 0
 
@@ -62,13 +62,13 @@ xR =  5.00000000e-01	# xR: Right boundary for IC
 #********************* GEOMETRY INFO *******************************#
 
 dimension = 2				#  dim (1,2,3), # of dimensions
-coord_min = -5.0000,-5.0000	                #  XMIN, YMIN, ZMIN, etc
-coord_max =  5.0000,5.0000 			#  XMAX, YMAX, ZMAX, etc
+coord_min = -4.0000,-4.0000	                #  XMIN, YMIN, ZMIN, etc
+coord_max =  4.0000,4.0000 			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 5.0000000e-03 	#  EPS used to adapt initial grid  
-eps_run =  5.0000000e-03  	#  EPS used in run  
+eps_init = 5.0000000e-04 	#  EPS used to adapt initial grid  
+eps_run =  5.0000000e-04  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 #*******************************************************************#
@@ -77,18 +77,18 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 4            	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4			#  force j_lev == j_lev_init when initializing
+j_mn_init = 1            	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 1			#  force j_lev == j_lev_init when initializing
 j_IC = 20             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 4            		#  J_MN
-J_MX = 4          		#  J_MX
+J_MN = 1            		#  J_MN
+J_MX = 1          		#  J_MX
 J_FILT = 20            		#  J_FILT
 
 #******************************************************************#
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 10,10  	#  Mx, etc
+M_vector = 100,100  	#  Mx, etc
 periodic = 1,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -112,21 +112,21 @@ BCtype = 0             		#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 time_integration_method = 3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
 
-RKtype = 2                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+RKtype = 3                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000000e+00   	#  tbeg  
-t_end   = 1.00000000+03         #  tend  
-dt      = 1.0000000e-02  	#  dt
+t_end   = 1.00000000+04         #  tend  
+dt      = 1.0000000e-01  	#  dt
 dtmax   = 1.0000000e-01 	#  dtmax
 dtmin   = 1.0000000e-09 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e+00 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e+01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+08      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.4500000e+00 	#  cflmax
+cflmax = 0.9500000e+00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#
@@ -182,7 +182,7 @@ wlog = T              		#  wlog
 #*******************************************************************#
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
-hypermodel =0		# hypermodel: flag to turn on hyperbolic module
+hypermodel =2		# hypermodel: flag to turn on hyperbolic module
 eps_low = 1.00000e-03	# eps_low: lower bound error threshold
 eps_high = 1.0000e-01	# eps_high: upper bound error threshold
 hyper_mode =1		# hyper_mode: 0 for non-conservative, 1 for conservative
