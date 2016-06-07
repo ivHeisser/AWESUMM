@@ -50,6 +50,8 @@ MODULE user_case
   REAL (pr) :: buffU0
   REAL (pr) :: buff_visc
 
+  LOGICAL :: doassym
+
 CONTAINS
   ! In user_setup_pde() we setup how many variables are integrated, which are interpolated
   ! to the next times step and if any exact solution exists to compare to during the run.
@@ -76,6 +78,7 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    REAL(pr) :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF (verb_level.GT.0) THEN
        PRINT * ,''
@@ -108,6 +111,34 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
+
+    IF (doassym) THEN
+       !**************** Predefine maximum assymetry allowed ***********************************
+       !CALL set_max_assymetry   ! from wlt_vars module
+
+       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
+       !**********************************************************************************
+
+       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 2 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 3 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 2 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF
+
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -115,6 +146,9 @@ CONTAINS
        CLOSE(1)
     END IF
     !--
+
+
+
   END SUBROUTINE user_setup_pde
   !
   ! Set the exact solution for comparison to the simulated solution
@@ -176,8 +210,8 @@ CONTAINS
     EXTERNAL :: DERF
 
     !-- Initial value for First variable
-    
-    
+
+
     x0 = (xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr
     y0 = (xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr
     d  = (xyzlimits(2,2)-xyzlimits(1,2))
@@ -188,95 +222,95 @@ CONTAINS
     IF (IC_restart_mode == 0 ) THEN  ! If we want to restart and countinue from a res file, it shouldn't read the initial condition. 
 
        !-- circle disk
-       DO i =1, nlocal
-          u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
-       END DO
-
-       u(:,n_var_ctrl) = u(:,1)
-
-       !-- Zalesak's Disk
-
-       ! r = 0.15_pr
-       ! x_cent = x0
-       ! y_cent = y0 + 0.25_pr
-
-       ! x1 = x_cent - 0.025_pr
-       ! x2 = x1
-       ! x3 = x_cent + 0.025_pr
-       ! x4 = x3
-
-       ! y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
-       ! y2 = y_cent + 0.10_pr
-       ! y3 = y2
-       ! y4 = y1
-
-       ! l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
-       ! l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
-       ! l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
-
-       ! !-- for line 1
-       ! DO  i =1, nlocal
-       !    IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
-       !         .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
-       !       df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
-       !    ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
-       !       df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
-       !    ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
-       !       df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-       !    END IF
-       ! END DO
-
-       ! !-- for line 2
-       ! DO  i =1, nlocal
-       !    IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
-       !         .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
-       !       df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
-       !    ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
-       !       df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-       !    ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
-       !       df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-       !    END IF
-       ! END DO
-
-       ! !-- for line 3
-       ! DO  i =1, nlocal
-       !    IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
-       !         .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
-       !       df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
-       !    ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
-       !       df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-       !    ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
-       !       df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
-       !    END IF
-       ! END DO
-
-       ! !-- for circle
        ! DO i =1, nlocal
-       !    df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
-       !    IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
-       !       df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
-       !    END IF
-       ! END DO
-
-       ! DO i =1, nlocal
-       !    del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
-       !    IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
-       !       del(i)=-del(i)
-       !    else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
-       !       del(i)=-del(i)
-       !    else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
-       !       del(i)=-del(i)
-       !    end if
-       ! END DO
-
-
-       ! CALL get_all_local_h (h_arr)
-
-       ! DO i =1, nlocal
-       !    u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
+       !    u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
        ! END DO
 
        ! u(:,n_var_ctrl) = u(:,1)
+
+       !-- Zalesak's Disk
+
+       r = 0.15_pr
+       x_cent = x0
+       y_cent = y0 + 0.25_pr
+
+       x1 = x_cent - 0.025_pr
+       x2 = x1
+       x3 = x_cent + 0.025_pr
+       x4 = x3
+
+       y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
+       y2 = y_cent + 0.10_pr
+       y3 = y2
+       y4 = y1
+
+       l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
+       l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
+       l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
+
+       !-- for line 1
+       DO  i =1, nlocal
+          IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
+               .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
+             df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
+          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
+             df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
+          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
+             df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+          END IF
+       END DO
+
+       !-- for line 2
+       DO  i =1, nlocal
+          IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
+               .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
+             df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
+          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
+             df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
+             df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+          END IF
+       END DO
+
+       !-- for line 3
+       DO  i =1, nlocal
+          IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
+               .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
+             df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
+          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
+             df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
+             df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
+          END IF
+       END DO
+
+       !-- for circle
+       DO i =1, nlocal
+          df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
+          IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
+             df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
+          END IF
+       END DO
+
+       DO i =1, nlocal
+          del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
+          IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
+             del(i)=-del(i)
+          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
+             del(i)=-del(i)
+          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
+             del(i)=-del(i)
+          end if
+       END DO
+
+
+       CALL get_all_local_h (h_arr)
+
+       DO i =1, nlocal
+          u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
+       END DO
+
+       u(:,n_var_ctrl) = u(:,1)
 
        !-- Freund Boundary Condition
        IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
@@ -321,7 +355,7 @@ CONTAINS
     !--
 
     ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
-  ! PAUSE
+    ! PAUSE
 
 
   END SUBROUTINE user_initial_conditions
@@ -656,8 +690,8 @@ CONTAINS
        DO ie = 1, 1
 
           shift = ng*(ie-1)
-             !--Conservative 
-             user_Drhs_diag(shift+1:shift+ng) = -SUM(du(:,1:dim)* vel_field(:,1:dim),DIM=2)
+          !--Conservative 
+          user_Drhs_diag(shift+1:shift+ng) = -SUM(du(:,1:dim)* vel_field(:,1:dim),DIM=2)
 
        END DO
 
@@ -711,14 +745,14 @@ CONTAINS
     ! Weight function area calculator:
     ! Call user_cal_LS_area (u, area)
     !-
-    
-    ! CALL area_calc (u, area)
-    
-    ! IF (par_rank==0) then
-    !    OPEN(UNIT=1,FILE="LS_stats_Z3i.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-    !    WRITE (UNIT=1, FMT=* ), area, t!,l
-    !    CLOSE(1)
-    ! end if
+
+    CALL area_calc (u, area)
+
+    IF (par_rank==0) then
+       OPEN(UNIT=1,FILE="Zalesak_200.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       WRITE (UNIT=1, FMT=* ), area, t!,l
+       CLOSE(1)
+    end if
 
     !--Delete me
     IF (par_rank==0) THEN
@@ -800,7 +834,11 @@ CONTAINS
     IF(buffBC .OR. cnvtBC) call input_logical ('diffBC',diffBC,'stop', &
          'diffBC: T to use diffusive zone damping BCs, F to use algebraic BCs')
 
+    doassym = .FALSE.
+    call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
+
     CALL level_set_input
+
     !--Delete me
     IF (par_rank==0) THEN
        OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -1040,8 +1078,8 @@ CONTAINS
     IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
 
     myT=3.4_pr
-    vel_field(:,1)=  2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT)!   -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
-    vel_field(:,2)= -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)!    2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
+    vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0) !  2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) ! -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
+    vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT) !  2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
 
     !--Delete me
     IF (par_rank==0) THEN
@@ -1058,7 +1096,7 @@ CONTAINS
 
     ! REAL (pr), SAVE             :: area
     ! INTEGER :: i
-    
+
     ! !--
     ! CALL area_calc (u, area)
     ! IF (par_rank==0) THEN
@@ -1551,7 +1589,7 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
     DO j = 1, n_res+1
-          f(:,j)=u(i00,1)*D1(:,j)+u(i10,1)*D2(:,j)+u(i01,1)*D3(:,j)+u(i11,1)*D4(:,j)
+       f(:,j)=u(i00,1)*D1(:,j)+u(i10,1)*D2(:,j)+u(i01,1)*D3(:,j)+u(i11,1)*D4(:,j)
     END DO
 
     s=0.0_pr
