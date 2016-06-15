@@ -361,7 +361,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
          smTP_delta = -1.00000e-01    # delta: diffusion width after smoothing, set <0 to use deltadel
          smTP_deltadel = 5.00000e+00  # deltadel: delta/deltaxyz ratio 
             smTP_j = -2               # j: level for deltaxyz, -1=j_lev, -2=j_mx, -3=j_mx-1
-#--
+
 
 #------------- EXTRA VARIABLES
     adaptden = F  # adapt on density
@@ -398,7 +398,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     saveBaro     = T  # saveBaro: Adapt on the baroclinic term			
 
     bonusCFL = T      #bonusCFL: T to do CFL check for modulus strain rate and magnitude of vorticity
-#--
+
 
 #------------- STATS 
 useorgfiles = F      # useorgfiles: T to use orgfiles to mv all results/file_gen####*res files to results/file_gen#### folder
@@ -410,11 +410,11 @@ same_filename = T  #use filegen for stat_filebase
 erase_old     = T  #write over existing stat_filebase
 cent_j = 0         #j: level for centerline resolution, <=0 to set equal to  j_mx+cent_j
 docent = F         #docent: T to save cents
-#--
+
 
 #------------- Level Set parameters
-LS_delta = 2.0          # 
-LS_alph = 1             # parameter controlling th eflatness of m-vector
+LS_delta = 0.9     #
+LS_alph = 0.0001        #  parameter controlling the flatness of m-vector
 
 N_corr_steps = 5        #  Number of correction steps during user_pre_process
 N_corr_steps_init = 5   #  Number of correction steps during initial conditions
@@ -422,11 +422,11 @@ N_loop = 1              #  Number of correction loops
  
 LS_CFL = 0.01           #  CFL in level set correction
 
-LS_A = 1.0              #  
-LS_B = 1.0              #
-LS_C = 0.0              #
-                        # eta_frac = LS_CFL
-#--
+LS_A = 1.0         #  
+LS_B = 0.0         # 0:low order diffusion, 1:high order diffusion
+LS_C = 0.0         #
+                   # eta_frac = LS_CFL
+
 
 #------------- Hyperbolic Module
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
