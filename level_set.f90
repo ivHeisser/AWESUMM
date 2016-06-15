@@ -77,43 +77,27 @@ CONTAINS
 	!--
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    ! scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(LS_alph/LS_eps)**2*tanh((2.0_pr*u_level_set(:)-1.0_pr))**64)
-    ! scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(0.0001/LS_eps)**2*(exp(+abs(2.0_pr*u_level_set(:)-1.0_pr)/64)-1)**0.25)
-
-    !T1 old me
-    ! scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*(exp(abs(2.0_pr*u_level_set(:)-1.0_pr)/256.0_pr)-1.0_pr)**2)
-    !T2 me new
-    ! scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*(1-exp(-0.001_pr/SUM(du(:,1:dim)**2,DIM=2)   )  )  )
-    !T3 Oleg
     scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*exp(-10.0_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))
-    !--old
-    ! scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*(1.0_pr-2.0_pr*u_level_set)**1e5_pr)
-
+ 
     DO i=1,dim
-       ! normal_vec(:,i)= du(:,i) / scl_fact(:)  
        normal_vec(:,i)= LS_eps*du(:,i) / scl_fact(:)  
-
-       ! normal_vec(:,i)= du(:,i) / SQRT( SUM(du(:,1:dim)**2,DIM=2)+4.0_pr*(u(:,1)-0.5_pr)**2) 
     END DO
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
 
-    ! !!-delete:
-    ! scl_fact2 = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+(0.1_pr*LS_alph)**2*exp(-10.0e10_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))
-
+    ! for eta. I will disable this for now with eta_frac=  0.0_pr. You can use this when we get a conclusion in LS branch.
     scl_fact2 = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+(1.0_pr-2.0_pr*u_level_set)**1.0e8_pr)
     DO i=1,dim
        normal_vec2(:,i)= LS_eps*du(:,i) / scl_fact2(:)  
     END DO
     scl_fact2 = 1.0_pr-SUM(normal_vec2(:,1:dim)**2,DIM=2)
-
-    ! !!----
+    !----
 
     u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
     !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
     dtau = LS_CFL*LS_eps
     dtauprint=dtau
-    eta_frac=  0.0_pr !LS_CFL  ! eta_frac = LS_CFL 0.0_pr ! 
+    eta_frac=  0.0_pr !LS_CFL 
      IF(par_rank == 0) then
         print*,'!--Level Set Parameters'    
         print*,'dx         =', MINVAL(h(:,:))    
@@ -130,6 +114,7 @@ CONTAINS
        
        ! hmin = MINVAL(h_arr(1:dim,:))
        ! CALL parallel_global_sum( REALMINVAL=hmin )
+       ! pseudo integration method 
        sudo_int=1
        if (sudo_int==1) then
           !Explicit Euler
@@ -156,22 +141,15 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
     REAL (pr), DIMENSION (nwlt) :: f_level_set
     REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, d2v
-    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
-
+    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, v_back, v_for, vTemp, duFD, duBD, d2u_dummy
     REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
-    INTEGER :: i, meth_central
-!I need:
     INTEGER, DIMENSION (0:dim) :: i_p_face
-    REAL (pr), DIMENSION (nwlt, dim) :: v_back, v_for, vTemp
-    INTEGER ::  nloc,face_type,ie, meth_backward, meth_forward  , shift
-    REAL (pr), DIMENSION (nwlt,dim) :: duFD, duBD, d2u_dummy
     INTEGER, DIMENSION (nwlt) :: iloc
     INTEGER, DIMENSION (dim) :: face
-
+    INTEGER :: i, meth_central, nloc,face_type,ie, meth_backward, meth_forward  , shift
+    
     meth_backward = low_ORDER + BIASING_BACKWARD
     meth_forward  = low_ORDER + BIASING_FORWARD
-!--
-
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE    
@@ -191,9 +169,7 @@ CONTAINS
        f_level_set(:) = f_level_set(:) + dv(i,:,i)
     END DO
 
-
-    !-- Diffusion Low order
-    
+    !-- Diffusion (Low order)
     IF(LS_B_LOCAL .EQ. 0) THEN
 
        i_p_face(0) = 1
@@ -222,10 +198,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 DO i = 1, dim
-
                    d2u(iloc(1:nloc),i) = d2u(iloc(1:nloc),i) +  LS_eps * (1.0_pr-ABS( REAL(face(i),pr)))*& 
                         (v_for(iloc(1:nloc),i)*duFD(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(iloc(1:nloc),i))
-
                 END DO
              END IF
           END DO
@@ -236,56 +210,6 @@ CONTAINS
     END IF
 
   END FUNCTION f_level_set
-
-  ! FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-  !   IMPLICIT NONE
-  !   REAL (pr), DIMENSION (nwlt), INTENT(in) :: u_level_set
-  !   REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
-  !   REAL (pr), DIMENSION (nwlt) :: f_level_set, f_level_set_1, f_level_set_2, S
-  !   REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, dv_1,dv_2,dv_3,d2v
-  !   REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, d2u_1, d2u_2, d2u_3
-
-  !   REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
-  !   INTEGER :: i, meth_central
-
-  !   !order is set in calling function
-  !   meth_central  = HIGH_ORDER + BIASING_NONE    
-
-  !   S=0.5_pr*(1.0_pr+SIGN(1.0_pr,0.01_pr-scl_fact))
-
-  !   CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
-
-  !   f_level_set_1(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) 
-  !   f_level_set_2(:)= LS_A_local* LS_eps*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
-
-  !   DO i=1,dim
-  !      !--Conservative
-  !      d2u_1(:,i)= (f_level_set_1(:) * normal_vec(:,i) )/ SQRT(SUM(normal_vec(:,:)**2,DIM=2)+1.0E-12_pr)
-  !   END DO
-  !   CALL c_diff_fast(d2u_1(:,1:dim), dv_1, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
-
-  !   DO i=1,dim
-  !      !--Conservative
-  !      d2u_2(:,i)= f_level_set_2(:) * normal_vec(:,i) 
-  !   END DO
-  !   CALL c_diff_fast(d2u_2(:,1:dim), dv_2, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
-
-  !   DO i=1,dim
-  !      !--Conservative
-  !      d2u_3(:,i)= (LS_B_local * scl_fact(:) + LS_C_local)* LS_eps * du(:,i) 
-  !   END DO
-  !   CALL c_diff_fast(d2u_3(:,1:dim), dv_3, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
- 
-  ! !  S = max(0.0_pr,sign(1.0_pr,0.4_pr-abs(u_level_set(:)-0.5_pr)))
-
-
-  !   f_level_set = dv_1(1,:,1)+ dv_2(1,:,1)+ dv_3(1,:,1)
-  !   DO i = 2, dim
-  !      f_level_set(:) = f_level_set(:) + dv_1(i,:,i)+ dv_2(i,:,i)+ dv_3(i,:,i)
-  !   END DO
-  ! END FUNCTION f_level_set
-
-
 
   SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
     IMPLICIT NONE
