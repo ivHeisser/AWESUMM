@@ -41,6 +41,8 @@ MODULE user_case
   INTEGER, PARAMETER :: Tdim = 1
   !--Level Set
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec   ! Normal vector
+  INTEGER :: test_no                                      ! Test number
+  LOGICAL :: area_plot                                    ! area calculator switch
   !--Freund Boundary Condition
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
@@ -51,6 +53,8 @@ MODULE user_case
   REAL (pr) :: buff_visc
 
   LOGICAL :: doassym
+
+ ! CHARACTER :: area_txt
 
 CONTAINS
   ! In user_setup_pde() we setup how many variables are integrated, which are interpolated
@@ -65,13 +69,7 @@ CONTAINS
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal, DIM) :: user_mapping
     user_mapping(:, 1:dim)=x(:, 1:dim)
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_mapping'
-       CLOSE(1)
-    END IF
-    !--
+
   END FUNCTION user_mapping
 
   SUBROUTINE  user_setup_pde ( VERB ) 
@@ -139,16 +137,6 @@ CONTAINS
        END DO
     END IF
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_setup_pde'
-       CLOSE(1)
-    END IF
-    !--
-
-
-
   END SUBROUTINE user_setup_pde
   !
   ! Set the exact solution for comparison to the simulated solution
@@ -179,13 +167,6 @@ CONTAINS
 
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_exact_soln'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
@@ -221,96 +202,101 @@ CONTAINS
 
     IF (IC_restart_mode == 0 ) THEN  ! If we want to restart and countinue from a res file, it shouldn't read the initial condition. 
 
-       !-- circle disk
-       ! DO i =1, nlocal
-       !    u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
-       ! END DO
+       IF (test_no == 1 .OR. test_no == 3) THEN
+          !-- Circle disk
 
-       ! u(:,n_var_ctrl) = u(:,1)
+          DO i =1, nlocal
+             u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
+          END DO
 
-       !-- Zalesak's Disk
+          u(:,n_var_ctrl) = u(:,1)
 
-       r = 0.15_pr
-       x_cent = x0
-       y_cent = y0 + 0.25_pr
+       ELSEIF (test_no ==2) THEN
+          !-- Zalesak's Disk
 
-       x1 = x_cent - 0.025_pr
-       x2 = x1
-       x3 = x_cent + 0.025_pr
-       x4 = x3
+          r = 0.15_pr
+          x_cent = x0
+          y_cent = y0 + 0.25_pr
 
-       y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
-       y2 = y_cent + 0.10_pr
-       y3 = y2
-       y4 = y1
+          x1 = x_cent - 0.025_pr
+          x2 = x1
+          x3 = x_cent + 0.025_pr
+          x4 = x3
 
-       l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
-       l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
-       l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
+          y1 = y_cent - (sqrt(r**2 - (0.025_pr)**2))
+          y2 = y_cent + 0.10_pr
+          y3 = y2
+          y4 = y1
 
-       !-- for line 1
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
-             df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
-          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
-             df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
-          ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
-             df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-          END IF
-       END DO
+          l1 = SQRT((x2-x1)**2+(y2-y1)**2) 
+          l2 = SQRT((x3-x2)**2+(y3-y2)**2) 
+          l3 = SQRT((x4-x3)**2+(y4-y3)**2) 
 
-       !-- for line 2
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
-             df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
-          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
-             df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
-          ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
-             df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-          END IF
-       END DO
+          !-- for line 1
+          DO  i =1, nlocal
+             IF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LE. 1.0_pr & 
+                  .AND. (x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GE. 0.0_pr) THEN
+                df(i,1)= ABS( (x(i,1)-x1)*(y2-y1) + (x(i,2)-y1)*(x1-x2) )/l1
+             ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .LT. 0.0_pr) THEN
+                df(i,1)= SQRT((x(i,1)-x1)**2+(x(i,2)-y1)**2)
+             ELSEIF ((x(i,1)-(x1))*(x2-x1)/l1**2 + (x(i,2)-(y1))*(y2-y1)/l1**2 .GT. 1.0_pr) THEN
+                df(i,1)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+             END IF
+          END DO
 
-       !-- for line 3
-       DO  i =1, nlocal
-          IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
-               .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
-             df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
-          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
-             df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
-          ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
-             df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
-          END IF
-       END DO
+          !-- for line 2
+          DO  i =1, nlocal
+             IF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LE. 1.0_pr & 
+                  .AND. (x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GE. 0.0_pr) THEN
+                df(i,2)= ABS( (x(i,1)-x2)*(y3-y2) + (x(i,2)-y2)*(x2-x3) )/l2
+             ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .LT. 0.0_pr) THEN
+                df(i,2)= SQRT((x(i,1)-x2)**2+(x(i,2)-y2)**2)
+             ELSEIF ((x(i,1)-(x2))*(x3-x2)/l2**2 + (x(i,2)-(y2))*(y3-y2)/l2**2 .GT. 1.0_pr) THEN
+                df(i,2)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+             END IF
+          END DO
 
-       !-- for circle
-       DO i =1, nlocal
-          df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
-          IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
-             df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
-          END IF
-       END DO
+          !-- for line 3
+          DO  i =1, nlocal
+             IF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LE. 1.0_pr & 
+                  .AND. (x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GE. 0.0_pr) THEN
+                df(i,3)= ABS( (x(i,1)-x3)*(y4-y3) + (x(i,2)-y3)*(x3-x4) )/l3
+             ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .LT. 0.0_pr) THEN
+                df(i,3)= SQRT((x(i,1)-x3)**2+(x(i,2)-y3)**2)
+             ELSEIF ((x(i,1)-(x3))*(x4-x3)/l3**2 + (x(i,2)-(y3))*(y4-y3)/l3**2 .GT. 1.0_pr) THEN
+                df(i,3)= SQRT((x(i,1)-x4)**2+(x(i,2)-y4)**2)
+             END IF
+          END DO
 
-       DO i =1, nlocal
-          del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
-          IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
-             del(i)=-del(i)
-          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
-             del(i)=-del(i)
-          else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
-             del(i)=-del(i)
-          end if
-       END DO
+          !-- for circle
+          DO i =1, nlocal
+             df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
+             IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
+                df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
+             END IF
+          END DO
+
+          DO i =1, nlocal
+             del(i)= min(ABS(df(i,1)), ABS(df(i,2)), ABS(df(i,3)), ABS(df(i,4)))
+             IF (x(i,1) .Lt. x3 .and. x(i,1) .gt. x2 .and. x(i,2) .gt. y1 .and. x(i,2) .lt. y2) then
+                del(i)=-del(i)
+             else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .gt. r) then
+                del(i)=-del(i)
+             else if (SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2) .le. r .and. x(i,2) .le. y1) then
+                del(i)=-del(i)
+             end if
+          END DO
 
 
-       CALL get_all_local_h (h_arr)
+          CALL get_all_local_h (h_arr)
 
-       DO i =1, nlocal
-          u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
-       END DO
+          DO i =1, nlocal
+             u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
+          END DO
 
-       u(:,n_var_ctrl) = u(:,1)
+          u(:,n_var_ctrl) = u(:,1)
+
+       END IF
 
        !-- Freund Boundary Condition
        IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
@@ -321,38 +307,7 @@ CONTAINS
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u(:,1), N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
 
-       !--
-       ! CALL area_calc (u, area)
-       ! IF (par_rank==0) THEN
-       !    OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       !    WRITE (UNIT=1, FMT=* ), area, t
-       !    CLOSE(1)
-       ! END IF
-       ! DO i=1,N_loop
-       ! CALL level_set_correction(u(:,1), N_corr_steps_init, 1.0_pr, 1.0_pr, 0.0_pr)
-       !    dumtau=1.0E-2_pr+N_corr_steps_init*dtauprint*i
-       !    CALL area_calc (u, area)
-       !    IF (par_rank==0) THEN
-       !       OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       !       WRITE (UNIT=1, FMT=* ), area, dumtau
-       !       CLOSE(1)
-       !    END IF
-       ! END DO
-       ! IF (par_rank==0) THEN
-       !    OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       !    WRITE (UNIT=1, FMT=* ), '-------------'
-       !    CLOSE(1) 
-       ! END IF
-       !--
-
     END IF
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_initial_conditions'
-       CLOSE(1)
-    END IF
-    !--
 
     ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
     ! PAUSE
@@ -418,13 +373,7 @@ CONTAINS
           END IF
        END DO
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_algebraic_BC'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -470,13 +419,7 @@ CONTAINS
           END IF
        END DO
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_algebraic_BC_diag'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -518,13 +461,7 @@ CONTAINS
           END IF
        END DO
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_algebraic_BC_rhs'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_algebraic_BC_rhs
 
   SUBROUTINE user_project (u, p, nlocal, meth)
@@ -542,13 +479,6 @@ CONTAINS
     INTEGER, PARAMETER :: ne = 1
     INTEGER, DIMENSION(ne) :: clip 
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_project'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_project
 
   FUNCTION user_rhs (u_integrated,p)	 
@@ -594,13 +524,6 @@ CONTAINS
 
     ! user_rhs = 0.0_pr
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_rhs'
-       CLOSE(1)
-    END IF
-    !--
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
@@ -647,13 +570,6 @@ CONTAINS
 
     ! user_Drhs = 0.0_pr
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_Drhs'
-       CLOSE(1)
-    END IF
-    !--
   END FUNCTION user_Drhs
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
@@ -700,13 +616,7 @@ CONTAINS
 
     END IF
     ! user_Drhs_diag = 1.0_pr
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_Drhs_diag'
-       CLOSE(1)
-    END IF
-    !--
+
   END FUNCTION user_Drhs_diag
 
   FUNCTION user_chi (nlocal, t_local )
@@ -716,16 +626,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: user_chi
 
     user_chi = 0.0_pr
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_chi'
-       CLOSE(1)
-    END IF
-    !--
+
   END FUNCTION user_chi
-
-
   !
   ! Calculate any statitics
   !
@@ -746,23 +648,20 @@ CONTAINS
     ! Call user_cal_LS_area (u, area)
     !-
 
-    CALL area_calc (u, area)
+    !PRINT * ,'area_txt=', area_txt
+    if (area_plot==.True.) then
 
-    IF (par_rank==0) then
-       OPEN(UNIT=1,FILE="Zalesak_200.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), area, t!,l
-       CLOSE(1)
+       CALL area_calc (u, area)
+
+       IF (par_rank==0) then
+          OPEN(UNIT=1,FILE="Zal_plot_7.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          WRITE (UNIT=1, FMT=* ), area, t!,l
+          CLOSE(1)
+       end if
+
     end if
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_stats'
-       CLOSE(1)
-    END IF
-    !--
-  END SUBROUTINE user_stats
-
+END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
@@ -779,13 +678,6 @@ CONTAINS
     !
     ! There is no obstacle in flow
     !
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_cal_force'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_cal_force
 
   !
@@ -796,17 +688,13 @@ CONTAINS
   SUBROUTINE user_read_input()
     IMPLICIT NONE
 
-    call input_real ('nu',nu,'stop', &
-         ' nu: heat conduction coefficient')
+    call input_real ('nu',nu,'stop', ' nu: heat conduction coefficient')
 
-    call input_real ('T_0',T_0,'stop', &
-         ' T_0: initial temperature')
+    call input_real ('T_0',T_0,'stop', ' T_0: initial temperature')
 
-    call input_real ('T_1',T_1,'stop', &
-         ' T_1: temperature at Xmin')
+    call input_real ('T_1',T_1,'stop', ' T_1: temperature at Xmin')
 
-    call input_real ('omega',omega,'stop', &
-         ' omega: angular velocity')
+    call input_real ('omega',omega,'stop', ' omega: angular velocity')
 
     call input_integer ('N_loop',N_loop,'stop',' N_loop: Number of correction loops')
 
@@ -837,17 +725,16 @@ CONTAINS
     doassym = .FALSE.
     call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
 
+    area_plot = .FALSE.
+    call input_logical ('area_plot',area_plot,'default', 'area_plot: T to calculate area')
+
+    call input_integer ('test_no',test_no,'stop',' test_no: Test number')
+
+  !  call input_string ('area_txt',area_txt,'default')
+
     CALL level_set_input
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_read_input'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_read_input
-
   !
   ! calculate any additional variables
   ! 
@@ -880,13 +767,6 @@ CONTAINS
     !    u(i,n_var_ctrl) = 10.0_pr
     ! END DO
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_additional_vars'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_additional_vars
 
 
@@ -899,14 +779,6 @@ CONTAINS
   SUBROUTINE user_scalar_vars( flag )
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_scalar_vars'
-       CLOSE(1)
-    END IF
-    !--
 
   END SUBROUTINE user_scalar_vars
 
@@ -938,13 +810,7 @@ CONTAINS
     !       use the subroutine scales of default_util.f90 as an example,
     !       subroutine parallel_global_sum of parallel.f90 may be helpful.
     !       Already synchronized: sumdA_global
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_scales'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
@@ -967,7 +833,6 @@ CONTAINS
 
     CALL get_all_local_h (h_arr)
 
-
     ! u_conv(:,1) = -(x(:,2)-y0)*omega
     ! u_conv(:,2) =  (x(:,1)-x0)*omega
 
@@ -980,13 +845,7 @@ CONTAINS
     END DO
 
     ! cfl_out = 1.0_pr ! no CFL condition
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_cal_cfl'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_cal_cfl
 
   !******************************************************************************************
@@ -1012,13 +871,6 @@ CONTAINS
     !          print *,'initializing LDM ...'       
     !          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_init_sgs_model'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_init_sgs_model
 
   !
@@ -1035,13 +887,7 @@ CONTAINS
 
     INTEGER,                         INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_sgs_force'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -1054,13 +900,7 @@ CONTAINS
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION user_sound_speed'
-       CLOSE(1)
-    END IF
-    !--
+
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
@@ -1076,58 +916,20 @@ CONTAINS
     !--Conservative Rotation
     IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)
     IF(.NOT.ALLOCATED(vel_field)) ALLOCATE(vel_field(nwlt,1:dim))
+    if (test_no==1 .or. test_no==2) then
+       vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
+       vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
+    elseif (test_no==3) then
+       myT=3.4_pr
+       vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) ! 0.0_pr 
+       vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT) ! 0.0_pr 
+    end if
 
-    myT=3.4_pr
-    vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0) !  2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) ! -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
-    vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT) !  2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
-
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_pre_process'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_pre_process
 
   SUBROUTINE user_post_process
     IMPLICIT NONE
-    ! REAL (pr) ::  dumtau
 
-    ! REAL (pr), SAVE             :: area
-    ! INTEGER :: i
-
-    ! !--
-    ! CALL area_calc (u, area)
-    ! IF (par_rank==0) THEN
-    !    OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-    !    WRITE (UNIT=1, FMT=* ), area, t
-    !    CLOSE(1)
-    ! END IF
-    ! DO i=1,N_loop
-    !    CALL level_set_correction(u(:,1), N_corr_steps, 1.0_pr, 1.0_pr, 0.0_pr)
-    !    dumtau=1.0E-2_pr+N_corr_steps*dtauprint*i
-    !    CALL area_calc (u, area)
-    !    IF (par_rank==0) THEN
-    !       OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-    !       WRITE (UNIT=1, FMT=* ), area, dumtau
-    !       CLOSE(1)
-    !    END IF
-    ! END DO
-    ! IF (par_rank==0) THEN
-    !    OPEN(UNIT=1,FILE="LS_stats.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-    !    WRITE (UNIT=1, FMT=* ), '-------------'
-    !    CLOSE(1) 
-    ! END IF
-    ! !--
-
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_post_process'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_post_process
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
@@ -1216,13 +1018,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_convectzone_BC_rhs'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_convectzone_BC_rhs
 
   SUBROUTINE user_convectzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -1312,13 +1108,6 @@ CONTAINS
        END IF
     END DO
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_convectzone_BC_Drhs'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_convectzone_BC_Drhs
 
   SUBROUTINE user_convectzone_BC_Drhs_diag (Drhs_diag_local, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -1401,13 +1190,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_convectzone_BC_Drhs_diag'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_convectzone_BC_Drhs_diag
 
   SUBROUTINE user_bufferfunc_eric (bigU, mynloc, buffd,locpoly)
@@ -1449,13 +1232,6 @@ CONTAINS
        END IF
     END DO
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_bufferfunc_eric'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE user_bufferfunc_eric
 
   SUBROUTINE user_cal_LS_area (u, area)
@@ -1474,13 +1250,7 @@ CONTAINS
 
     area = SUM(area_n(:))
     CALL parallel_global_sum( REAL=area )    
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE user_cal_LS_area'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE user_cal_LS_area
 
   SUBROUTINE area_calc(u, area)
@@ -1564,13 +1334,7 @@ CONTAINS
        END DO
     END DO
     area=area*MINVAL(h_arr(1,:))*MINVAL(h_arr(2,:))
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE area_calc'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE area_calc
 
   SUBROUTINE bilinear (s, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
@@ -1607,13 +1371,7 @@ CONTAINS
        END DO
     END DO
     s=s/REAL(n_res**2,pr)
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE bilinear'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE bilinear
 
   SUBROUTINE pre_calc_bilinear(D1, D2, D3, D4, n_res)
@@ -1633,13 +1391,7 @@ CONTAINS
        D3(:,j)= (1-t1(:))*(t1(j))     ! u(i01,1)*
        D4(:,j)= (t1(:))*(t1(j))       ! u(i11,1)*
     END DO
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE pre_calc_bilinear'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE pre_calc_bilinear
 
   SUBROUTINE bicubic (s, i00, i10, i01, i11, C1, C2, C3, C4, n_res)
@@ -1702,13 +1454,7 @@ CONTAINS
        END DO
     END DO
     s=s/REAL(n_res**2,pr)
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE bicubic'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE bicubic
 
   SUBROUTINE pre_calc_cubic(C1, C2, C3, C4, n_res)
@@ -1730,15 +1476,8 @@ CONTAINS
     C2(:)= (t1(:)**3-2.0_pr*t1(:)**2+t1(:))*MINVAL(h_arr(1,:))    !      *du1! &
     C3(:)= (-2.0_pr*t1(:)**3+3.0_pr*t1(:)**2)                     !      *u2
     C4(:)= (t1(:)**3-t1(:)**2)*MINVAL(h_arr(1,:))                 !      *du2
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE pre_calc_cubic'
-       CLOSE(1)
-    END IF
-    !--
-  END SUBROUTINE pre_calc_cubic
 
+  END SUBROUTINE pre_calc_cubic
 
   SUBROUTINE cubic(f_vec, u1, u2, du1, du2, n_res, C1, C2, C3, C4)
     IMPLICIT NONE
@@ -1754,13 +1493,7 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
     f_vec(:)= C1(:)*u1 + C2(:)*du1 + C3(:)*u2 + C4(:)*du2
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE cubic'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE cubic
 
 END MODULE user_case

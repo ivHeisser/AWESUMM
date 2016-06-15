@@ -44,13 +44,6 @@ CONTAINS
     N_corr_steps_init = N_corr_steps
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE level_set_input'
-       CLOSE(1)
-    END IF
-    !--
   END SUBROUTINE level_set_input
 
   SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local)
@@ -154,13 +147,7 @@ CONTAINS
        end if
 
  END DO
- !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint SUBROUTINE Level_set_correction'
-       CLOSE(1)
-    END IF
-    !--
+
   END SUBROUTINE Level_set_correction
 
   FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
@@ -236,7 +223,7 @@ CONTAINS
              IF(nloc > 0 ) THEN 
                 DO i = 1, dim
 
-                   d2u(iloc(1:nloc),i) = d2u(iloc(1:nloc),i) + (1.0_pr - LS_B_local) * LS_eps * (1.0_pr-ABS( REAL(face(i),pr)))*& 
+                   d2u(iloc(1:nloc),i) = d2u(iloc(1:nloc),i) +  LS_eps * (1.0_pr-ABS( REAL(face(i),pr)))*& 
                         (v_for(iloc(1:nloc),i)*duFD(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(iloc(1:nloc),i))
 
                 END DO
@@ -248,13 +235,6 @@ CONTAINS
 
     END IF
 
-    !--Delete me
-    IF (par_rank==0) THEN
-       OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION f_level_set'
-       CLOSE(1)
-    END IF
-    !--
   END FUNCTION f_level_set
 
   ! FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
@@ -303,14 +283,6 @@ CONTAINS
   !   DO i = 2, dim
   !      f_level_set(:) = f_level_set(:) + dv_1(i,:,i)+ dv_2(i,:,i)+ dv_3(i,:,i)
   !   END DO
-
-  !   !--Delete me
-  !   IF (par_rank==0) THEN
-  !      OPEN(UNIT=1,FILE="CheckPoints.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-  !      WRITE (UNIT=1, FMT=* ), 'CheckPoint FUNCTION f_level_set'
-  !      CLOSE(1)
-  !   END IF
-  !   !--
   ! END FUNCTION f_level_set
 
 
