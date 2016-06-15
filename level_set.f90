@@ -69,20 +69,17 @@ CONTAINS
 
     LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
 
-    print*,'!--LS Parameters'    
-    print*,'dx  =', ' ', MINVAL(h(:,:))    
 
-    IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'LS_eps=', LS_eps
 
     IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
     IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
 
-!--Delete
+    !--Delete
     IF(ALLOCATED(normal_vec2) .AND. size(normal_vec2,DIM=1) /= nwlt)  DEALLOCATE(normal_vec2)
     IF(.NOT.ALLOCATED(normal_vec2)) ALLOCATE(normal_vec2(nwlt,1:dim))
-!--
+    !--
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
-    
+
     ! scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(LS_alph/LS_eps)**2*tanh((2.0_pr*u_level_set(:)-1.0_pr))**64)
     ! scl_fact = SQRT(SUM(du(:,1:dim)**2,DIM=2)+(0.0001/LS_eps)**2*(exp(+abs(2.0_pr*u_level_set(:)-1.0_pr)/64)-1)**0.25)
 
@@ -121,30 +118,37 @@ CONTAINS
     dtauprint=dtau
     eta_frac=  0.0_pr !LS_CFL  ! eta_frac = LS_CFL 0.0_pr ! 
 
-    print*,'eta_LS  =', ' ', dtau/eta_frac 
-    print*,'dtau    =', ' ', dtau 
-    print*,'!---'    
-    
+    IF(par_rank == 0) then
+       print*,'!--Level Set Parameters'    
+       print*,'dx         =', MINVAL(h(:,:))    
+       print*,'j_lev      =', j_lev
+       print*,'LS_eps     =', LS_eps
+       print*,'eta_LS     =', dtau/eta_frac 
+       print*,'dtau       =', dtau 
+       print*,'pseudo CFL =', LS_CFL
+       print*,'!---'  
+    END IF
+
     u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
        
        ! hmin = MINVAL(h_arr(1:dim,:))
        ! CALL parallel_global_sum( REALMINVAL=hmin )
        sudo_int=1
-       if (sudo_int==1) then
+       IF (sudo_int==1) THEN
           !Explicit Euler
           f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
           u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
                -eta_frac*scl_fact2(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact2(1:Nwlt_intrnl))
               ! -eta_frac*scl_fact(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact(1:Nwlt_intrnl))
 
-       else if (sudo_int==2) then
+       ELSE IF (sudo_int==2) THEN
           ! TVD Runge-Kutta scheme
           f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
           u_level_set_star(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) )
           f_local_star = f_level_set(u_level_set_star, scl_fact, LS_A_local, LS_B_local, LS_C_local)
           u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau/2.0_pr*(f_local(1:Nwlt_intrnl)+ f_local_star(1:Nwlt_intrnl)))
-       end if
+       END IF
 
  END DO
 
