@@ -66,14 +66,8 @@ CONTAINS
     Nwlt_intrnl = Nwlt_lev(j_lev,0)
     ! PRINT *, 'Nwlt_intrnl=',Nwlt_intrnl,' Nwlt=', nwlt
     ! PAUSE
-
+    
     LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
-    IF(par_rank == 0)THEN
-       print*,'!--LS Parameters'    
-       print*,'dx  =', ' ', MINVAL(h(:,:))   
-    ENDIF
-
-    IF(par_rank == 0) PRINT *, 'level_set_coprrection: j_lev=', j_lev,  'LS_eps=', LS_eps
 
     IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
     IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
@@ -120,11 +114,17 @@ CONTAINS
     dtau = LS_CFL*LS_eps
     dtauprint=dtau
     eta_frac=  0.0_pr !LS_CFL  ! eta_frac = LS_CFL 0.0_pr ! 
+     IF(par_rank == 0) then
+        print*,'!--Level Set Parameters'    
+        print*,'dx         =', MINVAL(h(:,:))    
+        print*,'j_lev      =', j_lev
+        print*,'LS_eps     =', LS_eps
+        print*,'eta_LS     =', dtau/eta_frac 
+        print*,'dtau       =', dtau 
+        print*,'pseudo CFL =', LS_CFL
+        print*,'!---'  
+     END IF
 
-    print*,'eta_LS  =', ' ', dtau/eta_frac 
-    print*,'dtau    =', ' ', dtau 
-    print*,'!---'    
-    
     u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
        
