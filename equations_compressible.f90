@@ -296,9 +296,9 @@ CONTAINS
 
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
-       adaptspc=.FALSE. 
+       adaptspc=logical2int(.FALSE.)
        adaptspconly=.FALSE. 
-       adaptGradY=.FALSE. 
+       adaptGradY=logical2int(.FALSE.)
        saveGradY=.FALSE. 
     END IF
     Nspecm = Nspec - 1
@@ -1910,7 +1910,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -1970,9 +1970,9 @@ CONTAINS
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
        !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-       cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+       cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
-    CFLnonl = MAXVAL(cfl(:,:))
+    CFLnonl = MAXVAL(cfl1(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)
@@ -2391,6 +2391,29 @@ CONTAINS
 
   END SUBROUTINE fraction_avg3
 
+
+
+FUNCTION logical2int(a)
+IMPLICIT NONE
+
+LOGICAL :: a
+INTEGER :: logical2int
+
+logical2int = a
+logical2int = -1*abs(logical2int)
+
+END FUNCTION logical2int
+
+FUNCTION int2logical(a)
+IMPLICIT NONE
+
+INTEGER :: a
+LOGICAL :: int2logical
+
+int2logical = .TRUE.
+IF (a .EQ. 0) int2logical = .FALSE.
+
+END FUNCTION int2logical
 
 
 END MODULE equations_compressible 

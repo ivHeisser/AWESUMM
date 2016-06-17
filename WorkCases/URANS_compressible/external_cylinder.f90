@@ -116,19 +116,20 @@ CONTAINS
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
        
+       ! URANS variables (does not work for now)
        IF(sgsmodel > sgsmodel_max) THEN
           n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
 !!$             n_var_hyper(n_mvort) = .TRUE.
 !!$          ELSE
 !!$             n_var_hyper(n_var_K) = .TRUE.
-!!$             n_var_hyper(n_var_KD) = .TRUE.
+!!$             n_var_hyper(n_var_W) = .TRUE.
 !!$          END IF
           n_var_hyper(n_var_K) = .TRUE.
-          n_var_hyper(n_var_KD) = .TRUE.
+          n_var_hyper(n_var_W) = .TRUE.
           n_var_hyper_active = .FALSE.
           n_var_hyper_active(n_var_K) = .TRUE.
-          n_var_hyper_active(n_var_KD) = .TRUE.
+          n_var_hyper_active(n_var_W) = .TRUE.
        END IF
 
     END IF
@@ -211,12 +212,12 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
-     IF ( sgsmodel > sgsmodel_max .AND. IC_restart_mode .EQ. 3) THEN
-        distance = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
-        u(:,n_var_K)  = Ksgs_init*(1.0_pr-EXP(-0.5_pr*distance(:)/delta_n))
-        u(:,n_var_KD) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.5_pr*distance(:)/delta_n)
-        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
-     END IF
+!     IF ( sgsmodel > sgsmodel_max .AND. IC_restart_mode .EQ. 3) THEN
+!        distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
+!        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+!        u(:,n_var_W) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+!        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+!     END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      ! Quiescent field
@@ -231,7 +232,7 @@ CONTAINS
 
      ! Add mean flow damped to the boundary conditions
      ! For cylindrical coordinates
-     distance = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
+     distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
      IF( dim .EQ. 2 )u(:,n_mom(1)) = TANH( ( 1.0_pr + 0.10_pr * SIN( x(:,2) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
      IF( dim .EQ. 3 )u(:,n_mom(1)) = TANH( ( 1.0_pr &
                   + 0.07_pr * SIN( x(:,2) + 6.0_pr * PI * x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)) ) &
@@ -243,8 +244,9 @@ CONTAINS
      IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
 
 
-
-     DO i = 1,dim + 2
+     idim = dim + 2
+     IF ( sgsmodel > sgsmodel_max ) idim = idim + 2
+     DO i = 1, idim
         tmp1 = MINVAL(u(:,i))
         tmp2 = MAXVAL(u(:,i))
         CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -256,10 +258,10 @@ CONTAINS
      CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
-     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*nu/delta_n**2) 
+     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
      IF ( sgsmodel > sgsmodel_max ) THEN
-        u(:,n_var_K)  = Ksgs_init*(1.0_pr-EXP(-0.5_pr*distance(:)/delta_n))
-        u(:,n_var_KD) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.5_pr*distance(:)/delta_n)
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+        u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
      END IF
 
@@ -274,9 +276,10 @@ CONTAINS
     freund_damping_target(1:2,1:dim,n_mom(1)) = 1.0_pr 
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
                                                 + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+    ! URANS variables
     IF ( sgsmodel > sgsmodel_max ) THEN
-       freund_damping_target(1:2,1:dim,n_var_K)    = Ksgs_init
-       freund_damping_target(1:2,1:dim,n_var_KD)   = Kdiss_init
+      freund_damping_target(1:2,1:dim,n_var_K) = Ksgs_init
+      freund_damping_target(1:2,1:dim,n_var_W) = Kdiss_init
     END IF
 
     freund_damping_active = .TRUE.  
@@ -327,7 +330,7 @@ END SUBROUTINE user_initial_conditions
     denshift  = nlocal*(n_den-1)
 
     IF(Nspec > 1) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        STOP
     END IF 
 
@@ -352,8 +355,8 @@ END SUBROUTINE user_initial_conditions
                    ! URANS equations
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! wall level (delta_n by input)  ! Dirichlet condition
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
                    END IF
                 END IF
              END IF
@@ -404,7 +407,7 @@ END SUBROUTINE user_initial_conditions
                    ! URANS equations
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
@@ -431,6 +434,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(nwlt) :: iloc
     REAL (pr) :: p_bc
 
+    REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
+    REAL (pr) :: tmp1, tmp2
+
     denshift=nlocal*(n_den-1)
 
     DO ie = 1, ne_local
@@ -455,8 +461,15 @@ END SUBROUTINE user_initial_conditions
                    ! URANS equations
                    ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_KD) THEN
-                      rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)                   ! wall level
+                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                      rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n by input)
+                      ! variable viscosity
+                      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+                         temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+                         ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
+                         local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+                         rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) * local_sutherland( iloc(1:nloc) )
+                      END IF
                    END IF
                 END IF
              END IF
@@ -589,9 +602,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 
-    ! URANS
-    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
-
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
@@ -599,9 +609,7 @@ END SUBROUTINE user_initial_conditions
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
-    IF ( sgsmodel > sgsmodel_max ) THEN
-       CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
-    END IF
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -621,11 +629,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-
-    ! URANS
-    REAL (pr), DIMENSION (2*ne,ng,dim) :: du       ! 1st derivatives for u_p (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
-    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u      ! 2nd derivatives for u_p 
-    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
@@ -652,11 +655,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-
-    ! URANS
-    REAL (pr), DIMENSION (ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
-    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
 
     DO ie = 1, ne
        shift=(ie-1)*ng
