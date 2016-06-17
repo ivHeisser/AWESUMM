@@ -76,12 +76,12 @@ MODULE equations_compressible
   
   INTEGER, PRIVATE :: kinevisc
 
-  INTEGER, PRIVATE :: viscmodel = 0 ! possibly combine with kinevisc
-  INTEGER, PARAMETER, PRIVATE :: &
+  INTEGER, PUBLIC :: viscmodel = 0 ! possibly combine with kinevisc
+  INTEGER, PARAMETER, PUBLIC :: &
     viscmodel_const = 0, & ! Constant viscosity
     viscmodel_sutherland = 1    ! Sutherland's law 
 
-  REAL (pr), PRIVATE :: sutherland_const  ! Sutherland temperature 
+  REAL (pr), PUBLIC :: sutherland_const  ! Sutherland temperature 
 
   !LOGICAL, PRIVATE :: adaptAt
 
@@ -141,7 +141,6 @@ MODULE equations_compressible
     internal_drhs_diag, &
     bonusvars_vel, &
     bonusvars_spc, &
-    calc_nondim_sutherland_visc, &
     fraction_avg1, &
     fraction_avg2, &
     fraction_avg3
@@ -1122,6 +1121,14 @@ CONTAINS
          !CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
          props_prev(:,1) = props_prev(:,1) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
          props_prev(:,2) = props_prev(:,2) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+
+         !OLEG: Possible bug, it sould be: p'*S(T)+ p*(dS(T)/dT)T'
+!!$         props(:,1) = props(:,1)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
+!!$                    + props_prev(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
+!!$                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
+!!$         props(:,2) = props(:,2)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
+!!$                    + props_prev(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
+!!$                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
 
          props(:,1) = props(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
               + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
@@ -2433,12 +2440,6 @@ int2logical = .TRUE.
 IF (a .EQ. 0) int2logical = .FALSE.
 
 END FUNCTION int2logical
-
-
-
-
-
-
 
 
 END MODULE equations_compressible 

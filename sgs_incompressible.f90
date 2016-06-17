@@ -24,6 +24,7 @@ MODULE SGS_incompressible
 
   INTEGER, PROTECTED :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   INTEGER   :: SGS_Homogeneity                   ! 0 - Incompressible Homogeneous Isotropic Turbulence,   1 - Incompressible External Flow 
+  INTEGER   :: Prod_index                        ! 0 - SS (unaltered), 1 - SW (Kato-Launder) , 2 - WW (Menter)
   INTEGER   :: mdl_form
   INTEGER   :: Ceps_model                        ! 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano-like scaling
   REAL (pr) :: Cs                                ! Smagorinsky model coefficient
@@ -32,10 +33,11 @@ MODULE SGS_incompressible
   REAL (pr) :: CI                                ! CI, langrangian model diffusion scale coefficient
   REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   REAL (pr) :: alpha_k                           ! portion of the SGS kinetic energy
-  LOGICAL   :: adaptIlm, adaptImm, SpaceTimeAvg, adaptKD
+  LOGICAL   :: adaptIlm, adaptImm, SpaceTimeAvg, adaptKD, lowRe_flag
   LOGICAL   :: print_SGS_stats                   ! if true SGS stats will be printed
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuI, one_T
-  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs, AUX
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: ASTAR, BSTAR, CSTAR            
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK ! as nu_t for turbulent diffusion in Ksgs equation (by Giuliano Oct 2011)
 
 
@@ -55,12 +57,12 @@ MODULE SGS_incompressible
                                                            ! else  Lij=(ugrid ugrid)_test - u_test u_test 
 
 !---------------------------------   Ksgs based models  -----------------------------------------
-  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init
+  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n
   LOGICAL   :: uniform_C_nu                                ! if true C_nu uniform in LDKM modeling (Giuliano)
 
 !---------------------------------   URANS (KEPS & KOME model )   ------------------------------------------
 
-  REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS     ! constant parameters for KEPS/KOME model
+  REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS     ! constant parameters for KEPS/KOME model
 
 !-----------------------------------------------------------------------------------------------------------
 
@@ -75,20 +77,6 @@ MODULE SGS_incompressible
   REAL(PR):: sgs_gain        ! gain for modifying nu_t
   REAL(PR):: Ilm_gain        ! gain for modifying Ilm
   REAL(PR):: max_eps_scale   ! max change in (eps/eps_old)**2 -1.0
-
-! Model numbers
-  INTEGER, PARAMETER:: sgsmodel_none  = 0 ! 0 - none 
-  INTEGER, PARAMETER:: sgsmodel_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
-  INTEGER, PARAMETER:: sgsmodel_dynSM = 2 ! 2 - local dynamic Smagorinsky model (dynSM)
-  INTEGER, PARAMETER:: sgsmodel_GDM   = 3 ! 3 - global dynamic Smagorinsky (GDM), 
-  INTEGER, PARAMETER:: sgsmodel_LDM   = 4 ! 4 - Lagrangian dynamic Smagorinsky model (LDM)
-  INTEGER, PARAMETER:: sgsmodel_DSM   = 5 ! 5 - dynamic structure model (DSM), 
-  INTEGER, PARAMETER:: sgsmodel_LKM   = 6 ! 6 - localized kinetic energy based model (LKM)
-  INTEGER, PARAMETER:: sgsmodel_LDKMB = 7 ! 7 - localized dynamic(based on Bardina) kinetic energy based model (LDKMB)
-  INTEGER, PARAMETER:: sgsmodel_LDKMG = 8 ! 8 - localized dynamic(based on Germano) kinetic energy based model (LDKMG)
-  INTEGER, PARAMETER:: sgsmodel_KEPS  = 9 ! 9 - k/epsilon model (KEPS)
-  INTEGER, PARAMETER:: sgsmodel_KOME  = 10 ! 10 - k/omega model (KOME)
-
 
 CONTAINS
 
@@ -121,7 +109,7 @@ CONTAINS
       n_var_SGS = 2 ! two scalars Ksgs, Kdiss
       CALL register_var( 'Ksgs           ', .TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'Kdiss          ', .TRUE., adapt=(/.FALSE.,adaptKD/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-    ELSE IF( sgsmodel == sgsmodel_KOME) THEN
+    ELSE IF( sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
       n_var_SGS = 2 ! two scalars Ksgs, Komeg
       CALL register_var( 'Ksgs           ', .TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'Komeg          ', .TRUE., adapt=(/.FALSE.,adaptKD/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
@@ -151,7 +139,7 @@ CONTAINS
     ELSE IF( sgsmodel == sgsmodel_KEPS) THEN
       n_var_K = get_index('Ksgs           ' )
       n_var_KD = get_index('Kdiss           ' )
-    ELSE IF( sgsmodel == sgsmodel_KOME) THEN
+    ELSE IF( sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
       n_var_K = get_index('Ksgs           ' )
       n_var_KD = get_index('Komeg           ' )
     END IF
@@ -166,9 +154,9 @@ CONTAINS
       scaleCoeff(n_var_Imm)  = 0.1_pr
     ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
       scaleCoeff(n_var_K)  = 0.1_pr
-    ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME) THEN
-      scaleCoeff(n_var_K)  = 0.1_pr
-      scaleCoeff(n_var_KD)  = 0.1_pr
+    ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
+      scaleCoeff(n_var_K)  = 1.0_pr
+      scaleCoeff(n_var_KD)  = 1.0_pr
     END IF
 
     ! set up semi-implicit integration: TODO: get Oleg's sign off
@@ -180,7 +168,7 @@ CONTAINS
       N_SGS_TimeIntegration = get_index('Ksgs           ' ) ! the last variable with non-zero sgs_force
     ELSE IF( sgsmodel == sgsmodel_KEPS )  THEN
       N_SGS_TimeIntegration = get_index('Kdiss           ' ) ! the last variable with non-zero sgs_force
-    ELSE IF( sgsmodel == sgsmodel_KOME )  THEN
+    ELSE IF( sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET )  THEN
       N_SGS_TimeIntegration = get_index('Komeg           ' ) ! the last variable with non-zero sgs_force
     ELSE
       N_SGS_TimeIntegration = n_integrated
@@ -209,6 +197,7 @@ CONTAINS
           WRITE (*, u_variable_names_fmt) u_variable_names(i)
        END DO
        PRINT *, '****************************************************'
+       PRINT *, 'N_SGS_TimeIntegration = ',N_SGS_TimeIntegration 
     END IF
 
   
@@ -258,11 +247,11 @@ CONTAINS
 
    do_const_diss = .FALSE. !default
    call input_logical ('do_const_diss',do_const_diss,'default', &
-       ' Adjust eps for constant dissipation')
+        ' Adjust eps for constant dissipation')
 
    do_const_k = .FALSE. !default
    call input_logical ('do_const_k',do_const_k,'default', &
-       ' Adjust eps for constant k_SGS')
+        ' Adjust eps for constant k_SGS')
 
    call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
         ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
@@ -329,55 +318,121 @@ CONTAINS
       call input_integer ('Ceps_model',Ceps_model,'stop', &
            ' Ceps_model: 0 - fixed coefficeint, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling')
 
-      Ksgs_init = 0.0_pr
+      Ksgs_init = 0.00015_pr
       call input_real ('Ksgs_init',Ksgs_init,'default', &
         '  Ksgs_init, initial positive value for Ksgs')
 
    END IF
 
-   !************** variables specific to URANS models ****************
+   !************** variables specific to URANS models *****************
 
-   IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+   IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
 
-      adaptK = .FALSE.
-      call input_logical ('adaptK',adaptK,'default', &
-           '  adaptK, Adapt on sgs kinetic energy Ksgs')
+     adaptK = .FALSE.
+     call input_logical ('adaptK',adaptK,'default', &
+                         'adaptK, Adapt on sgs kinetic energy Ksgs')
 
-      adaptKD = .FALSE.
-      call input_logical ('adaptKD',adaptKD,'default', &
-           '  adaptKD, Adapt on kinetic energy dissipation Kdiss')
+     adaptKD = .FALSE.
+     call input_logical ('adaptKD',adaptKD,'default', &
+                         'adaptKD, Adapt on Kdiss/Komeg')
 
-      C_nu_art_k = 0.0_pr
-      call input_real ('C_nu_art_k',C_nu_art_k,'default', &
-           '  C_nu_art_k, ksgs artificial dissipation coefficient')
+     Prod_index = 0
+     call input_integer ('Prod_index',Prod_index,'default', &
+                         'Index for turbulence production (0:SS,1:SW,2:WW)')
 
-      Ksgs_init = 0.0_pr
-      call input_real ('Ksgs_init',Ksgs_init,'default', &
-        '  Ksgs_init, initial positive value for Ksgs')
+     lowRe_flag = .FALSE.
+     call input_logical ('lowRe_flag',lowRe_flag,'default', &
+                         'lowRe_flag, low-Reynolds formulation for wall bounded turbulence')
 
-      Kdiss_init = 0.0_pr
-      call input_real ('Kdiss_init',Kdiss_init,'default', &
-        '  Kdiss_init, initial positive value for Kdiss')
+     C_nu_art_k = 0.0_pr
+     call input_real ('C_nu_art_k',C_nu_art_k,'default', &
+                      'C_nu_art_k, ksgs artificial dissipation coefficient')
+
+     IF( sgsmodel == sgsmodel_KEPS ) THEN
+
+      Ksgs_init = 0.00015_pr
+      call input_real ('Ksgs_init_KEPS',Ksgs_init,'default', &
+                       'Ksgs_init, initial positive value for Ksgs')
+
+      Ksgs_min = 0.000000001_pr
+      call input_real ('Ksgs_min_KEPS',Ksgs_min,'default', &
+                       'Ksgs_min, minimum value for Ksgs')
+
+      Kdiss_init = 0.00001_pr
+      call input_real ('Kdiss_init_KEPS',Kdiss_init,'default', &
+                       'Kdiss_init, initial positive value for Kdiss')
+
+      Kdiss_min = 0.000000001_pr
+      call input_real ('Kdiss_min_KEPS',Kdiss_min,'default', &
+                       'Kdiss_min, minimum value for Kdiss')
 
       C0_RANS = 0.09_pr
-      call input_real ('C0_RANS',C0_RANS,'default', &
-        '  C0_RANS, constant parameter for nu_t definition')
+      call input_real ('C0_RANS_KEPS',C0_RANS,'default', &
+                       'C0_RANS, constant parameter for nu_t definition')
 
       C1_RANS = 1.44_pr
-      call input_real ('C1_RANS',C1_RANS,'default', &
-        '  C1_RANS, first constant parameter at RHS of Kdiss equation')
+      call input_real ('C1_RANS_KEPS',C1_RANS,'default', &
+                       'C1_RANS, first constant parameter at RHS of Kdiss equation')
 
       C2_RANS = 1.92_pr
-      call input_real ('C2_RANS',C2_RANS,'default', &
-        '  C2_RANS, second constant parameter at RHS of Kdiss equation')
+      call input_real ('C2_RANS_KEPS',C2_RANS,'default', &
+                       'C2_RANS, second constant parameter at RHS of Kdiss equation')
 
       C3_RANS = 1.0_pr
-      call input_real ('C3_RANS',C3_RANS,'default', &
-        '  C3_RANS, constant parameter for turbulent diffusion of Ksgs')
+      call input_real ('C3_RANS_KEPS',C3_RANS,'default', &
+                       'C3_RANS, constant parameter for turbulent diffusion of Ksgs')
 
       C4_RANS = 1.0_pr/1.3_pr
-      call input_real ('C4_RANS',C4_RANS,'default', &
-        '  C4_RANS, constant parameter for turbulent diffusion of Kdiss')
+      call input_real ('C4_RANS_KEPS',C4_RANS,'default', &
+                       'C4_RANS, constant parameter for turbulent diffusion of Kdiss')
+
+     ELSEIF( sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
+
+      Ksgs_init = 0.0000015_pr
+      call input_real ('Ksgs_init_KOME',Ksgs_init,'default', &
+        '  Ksgs_init, initial positive value for Ksgs')
+
+      Ksgs_min = 0.000000001_pr
+      call input_real ('Ksgs_min_KOME',Ksgs_min,'default', &
+                       'Ksgs_min, minimum value for Ksgs')
+
+      Kdiss_init = 0.00001_pr
+      call input_real ('Kdiss_init_KOME',Kdiss_init,'default', &
+                       'Kdiss_init, initial positive value for Komeg')
+
+      Kdiss_min = 0.0001_pr
+      call input_real ('Kdiss_min_KOME',Kdiss_min,'default', &
+                       'Kdiss_min, minimum value for Komeg')
+
+      delta_n = MINVAL(h(J_MX,:))
+      call input_real ('delta_n',delta_n,'default', &
+                       'delta_n: minimum wall-normal spacing')
+
+      C0_RANS = 9.0_pr/100.0_pr
+      call input_real ('C0_RANS_KOME',C0_RANS,'default', &
+                       'C0_RANS, constant parameter for nu_t definition')
+
+      C1_RANS = 5.0_pr/9.0
+      call input_real ('C1_RANS_KOME',C1_RANS,'default', &
+                       'C1_RANS, first constant parameter at RHS of Komeg equation')
+
+      C2_RANS = 3.0_pr/40.0_pr
+      call input_real ('C2_RANS_KOME',C2_RANS,'default', &
+                       'C2_RANS, second constant parameter at RHS of Komeg equation')
+
+      C3_RANS = 0.5_pr
+      call input_real ('C3_RANS_KOME',C3_RANS,'default', &
+                       'C3_RANS, constant parameter for turbulent diffusion of Ksgs')
+
+      C4_RANS = 0.5_pr
+      call input_real ('C4_RANS_KOME',C4_RANS,'default', &
+                       'C4_RANS, constant parameter for turbulent diffusion of Komeg')
+
+      C5_RANS = 0.5_pr
+      call input_real ('C5_RANS_KOME',C5_RANS,'default', &
+                       'C5_RANS, constant parameter for cross-diffusion of Komeg')
+
+     END IF
 
    END IF
 
@@ -475,11 +530,14 @@ CONTAINS
     ELSE IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) .AND. .NOT. IC_restart .AND. IC_from_file) THEN
        u_in(:,n_var_K) = 0.0_pr
     ELSE IF ( sgsmodel == sgsmodel_KEPS .AND. IC_restart_mode.EQ.3 ) THEN
-       u_in(:,n_var_K) = Ksgs_init   !0.0_pr
-       u_in(:,n_var_KD) = Kdiss_init  !0.0_pr
+!       u_in(:,n_var_K) = Ksgs_init
+!       u_in(:,n_var_KD) = Kdiss_init
     ELSE IF ( sgsmodel == sgsmodel_KOME .AND. IC_restart_mode.EQ.3 ) THEN
-       u_in(:,n_var_K) = Ksgs_init   !0.0_pr
-       u_in(:,n_var_KD) = Kdiss_init  !0.0_pr
+!       u_in(:,n_var_K) = Ksgs_init
+!       u_in(:,n_var_KD) = Kdiss_init
+    ELSE IF ( sgsmodel == sgsmodel_KOMET .AND. IC_restart_mode.EQ.3 ) THEN
+!       u_in(:,n_var_K) = Ksgs_init
+!       u_in(:,n_var_KD) = Kdiss_init
     END IF
     model_rescale = .FALSE. ! set it to .FALSE. during initial condition or restart, 
                         ! and to .TRUE. during time integartion
@@ -563,23 +621,11 @@ CONTAINS
     !Note: derivatives are passed to take adantage of vector wavelet transform.  They can be done in this subroutine as well.
     
     !adds SGS force into the equation
-    DO ie = 1, n_integrated-n_var_SGS
+    DO ie = 1, dim
+!    DO ie = 1, n_integrated-n_var_SGS
        shift=(ie-1)*ng
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)+ sgs_mdl_force(:,ie)
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + sgs_mdl_force(:,ie)
     END DO
-
-    IF (verb_level.GT.0) THEN
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
-       CALL parallel_global_sum( REALMINVAL=tmp1 )
-       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(K) in SGS_rhs=', tmp1, tmp2
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
-       CALL parallel_global_sum( REALMINVAL=tmp1 )
-       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) in SGS_rhs=', tmp1, tmp2
-    END IF
 
     IF( sgsmodel == sgsmodel_LDM ) THEN
        CALL LDM_rhs (user_rhs, u_integrated, du, d2u)
@@ -589,6 +635,8 @@ CONTAINS
        CALL KEPS_rhs (user_rhs, u_integrated, du, d2u)
     ELSE IF( sgsmodel == sgsmodel_KOME ) THEN
        CALL KOME_rhs (user_rhs, u_integrated, du, d2u)
+    ELSE IF( sgsmodel == sgsmodel_KOMET ) THEN
+       CALL KOMET_rhs (user_rhs, u_integrated, du, d2u)
     END IF
 
   END SUBROUTINE SGS_rhs
@@ -620,6 +668,8 @@ CONTAINS
        CALL KEPS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
     ELSE IF( sgsmodel == sgsmodel_KOME ) THEN
        CALL KOME_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+    ELSE IF( sgsmodel == sgsmodel_KOMET ) THEN
+       CALL KOMET_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
     END IF
 
   END SUBROUTINE SGS_Drhs
@@ -649,6 +699,8 @@ CONTAINS
        CALL KEPS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     ELSE IF( sgsmodel == sgsmodel_KOME ) THEN
        CALL KOME_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    ELSE IF( sgsmodel == sgsmodel_KOMET ) THEN
+       CALL KOMET_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     END IF
 
   END SUBROUTINE SGS_Drhs_diag
@@ -670,8 +722,8 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
    !CHARACTER (LEN=256)  :: file_out
     INTEGER              :: outputfileUNIT
+    INTEGER :: n_var_mask   ! variable for penalization mask 
     INTEGER              :: count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    REAL (pr)            :: area ! area of domain to normalize dA
     REAL (pr)            :: ttke, tmp1
     LOGICAL , SAVE       :: start = .TRUE.
 
@@ -687,25 +739,27 @@ CONTAINS
 
     IF( ALLOCATED(dA) ) THEN
 
-       area = sumdA_global
-
        !
        ! volume-averaged resolved kinetic energy
        !
-       ttke = 0.5_pr * SUM( (dA(:)/area)*(u_in(:,1)**2 + u_in(:,2)**2 + u_in(:,3)**2 ))
+       ttke = 0.5_pr * SUM( dA(:)*SUM(u_in(:,1:dim)**2,DIM=2) ) /sumdA_global
        CALL parallel_global_sum( REAL=ttke )
  
        !
-       ! volume-averaged Ksgs and Kdiss
+       ! volume-averaged Ksgs and Kdiss (fluid domain)
        !
        IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           total_Ksgs = SUM(dA(:)*u_in(:,n_var_K))/sumdA_global
           CALL parallel_global_sum( REAL=total_Ksgs )
-       ELSEIF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
-          total_Ksgs = SUM(dA(:)*u_in(:,n_var_K))/sumdA_global
-          CALL parallel_global_sum( REAL=total_Ksgs )
-          total_Kdiss = SUM(dA(:)*u_in(:,n_var_KD))/sumdA_global
-          CALL parallel_global_sum( REAL=total_Kdiss )
+       ELSEIF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
+          IF (imask_obstacle) THEN
+             n_var_mask      = get_index('Mask    ')  
+!             IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *,' n_var_mask = ', n_var_mask, sumdA_global
+             total_Ksgs = SUM(dA(:)*u_in(:,n_var_K)*(1.0_pr-u_in(:,n_var_mask)))/(sumdA_global-5.0_pr)   !should be sumdA_global-height*length 
+             CALL parallel_global_sum( REAL=total_Ksgs )
+             total_Kdiss = SUM(dA(:)*u_in(:,n_var_KD)*(1.0_pr-u_in(:,n_var_mask)))/(sumdA_global-5.0_pr)   !should be sumdA_global-height*length
+             CALL parallel_global_sum( REAL=total_Kdiss )
+          END IF
        ELSE
           total_Ksgs          = 0.0_pr
           total_Kdiss         = 0.0_pr
@@ -717,7 +771,7 @@ CONTAINS
           PRINT *,' SGS_STATS'
           PRINT *,'***********************************************'
           WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
-          IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_KOME) &
+          IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_KOMET) &
                WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  total_Ksgs, total_Ksgs/ttke
           IF(sgsmodel <= sgsmodel_LDM) &
                PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
@@ -908,13 +962,16 @@ CONTAINS
                                        ALLOCATE(   delta(1:nlocal) )
    
        IF(sgsmodel == sgsmodel_LDM) THEN
+
           IF( ALLOCATED(nuI) )         DEALLOCATE( nuI )
                                        ALLOCATE(   nuI(1:nlocal) )
                                  
           IF( ALLOCATED(one_T) )       DEALLOCATE( one_T )
                                        ALLOCATE(   one_T(1:nlocal) )
        END IF
+
        IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+
           IF( ALLOCATED(nutK) )        DEALLOCATE( nutK )                          !by Giuliano Oct 2011
                                        ALLOCATE(   nutK(1:nlocal) ); nutK = 0.0_pr
 
@@ -928,16 +985,22 @@ CONTAINS
                                        ALLOCATE(   eps_sgs(1:nlocal) ); eps_sgs = 0.0_pr
        END IF
 
-       IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+       IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME .OR. sgsmodel == sgsmodel_KOMET ) THEN
+
           IF( ALLOCATED(nutK) )        DEALLOCATE( nutK )
                                        ALLOCATE(   nutK(1:nlocal) ); nutK = 0.0_pr
 
           IF( ALLOCATED(nuK) )         DEALLOCATE( nuK )
                                        ALLOCATE(   nuK(1:nlocal) ); nuK = 0.0_pr
 
-          IF( ALLOCATED(AUX) )         DEALLOCATE( AUX )
-                                       ALLOCATE(   AUX(1:nlocal) ); AUX = 0.0_pr
+          IF( ALLOCATED(ASTAR) )       DEALLOCATE( ASTAR )
+                                       ALLOCATE(   ASTAR(1:nlocal) ); ASTAR = 1.0_pr
 
+          IF( ALLOCATED(BSTAR) )       DEALLOCATE( BSTAR )
+                                       ALLOCATE(   BSTAR(1:nlocal) ); BSTAR = 1.0_pr
+
+          IF( ALLOCATED(CSTAR) )       DEALLOCATE( CSTAR )
+                                       ALLOCATE(   CSTAR(1:nlocal) ); CSTAR = 1.0_pr
        END IF
 
     END IF
@@ -1048,19 +1111,18 @@ CONTAINS
 
     !This is commented out to restart from non LDM case...  
     ! IF( IC_restart )  init_flag = .FALSE. ! use save Ilm Imm if we restarted..
+    IF(  IC_restart_mode .EQ. 3 ) init_flag = .FALSE.
 
     !
     ! Find total resolved diss even if we are not using a model
     !
 
     CALL Sij( u_in(1:nlocal,1:dim) ,nlocal, tau_ij(:,1:dim*(dim+1)/2), nu_t, .TRUE. )
-    !now tau_ij -> S_ij
-    ! nu_t = SQRT( twoSijSij )
+    ! for now:    tau_ij = S_ij    and   nu_t = SQRT( twoSijSij )
 
-    total_resolved_diss = SUM( dA*nu* nu_t**2 )
+    total_resolved_diss = nu*SUM( dA*nu_t**2 )
     CALL parallel_global_sum( REAL=total_resolved_diss )
-
-
+    IF (par_rank.EQ.0) PRINT *,'total resolved dissipation', total_resolved_diss
 
     ! Spatial Adaptive Epsilon
     IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
@@ -1074,10 +1136,8 @@ CONTAINS
        call Set_Local_RD( Local_Resolved_Dissipation, nlocal )
     END IF
 
-
-
     IF (verb_level.GT.0 .AND. par_rank.EQ.0) &
-        PRINT *,'SGS model = ', sgsmodel
+        PRINT *,'eddy viscosity SGS model = ', sgsmodel
     
     !find nu_t turbulent eddy viscosity
     SELECT CASE (sgsmodel)
@@ -1092,9 +1152,11 @@ CONTAINS
 !       CALL sgs_Kbased_model ( u_in, tau_ij, nu_t,  nlocal, init_flag, wdist ) 
     CASE (sgsmodel_KEPS)                                                ! KEPS model
 !       CALL sgs_KEPS_model ( u_in, tau_ij, nu_t,  nlocal, init_flag, wdist ) 
-       CALL sgs_KEPS_model ( u_in, tau_ij, nu_t,  nlocal, init_flag ) 
+       CALL sgs_KEPS_model ( u_in, tau_ij, nu_t,  nlocal, init_flag, lowRe_flag ) 
     CASE (sgsmodel_KOME)                                                ! KOME model
-       CALL sgs_KOME_model ( u_in, tau_ij, nu_t,  nlocal, init_flag ) 
+       CALL sgs_KOME_model ( u_in, tau_ij, nu_t,  nlocal, init_flag, lowRe_flag ) 
+    CASE (sgsmodel_KOMET)                                               ! KOMET model
+       CALL sgs_KOMET_model ( u_in, tau_ij, nu_t,  nlocal, init_flag, lowRe_flag ) 
     CASE DEFAULT
        IF (par_rank.EQ.0) PRINT *, 'Error, Unknown model type in sgs_mdl_force(), sgsmodel = ', sgsmodel
        IF (par_rank.EQ.0) PRINT *,' Exiting ...'
@@ -1102,22 +1164,18 @@ CONTAINS
     END SELECT
 
     !find d(tau_ij)/dx_j
-    CALL c_diff_fast(tau_ij(:,1:dim*(dim+1)/2), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, dim*(dim+1)/2, 1, dim*(dim+1)/2)  ! d tau_11/dx_i
-    k = 0
+    CALL c_diff_fast(tau_ij(:,1:dim*(dim+1)/2), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, dim*(dim+1)/2, 1, dim*(dim+1)/2)
     sgs_mdl_force(:,1:dim) = 0.0_pr
+    k = 0
     DO i = 1, dim
-       sgs_mdl_force(:,i) = sgs_mdl_force(:,i) + du(i,:,i)                                                      ! d tau_ii/dx_i
+       sgs_mdl_force(:,i) = sgs_mdl_force(:,i) + du(i,:,i)                                 ! d tau_ii/dx_i
        DO j = i+1, dim
-          k= k + 1
+          k = k+1
           sgs_mdl_force(:,i) = sgs_mdl_force(:,i) + du(dim+k,:,j)                          ! d tau_ij/dx_j
           sgs_mdl_force(:,j) = sgs_mdl_force(:,j) + du(dim+k,:,i)                          ! d tau_ji/dx_i= d tau_ij/dx_i  
        END DO
     END DO
 
-!    DO ie=1, n_integrated
-!       WRITE(*,'("MinMaxVal sgs_mdl_force(:,",i2,"): ",E12.5,1x,E12.5)')  ie, MINVAL(sgs_mdl_force(:,ie)), MAXVAL(sgs_mdl_force(:,ie))
-!    END DO
-        
     init_flag = .FALSE.
 
   END  SUBROUTINE sgs_force
@@ -2338,10 +2396,10 @@ CONTAINS
 
        IF (verb_level.GT.0) THEN
           itmp1 = COUNT(one_T(:)==0.0_pr)
-	      itmp2 = COUNT(one_T(:)>0.0_pr)
+          itmp2 = COUNT(one_T(:)>0.0_pr)
           CALL parallel_global_sum( INTEGER=itmp1 )
           CALL parallel_global_sum( INTEGER=itmp2 )
-	      IF (par_rank.EQ.0) PRINT *, ' COUNT 1/T  = ', itmp1, itmp2
+          IF (par_rank.EQ.0) PRINT *, ' COUNT 1/T  = ', itmp1, itmp2
        
           tmp1 = MINVAL( one_T(:) )
           tmp2 = MAXVAL( one_T(:) )
@@ -2469,99 +2527,126 @@ CONTAINS
 
 
   !****************************************************************************************
-  !*                                 KOME Model (10:KOME)
+  !*                                 KOMET Model (11:KOMET)
   !****************************************************************************************
 
-  SUBROUTINE KOME_rhs (user_rhs, u_integrated, du, d2u)
+  SUBROUTINE KOMET_rhs (user_rhs, u_integrated, du, d2u)
+    !--Form rhs for both k and ktau equations
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)                   :: duk
-    REAL (pr), DIMENSION (1:ng)                     :: bstar
 
-    INTEGER            :: ie, shift, shift1, idim
+    INTEGER            :: shift, shift1, idim
     INTEGER, PARAMETER :: meth=1
 
-    REAL (pr)          :: tmp1, tmp2
+    REAL (pr)  :: tmp1, tmp2
 
-    IF (verb_level.GT.0) THEN
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
-       CALL parallel_global_sum( REALMINVAL=tmp1 )
-       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(K) inKOME_rhs=', tmp1, tmp2
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
-       CALL parallel_global_sum( REALMINVAL=tmp1 )
-       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) inKOME_rhs=', tmp1, tmp2
-    END IF
-
-    !
     ! Note: derivatives are passed to take adantage of vector wavelet transform
     ! They can be done in this subroutine as well
 
-    shift=(n_var_K-1)*ng
-    shift1=(n_var_KD-1)*ng
+    ! evaluating nu_t = Ksgs*Ktau
+    nutK(:) = u_integrated(:,n_var_K)*u_integrated(:,n_var_KD)
 
-    ! evaluating nu_t = Ksgs/Komeg for the turbulent diffusion term
-    nutK(:) = MAX(0.0_pr,u_integrated(:,n_var_K)/u_integrated(:,n_var_KD))
+    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_K) inKOMET_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_KD) inKOMET_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( u_integrated(:,n_var_K) )
+!       tmp2 = MAXVAL( u_integrated(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_Ksgs(:) inKOMET_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( u_integrated(:,n_var_KD) )
+!       tmp2 = MAXVAL( u_integrated(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_Komeg(:) inKOMET_rhs=', tmp1, tmp2
+       tmp1 = MINVAL( nutK(:) )
+       tmp2 = MAXVAL( nutK(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_nutK(:) inKOMET_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( nuK(:) )
+!       tmp2 = MAXVAL( nuK(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_nuK(:)/nu inKOMET_rhs=', tmp1/nu, tmp2/nu
+    END IF
 
-    IF ( mdl_form == 0 ) THEN  ! explicit formulation
+     ! Ksgs equation
+     shift=(n_var_K-1)*ng
+     DO idim = 1, dim
+        duk(:,idim) = nutK(:)*du(n_var_K,:,idim)*C3_RANS 
+     END DO
+     user_rhs(shift+1:shift+ng) = -SUM(u_integrated(:,1:dim)*du(n_var_K,:,1:dim),DIM=2) &
+                                + ( nu + nuK(:) )*SUM(d2u(n_var_K,:,:),2) &
+                                + div(duk,ng,j_lev,meth)
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = nut*Smod^2 - C0*Ksgs*Komeg
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*du(ie,:,idim)*C3_RANS 
-       END DO
-       user_rhs(shift+1:shift+ng) = -SUM(u_integrated(:,1:dim)*du(ie,:,1:dim),DIM=2) &
-                                    + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                    + div(duk,ng,j_lev,meth) &
-                                    + sgs_mdl_force(:,ie)
-       
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*nut*Smod^2*Komeg/Ksgs - C2*Komeg^2
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*du(ie,:,idim)*C4_RANS
-       END DO
-       user_rhs(shift1+1:shift1+ng) = -SUM(u_integrated(:,1:dim)*du(ie,:,1:dim),DIM=2) &
-                                    + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                    + div(duk,ng,j_lev,meth)   &
-                                    + sgs_mdl_force(:,ie)
+     ! Ktau equation
+     shift1=(n_var_KD-1)*ng
+     DO idim = 1, dim
+        duk(:,idim) = nutK(:)*du(n_var_KD,:,idim)*C4_RANS
+     END DO
+     user_rhs(shift1+1:shift1+ng) = -SUM(u_integrated(:,1:dim)*du(n_var_KD,:,1:dim),DIM=2) &
+                                  + ( nu + nuK(:) )*SUM(d2u(n_var_KD,:,:),2) &
+                                  + div(duk,ng,j_lev,meth) 
 
-    ELSEIF ( mdl_form == 1 ) THEN  ! semi-implicit formulation
+     IF( mdl_form == 0 ) THEN  ! Frozen forcing
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = 0.0_pr
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*du(ie,:,idim)*C3_RANS 
-       END DO
-       user_rhs(shift+1:shift+ng) = -SUM(u_integrated(:,1:dim)*du(ie,:,1:dim),DIM=2) &
-                                    + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                    + div(duk,ng,j_lev,meth) &
-                                    + sgs_mdl_force(:,n_var_KD)/C1_RANS*u_integrated(:,n_var_K)/u_integrated(:,n_var_KD) - C0_RANS*u_integrated(:,n_var_K)*u_integrated(:,n_var_KD)
-       
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*Smod^2
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*du(ie,:,idim)*C4_RANS
-       END DO
-       bstar(:) = 1.0_pr
-       user_rhs(shift1+1:shift1+ng) = -SUM(u_integrated(:,1:dim)*du(ie,:,1:dim),DIM=2) &
-                                    + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                    + div(duk,ng,j_lev,meth) &
-                                    + sgs_mdl_force(:,n_var_KD) - C2_RANS*bstar(:)*u_integrated(:,n_var_KD)**2
+      ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*u_in(:,n_var_K)/u_in(:,n_var_KD) 
+      ! sgs_mdl_force(:,n_var_KD) = - C1_RANS*smod2(:)*u_in(:,n_var_KD)**2 + C2_RANS                    
+
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + sgs_mdl_force(:,n_var_K)
+       user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)
+
+     ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
+
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = smod2(:)
+
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) &
+                                  + nutK(:)*sgs_mdl_force(:,n_var_K) &
+                                  - C0_RANS*u_integrated(:,n_var_K)/u_integrated(:,n_var_KD)
+
+       user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) &
+                                    - C1_RANS*sgs_mdl_force(:,n_var_KD)*u_integrated(:,n_var_KD)**2 + C2_RANS
 
     END IF
 
-!!$    PRINT *, 'user_rhs:', (idim, minval(ABS(user_rhs((idim-1)*ng+1:idim*ng))), maxval(ABS(user_rhs((idim-1)*ng+1:idim*ng))),idim=n_var_K,n_var_KD)
-!!$    PAUSE
+    ! additional diffusion term for Ktau equation (Kok 2000)
+    nutK(:) = SUM(du(n_var_KD,:,1:dim)*du(n_var_KD,:,1:dim),DIM=2)
+    user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) - 2.0_pr*(nu/u_integrated(:,n_var_KD)+C4_RANS*u_integrated(:,n_var_K))*nutK(:)
+
+    ! cross-diffusion term for Ktau equation (Kok 2000)
+    nutK(:) = SUM(du(n_var_K,:,1:dim)*du(n_var_KD,:,1:dim),DIM=2)
+    user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) + C5_RANS*MIN(0.0_pr,nutK(:))*u_integrated(:,n_var_KD)
+
+    IF (verb_level.GT.0) THEN
+       tmp1 = MINVAL( nutK(:) )
+       tmp2 = MAXVAL( nutK(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_cross(:) inKOMET_rhs=', tmp1, tmp2
+    END IF
 
 
-  END SUBROUTINE KOME_rhs
+  END SUBROUTINE KOMET_rhs
 
 
   ! find Jacobian of Right Hand Side of the problem
   ! u_prev == u_prev_timestep_loc
 
-  SUBROUTINE KOME_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+  SUBROUTINE KOMET_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+    !--Form Drhs for both k and ktau equations
     IMPLICIT NONE
     INTEGER,                            INTENT(IN)    ::  meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -2570,84 +2655,641 @@ CONTAINS
     REAL (pr), DIMENSION (2*ne,ng,dim), INTENT(INOUT) :: du     ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim), INTENT(INOUT) :: d2u    ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ng,dim)                     :: duk
-    REAL (pr), DIMENSION (1:ng)                       :: bstar, nutK_prev
+    REAL (pr), DIMENSION (1:ng)                       :: nut_prev
 
     INTEGER            :: ie, shift, shift1, idim
 
-!    REAL (pr)          :: tmp1, tmp2
+    REAL (pr)  :: tmp1, tmp2
+
+    ! evaluating nu_t = Ksgs*Ktau at previous time
+    nut_prev(:) = u_prev(:,n_var_K)*u_prev(:,n_var_KD)
+    ! evaluating nu_t variation 
+    nutK(:) = u(:,n_var_K)*u_prev(:,n_var_KD)+u(:,n_var_KD)*u_prev(:,n_var_K)
+
+    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_K) inKOME_Drhs=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_KD) inKOME_Drhs=', tmp1, tmp2
+       tmp1 = MINVAL( nut_prev(:) )
+       tmp2 = MAXVAL( nut_prev(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX nut_prev(:) inKOME_Drhs=', tmp1, tmp2
+!       tmp1 = MINVAL( nutK(:) )
+!       tmp2 = MAXVAL( nutK(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX nutK(:) inKOME_Drhs=', tmp1, tmp2
+    END IF
+
+     shift=(n_var_K-1)*ng
+     ie = n_var_K
+     DO idim = 1, dim
+        duk(:,idim) = ( nut_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C3_RANS
+     END DO
+     user_Drhs(shift+1:shift+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
+                                   + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) + div(duk,ng,j_lev,meth)
+
+     shift1=(n_var_KD-1)*ng
+     ie = n_var_KD
+     DO idim = 1, dim
+        duk(:,idim) = ( nut_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C4_RANS
+     END DO
+     user_Drhs(shift1+1:shift1+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
+                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) + div(duk,ng,j_lev,meth)
+
+     IF( mdl_form == 0 ) THEN  ! Frozen forcing
+
+       ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*u_in(:,n_var_K)/u_in(:,n_var_KD) 
+       ! sgs_mdl_force(:,n_var_KD) = - C1_RANS*smod2(:)*u_in(:,n_var_KD)**2 + C2_RANS                    
+
+     ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
+
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = smod2(:)
+
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) & 
+                                   + nutK(:)*sgs_mdl_force(:,n_var_K) &
+                                   - C0_RANS*( u(:,n_var_K)*u_prev(:,n_var_KD) - u_prev(:,n_var_K)*u(:,n_var_KD) )/u_prev(:,n_var_KD)**2
+
+       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) & 
+                                     - C1_RANS*sgs_mdl_force(:,n_var_KD)*2.0_pr*u_prev(:,n_var_KD)*u(:,n_var_KD)
+
+     END IF
+
+    ! additional diffusion term for Ktau equation (Kok 2000)
+
+    user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng)  &
+       - 2.0_pr*(C4_RANS*nutK(:)*SUM(du(ne+n_var_KD,:,1:dim)*du(ne+n_var_KD,:,1:dim),DIM=2)  &
+       + 2.0_pr*(nu+C4_RANS*nut_prev(:))*SUM(du(ne+n_var_KD,:,1:dim)*du(n_var_KD,:,1:dim),DIM=2)  &
+       - (nu+C4_RANS*nut_prev(:))*SUM(du(ne+n_var_KD,:,1:dim)*du(ne+n_var_KD,:,1:dim),DIM=2)*u(:,n_var_KD)/u_prev(:,n_var_KD))/u_prev(:,n_var_KD)
+
+    ! cross-diffusion term for Ktau equation (Kok 2000)
+
+    nutK(:) = SUM(du(ne+n_var_K,:,1:dim)*du(ne+n_var_KD,:,1:dim),DIM=2)
+
+    IF (verb_level.GT.0) THEN
+       tmp1 = MINVAL( nutK(:) )
+       tmp2 = MAXVAL( nutK(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_cross(:) inKOME_Drhs=', tmp1, tmp2
+    END IF
+
+    WHERE ( nutK(:) < 0.0_pr )  & 
+       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng)  &
+       + C5_RANS*(SUM(du(ne+n_var_KD,:,1:dim)*du(n_var_K,:,1:dim),DIM=2) + SUM(du(n_var_KD,:,1:dim)*du(ne+n_var_K,:,1:dim),DIM=2))*u_prev(:,n_var_KD)  &
+       + C5_RANS*nutK(:)*u(:,n_var_KD)
+
+  END SUBROUTINE KOMET_Drhs
+
+
+  !
+  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
+  !
+  SUBROUTINE KOMET_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    !--Form Drhs_diag for both k and ktau equations
+    IMPLICIT NONE
+    INTEGER,                          INTENT(IN)    :: meth
+    REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du_prev_timestep
+    REAL (pr), DIMENSION (ng,dim),    INTENT(INOUT) :: du, d2u
+    REAL (pr), DIMENSION (ng,dim)                   :: duk
+
+    INTEGER :: ie, shift, shift1, idim
+
+    REAL (pr)  :: tmp1, tmp2
+
+    shift=(n_var_K-1)*ng
+    shift1=(n_var_KD-1)*ng
+
+    ! evaluating nu_t at prev_timestep = Ksgs*Ktau
+    nutK(:) = u_prev_timestep(shift+1:shift+ng)*u_prev_timestep(shift1+1:shift1+ng)
+
+    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_K) inKOME_Drhs_diag=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_KD) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( nutK(:) )
+       tmp2 = MAXVAL( nutK(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_nutK(:) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_K,:,1) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_K,:,1) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_K,:,1) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_K,:,2) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_K,:,2) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_K,:,2) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_KD,:,1) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_KD,:,1) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_KD,:,1) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_KD,:,2) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_KD,:,2) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_KD,:,2) inKOME_Drhs_diag=', tmp1, tmp2
+    ENDIF
+
+    CALL c_diff_diag(du, duk, j_lev, ng, meth, meth, -01)
+    DO idim = 1, dim
+       duk(:,idim) = nutK(:)*duk(:,idim)*C3_RANS
+    END DO
+    user_Drhs_diag(shift+1:shift+ng) = ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
+
+    duk = duk*C4_RANS/C3_RANS   ! the diagonal form is the same up to the constant multiplier
+    user_Drhs_diag(shift1+1:shift1+ng) =  ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
+
+    DO idim = 1, dim
+        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
+        user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
+    END DO
+
+    IF( mdl_form == 0 ) THEN  ! Frozen forcing
+
+       ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*u_in(:,n_var_K)/u_in(:,n_var_KD) 
+       ! sgs_mdl_force(:,n_var_KD) = - C1_RANS*smod2(:)*u_in(:,n_var_KD)**2 + C2_RANS                    
+
+    ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
+
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = smod2(:)
+
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)  &
+                                        + sgs_mdl_force(:,n_var_K)*u_prev_timestep(shift1+1:shift1+ng)  & 
+                                        - C0_RANS/u_prev_timestep(shift1+1:shift1+ng) 
+
+       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng)  &
+                                          - C1_RANS*sgs_mdl_force(:,n_var_KD)*2.0_pr*u_prev_timestep(shift1+1:shift1+ng) 
+
+    END IF
+
+    ! additional diffusion term for Ktau equation (Kok 2000)
+
+    user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng)  &
+      -2.0_pr*(C4_RANS*u_prev_timestep(shift+1:shift+ng)*SUM(du_prev_timestep(n_var_KD,:,1:dim)*du_prev_timestep(n_var_KD,:,1:dim),DIM=2)  &
+      +2.0_pr*(nu+C4_RANS*nutK(:))*SUM(du_prev_timestep(n_var_KD,:,1:dim)*du(:,1:dim),DIM=2)  &
+      -(nu+C4_RANS*nutK(:))*SUM(du_prev_timestep(n_var_KD,:,1:dim)*du_prev_timestep(n_var_KD,:,1:dim),DIM=2)/u_prev_timestep(shift1+1:shift1+ng))/u_prev_timestep(shift1+1:shift1+ng)
+
+    ! cross-diffusion term for Ktau equation (Kok 2000)
+    nutK(:) = SUM(du_prev_timestep(n_var_K,:,1:dim)*du_prev_timestep(n_var_KD,:,1:dim),DIM=2)
+
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( nutK(:) )
+!       tmp2 = MAXVAL( nutK(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_cross(:) inKOME_Drhs_diag=', tmp1, tmp2
+!    END IF
+
+    WHERE ( nutK(:) < 0.0_pr )  &
+         user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng)  &
+         + C5_RANS*SUM(du_prev_timestep(n_var_K,:,1:dim)*du(:,1:dim),DIM=2)*u_prev_timestep(shift1+1:shift1+ng)  &
+         + C5_RANS*nutK(:)
+
+  END SUBROUTINE KOMET_Drhs_diag
+
+
+  !
+  ! In this routine we calculate nu_t (k-omega model) based on the current values of Ksgs and Komeg
+  ! and calculate the RHS forcing for the convection of Ksgs and Komeg for the next time step.
+  ! init_flag - true if we are initializing the model
+  !
+  ! INPUT:  tau_ij = Sij (based on u>eps+adj)   and    nu_t = Smod = sqrt(2SijSij)
+  !
+  SUBROUTINE sgs_KOMET_model(u_in, tau_ij, nu_t, nlocal, init_flag, lowRe_flag)
+    USE util_vars        ! dA 
+    USE parallel
+    IMPLICIT NONE
+    INTEGER,                                    INTENT (IN)    :: nlocal
+    LOGICAL,                                    INTENT (IN)    :: init_flag  ! true if we are initializing the model
+    LOGICAL,                                    INTENT (IN)    :: lowRe_flag ! true if low-Reynolds correction
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
+    REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2), INTENT (INOUT) :: tau_ij
+    REAL (pr), DIMENSION (1:nlocal),            INTENT (INOUT) :: nu_t
+
+    REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3))  :: W
+    REAL (pr), DIMENSION (1:nlocal)    :: smod2, Wmod, Re_t
+    REAL (pr)                          :: tmp1, tmp2
+    INTEGER                            :: i, ie
+
+    !constant parameters for damping functions (low-Re correction)
+    REAL (pr)  :: RB = 8.0_pr, RK = 6.0_pr, RW = 2.61_pr
+    !constant parameter for stress-limiter = sqrt(0.09)*8/7 (Wilcox)
+    REAL (pr)  :: Clim = 0.34285714_pr
+    REAL (pr)  :: Clim2 = 10.0_pr
+
+    !debug
+    IF( BTEST(debug_level,1) ) THEN
+       IF (par_rank.EQ.0) THEN
+          IF (par_rank.EQ.0) WRITE(*,'(A)') "  "
+          IF (par_rank.EQ.0) WRITE(*,'(A)') "Debug In sgs_KOMET_model()" 
+       END IF
+       DO i=1,n_integrated
+          tmp1 = MINVAL(u_in(:,i)); tmp2 = MAXVAL(u_in(:,i))
+          CALL parallel_global_sum (REALMINVAL=tmp1)
+          CALL parallel_global_sum (REALMAXVAL=tmp2)
+          IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", tmp1, tmp2
+       END DO
+       IF (par_rank.EQ.0) THEN
+          IF (par_rank.EQ.0) WRITE(*,'(A)') "END Debug In sgs_KOMET_model()"
+          IF (par_rank.EQ.0) WRITE(*,'(A)') "  "
+       END IF
+    ENDIF
+
+    IF(sgsmodel /= sgsmodel_KOMET ) THEN !problem
+       IF (par_rank.EQ.0) PRINT *,'sgsmodel should be 11 to call sgs_KOMET_model()'
+       IF (par_rank.EQ.0) PRINT *, 'Exiting...'
+       CALL parallel_finalize; STOP
+    END IF
+
+    IF( init_flag ) THEN
+       u_in(:,n_var_K) = Ksgs_init
+       u_in(:,n_var_KD) = Kdiss_init
+       IF (verb_level.GT.0 .AND. par_rank.EQ.0) PRINT *, 'Initialized Ksgs and Ktau at...', Ksgs_init, Kdiss_init
+    END IF
+
+    !
+    ! save Smod^2 (input nu_t was Smod)
+    !
+    smod2(:) = nu_t(:)**2
+
+    IF (verb_level.GT.0) THEN
+       tmp1 = MINVAL( smod2(:) )
+       tmp2 = MAXVAL( smod2(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX input smod2(:)=', tmp1, tmp2
+    END IF
+
+    !
+    ! artificial diffusion coefficient for Ksgs & Ktau evolution
+    !
+    nuK(:) = C_nu_art_k*delta(:)**2*SQRT(smod2(:))
+
+    !
+    ! inferior limits for Ksgs & Ktau
+    !
+    u_in(:,n_var_K) = MAX(u_in(:,n_var_K),0.0_pr)
+    u_in(:,n_var_KD) = MAX(u_in(:,n_var_KD),Kdiss_min)
+
+    !
+    ! superior limit for Ktau
+    !
+    u_in(:,n_var_KD) = MIN(u_in(:,n_var_KD),Clim/SQRT(smod2(:)))
+
+    !
+    ! Low-Reynolds formulation: apply wall damping as a function of Re_t = Ksgs/(nu*Komeg)
+    !
+!    IF ( lowRe_flag ) THEN
+!      Re_t(:) = u_in(:,n_var_K)*u_in(:,n_var_KD)/nu
+!      ASTAR(:) = ( C2_RANS/3.0_pr +  Re_t(:)/RK     ) / ( 1.0_pr +  Re_t(:)/RK ) 
+!      BSTAR(:) = ( C2_RANS*100.0_pr/27.0_pr + (Re_t(:)/RB)**4 ) / ( 1.0_pr + (Re_t(:)/RB)**4 ) 
+!      CSTAR(:) = ( 1.0_pr/9.0_pr +  Re_t(:)/RW     ) / ( 1.0_pr +  Re_t(:)/RW ) 
+!    END IF
+
+    !
+    ! find turbulent eddy viscosity nu_t = Ksgs*Ktau with stress limiter (Wilcox)
+    !
+    nu_t(:) = u_in(:,n_var_K)*u_in(:,n_var_KD)
+
+    IF (verb_level.GT.0) THEN
+       tmp1 = MINVAL( nu_t(:) )
+       tmp2 = MAXVAL( nu_t(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX nu_t=', tmp1, tmp2, '  MINMAX Re_t = nu_t/nu=', tmp1/nu, tmp2/nu
+    END IF
+
+!    nu_t(:) = ASTAR(:)*u_in(:,n_var_K)/MAX(Clim*SQRT(smod2(:)),u_in(:,n_var_KD))
+!    nu_t(:) = ASTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD)
+
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( nu_t(:) )
+!       tmp2 = MAXVAL( nu_t(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'lowRe MINMAX nu_t=', tmp1, tmp2, '  lowRe MINMAX Re_t = nu_t/nu=', tmp1/nu, tmp2/nu
+!    END IF
+
+    !
+    ! calculate total dissipations
+    !
+    total_resolved_diss = nu * SUM( dA * smod2 )
+    CALL parallel_global_sum( REAL=total_resolved_diss )
+    total_sgs_diss = SUM( dA * nu_t * smod2 )
+    CALL parallel_global_sum( REAL=total_sgs_diss )
+    IF (par_rank.EQ.0) PRINT *,'total mod/res dissipation', total_sgs_diss, total_resolved_diss, total_sgs_diss/total_resolved_diss
+
+    !
+    ! find (-)Reynolds stresses (tau_ij was S_ij in input)
+    !
+    DO ie = 1, dim*(dim+1)/2
+       tau_ij(:,ie) = 2.0_pr * nu_t(:) * tau_ij(:,ie)
+    END DO
+    DO ie = 1, dim
+       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/3.0_pr*u_in(:,n_var_K)
+!       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_in(:,n_var_K))
+    END DO
+
+    !
+    ! Kato-Launder (1) or Menter (2) modification of the production term
+    ! Wmod = SQRT( twoWijWij )
+    !
+    IF ( Prod_index == 1 .OR. Prod_index == 2) THEN
+       CALL Wij( u_in(1:nlocal,1:dim) ,nlocal, W, Wmod )
+       smod2(:) = sqrt(smod2(:))**(2-Prod_index) * Wmod(:)**Prod_index
+       IF (verb_level.GT.0) THEN
+          tmp1 = MINVAL( smod2(:) )
+          tmp2 = MAXVAL( smod2(:) )
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) PRINT *,'MINMAX altered smod2(:)=', tmp1, tmp2
+       END IF
+    ENDIF
+
+    !     
+    ! Set RHS forcing for evolution of model scalars Ksgs and Ktau based on current variables
+    !
+    IF( mdl_form == 0 ) THEN    !Frozen forcing
+
+       sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*BSTAR(:)*u_in(:,n_var_K)/u_in(:,n_var_KD) 
+       sgs_mdl_force(:,n_var_KD) = - C1_RANS*smod2(:)*u_in(:,n_var_KD)**2 + C2_RANS                    
+
+    ELSEIF( mdl_form == 1 ) THEN    !Frozen strain-rate
+
+       sgs_mdl_force(:,n_var_K) = smod2(:)
+       sgs_mdl_force(:,n_var_KD) = smod2(:)
+
+    END IF
+
+    ! Controlled decay for external flows (Menter)     
+    sgs_mdl_force(:,n_var_K) = sgs_mdl_force(:,n_var_K) + C0_RANS*BSTAR(:)*Ksgs_init/Kdiss_init
+    sgs_mdl_force(:,n_var_KD) = sgs_mdl_force(:,n_var_KD) + C1_RANS*smod2(:)*Kdiss_init**2
+
+    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( delta(:)**2*SQRT(smod2(:)) )
+!       tmp2 = MAXVAL( delta(:)**2*SQRT(smod2(:)) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX delta2S/nu in KOMET_model=', tmp1/nu, tmp2/nu
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX nuK/nu in KOMET_model=', C_nu_art_k*tmp1/nu, C_nu_art_k*tmp2/nu
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_K) in KOMET_model=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_KD) in KOMET_model=', tmp1, tmp2
+!       tmp1 = MINVAL( ASTAR(:) )
+!       tmp2 = MAXVAL( ASTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_ASTAR(:) inKOMET_model=', tmp1, tmp2
+!       tmp1 = MINVAL( BSTAR(:) )
+!       tmp2 = MAXVAL( BSTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_BSTAR(:) inKOMET_model=', tmp1, tmp2
+!       tmp1 = MINVAL( CSTAR(:) )
+!       tmp2 = MAXVAL( CSTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_CSTAR(:) inKOMET_model=', tmp1, tmp2
+       tmp1 = MINVAL( u_in(:,n_var_K) )
+       tmp2 = MAXVAL( u_in(:,n_var_K) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_K(:) inKOMET_model=', tmp1, tmp2
+       tmp1 = MINVAL( u_in(:,n_var_KD) )
+       tmp2 = MAXVAL( u_in(:,n_var_KD) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_KTAU(:) inKOMET_model=', tmp1, tmp2
+    END IF
+
+  END SUBROUTINE sgs_KOMET_model
+
+  !****************************************************************************************
+  !*                                   END of KOMET model                                  *
+  !****************************************************************************************
+
+
+
+  !****************************************************************************************
+  !*                                 KOME Model (10:KOME)
+  !****************************************************************************************
+
+  SUBROUTINE KOME_rhs (user_rhs, u_integrated, du, d2u)
+    !--Form rhs for both k and omega equations
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_rhs
+    REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du, d2u
+    REAL (pr), DIMENSION (ng,dim)                   :: duk
+
+    INTEGER            :: shift, shift1, idim
+    INTEGER, PARAMETER :: meth=1
+    !constant parameter for stress-limiter 7/8 * sqrt(100/9) (Wilcox)
+    REAL (pr)  :: Clim = 2.91666667_pr
+
+    REAL (pr)  :: tmp1, tmp2
+
+    ! Note: derivatives are passed to take adantage of vector wavelet transform
+    ! They can be done in this subroutine as well
+
+    ! evaluating nu_t = ASTAR*Ksgs/Komeg
+    nutK(:) = ASTAR(:)*u_integrated(:,n_var_K)/u_integrated(:,n_var_KD)
 
 !    IF (verb_level.GT.0) THEN
 !       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
 !       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
 !       CALL parallel_global_sum( REALMINVAL=tmp1 )
 !       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(K) in KOME_Drhs=', tmp1, tmp2
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_K) inKOME_rhs=', tmp1, tmp2
 !       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
 !       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
 !       CALL parallel_global_sum( REALMINVAL=tmp1 )
 !       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) in KOME_Drhs=', tmp1, tmp2
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_KD) inKOME_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( u_integrated(:,n_var_K) )
+!       tmp2 = MAXVAL( u_integrated(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_Ksgs(:) inKOME_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( u_integrated(:,n_var_KD) )
+!       tmp2 = MAXVAL( u_integrated(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_Komeg(:) inKOME_rhs=', tmp1, tmp2
+!       tmp1 = MINVAL( nutK(:) )
+!       tmp2 = MAXVAL( nutK(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_nutK(:) inKOME_rhs=', tmp1, tmp2
 !    END IF
 
-    shift=(n_var_K-1)*ng
-    shift1=(n_var_KD-1)*ng
+     ! Ksgs equation
+     shift=(n_var_K-1)*ng
+     DO idim = 1, dim
+        duk(:,idim) = nutK(:)*du(n_var_K,:,idim)*C3_RANS 
+     END DO
+     user_rhs(shift+1:shift+ng) = -SUM(u_integrated(:,1:dim)*du(n_var_K,:,1:dim),DIM=2) &
+                                + ( nu + nuK(:) )*SUM(d2u(n_var_K,:,:),2) &
+                                + div(duk,ng,j_lev,meth)
 
-    ! evaluating nu_t = Ksgs/Komeg for the turbulent diffusion term
-    nutK_prev(:) = MAX(0.0_pr,u_prev(:,n_var_K)/u_prev(:,n_var_KD))
-    nutK(:) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)/u_prev(:,n_var_KD)))*(u(:,n_var_K)/u_prev(:,n_var_KD)-u_prev(:,n_var_K)*u(:,n_var_KD)/(u_prev(:,n_var_KD)**2))
+     ! Komeg equation
+     shift1=(n_var_KD-1)*ng
+     DO idim = 1, dim
+        duk(:,idim) = nutK(:)*du(n_var_KD,:,idim)*C4_RANS
+     END DO
+     user_rhs(shift1+1:shift1+ng) = -SUM(u_integrated(:,1:dim)*du(n_var_KD,:,1:dim),DIM=2) &
+                                  + ( nu + nuK(:) )*SUM(d2u(n_var_KD,:,:),2) &
+                                  + div(duk,ng,j_lev,meth) 
 
-!!$    PRINT *, 'nutK_prev:', minval(ABS(nutK_prev)), maxval(ABS(nutK_prev))
-!!$    PRINT *, 'nutK:', minval(ABS(nutK)), maxval(ABS(nutK))
-!!$    PRINT *, 'u_K:', minval(ABS(u(:,n_var_K))), maxval(ABS(u(:,n_var_K)))
-!!$    PRINT *, 'u_KD:', minval(ABS(u(:,n_var_KD))), maxval(ABS(u(:,n_var_KD)))
-!!$    PRINT *, 'u_prev_KD:', minval(ABS(u_prev(:,n_var_KD))), maxval(ABS(u_prev(:,n_var_KD)))
-!!$    PAUSE
+     IF( mdl_form == 0 ) THEN  ! Frozen forcing
 
-    IF( mdl_form == 0 ) THEN  ! explicit formulation
+      ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*BSTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD)
+      ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:) - C2_RANS*u_in(:,n_var_KD)**2
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = nut*Smod^2 - C0*Ksgs*Komeg
-       DO idim = 1, dim
-          duk(:,idim) = ( nutK_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C3_RANS
-       END DO
-       user_Drhs(shift+1:shift+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
-                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                     +  div(duk,ng,j_lev,meth)
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + sgs_mdl_force(:,n_var_K)
+       user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)
 
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*nut*Smod^2*Komeg/Ksgs - C2*Komeg^2
-       DO idim = 1, dim
-          duk(:,idim) = ( nutK_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C4_RANS
-       END DO
-       user_Drhs(shift1+1:shift1+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
-                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                     + div(duk,ng,j_lev,meth)
+     ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
 
-    ELSEIF ( mdl_form == 1 ) THEN  ! semi-implicit formulation
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:)
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = 0.0_pr
-       DO idim = 1, dim
-          duk(:,idim) = ( nutK_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C3_RANS
-       END DO
-       user_Drhs(shift+1:shift+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
-                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                     + div(duk,ng,j_lev,meth) &
-                                     - sgs_mdl_force(:,n_var_KD)/C1_RANS*( u(:,n_var_K) - u_prev(:,n_var_K)*u(:,n_var_KD)/u_prev(:,n_var_KD) )/u_prev(:,n_var_KD) &
-                                     - C0_RANS*( u(:,n_var_K)*u_prev(:,n_var_KD) + u_prev(:,n_var_K)*u(:,n_var_KD) )
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) &
+                                  + nutK(:)*sgs_mdl_force(:,n_var_K) &
+                                  - C0_RANS*BSTAR(:)*u_integrated(:,n_var_K)*u_integrated(:,n_var_KD)
 
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*Smod^2
-       DO idim = 1, dim
-          duk(:,idim) = ( nutK_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C4_RANS
-       END DO
-       bstar(:) = 1.0_pr
-       user_Drhs(shift1+1:shift1+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
-                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-                                     + div(duk,ng,j_lev,meth) &
-                                     - C2_RANS*bstar(:)*2.0_pr*u_prev(:,n_var_KD)*u(:,n_var_KD)
+       user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) &
+                                    + sgs_mdl_force(:,n_var_KD) - C2_RANS*u_integrated(:,n_var_KD)**2
 
     END IF
 
-!!$    PRINT *, 'user_Drhs:', (idim, minval(ABS(user_Drhs((idim-1)*ng+1:idim*ng))), maxval(ABS(user_Drhs((idim-1)*ng+1:idim*ng))),idim=n_var_K,n_var_KD)
-!!$    PAUSE
+    ! cross-diffusion term for Komeg equation (Wilcox 2008)
+    !
+    nutK(:) = SUM(du(n_var_K,:,1:dim)*du(n_var_KD,:,1:dim),DIM=2)
+    user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) + C5_RANS*MAX(0.0_pr,nutK(:))/u_integrated(:,n_var_KD)
 
+  END SUBROUTINE KOME_rhs
+
+
+  ! find Jacobian of Right Hand Side of the problem
+  ! u_prev == u_prev_timestep_loc
+
+  SUBROUTINE KOME_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+    !--Form Drhs for both k and omega equations
+    IMPLICIT NONE
+    INTEGER,                            INTENT(IN)    ::  meth
+    !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    REAL (pr), DIMENSION (ng,ne),       INTENT(IN)    :: u, u_prev
+    REAL (pr), DIMENSION (n),           INTENT(INOUT) :: user_Drhs
+    REAL (pr), DIMENSION (2*ne,ng,dim), INTENT(INOUT) :: du     ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (ne  ,ng,dim), INTENT(INOUT) :: d2u    ! 2nd derivatives for u 
+    REAL (pr), DIMENSION (ng,dim)                     :: duk
+    REAL (pr), DIMENSION (1:ng)                       :: nut_prev
+
+    INTEGER            :: ie, shift, shift1, idim
+
+    REAL (pr)  :: tmp1, tmp2
+
+    ! evaluating nu_t = ASTAR*Ksgs/Komeg
+    nut_prev(:) = ASTAR(:)*u_prev(:,n_var_K)/u_prev(:,n_var_KD)
+    ! evaluating nu_t variation 
+    nutK(:) = ASTAR(:)*(u(:,n_var_K)*u_prev(:,n_var_KD)-u(:,n_var_KD)*u_prev(:,n_var_K))/u_prev(:,n_var_KD)**2
+
+!     IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_K) inKOME_Drhs=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_KD) inKOME_Drhs=', tmp1, tmp2
+!       tmp1 = MINVAL( nut_prev(:) )
+!       tmp2 = MAXVAL( nut_prev(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX nut_prev(:) inKOME_Drhs=', tmp1, tmp2
+!       tmp1 = MINVAL( nutK(:) )
+!       tmp2 = MAXVAL( nutK(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX nutK(:) inKOME_Drhs=', tmp1, tmp2
+!     END IF
+
+     shift=(n_var_K-1)*ng
+     ie = n_var_K
+     DO idim = 1, dim
+        duk(:,idim) = ( nut_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C3_RANS
+     END DO
+     user_Drhs(shift+1:shift+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
+                                   + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) + div(duk,ng,j_lev,meth)
+
+     shift1=(n_var_KD-1)*ng
+     ie = n_var_KD
+     DO idim = 1, dim
+        duk(:,idim) = ( nut_prev(:)*du(ie,:,idim) + nutK(:)*du(ne+ie,:,idim) )*C4_RANS
+     END DO
+     user_Drhs(shift1+1:shift1+ng) = - SUM(u_prev(:,1:dim)*du(ie,:,1:dim),DIM=2) - SUM(u(:,1:dim)*du(ne+ie,:,1:dim),DIM=2) & 
+                                     + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) + div(duk,ng,j_lev,meth)
+
+     IF( mdl_form == 0 ) THEN  ! Frozen forcing
+
+       ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*BSTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD)
+       ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:) - C2_RANS*u_in(:,n_var_KD)**2
+
+     ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
+
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:)
+
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) & 
+                                   + nutK(:)*sgs_mdl_force(:,n_var_K) &
+                                   - C0_RANS*BSTAR(:)*( u(:,n_var_K)*u_prev(:,n_var_KD) + u_prev(:,n_var_K)*u(:,n_var_KD) )
+
+       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) & 
+                                     - C2_RANS*2.0_pr*u_prev(:,n_var_KD)*u(:,n_var_KD)
+
+     END IF
+
+    ! cross-diffusion term for Komeg equation (Wilcox 2008)
+    !
+    nutK(:) = SUM(du(ne+n_var_K,:,1:dim)*du(ne+n_var_KD,:,1:dim),DIM=2)
+
+    WHERE ( nutK(:) > 0.0_pr )  & 
+       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng)  &
+                       + C5_RANS*(SUM(du(ne+n_var_KD,:,1:dim)*du(n_var_K,:,1:dim),DIM=2) + SUM(du(n_var_KD,:,1:dim)*du(ne+n_var_K,:,1:dim),DIM=2))/u_prev(:,n_var_KD)  &
+                       - C5_RANS*u(:,n_var_KD)*nutK(:)/u_prev(:,n_var_KD)**2 
 
   END SUBROUTINE KOME_Drhs
 
@@ -2656,89 +3298,97 @@ CONTAINS
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   SUBROUTINE KOME_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    !--Form Drhs_diag for both k and omega equations
     IMPLICIT NONE
     INTEGER,                          INTENT(IN)    :: meth
     REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_Drhs_diag
     REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du_prev_timestep
     REAL (pr), DIMENSION (ng,dim),    INTENT(INOUT) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)                   :: duk
-    REAL (pr), DIMENSION (1:ng)                     :: bstar
 
     INTEGER :: ie, shift, shift1, idim
 
-!    REAL (pr)          :: tmp1, tmp2
-
-!    IF (verb_level.GT.0) THEN
-!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
-!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
-!       CALL parallel_global_sum( REALMINVAL=tmp1 )
-!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(K) in KOME_Drhs_diag=', tmp1, tmp2
-!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
-!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
-!       CALL parallel_global_sum( REALMINVAL=tmp1 )
-!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) in KOME_Drhs_diag=', tmp1, tmp2
-!    END IF
-
+    REAL (pr)  :: tmp1, tmp2
 
     shift=(n_var_K-1)*ng
     shift1=(n_var_KD-1)*ng
 
-    ! evaluating nu_t = Ksgs/Komeg for the turbulent diffusion term
-    nutK(:) = MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng)/u_prev_timestep(shift1+1:shift1+ng))
+    ! evaluating nu_t_prev_timestep = ASTAR*Ksgs/Komeg
+    nutK(:) = ASTAR(:)*u_prev_timestep(shift+1:shift+ng)/u_prev_timestep(shift1+1:shift1+ng)
 
-    IF( mdl_form == 0 ) THEN  ! explicit formulation
+    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_K) inKOME_Drhs_diag=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_sgs_mdl_force(:,n_var_KD) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_K,:,1) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_K,:,1) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_K,:,1) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_K,:,2) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_K,:,2) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_K,:,2) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_KD,:,1) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_KD,:,1) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_KD,:,1) inKOME_Drhs_diag=', tmp1, tmp2
+       tmp1 = MINVAL( du_prev_timestep(n_var_KD,:,2) )
+       tmp2 = MAXVAL( du_prev_timestep(n_var_KD,:,2) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_du_prev_timestep(n_var_KD,:,2) inKOME_Drhs_diag=', tmp1, tmp2
+    ENDIF
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = nut*Smod^2 - C0*Ksgs*Komeg
-       CALL c_diff_diag(du, duk, j_lev, ng, meth, meth, -01)
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*duk(:,idim)*C3_RANS
-       END DO
-       user_Drhs_diag(shift+1:shift+ng) = ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
-       DO idim = 1, dim
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
-       END DO
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*nut*Smod^2*Komeg/Ksgs - C2*Komeg^2
-       duk = duk*C4_RANS/C3_RANS   ! the diagonal form is the same up to the constant multiplier
-       user_Drhs_diag(shift1+1:shift1+ng) =  ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
-       DO idim = 1, dim
-          user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
-       END DO
-    ELSEIF ( mdl_form == 1 ) THEN  ! semi-implicit formulation
+    CALL c_diff_diag(du, duk, j_lev, ng, meth, meth, -01)
+    DO idim = 1, dim
+       duk(:,idim) = nutK(:)*duk(:,idim)*C3_RANS
+    END DO
+    user_Drhs_diag(shift+1:shift+ng) = ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
 
-       ie = n_var_K            ! sgs_mdl_force(:,n_var_K) = 0.0_pr
-       CALL c_diff_diag(du, duk, j_lev, ng, meth, meth, -01)
-       DO idim = 1, dim
-          duk(:,idim) = nutK(:)*duk(:,idim)*C3_RANS
-       END DO
-       user_Drhs_diag(shift+1:shift+ng) =   ( nu + nuK(:) )*SUM(d2u,2) &
-                                          + SUM(duk(:,1:dim),DIM=2) &
-                                          + sgs_mdl_force(:,n_var_KD)/C1_RANS/u_prev_timestep(shift1+1:shift1+ng)  & 
-                                          - C0_RANS*u_prev_timestep(shift1+1:shift1+ng) 
-       DO idim = 1, dim
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
-       END DO
+    duk = duk*C4_RANS/C3_RANS   ! the diagonal form is the same up to the constant multiplier
+    user_Drhs_diag(shift1+1:shift1+ng) =  ( nu + nuK(:) )*SUM(d2u,2) + SUM(duk(:,1:dim),DIM=2)
 
-       ie = n_var_KD           ! sgs_mdl_force(:,n_var_KD) = C1*Smod^2
-       duk = duk/C3_RANS*C4_RANS ! the diagonal form is the same up to the constant multiplier
-       bstar(:) = 1.0_pr
-       user_Drhs_diag(shift1+1:shift1+ng) =     ( nu + nuK(:) )*SUM(d2u,2) &
-                                            + SUM(duk(:,1:dim),DIM=2) &
-                                            - C2_RANS*bstar(:)*2.0_pr*u_prev_timestep(shift1+1:shift1+ng) 
-       DO idim = 1, dim
-          user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
-       END DO
+    DO idim = 1, dim
+        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
+        user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) - u_prev_timestep((idim-1)*ng+1:idim*ng)*du(:,idim) 
+    END DO
+
+    IF( mdl_form == 0 ) THEN  ! Frozen forcing
+
+      ! sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*BSTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD)
+      ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:) - C2_RANS*u_in(:,n_var_KD)**2
+
+    ELSEIF ( mdl_form == 1 ) THEN  ! Frozen strain-rate
+
+       ! sgs_mdl_force(:,n_var_K) = smod2(:)
+       ! sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:)
+
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)  &
+                                        + ASTAR(:)*sgs_mdl_force(:,n_var_K)/u_prev_timestep(shift1+1:shift1+ng)  & 
+                                        - C0_RANS*BSTAR(:)*u_prev_timestep(shift1+1:shift1+ng) 
+
+       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng)  &
+                                          - C2_RANS*2.0_pr*u_prev_timestep(shift1+1:shift1+ng) 
 
     END IF
 
-!!$    PRINT *, 'user_Drhs_diag:', (idim, minval(ABS(user_Drhs_diag((idim-1)*ng+1:idim*ng))), maxval(ABS(user_Drhs_Diag((idim-1)*ng+1:idim*ng))),idim=n_var_K,n_var_KD)
-!!$    PAUSE
-
-!!$    DO idim = n_var_K,n_var_KD
-!!$       user_Drhs_diag((idim-1)*ng+1:idim*ng) = 1.0_pr
-!!$    END DO
-
+    ! cross-diffusion term for Komeg equation (Wilcox 2008)
+    !
+    nutK(:) = SUM(du_prev_timestep(n_var_K,:,1:dim)*du_prev_timestep(n_var_KD,:,1:dim),DIM=2)
+    WHERE ( nutK(:) > 0.0_pr )  &
+       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng)  &
+                                          + C5_RANS*SUM(du_prev_timestep(n_var_K,:,1:dim)*du(:,1:dim),DIM=2)/u_prev_timestep(shift1+1:shift1+ng)  &
+                                          - C5_RANS*nutK(:)/u_prev_timestep(shift1+1:shift1+ng)**2 
 
   END SUBROUTINE KOME_Drhs_diag
 
@@ -2750,20 +3400,27 @@ CONTAINS
   !
   ! INPUT:  tau_ij = Sij (based on u>eps+adj)   and    nu_t = Smod = sqrt(2SijSij)
   !
-  SUBROUTINE sgs_KOME_model(u_in, tau_ij, nu_t, nlocal, init_flag )
+  SUBROUTINE sgs_KOME_model(u_in, tau_ij, nu_t, nlocal, init_flag, lowRe_flag)
     USE util_vars        ! dA 
     USE parallel
     IMPLICIT NONE
     INTEGER,                                    INTENT (IN)    :: nlocal
     LOGICAL,                                    INTENT (IN)    :: init_flag  ! true if we are initializing the model
+    LOGICAL,                                    INTENT (IN)    :: lowRe_flag ! true if low-Reynolds correction
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2), INTENT (INOUT) :: tau_ij
     REAL (pr), DIMENSION (1:nlocal),            INTENT (INOUT) :: nu_t
 
     REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3))  :: W
-    REAL (pr), DIMENSION (1:nlocal)    :: smod2, Wmod, Re_t, bstar
+    REAL (pr), DIMENSION (1:nlocal)    :: smod2, Wmod, Re_t
     REAL (pr)                          :: tmp1, tmp2
     INTEGER                            :: i, ie
+
+    !constant parameters for damping functions (low-Re correction)
+    REAL (pr)  :: RB = 8.0_pr, RK = 6.0_pr, RW = 2.61_pr
+    !constant parameter for stress-limiter 7/8 * sqrt(100/9) (Wilcox)
+    REAL (pr)  :: Clim = 2.91666667_pr
+    REAL (pr)  :: Clim2 = 10.0_pr
 
     !debug
     IF( BTEST(debug_level,1) ) THEN
@@ -2805,17 +3462,35 @@ CONTAINS
        tmp2 = MAXVAL( smod2(:) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX Smod2=', tmp1, tmp2
+       IF (par_rank.EQ.0) PRINT *,'MINMAX input smod2(:)=', tmp1, tmp2
+       IF (par_rank.EQ.0) PRINT *,'MINMAX Clim|S|=', Clim*SQRT(tmp1), Clim*SQRT(tmp2), 80.0_pr*nu/delta_n**2
     END IF
 
     !
-    ! find turbulent eddy viscosity ( clipped for Kdiss<0 )
+    ! inferior limits for Ksgs & Komeg
     !
-    WHERE( u_in(:,n_var_KD) == 0.0_pr )
-      nu_t(:) = 0.0_pr
-    ELSEWHERE 
-      nu_t(:) = MAX(0.0_pr,u_in(:,n_var_K)/u_in(:,n_var_KD))             ! nu_t = Ksgs/Komeg
-    END WHERE
+    u_in(:,n_var_K) = MAX(u_in(:,n_var_K),0.0_pr)
+    u_in(:,n_var_KD) = MAX(u_in(:,n_var_KD),MAX(Kdiss_min,Clim*SQRT(smod2(:))))
+
+    !
+    ! superior limit for Komeg
+    !
+    u_in(:,n_var_KD) = MIN(u_in(:,n_var_KD),80.0_pr*nu/delta_n**2)
+
+    !
+    ! Low-Reynolds formulation: apply wall damping as a function of Re_t = Ksgs/(nu*Komeg)
+    !
+    IF ( lowRe_flag ) THEN
+      Re_t(:) = u_in(:,n_var_K)/(nu*u_in(:,n_var_KD))
+      ASTAR(:) = ( C2_RANS/3.0_pr +  Re_t(:)/RK     ) / ( 1.0_pr +  Re_t(:)/RK ) 
+      BSTAR(:) = ( C2_RANS*100.0_pr/27.0_pr + (Re_t(:)/RB)**4 ) / ( 1.0_pr + (Re_t(:)/RB)**4 ) 
+      CSTAR(:) = ( 1.0_pr/9.0_pr +  Re_t(:)/RW     ) / ( 1.0_pr +  Re_t(:)/RW ) 
+    END IF
+
+    !
+    ! find turbulent eddy viscosity nu_t = ASTAR*Ksgs/Komeg with stress limiter (Wilcox)
+    !
+    nu_t(:) = u_in(:,n_var_K)/MAX(Clim*SQRT(smod2(:)),u_in(:,n_var_KD))
 
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( nu_t(:) )
@@ -2825,76 +3500,122 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT *,'MINMAX nu_t=', tmp1, tmp2, '  MINMAX Re_t = nu_t/nu=', tmp1/nu, tmp2/nu
     END IF
 
-    !
-    ! apply wall dumping as a function of Re_t = Ksgs/(nu*Komeg) = nu_t / nu
-    !
-    WHERE( u_in(:,n_var_KD) == 0.0_pr )
-      Re_t(:) = 0.0_pr
-      bstar(:) = C0_RANS
-    ELSEWHERE 
-!      Re_t(:) = nu_t(:)/nu
-!      nu_t(:) = nu_t(:) * ( 0.025_pr + 10.0_pr*(nu_t(:)/nu)/27.0_pr ) / ( 1.0_pr + 10.0_pr*(nu_t(:)/nu)/27.0_pr ) 
-!      nu_t(:) = nu_t(:) * ( 0.025_pr + (nu_t(:)/nu)/6.0_pr ) / ( 1.0_pr + (nu_t(:)/nu)/6.0_pr ) 
-!      bstar(:) = C0_RANS*( 5.0_pr/18.0_pr + (0.125_pr*nu_t(:)/nu)**4 ) / ( 1.0_pr + (0.125_pr*nu_t(:)/nu)**4 ) 
-      bstar(:) = C0_RANS
-    END WHERE
+!    nu_t(:) = ASTAR(:)*u_in(:,n_var_K)/MAX(Clim*SQRT(smod2(:)),u_in(:,n_var_KD))
+
+!    IF (verb_level.GT.0) THEN
+!       tmp1 = MINVAL( nu_t(:) )
+!       tmp2 = MAXVAL( nu_t(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'lowRe MINMAX nu_t=', tmp1, tmp2, '  lowRe MINMAX Re_t = nu_t/nu=', tmp1/nu, tmp2/nu
+!    END IF
 
     !
-    ! calculate total SGS diss
+    ! artificial diffusion coefficient for Ksgs & Komeg evolution
     !
+    nuK(:) = C_nu_art_k*delta(:)**2*SQRT(smod2(:))
+
+    !
+    ! calculate total dissipations
+    !
+    total_resolved_diss = nu * SUM( dA * smod2 )
+    CALL parallel_global_sum( REAL=total_resolved_diss )
     total_sgs_diss = SUM( dA * nu_t * smod2 )
     CALL parallel_global_sum( REAL=total_sgs_diss )
+    IF (par_rank.EQ.0) PRINT *,'total diss: res, sgs, ratio', total_resolved_diss, total_sgs_diss, total_resolved_diss/total_sgs_diss
 
     !
-    ! find (-)Reynolds stresses (tau_ij was S_ij)
+    ! find (-)Reynolds stresses (tau_ij was S_ij in input)
     !
     DO ie = 1, dim*(dim+1)/2
        tau_ij(:,ie) = 2.0_pr * nu_t(:) * tau_ij(:,ie)
     END DO
     DO ie = 1, dim
-       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_in(:,n_var_K))
+       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr*u_in(:,n_var_K)/3.0_pr
+!       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_in(:,n_var_K))
     END DO
 
     !
-    ! Kato-Launder modification of production term
+    ! Kato-Launder (1) or Menter (2) modification of the production term
+    ! Wmod = SQRT( twoWijWij )
     !
-    IF (.TRUE.) THEN
-       ! Wmod = SQRT( twoWijWij )
+    IF ( Prod_index == 1 .OR. Prod_index == 2) THEN
        CALL Wij( u_in(1:nlocal,1:dim) ,nlocal, W, Wmod )
-       smod2(:)=sqrt(smod2(:))*sqrt(Wmod(:))
+       smod2(:) = sqrt(smod2(:))**(2-Prod_index) * Wmod(:)**Prod_index
+       IF (verb_level.GT.0) THEN
+          tmp1 = MINVAL( smod2(:) )
+          tmp2 = MAXVAL( smod2(:) )
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) PRINT *,'MINMAX altered smod2(:)=', tmp1, tmp2
+       END IF
     ENDIF
 
     !     
-    ! Set RHS forcing for evolution of model scalars Ksgs and Kdiss based on current vaiables (C0=0.09, C1=5/9, C2=3/40)
+    ! Set RHS forcing for evolution of model scalars Ksgs and Komeg based on current variables
     !
-    IF( mdl_form == 0 ) THEN    !Explicit formulation
+    IF( mdl_form == 0 ) THEN    !Frozen forcing
 
-       ! as if nu_t were constant, while explicitly treating Ksgs and Kdiss 
-       sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*u_in(:,n_var_K)*u_in(:,n_var_KD) 
-!       sgs_mdl_force(:,n_var_KD) = C1_RANS*smod2(:)*(0.1_pr+Re_t(:)/6.0_pr)/(1.0_pr+Re_t(:)/6.0_pr) - C2_RANS*bstar(:)*u_in(:,n_var_KD)**2
-!       sgs_mdl_force(:,n_var_KD) = C1_RANS*smod2(:)*(0.1_pr+Re_t(:)/2.7_pr)/(1.0_pr+Re_t(:)/2.7_pr) - C2_RANS*bstar(:)*u_in(:,n_var_KD)**2
-       sgs_mdl_force(:,n_var_KD) = C1_RANS*smod2(:) - C2_RANS*u_in(:,n_var_KD)**2
+       sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:) - C0_RANS*BSTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD) 
+       sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:) - C2_RANS*u_in(:,n_var_KD)**2
+       ! Production limiter (Menter)     
+!       sgs_mdl_force(:,n_var_K) = MIN(sgs_mdl_force(:,n_var_K), (Clim2-1.0_pr)*C0_RANS*BSTAR(:)*u_in(:,n_var_K)*u_in(:,n_var_KD))
+!       sgs_mdl_force(:,n_var_KD) = MIN(sgs_mdl_force(:,n_var_KD), (Clim2*C0_RANS*BSTAR(:)*C1_RANS*CSTAR(:)/ASTAR(:)-C2_RANS*u_in(:,n_var_KD)**2)
 
-    ELSEIF( mdl_form == 1 ) THEN    !Semi-implicit formulation
+    ELSEIF( mdl_form == 1 ) THEN    !Frozen strain-rate
 
-       ! as if nu_t were constant, while explicitly treating Ksgs and Kdiss 
-       sgs_mdl_force(:,n_var_K) = 0.0_pr
-!       sgs_mdl_force(:,n_var_KD) = C1_RANS*smod2(:)*(0.1_pr+Re_t(:)/2.7_pr)/(1.0_pr+Re_t(:)/2.7_pr)
-       sgs_mdl_force(:,n_var_KD) = C1_RANS*smod2(:)
+       sgs_mdl_force(:,n_var_K) = smod2(:)
+       sgs_mdl_force(:,n_var_KD) = C1_RANS*CSTAR(:)*smod2(:)
+       ! Production limiter (Menter)     
+!       sgs_mdl_force(:,n_var_KD) = MIN(sgs_mdl_force(:,n_var_KD),CSTAR(:)*Clim2*(C0_RANS*BSTAR(:)/ASTAR(:))*u_in(:,n_var_KD)**2)
 
     END IF
 
+    ! Controlled decay for external flows (Menter)     
+    sgs_mdl_force(:,n_var_K) = sgs_mdl_force(:,n_var_K) + C0_RANS*BSTAR(:)*Ksgs_init*Kdiss_init
+    sgs_mdl_force(:,n_var_KD) = sgs_mdl_force(:,n_var_KD) + C2_RANS*Kdiss_init**2
+
     IF (verb_level.GT.0) THEN
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+       tmp1 = MINVAL( nuK(:) )
+       tmp2 = MAXVAL( nuK(:) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(K) in KOME_model=', tmp1, tmp2
-       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
-       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX nuK/nu in KOME_model=', tmp1/nu, tmp2/nu
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_K) in KOME_model=', tmp1, tmp2
+!       tmp1 = MINVAL( sgs_mdl_force(:,n_var_KD) )
+!       tmp2 = MAXVAL( sgs_mdl_force(:,n_var_KD) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(:,n_var_KD) in KOME_model=', tmp1, tmp2
+!       tmp1 = MINVAL( ASTAR(:) )
+!       tmp2 = MAXVAL( ASTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_ASTAR(:) inKOME_model=', tmp1, tmp2
+!       tmp1 = MINVAL( BSTAR(:) )
+!       tmp2 = MAXVAL( BSTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_BSTAR(:) inKOME_model=', tmp1, tmp2
+!       tmp1 = MINVAL( CSTAR(:) )
+!       tmp2 = MAXVAL( CSTAR(:) )
+!       CALL parallel_global_sum( REALMINVAL=tmp1 )
+!       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX_CSTAR(:) inKOME_model=', tmp1, tmp2
+       tmp1 = MINVAL( u_in(:,n_var_K) )
+       tmp2 = MAXVAL( u_in(:,n_var_K) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) in KOME_model=', tmp1, tmp2
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_K(:) inKOME_model=', tmp1, tmp2
+       tmp1 = MINVAL( u_in(:,n_var_KD) )
+       tmp2 = MAXVAL( u_in(:,n_var_KD) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX_KOMEG(:) inKOME_model=', tmp1, tmp2
     END IF
 
   END SUBROUTINE sgs_KOME_model
@@ -2922,13 +3643,7 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
 
     REAL (pr)            :: tmp1, tmp2
-    IF (verb_level.GT.0) THEN
-        tmp1 = MINVAL(AUX)
-        tmp2 = MAXVAL(AUX)
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF (par_rank.EQ.0) PRINT *, ' (MIN,MAX) AUXinKEPS_rhs = ', tmp1, tmp2
-    END IF
+
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
        tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
@@ -2942,7 +3657,6 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT *,'MINMAX sgs_mdl_force(KD) inKEPS_rhs=', tmp1, tmp2
     END IF
 
-
     !
     !Note: derivatives are passed to take adantage of vector wavelet transform
     !They can be done in this subroutine as well
@@ -2951,8 +3665,8 @@ CONTAINS
     shift=(n_var_K-1)*ng
     shift1=(n_var_KD-1)*ng
 
-    ! evaluating nu_t = C0*Ksgsi^2/Kdiss for the turbulent diffusion term
-    nutK(:) = C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)**2/u_integrated(:,n_var_KD))
+    ! evaluating nu_t = C0*Ksgs^2/Kdiss for the turbulent diffusion term
+    nutK(:) = C0_RANS*u_integrated(:,n_var_K)**2/u_integrated(:,n_var_KD)
 
     ! Ksgs evolution: common part
     ie = n_var_K
@@ -2980,13 +3694,22 @@ CONTAINS
        user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + sgs_mdl_force(:,n_var_K)
        user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)
 
-    ELSE IF( mdl_form == 2 ) THEN  ! implicit formulation
+    ELSE IF( mdl_form == 2 ) THEN  ! semi-implicit formulation
 
        user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) &
-                                  + C0_RANS*AUX(:)*u_integrated(:,n_var_K)**2/u_integrated(:,n_var_KD) - u_integrated(:,n_var_KD)         
-
+                                  + sgs_mdl_force(:,n_var_K) - u_integrated(:,n_var_KD)         
+!                                  + C0_RANS*AUX(:)*u_integrated(:,n_var_K)**2/u_integrated(:,n_var_KD) - u_integrated(:,n_var_KD)         
        user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) &
-                                    + C0_RANS*AUX(:)*C1_RANS*u_integrated(:,n_var_K) - C2_RANS*u_integrated(:,n_var_KD)**2/u_integrated(:,n_var_K)
+                                    + sgs_mdl_force(:,n_var_KD) - C2_RANS*u_integrated(:,n_var_KD)**2/u_integrated(:,n_var_K)
+!                                    + C0_RANS*AUX(:)*C1_RANS*u_integrated(:,n_var_K) - C2_RANS*u_integrated(:,n_var_KD)**2/u_integrated(:,n_var_K)
+
+    ELSE IF( mdl_form == 3 ) THEN  ! SHIH 1994
+
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) &
+                                  + sgs_mdl_force(:,n_var_K) - u_integrated(:,n_var_KD)         
+       user_rhs(shift1+1:shift1+ng) = user_rhs(shift1+1:shift1+ng) &
+                                    + sgs_mdl_force(:,n_var_KD)*u_integrated(:,n_var_KD) &
+                                    - C2_RANS*u_integrated(:,n_var_KD)**2/(u_integrated(:,n_var_K)+SQRT(nu*u_integrated(:,n_var_KD)))
 
     END IF
 
@@ -3012,13 +3735,7 @@ CONTAINS
     INTEGER :: ie, shift, shift1,  idim
 
     REAL (pr)            :: tmp1, tmp2
-    IF (verb_level.GT.0) THEN
-        tmp1 = MINVAL(AUX)
-        tmp2 = MAXVAL(AUX)
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF (par_rank.EQ.0) PRINT *, ' (MIN,MAX) AUXinKEPS_Drhs = ', tmp1, tmp2
-    END IF
+
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
        tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
@@ -3035,9 +3752,10 @@ CONTAINS
     shift=(n_var_K-1)*ng
     shift1=(n_var_KD-1)*ng
 
-    ! evaluating nu_t = C0*Ksgs^2/Komeg for the turbulent diffusion term
-    nutK_prev(:) = C0_RANS*MAX(0.0_pr,u_prev(:,n_var_K)**2/u_prev(:,n_var_KD))
-    nutK(:) = C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_KD)))*(2.0_pr*u(:,n_var_K)*u_prev(:,n_var_K)/u_prev(:,n_var_KD)-u(:,n_var_KD)*(u_prev(:,n_var_K)/u_prev(:,n_var_KD))**2)
+    ! evaluating nu_t prev = C0*Ksgs^2/Komeg for the turbulent diffusion term
+    nutK_prev(:) = C0_RANS*u_prev(:,n_var_K)**2/u_prev(:,n_var_KD)
+    ! evaluating nu_t variation
+    nutK(:) = C0_RANS*(2.0_pr*u(:,n_var_K)*u_prev(:,n_var_K)/u_prev(:,n_var_KD)-u(:,n_var_KD)*(u_prev(:,n_var_K)/u_prev(:,n_var_KD))**2)
 
     ! Ksgs evolution: common part
     !
@@ -3066,12 +3784,20 @@ CONTAINS
 !       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.0_pr
 !       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) + 0.0_pr
 
-    ELSE IF( mdl_form == 2 ) THEN
+    ELSE IF( mdl_form == 2 ) THEN  ! semi-implicit formulation
 
-       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + nutK(:)*AUX(:) - u(:,n_var_KD)
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,n_var_KD)
        user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) &
-                                     + C0_RANS*AUX(:)*C1_RANS*u(:,n_var_K) &
                                      - C2_RANS*(2.0_pr*u(:,n_var_KD)*u_prev(:,n_var_KD)/u_prev(:,n_var_K)-u(:,n_var_K)*(u_prev(:,n_var_KD)/u_prev(:,n_var_K))**2)
+
+    ELSE IF( mdl_form == 3 ) THEN  ! SHIH 1994
+
+!       nutK_prev(:) = u_prev(:,n_var_K)+SQRT(nu*u_prev(:,n_var_KD))
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,n_var_KD)
+       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)*u(:,n_var_KD)
+!       user_Drhs(shift1+1:shift1+ng) = user_Drhs(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)*u(:,n_var_KD) &                 
+!                                     + C2_RANS*u(:,n_var_K)*(u_prev(:,n_var_KD)/nutK_prev(:))**2 &
+!                                     - C2_RANS*u(:,n_var_KD)*( 2.0_pr*u_prev(:,n_var_KD)/nutK_prev(:) - 0.5_pr*u_prev(:,n_var_KD)**1.5_pr*nu**0.5_pr/nutK_prev(:)**2 )
 
     END IF
 
@@ -3093,13 +3819,7 @@ CONTAINS
     INTEGER :: ie, shift, idim, shift1
 
     REAL (pr)            :: tmp1, tmp2
-    IF (verb_level.GT.0) THEN
-        tmp1 = MINVAL(AUX)
-        tmp2 = MAXVAL(AUX)
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF (par_rank.EQ.0) PRINT *, ' (MIN,MAX) AUXinKEPS_Drhs_diag = ', tmp1, tmp2
-    END IF
+
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
        tmp2 = MAXVAL( sgs_mdl_force(:,n_var_K) )
@@ -3117,7 +3837,7 @@ CONTAINS
     shift1=(n_var_KD-1)*ng
 
     ! evaluating nu_t = C0*Ksgs^2/Kdiss for the turbulent diffusion term
-    nutK(:) = C0_RANS*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng)**2/u_prev_timestep(shift1+1:shift1+ng))
+    nutK(:) = C0_RANS*u_prev_timestep(shift+1:shift+ng)**2/u_prev_timestep(shift1+1:shift1+ng)
 
     ! Kdiss evolution: common part
     !
@@ -3147,12 +3867,21 @@ CONTAINS
 !       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + 0.0_pr
 !       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) + 0.0_pr
 
-    ELSE IF( mdl_form == 2 ) THEN  ! implicit formulation with nut constant
+    ELSE IF( mdl_form == 2 ) THEN  ! semi-implicit formulation
 
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-                                        + C0_RANS*AUX(:)*2.0_pr*u_prev_timestep(shift+1:shift+ng)/u_prev_timestep(shift1+1:shift1+ng)                         
+!       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
+!                                        + C0_RANS*AUX(:)*2.0_pr*u_prev_timestep(shift+1:shift+ng)/u_prev_timestep(shift1+1:shift1+ng)                         
        user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) &
                                           - C2_RANS*2.0_pr*u_prev_timestep(shift1+1:shift1+ng)/u_prev_timestep(shift+1:shift+ng)
+
+    ELSE IF( mdl_form == 3 ) THEN  ! SHIH 1994
+
+!    nutK(:) = u_prev_timestep(shift+1:shift+ng)+SQRT(nu*u_prev_timestep(shift1+1:shift1+ng))
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + 0.0_pr
+       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD)
+!       user_Drhs_diag(shift1+1:shift1+ng) = user_Drhs_diag(shift1+1:shift1+ng) + sgs_mdl_force(:,n_var_KD) &                 
+!                                     - C2_RANS*( 2.0_pr*u_prev_timestep(shift1+1:shift1+ng)/nutK(:)  &
+!                                     - 0.5_pr*u_prev_timestep(shift1+1:shift1+ng)**1.5_pr*nu**0.5_pr/nutK(:)**2 ) 
 
     END IF
 
@@ -3167,12 +3896,13 @@ CONTAINS
   ! INPUT:  tau_ij = Sij (based on u>eps+adj)   and    nu_t = Smod = sqrt(2SijSij)
   !
 !  SUBROUTINE sgs_KEPS_model(u_in, tau_ij, nu_t, nlocal, init_flag, ddplus )
-  SUBROUTINE sgs_KEPS_model(u_in, tau_ij, nu_t, nlocal, init_flag )
+  SUBROUTINE sgs_KEPS_model(u_in, tau_ij, nu_t, nlocal, init_flag, lowRe_flag )
     USE util_vars        ! dA 
     USE parallel
     IMPLICIT NONE
     INTEGER,                                    INTENT (IN)    :: nlocal
     LOGICAL,                                    INTENT (IN)    :: init_flag  ! true if we are initializing the model
+    LOGICAL,                                    INTENT (IN)    :: lowRe_flag ! true if low-Reynolds correction
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2), INTENT (INOUT) :: tau_ij
     REAL (pr), DIMENSION (1:nlocal),            INTENT (INOUT) :: nu_t
@@ -3180,7 +3910,7 @@ CONTAINS
 !    REAL (pr), DIMENSION (nlocal,2)    :: ddplus          ! Chien version (2015)       
 
     REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3))  :: W
-    REAL (pr), DIMENSION (1:nlocal)    :: smod2, Wmod, f2_chien
+    REAL (pr), DIMENSION (1:nlocal)    :: smod2, Wmod, f2_chien, eta
     REAL (pr)                          :: tmp1, tmp2
     INTEGER                            :: i, ie
 
@@ -3224,13 +3954,21 @@ CONTAINS
        tmp2 = MAXVAL( smod2(:) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX Smod2=', tmp1, tmp2
+       IF (par_rank.EQ.0) PRINT *,'INPUT MINMAX Smod2=', tmp1, tmp2
     END IF
 
     !
-    ! find turbulent eddy viscosity ( clipped for Kdiss<0 )
+    ! inferior limits for Ksgs & Kdiss
     !
-    nu_t(:) = C0_RANS*MAX(0.0_pr,u_in(:,n_var_K)**2/u_in(:,n_var_KD))
+    u_in(:,n_var_K) = MAX(u_in(:,n_var_K),Ksgs_min)
+    u_in(:,n_var_KD) = MAX(u_in(:,n_var_KD),Kdiss_min)
+!    u_in(:,n_var_K) = MAX(u_in(:,n_var_K),0.0_pr)
+!    u_in(:,n_var_KD) = MAX(u_in(:,n_var_KD),0.0_pr)
+
+    !
+    ! find turbulent eddy viscosity
+    !
+    nu_t(:) = C0_RANS*u_in(:,n_var_K)**2/u_in(:,n_var_KD)
 
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( nu_t(:) )
@@ -3243,16 +3981,18 @@ CONTAINS
     !
     ! apply wall damping
     !
+!    IF ( lowRe_flag ) THEN
 !      nu_t(:) = nu_t(:)*exp( -2.5_pr / ( 1.0_pr + 0.02_pr*u_in(:,n_var_K)**2/(nu*u_in(:,n_var_KD)) ) )
 !      nu_t(:) = nu_t(:)*exp( -3.4_pr / ( 1.0_pr + 0.02_pr*u_in(:,n_var_K)**2/(nu*u_in(:,n_var_KD)) )**2 )
 !    IF ( mdl_form == 1 ) nu_t(:) = (1.0_pr-exp(-0.0115_pr*ddplus(:,2))) * nu_t(:)         ! CHIEN
+!    END IF
 
 !    IF (verb_level.GT.0) THEN
 !       tmp1 = MINVAL( nu_t(:) )
 !       tmp2 = MAXVAL( nu_t(:) )
 !       CALL parallel_global_sum( REALMINVAL=tmp1 )
 !       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-!       IF (par_rank.EQ.0) PRINT *,'MINMAX damped nu_t=', tmp1, tmp2, '  MINMAX nu_t/nu=', tmp1/nu, tmp2/nu
+!       IF (par_rank.EQ.0) PRINT *,'MINMAX altered nu_t=', tmp1, tmp2, '  MINMAX nu_t/nu=', tmp1/nu, tmp2/nu
 !    END IF
 
     !
@@ -3268,17 +4008,24 @@ CONTAINS
        tau_ij(:,ie) = 2.0_pr * nu_t(:) * tau_ij(:,ie)
     END DO
     DO ie = 1, dim
-       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_in(:,n_var_K))
+       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/3.0_pr*u_in(:,n_var_K)
+!       tau_ij(:,ie) = tau_ij(:,ie) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_in(:,n_var_K))
     END DO
 
     !
-    ! Kato-Launder modification of production term
+    ! Kato-Launder (1) or Menter (2) modification of the production term
+    ! Wmod = SQRT( twoWijWij )
     !
-    AUX(:) = smod2(:) 
-    IF (.TRUE.) THEN
-       ! Wmod = SQRT( twoWijWij )
+    IF ( Prod_index == 1 .OR. Prod_index == 2) THEN
        CALL Wij( u_in(1:nlocal,1:dim) ,nlocal, W, Wmod )
-       smod2(:)=sqrt(smod2(:))*sqrt(Wmod(:))
+       smod2(:) = sqrt(smod2(:))**(2-Prod_index) * Wmod(:)**Prod_index
+       IF (verb_level.GT.0) THEN
+          tmp1 = MINVAL( smod2(:) )
+          tmp2 = MAXVAL( smod2(:) )
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) PRINT *,'MINMAX altered Prod=', tmp1, tmp2
+       END IF
     ENDIF
 
     !     
@@ -3301,8 +4048,14 @@ CONTAINS
 
     ELSE IF ( mdl_form == 2 ) THEN
       
-      sgs_mdl_force(:,n_var_K) = 0.0_pr
-      sgs_mdl_force(:,n_var_KD) = 0.0_pr
+      sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:)
+      sgs_mdl_force(:,n_var_KD) = C1_RANS*C0_RANS*smod2(:)*u_in(:,n_var_K)
+
+    ELSE IF ( mdl_form == 3 ) THEN         ! SHIH 1994
+      
+      sgs_mdl_force(:,n_var_K) = nu_t(:)*smod2(:)
+      eta(:) = SQRT(smod2(:))*u_in(:,n_var_K)/u_in(:,n_var_KD)  
+      sgs_mdl_force(:,n_var_KD) = MAX(0.43_pr,eta(:)/(5.0_pr+eta(:)))*SQRT(smod2(:))
 
     END IF
 
@@ -3318,14 +4071,6 @@ CONTAINS
 !       CALL parallel_global_sum( REALMAXVAL=tmp2 )
 !       IF (par_rank.EQ.0) PRINT *,'MINMAX kepsdplus', tmp1, tmp2
 !    END IF
-
-    IF (verb_level.GT.0) THEN
-       tmp1 = MINVAL( AUX(:) )
-       tmp2 = MAXVAL( AUX(:) )
-       CALL parallel_global_sum( REALMINVAL=tmp1 )
-       CALL parallel_global_sum( REALMAXVAL=tmp2 )
-       IF (par_rank.EQ.0) PRINT *,'MINMAX AUXinKEPS_model=', tmp1, tmp2
-    END IF
 
     IF (verb_level.GT.0) THEN
        tmp1 = MINVAL( sgs_mdl_force(:,n_var_K) )
@@ -3492,7 +4237,7 @@ CONTAINS
     ie = n_var_K
     shift=(n_var_K-1)*ng
 
-   IF( mdl_form == 0 ) THEN  ! explicit formulation
+    IF( mdl_form == 0 ) THEN  ! explicit formulation
        ! sgs_mdl_force(:,n_var_k) = tauijsij(:) 
       user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) &
                                          - u_prev_timestep(ng+1:2*ng)*du(:,2) &
