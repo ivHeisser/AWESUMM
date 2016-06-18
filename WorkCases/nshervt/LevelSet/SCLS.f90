@@ -35,14 +35,14 @@ MODULE user_case
   REAL (pr) :: T_1    ! Temperature of the lower wall
   !--Geometry and Evolution
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vel_field    ! Velocity field for evolution
-  REAL (pr) :: omega                                      ! Angular velocity
-  INTEGER :: N_loop                                      ! Angular velocity
   REAL (pr) :: x0, y0, d                                  ! Geometry information
   INTEGER, PARAMETER :: Tdim = 1
   !--Level Set
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec   ! Normal vector
   INTEGER :: test_no                                      ! Test number
   LOGICAL :: area_plot                                    ! area calculator switch
+  REAL (pr) :: myT                                        ! Vortex test time period
+  INTEGER :: N_loop                                       ! 
   !--Freund Boundary Condition
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
@@ -694,7 +694,7 @@ END SUBROUTINE user_stats
 
     call input_real ('T_1',T_1,'stop', ' T_1: temperature at Xmin')
 
-    call input_real ('omega',omega,'stop', ' omega: angular velocity')
+    call input_real ('myT',myT,'stop', ' myT: Vortex test time period')
 
     call input_integer ('N_loop',N_loop,'stop',' N_loop: Number of correction loops')
 
@@ -905,10 +905,8 @@ END SUBROUTINE user_stats
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    INTEGER :: i,n,f
-    REAL (pr):: dtr, myT
-    REAL (pr), DIMENSION (dim,nwlt) :: h_arr
-    INTEGER :: meth_central, meth_backward, meth_forward
+    INTEGER :: i
+
     do i=1,N_loop
        CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C)
     end do
@@ -920,9 +918,8 @@ END SUBROUTINE user_stats
        vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
        vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
     elseif (test_no==3) then
-       myT=3.4_pr
-       vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) ! 0.0_pr 
-       vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT) ! 0.0_pr 
+       vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) 
+       vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)
     end if
 
   END SUBROUTINE user_pre_process
