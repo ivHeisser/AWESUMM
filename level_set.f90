@@ -1,7 +1,6 @@
 ! This module provides Stabilized Conservative Level Set (SCLS) methodology.
 !-- By Navid 1.7.2016.
 MODULE Level_Set
-  !-- correct these stuff
   USE precision
   USE parallel
   USE wlt_vars
@@ -109,7 +108,7 @@ CONTAINS
         print*,'!---'  
      END IF
 
-    u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
+    ! u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
        
        ! hmin = MINVAL(h_arr(1:dim,:))
