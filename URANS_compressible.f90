@@ -209,9 +209,9 @@ CONTAINS
       call input_real ('Kdiss_min_KOME',Kdiss_min,'default', &
                        'Kdiss_min, minimum value for Komeg')
 
-      !delta_n = MINVAL(h(J_MX,:))
-      !call input_real ('delta_n',delta_n,'default', &
-      !                 'delta_n: minimum wall-normal spacing')
+      delta_n = MINVAL(h(J_MX,:))
+      call input_real ('delta_n',delta_n,'default', &
+                       'delta_n: minimum wall-normal spacing')
 
       C0_RANS = 9.0_pr/100.0_pr
       call input_real ('C0_RANS_KOME',C0_RANS,'default', &
