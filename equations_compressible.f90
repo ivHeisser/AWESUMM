@@ -1350,18 +1350,22 @@ CONTAINS
     F(:,:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
     DO j = 1, dim
+       !Oleg - correction (u_j quadratic):
+       F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
        END DO
-       F(:,n_mom(j),j) = F(:,n_mom(j),j) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3))
-       F(:,n_eng,j) = F(:,n_eng,j) + F_compress * props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den)
+       !Oleg - correction (no F_compress):
+       F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3))
+       F(:,n_eng,j) = F(:,n_eng,j) + props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den)
        DO l=1,Nspecm
           F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
        END DO
     END DO
     IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1),1) = F(:,n_mom(1),1) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
-       F(:,n_eng,1) = F(:,n_eng,1) - F_compress * (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
+       !Oleg - correction (no F_compress):
+       F(:,n_mom(1),1) = F(:,n_mom(1),1) + u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
+       F(:,n_eng,1) = F(:,n_eng,1) - (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
     END IF
   END IF
     !
