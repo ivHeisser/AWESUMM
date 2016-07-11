@@ -1,19 +1,20 @@
 ! This module provides Stabilized Conservative Level Set (SCLS) methodology.
 !-- By Navid 1.7.2016.
 MODULE Level_Set
+  !-- correct these stuff
   USE precision
   USE parallel
   USE wlt_vars
   USE sizes
   USE wlt_trns_util_mod
   USE vector_util_mod
-  USE variable_mapping
+  !USE variable_mapping
 
   PRIVATE
 
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec, normal_vec2
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), PUBLIC :: LS_eps   !Geometry information
-  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C, dtauprint
+  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C
   REAL (pr) :: LS_delta, LS_CFL, LS_alph
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
 
@@ -42,7 +43,6 @@ CONTAINS
     N_corr_steps_init = N_corr_steps
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
-
   END SUBROUTINE level_set_input
 
   SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local)
@@ -50,7 +50,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(inout) :: u_level_set
     REAL (pr), DIMENSION (nwlt) :: u_tar
-    REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
+    REAL (pr), DIMENSION (nwlt) :: scl_fact, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
 
@@ -58,79 +58,57 @@ CONTAINS
     INTEGER, INTENT(in) :: LS_steps
 
     REAL (pr) :: dtau, hmin, eta_frac
-    INTEGER :: i, meth_central, j, Nwlt_intrnl, sudo_int
+    INTEGER :: i, meth_central, j, Nwlt_intrnl, pseudo_int
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE
     Nwlt_intrnl = Nwlt_lev(j_lev,0)
-    ! PRINT *, 'Nwlt_intrnl=',Nwlt_intrnl,' Nwlt=', nwlt
-    ! PAUSE
-    
+
     LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) 
 
     IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
     IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
-    !--Delete		
-	    IF(ALLOCATED(normal_vec2) .AND. size(normal_vec2,DIM=1) /= nwlt)  DEALLOCATE(normal_vec2)		
-	    IF(.NOT.ALLOCATED(normal_vec2)) ALLOCATE(normal_vec2(nwlt,1:dim))		
-	!--
+
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
     scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*exp(-10.0_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))
- 
+
     DO i=1,dim
        normal_vec(:,i)= LS_eps*du(:,i) / scl_fact(:)  
     END DO
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
-
-    ! for eta. I will disable this for now with eta_frac=  0.0_pr. You can use this when we get a conclusion in LS branch.
-    scl_fact2 = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+(1.0_pr-2.0_pr*u_level_set)**1.0e8_pr)
-    DO i=1,dim
-       normal_vec2(:,i)= LS_eps*du(:,i) / scl_fact2(:)  
-    END DO
-    scl_fact2 = 1.0_pr-SUM(normal_vec2(:,1:dim)**2,DIM=2)
-    !----
-
-    u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
+    u_tar(:)=0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
     !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
     dtau = LS_CFL*LS_eps
-    dtauprint=dtau
-    eta_frac=  0.0_pr !LS_CFL 
-     IF(par_rank == 0) then
-        print*,'!--Level Set Parameters'    
-        print*,'dx         =', MINVAL(h(:,:))    
-        print*,'j_lev      =', j_lev
-        print*,'LS_eps     =', LS_eps
-        print*,'eta_LS     =', dtau/eta_frac 
-        print*,'dtau       =', dtau 
-        print*,'pseudo CFL =', LS_CFL
-        print*,'!---'  
-     END IF
+    eta_frac= 0.0_pr! LS_CFL
 
-    ! u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
-    DO j=1,LS_steps
-       
-       ! hmin = MINVAL(h_arr(1:dim,:))
-       ! CALL parallel_global_sum( REALMINVAL=hmin )
-       ! pseudo integration method 
-       sudo_int=1
-       if (sudo_int==1) then
-          !Explicit Euler
-          f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
-               -eta_frac*scl_fact2(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact2(1:Nwlt_intrnl))
-              ! -eta_frac*scl_fact(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact(1:Nwlt_intrnl))
+    IF(par_rank == 0)THEN
+       print*,'!--LS Parameters'  
+       PRINT*,'j_lev  =', ' ', j_lev
+       PRINT*,'LS_eps =', ' ', LS_eps
+       print*,'dx     =', ' ', MINVAL(h(:,:))   
+       print*,'eta_LS =', ' ', dtau/eta_frac 
+       print*,'dtau   =', ' ', dtau 
+       print*,'!---'    
+    ENDIF
 
-       else if (sudo_int==2) then
-          ! TVD Runge-Kutta scheme
-          f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set_star(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) )
-          f_local_star = f_level_set(u_level_set_star, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau/2.0_pr*(f_local(1:Nwlt_intrnl)+ f_local_star(1:Nwlt_intrnl)))
-       end if
+    !u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
 
- END DO
+    !--Pseudo time integration method
+    pseudo_int=1
+    IF (pseudo_int==1) THEN
+       !Explicit Euler
+       f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+       u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
+              -eta_frac*scl_fact(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact(1:Nwlt_intrnl))
+    ELSE IF (pseudo_int==2) THEN
+       ! TVD Runge-Kutta scheme
+       f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+       u_level_set_star(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) )
+       f_local_star = f_level_set(u_level_set_star, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+       u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau/2.0_pr*(f_local(1:Nwlt_intrnl)+ f_local_star(1:Nwlt_intrnl)))
+    END IF
 
   END SUBROUTINE Level_set_correction
 
@@ -142,23 +120,23 @@ CONTAINS
     REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, d2v
     REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, v_back, v_for, vTemp, duFD, duBD, d2u_dummy
     REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
+
+    INTEGER :: i, meth_central, nloc,face_type,ie, meth_backward, meth_forward  , shift
     INTEGER, DIMENSION (0:dim) :: i_p_face
     INTEGER, DIMENSION (nwlt) :: iloc
     INTEGER, DIMENSION (dim) :: face
-    INTEGER :: i, meth_central, nloc,face_type,ie, meth_backward, meth_forward  , shift
-    
-    meth_backward = low_ORDER + BIASING_BACKWARD
-    meth_forward  = low_ORDER + BIASING_FORWARD
 
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE    
+    meth_backward = LOW_ORDER + BIASING_BACKWARD
+    meth_forward  = LOW_ORDER + BIASING_FORWARD
 
     CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
     f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_eps*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
     DO i=1,dim
        !--Conservative
-       d2u(:,i)= f_level_set(:) * normal_vec(:,i) +  LS_C_local* LS_eps * du(:,i)  + (LS_B_local * scl_fact(:) + LS_C_local)* LS_eps * du(:,i) 
+       d2u(:,i)= f_level_set(:) * normal_vec(:,i) + (LS_B_local * scl_fact(:) + LS_C_local)* LS_eps * du(:,i) 
     END DO
 
     CALL c_diff_fast(d2u(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
@@ -168,7 +146,7 @@ CONTAINS
        f_level_set(:) = f_level_set(:) + dv(i,:,i)
     END DO
 
-    !-- Diffusion (Low order)
+    !--Low order Diffusion
     IF(LS_B_LOCAL .EQ. 0) THEN
 
        i_p_face(0) = 1
@@ -203,7 +181,6 @@ CONTAINS
              END IF
           END DO
        END DO
-
        f_level_set(:) = f_level_set(:) + SUM(d2u(:,1:dim),DIM=2)
 
     END IF
@@ -224,12 +201,12 @@ CONTAINS
     ! Shift in positive direction
     IF ( dir == 1) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1) 
           newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
        END DO
     ELSE IF ( dir == -1 ) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1) 
           newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
        END DO
     ELSE

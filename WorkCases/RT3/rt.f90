@@ -6279,7 +6279,6 @@ CONTAINS
        END IF
        iwriteclean = iwrite-1
     END IF
-
     CALL level_set_correction(u(:,nlev), N_corr_steps, LS_A, LS_B, LS_C)
 
   END SUBROUTINE user_pre_process
