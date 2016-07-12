@@ -390,8 +390,8 @@ SUBROUTINE user_setup_pde (VERB)
             
             p = 1.0_pr
 !!$            p=fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
-            rho1 = fun2*1.0_pr!!1000
-            rho2 = (1.0_pr-fun2)*0.2_pr
+            rho1 = fun2*1000.0_pr
+            rho2 = (1.0_pr-fun2)*1.0_pr
             alpha = fun2
 
             v(:) = -1.0_pr
