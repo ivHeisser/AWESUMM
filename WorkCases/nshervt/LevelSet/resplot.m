@@ -5,10 +5,9 @@ clear all
 clc
 % 
 
-res_1 =myplot('Zal_plot_5.txt','-',[255 0 0]/255)
-res_2 =myplot('Zal_plot_6.txt','-',[0 255 0]/255)
-res_3 =myplot('Zal_plot_7.txt','-',[0 0 255]/255)
-axis([0 1.02 0.0578 0.0584])
+res_1 =myplot('Circle_1.txt','-',[255 0 0]/255)
+res_2 =myplot('Circle_2.txt','-',[0 255 0]/255)
+res_3 =myplot('Circle_3.txt','-',[0 0 255]/255)
 
 end
 function [res]=myplot(file_name, m,clr_vec)
