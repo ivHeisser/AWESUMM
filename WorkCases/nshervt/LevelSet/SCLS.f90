@@ -918,8 +918,12 @@ END SUBROUTINE user_stats
        vel_field(:,1)=  -2.0_pr*pi*(x(:,2)-y0) ! 0.0_pr 
        vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
     elseif (test_no==3) then
-       vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) 
-       vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)
+
+       ! vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) 
+       ! vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)
+
+       vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2))) 
+       vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))
     end if
 
   END SUBROUTINE user_pre_process
