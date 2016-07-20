@@ -391,7 +391,7 @@ CONTAINS
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
     !cliping omega 
-    v(:,dimp3) = MAX(C7_RANS*Smod,v(:,dimp3)) 
+    !v(:,dimp3) = MAX(C7_RANS*Smod,v(:,dimp3)) 
 
     ! cross term for the omega equation
     cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3)
