@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'new_hyper_test_N50.'
+file_gen = 'new_hyper_test.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -35,7 +35,7 @@ multi_flag = 1                   #  flag if there is another component (alpha2)
 #%%%%%%%%%%%%%%%%%%%%** STEEPENING PARAMETERS **%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#
 
 STEEPEN_flag=1
-problem_ID=101
+problem_ID=2
 
 steepen_iter =1 # number of steepening
 steepen_CFL = 0.1 # CFL steepening
@@ -45,8 +45,8 @@ pi_inf1 = 6.000000e+03	# pi_inf: for stiffened-gas EOS
 gamma2= 1.4000000e+00   #  gamma: Specific Heat Ratio
 pi_inf2 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
 
-NS=100
-St_calc=0
+NS=0
+St_calc=1
 Re = 5.0000000e+02    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
 Sc = 1.0000000e+00    #  Sc: Schmidt number

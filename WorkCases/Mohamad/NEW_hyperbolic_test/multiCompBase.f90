@@ -32,14 +32,15 @@ MODULE user_case
   REAL (pr),PRIVATE :: gamma1,gamma2 ! Gamma number C_p / C_v
   REAL (pr),PRIVATE :: pi_inf1,pi_inf2 ! Gamma number C_p / C_v
   REAl (pr),PRIVATE :: m_visc !! power law for viscosity
-  REAL (pr),PRIVATE :: Sc !! Schmidt Number
+  REAL (pr),PRIVATE :: We !! Weber number Number
   REAL (pr) :: delta, xL, xR, radius
   REAL (pr) :: steepen_iter, steepen_CFL
+  REAL (pr),PRIVATE :: mu21 ! physical viscosity
 !!  REAL (pr) :: pi_inf
 
   INTEGER :: n_var_den,n_var_eng,n_var_den1,n_var_den2,n_var_pressure,n_var_alpha,n_var_temp,n_var_dentot,n_var_p
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_vel 
-  INTEGER :: problem_ID, STEEPEN_flag=0
+  INTEGER :: problem_ID, STEEPEN_flag=0,ST_calc=0,NS=0
 
 CONTAINS
 
@@ -133,8 +134,8 @@ SUBROUTINE user_setup_pde (VERB)
 
     n_var_adapt = .FALSE. !intialize
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
-    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-    
+!!$    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
+    n_var_adapt(1:3,1)     = .TRUE. !--After first time step adapt on 
 
 !!$    n_var_adapt(2:3,0)     = .FALSE. !--Initially adapted variables at first time level
 !!$    n_var_adapt(2:3,1)     = .FALSE. !--After first time step adapt on 
@@ -225,319 +226,98 @@ SUBROUTINE user_setup_pde (VERB)
    
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
-    REAL (pr) :: epsH
+    REAL (pr) :: epsH,h
 
     IF (.NOT. IC_restart) THEN
-       IF (dim ==1) THEN
+       IF (dim ==2) THEN 
+          IF (problem_ID == 1) THEN    ! breakup of Water column
+          
+             CALL get_all_local_h (h_arr) 
+             h=MINVAL(h_arr(:,:))
+             CALL parallel_global_sum( REALMINVAL=h )
+             print*, 'h',h
+             delta=4.0_pr 
+             radius= 0.5_pr
+             fun1(:) = radius - sqrt( x(:,1) **2 + x(:,2)**2  ) !! Dist function
+             ! alpha(:) = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1(:)/ ( sqrt(2.0_pr)/8.0_pr)) ) 
+             alpha(:) = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1(:)/ ( sqrt(2.0_pr)/2.0_pr*h*delta)) ) 
+             !dp= 1.0_pr/(radius*We)
 
-          IF (problem_ID == 1) THEN    ! GAS LIQ. Rieman Problem from Clonius problem set
-             DO i=1,nwlt
-                IF (x(i,1) < 0.0_pr) THEN
-                   rho1(i) = 1.241_pr
-                   rho2(i) = 0.0_pr 
-                   alpha(i) = 1.0_pr 
-                   p(i)     = 2.753_pr
-                   gamma(i) = 1.0_pr/(gamma1 - 1.0_pr) 
-                   g_pi_inf(i)= gamma1*pi_inf1/(gamma1 - 1.0_pr)  		
-                ELSE
-                  rho1(i) = 0.0_pr 
-                  rho2(i) = 0.991_pr
-                  alpha(i) = 0.0_pr;
-                  p(i) = 3.059_pr*1E-4
-                  gamma(i) = 1.0_pr/(gamma2 - 1.0_pr)
-                  g_pi_inf(i) = gamma2*pi_inf2/(gamma2 - 1.0_pr)		
-               END IF
-            END DO
-            v(:) = 0.0_pr
-            
-         ELSEIF(problem_ID == 2) THEN ! Shock- interface problem from the Colonius
-            DO i=1,nwlt
-               IF (x(i,1) < -0.8_pr) THEN
-                  rho1(i) = 0.386_pr
-                  rho2(i) = 0.0_pr
-                  alpha(i) = 1.0_pr
-                  p(i)     = 100_pr
-                  v(i)     = 26.59_pr
-                  gamma(i) = 1.0_pr/(gamma1 - 1.0_pr) 
-                  g_pi_inf(i)= gamma1*pi_inf1/(gamma1 - 1.0_pr) 
-               ELSEIF (x(i,1) .GE. -0.8_pr .AND. x(i,1) < -0.2_pr) THEN
-                  rho1(i) = 0.1_pr 
-                  rho2(i) = 0.0_pr
-                  alpha(i) = 1.0_pr
-                  p(i) = 1.0_pr
-                  v(i) = -0.5_pr
-                  gamma(i) = 1.0_pr/(gamma1 - 1.0_pr) 
-                  g_pi_inf(i)= gamma1*pi_inf1/(gamma1 - 1.0_pr)
-               ELSE
-                  rho1(i) = 0.0_pr
-                  rho2(i) = 1.0_pr
-                  alpha(i) = 0.0_pr;
-                  p(i) = 1.0_pr
-                  v(i) = -0.5_pr
-                  gamma(i) = 1.0_pr/(gamma2 - 1.0_pr) 
-                  g_pi_inf(i)= gamma2*pi_inf2/(gamma2 - 1.0_pr)
-               END IF
-            END DO
-            
-         ELSEIF(problem_ID == 3) THEN !! Interface Advection Problem from Colonius
-            fun1(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1)))
-            fun2(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1)))
-            fun3(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1) - 1.0_pr))
-            fun4(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1) - 1.0_pr))
-            fun5(:) = 0.5_pr + 0.5_pr*TANH(20.0_pr*(x(:,1) + 1.0_pr))
-            fun6(:) = 0.5_pr - 0.5_pr*TANH(20.0_pr*(x(:,1) + 1.0_pr))
-            
-            alpha = fun1 - fun3 + fun6 !!fun2 + fun3 - fun6 !! here alpha is alpha1
-            
-            rho1 = (1.0_pr - 0.0_pr)*(fun2(:) - fun4(:) + fun5(:))
-            rho2 = (1000.0_pr - 0.0_pr)*(fun1(:) - fun3(:) + fun6(:))
- 
-            !! Can define gamma in another way too:
-            gamma = (1.0_pr/(gamma2 - 1.0_pr) - 1.0_pr/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
-            gamma = gamma + 1.0_pr/(gamma1 - 1.0_pr)
-            
-            g_pi_inf = (pi_inf2*gamma2/(gamma2 - 1.0_pr) -  pi_inf1*gamma1/(gamma1 - 1.0_pr))*(fun2 - fun4 + fun5)
-            g_pi_inf = g_pi_inf + pi_inf1*gamma1/(gamma1 - 1.0_pr)
-            
-            p(:) = 1.0_pr*1E-0 !!
-            v(:) = 1.0_pr
-         ELSE IF (problem_ID == 8) THEN !! Shock bubble interaction in 1D, Meng and Colonius
-              DO i=1,nwlt
-               IF (x(i,1) > 20.00_pr) THEN !! post shock condition:
-                  
-                  rho2(i) = 2.1111_pr
-                  rho1(i) = 0.0_pr
-                  v(i) = -0.8668_pr
-                  alpha(i) = 0.0_pr;
-                  p(i) = 2.1428_pr
-                  
-               ELSE IF ((x(i,1) - 15.0_pr)**2 .LT. 1.0_pr**2 ) THEN !! bubble
-                  
-                  rho1(i) = 828.215_pr 
-                  rho2(i) = 0.0_pr
-                  v(i) = 0.0_pr;
-                  p(i) = 0.714289_pr
-                  alpha(i) = 1.0_pr
-                  
-               ELSE
-                  !! pre shock conditions
-                  rho2(i) = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
-                  rho1(i) = 0.0_pr
-                  v(i) = 0.0_pr 
-                  alpha(i) = 0.0_pr !! here alpha is alpha1
-                  p(i)     = 0.714289_pr
-                  
-               END IF
-            END DO
-            !! find the gamma and gamma*pi_inf
-            gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-            
-         END IF        
-!!$ General problem set up for all cases in 1D !!$
-         u(:,n_var_den) = rho1+rho2
-         u(:,n_var_den1)= rho1
-         u(:,n_var_den2)= rho2
-         u(:,n_var_alpha) = alpha
-         u(:,n_var_vel(1))= (rho1+rho2)*v
-         u(:,n_var_eng)   = p*gamma + g_pi_inf + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
-
-      ELSE IF (dim ==2) THEN 
+             rho1 = alpha*10!828.9_pr
+             rho2 = (1.0_pr-alpha)
+             p(:) = (1.000_pr+1.0_pr/(radius*We)*alpha(:))!/gamma2
+             v(:)= 0.0_pr
       
-         IF (problem_ID == 0) THEN !! Steepening test problem
-            CALL get_all_local_h (h_arr)
-            DO i=1,dim
-               hh(i) = MINVAL(h_arr(i,:))
-               CALL parallel_global_sum( REALMINVAL=hh(i) )
-            END DO
-            epsH = minval(hh)
+             DO i=1,nwlt
+                IF (x(i,1) <= -1.0) THEN !! post shock condition:
+                   
+                   rho1(i) = 0.0_pr
+                   rho2(i) = 1.672_pr!2.5439_pr
+                   v(i) =0.661_pr
+                   p(i) = 2.087_pr!/gamma2
+                   alpha(i) = 0.0_pr
+                   
+                END IF
+             END DO
+             !               
+             gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
+             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)         
+             
+             
+             u(:,n_var_den1) = rho1
+             u(:,n_var_den2) = rho2
+             u(:,n_var_den ) = rho1 + rho2
+             
+             u(:,n_var_alpha)= alpha
+             u(:,n_var_vel(1)) =(rho1+rho2)*v
+             u(:,n_var_vel(2)) = 0.0_pr
+             u(:,n_var_eng)    =  p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
+             !         
+          END IF
 
-            print*, 'epsH=' , epsH
-            ! Advection problem
-            fun1 = xR - sqrt( SUM(x(:,1:dim)**2,DIM=2) ) !! Dist function
-            fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(0.5_pr*epsH)))
+          IF (problem_ID == 2) THEN    ! Check steepening with v=0
+             CALL get_all_local_h (h_arr) 
+             h=MINVAL(h_arr(:,:))
+             CALL parallel_global_sum( REALMINVAL=h )
+             print*, 'h',h
+             
+             delta=2.0_pr 
+             radius= 1.0_pr
+             fun1(:) = radius - sqrt( x(:,1) **2 + x(:,2)**2  ) !! Dist function
+             ! alpha(:) = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1(:)/ ( sqrt(2.0_pr)/8.0_pr)) ) 
+             
+             alpha(:) = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1(:)/ ( sqrt(2.0_pr)/2.0_pr*h*delta)) ) 
+             rho1 = alpha*10.0!828.9_pr
+             rho2 = (1.0_pr-alpha)
 
-            p = 1.0_pr
-            rho1 = fun2*1.0_pr
-            rho2 = (1.0_pr-fun2)*0.5_pr
-            alpha = fun2
+             IF (St_calc .EQ. 0) THEN
+                p(:) = 1.0_pr
+             ELSE
+                p(:) = 1.0_pr + alpha(:)/We
+             END IF
 
-            v(:) = 1.0_pr
-            g_pi_inf = 0.0_pr;
-            gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-  !**********************************************************************  
-            ELSE IF (problem_ID == 101) THEN !! Steepening test problem
-              CALL get_all_local_h (h_arr)
-            DO i=1,dim
-               hh(i) = MINVAL(h_arr(i,:))
-               CALL parallel_global_sum( REALMINVAL=hh(i) )
-            END DO
-            epsH = minval(hh)
-!!$            c_eps=0.5_pr*sqrt(2.0_pr)
-           ! print*, 'epsH=' , epsH
-            ! Advection problem
-            
-            !fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(2.0_pr*epsH)))
-            !fun2  = 1.0_pr/(1.0_pr+exp(fun1/(4*epsH*c_eps)))
-            !fun1 = - x(:,2) !! Dist function
-            
-            fun1 = 1.0_pr - sqrt( SUM(x(:,1:dim)**2,DIM=2) ) !! Dist function
-           ! fun1 = xR - sqrt( (x(:,1)**2/2.0_pr)+(x(:,2)**2/1.0_pr) ) !! Dist function
-            !fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(8*epsH*c_eps)))
-            !fun2 = 1.0_pr - 0.5_pr*( 1.0_pr + tanh( -fun1/ ( C_eps*8.0_pr*epsH ) ) )
-            fun2 = 1.0_pr - 0.5_pr*(1.0_pr + TANH(-fun1/SQRT(2.0_pr)*8.0_pr))
-            
-            p = 1.0_pr
-!!$            p=fun2*(p+1.0_pr/Sc)+(1.0_pr-fun2)*p
-            rho1 = fun2*1000.0_pr
-            rho2 = (1.0_pr-fun2)*1.0_pr
-            alpha = fun2
-
-            v(:) = -1.0_pr
-           !print*, 'I am here and v(50)' , v(50)
-            g_pi_inf = 0.0_pr
-            gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-           !*********************************************************************
-         ELSE IF(problem_ID == 4) THEN ! 2D Helium bubble model
-            
-            fun1 = 1.0_pr - SQRT((x(:,1) - 40.0_pr)**2 + (x(:,2) - 4.0_pr)**2)
-            fun1 = 1.0_pr - 0.5_pr*(1.0_pr + TANH(-fun1/SQRT(2.0_pr)*10.0_pr))
-
-            fun2 = 0.5_pr + 0.5_pr*TANH((x(:,1) - 45.0_pr)*10.0_pr)
-
-            alpha = 0.0_pr*fun2 + fun1
-
-            !!rho1 = 0.0_pr + fun1*0.158_pr/1.204_pr
-            rho1 = 0.0_pr + fun1*998.0_pr/1.204_pr
-            rho2 = fun2*2.11111111_pr + (1.0_pr - fun2)*1.0_pr - fun1*1.0_pr
-
-            p = fun2*2.142857142_pr + (1.0_pr - fun2)*0.714285714_pr
- 
-            v = 0.0_pr*fun1 + fun2*(-0.8671099477_pr)
-!!$            DO i=1,nwlt
-!!$               IF (x(i,1) > 10.0_pr) THEN !! post shock condition:
-!!$                  
-!!$                  rho2(i) = 2.111111_pr
-!!$                  rho1(i) = 0.0_pr
-!!$                  v(i) = -0.86706_pr
-!!$                  alpha(i) = 0.0_pr;
-!!$                  p(i) = 2.142857_pr
-!!$                  
-!!$               ELSE IF ((x(i,1) - 5.0_pr)**2 + x(i,2)**2 .LT. 2.5_pr**2 ) THEN !! bubble
-!!$                  
-!!$                  rho1(i) = 0.158_pr/1.204_pr 
-!!$                  rho2(i) = 0.061_pr/1.204_pr
-!!$                  v(i) = 0.0_pr;
-!!$                  p(i) = 0.714289_pr
-!!$                  alpha(i) = 1.0_pr
-!!$                  
-!!$               ELSE
-!!$                  !! pre shock conditions
-!!$                  rho2(i) = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
-!!$                  rho1(i) = 0.0_pr
-!!$                  v(i) = 0.0_pr 
-!!$                  alpha(i) = 0.0_pr !! here alpha is alpha1
-!!$                  p(i)     = 0.714289_pr
-!!$                  
-!!$               END IF
-!!$            END DO
-            
-            !! find the gamma and gamma*pi_inf
-            gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-        
-         ELSE IF (problem_ID == 5) THEN !! Collapse of air-cavity in water
-            rC = SQRT((x(:,1)-4.375_pr)**2+x(:,2)**2)
-            rC = 0.5_pr*(1.0_pr+TANH((rC-1.0_pr)/0.001_pr))
-            
-            DO i=1,nwlt
-               IF (x(i,1) .LE. 1.0_pr) THEN !! pre- shock condition:    
-                  rho2(i) = 1.32365_pr
-                  rho1(i) = 0.0_pr
-                  v(i) = 68.52_pr
-                  alpha(i) = 1.0_pr
-                  p(i) = 1.915_pr*1E4
-                  
-               ELSE 
-                  rho2(i)= 0.999*rC(i)
-                  rho1(i) = 1E-3*(1.0_pr - rC(i))                   
-                  v(i) = 0.0_pr;
-                  p(i) = 1.0_pr
-                  alpha(i) = rC(i)   
-               END IF
-            END DO
-            
-            !! find the gamma and gamma*pi_inf
-            gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-            
-         ELSE IF (problem_ID == 6) THEN !! Shock bubble interaction in 2D, Meng and Colonius
-            
-            DO i=1,nwlt
-               IF (x(i,1) > 15.0_pr) THEN !! post shock condition:
-                  
-                  rho2(i) = 2.5439_pr
-                  rho1(i) = 0.0_pr
-                  v(i) = -0.9946_pr
-                  alpha(i) = 0.0_pr;
-                  p(i) = 2.1428_pr
-                  
-               ELSE IF ((x(i,1) - 10.0_pr)**2 + x(i,2)**2 .LT. 1.0_pr**2 ) THEN !! bubble
-                  
-                  rho1(i) = 828.215_pr!!998.0_pr 
-                  rho2(i) = 0.0_pr
-                  v(i) = 0.0_pr;
-                  p(i) = 0.714289_pr
-                  alpha(i) = 1.0_pr
-                  
-               ELSE
-                  !! pre shock conditions
-                  rho2(i) = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
-                  rho1(i) = 0.0_pr
-                  v(i) = 0.0_pr 
-                  alpha(i) = 0.0_pr !! here alpha is alpha1
-                  p(i)     = 0.714289_pr
-                  
-               END IF
-            END DO
-            
-            !! find the gamma and gamma*pi_inf
-            gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
-            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)         
-         END IF
-!!$ General problem set up for all cases in 2D !!$
-         u(:,n_var_den ) = rho1 + rho2
-         u(:,n_var_den1) = rho1
-         u(:,n_var_den2) = rho2
-         
-         u(:,n_var_alpha)= alpha
-         u(:,n_var_vel(1)) = (rho1+rho2)*v
-         u(:,n_var_vel(2)) = 0.0_pr!!(rho1+rho2)*v !! 0.0_pr
-         u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
-         
-      END IF
-   END IF
-
-!!$   DO i=1,5
-!!$      CALL steepen
-!!$   END DO
-!!$
-!!$   fun2 = u(:,n_var_alpha)
-!!$
-!!$
-!!$   !! for a circle
-!!$   p = 1.0_pr
-!!$   alpha = fun2
-         
-!!$   g_pi_inf = 0.0_pr;
-!!$   gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
-!!$   g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
-!!$   u(:,n_var_eng)    = p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/u(:,n_var_den)
-   
-
- END SUBROUTINE user_initial_conditions
+             v(:)= 0.0_pr!!0.5_pr!!1.0_pr!!0.661_pr
+             
+             gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
+             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)         
+             
+             
+             u(:,n_var_den1) = rho1
+             u(:,n_var_den2) = rho2
+             u(:,n_var_den ) = rho1 + rho2
+             
+             u(:,n_var_alpha)= alpha
+             u(:,n_var_vel(1)) =(rho1+rho2)*v
+             u(:,n_var_vel(2)) = 0.0_pr
+             
+             print*, u(30,n_var_vel(1)),u(30,n_var_vel(2))
+             u(:,n_var_eng)    =  p*gamma + g_pi_inf + 0.5_pr*(u(:,n_var_vel(2))**2+u(:,n_var_vel(1))**2)/(rho1+rho2)
+             
+          END IF
+       END IF
+    END IF
+    
+  END SUBROUTINE user_initial_conditions
 
   !--********************************  
   ! Arguments
@@ -1009,20 +789,35 @@ SUBROUTINE user_setup_pde (VERB)
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER :: i, j, ie, shift
     INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (dim+5,ng,dim) :: du, d2u
-
+    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+1,nwlt,dim) :: duF, duB,d2uFX,d2uFY
     !
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F  ! Flux terms
     REAL (pr), DIMENSION (ng,dim+2) :: v             ! velocity components + temp + alpha
-    REAL (pr), DIMENSION (ng) :: p,pDum              ! pressures
+    REAL (pr), DIMENSION (ng) :: p,pDum,muT              ! pressures
     REAL (pr), DIMENSION (ng,n_integrated) :: S      ! Source terms
     REAL (pr), DIMENSION (ng) :: c                   ! User speed of sound
-    
+    REAL (pr), DIMENSION(nwlt,dim+1) :: Fd
+
+!!$    REAL (pr), DIMENSION (dim*dim,nwlt,dim) :: duF, duB,d2uFX,d2uFY
+!!$    REAL (pr), DIMENSION(nwlt,dim*dim) :: tau
+
+    REAL (pr), DIMENSION (ng) :: muT_FavX,muT_FavY,muT_BavX,muT_BavY   !! Forwarded values
+    REAL (pr), DIMENSION(nwlt,dim) :: du_FXshifted_Cdiff, du_FYshifted_Cdiff, du_BXshifted_Cdiff, du_BYshifted_Cdiff
+
+    REAL (pr), DIMENSION (ng) :: muT_Xshifted,muT_Yshifted   !! Forwarded values
+    REAL (pr), DIMENSION(nwlt,dim) :: du_Xshifted_Bdiff, du_Yshifted_Bdiff,u_FXshifted,u_FYshifted,u_BXshifted,u_BYshifted
+
+
+    REAL (pr), DIMENSION(nwlt,dim+1) :: SRC_ST
+    REAL (pr), DIMENSION(nwlt) :: fkappa
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
     ! Setting up pressure from the general EOS function
     CALL user_eos (u_integrated, u_integrated, ne, ng, p, pDum, c)
-
+    CALL get_all_local_h (h_arr)
     ! Finding the velocities and total density
     v(:,1) = u_integrated(:,n_var_den1) + u_integrated(:,n_var_den2) !! Total density
     
@@ -1030,6 +825,18 @@ SUBROUTINE user_setup_pde (VERB)
     DO i=1,dim 
        v(:,i+1) = u_integrated(:,n_var_vel(i))/v(:,1) ! u_i
     END DO
+
+    v(:,1) = u_integrated(:,n_var_alpha) !! alpha needed for ST function
+
+    CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim), d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
+
+    !! CALCULATE the fluxed and source terms for surface tension
+    SRC_ST(:,:) = 0.0_pr
+    fkappa = 0.0_pr
+    IF (ST_calc .EQ. 1) CALL Surface_Tension(v,SRC_ST,fkappa)
+
+    
+    v(:,1) = u_integrated(:,n_var_den1) + u_integrated(:,n_var_den2) !! FIX later it was causing problem for ST function
 
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
@@ -1049,10 +856,99 @@ SUBROUTINE user_setup_pde (VERB)
        ! Quasi Conservative Level set advection equation
        F(:,n_var_alpha,j) = u_integrated(:,n_var_alpha)*v(:,j+1)
     END DO
-    CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim), d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
+
+    !
+    !--Form right hand side of NS equations
+    !
+
+    Fd(:,:) = 0.0_pr
+    muT(:) = u_integrated(:,n_var_alpha) + (1.0_pr - u(:,n_var_alpha))*mu21
+
+    IF (NS .EQ. 10 .AND. dim .EQ. 2) THEN
+       
+       !! Central flux based Transport terms (Finite volume like)
+       CALL c_diff_fast(v(:,1:dim+1), duF(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, 4, 10, dim+1, 1, dim+1)
+       CALL c_diff_fast(v(:,1:dim+1), duB(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, 2, 10, dim+1, 1, dim+1)
+       
+       !! intermediate variables "pay attention how you pass the variables to c_diff_fast"
+       
+       !!$ Backward-Forward Y-direction shifting and averaging
+       Fd(:,1) = du(2,:,1)
+       Fd(:,2) = du(3,:,1)
+       !! FORWARD
+       CALL c_diff_fast(Fd(:,1:dim), d2uFX(1:dim,:,1:dim), d2u(1:dim,:,1:dim), j_lev, ng, 4, 10, dim, 1, dim)
+       du_FYshifted_Cdiff(:,1) = du(2,:,1) + d2uFX(1,:,2)*h_arr(2,:)/2.0_pr
+       du_FYshifted_Cdiff(:,2) = du(3,:,1) + d2uFX(2,:,2)*h_arr(2,:)/2.0_pr
+       !! BACKWARD
+       CALL c_diff_fast(Fd(:,1:dim), d2uFX(1:dim,:,1:dim), d2u(1:dim,:,1:dim), j_lev, ng, 2, 10, dim, 1, dim)
+       du_BYshifted_Cdiff(:,1) = du(2,:,1) - d2uFX(1,:,2)*h_arr(2,:)/2.0_pr
+       du_BYshifted_Cdiff(:,2) = du(3,:,1) - d2uFX(2,:,2)*h_arr(2,:)/2.0_pr
+       
+       !!$ Backward-Forward X-direction shifting and averaging
+       Fd(:,1) = du(2,:,2)
+       Fd(:,2) = du(3,:,2)
+       !! FORWARD
+       CALL c_diff_fast(Fd(:,1:dim), d2uFX(1:dim,:,1:dim), d2u(1:dim,:,1:dim), j_lev, ng, 4, 10, dim, 1, dim)
+       du_FXshifted_Cdiff(:,1) = du(2,:,2) + d2uFX(1,:,1)*h_arr(1,:)/2.0_pr
+       du_FXshifted_Cdiff(:,2) = du(3,:,2) + d2uFX(2,:,1)*h_arr(1,:)/2.0_pr
+       !! BACKWARD
+       CALL c_diff_fast(Fd(:,1:dim), d2uFX(1:dim,:,1:dim), d2u(1:dim,:,1:dim), j_lev, ng, 2, 10, dim, 1, dim)
+       du_BXshifted_Cdiff(:,1) = du(2,:,2) - d2uFX(1,:,1)*h_arr(1,:)/2.0_pr
+       du_BXshifted_Cdiff(:,2) = du(3,:,2) - d2uFX(2,:,1)*h_arr(1,:)/2.0_pr
+
+       !!$ Shift velocities for energy terms
+       u_FXshifted(:,1) = v(:,2) + duF(2,:,1)*h_arr(1,:)/2.0_pr
+       u_FXshifted(:,2) = v(:,3) + duF(3,:,1)*h_arr(1,:)/2.0_pr
+       u_FYshifted(:,1) = v(:,2) + duF(2,:,2)*h_arr(2,:)/2.0_pr
+       u_FYshifted(:,2) = v(:,3) + duF(3,:,2)*h_arr(2,:)/2.0_pr
+
+       u_BXshifted(:,1) = v(:,2) - duB(2,:,1)*h_arr(1,:)/2.0_pr
+       u_BXshifted(:,2) = v(:,3) - duB(3,:,1)*h_arr(1,:)/2.0_pr
+       u_BYshifted(:,1) = v(:,2) - duB(2,:,2)*h_arr(2,:)/2.0_pr
+       u_BYshifted(:,2) = v(:,3) - duB(3,:,2)*h_arr(2,:)/2.0_pr
+
+       !! Shift and average alpha for transport terms ( physical viscosity)
+       muT_FavX(:) = muT(:) + h_arr(1,:)*duF(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       muT_FavY(:) = muT(:) + h_arr(2,:)*duF(1,:,2)/2.0_pr*(1.0_pr - mu21)
+
+       muT_BavX(:) = muT(:) - h_arr(1,:)*duB(1,:,1)/2.0_pr*(1.0_pr - mu21)
+       muT_BavY(:) = muT(:) - h_arr(2,:)*duB(1,:,2)/2.0_pr*(1.0_pr - mu21)
+
+       !! X-momentum Diagonal terms
+       Fd(:,1) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*muT_FavX(:) - duB(2,:,1)*muT_BavX(:))  - &
+                                   2.0_pr*(du_FXshifted_Cdiff(:,2)*muT_FavX(:) - du_BXshifted_Cdiff(:,2)*muT_BavX(:)))/h_arr(1,:)
+
+       Fd(:,3) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(2,:,1)*muT_FavX(:)*u_FXshifted(:,1)  - duB(2,:,1)*muT_BavX(:)*u_BXshifted(:,1))  - &
+                                   2.0_pr*(du_FXshifted_Cdiff(:,2)*muT_FavX(:)*u_FXshifted(:,1) - du_BXshifted_Cdiff(:,2)*muT_BavX(:)*u_BXshifted(:,1)))/h_arr(1,:)
+
+       !! Y-momentum Diagonal terms
+       Fd(:,2) = 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*muT_FavY(:) - duB(3,:,2)*muT_BavY(:))  - &
+                                   2.0_pr*(du_FYshifted_Cdiff(:,1)*muT_FavY(:) - du_BYshifted_Cdiff(:,1)*muT_BavY(:)))/h_arr(2,:)
+       
+       Fd(:,3) = Fd(:,3) + 1.0_pr/3.0_pr/Re*(4.0_pr*(duF(3,:,2)*muT_FavY(:)*u_FXshifted(:,2) - duB(3,:,2)*muT_BavY(:)*u_BXshifted(:,2))  - &
+                                   2.0_pr*(du_FYshifted_Cdiff(:,1)*muT_FavY(:)*u_FXshifted(:,2) - du_BYshifted_Cdiff(:,1)*muT_BavY(:)*u_BXshifted(:,2)))/h_arr(2,:)
+
+       !! Off-diagonal terms X-momentum terms
+       Fd(:,1) =  Fd(:,1) + 1.0_pr/Re*(muT_FavY(:)*du_FYshifted_Cdiff(:,2) - muT_BavY(:)*du_BYshifted_Cdiff(:,2) + & 
+                                       muT_FavY(:)*duF(2,:,2) - muT_BavY(:)*duB(2,:,2))/h_arr(2,:)
+       
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(muT_FavY(:)*du_FYshifted_Cdiff(:,2)*u_FYshifted(:,1) - muT_BavY(:)*du_BYshifted_Cdiff(:,2)*u_BYshifted(:,1) + & 
+                                      muT_FavY(:)*duF(2,:,2)*u_FYshifted(:,1) - muT_BavY(:)*duB(2,:,2)*u_BYshifted(:,1))/h_arr(2,:)
+       !! Off-diagonal terms Y-momentum terms
+       Fd(:,2) = Fd(:,2) + 1.0_pr/Re*(muT_FavX(:)*du_FXshifted_Cdiff(:,1) - muT_BavX(:)*du_BXshifted_Cdiff(:,1) + & 
+                                      muT_FavX(:)*duF(3,:,1) - muT_BavX(:)*duB(3,:,1))/h_arr(1,:)
+
+       Fd(:,3) = Fd(:,3) + 1.0_pr/Re*(muT_FavX(:)*du_FXshifted_Cdiff(:,1)*u_FXshifted(:,2) - muT_BavX(:)*du_BXshifted_Cdiff(:,1)*u_BXshifted(:,2) + & 
+                                      muT_FavX(:)*duF(3,:,1)*u_FXshifted(:,2) - muT_BavX(:)*duB(3,:,1)*u_BXshifted(:,2))/h_arr(1,:) 
+       
+    END IF
 
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
+
+    S(:,n_var_vel(1:dim)) = Fd(:,1:dim)/Re + SRC_ST(:,1:2)
+    S(:,n_var_eng) = Fd(:,dim+1)/Re + SRC_ST(:,3)
+    
     DO j=1,dim
        S(:,n_var_alpha) = S(:,n_var_alpha) + u_integrated(:,n_var_alpha)*du(j+1,:,j)
     END DO
@@ -1077,7 +973,8 @@ SUBROUTINE user_setup_pde (VERB)
     ! Create flux limiter/diffusion for current solution iteration
     IF (hypermodel /= 0) THEN
        c = user_sound_speed(u_integrated,n_integrated,ng)
-       CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
+       !!CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
+       CALL hyper_pre_process_new(u_integrated,ng,n_integrated,c,fkappa)
        CALL hyperbolic(u_integrated, ng, user_rhs)
     END IF
 
@@ -1201,12 +1098,14 @@ SUBROUTINE user_setup_pde (VERB)
     call input_real ('pi_inf2',pi_inf2,'stop',' pi_inf2: for stiffend-gas eos')
     call input_integer ('problem_ID',problem_ID,'stop','Problem ID number')
     call input_integer ('STEEPEN_flag',STEEPEN_flag,'stop','flag for steepening')
-
+    call input_integer ('ST_calc',ST_calc,'stop','flag for steepening')
+    call input_integer ('NS',NS,'stop','flag for navier stokes')
+    call input_real ('mu21',mu21,'stop','mu21: mu2/mu1')
     call input_real('steepen_iter',steepen_iter,'stop','Steepening Iteration')
     call input_real('steepen_CFL',steepen_CFL,'stop','Steepening CFL')
     call input_real ('Re',Re,'stop',' Re: Reynolds number')
     call input_real ('Pra',Pra,'stop', ' Pra: Prandtle number')
-    call input_real ('Sc',Sc,'stop',' Sc: Schmidt number')
+    call input_real ('We',We,'stop',' We: Weber Number')
     call input_real ('m_visc',m_visc,'stop','power law for visc')
     call input_real ('xL',xL,'stop',' xL: left boundary for heat addition')
     call input_real ('xR',xR,'stop',' xR: right boundary for heat addition')
@@ -1224,7 +1123,7 @@ SUBROUTINE user_setup_pde (VERB)
     CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
 
     u(:,n_var_pressure) = p(:)
-    u(:,n_var_temp)     =  pDum(:) !!$p(:)/(u(:,n_var_den1)+u(:,n_var_den2)*(2.0_pr - 1.0_pr-1.0_pr*u(:,n_var_alpha)))
+    !u(:,n_var_temp)     =  pDum(:) !!$p(:)/(u(:,n_var_den1)+u(:,n_var_den2)*(2.0_pr - 1.0_pr-1.0_pr*u(:,n_var_alpha)))
     u(:,n_var_dentot)   = u(:,n_var_den1) + u(:,n_var_den2)
    
   END SUBROUTINE user_additional_vars
@@ -1391,16 +1290,264 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
-
+    
+    
+!!$    u(:,n_var_den1) = MAX(0.0_pr,u(:,n_var_den1))
+!!$    u(:,n_var_den2) = MAX(0.0_pr,u(:,n_var_den2))
+!!$
+!!$    u(:,n_var_den) = u(:,n_var_den1) + u(:,n_var_den2)
+    
   END SUBROUTINE user_post_process
+
+
+
+
+
+
+
+!! *** SURFACE TENSION *** !!
+  SUBROUTINE Surface_Tension(u_ST,SRC,fkappa) 
+    USE precision
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    
+    REAL (pr), DIMENSION(nwlt,dim+1), INTENT(OUT) :: SRC !! source terms for x-y momentum and energy
+    REAL (pr), DIMENSION(nwlt), INTENT(OUT):: fkappa !! filtered curvature output
+    REAL (pr), DIMENSION(nwlt,dim+1), INTENT(IN) :: u_ST
+    
+    REAL (pr), DIMENSION (nwlt) :: kappa,kappaU,kappaV,Filt_kappa,Filt_kappa_nom
+    REAL (pr), DIMENSION (nwlt) :: kappaFx,kappaBx,kappaBy,kappaFy,kappaFxFy,kappaFxBy,kappaBxFy,kappaBxBy
+    REAL (pr), DIMENSION (nwlt,dim) :: dkappaF,dkappaB
+    
+    REAL (pr), DIMENSION (nwlt) :: alphaFx,alphaFy,alphaBx,alphaBy,alphaFxFy,alphaFxBy,alphaBxBy,alphaBxFy
+    REAL (pr), DIMENSION (nwlt,dim) :: dalphac,ddalphac,dalphaB,dalphaF
+
+    INTEGER :: i
+    REAL (pr), PARAMETER ::  meps=1E-16,lpsi = 1
+    REAL (pr) :: alpha_w
+    !!REAL (pr), DIMENSION (nwlt) :: alpha_x,alpha_y    !!,factor_c
+    REAL (pr), DIMENSION (nwlt)  :: alpha_x,alpha_y    !!,factor_c
+    REAL (pr), DIMENSION (nwlt)  :: alpha,psi,nx,ny,factor_c
+    REAL (pr), DIMENSION (nwlt,dim) ::  ddu,dpsi_c,dalpha_c,nxx,nyy,dkappa
+
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    !!** for new surface tension
+!!$    REAL (pr), DIMENSION(nwlt,dim) :: dpsiF,dpsiB,magkappaX,magkappaY,dpsiC
+!!$    REAL (pr), DIMENSION(dim,nwlt,dim) :: d2psiF,d2psiB
+!!$    REAL (pr), DIMENSION(nwlt) :: dpsiFXshifted,dpsiBXshifted,dpsiBYshifted,dpsiFYshifted
+    !!************************************************************************************
+
+    CALL get_all_local_h (h_arr)
+   !! Alpha and Psi calculations
+    alpha(:) = u_ST(:,1)
+    alpha_w = 0.1_pr
+
+    alpha = MIN(1.0_pr,alpha)
+    alpha = MAX(0.0_pr,alpha)
+
+    !! ***** DEBUGGING **** !!
+    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+meps)
+
+
+!!***************************** START of OLD SURFACE TENSION
+
+    !! 4th order central derivatives
+    !! CALL c_diff_fast(alpha, dalpha_c(:,:), ddu(:,:),j_lev, nwlt, 1, 10, 1, 1, 1)  
+    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 1, 10, 1, 1, 1)   
+    
+    !! Find derivative of alpha based on Psi terms
+    factor_c(:) = 1.0_pr/alpha_w*( alpha(:)*(1.0_pr- alpha(:)))**(1.0_pr-alpha_w)*( alpha(:)**alpha_w + (1.0_pr-alpha(:))**alpha_w )**2 
+
+
+    alpha_x(:)=dpsi_c(:,1)!*factor_c(:)
+    alpha_y(:)=dpsi_c(:,2)!*factor_c(:)
+    
+    nx(:) = alpha_x/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
+    ny(:) = alpha_y/(sqrt(alpha_x*alpha_x + alpha_y*alpha_y ) + meps )
+    
+    CALL c_diff_fast(nx, nxx(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
+    CALL c_diff_fast(ny, nyy(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1)  
+    
+    kappa(:) =  nxx(:,1) + nyy(:,2)
+    kappa = -1.0_pr*kappa
+!!$
+!!$
+!!$ filter kappa --> makes zero 
+!!$    DO i=1,nwlt
+!!$       IF(alpha(i)*(1.0_pr - alpha(i)) < 0.001_pr) THEN          
+!!$          kappa(i) = 0.0_pr  
+!!$       END IF
+!!$    END DO
+
+    !!$ if factor_c != 1 then we are using psi otherwise it is phi
+    !!$ get back to alpha
+
+!!****************************** START of NEW SURFACE TENSION
+!!$    CALL c_diff_fast(psi, dpsiF, ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)  
+!!$    CALL c_diff_fast(psi, dpsiB, ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)
+!!$    CALL c_diff_fast(psi, dpsiC, ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1)
+!!$
+!!$    CALL c_diff_fast(dpsiC, d2psiF, ddu(:,:), j_lev, nwlt, 4, 10, 2, 1, 2)  
+!!$    CALL c_diff_fast(dpsiC, d2psiB, ddu(:,:), j_lev, nwlt, 2, 10, 2, 1, 2)
+!!$    
+!!$    dpsiFXshifted(:) = dpsiC(:,2) + d2psiF(2,:,1)*h_arr(1,:)/2.0_pr
+!!$    dpsiBXshifted(:) = dpsiC(:,2) - d2psiB(2,:,1)*h_arr(1,:)/2.0_pr
+!!$    dpsiFYshifted(:) = dpsiC(:,1) + d2psiF(1,:,2)*h_arr(2,:)/2.0_pr
+!!$    dpsiBYshifted(:) = dpsiC(:,1) - d2psiB(1,:,2)*h_arr(2,:)/2.0_pr
+!!$
+!!$    magkappaX(:,1) = SQRT(dpsiF(:,1)**2 + dpsiFXshifted(:)**2) + meps !! forward  ||Dalpha||_i+1/2
+!!$    magkappaX(:,2) = SQRT(dpsiB(:,1)**2 + dpsiBXshifted(:)**2) + meps !! backward ||Dalpha||_i-1/2    
+!!$    magkappaY(:,1) = SQRT(dpsiF(:,2)**2 + dpsiFYshifted(:)**2) + meps !! forward  ||Dalpha||_j+1/2
+!!$    magkappaY(:,2) = SQRT(dpsiB(:,2)**2 + dpsiBYshifted(:)**2) + meps !! backward ||Dalpha||_j-1/2
+!!$
+!!$    kappa =         ( dpsiF(:,1)/magkappaX(:,1) - dpsiB(:,1)/magkappaX(:,2) )/h_arr(1,:)
+!!$    kappa = kappa + ( dpsiF(:,2)/magkappaY(:,1) - dpsiB(:,2)/magkappaY(:,2) )/h_arr(2,:)
+!!$    
+!!$    kappa = -1.0_pr*kappa
+
+!!$ ****** FILTERING, 5point stencil ********
+
+    psi(:) = alpha(:)
+    !! SHIFTING alpha*(1-alpha)
+    !!alpha(:) = alpha(:)*(1.0_pr - alpha(:))
+    CALL c_diff_fast(alpha, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alpha, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+    
+    alphaFx(:) = alpha(:) + dalphaF(:,1)*h_arr(1,:) !! alpha in i+1
+    alphaFy(:) = alpha(:) + dalphaF(:,2)*h_arr(2,:) !! alpha in j+1
+    
+    alphaBx(:) = alpha(:) - dalphaB(:,1)*h_arr(1,:) !! alpha in i-1
+    alphaBy(:) = alpha(:) - dalphaB(:,2)*h_arr(2,:) !! alpha in j-1
+    
+    CALL c_diff_fast(alphaFx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alphaFx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+
+    alphaFxFy = alphaFx + dalphaF(:,2)*h_arr(2,:)
+    alphaFxBy = alphaFx - dalphaB(:,2)*h_arr(2,:)
+
+    CALL c_diff_fast(alphaBx, dalphaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+    CALL c_diff_fast(alphaBx, dalphaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+
+    alphaBxFy = alphaBx + dalphaF(:,2)*h_arr(2,:)
+    alphaBxBy = alphaBx - dalphaB(:,2)*h_arr(2,:)
+ !!! Find the weights
+    alphaFx(:) = alphaFx(:)*(1.0_pr - alphaFx(:))
+    alphaFy(:) = alphaFy(:)*(1.0_pr - alphaFy(:))
+
+    alphaBx(:) = alphaBx(:)*(1.0_pr - alphaBx(:))
+    alphaBy(:) = alphaBy(:)*(1.0_pr - alphaBy(:))
+
+    alphaFxFy(:) = alphaFxFy(:)*(1.0_pr - alphaFxFy(:)) 
+    alphaFxBy(:) = alphaFxBy(:)*(1.0_pr - alphaFxBy(:))
+
+    alphaBxFy(:) = alphaBxFy(:)*(1.0_pr - alphaBxFy(:))
+    alphaBxBy(:) = alphaBxBy(:)*(1.0_pr - alphaBxBy(:))
+!!$
+    alpha(:)   = alpha(:)*(1.0_pr - alpha(:))
+!!$
+!!$ !!$ Capping the interpolated values!!
+    alpha = MAX(alpha,0.0_pr)
+    alpha = MIN(alpha,0.25_pr)
+!!$
+    alphaFx = MAX(alphaFx,0.0_pr)
+    alphaFx = MIN(alphaFx,0.25_pr)
+    
+    alphaFy = MAX(alphaFy,0.0_pr)
+    alphaFy = MIN(alphaFy,0.25_pr)
+
+    alphaBx = MAX(alphaBx,0.0_pr)
+    alphaBx = MIN(alphaBx,0.25_pr)
+
+    alphaBy = MAX(alphaBy,0.0_pr)
+    alphaBy = MIN(alphaBy,0.25_pr)
+
+    alphaFxFy = MAX(alphaFxFy,0.0_pr)
+    alphaFxFy = MIN(alphaFxFy,0.25_pr)
+    
+    alphaFxBy = MAX(alphaFxBy,0.0_pr)
+    alphaFxBy = MIN(alphaFxBy,0.25_pr)
+
+    alphaBxFy = MAX(alphaBxFy,0.0_pr)
+    alphaBxFy = MIN(alphaBxFy,0.25_pr)
+
+    alphaBxBy = MAX(alphaBxBy,0.0_pr)
+    alphaBxBy = MIN(alphaBxBy,0.25_pr)
+
+    Filt_kappa = kappa
+
+    !!u(:,n_var_pressure) = kappa(:)
+!!$    DO i=1,5
+!!$       CALL local_lowpass_filt (Filt_kappa, j_lev, n, 1, 1, 1, 1, 1, .FALSE.) 
+!!$    END DO
+
+ !!$ SHIFTING kappa
+    DO i=1,10
+
+       CALL c_diff_fast(Filt_kappa, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(Filt_kappa, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaFx(:) = Filt_kappa(:) + dkappaF(:,1)*h_arr(1,:) !! kappa in i+1
+       kappaFy(:) = Filt_kappa(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in j+1
+       
+       kappaBx(:) = Filt_kappa(:) - dkappaB(:,1)*h_arr(1,:) !! kappa in i-1
+       kappaBy(:) = Filt_kappa(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in j-1
+
+       CALL c_diff_fast(kappaFx,dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(kappaFx,dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaFxFy(:) = kappaFx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i+1,j+1
+       kappaFxBy(:) = kappaFx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i+1,j-1
+
+       CALL c_diff_fast(kappaBx, dkappaF, ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1)  
+       CALL c_diff_fast(kappaBx, dkappaB, ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1)
+       
+       kappaBxFy(:) = kappaBx(:) + dkappaF(:,2)*h_arr(2,:) !! kappa in i-1,j+1
+       kappaBxBy(:) = kappaBx(:) - dkappaB(:,2)*h_arr(2,:) !! kappa in i-1,j-1
+       
+       !! Nomerator
+       Filt_kappa_nom(:) = 0.0_pr
+
+       Filt_kappa_nom(:) = alpha(:)*Filt_kappa(:) + alphaFx(:)*kappaFx(:)+ alphaFy(:)*kappaFy(:)+ &
+            alphaBx(:)*kappaBx(:)+ alphaBy(:)*kappaBy(:)
+       
+       Filt_kappa_nom(:) = Filt_kappa_nom(:) + alphaFxFy(:)*kappaFxFy + alphaFxBy(:)*kappaFxBy &
+            + alphaBxFy(:)*kappaBxFy + alphaBxBy(:)*kappaBxBy
+ 
+       !! Nomerator/Denomerator
+       Filt_kappa(:) = Filt_kappa_nom(:)/(alpha(:) + alphaFx(:) + alphaFy(:) +  alphaBx(:) + alphaBy(:) + &
+                                                     alphaFxFy(:) + alphaFxBy(:) + alphaBxFy(:) +  alphaBxBy(:) + meps)
+       
+    END DO
+
+    kappa = Filt_kappa
+
+!!$ ***** WRITING KAPPA ****** !!$
+    !! *** debugging *** !!
+    u(:,n_var_temp) = kappa(:)
+!!$************************************
+
+
+    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1)   
+    !! DAN's method to calcualte the source terms
+    !!FLX(:,:) = 0.0_pr
+
+    SRC(:,1) = kappa*dpsi_c(:,1)/We
+    SRC(:,2) = kappa*dpsi_c(:,2)/We
+    SRC(:,3) = kappa*(dpsi_c(:,1)*u_ST(:,2)+dpsi_c(:,2)*u_ST(:,3))/We
+
+    fkappa = kappa/We !! -sigma*kappa for hyperbolic solver
+
+  END SUBROUTINE Surface_Tension
 
 !!$ %%%%%%%%%%%%%% STEEPEN 5EQ. VERSION (Zahra Hosseinzadeh) %%%%%%%%%%%%%%%%%%% !!$
 
   SUBROUTINE steepen 
     IMPLICIT NONE
     ! Primitive variables
-    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, alpha, p, H
-     REAL (pr), DIMENSION (nwlt) :: rho1_0,rho2_0, alpha_0
+    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, alpha, p, H,Rmom1,Rmom2,Reng
+    REAL (pr), DIMENSION (nwlt) :: rho1_0,rho2_0, alpha_0
     REAL (pr), DIMENSION (nwlt,dim) :: vel
     REAL (pr), DIMENSION (nwlt) :: psi, myNorm, kappa, pDum, c,gamma,g_pi_inf
     REAL (pr), DIMENSION (nwlt,dim) :: normal
@@ -1411,9 +1558,9 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     REAL (pr) :: cfl
     REAL (pr) :: dtt
     REAL (pr) :: dS,sum1,sum0,sum_alpha,sum_alpha0
-   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-     
-   REAL (pr) :: Loss_alpha,Loss_rho1,Loss_rho2
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    REAL (pr) :: Loss_alpha,Loss_rho1,Loss_rho2
     ! Obtain primitive variables from Cons. Variables
     CALL conservative_to_primitive (u, u_prim)
     rho1 = u_prim(:,n_var_den1)
@@ -1423,66 +1570,53 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
     p = u_prim(:,n_var_p)
     alpha = u(:,n_var_alpha)
 
-    ! Calculate the normal vector
-    normal = normal_vector(alpha)
+!!$    ! Calculate the normal vector
+!!$    normal = normal_vector(alpha)
 
-alpha_0=alpha
-rho1_0=rho1
-rho2_0=rho2
-       
+    alpha_0=alpha
+    rho1_0=rho1
+    rho2_0=rho2
+
     ! Steepen rho and alpha
-    
+
     CALL get_all_local_h (h_arr)
     DO i=1,steepen_iter
-       
-       
-       
-       
-       
+
        ! Calculate the flux for rho and alpha
        F = steepen_flux(alpha,rho1,rho2,normal)
-       
+
        ! Calculate H
        H = tanh((alpha*(1.0_pr-alpha)/1E-2)**2);
 
        ! Calculate dt based on the CFL
        dtt = steepen_dt(steepen_CFL)
-       
+
        ! Calculate RHS
        rhs(:,:) = 0.0_pr
 
-!     
+       !     
 
        alpha = alpha - dtt*F(1,:)
        rho1  = rho1  + dtt*F(2,:)
-      rho2  = rho2  + dtt*F(3,:)
-!       
-       
-       
-     
+       rho2  = rho2  + dtt*F(3,:)
+       !       
+
+!!$       Rmom1 = dtt*(F(2,:) + F(3,:))*vel(:,1)
+!!$       Rmom2 = dtt*(F(2,:) + F(3,:))*vel(:,2)
+!!$       Reng  = 0.5_pr*(vel(:,1)**2 + vel(:,2)**2)*dtt*(F(2,:) + F(3,:))
+!!$       Reng  = Reng - p*(1.0_pr/(gamma2 - 1.0_pr) - 1.0_pr/(gamma1 - 1.0_pr) + gamma2*pi_inf2/(gamma2 - 1.0_pr) - gamma1*pi_inf1/(gamma1 - 1.0_pr))*dtt*F(1,:)
+
+
+
+
     END DO
-    
-    
 
-    DO i=1,2 
-      Loss_alpha=SUM(alpha_0(:)- alpha(:))
-      Loss_rho1 =SUM(rho1_0(:) - rho1(:))
-      Loss_rho2 =SUM(rho2_0(:) - rho2(:))
-      CALL parallel_global_sum( REAL=Loss_alpha)
-      CALL parallel_global_sum( REAL=Loss_rho1)
-      CALL parallel_global_sum( REAL=Loss_rho2)
-
-      dS=SUM((h_arr(1,:)*h_arr(2,:)*alpha*(1.0_pr-alpha)))
-      CALL parallel_global_sum( REAL=dS)
-      alpha = alpha + Loss_alpha*(alpha*(1.0_pr-alpha))*h_arr(1,:)*h_arr(2,:)/dS
-      rho1 = rho1 + Loss_rho1*(alpha*(1.0_pr-alpha))*h_arr(1,:)*h_arr(2,:)/dS
-      rho2 = rho2 + Loss_rho2*(alpha*(1.0_pr-alpha))*h_arr(1,:)*h_arr(2,:)/dS
-
-   END DO
-    
-!    ! Condition alpha so that 0 <= alpha <= 1
+    ! Condition alpha so that 0 <= alpha <= 1
     alpha = MIN(alpha,1.0_pr)
     alpha = MAX(alpha,0.0_pr)
+
+    rho1 = MAX(rho1,0.0_pr)
+    rho2 = MAX(rho2,0.0_pr)
 
     ! Convert primitive variables back to conservative
     u(:,n_var_den1) = rho1
@@ -1500,557 +1634,282 @@ rho2_0=rho2
     g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
 
     u(:,n_var_eng) = p*gamma + g_pi_inf + 0.5_pr*(SUM(u(:,n_var_vel(1:dim))**2,DIM=2))/(rho1+rho2)
-    
+
+
+    !! NEW method to steepen 
+
+!!$    u(:,n_var_alpha) = alpha
+!!$    u(:,n_var_den1) = rho1
+!!$    u(:,n_var_den2) = rho2
+!!$
+!!$    u(:,n_var_vel(1)) = u(:,n_var_vel(1)) + Rmom1
+!!$    u(:,n_var_vel(2)) = u(:,n_var_vel(2)) + Rmom2
+!!$    
+!!$    u(:,n_var_eng) =  u(:,n_var_eng) + Reng
+
+
   END SUBROUTINE steepen
 
   FUNCTION steepen_flux(alpha,rho1,rho2,normal)
     IMPLICIT NONE
+
     REAL (pr), DIMENSION (3,nwlt) :: steepen_flux,FD,FC
     INTEGER :: i
- !   INTEGER, PARAMETER :: meth=0
-!    REAL (pr), PARAMETER :: c_eps=0.5_pr
-!    REAL (pr), DIMENSION (3,nwlt,dim) :: du, d2u, du_for, du_back,duu, d2uu,du_R,du_L,d3u,d4u
-!    REAL (pr), DIMENSION (3,nwlt,dim) ::dux_back,dux_for,duy_back,duy_for
-!    REAL (pr), DIMENSION (nwlt,3) :: F  ! Flux terms
-!    REAL (pr), DIMENSION (nwlt) :: c    ! User speed of sound
-!    REAL (pr), DIMENSION (nwlt) :: alpha, rho1,rho2,dudy_Rx,dudy_Lx,dudx_Ry,dudx_Ly,Norm_RX,Norm_LX,Norm_Ry,Norm_Ly
 
-!    REAL (pr), DIMENSION (nwlt) :: nxf_RX,nyf_RX,nxf_LX,nyf_LX,nxf_RY,nyf_RY,nxf_LY,nyf_LY
-!    REAL (pr), DIMENSION (2,nwlt) :: drho_dy_Rx,drho_dy_Lx,drho_dx_Ry,drho_dx_Ly
 
     REAL (pr), DIMENSION (nwlt,dim) :: normal
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!new variables
-REAL (pr), PARAMETER ::  c_eps=0.5_pr*sqrt(2.0_pr), meps=1E-16,lpsi = 1
-!REAL (pr) :: alpha_w,alpha_shift_R, alpha_shift_L,alpha_R,alpha_L,FR,FL,Fc_rho1,Fc_rho2,FD_rho1,FD_rho2,H,F_D,F_C,factor_c 
-!REAL (pr), DIMENSION (nwlt) ::alpha, rho1,rho2, psi
+    REAL (pr), PARAMETER ::  c_eps=0.5_pr*sqrt(2.0_pr), meps=1E-16,lpsi = 1
+    REAL (pr) :: alpha_w  
+    REAL (pr), DIMENSION (nwlt)  ::alpha, rho1,rho2 
+    REAL (pr), DIMENSION (nwlt) :: psi
+    REAL (pr) :: F_D,eps,F_C,alpha_L,alpha_R
+    REAL (pr) :: factor_c,factor_L,factor_R,alpha_xL,alpha_yL,alpha_xR,alpha_yR
+    REAL(pr)::nyf_Lx,nxf_Lx,nyf_Rx,nxf_Rx
+    REAL (pr), DIMENSION (nwlt):: nxc,nyc
+    REAL(pr):: nxf_Ry,nyf_Ry,nxf_Ly,nyf_Ly,H,denum
+    REAL(pr):: fDx_rho,fDy_rho
 
-REAL (pr) :: alpha_w  
- REAL (pr), DIMENSION (nwlt)  ::alpha, rho1,rho2 
- REAL (pr), DIMENSION (nwlt) :: psi
- REAL (pr), DIMENSION (nwlt,dim) ::  dpsi_c,dpsi_L,dpsi_R,ddu
-REAL (pr), DIMENSION (nwlt,dim) ::  dalpha_c,drho1_c,drho2_c,dalpha2_c
-REAL (pr), DIMENSION (nwlt,dim) ::  dalpha_L,drho1_L,drho2_L
-REAL (pr), DIMENSION (nwlt,dim) ::  dalpha_R,drho1_R,drho2_R
-REAL (pr), DIMENSION (nwlt,dim) ::  d2_psi_yc_xR,d2_psi_yc_xL,d2_psi_xc_yR,d2_psi_xc_yL
-REAL (pr), DIMENSION (nwlt,dim) ::  d2_alpha_yc_xL,d2_alpha_yc_xR,d2_alpha_xc_yR,d2_alpha_xc_yL
-REAL (pr), DIMENSION (nwlt,dim) ::  d2_rho1_yc_xR,d2_rho1_yc_xL,d2_rho1_xc_yR,d2_rho1_xc_yL
-REAL (pr), DIMENSION (nwlt,dim) :: d2_rho2_yc_xR,d2_rho2_yc_xL,d2_rho2_xc_yR,d2_rho2_xc_yL
-REAL (pr) ::alpha_im1,alpha_ip1,alpha_L,alpha_R,FL,FR,F_C
-REAL (pr) :: factor_c,factor_L,factor_R, dpsi_yc_ip1,dpsi_yc_im1,alpha_xL,alpha_yL,alpha_xR,alpha_yR
-REAL(pr)::dalpha_yc_ip1,dalpha_yc_im1,nyf_Lx,nxf_Lx,nyf_Rx,nxf_Rx
-REAL (pr), DIMENSION (nwlt):: nxc,nyc
-REAL(pr):: mgradalphaR,mgradalphaL,F_D,flux_alpha_x,eps,flux_alpha_y
-REAL(pr):: alpha_jm1,alpha_jp1,dpsi_xc_jp1,dpsi_xc_jm1,dalpha_xc_jp1,dalpha_xc_jm1
-REAL(pr):: nxf_Ry,nyf_Ry,nxf_Ly,nyf_Ly
-REAL(pr)::drho1_yc_ip1,drho1_yc_im1,drho1_xc_jp1,drho1_xc_jm1,fDxR_rho1,fDxL_rho1,fDyR_rho1,fDyL_rho1
-REAL(pr):: FD_rho1,FC_rho1,H
-REAL(pr):: drho2_yc_ip1,drho2_yc_im1,drho2_xc_jp1,drho2_xc_jm1,fDxR_rho2, fDxL_rho2,fDyR_rho2,fDyL_rho2,FD_rho2,FC_rho2
-  
-alpha_w =0.1_pr
-alpha = MIN(alpha,1.0_pr)
-alpha = MAX(alpha,0.0_pr)
-psi= abs(alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w )+meps)
-psi = MAX(psi,0.0_pr)
-!!u(:,n_var_temp)=psi
-     
-     CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1) 
-     CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1) 
-     CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1) 
-     
-     CALL c_diff_fast(alpha, dalpha_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho1, drho1_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho2, drho2_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-     
-     CALL c_diff_fast(alpha, dalpha_L(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho1, drho1_L(:,:), ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho2, drho2_L(:,:), ddu(:,:),j_lev, nwlt, 2, 10, 1, 1, 1) 
-!     
-     CALL c_diff_fast(alpha, dalpha_R(:,:), ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho1, drho1_R(:,:), ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1) 
-     CALL c_diff_fast(rho2, drho2_R(:,:), ddu(:,:),j_lev, nwlt, 4, 10, 1, 1, 1) 
-     
-     CALL c_diff_fast(alpha*alpha, dalpha2_c(:,:),ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-     
-     !second derivatives for shift calculation
-     
-     !d2_psi_yc_xR(i,j)=( dpsi_c(i+1,j,2)- dpsi_c(i,j,2))/dx; %second forward derivetive of central derivative
-     CALL c_diff_fast(dpsi_c(:,2), d2_psi_yc_xR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_psi_yc_xR(:,1) 
-     !d2_psi_yc_xL(i,j)=( dpsi_c(i,j,2)- dpsi_c(i-1,j,2))/dx; %second backward derivetive of central derivative
-     CALL c_diff_fast(dpsi_c(:,2), d2_psi_yc_xL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_psi_yc_xL(:,1) 
-                                   
 
-     !d2_psi_xc_yR(i,j)=( dpsi_c(i,j+1,1)- dpsi_c(i,j,1))/dy;
-     CALL c_diff_fast(dpsi_c(:,1), d2_psi_xc_yR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_psi_xc_yR(:,2) 
-     ! d2_psi_xc_yL(i,j)=( dpsi_c(i,j,1)- dpsi_c(i,j-1,1))/dy;
-     CALL c_diff_fast(dpsi_c(:,1), d2_psi_xc_yL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_psi_xc_yL(:,2)
-        
 
+    REAL (pr), DIMENSION (nwlt,4) :: U
+    REAL (pr), DIMENSION (4,nwlt,dim) ::  dU_C,d2U,dU_B,dU_F
+    REAL (pr), DIMENSION (nwlt,3)  :: dF
+    REAL (pr), DIMENSION (nwlt,3)  :: dU_dx_RY_face,dU_dx_LY_face,dU_dy_RX_face,dU_dy_LX_face
+    REAL (pr), DIMENSION (4,nwlt,dim) :: d2U_C_FB
 
-   !d2_phi_yc_xR(i,j)=( dphi_c(i+1,j,2)- dphi_c(i,j,2))/dx; %second forward derivetive of central derivative
-     CALL c_diff_fast(dalpha_c(:,2), d2_alpha_yc_xR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_alpha_yc_xR(:,1) 
-     !d2_phi_yc_xL(i,j)=( dphi_c(i,j,2)- dphi_c(i-1,j,2))/dx; %second backward derivetive of central derivative
-     CALL c_diff_fast(dalpha_c(:,2), d2_alpha_yc_xL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_alpha_yc_xL(:,1) 
-                                   
 
-     !d2_phi_xc_yR(i,j)=( dphi_c(i,j+1,1)- dphi_c(i,j,1))/dy;
-     CALL c_diff_fast(dalpha_c(:,1), d2_alpha_xc_yR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_alpha_xc_yR(:,2) 
-     !  d2_phi_xc_yL(i,j)=( dphi_c(i,j,1)- dphi_c(i,j-1,1))/dy;
-     CALL c_diff_fast(dalpha_c(:,1), d2_alpha_xc_yL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_alpha_xc_yL(:,2)
-        
 
-!d2_rho_yc_xR(i,j)=( drho_c(i+1,j,2)- drho_c(i,j,2))/dx; %second forward derivetive of central derivative
-         CALL c_diff_fast(drho1_c(:,2), d2_rho1_yc_xR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_rho_yc_xR(:,1) 
-     !d2_rho_yc_xL(i,j)=( drho_c(i,j,2)- drho_c(i-1,j,2))/dx; %second backward derivetive of central derivative
-         CALL c_diff_fast(drho1_c(:,2), d2_rho1_yc_xL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_rho_yc_xL(:,1) 
-                                   
-
-     !d2_rho_xc_yR(i,j)=( drho_c(i,j+1,1)- drho_c(i,j,1))/dy;
-        CALL c_diff_fast(drho1_c(:,1), d2_rho1_xc_yR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_rho_xc_yR(:,2) 
-     !  d2_rho_xc_yL(i,j)=( drho_c(i,j,1)- drho_c(i,j-1,1))/dy;
-            CALL c_diff_fast(drho1_c(:,1), d2_rho1_xc_yL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_rho_xc_yL(:,2)
-        
-!d2_rho_yc_xR(i,j)=( drho_c(i+1,j,2)- drho_c(i,j,2))/dx; %second forward derivetive of central derivative
-         CALL c_diff_fast(drho2_c(:,2), d2_rho2_yc_xR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_rho_yc_xR(:,1) 
-     !d2_rho_yc_xL(i,j)=( drho_c(i,j,2)- drho_c(i-1,j,2))/dx; %second backward derivetive of central derivative
-         CALL c_diff_fast(drho2_c(:,2), d2_rho2_yc_xL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_rho_yc_xL(:,1) 
-                                   
-
-     !d2_rho_xc_yR(i,j)=( drho_c(i,j+1,1)- drho_c(i,j,1))/dy;
-        CALL c_diff_fast(drho2_c(:,1), d2_rho2_xc_yR(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1)!d2_rho_xc_yR(:,2) 
-     !  d2_rho_xc_yL(i,j)=( drho_c(i,j,1)- drho_c(i,j-1,1))/dy;
-            CALL c_diff_fast(drho2_c(:,1), d2_rho2_xc_yL(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1)!d2_rho_xc_yL(:,2)
-        
-CALL get_all_local_h (h_arr) 
-eps=c_eps*MINVAL(h_arr(:,:))!overall minimum
-!print*, 'eps=', eps
-
-DO i=1,nwlt
-! x-direction ================================================================================================ 
-   alpha_im1 = alpha(i) - h_arr(1,i)*dalpha_L(i,1)
-   alpha_ip1=  alpha(i) + h_arr(1,i)*dalpha_R(i,1)
-   
-   
-   
-   alpha_L = (alpha(i)+ alpha_im1)/2.0_pr
-   alpha_R= (alpha(i) + alpha_ip1)/2.0_pr
-   
-   alpha_L = MIN(alpha_L,1.0_pr)
-   alpha_L = MAX(alpha_L,0.0_pr)
-   
-   alpha_R = MIN(alpha_R,1.0_pr)
-   alpha_R = MAX(alpha_R,0.0_pr)
-   
-   FL=alpha_L*(1.0_pr-alpha_L)
-   FR=alpha_R*(1.0_pr-alpha_R)
- F_C=(FR-FL)/h_arr(1,i)
- 
-
-
-!F_C=((1-alpha(i))*dalpha_c(i,1)-dalpha2_c(i,1)/2.0_pr)
-
-    
-
-   IF(lpsi == 1) THEN
-           factor_c = (1.0_pr/alpha_w)*(( alpha(i)*(1.0_pr- alpha(i)))**(1.0_pr-alpha_w))*(( alpha(i)**alpha_w + (1.0_pr-alpha(i))**alpha_w )**2 )
-           factor_L =(1.0_pr/alpha_w)*(( alpha_L* (1.0_pr - alpha_L))**(1.0_pr-alpha_w))*((alpha_L**alpha_w   + (1.0_pr-alpha_L)**alpha_w )**2)
-           factor_R = (1.0_pr/alpha_w)*(( alpha_R* (1.0_pr - alpha_R))**(1.0_pr-alpha_w))*((alpha_R**alpha_w   + (1.0_pr-alpha_R)**alpha_w )**2)
-         
-          
-
-
-        ! Shift the central y-derivetives in x direction
-            dpsi_yc_ip1=dpsi_c(i,2)+h_arr(1,i)*d2_psi_yc_xR(i,1)
-            dpsi_yc_im1=dpsi_c(i,2)-h_arr(1,i)*d2_psi_yc_xL(i,1)
-            
-            
-            !face derivatives
-            !face derivatives in x faces
-            ! left face
-            alpha_xL = factor_L*dpsi_L(i,1)
-            alpha_yL = factor_L*(dpsi_c(i,2)+dpsi_yc_im1)/2.0_pr 
-            
-            
-            !Right face
-            alpha_xR =factor_R*dpsi_R(i,1)
-            alpha_yR =factor_R*(dpsi_c(i,2)+dpsi_yc_ip1)/2.0_pr  
-
-           
-  ELSE
-!              
-
-            ! Shift the central y-derivetives in x direction
-            dalpha_yc_ip1=dalpha_c(i,2)+h_arr(1,i)*d2_alpha_yc_xR(i,1)
-            dalpha_yc_im1=dalpha_c(i,2)-h_arr(1,i)*d2_alpha_yc_xL(i,1)
-            
-            
-            !face derivatives
-            !face derivatives in x faces
-            ! left face
-            alpha_xL = dalpha_L(i,1)
-            alpha_yL = (dalpha_c(i,2)+dalpha_yc_im1)/2.0_pr !(alpha(i,j+1) - alpha(i,j-1) + alpha(i-1,j+1) - alpha(i-1,j-1) )/(4*dy);
-            
-            
-            !Right face
-            alpha_xR =  dalpha_R(i,1)
-            alpha_yR = (dalpha_c(i,2)+dalpha_yc_ip1)/2.0_pr  !(alpha(i,j+1) - alpha(i,j-1) + alpha(i+1,j+1) - alpha(i+1,j-1) )/(4*dy);
-
-   END IF
-   
- 
-           !Normal at the center
-        nxc(i) = dalpha_c(i,1)/(sqrt(dalpha_c(i,1)**2+dalpha_c(i,2)**2)+meps)
-        nyc(i) = dalpha_c(i,2)/(sqrt(dalpha_c(i,1)**2+dalpha_c(i,2)**2)+meps)
-
-        !normals at the faces
-
-        nyf_Lx = alpha_yL/(sqrt(alpha_yL**2+alpha_xL**2)+ meps);
-        nxf_Lx = alpha_xL/(sqrt(alpha_yL**2+alpha_xL**2)+ meps);
-        
-        nyf_Rx = alpha_yR/(sqrt( alpha_yR**2+alpha_xR**2)+ meps);
-        nxf_Rx = alpha_xR/(sqrt( alpha_yR**2+alpha_xR**2)+ meps);
-               
-   
-            
-        mgradalphaR= nxf_Rx* alpha_xR + nyf_Rx*alpha_yR;
-        mgradalphaL= nxf_Lx* alpha_xL + nyf_Lx*alpha_yL;
-                
-        
-         
-         
-      
-        F_D=-eps*(mgradalphaR-mgradalphaL)/h_arr(1,i)
-        !F_C=0
-        !F_D=0
-       flux_alpha_x=  nxc(i)*(F_C+F_D)
-      ! u(i,n_var_temp)=factor_R
-             
-!y-direction =======================================================================================================================         
-        alpha_jm1=alpha(i)-h_arr(2,i)*dalpha_L(i,2)
-        alpha_jp1=alpha(i)+h_arr(2,i)*dalpha_R(i,2)
-
-
-        alpha_L=(alpha(i)+alpha_jm1)/2.0_pr
-        alpha_R=(alpha_jp1+alpha(i))/2.0_pr
-
-        alpha_L = MIN(alpha_L,1.0_pr)
-        alpha_L = MAX(alpha_L,0.0_pr)
-        
-        alpha_R = MIN(alpha_R,1.0_pr)
-        alpha_R = MAX(alpha_R,0.0_pr)
-
-
-
-        FR=alpha_R*(1.0_pr-alpha_R)
-        FL=alpha_L*(1.0_pr-alpha_L)
-
-           
-        F_C=(FR-FL)/h_arr(2,i)
-       !F_C=((1-alpha(i))*dalpha_c(i,2)-dalpha2_c(i,2)/2.0_pr)
-       
-       
-       
-    
-IF(lpsi == 1) THEN
-            
-           factor_c = (1.0_pr/alpha_w)*(( alpha(i)*(1.0_pr- alpha(i)))**(1.0_pr-alpha_w))*(( alpha(i)**alpha_w + (1.0_pr-alpha(i))**alpha_w )**2 )
-           factor_L = (1.0_pr/alpha_w)*(( alpha_L* (1.0_pr - alpha_L))**(1.0_pr-alpha_w))*((alpha_L**alpha_w   + (1.0_pr-alpha_L)**alpha_w )**2)
-           factor_R = (1.0_pr/alpha_w)*(( alpha_R* (1.0_pr - alpha_R))**(1.0_pr-alpha_w))*((alpha_R**alpha_w   + (1.0_pr-alpha_R)**alpha_w )**2)
-           
-           
-!         
-           
-         
-            ! Shift the central x-derivetives in y direction
-            dpsi_xc_jp1= dpsi_c(i,1)+h_arr(2,i)* d2_psi_xc_yR(i,2)
-            dpsi_xc_jm1= dpsi_c(i,1)-h_arr(2,i)*d2_psi_xc_yL(i,2)
-            
-            !face derivatives in y faces
-           ! left
-            alpha_xL =factor_L*(dpsi_c(i,1)+ dpsi_xc_jm1)/2.0_pr
-            alpha_yL = factor_L*dpsi_L(i,2)
-            
-            !Right
-            alpha_xR =factor_R*(dpsi_c(i,1)+dpsi_xc_jp1)/2.0_pr
-            alpha_yR =factor_R*dpsi_R(i,2)
-            
-       ELSE
-       
-          ! Shift the central x-derivetives in y direction
-            dalpha_xc_jp1= dalpha_c(i,1)+h_arr(2,i)* d2_alpha_xc_yR(i,2)
-            dalpha_xc_jm1= dalpha_c(i,1)-h_arr(2,i)*d2_alpha_xc_yL(i,2)
-            
-            !face derivatives in y faces
-           ! left
-            alpha_xL = (dalpha_c(i,1)+ dalpha_xc_jm1)/2.0_pr!(alpha(i+1,j)-alpha(i-1,j) + alpha(i+1,j-1)-alpha(i-1,j-1))/(4*dx);
-            alpha_yL = dalpha_L(i,2)
-            
-            !Right
-            alpha_xR = (dalpha_c(i,1)+dalpha_xc_jp1)/2.0_pr!(alpha(i+1,j)-alpha(i-1,j) + alpha(i+1,j+1)-alpha(i-1,j+1))/(4*dx);
-            alpha_yR = dalpha_R(i,2)
-END IF 
-
-
-    
-        ! face right y
-        
-        nxf_Ry = alpha_xR/( sqrt(alpha_xR**2+alpha_yR**2)+meps)
-        nyf_Ry = alpha_yR/( sqrt(alpha_xR**2+alpha_yR**2)+meps)
-
-        
-       ! face left y
-      
-        nxf_Ly = alpha_xL/(sqrt(alpha_xL**2+alpha_yL**2)+ meps)
-        nyf_Ly = alpha_yL/(sqrt(alpha_xL**2+alpha_yL**2)+ meps)    
-        
-        
-        mgradalphaR= nxf_Ry* alpha_xR + nyf_Ry*alpha_yR;
-        mgradalphaL= nxf_Ly* alpha_xL + nyf_Ly*alpha_yL;
-            
-        
-        F_D=-eps*(mgradalphaR-mgradalphaL)/h_arr(2,i)
-        
-        
-        
-       ! F_C=0
-        !F_D=0
-       !u(:,n_var_temp) =flux_alpha_x+nyc(i)*(F_C+F_D)
-      flux_alpha_y= nyc(i)*(F_C+F_D)
-       
-        steepen_flux(1,i)=  flux_alpha_x+flux_alpha_y
-          
-          ! u(i,n_var_dentot)=factor_R
-      !rho==============================================================================================
-!      
-      
-        drho1_yc_ip1=drho1_c(i,2)+h_arr(1,i)*d2_rho1_yc_xR(i,1)
-        drho1_yc_im1=drho1_c(i,2)-h_arr(1,i)* d2_rho1_yc_xL(i,1)
-        drho1_xc_jp1= drho1_c(i,1)+h_arr(2,i)* d2_rho1_xc_yR(i,2)
-        drho1_xc_jm1= drho1_c(i,1)-h_arr(2,i)*d2_rho1_xc_yL(i,2)
-
-!        
-    
-        fDxR_rho1=-eps*(nxf_Rx*drho1_R(i,1)+nyf_Rx*(drho1_yc_ip1+drho1_c(i,2))/2.0_pr)
-        fDxL_rho1=-eps*(nxf_Lx*drho1_L(i,1)+nyf_Lx*(drho1_c(i,2)+ drho1_yc_im1)/2.0_pr)
-        
-        fDyR_rho1=-eps*(nxf_Ry*( drho1_xc_jp1+drho1_c(i,1))/2.0_pr+nyf_Ry*drho1_R(i,2))
-        fDyL_rho1=-eps*(nxf_Ly*(drho1_xc_jm1+drho1_c(i,1))/2.0_pr+nyf_Ly*drho1_L(i,2))
-        
-        
-        
-        FD_rho1=nxc(i)*(fDxR_rho1-fDxL_rho1)/h_arr(1,i)+nyc(i)*(fDyR_rho1-fDyL_rho1)/h_arr(2,i)
-        FC_rho1=-(1.0_pr-2.0_pr*alpha(i))*(nxc(i)*drho1_c(i,1)+nyc(i)*drho1_c(i,2))
-                    
-
-        H= tanh((alpha(i)*(1.0_pr-alpha(i))/1E-2)**2)
-
-        steepen_flux(2,i)=H*(FC_rho1-FD_rho1)
-            
-        drho2_yc_ip1=drho2_c(i,2)+h_arr(1,i)*d2_rho2_yc_xR(i,1)
-        drho2_yc_im1=drho2_c(i,2)-h_arr(1,i)* d2_rho2_yc_xL(i,1)
-        drho2_xc_jp1= drho2_c(i,1)+h_arr(2,i)* d2_rho2_xc_yR(i,2)
-        drho2_xc_jm1= drho2_c(i,1)-h_arr(2,i)*d2_rho2_xc_yL(i,2)
-
-            
-        fDxR_rho2=-eps*(nxf_Rx*drho2_R(i,1)+nyf_Rx*(drho2_yc_ip1+drho2_c(i,2))/2.0_pr)
-        fDxL_rho2=-eps*(nxf_Lx*drho2_L(i,1)+nyf_Lx*(drho2_c(i,2)+ drho2_yc_im1)/2.0_pr)
-        
-        fDyR_rho2=-eps*(nxf_Ry*( drho2_xc_jp1+drho2_c(i,1))/2.0_pr+nyf_Ry*drho2_R(i,2))
-        fDyL_rho2=-eps*(nxf_Ly*(drho2_xc_jm1+drho2_c(i,1))/2.0_pr+nyf_Ly*drho2_L(i,2))
-      
-        FD_rho2=nxc(i)*(fDxR_rho2-fDxL_rho2)/h_arr(1,i)+nyc(i)*(fDyR_rho2-fDyL_rho2)/h_arr(2,i)
-        FC_rho2=-(1.0_pr-2.0_pr*alpha(i))*(nxc(i)*drho2_c(i,1)+nyc(i)*drho2_c(i,2))
-      
-      
-      
-      steepen_flux(3,i)=H*(FC_rho2-FD_rho2)
-!      
-     ! steepen_flux(:,:)=0
-            
-END DO
-
-
-!END!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-
-
-!    ! convective flux
-!    F(:,1) = alpha*alpha
-!    F(:,2) = rho1
-!    F(:,3) = rho2
-
-!    CALL c_diff_fast(F, duu(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 3, 1, 3) ! du_i/dx_j
-!    F(:,1) = alpha
-!    CALL c_diff_fast(F, du(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, meth, 10, 3, 1, 3) ! du_i/dx_j
-!    
-!    !!$ alpha convective flux
-!    DO i=1,dim
-!       FC(1,:,i)=(1.0_pr - alpha(:))*du(1,:,i)-duu(1,:,i)/2.0_pr
-!    END DO 
-
-!    ! alpha diffusion Flux
-!    CALL c_diff_fast(F, du_back(:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 3, 1, 3) 
-!    CALL c_diff_fast(F, du_for (:,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 3, 1, 3) 
-!    
-!    IF (dim==1) THEN
-!       FD(1,1:nwlt,1)= -c_eps*(abs(du_for(1,1:nwlt,1)) - abs(du_back(1,1:nwlt,1))) 
-!    ELSE
-!       !!$ Derivatives of alpha^2
-!       CALL c_diff_fast(du(1,1:nwlt,1),dux_back(1,1:nwlt,1:dim), d2u(1,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dx) forward
-!       CALL c_diff_fast(du(1,1:nwlt,1),dux_for (1,1:nwlt,1:dim),d2u(1:,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dx) backward
-
-!       CALL c_diff_fast(du(1,1:nwlt,2), duy_back(1,1:nwlt,1:dim),d2u(1,1:nwlt,1:dim), j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dy) forward
-!       CALL c_diff_fast(du(1,1:nwlt,2), duy_for(1,1:nwlt,1:dim) ,d2u(1,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dy) backward
-!       
-!       CALL get_all_local_h (h_arr)
-!     
-!       du_R(1,1:nwlt,2) = du(1,1:nwlt,2) + h_arr(1,:)*duy_for(1,1:nwlt,1)!du_dy_iR(1,1:nwlt,2)
-!       du_L(1,1:nwlt,2) = du(1,1:nwlt,2) - h_arr(1,:)*duy_back(1,1:nwlt,1)
-!       
-!       du_R(1,1:nwlt,1) = du(1,1:nwlt,1) + h_arr(2,:)*dux_for(1,1:nwlt,2)
-!       du_L(1,1:nwlt,1) = du(1,1:nwlt,1) - h_arr(2,:)*dux_back(1,1:nwlt,2)
-
-!       ! Derivatives at the faces
-!       dudy_Rx(1:nwlt) = (du_R(1,1:nwlt,2)+du(1,1:nwlt,2))/2.0_pr
-!       dudy_Lx(1:nwlt) = (du_L(1,1:nwlt,2)+du(1,1:nwlt,2))/2.0_pr
-!       dudx_Ry(1:nwlt) = (du_R(1,1:nwlt,1)+du(1,1:nwlt,1))/2.0_pr
-!       dudx_Ly(1:nwlt) = (du_L(1,1:nwlt,1)+du(1,1:nwlt,1))/2.0_pr
-!       ! Norms at the faces
-!       Norm_RX(1:nwlt) = sqrt(du_for (1,1:nwlt,1)**2+dudy_Rx(1:nwlt)**2)
-!       Norm_LX(1:nwlt) = sqrt(du_back(1,1:nwlt,1)**2+dudy_Lx(1:nwlt)**2)
-!       Norm_Ry(1:nwlt) = sqrt(du_for (1,1:nwlt,2)**2+dudx_Ry(1:nwlt)**2)
-!       Norm_Ly(1:nwlt) = sqrt(du_back(1,1:nwlt,2)**2+dudx_Ly(1:nwlt)**2)
-
-!       !! Normal at the faces
-!       nxf_RX(1:nwlt) = du_for(1,1:nwlt,1)/Norm_RX(1:nwlt)
-!       nyf_RX(1:nwlt) = dudy_Rx(1:nwlt)/Norm_RX(1:nwlt)
-!       
-!       nxf_LX(1:nwlt) = du_back(1,1:nwlt,1)/Norm_LX(1:nwlt)
-!       nyf_LX(1:nwlt) = dudy_Lx(1:nwlt)/Norm_LX(1:nwlt)
-!       
-!       nxf_RY(1:nwlt) = dudx_Ry(1:nwlt)/Norm_Ry(1:nwlt)
-!       nyf_RY(1:nwlt) = du_for(1,1:nwlt,2)/Norm_Ry(1:nwlt)
-
-!       nxf_LY(1:nwlt) = dudx_Ly(1:nwlt)/Norm_Ly(1:nwlt)
-!       nyf_LY(1:nwlt) = du_back(1,1:nwlt,2)/Norm_Ly(1:nwlt)
-
-!       !diffusion flux phi
-!       FD(1,1:nwlt,1) =                - c_eps*(Norm_RX(1:nwlt))  
-!       FD(1,1:nwlt,1) = FD(1,1:nwlt,1) + c_eps*(Norm_LX(1:nwlt)) 
-
-!       FD(1,1:nwlt,2) =                - c_eps*(Norm_Ry(1:nwlt)) 
-!       FD(1,1:nwlt,2) = FD(1,1:nwlt,2) + c_eps*(Norm_Ly(1:nwlt)) 
-
-!    END IF
-!       !!$ set flux for alpha(1D and 2D)
-!       steepen_flux(1,1:nwlt,:) = FC(1,1:nwlt,:) + FD(1,1:nwlt,:)
-
-
-!       IF(dim==2) THEN
-!          !!$ DIFFUSION flux, rho1,rho2
-!          CALL c_diff_fast(du(2,1:nwlt,1),dux_back(2,1:nwlt,1:dim),d2u(2:3,1:nwlt,1:dim),j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dx) forward
-!          CALL c_diff_fast(du(3,1:nwlt,1),dux_back(3,1:nwlt,1:dim),d2u(2:3,1:nwlt,1:dim),j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dx) forward
-
-
-!          CALL c_diff_fast(du(2,1:nwlt,1),dux_for(2,1:nwlt,1:dim),d2u(2,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dx) backward
-!          CALL c_diff_fast(du(3,1:nwlt,1),dux_for(3,1:nwlt,1:dim),d2u(3,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dx) backward
-
-!          CALL c_diff_fast(du(2,1:nwlt,2), duy_back(2,1:nwlt,1:dim),d2u(2,1:nwlt,1:dim),j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dy) forward
-!          CALL c_diff_fast(du(3,1:nwlt,2), duy_back(3,1:nwlt,1:dim),d2u(3,1:nwlt,1:dim),j_lev, nwlt, 2, 10, 1, 1, 1) !d(d(alpha)/dy) forward
-
-!          CALL c_diff_fast(du(2,1:nwlt,2), duy_for(2,1:nwlt,1:dim),d2u(2,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dy) backward
-!          CALL c_diff_fast(du(3,1:nwlt,2), duy_for(3,1:nwlt,1:dim),d2u(3,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)    !d(d(alpha)/dy) backward
-
-!          du_R(2,1:nwlt,2) = du(2,1:nwlt,2)+h_arr(1,:)*(duy_for(2,1:nwlt,1))!du_dy_iR(1,1:nwlt,2)
-!          du_R(3,1:nwlt,2) = du(3,1:nwlt,2)+h_arr(1,:)*(duy_for(3,1:nwlt,1))
-
-!          du_L(2,1:nwlt,2) = du(2,1:nwlt,2)-h_arr(1,:)*(duy_back(2,1:nwlt,1))
-!          du_L(3,1:nwlt,2) = du(3,1:nwlt,2)-h_arr(1,:)*(duy_back(3,1:nwlt,1))
-
-!          du_R(2,1:nwlt,1) = du(2,1:nwlt,1)+h_arr(2,:)*(dux_for(2,1:nwlt,2))
-!          du_R(3,1:nwlt,1) = du(3,1:nwlt,1)+h_arr(2,:)*(dux_for(3,1:nwlt,2))
-
-!          du_L(2,1:nwlt,1) = du(2,1:nwlt,1)-h_arr(2,:)*(dux_back(2,1:nwlt,2))
-!          du_L(3,1:nwlt,1) = du(3,1:nwlt,1)-h_arr(2,:)*(dux_back(3,1:nwlt,2))
-
-!          !Derivatives at the faces for rho1,rho2
-!          drho_dy_Rx(1:2,1:nwlt) = (du_R(2:3,1:nwlt,2) + du(2:3,1:nwlt,2))/2.0_pr
-!          drho_dy_Lx(1:2,1:nwlt) = (du_L(2:3,1:nwlt,2) + du(2:3,1:nwlt,2))/2.0_pr
-!          drho_dx_Ry(1:2,1:nwlt) = (du_R(2:3,1:nwlt,1) + du(2:3,1:nwlt,1))/2.0_pr
-!          drho_dx_Ly(1:2,1:nwlt) = (du_L(2:3,1:nwlt,1) + du(2:3,1:nwlt,1))/2.0_pr
-
-!          FD(2,1:nwlt,1)=                 - c_eps*(nxf_RX(1:nwlt)*du_for(2,1:nwlt,1) +nyf_RX(1:nwlt)*drho_dy_Rx(1,1:nwlt))  
-!          FD(2,1:nwlt,1)= FD(2,1:nwlt,1)  + c_eps*(nxf_LX(1:nwlt)*du_back(2,1:nwlt,1)+nyf_LX(1:nwlt)*drho_dy_Lx(1,1:nwlt)) 
-
-!          FD(3,1:nwlt,1)=                 - c_eps*(nxf_RX(1:nwlt)*du_for(3,1:nwlt,1) +nyf_RX(1:nwlt)*drho_dy_Rx(2,1:nwlt))  
-!          FD(3,1:nwlt,1)= FD(3,1:nwlt,1)  + c_eps*(nxf_LX(1:nwlt)*du_back(3,1:nwlt,1)+nyf_LX(1:nwlt)*drho_dy_Lx(2,1:nwlt)) 
-
-!          FD(2,1:nwlt,2)=                - c_eps*(nxf_RY(1:nwlt)*drho_dx_Ry(1,1:nwlt)+nyf_RY(1:nwlt)*du_for(2,1:nwlt,2)) 
-!          FD(2,1:nwlt,2)= FD(2,1:nwlt,2) + c_eps*(nxf_LY(1:nwlt)*drho_dx_Ly(1,1:nwlt)+nyf_LY(1:nwlt)*du_back(2,1:nwlt,2)) 
-
-!          FD(3,1:nwlt,2)=                - c_eps*(nxf_RY(1:nwlt)*drho_dx_Ry(2,1:nwlt)+nyf_RY(1:nwlt)*du_for(3,1:nwlt,2)) 
-!          FD(3,1:nwlt,2)= FD(3,1:nwlt,2) + c_eps*(nxf_LY(1:nwlt)*drho_dx_Ly(2,1:nwlt)+nyf_LY(1:nwlt)*du_back(3,1:nwlt,2)) 
-
-!          !!$ Convective flux: rho1,rho2
-!          FC(2,1:nwlt,1)=-(1.0_pr - 2.0_pr*alpha)*du(2,1:nwlt,1)
-!          FC(2,1:nwlt,2)=-(1.0_pr - 2.0_pr*alpha)*du(2,1:nwlt,2)
-
-!          FC(3,1:nwlt,1)=-(1.0_pr - 2.0_pr*alpha)*du(3,1:nwlt,1)
-!          FC(3,1:nwlt,2)=-(1.0_pr - 2.0_pr*alpha)*du(3,1:nwlt,2)
-
-!          !! set the flux for rho1,rho2(2D)
-!          steepen_flux(2,1:nwlt,:) = FC(2,1:nwlt,:) - FD(2,1:nwlt,:)
-!          steepen_flux(3,1:nwlt,:) = FC(3,1:nwlt,:) - FD(3,1:nwlt,:)
-
-!       ELSE !! set the fllux for rho1,rho2(1D)
-!           steepen_flux(2,1:nwlt,1) = -(1.0_pr - 2.0_pr*alpha)*du(2,1:nwlt,1) + 0.5_pr*normal(1:nwlt,1)*du_for(2,1:nwlt,1) &
-!                - 0.5_pr*normal(1:nwlt,1)*du_back(2,1:nwlt,1) 
-!           steepen_flux(3,1:nwlt,1) = -(1.0_pr - 2.0_pr*alpha)*du(3,1:nwlt,1) + 0.5_pr*normal(1:nwlt,1)*du_for(3,1:nwlt,1) &
-!                - 0.5_pr*normal(1:nwlt,1)*du_back(3,1:nwlt,1) 
-!       END IF
-
-  END FUNCTION steepen_flux
-
-  FUNCTION normal_vector(alpha)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,dim) :: normal_vector
-    REAL (pr), DIMENSION (nwlt) :: alpha
-
-    INTEGER :: i, j, ie, shift
-    INTEGER, PARAMETER :: meth=0
-    REAL (pr), DIMENSION (dim,nwlt,dim) :: du, d2u
-    REAL (pr) :: alpha_w
-    REAL (pr), DIMENSION (nwlt) :: psi, myNorm, kappa
-    REAL (pr), DIMENSION (nwlt,dim) :: normal
-
-    ! Calculate psi
-    alpha_w = 0.1_pr
-
-    !! Modify alpha
+    alpha_w =0.1_pr
     alpha = MIN(alpha,1.0_pr)
     alpha = MAX(alpha,0.0_pr)
+    psi= abs(alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w )+meps)
+    psi = MAX(psi,0.0_pr)
 
-    !! Calc psi function
-    psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+1E-8)
 
-    ! Debugging 
-    DO i=1,nwlt
-       IF (ISNAN(psi(i))) print*, 'nan psi: alpha = ', alpha(i)
+    U(:,1)=psi(:)
+    U(:,2)=rho1(:)
+    U(:,3)=rho2(:)
+    U(:,4)=alpha(:)
+
+    CALL c_diff_fast(U(:,1:4), dU_C(1:4,:,:), d2U(1:4,:,:), j_lev, nwlt, 0, 10, 4, 1, 4) 
+    CALL c_diff_fast(U(:,1:4), dU_B(1:4,:,:), d2U(1:4,:,:), j_lev, nwlt, 2, 10, 4, 1, 4) 
+    CALL c_diff_fast(U(:,1:4), dU_F(1:4,:,:), d2U(1:4,:,:), j_lev, nwlt, 4, 10, 4, 1, 4) 
+
+    !   
+
+    CALL get_all_local_h (h_arr) 
+    eps=c_eps*MINVAL(h_arr(:,:))!overall minimum
+    !print*, 'eps=', eps
+
+
+
+    dF(:,1)=dU_C(1,:,1)
+    dF(:,2)=dU_C(2,:,1)
+    dF(:,3)=dU_C(3,:,1)
+    ! dF(:,4)=0.0_pr!dU_C(4,:,1)
+
+
+    !FORWARD Y OF (dU/dX)c
+    CALL c_diff_fast(dF(:,1:3), d2U_C_FB(1:3,:,1:dim), d2U(1:3,:,1:dim), j_lev, nwlt, 4, 10, 3, 1, 3)
+
+    !   
+    dU_dx_RY_face(:,1)=dU_C(1,:,1)+d2U_C_FB(1,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j+1))
+    dU_dx_RY_face(:,2)=dU_C(2,:,1)+d2U_C_FB(2,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j+1))
+    dU_dx_RY_face(:,3)=dU_C(3,:,1)+d2U_C_FB(3,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j+1))
+    ! dU_dx_RY_face(:,4)=dU_C(4,:,1)+d2U_C_FB(4,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j+1))
+
+
+    !BACKWARD Y OF (dU/dX)c
+    CALL c_diff_fast(dF(:,1:3), d2U_C_FB(1:3,:,1:dim), d2U(1:3,:,1:dim), j_lev, nwlt, 2, 10, 3, 1, 3)
+
+    !  
+    !   
+    dU_dx_LY_face(:,1)=dU_C(1,:,1)-d2U_C_FB(1,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j-1))
+    dU_dx_LY_face(:,2)=dU_C(2,:,1)-d2U_C_FB(2,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j-1))
+    dU_dx_LY_face(:,3)=dU_C(3,:,1)-d2U_C_FB(3,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j-1))
+    !dU_dx_LY_face(:,4)=dU_C(4,:,1)-d2U_C_FB(4,:,2)*h_arr(2,:)/2.0_pr !((du/dx)(j-1))
+
+
+    !sHIFTING AND AVERAGING (dU/dY)c
+    dF(:,1)=dU_C(1,:,2)
+    dF(:,2)=dU_C(2,:,2)
+    dF(:,3)=dU_C(3,:,2)
+    ! dF(:,4)=0.0_pr!dU_C(4,:,2)
+
+    !FORWARD X OF (dU/dY)c
+    CALL c_diff_fast(dF(:,1:3), d2U_C_FB(1:3,:,1:dim), d2U(1:3,:,1:dim), j_lev, nwlt, 4, 10, 3, 1, 3)
+
+    !  
+    !  
+    dU_dy_RX_face(:,1)=dU_C(1,:,2)+d2U_C_FB(1,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i+1))
+    dU_dy_RX_face(:,2)=dU_C(2,:,2)+d2U_C_FB(2,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i+1))
+    dU_dy_RX_face(:,3)=dU_C(3,:,2)+d2U_C_FB(3,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i+1))
+    ! dU_dy_RX_face(:,4)=dU_C(4,:,2)+d2U_C_FB(4,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i+1))
+
+
+    CALL c_diff_fast(dF(:,1:3), d2U_C_FB(1:3,:,1:dim), d2U(1:3,:,1:dim), j_lev, nwlt, 2, 10, 3, 1, 3)
+
+    !  
+    !   
+    dU_dy_LX_face(:,1)=dU_C(1,:,2)-d2U_C_FB(1,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i-1))
+    dU_dy_LX_face(:,2)=dU_C(2,:,2)-d2U_C_FB(2,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i-1))
+    dU_dy_LX_face(:,3)=dU_C(3,:,2)-d2U_C_FB(3,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i-1))
+    ! dU_dy_LX_face(:,4)=dU_C(4,:,2)-d2U_C_FB(4,:,1)*h_arr(1,:)/2.0_pr !((du/dx)(i-1))
+
+
+
+
+
+
+    DO i=1,nwlt !less variable version
+       ! x-direction ================================================================================================ 
+
+       !  
+       alpha_R= U(i,4)+dU_F(4,i,1)*h_arr(1,i)/2.0_pr
+       alpha_L= U(i,4)-dU_B(4,i,1)*h_arr(1,i)/2.0_pr
+
+       alpha_L = MIN(alpha_L,1.0_pr)
+       alpha_L = MAX(alpha_L,0.0_pr)
+
+       alpha_R = MIN(alpha_R,1.0_pr)
+       alpha_R = MAX(alpha_R,0.0_pr)
+
+
+       F_C=(alpha_R*(1.0_pr-alpha_R))-(alpha_L*(1.0_pr-alpha_L))
+       F_C=F_C/h_arr(1,i)
+
+       factor_c = (1.0_pr/alpha_w)*(( alpha(i)*(1.0_pr- alpha(i)))**(1.0_pr-alpha_w))*(( alpha(i)**alpha_w + (1.0_pr-alpha(i))**alpha_w )**2 )
+       factor_L =(1.0_pr/alpha_w)*(( alpha_L* (1.0_pr - alpha_L))**(1.0_pr-alpha_w))*((alpha_L**alpha_w   + (1.0_pr-alpha_L)**alpha_w )**2)
+       factor_R = (1.0_pr/alpha_w)*(( alpha_R* (1.0_pr - alpha_R))**(1.0_pr-alpha_w))*((alpha_R**alpha_w   + (1.0_pr-alpha_R)**alpha_w )**2)
+
+       alpha_xL = factor_L*dU_B(1,i,1)
+       alpha_yL = factor_L*dU_dy_LX_face(i,1)
+
+
+       alpha_xR =factor_R*dU_F(1,i,1)
+       alpha_yR =factor_R*dU_dy_RX_face(i,1)
+
+
+
+       denum=(sqrt(factor_c*factor_c*(dU_C(4,i,1)*dU_C(4,i,1)+dU_C(4,i,2)*dU_C(4,i,2)))+meps)
+       nxc(i)= dU_C(4,i,1)*factor_c/denum
+       nyc(i)= dU_C(4,i,2)*factor_c/denum
+
+
+       !      
+       denum=(sqrt(alpha_yL*alpha_yL+alpha_xL*alpha_xL)+ meps)
+       nyf_Lx = alpha_yL/denum
+       nxf_Lx = alpha_xL/denum
+
+       denum=(sqrt( alpha_yR*alpha_yR+alpha_xR*alpha_xR)+ meps)
+       nyf_Rx = alpha_yR/denum
+       nxf_Rx = alpha_xR/denum
+
+       F_D=-eps*((nxf_Rx* alpha_xR + nyf_Rx*alpha_yR)-(nxf_Lx* alpha_xL + nyf_Lx*alpha_yL))/h_arr(1,i)
+       !            
+       !        
+       steepen_flux(1,i)=nxc(i)*(F_C+F_D)
+
+       !y-direction =======================================================================================================================         
+
+
+       alpha_R= U(i,4)+dU_F(4,i,2)*h_arr(2,i)/2.0_pr
+       alpha_L= U(i,4)-dU_B(4,i,2)*h_arr(2,i)/2.0_pr
+
+
+
+
+       alpha_L = MIN(alpha_L,1.0_pr)
+       alpha_L = MAX(alpha_L,0.0_pr)
+
+       alpha_R = MIN(alpha_R,1.0_pr)
+       alpha_R = MAX(alpha_R,0.0_pr)
+
+
+
+
+       F_C=(alpha_R*(1.0_pr-alpha_R))-(alpha_L*(1.0_pr-alpha_L))
+
+       F_C=F_C/h_arr(2,i)
+       !F_C=((1-alpha(i))*dalpha_c(i,2)-dalpha2_c(i,2)/2.0_pr)
+
+
+       !factor_c = (1.0_pr/alpha_w)*(( alpha(i)*(1.0_pr- alpha(i)))**(1.0_pr-alpha_w))*(( alpha(i)**alpha_w + (1.0_pr-alpha(i))**alpha_w )**2 )
+       factor_L = (1.0_pr/alpha_w)*(( alpha_L* (1.0_pr - alpha_L))**(1.0_pr-alpha_w))*(( alpha_L**alpha_w  + (1.0_pr-alpha_L)**alpha_w )**2)
+       factor_R = (1.0_pr/alpha_w)*(( alpha_R* (1.0_pr - alpha_R))**(1.0_pr-alpha_w))*(( alpha_R**alpha_w  + (1.0_pr-alpha_R)**alpha_w )**2)
+
+
+
+       alpha_xL = factor_L*dU_dx_LY_face(i,1)
+       alpha_yL = factor_L*dU_B(1,i,2)
+
+
+       alpha_xR = factor_R*dU_dx_RY_face(i,1)
+       alpha_yR = factor_R*dU_F(1,i,2)
+
+
+
+
+       denum=( sqrt(alpha_xR*alpha_xR+alpha_yR*alpha_yR)+meps)
+       nxf_Ry = alpha_xR/denum
+       nyf_Ry = alpha_yR/denum
+
+
+
+       denum=(sqrt(alpha_xL*alpha_xL+alpha_yL*alpha_yL)+ meps)
+       nxf_Ly = alpha_xL/denum
+       nyf_Ly = alpha_yL/denum   
+
+
+
+       F_D=-eps*((nxf_Ry* alpha_xR + nyf_Ry*alpha_yR)-(nxf_Ly* alpha_xL + nyf_Ly*alpha_yL))/h_arr(2,i)
+
+
+
+       steepen_flux(1,i)=  steepen_flux(1,i)+nyc(i)*(F_C+F_D)
+
+       !rho==============================================================================================
+
+       fDx_rho=-eps*(nxf_Lx*dU_B(2,i,1)+nyf_Lx*dU_dy_Lx_face(i,2))
+       fDx_rho=-eps*(nxf_Rx*dU_F(2,i,1)+nyf_Rx*dU_dy_Rx_face(i,2))-fDx_rho
+
+       fDy_rho=-eps*(nxf_Ly* dU_dx_Ly_face(i,2)+nyf_Ly*dU_B(2,i,2))  
+       fDy_rho=-eps*(nxf_Ry* dU_dx_Ry_face(i,2)+nyf_Ry*dU_F(2,i,2))-fDy_rho
+
+
+       F_D=nxc(i)*(fDx_rho)/h_arr(1,i)+nyc(i)*(fDy_rho)/h_arr(2,i)
+
+       F_C=-(1.0_pr-2.0_pr*alpha(i))*(nxc(i)*dU_C(2,i,1)+nyc(i)*dU_C(2,i,2))
+
+
+
+
+       H= tanh((alpha(i)*(1.0_pr-alpha(i))/1E-2)**2)
+       steepen_flux(2,i)=H*(F_C-F_D)
+
+
+       fDx_rho=-eps*(nxf_Lx*dU_B(3,i,1)+nyf_Lx*dU_dy_Lx_face(i,3))
+       fDx_rho=-eps*(nxf_Rx*dU_F(3,i,1)+nyf_Rx*dU_dy_Rx_face(i,3))-fDx_rho
+
+       fDy_rho=-eps*(nxf_Ly* dU_dx_Ly_face(i,3)+nyf_Ly*dU_B(3,i,2))  
+       fDy_rho=-eps*(nxf_Ry* dU_dx_Ry_face(i,3)+nyf_Ry*dU_F(3,i,2))- fDy_rho
+
+       F_D=nxc(i)*(fDx_rho)/h_arr(1,i)+nyc(i)*(fDy_rho)/h_arr(2,i)
+
+       F_C=-(1.0_pr-2.0_pr*alpha(i))*(nxc(i)*dU_C(3,i,1)+nyc(i)*dU_C(3,i,2))
+
+
+
+       steepen_flux(3,i)=H*(F_C-F_D)
+
+
+
     END DO
 
-    !! find the derivatives of velocities and temperature and alpha
-    ! Use higher order derivative
-     CALL c_diff_fast(psi, du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) ! du_i/dx_j
 
-    ! Calculate normal vector 
-    myNorm(1:nwlt) = sqrt( SUM( du(1,1:nwlt,1:dim)**2,DIM=2) )
-       !!myNorm(1:nwlt) = sqrt( du(1,1:nwlt,1)**2) 
-    DO j=1,dim
-       normal_vector(1:nwlt,j) = du(1,1:nwlt,j)/(myNorm+1E-6_pr)
-    END DO
 
-  END FUNCTION normal_vector
+  END FUNCTION steepen_flux
 
   FUNCTION steepen_dt(cfl)
     USE precision
@@ -2067,14 +1926,15 @@ END DO
 
     ! 2D
     ddx = MINVAL(h_arr(1,:))
-    CALL parallel_global_sum( REALMINVAL=ddx )
     ddy = ddx;
     IF (dim==2) THEN
        ddy = MINVAL(h_arr(2,:))
     END IF
-    CALL parallel_global_sum( REALMINVAL=ddy )
-    
+
     steepen_dt = cfl*MIN(ddx,ddy)
+
+
+    ! steepen_dt = cfl*h_arr(1,:)
     !!steepen_dt = cfl*ddx
 
   END FUNCTION steepen_dt
@@ -2084,7 +1944,7 @@ END DO
     INTEGER :: i
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_cons
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(OUT) :: u_prim
-    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, p, pDum, c,Tmp
+    REAL (pr), DIMENSION (nwlt) :: rho1,rho2, alpha, p, pDum, c,Tmp
     REAL (pr), DIMENSION (nwlt,dim) :: vel
 
     ! Calculate primitive variables
@@ -2094,17 +1954,16 @@ END DO
     DO i=1,dim
        vel(:,i) = u(:,n_var_vel(i))/(rho1+rho2)
     END DO
-    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum , c)
-    !!alpha = u(:,n_var_alpha)
+    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum, c)
+    alpha = u(:,n_var_alpha)
 
     ! Export primitive variables
     u_prim(:,n_var_den1) = rho1
     u_prim(:,n_var_den2) = rho2
     u_prim(:,n_var_vel(1:dim)) = vel(:,1:dim)
     u_prim(:,n_var_p) = p
-    u_prim(:,n_var_alpha) =u(:,n_var_alpha)!! alpha
+    u_prim(:,n_var_alpha) = alpha
 
   END SUBROUTINE conservative_to_primitive
-
 
  END MODULE user_case
