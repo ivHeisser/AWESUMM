@@ -30,7 +30,7 @@ MODULE URANS_compressible
 
   REAL (pr) :: C_nu_art_k
   REAL (pr) :: total_resolved_diss, total_sgs_diss
-  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n
+  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n, mutil_init, mutil_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS, C8_RANS, C9_RANS, C10_RANS     ! constant parameters
 
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK
@@ -145,13 +145,9 @@ CONTAINS
      call input_logical ('adaptW',adaptW,'default', &
                          'adaptW, Adapt on Kdiss/Komeg')
 
-     adaptW = .FALSE.
-     call input_logical ('adaptW',adaptW,'default', &
-                         'adaptW, Adapt on Kdiss/Komeg')
-
      adaptMT = .FALSE.
      call input_logical ('adaptMT',adaptMT,'default', &
-                         'adaptMT, Adapt on Kdiss/Komeg')
+                         'adaptMT, Adapt on mutil')
 
      Prod_index = 0
      call input_integer ('Prod_index',Prod_index,'default', &
@@ -266,11 +262,15 @@ CONTAINS
 
       mutil_init = 0.00001_pr
       call input_real ('mutil_init_SA',mutil_init,'default', &
-                       'mutil_init, initial positive value for SA')
+                       'mutil_init, initial positive value for mutil')
 
-      mutil_min = 0.0001_pr
+      mutil_min = 0.000001_pr
       call input_real ('mutil_min_SA',mutil_min,'default', &
-                       'mutil_min, minimum value for SA')
+                       'mutil_min, minimum value for mutil')
+
+      delta_n = MINVAL(h(J_MX,:))
+      call input_real ('delta_n',delta_n,'default', &
+                       'delta_n: minimum wall-normal spacing')
 
       C0_RANS = 0.1355_pr
       call input_real ('C0_RANS_SA',C0_RANS,'default', &
@@ -282,7 +282,7 @@ CONTAINS
 
       C2_RANS = 2.0_pr/3.0_pr
       call input_real ('C2_RANS_SA',C2_RANS,'default', &
-                  'sigma, constant parameter for the diffusion and cross-diffusion of mutil  equation')
+                       'sigma, constant parameter for the diffusion and cross-diffusion of mutil  equation')
 
       C3_RANS = 0.41_pr
       call input_real ('C3_RANS_SA',C3_RANS,'default', &
@@ -367,6 +367,10 @@ CONTAINS
 
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
+    END IF
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
 
   END SUBROUTINE URANS_compressible_rhs
@@ -626,7 +630,8 @@ CONTAINS
 !    PRINT *, 'min|T|=',MINVAL(ABS(v(:,dimp1))), 'max|T|=',MAXVAL(ABS(v(:,dimp1)))
 
 
-    IF (verb_level.GT.0) THEN
+    !IF (verb_level.GT.0) THEN
+    IF (BTEST(verb_level,4)) THEN
        tmp1 = MINVAL( v(:,dimp3) )
        tmp2 = MAXVAL( v(:,dimp3) )
        CALL parallel_global_sum( REALMINVAL=tmp1 )
@@ -644,13 +649,13 @@ CONTAINS
 
     ! cross terms in mu_til equation
     cross1(:) = C1_RANS/C2_RANS*SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2)*u_integrated(:,n_den)
-    cross2(:) = MAX(0.0_pr,SIGN(1.0_pr,u_integrated(:,n_var_MT)))*(props(:)+u_integrated(:,n_var_MT))/(C2_RANS*u_integrated(:,n_den))*SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
+    cross2(:) = (props(:)+u_integrated(:,n_var_MT))/(C2_RANS*u_integrated(:,n_den))*SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
 
     ! chi, distw, fv1, fv2, S_hat, rfunc, gfunc, fw,  ft2, mu_t
     
     chi(:) = v(:,dimp3)/props(:)*u_integrated(:,n_den)
 
-    x_phys(:,:) = user_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
+    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
@@ -668,7 +673,7 @@ CONTAINS
 
     ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
-    mu_t(:) = u_integrated(:,n_den)*v(:,dimp3)*ft1(:)
+    mu_t(:) = u_integrated(:,n_den)*v(:,dimp3)*fv1(:)
 
 
     ! Reynolds stresses (rho*tau_ij)
@@ -754,6 +759,10 @@ CONTAINS
 
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
+    END IF
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
     END IF
 
   END SUBROUTINE URANS_compressible_Drhs
@@ -1065,22 +1074,22 @@ CONTAINS
 
     ! cross1 term for mu_til equation
     cross1(:,1) = SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
-    cross1(:,2) = C1_RANS/C2_RANS*(u_p(:,n_den)*cross1(:,1)+2.0_pr*n_prev(:,n_den)*SUM(du(vshift+dimp3,:,1:dim)*du(dimp3,:,1:dim), DIM=2))
+    cross1(:,2) = C1_RANS/C2_RANS*(u_p(:,n_den)*cross1(:,1)+2.0_pr*u_prev(:,n_den)*SUM(du(vshift+dimp3,:,1:dim)*du(dimp3,:,1:dim), DIM=2))
     cross1(:,1) = C1_RANS/C2_RANS*cross1(:,1)*u_prev(:,n_den)
 
     !cross2 term for mu_til equation
     cross2(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2)
-    cross2(:,2) = 1.0_pr/(u_prev(:,n_den)*C2_RANS)*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT))) &
+    cross2(:,2) = 1.0_pr/(u_prev(:,n_den)*C2_RANS) &
         *( (props(:) + u_p(:,n_var_MT) - (props_prev(:)+u_prev(:,n_var_MT))*u_p(:,n_den)/u_prev(:,n_den))*cross2(:,1) &
         + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(du(vshift+dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2) + SUM(du(dimp2,:,1:dim)*du(vshift+dimp3,:,1:dim), DIM=2)) )
-    cross2(:,1) = ( props_prev(:) + u_prev(:,n_den)*v(:,dimp3))/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
+    cross2(:,1) = ( props_prev(:) + u_prev(:,n_var_MT))/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
 
     ! chi, distw, fv1, fv2, S_hat, rfunc, gfunc, fw,  ft2, mu_t
     
     chi(:,1) = u_prev(:,n_den)*v(:,dimp3)/props_prev(:)
     chi(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT)))*(u_p(:,n_var_MT) - u_prev(:,n_var_MT)*props(:)/props_prev(:))/props_prev(:)
 
-    x_phys(:,:) = user_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
+    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
@@ -1090,17 +1099,18 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
-    S_hat(:,1) = MAX(0.0_pr,Wmod(:,1) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1))
-    S_hat(:,2) = MAX(0, SIGN(1.0_pr, S_hat(:,1)))*( Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(R3_RANS*distw(:))**2 )
+    S_hat(:,1) = Wmod(:,1) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
+    S_hat(:,2) = MAX(0.0_pr, SIGN(1.0_pr, S_hat(:,1)))*( Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2 )
+    S_hat(:,1) = MAX(0.0_pr, S_hat(:,1))
 
     rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
-    rfunc(:,2) = MAX( 0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)) )*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/(S_hat(:,1)/(C3_RANS*disw(:))**2
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
     gfunc(:,2) = rfunc(:,2) + C4_RANS*(6.0_pr*rfunc(:,1)**5*rfunc(:,2)-rfunc(:,2))
 
-    fw(:,1) = ( (1.0_pr+C5_RANS**6)/(gfunc(:)**6+C5_RANS**6) )**(1.0_pr/6.0_pr)
+    fw(:,1) = ( (1.0_pr+C5_RANS**6)/(gfunc(:,1)**6+C5_RANS**6) )**(1.0_pr/6.0_pr)
     fw(:,2) = gfunc(:,2) * fw(:,1) * (C5_RANS**6/(gfunc(:,1)**6+C5_RANS**6))
     fw(:,1) = gfunc(:,1) * fw(:,1)
 
@@ -1150,7 +1160,7 @@ CONTAINS
        END DO
        F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
 
-       F(:,Fshift+n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshfit+j)  &
+       F(:,Fshift+n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j)  &
         + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*du(dimp3,:,j) + (props_prev(:) + u_prev(:,n_var_MT))*du(vshift+dimp3,:,j) )
     END DO
 
@@ -1195,8 +1205,8 @@ CONTAINS
     shift=(n_var_MT-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
         + C0_RANS*( (-ft2(:,2)*S_hat(:,1)+(1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1.0_pr-ft2(:,1))*S_hat(:,1)*u_p(:,n_var_MT) ) &
-        - ((C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/disw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-        * (2.0_pr/disw(:)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/disw(:))**2/u_prev(:,n_den)*u_p(:,n_den)))/u_prev(:,n_den) &
+        - ((C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/distw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
+        * (2.0_pr/distw(:)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/distw(:))**2/u_prev(:,n_den)*u_p(:,n_den)))/u_prev(:,n_den) &
         + cross1(:,2) - cross2(:,2)
 
     ! finalizing int_Drhs
@@ -1219,6 +1229,10 @@ CONTAINS
 
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
+    END IF
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
     END IF
 
   END SUBROUTINE URANS_compressible_Drhs_diag
@@ -1424,7 +1438,7 @@ CONTAINS
     !CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:), .FALSE.)   ! S_ij at previous time 
     !CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:), .TRUE.)    ! S0_ij at previous time
 
-    CALL cal_magvort_velgrad( du(1:dim,:,1:dim), Wmod(:), ng )            ! |W| magnitude of rotation-rate or vorticity
+    CALL cal_magvort_velgrad( du(1:dim,:,1:dim), Wmod, ng )            ! |W| magnitude of rotation-rate or vorticity
 
     ! cross1 term for mu_til equation
     cross1(:,1) = SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
@@ -1434,15 +1448,15 @@ CONTAINS
     !cross2 term for mu_til equation
     cross2(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2)
     cross2(:,2) = 1.0_pr/(u_prev(:,n_den)*C2_RANS)*( cross2(:,1) &
-        + (props_prev(:) + u_prev(:,n_den)*v_prev(:dimp3))*(SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim), DIM=2))/u_prev(:,n_den) )
-    cross2(:,1) = ( props_prev(:) + u_prev(:,n_den)*v_prev(:,dimp3) )/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
+        + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim), DIM=2))/u_prev(:,n_den) )
+    cross2(:,1) = ( props_prev(:) + u_prev(:,n_var_MT) )/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
 
     ! chi, distw, fv1, fv2, S_hat, rfunc, gfunc, fw,  ft2, mu_t
     
     chi(:,1) = u_prev(:,n_den)*v_prev(:,dimp3)/props_prev(:)
     chi(:,2) = 1.0_pr/props_prev(:)
 
-    x_phys(:,:) = user_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
+    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
@@ -1452,17 +1466,18 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
-    S_hat(:,1) = MAX(0.0_pr,Wmod(:) + v_prev(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1))
-    S_hat(:,2) = MAX(0, SIGN(1.0_pr, S_hat(:,1)))* (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(R3_RANS*distw(:))**2
+    S_hat(:,1) = Wmod(:) + v_prev(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
+    S_hat(:,2) = MAX(0.0_pr, SIGN(1.0_pr, S_hat(:,1)))* (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
+    S_hat(:,1) = MAX(0.0_pr, S_hat(:,1))
 
     rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
-    rfunc(:,2) = MAX( 0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)) )*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/(S_hat(:,1)/(C3_RANS*disw(:))**2
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
     gfunc(:,2) = rfunc(:,2) + C4_RANS*(6.0_pr*rfunc(:,1)**5*rfunc(:,2)-rfunc(:,2))
 
-    fw(:,1) = ( (1.0_pr+C5_RANS**6)/(gfunc(:)**6+C5_RANS**6) )**(1.0_pr/6.0_pr)
+    fw(:,1) = ( (1.0_pr+C5_RANS**6)/(gfunc(:,1)**6+C5_RANS**6) )**(1.0_pr/6.0_pr)
     fw(:,2) = gfunc(:,2) * fw(:,1) * (C5_RANS**6/(gfunc(:,1)**6+C5_RANS**6))
     fw(:,1) = gfunc(:,1) * fw(:,1)
 
@@ -1489,10 +1504,10 @@ CONTAINS
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                 - SUM(du_diag(:,1:dim)*v_prev(:,1:dim),DIM=2) &
                 + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
-                + (props_prev(:) + u_prev(:,n_var_MT))*d2u_diag(:,1:dim) ) &
-                + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1)*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1))
-                - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/disw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-                * 2.0_pr/disw(:)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
+                + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
+                + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
+                - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/distw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
+                * 2.0_pr/distw(:)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
 
 
@@ -1701,7 +1716,7 @@ CONTAINS
   END SUBROUTINE URANS_compressible_model_setup
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION cylinder_mapping (nlocal, t_local )
     USE util_vars        ! x 
     USE wlt_vars         ! xyzlimits for wall distance
     USE curvilinear
@@ -1710,7 +1725,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: cylinder_mapping
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
@@ -1735,34 +1750,34 @@ CONTAINS
                             radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
     REAL(pr) :: stretch_const
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    cylinder_mapping(:,1:dim) = x(:,1:dim)
 
 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-      R1 = MINVAL( user_mapping(:,1) )
-      R2 = MAXVAL( user_mapping(:,1) )
+      R1 = MINVAL( cylinder_mapping(:,1) )
+      R2 = MAXVAL( cylinder_mapping(:,1) )
       CALL parallel_global_sum(REALMINVAL=R1)
       CALL parallel_global_sum(REALMAXVAL=R2)
 
       ! ******************** Moin and Beaudan 1994 *****************
       ! Radial distribution 
       stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
-      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
-      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
-          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(cylinder_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
+      !cylinder_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      !cylinder_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      cylinder_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (cylinder_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (cylinder_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
       ! normalize into a parameter
-      !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
-      R1 = MINVAL( user_mapping(:,1) )
-      R2 = MAXVAL( user_mapping(:,1) )
+      !cylinder_mapping(:,1) = R1 * exp( ( cylinder_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      R1 = MINVAL( cylinder_mapping(:,1) )
+      R2 = MAXVAL( cylinder_mapping(:,1) )
       CALL parallel_global_sum(REALMINVAL=R1)
       CALL parallel_global_sum(REALMAXVAL=R2)
       ! Normalize into a parameter [0 1]
-      user_mapping(:,1) = ( user_mapping(:,1) - R1 ) / (R2-R1) 
+      cylinder_mapping(:,1) = ( cylinder_mapping(:,1) - R1 ) / (R2-R1) 
 
       ! Azimuthal stretching params
-      theta_0_field = user_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
+      theta_0_field = cylinder_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
 
       WHERE( theta_0_field .LE. theta_0)
         theta_1_field = ( theta_1/theta_0 * theta_0_field )
@@ -1770,27 +1785,27 @@ CONTAINS
         theta_1_field = ( theta_1/theta_0 * theta_0_field + 2.0_pr * PI * ( 1.0_pr - theta_1 / theta_0 ) )
       ELSEWHERE
         theta_1_field = ( A_param*theta_0_field*theta_0_field*theta_0_field + B_param*theta_0_field*theta_0_field + C_param*theta_0_field + D_param ) 
-                    !+ ( (PI-theta_1)/(PI-theta_0) * user_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
+                    !+ ( (PI-theta_1)/(PI-theta_0) * cylinder_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
       END WHERE
 
-      user_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
-          *user_mapping(:,1)*user_mapping(:,1) &
-          - U_0*SIN(theta_0_field(:))*user_mapping(:,1) + R1*SIN(theta_0_field(:))
-      user_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*user_mapping(:,1)*user_mapping(:,1) - U_0 *COS(theta_0_field(:))* user_mapping(:,1) + R1*COS(theta_0_field(:)) 
+      cylinder_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
+          *cylinder_mapping(:,1)*cylinder_mapping(:,1) &
+          - U_0*SIN(theta_0_field(:))*cylinder_mapping(:,1) + R1*SIN(theta_0_field(:))
+      cylinder_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*cylinder_mapping(:,1)*cylinder_mapping(:,1) - U_0 *COS(theta_0_field(:))* cylinder_mapping(:,1) + R1*COS(theta_0_field(:)) 
       ! ******************** Moin and Beaudan 1994 *****************
 
       ! ******************** Eric: tanh and aspect ratio stretching *****************
       ! Stretching to optimize aspect ratio towards 1 everywhere 
-      !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      !cylinder_mapping(:,1) = R1 * exp( ( cylinder_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
 
       ! Boundary layer stretching: boundary layer on the x_min face
       !IF ( mesh_clustering ) THEN
-      !  user_mapping(:,:) = BL_tanh( user_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
-      !  user_mapping(:,:) = channel_tanh( user_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
+      !  cylinder_mapping(:,:) = BL_tanh( cylinder_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
+      !  cylinder_mapping(:,:) = channel_tanh( cylinder_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
       !END IF
 
       ! Cylindrical 
-      ! user_mapping(:,:) = cylindrical( user_mapping(:,1:dim), nlocal ) 
+      ! cylinder_mapping(:,:) = cylindrical( cylinder_mapping(:,1:dim), nlocal ) 
       ! ******************** Eric: tanh and aspect ratio stretching *****************
     END IF
 
@@ -1799,7 +1814,7 @@ CONTAINS
        CALL error( 'Incorrect transform directions for acoustic scattering case.  Check transform_dir()' )
     END IF
 
-  END FUNCTION user_mapping
+  END FUNCTION cylinder_mapping
 
 
 END MODULE URANS_compressible

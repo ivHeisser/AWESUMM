@@ -117,7 +117,8 @@ CONTAINS
        n_var_hyper_active = .TRUE.
        
        ! URANS variables (does not work for now)
-       IF(sgsmodel > sgsmodel_max) THEN
+!       IF(sgsmodel > sgsmodel_max) THEN
+        IF(sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) THEN
           n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
 !!$             n_var_hyper(n_mvort) = .TRUE.
@@ -130,6 +131,10 @@ CONTAINS
           n_var_hyper_active = .FALSE.
           n_var_hyper_active(n_var_K) = .TRUE.
           n_var_hyper_active(n_var_W) = .TRUE.
+       ELSEIF(sgsmodel == compressible_SA) THEN
+          n_var_hyper(n_var_MT) = .TRUE.
+          n_var_hyper_active = .FALSE.
+          n_var_hyper_active(n_var_MT) = .TRUE.
        END IF
 
     END IF
@@ -245,7 +250,12 @@ CONTAINS
 
 
      idim = dim + 2
-     IF ( sgsmodel > sgsmodel_max ) idim = idim + 2
+     !IF ( sgsmodel > sgsmodel_max ) idim = idim + 2
+     IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+        idim = idim + 2
+     ELSEIF ( sgsmodel == compressible_SA ) THEN
+        idim = idim + 1
+     END IF
      DO i = 1, idim
         tmp1 = MINVAL(u(:,i))
         tmp2 = MAXVAL(u(:,i))
@@ -259,10 +269,14 @@ CONTAINS
      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
      ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
-     IF ( sgsmodel > sgsmodel_max ) THEN
+!     IF ( sgsmodel > sgsmodel_max ) THEN
+      IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
         u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
         u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+      ELSEIF ( sgsmodel == compressible_SA ) THEN
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
      END IF
 
   END IF
@@ -277,9 +291,12 @@ CONTAINS
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
                                                 + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
     ! URANS variables
-    IF ( sgsmodel > sgsmodel_max ) THEN
+    !IF ( sgsmodel > sgsmodel_max ) THEN
+    IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       freund_damping_target(1:2,1:dim,n_var_K) = Ksgs_init
       freund_damping_target(1:2,1:dim,n_var_W) = Kdiss_init
+    ELSEIF ( sgsmodel == compressible_SA ) THEN
+      freund_damping_target(1:2,1:dim,n_var_MT) = mutil_init
     END IF
 
     freund_damping_active = .TRUE.  
@@ -353,9 +370,13 @@ END SUBROUTINE user_initial_conditions
                       ! For multi species implementation, will need to average for cv
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
                    END IF
                 END IF
@@ -405,9 +426,13 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
@@ -459,10 +484,14 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
-                   ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
                       rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n by input)
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ! variable viscosity
                       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
