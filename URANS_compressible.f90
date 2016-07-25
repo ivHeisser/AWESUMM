@@ -581,7 +581,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + T + rho + nu_til
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
-    REAL (pr)                               :: tmp1, tmp2, C_w1      ! print
+    REAL (pr)                               :: tmp1, tmp2, C_w1, floor      ! print
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -593,6 +593,8 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
@@ -659,11 +661,13 @@ CONTAINS
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
+    distw(:) = MAX ( distw(:), floor )
+
     fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
 
     fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
 
-    S_hat(:) = MAX(0.0_pr,Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
+    S_hat(:) = MAX(0.3_pr*Wmod(:), Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
 
     rfunc(:) = MIN( v(:,dimp3)/(S_hat(:)*(C3_RANS*distw(:))**2), 10.0_pr )
 
@@ -1003,7 +1007,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (ng,1:dim)         :: x_phys  
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
-    REAL (pr)                               :: C_w1
+    REAL (pr)                               :: C_w1, floor
 
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
@@ -1019,6 +1023,8 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
@@ -1092,6 +1098,7 @@ CONTAINS
     x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    distw(:) = MAX ( distw(:), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
     fv1(:,2) = 3.0_pr*C6_RANS**3*chi(:,1)**2*chi(:,2)/(chi(:,1)**3+C6_RANS**3)**2
@@ -1100,8 +1107,12 @@ CONTAINS
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
     S_hat(:,1) = Wmod(:,1) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
-    S_hat(:,2) = MAX(0.0_pr, SIGN(1.0_pr, S_hat(:,1)))*( Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2 )
-    S_hat(:,1) = MAX(0.0_pr, S_hat(:,1))
+    WHERE( S_hat(:,1) >= 0.3*Wmod(:,1) )
+        S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
+    ELSEWHERE
+        S_hat(:,2) = 0.3*Wmod(:,2)
+    END WHERE
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:,1), S_hat(:,1))
 
     rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
@@ -1383,7 +1394,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (ng,1:dim)         :: x_phys  
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
-    REAL (pr)                               :: C_w1
+    REAL (pr)                               :: C_w1, floor, tmp1
 
     REAL (pr), DIMENSION (ng) :: props_prev     !, props
     INTEGER :: i, shift
@@ -1399,6 +1410,8 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
@@ -1459,6 +1472,7 @@ CONTAINS
     x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
 
     distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    distw(:) = MAX ( distw(:), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
     fv1(:,2) = 3.0_pr*C6_RANS**3*chi(:,1)**2*chi(:,2)/(chi(:,1)**3+C6_RANS**3)**2
@@ -1467,8 +1481,12 @@ CONTAINS
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
     S_hat(:,1) = Wmod(:) + v_prev(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
-    S_hat(:,2) = MAX(0.0_pr, SIGN(1.0_pr, S_hat(:,1)))* (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
-    S_hat(:,1) = MAX(0.0_pr, S_hat(:,1))
+    WHERE( S_hat(:,1) >= 0.3*Wmod(:) )
+        S_hat(:,2) = (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
+    ELSEWHERE
+        S_hat(:,2) = 0.0_pr
+    END WHERE
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:), S_hat(:,1))
 
     rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
@@ -1510,7 +1528,8 @@ CONTAINS
                 * 2.0_pr/distw(:)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
 
-
+    tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
+    IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
    
   END SUBROUTINE SA_compressible_Drhs_diag
 
