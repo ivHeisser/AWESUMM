@@ -4344,9 +4344,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
-!     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u, dv, d2v
+    ! REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u, dv, d2v
 
-    REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u
+    REAL (pr), DIMENSION (ne,ng,dim) :: du,d2u
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
     INTEGER :: ie, shift, i
 
@@ -4357,20 +4357,28 @@ CONTAINS
        CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
+    ! ie = nlev 
+
+    ! do i=1,dim
+    !    !--Conservative 
+    !    d2u(1,:,i)= -u_integrated(:,nlev)*u_integrated(:,nvel(i))
+    ! end do
+
+    ! CALL c_diff_fast(d2u(1,:,1:dim), dv, d2v, j_lev, ng, meth, 10, dim, 1, dim)
+
+    ! shift = ng*(ie-1)
+    ! DO i = 1, dim
+    !    user_rhs(shift+1:shift+ng) =  user_rhs(shift+1:shift+ng) + dv(i,:,i)
+    ! END DO
+
     ie = nlev 
 
-    do i=1,dim
-       !--Conservative 
-       d2u(ie,:,i)= -u_integrated(:,ie)*u_integrated(:,nvel(i))
-    end do
-
-    CALL c_diff_fast(d2u(ie,:,1:dim), dv, d2v, j_lev, ng, meth, 10, dim, 1, dim)
+    CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 10, ne, nlev, nlev)
 
     shift = ng*(ie-1)
     DO i = 1, dim
-       user_rhs(shift+1:shift+ng) =  user_rhs(shift+1:shift+ng) + dv(i,:,i)
+       user_rhs(shift+1:shift+ng) =  user_rhs(shift+1:shift+ng) - u_integrated(:,nvel(i))*du(ie,:,i)
     END DO
-
 
     IF (evolBC .AND. (IMEXswitch .LE. 0)) CALL user_evol_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (diffBC .AND. (IMEXswitch .LE. 0)) CALL user_diffusionzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)

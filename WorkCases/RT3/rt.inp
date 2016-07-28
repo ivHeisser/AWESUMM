@@ -15,7 +15,8 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'rt_wavetest.'
+file_gen = 'immisc_int_3.'
+results_dir='results'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -413,8 +414,8 @@ docent = F         #docent: T to save cents
 #--
 
 #------------- Level Set parameters
-LS_delta = 6.0          # 
-LS_alph = 0.001         # parameter controlling the flatness of m-vector
+LS_delta = 3.0          # 
+LS_alph = 0.0001         # parameter controlling the flatness of m-vector
 
 N_corr_steps = 5        #  Number of correction steps during user_pre_process
 N_corr_steps_init = 5   #  Number of correction steps during initial conditions
