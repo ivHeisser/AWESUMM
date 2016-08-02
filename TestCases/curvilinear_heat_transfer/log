@@ -1,0 +1,512 @@
+Reading input file:curvilinear_heat_transfer_3D.inp
+********************************************************************
+file_gen = "spherical_conduction3D_demonstrativeM #  base file name
+results_dir = "results"
+dimension =        3                              #  dim (2,3), # of dimensions
+IC_restart = F                                    #  T or F, restart a previous run. (multually exclusive with IC_from_file)
+IC_from_file = F                                  #  T read from IC file, F use built in IC, IC_restart determines if we will restart from it.
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min =  0.1000000E+01, 0.5000000E+00, 0.5000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.2000000E+01, 0.1500000E+01, 0.1500000E+01           #  XMAX, YMAX, ZMAX, etc
+eps_init =  0.1000000E-02                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-02                          #  EPS used in run
+eps_adapt_steps =        0                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        2                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        2                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_lev_init =        2                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        2                                   # J_MN
+J_MX =        5                                   # J_MX
+J_FILT =       20                                 # J_FILT
+j_IC =       20                                   # J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+coord_zone_min = -0.5000000E+03,-0.5000000E+03,-0.5000000E+03           #  XMINzone, etc, Resolution is fized OUTSIDE the zone.
+coord_zone_max =  0.5000000E+03, 0.5000000E+03, 0.5000000E+03           #  XMAXzone, etc, Resolution is fized OUTSIDE the zone.
+M_vector =        4,       3,       2           #  Mx, etc
+periodic =        0,       0,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        3                              # N_predict High_order
+N_predict_low_order =        1                    # N_predict Low_order (default is to match N_predict High_orde) 
+N_update =        3                               # N_update
+N_update_low_order =        0                     # N_update Low_order (default is to match N_update High_orde) 
+N_diff =        3                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        1,       1,       1           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        1                #  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+t_begin =  0.5000000E+00                          # tbeg
+t_end =  0.1000000E+02                            # tend
+dt =  0.1000000E-06                               # dt
+dtmax =  0.1000000E+01                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-02                          # dtwrite
+t_adapt =  0.0000000E+00                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = F                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        2                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coarse
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =        5                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666666E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # w3 !underrelaxation factor for weighted Jacoby (boundary points)
+W_min =  0.1000000E-01                            # w_min !correction factor
+W_max =  0.1000000E+01                            # w_max !correction factor
+tol1 =  0.1000000E-05                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-05                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-05                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-03                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = F                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+Jacoby_correction = T                             # Jacoby_correction
+multigrid_correction = T                          # multigrid_correction
+GMRES_correction = T                              # GMRES_correction
+obstacle = F                                      # imask_obstacle! TRUE - there is an obstacle defined
+  
+ ********************************************************************
+ *  Inputs read by user case                                        *
+ ********************************************************************
+nu =  0.1000000E+01                               # nu: heat conduction coefficient
+T_0 =  0.0000000E+00                              # T_0: initial temperature
+T_1 =  0.1000000E+01                              # T_1: temperature at Xmin
+transform_dir =        1,       1,       1           #  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping
+********************************************************************
+*  Inputs read by Nonlinear Solver                                 *
+********************************************************************
+********************************************************************
+Done Reading input file: curvilinear_heat_transfer_3D.inp
+ 
+ 
+ ************** Setting up Curvilinear Mesh function ****************
+ 
+ **********************Setting up PDE*****************
+ CASE: Heat-transfer: cylindrical domain 
+ *****************************************************
+ 
+ *******************************************************************************
+ WARNING: Possible ineficient use of memory, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in [user_case].PARAMS.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit [user_case].PARAMS.f90 so n_var_db matches the value setup 
+ in the current
+ case in user_setup_pde (). Currently n_var =            5
+ n_var_db =           15
+ 
+ *******************************************************************************
+ 
+ n_integrated =            1
+ n_var =            5
+ n_var_exact =            1
+ *******************Variable Names*******************
+T                               
+XCoord                          
+YCoord                          
+ZCoord                          
+pressure                        
+ ****************************************************
+   #INT variables in (lh_wlt) ::                   15600
+   #INT variables in (lh_diff) ::                  23400
+   #REAL variables in (wgh_DB)    ::                  60840
+   #REAL variables in (wgh_df_DB) ::                 175500
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  1.0000E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0000E+00)
+Scale factor eqn   2 =  7.2153E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.2153E-01)
+Scale factor eqn   3 =  1.0160E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0160E+00)
+Scale factor eqn   4 =  8.9515E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.9515E-01)
+ 
+ Saving Solution file: results/spherical_conduction3D_demonstrativeMesh.0000.res
+Saving variable: T(ie=01)
+ MINMAX(u_i) T                                0.00000000E+00  0.00000000E+00
+Saving variable: XCoord(ie=02)
+ MINMAX(u_i) XCoord                          -4.00183811E-03  1.75689157E+00
+Saving variable: YCoord(ie=03)
+ MINMAX(u_i) YCoord                          -4.54795126E-03  1.99664680E+00
+Saving variable: ZCoord(ie=04)
+ MINMAX(u_i) ZCoord                          -6.73299739E-03  1.76784787E+00
+Saving variable: pressure(ie=05)
+ MINMAX(u_i) pressure                        -2.59665625E-05  9.99906113E-01
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))   0.000000000000000E+000
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  1.0000E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0000E+00)
+Scale factor eqn   2 =  7.1854E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.1854E-01)
+Scale factor eqn   3 =  1.0236E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0236E+00)
+Scale factor eqn   4 =  8.8303E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8303E-01)
+ 
+ Saving Solution file: results/spherical_conduction3D_demonstrativeMesh.0000.res
+Saving variable: T(ie=01)
+ MINMAX(u_i) T                                0.00000000E+00  0.00000000E+00
+Saving variable: XCoord(ie=02)
+ MINMAX(u_i) XCoord                          -4.01617122E-03  1.75687293E+00
+Saving variable: YCoord(ie=03)
+ MINMAX(u_i) YCoord                          -4.56424048E-03  1.99662567E+00
+Saving variable: ZCoord(ie=04)
+ MINMAX(u_i) ZCoord                          -6.75844395E-03  1.76781154E+00
+Saving variable: pressure(ie=05)
+ MINMAX(u_i) pressure                        -2.59089013E-05  9.99905653E-01
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))   0.000000000000000E+000
+ End of Initial Conditions
+Start Time Integration
+
+ 
+ 
+Begin Iteration          1
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ dt is increased toward original: dt=  1.000000000000000E-007
+ ***********************************************
+ *            t_local =  0.500000100000000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.7735E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.7735E-01)
+Scale factor eqn   2 =  7.1854E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.1854E-01)
+Scale factor eqn   3 =  1.0236E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0236E+00)
+Scale factor eqn   4 =  8.8303E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8303E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000001E-01 dt=  1.500000E-07 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  4 nwlt=         9027
+
+ 
+ 
+Begin Iteration          2
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500000250000000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.5556E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.5556E-01)
+Scale factor eqn   2 =  5.4780E-01 scalecoeff =  1.0000E+00
+(before filtering =  5.4780E-01)
+Scale factor eqn   3 =  1.1266E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1266E+00)
+Scale factor eqn   4 =  8.7731E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7731E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000002E-01 dt=  2.250000E-07 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34067
+
+ 
+ 
+Begin Iteration          3
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500000475000000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8464E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8464E-01)
+Scale factor eqn   2 =  3.8293E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.8293E-01)
+Scale factor eqn   3 =  1.1924E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1924E+00)
+Scale factor eqn   4 =  8.8002E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8002E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000005E-01 dt=  3.375000E-07 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34261
+
+ 
+ 
+Begin Iteration          4
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500000812500000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8273E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8273E-01)
+Scale factor eqn   2 =  3.9153E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9153E-01)
+Scale factor eqn   3 =  1.1897E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1897E+00)
+Scale factor eqn   4 =  8.8022E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8022E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000008E-01 dt=  5.062500E-07 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34261
+
+ 
+ 
+Begin Iteration          5
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500001318750000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8275E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8275E-01)
+Scale factor eqn   2 =  3.9153E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9153E-01)
+Scale factor eqn   3 =  1.1897E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1897E+00)
+Scale factor eqn   4 =  8.8022E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8022E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000013E-01 dt=  7.593750E-07 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34261
+
+ 
+ 
+Begin Iteration          6
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500002078125000     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8279E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8279E-01)
+Scale factor eqn   2 =  3.9153E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9153E-01)
+Scale factor eqn   3 =  1.1897E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1897E+00)
+Scale factor eqn   4 =  8.8022E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8022E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000021E-01 dt=  1.139063E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34261
+
+ 
+ 
+Begin Iteration          7
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500003217187500     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8284E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8284E-01)
+Scale factor eqn   2 =  3.9153E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9153E-01)
+Scale factor eqn   3 =  1.1897E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1897E+00)
+Scale factor eqn   4 =  8.8022E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8022E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000032E-01 dt=  1.708594E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34261
+
+ 
+ 
+Begin Iteration          8
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500004925781250     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8291E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8291E-01)
+Scale factor eqn   2 =  3.9153E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9153E-01)
+Scale factor eqn   3 =  1.1897E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1897E+00)
+Scale factor eqn   4 =  8.8022E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8022E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000049E-01 dt=  2.562891E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34325
+
+ 
+ 
+Begin Iteration          9
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500007488671875     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8332E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8332E-01)
+Scale factor eqn   2 =  3.9128E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9128E-01)
+Scale factor eqn   3 =  1.1895E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1895E+00)
+Scale factor eqn   4 =  8.7995E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7995E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000075E-01 dt=  3.844336E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34645
+
+ 
+ 
+Begin Iteration         10
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500011333007812     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8493E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8493E-01)
+Scale factor eqn   2 =  3.9020E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9020E-01)
+Scale factor eqn   3 =  1.1898E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1898E+00)
+Scale factor eqn   4 =  8.7926E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7926E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000113E-01 dt=  5.766504E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34781
+
+ 
+ 
+Begin Iteration         11
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500017099511719     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8559E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8559E-01)
+Scale factor eqn   2 =  3.8979E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.8979E-01)
+Scale factor eqn   3 =  1.1905E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1905E+00)
+Scale factor eqn   4 =  8.7923E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7923E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000171E-01 dt=  8.649756E-06 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34818
+
+ 
+ 
+Begin Iteration         12
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500025749267578     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8583E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8583E-01)
+Scale factor eqn   2 =  3.8962E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.8962E-01)
+Scale factor eqn   3 =  1.1906E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1906E+00)
+Scale factor eqn   4 =  8.7920E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7920E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000257E-01 dt=  1.297463E-05 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        34992
+
+ 
+ 
+Begin Iteration         13
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500038723901367     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8568E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8568E-01)
+Scale factor eqn   2 =  3.8901E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.8901E-01)
+Scale factor eqn   3 =  1.1887E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1887E+00)
+Scale factor eqn   4 =  8.7917E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7917E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000387E-01 dt=  1.946195E-05 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        35542
+
+ 
+ 
+Begin Iteration         14
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500058185852051     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8429E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8429E-01)
+Scale factor eqn   2 =  3.8846E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.8846E-01)
+Scale factor eqn   3 =  1.1833E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1833E+00)
+Scale factor eqn   4 =  8.7944E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.7944E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000582E-01 dt=  2.919293E-05 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        36839
+
+ 
+ 
+Begin Iteration         15
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500087378778076     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.8043E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.8043E-01)
+Scale factor eqn   2 =  3.9299E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9299E-01)
+Scale factor eqn   3 =  1.1752E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1752E+00)
+Scale factor eqn   4 =  8.8085E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8085E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.000874E-01 dt=  4.378939E-05 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        38848
+
+ 
+ 
+Begin Iteration         16
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     
+ ***********************************************
+ *            t_local =  0.500131168167114     
+ ***********************************************
+Using default Scales() routine, Scale_Meth =   2
+Scale factor eqn   1 =  2.7476E-01 scalecoeff =  1.0000E+00
+(before filtering =  2.7476E-01)
+Scale factor eqn   2 =  3.9620E-01 scalecoeff =  1.0000E+00
+(before filtering =  3.9620E-01)
+Scale factor eqn   3 =  1.1684E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.1684E+00)
+Scale factor eqn   4 =  8.8404E-01 scalecoeff =  1.0000E+00
+(before filtering =  8.8404E-01)
+ Checking for forcewrite file:
+ spherical_conduction3D_demonstrativeMesh.forcewrite
+t=  5.001312E-01 dt=  6.568408E-05 cfl= 1.000000E+00 cpu= -1.000000E+00 j_lev=  5 nwlt=        40632
+
+ 
+ 
+Begin Iteration         17
+ eps =   1.000000000000000E-003
+ CFL =    1.00000000000000     

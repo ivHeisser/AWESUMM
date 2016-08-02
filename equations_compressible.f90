@@ -95,11 +95,14 @@ MODULE equations_compressible
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
-  LOGICAL, PRIVATE :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
+!  LOGICAL, PRIVATE :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
+  LOGICAL :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
   INTEGER, PRIVATE :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 
-  REAL (pr), PRIVATE :: avg_timestart = 0.0_pr
-  LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
+!  REAL (pr), PRIVATE :: avg_timestart = 0.0_pr
+  REAL (pr) :: avg_timestart = 0.0_pr
+!  LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
+  LOGICAL :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
   
 
 

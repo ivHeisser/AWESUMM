@@ -956,7 +956,7 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
-    CALL URNS_compressible_additional_vars( t_local, flag )
+    CALL URANS_compressible_additional_vars( t_local, flag )
 
        IF (modczn) THEN
           IF (t>tczn) THEN
