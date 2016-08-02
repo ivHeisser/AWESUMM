@@ -28,9 +28,9 @@ IC_restart_mode     = 3 #0        # 0-new run; 1-hard restart; 2-soft restart; 3
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0002      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0017      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results_SA/CC_Re3900_Ma02_URANS2_SAmodel.0002.p0.res'
+IC_filename = './results_SA/CC_Re3900_Ma02_URANS2_SAmodel.0017.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T

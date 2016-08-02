@@ -17,6 +17,9 @@ MODULE URANS_compressible
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
+  USE curvilinear
+  USE curvilinear_mesh !physical coordinates
+  USE field !u
 
 
   INTEGER, PROTECTED :: n_var_W                  ! location of Kdiss/Komeg in u array
@@ -573,7 +576,6 @@ CONTAINS
     REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim)        :: F
     REAL (pr), DIMENSION (ng)               :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2
-    REAL (pr), DIMENSION (ng,1:dim)         :: x_phys  
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr), DIMENSION (ng)               :: S_hat, fv1, fv2
     REAL (pr), DIMENSION (ng)               :: fw, gfunc, rfunc
@@ -657,9 +659,7 @@ CONTAINS
     
     chi(:) = v(:,dimp3)/props(:)*u_integrated(:,n_den)
 
-    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
-
-    distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
     distw(:) = MAX ( distw(:), floor )
 
@@ -667,7 +667,7 @@ CONTAINS
 
     fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
 
-    S_hat(:) = MAX(0.3_pr*Wmod(:)+floor, Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
+    S_hat(:) = MAX(0.3_pr*Wmod(:) + floor, Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
 
     rfunc(:) = MIN( v(:,dimp3)/(S_hat(:)*(C3_RANS*distw(:))**2), 10.0_pr )
 
@@ -1005,7 +1005,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                              ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
-    REAL (pr), DIMENSION (ng,1:dim)         :: x_phys  
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr)                               :: C_w1, floor
 
@@ -1095,9 +1094,7 @@ CONTAINS
     chi(:,1) = u_prev(:,n_den)*v(:,dimp3)/props_prev(:)
     chi(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT)))*(u_p(:,n_var_MT) - u_prev(:,n_var_MT)*props(:)/props_prev(:))/props_prev(:)
 
-    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
-
-    distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
     distw(:) = MAX ( distw(:), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
@@ -1112,7 +1109,7 @@ CONTAINS
     ELSEWHERE
         S_hat(:,2) = 0.3_pr*Wmod(:,2)
     END WHERE
-    S_hat(:,1) = MAX(0.3_pr*Wmod(:,1)+floor, S_hat(:,1))
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:,1) + floor, S_hat(:,1))
 
     rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
@@ -1392,7 +1389,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,2) :: S_hat, fv1, fv2                   ! 1                - previous, 2                           - perturbation_diag
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                  ! 1                - previous, 2                           - perturbation_diag
 
-    REAL (pr), DIMENSION (ng,1:dim)         :: x_phys  
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr)                               :: C_w1, floor, tmp1
 
@@ -1469,9 +1465,7 @@ CONTAINS
     chi(:,1) = u_prev(:,n_den)*v_prev(:,dimp3)/props_prev(:)
     chi(:,2) = 1.0_pr/props_prev(:)
 
-    x_phys(:,:) = cylinder_mapping(ng, t ) ! Xuan - find coordinates in physical domain at current time 
-
-    distw(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
     distw(:) = MAX ( distw(:), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
@@ -1486,7 +1480,7 @@ CONTAINS
     ELSEWHERE
         S_hat(:,2) = 0.0_pr
     END WHERE
-    S_hat(:,1) = MAX(0.3_pr*Wmod(:)+floor, S_hat(:,1))
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:) + floor, S_hat(:,1))
 
     rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
@@ -1733,107 +1727,6 @@ CONTAINS
     nlocal_last = nlocal
 
   END SUBROUTINE URANS_compressible_model_setup
-
-
-  FUNCTION cylinder_mapping (nlocal, t_local )
-    USE util_vars        ! x 
-    USE wlt_vars         ! xyzlimits for wall distance
-    USE curvilinear
-    USE curvilinear_mesh
-    USE error_handling 
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: cylinder_mapping
-
-    REAL (pr) :: R1, R2
-    REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
-    REAL (pr), DIMENSION (nlocal) :: support 
-
-    ! Theta indicates locations of intersaction on cylinder and far-field boundary
-    !REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.4835298641951802_pr
-    !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
-    REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
-
-    REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
-    REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
-    REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
-    REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
-
-    ! Radial stretching params
-    REAL (pr), PARAMETER :: s_wall = 1.2_pr, &                ! Stretching factor for the wall region
-                            s_wake = 1.01_pr, &                ! Stretching factor for the wake region
-                            psi_wall = 0.1_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
-                            radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
-    REAL(pr) :: stretch_const
-
-    cylinder_mapping(:,1:dim) = x(:,1:dim)
-
-
-    IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-      R1 = MINVAL( cylinder_mapping(:,1) )
-      R2 = MAXVAL( cylinder_mapping(:,1) )
-      CALL parallel_global_sum(REALMINVAL=R1)
-      CALL parallel_global_sum(REALMAXVAL=R2)
-
-      ! ******************** Moin and Beaudan 1994 *****************
-      ! Radial distribution 
-      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
-      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(cylinder_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
-      !cylinder_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      !cylinder_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      cylinder_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (cylinder_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
-          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (cylinder_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
-      ! normalize into a parameter
-      !cylinder_mapping(:,1) = R1 * exp( ( cylinder_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
-      R1 = MINVAL( cylinder_mapping(:,1) )
-      R2 = MAXVAL( cylinder_mapping(:,1) )
-      CALL parallel_global_sum(REALMINVAL=R1)
-      CALL parallel_global_sum(REALMAXVAL=R2)
-      ! Normalize into a parameter [0 1]
-      cylinder_mapping(:,1) = ( cylinder_mapping(:,1) - R1 ) / (R2-R1) 
-
-      ! Azimuthal stretching params
-      theta_0_field = cylinder_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
-
-      WHERE( theta_0_field .LE. theta_0)
-        theta_1_field = ( theta_1/theta_0 * theta_0_field )
-      ELSE WHERE( theta_0_field .GE. 2.0_pr * PI - theta_0)
-        theta_1_field = ( theta_1/theta_0 * theta_0_field + 2.0_pr * PI * ( 1.0_pr - theta_1 / theta_0 ) )
-      ELSEWHERE
-        theta_1_field = ( A_param*theta_0_field*theta_0_field*theta_0_field + B_param*theta_0_field*theta_0_field + C_param*theta_0_field + D_param ) 
-                    !+ ( (PI-theta_1)/(PI-theta_0) * cylinder_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
-      END WHERE
-
-      cylinder_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
-          *cylinder_mapping(:,1)*cylinder_mapping(:,1) &
-          - U_0*SIN(theta_0_field(:))*cylinder_mapping(:,1) + R1*SIN(theta_0_field(:))
-      cylinder_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*cylinder_mapping(:,1)*cylinder_mapping(:,1) - U_0 *COS(theta_0_field(:))* cylinder_mapping(:,1) + R1*COS(theta_0_field(:)) 
-      ! ******************** Moin and Beaudan 1994 *****************
-
-      ! ******************** Eric: tanh and aspect ratio stretching *****************
-      ! Stretching to optimize aspect ratio towards 1 everywhere 
-      !cylinder_mapping(:,1) = R1 * exp( ( cylinder_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
-
-      ! Boundary layer stretching: boundary layer on the x_min face
-      !IF ( mesh_clustering ) THEN
-      !  cylinder_mapping(:,:) = BL_tanh( cylinder_mapping(:,:), nlocal, BL_cluster_param, 1, 1 )
-      !  cylinder_mapping(:,:) = channel_tanh( cylinder_mapping(:,:), nlocal, azimuth_cluster_param, 2 )
-      !END IF
-
-      ! Cylindrical 
-      ! cylinder_mapping(:,:) = cylindrical( cylinder_mapping(:,1:dim), nlocal ) 
-      ! ******************** Eric: tanh and aspect ratio stretching *****************
-    END IF
-
-    IF( transform_dir(1) .NE. 1 &
-        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
-       CALL error( 'Incorrect transform directions for acoustic scattering case.  Check transform_dir()' )
-    END IF
-
-  END FUNCTION cylinder_mapping
 
 
 END MODULE URANS_compressible

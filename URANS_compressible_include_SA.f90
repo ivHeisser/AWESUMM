@@ -667,7 +667,7 @@ CONTAINS
 
     fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
 
-    S_hat(:) = MAX(0.3_pr*Wmod(:), Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
+    S_hat(:) = MAX(0.3_pr*Wmod(:) + floor, Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
 
     rfunc(:) = MIN( v(:,dimp3)/(S_hat(:)*(C3_RANS*distw(:))**2), 10.0_pr )
 
@@ -1110,9 +1110,9 @@ CONTAINS
     WHERE( S_hat(:,1) >= 0.3*Wmod(:,1) )
         S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
     ELSEWHERE
-        S_hat(:,2) = 0.3*Wmod(:,2)
+        S_hat(:,2) = 0.3_pr*Wmod(:,2)
     END WHERE
-    S_hat(:,1) = MAX(0.3_pr*Wmod(:,1), S_hat(:,1))
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:,1) + floor, S_hat(:,1))
 
     rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
@@ -1486,7 +1486,7 @@ CONTAINS
     ELSEWHERE
         S_hat(:,2) = 0.0_pr
     END WHERE
-    S_hat(:,1) = MAX(0.3_pr*Wmod(:), S_hat(:,1))
+    S_hat(:,1) = MAX(0.3_pr*Wmod(:) + floor, S_hat(:,1))
 
     rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
     rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
