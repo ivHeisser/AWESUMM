@@ -17,13 +17,15 @@ MODULE URANS_compressible
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
-  USE curvilinear
-  USE curvilinear_mesh !physical coordinates
-  USE field !u
 
 
   INTEGER, PROTECTED :: n_var_W                  ! location of Kdiss/Komeg in u array
   INTEGER, PROTECTED :: n_var_MT                  ! location of mu_til in u array
+  INTEGER, PROTECTED :: n_var_MTB                  ! location of mu_t (turb. eddy viscosity) in u array
+
+  ! Reynolds-averaged variables
+  INTEGER, PROTECTED :: n_var_K_avg, n_var_W_avg
+  INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
   INTEGER   :: Prod_index                        ! 0 - SS (unaltered), 1 - SW (Kato-Launder) , 2 - WW (Menter)
   INTEGER   :: mdl_form
@@ -44,6 +46,40 @@ MODULE URANS_compressible
 
 CONTAINS
 
+
+  SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
+    USE field
+    IMPLICIT NONE
+
+    REAL (pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    ! Reynolds averaged vars
+
+    IF (saveReyAvgInt ) THEN
+      IF( restart_ReyAvg .AND. first_call ) THEN
+        IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+          u(:,n_var_K_avg) = u(:,n_var_K)
+          u(:,n_var_W_avg) = u(:,n_var_W)
+        ELSE IF( sgsmodel == compressible_SA ) THEN
+          u(:,n_var_MT_avg) = u(:,n_var_MT)
+          u(:,n_var_MTB_avg) = u(:,n_var_MTB)
+        END IF 
+      END IF
+      IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+        u(:,n_var_K_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_K_avg) + dt * u(:,n_var_K) ) / ( ABS( t_local - avg_timestart  ) + dt)
+        u(:,n_var_W_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_W_avg) + dt * u(:,n_var_W) ) / ( ABS( t_local - avg_timestart  ) + dt)
+      ELSE IF( sgsmodel == compressible_SA ) THEN
+        u(:,n_var_MT_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MT_avg) + dt * u(:,n_var_MT) ) / ( ABS( t_local - avg_timestart  ) + dt)
+        u(:,n_var_MTB_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MTB_avg) + dt * u(:,n_var_MTB) ) / ( ABS( t_local - avg_timestart  ) + dt)
+      END IF
+    END IF
+
+    first_call = .FALSE.
+
+  END SUBROUTINE URANS_compressible_additional_vars
+
   
   SUBROUTINE  URANS_compressible_setup ()
   ! In SGS_setup() we setup all the varaibles necessary for SGS 
@@ -57,13 +93,33 @@ CONTAINS
       n_var_SGS = 2 ! two additional scalars rho*K, rho*E
       CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'Kdiss', integrated=.TRUE., adapt=(/.FALSE.,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
     ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       n_var_SGS = 2 ! two additional scalars rho*K, rho*W
       CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/adaptK,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'Komeg', integrated=.TRUE., adapt=(/adaptW,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+
+      ! Reynolds Averaged integrated variables
+      IF (saveReyAvgInt ) THEN
+        CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF    
+
     ELSE IF( sgsmodel == compressible_SA ) THEN
       n_var_SGS = 1 ! one additional scalar rho*nutil
       CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+
+      ! Reynolds Averaged integrated variables
+      IF (saveReyAvgInt ) THEN
+        CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF    
+
     ELSE
       n_var_SGS = 0
     END IF    
@@ -82,8 +138,17 @@ CONTAINS
     ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       n_var_K = get_index('Ksgs           ' )
       n_var_W = get_index('Komeg          ' )
+      IF ( saveReyAvgInt ) THEN
+        n_var_K_avg = get_index('Ksgs_AVG')
+        n_var_W_avg = get_index('Komeg_AVG')
+      END IF
     ELSE IF( sgsmodel == compressible_SA ) THEN
       n_var_MT = get_index('mutil           ' )
+      n_var_MTB = get_index('mut           ' )
+      IF ( saveReyAvgInt ) THEN
+        n_var_MT_avg = get_index('mutil_AVG')
+        n_var_MTB_avg = get_index('mut_AVG')
+      END IF
     END IF
 
     IF( sgsmodel == compressible_KEPS .OR. sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
@@ -91,6 +156,7 @@ CONTAINS
       scaleCoeff(n_var_W)  = 1.0_pr
     ELSE IF( sgsmodel == compressible_SA ) THEN
       scaleCoeff(n_var_MT)  = 1.0_pr
+      scaleCoeff(n_var_MTB)  = 1.0_pr
     END IF
 
     IF (par_rank.EQ.0) THEN
@@ -564,6 +630,9 @@ CONTAINS
     !
     !-- Form RHS of SA model equations
     !
+    USE curvilinear
+    USE curvilinear_mesh !physical coordinates
+    USE field !u
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
@@ -678,6 +747,17 @@ CONTAINS
     ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
     mu_t(:) = u_integrated(:,n_den)*v(:,dimp3)*fv1(:)
+
+    u(:,n_var_MTB) = mu_t(:)
+
+    !IF (verb_level.GT.0) THEN
+    IF (BTEST(verb_level,4)) THEN
+       tmp1 = MINVAL( mu_t(:) )
+       tmp2 = MAXVAL( mu_t(:) )
+       CALL parallel_global_sum( REALMINVAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       IF (par_rank.EQ.0) PRINT *,'MINMAX mu_t(:)=', tmp1, tmp2
+    END IF
 
 
     ! Reynolds stresses (rho*tau_ij)
@@ -989,6 +1069,9 @@ CONTAINS
     !
     !-- Form DRHS of SA model equations
     !
+    USE curvilinear
+    USE curvilinear_mesh !physical coordinates
+    USE field !u
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
@@ -1374,6 +1457,9 @@ CONTAINS
     !-- Form DRHS_diag of SA model equations
     !
     USE variable_mapping
+    USE curvilinear
+    USE curvilinear_mesh !physical coordinates
+    USE field !u
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag

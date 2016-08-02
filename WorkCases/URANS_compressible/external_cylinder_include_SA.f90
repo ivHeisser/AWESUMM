@@ -490,8 +490,6 @@ END SUBROUTINE user_initial_conditions
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
                       rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n by input)
-                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ! variable viscosity
                       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
@@ -499,6 +497,8 @@ END SUBROUTINE user_initial_conditions
                          local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
                          rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) * local_sutherland( iloc(1:nloc) )
                       END IF
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    END IF
                 END IF
              END IF
@@ -956,7 +956,7 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
-
+    CALL URNS_compressible_additional_vars( t_local, flag )
 
        IF (modczn) THEN
           IF (t>tczn) THEN
