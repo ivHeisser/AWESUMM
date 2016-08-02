@@ -17,6 +17,9 @@ MODULE URANS_compressible
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
+  USE curvilinear
+  USE curvilinear_mesh !physical coordinates
+  USE field !u
 
 
   INTEGER, PROTECTED :: n_var_W                  ! location of Kdiss/Komeg in u array
@@ -48,7 +51,7 @@ CONTAINS
 
 
   SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
-    USE field
+    !USE field
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
@@ -630,9 +633,6 @@ CONTAINS
     !
     !-- Form RHS of SA model equations
     !
-    USE curvilinear
-    USE curvilinear_mesh !physical coordinates
-    USE field !u
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
@@ -1069,9 +1069,6 @@ CONTAINS
     !
     !-- Form DRHS of SA model equations
     !
-    USE curvilinear
-    USE curvilinear_mesh !physical coordinates
-    USE field !u
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
@@ -1457,9 +1454,6 @@ CONTAINS
     !-- Form DRHS_diag of SA model equations
     !
     USE variable_mapping
-    USE curvilinear
-    USE curvilinear_mesh !physical coordinates
-    USE field !u
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag
