@@ -12,11 +12,11 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'IMEX_Vorl.'
+file_gen = 'Vortex.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/IMEX.0001.res'
+IC_filename 		= 'results/Zalesak_09.0998.p0.res'
 IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
@@ -53,11 +53,11 @@ buffBC      = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to us
    buffbff  = 0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
 diffBC      = T     # diffBC: T to use buffer zone diffusion
    buff_visc= 5.000e-01   # buff_visc: buffer zone diffusion coefficient
-buff_thick  = 0.15, 0.15, 0.15, 0.15, 1.0, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
+buff_thick  = 0.12, 0.12, 0.12, 0.12, 1.0, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #--
 
-eps_init = 8.00000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 8.00000000e-3  	#  EPS used in run  
+eps_init = 6.00000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 6.00000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
@@ -66,7 +66,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 5           	#  J_MX
+J_MX = 7          	#  J_MX
 j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
@@ -195,6 +195,6 @@ LS_C = 0.0         #
 
                    # eta_frac = LS_CFL
 test_no   = 3      # 1= Circle, 2= Zalesak, 3= Vortex
-myT       = 20     # Vortex test time period
+myT       = 3.4 	   # Vortex test time period
 area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ'  # save plot text file name
