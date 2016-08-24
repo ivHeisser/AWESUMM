@@ -817,9 +817,12 @@ CONTAINS
     END DO
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
-    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS*(SUM(tau_ij(:,1:dim),DIM=2))**2/mu_t(:) ! epsilon = C_mu*(rho*k)**2/mu_t
+    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS*(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:), floor) ! epsilon = C_mu*(rho*k)**2/mu_t
 
-    ! source terms for the one model equations
+    tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+
+    ! source terms for the one model equation
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
     shift=(n_var_MT-1)*ng
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*(1.0_pr-ft2(:))*S_hat(:)*u_integrated(:,n_var_MT) &
@@ -1086,7 +1089,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
     REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
-    REAL (pr)                               :: C_w1, floor
+    REAL (pr)                               :: C_w1, floor, tmp1
 
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
@@ -1285,8 +1288,11 @@ CONTAINS
        shift=(n_mom(i)-1)*ng
        inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
     END DO
-    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/mu_t(:,1) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
-        -(SUM(tau_ij(:,1:dim),DIM=2))**2/mu_t(:,1)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
+    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/MAX(mu_t(:,1),floor) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
+        -(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:,1),floor)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
+
+    tmp1 = SUM(inc_Drhs(jshift+1:jshift+ng))
+    IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
 
     ! mu_til
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS

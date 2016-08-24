@@ -28,9 +28,9 @@ IC_restart_mode     = 3 #0        # 0-new run; 1-hard restart; 2-soft restart; 3
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0051      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0164      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results_SA/CC_Re3900_Ma02_URANS2_SAmodel.0051.p0.res'
+IC_filename = './results_SA/CC_Re3900_Ma02_URANS2_SAmodel.0164.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -147,9 +147,9 @@ debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, on
 debug_level               = 0      #  debug
 verb_level                = -16 #0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic      = F #F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
-BiCGSTABflag              = F #F      #  BiCGSTABflag
+BiCGSTABflag              = F      #  BiCGSTABflag
 wlog                      = F      #  wlog: elliptic verb
 ###############################################################################################################################################################
 
