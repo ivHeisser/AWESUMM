@@ -1145,6 +1145,13 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_bnd()'
 #endif
+#ifdef COMM_ONE2ONE_RKL
+    INTEGER :: sreq(par_size), &
+         rreq(par_size), &                      ! MPI_Request
+         sstat(MPI_STATUS_SIZE,par_size), &
+         rstat(MPI_STATUS_SIZE,par_size), &     ! MPI_Status
+         scount, rcount, shift, proc1
+#endif
 
 
     MPIALLTOALL_counter(:) = 0
@@ -1181,6 +1188,30 @@ CONTAINS
        sdispl(proc) = sdispl(proc-1) + buff(proc-1)
        rdispl(proc) = rdispl(proc-1) + buff1(proc-1)
     END DO
+
+#if defined (COMM_ONE2ONE_RKL) || defined (COMM_ONE2ONE_RKL_1)
+    scount = 0
+    rcount = 0
+    
+    DO proc=0, par_size-1
+       IF ( buff1(proc).NE.0 ) THEN
+          rcount = rcount + 1
+          CALL MPI_IRECV( send_buff(sdispl(proc)+1), buff1(proc), MPI_DOUBLE_PRECISION, &
+               proc, proc, MPI_COMM_WORLD, rreq(rcount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+    DO proc=0, par_size-1
+       IF ( buff(proc).NE.0 ) THEN
+          scount = scount + 1
+          CALL MPI_ISEND( recv_buff(rdispl(proc)+1), buff(proc), MPI_DOUBLE_PRECISION, &
+               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
+       END IF
+    END DO
+
+    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
+    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
+    
+#else
     CALL MPI_ALLTOALLV( recv_buff,     & ! tree numbers the current processor wants from others
          2*buff,                       & ! number of such nodes ...
          2*sdispl, MPI_INTEGER,        & ! displacements ...
@@ -1189,7 +1220,17 @@ CONTAINS
          2*rdispl, MPI_INTEGER,        & ! displacements ...
          MPI_COMM_WORLD, ierror )
     MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + 2*SUM(sdispl(0:par_size-1))
-    
+#endif    
+
+!!!#ifdef COMMDEBUG_comm_bnd
+!!!    OPEN (UNIT=DU,FILE='debug.parallel_comm_bnd'//par_rank_str)      
+    WRITE (*,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    WRITE (*,*) 'I want so many trees     = ', buff
+    WRITE (*,*) 'others want so many trees= ', buff1
+    WRITE (*,*) 'I want trees     =',recv_buff
+    WRITE (*,*) 'others want trees=',send_buff
+    WRITE (*,*) 'in which num_nodes=',num_nodes,'total=',SUM(num_nodes)
+!!!#endif
     
     ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
     ! send/recv_buff consist of pairs (tree number, direction) - MODE 1
