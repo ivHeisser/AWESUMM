@@ -1,7 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name="wlt_vis"
-#SBATCH -N 1
-#SBATCH --mincpus=1
+#SBATCH -n 1
 #SBATCH -p genacc_q
 #SBATCH --mail-type="FAIL"
 #SBATCH -t 96:00:00

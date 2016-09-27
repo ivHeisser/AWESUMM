@@ -28,9 +28,9 @@ IC_restart_mode     = 3 #0        # 0-new run; 1-hard restart; 2-soft restart; 3
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0185      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0209      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results_SA/CC_Re3900_Ma02_URANS2_SAmodel.0174.p0.res'
+IC_filename = './results/CC_Re3900_Ma02_URANS2_SAmodel.0209.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -107,13 +107,13 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 
 
-t_begin = 1.8500e+01   	#  tbeg  
-t_end = 2.50000e+01 #2.50000e+02	#  tend  
+t_begin = 1.9700e+01   	#  tbeg  
+t_end = 1.970470e+01 #2.50000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
 dt = 5.000000e-04      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 0.5000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 9.0000000e-01 	#  cflmax

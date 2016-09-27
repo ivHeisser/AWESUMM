@@ -757,6 +757,8 @@ CONTAINS
        CALL parallel_global_sum( REALMINVAL=tmp1 )
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        IF (par_rank.EQ.0) PRINT *,'MINMAX mu_t(:)=', tmp1, tmp2
+       CALL cpu_time(tmp1)
+       IF (par_rank.EQ.0) PRINT *,'cpu time=', tmp1
     END IF
 
 
