@@ -108,7 +108,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 
 t_begin = 1.9700e+01   	#  tbeg  
-t_end = 1.970470e+01 #2.50000e+02	#  tend  
+t_end = 2.50000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
 dt = 5.000000e-04      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
@@ -145,7 +145,7 @@ domain_imbalance_tol = 0.1,0.85,0.95
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
 debug_level               = 0      #  debug
-verb_level                = -16 #0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
