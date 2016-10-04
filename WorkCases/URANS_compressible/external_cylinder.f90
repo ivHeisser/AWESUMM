@@ -770,7 +770,7 @@ END SUBROUTINE user_initial_conditions
       s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
     END DO
     DO i = 1,dim 
-      s_ij(:,i) = s_ij(:,i) - p(:) 
+      s_ij(:,i) = s_ij(:,i) - F_compress * p(:)
     END DO
 
 
@@ -956,7 +956,8 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
-    CALL URANS_compressible_additional_vars( t_local, flag )
+    ! Reynolds-averaged variables
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_additional_vars( t_local, flag )
 
        IF (modczn) THEN
           IF (t>tczn) THEN
@@ -1294,7 +1295,7 @@ END SUBROUTINE user_initial_conditions
               !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
               h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
             END DO
-            da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            da_line = SQRT(h_phys) * h(j_line_loc,dir_lines(i_line)) 
 !print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
           END IF
 

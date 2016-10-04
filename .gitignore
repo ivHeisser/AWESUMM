@@ -38,3 +38,5 @@ svn
 *.svn
 *~
 *.swp
+
+*.sh

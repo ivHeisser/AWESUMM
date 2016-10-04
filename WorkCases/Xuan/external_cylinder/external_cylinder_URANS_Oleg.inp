@@ -15,22 +15,22 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'CC_Re3900_Ma02_URANS2_KOMEmodel.'
+file_gen = 'CC_Re3900_Ma02_URANS2.'
 #file_gen = 'external_flow_R250_M0p3_no_mdl.'
-results_dir = './results_KOME/'
+#results_dir = './results/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-do_Sequential_run   = F #T         # do_Sequential_run
-IC_restart_mode     = 3 #0        # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+do_Sequential_run   = T         # do_Sequential_run
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './results/CC_Re3900_Ma02_URANS2.0250.p0.res'
+IC_filename = './results/CC_Re3900_Ma02_URANS2.0028.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -317,7 +317,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-      avg_timestart = 0.0 #25.0     #   avg_timescale: moving average time window start 
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 
@@ -380,8 +380,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 #    initialize_SGS = F
 
     adaptK    = T                  # Adapt on Ksgs
-    #adaptKD   = T                  # Adapt on Kdiss
-    #adaptW   = T                  # Adapt on Kdiss
+    adaptKD   = T                  # Adapt on Kdiss
     Prod_index = 0                 # Index for turbulence production altered: 0-SS, 1-SW, 2-WW
 
     delta_n = 5.0E-3              # Minimum wall-normal spacing
@@ -399,7 +398,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     C4_RANS_KOME = 0.500           # Constant parameter for turbulent diffusion of Komeg
     C5_RANS_KOME = 0.500           # Constant parameter for cross-diffusion of Komeg
     C6_RANS_KOME = 0.900           # Turbulent Prandtl number
-    C7_RANS_KOME = 2.916667 #0.0          # Constant parameter for stress-limiter 2.916667 (Wilcox 2008)
+    C7_RANS_KOME = 0.0          # Constant parameter for stress-limiter 2.916667 (Wilcox 2008)
 
 ###############################################
 
