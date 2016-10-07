@@ -232,7 +232,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
-    REAL (pr), DIMENSION(nlocal) :: distance 
+    REAL (pr), DIMENSION(nlocal) :: distance
 
     REAL (pr) :: tmp1, tmp2 
     REAL (pr) :: d_thick, delta_trans 
@@ -700,8 +700,9 @@ END SUBROUTINE user_initial_conditions
        user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
     END IF
 
-    IF( transform_dir(1) .NE. 1 &
-        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+    !IF( transform_dir(1) .NE. 1 &
+    !    .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+    IF( transform_dir(3) .NE. 0 .AND. dim .GE. 3  ) THEN
        CALL error( 'Incorrect transform directions for acoustic scattering case.  Check transform_dir()' )
     END IF
 
@@ -830,58 +831,6 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
 
-    ! Calculate the surface normal    
-    x_phys(:,:) = user_mapping(nwlt, t )
-
-    ! Outward facing normal
-    rad = SQRT( SUM( x_phys(:,1:2)*x_phys(:,1:2), DIM = 2 ) ) + 1.0e-10_pr
-    cyl_norm(:,1) = x_phys(:,1) / rad
-    cyl_norm(:,2) = x_phys(:,2) / rad
-    IF( dim .GE. 3 ) cyl_norm(:,3:dim) = 0.0_pr
-
-    ! Calculate the normal pressure at each point
-    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
-
-    ! Calculate the shear stress
-    DO idim = 1,dim
-      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
-
-    
-    ! Assume isothermal single species
-    DO i = 1,dim*(dim+1)/2
-      s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
-    END DO
-    DO i = 1,dim 
-      s_ij(:,i) = s_ij(:,i) - F_compress * p(:)
-    END DO
-
-
-    IF (dim .EQ. 2) THEN
-      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
-      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
-    ELSE IF (dim .EQ. 3) THEN
-      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
-      stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
-      stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
-    ELSE
-      CALL error('Lift/Drag calc only valid for 2D/3D')
-    END IF 
-
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
-    IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
-
-
-    IF (par_rank .EQ. 0) THEN
-      OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-      WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
-      DO idim = 1,dim-1
-         WRITE( UNIT=431, ADVANCE='NO', FMT='((E20.12),A)') force(idim), ','
-      END DO
-      WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
-
-    END IF
 
   END SUBROUTINE user_stats
 
@@ -977,21 +926,25 @@ END SUBROUTINE user_initial_conditions
        CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
-    print *, 'gammR',gammR
-    print *, 'YR',YR
+    IF (par_rank.EQ.0) THEN
+            print *, 'gammR',gammR
+            print *, 'YR',YR
+    END IF
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
 
-    print *, 'f_comp',F_compress
-    print *, 'cp',cp_in
-    print *, 'cv',cv_in
-    print *, 'R',R_in
-    print *, 'mu_in',mu_in
-    print *, 'kk_in',kk_in
-    print *, 'bd_in',bd_in
-    print *, 'gamma',gamm
-    print *, 'MW',MW_in
+    IF (par_rank.EQ.0) THEN
+            print *, 'f_comp',F_compress
+            print *, 'cp',cp_in
+            print *, 'cv',cv_in
+            print *, 'R',R_in
+            print *, 'mu_in',mu_in
+            print *, 'kk_in',kk_in
+            print *, 'bd_in',bd_in
+            print *, 'gamma',gamm
+            print *, 'MW',MW_in
+    END IF
     
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
@@ -1105,6 +1058,7 @@ END SUBROUTINE user_initial_conditions
              END DO
           END DO
        END IF
+
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
        volume_total = SUM(dA)

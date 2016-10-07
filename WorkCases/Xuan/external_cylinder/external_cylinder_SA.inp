@@ -370,7 +370,7 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 
 #######################################
 
-########### URANS Module (KOME) ##############
+########### URANS Module (SA) ##############
 
     SGS_model = 24 #22                 #  0: none, URANS compressible: 21: KEPS, 22: KOME, 23: KOMET
     SGS_mdl_form = 1               #  models have different forms

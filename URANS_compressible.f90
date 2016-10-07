@@ -21,6 +21,7 @@ MODULE URANS_compressible
   USE curvilinear_mesh !physical coordinates
   USE field !u
 
+  INTEGER, PROTECTED :: n_var_distw                  ! location of nearest wall distance field in u array
 
   INTEGER, PROTECTED :: n_var_W                  ! location of Kdiss/Komeg in u array
   INTEGER, PROTECTED :: n_var_MT                  ! location of mu_til in u array
@@ -58,6 +59,29 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     LOGICAL, SAVE :: first_call = .TRUE.
 
+    INTEGER :: idim
+    !REAL (pr), DIMENSION(ng,dim)       :: x_phys
+    REAL (pr), DIMENSION(2,dim)       :: x_phys_limits
+
+    !x_phys(:,1:dim) = u(:,n_map(1:dim))
+    DO idim = 1,dim
+       x_phys_limits(1,idim) = MINVAL( u(:,n_map(idim)) )
+       x_phys_limits(2,idim) = MAXVAL( u(:,n_map(idim)) )
+       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+       !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)
+    END DO
+
+    ! Nearest wall distance field
+
+    IF(DIM .GE. 2) THEN
+      !u(:,n_var_distw) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+
+      u(:,n_var_distw) = MIN ( ABS(u(:,n_map(2)) - x_phys_limits(1,2)), ABS(u(:,n_map(2)) - x_phys_limits(2,2)) ) ! Xuan - only works for channel flow geometry!
+    ELSE
+      CALL error( 'ERROR: Wall distance is only applicable to DIM = 2 or 3.' )
+    END IF
+
     ! Reynolds averaged vars
 
     IF (saveReyAvgInt ) THEN
@@ -92,40 +116,45 @@ CONTAINS
     
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
 
-    IF( sgsmodel == compressible_KEPS ) THEN
-      n_var_SGS = 2 ! two additional scalars rho*K, rho*E
-      CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      CALL register_var( 'Kdiss', integrated=.TRUE., adapt=(/.FALSE.,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    IF ( sgsmodel > sgsmodel_max ) THEN
 
-    ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-      n_var_SGS = 2 ! two additional scalars rho*K, rho*W
-      CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/adaptK,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      CALL register_var( 'Komeg', integrated=.TRUE., adapt=(/adaptW,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'Distw', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        IF( sgsmodel == compressible_KEPS ) THEN
+          n_var_SGS = 2 ! two additional scalars rho*K, rho*E
+          CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          CALL register_var( 'Kdiss', integrated=.TRUE., adapt=(/.FALSE.,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
 
-      ! Reynolds Averaged integrated variables
-      IF (saveReyAvgInt ) THEN
-        CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      END IF    
+        ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+          n_var_SGS = 2 ! two additional scalars rho*K, rho*W
+          CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/adaptK,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          CALL register_var( 'Komeg', integrated=.TRUE., adapt=(/adaptW,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
 
-    ELSE IF( sgsmodel == compressible_SA ) THEN
-      n_var_SGS = 1 ! one additional scalar rho*nutil
-      CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-      CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+          ! Reynolds Averaged integrated variables
+          IF (saveReyAvgInt ) THEN
+            CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+            CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+          END IF    
 
-      ! Reynolds Averaged integrated variables
-      IF (saveReyAvgInt ) THEN
-        CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      END IF    
+        ELSE IF( sgsmodel == compressible_SA ) THEN
+          n_var_SGS = 1 ! one additional scalar rho*nutil
+          CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
 
-    ELSE
-      n_var_SGS = 0
-    END IF    
+          ! Reynolds Averaged integrated variables
+          IF (saveReyAvgInt ) THEN
+            CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+            CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+          END IF    
+
+        ELSE
+          n_var_SGS = 0
+        END IF    
+
+    END IF
     
   END SUBROUTINE URANS_compressible_setup
 
@@ -134,6 +163,8 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
     INTEGER :: i
+
+    n_var_distw = get_index('Distw           ' )
 
     IF( sgsmodel == compressible_KEPS) THEN
       n_var_K = get_index('rho*K           ' )
@@ -164,11 +195,11 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''; PRINT * ,''
-       PRINT *, 'PRINT   from   SUBROUTINE SGS_setup'
-       PRINT *, '************** Setting up SGS module ****************'
-       PRINT * ,' SGS module'
+       PRINT *, 'PRINT   from   SUBROUTINE URANS_compressible_setup'
+       PRINT *, '************** Setting up SGS (RANS) module ****************'
+       PRINT * ,' SGS (RANS) module'
        PRINT *, '*****************************************************'
-       PRINT *, 'n_var_SGS         = ',  n_var_SGS
+       PRINT *, 'n_var_SGS (RANS)    = ',  n_var_SGS
        PRINT *, '- - - - - - - - - - - - - - - - - -'
        PRINT *, 'n_integrated      = ',n_integrated 
 !       PRINT *, 'n_time_levels     = ',n_time_levels !no longer in use, left for backward compatibility        
@@ -437,6 +468,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
     INTEGER, INTENT(IN) :: meth 
 
+    REAL (pr) :: tmp1
+
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
@@ -444,6 +477,9 @@ CONTAINS
     IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
+
+    CALL cpu_time(tmp1)
+    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
   END SUBROUTINE URANS_compressible_rhs
 
@@ -645,7 +681,6 @@ CONTAINS
     REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim)        :: F
     REAL (pr), DIMENSION (ng)               :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2
-    REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr), DIMENSION (ng)               :: S_hat, fv1, fv2
     REAL (pr), DIMENSION (ng)               :: fw, gfunc, rfunc
     REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
@@ -728,17 +763,17 @@ CONTAINS
     
     chi(:) = v(:,dimp3)/props(:)*u_integrated(:,n_den)
 
-    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    !u(:,n_var_distw) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
 
-    distw(:) = MAX ( distw(:), floor )
+    u(:,n_var_distw) = MAX ( u(:,n_var_distw), floor )
 
     fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
 
     fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
 
-    S_hat(:) = MAX(0.3_pr*Wmod(:) + floor, Wmod(:) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:))
+    S_hat(:) = MAX(0.3_pr*Wmod(:) + floor, Wmod(:) + v(:,dimp3)/(C3_RANS*u(:,n_var_distw))**2*fv2(:))
 
-    rfunc(:) = MIN( v(:,dimp3)/(S_hat(:)*(C3_RANS*distw(:))**2), 10.0_pr )
+    rfunc(:) = MIN( v(:,dimp3)/(S_hat(:)*(C3_RANS*u(:,n_var_distw))**2), 10.0_pr )
 
     gfunc(:) = rfunc(:) + C4_RANS*(rfunc(:)**6-rfunc(:))
 
@@ -828,7 +863,7 @@ CONTAINS
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
     shift=(n_var_MT-1)*ng
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*(1.0_pr-ft2(:))*S_hat(:)*u_integrated(:,n_var_MT) &
-        - ( C_w1*fw(:) - C0_RANS/C3_RANS**2*ft2(:) )*(u_integrated(:,n_var_MT)/distw(:))**2/u_integrated(:,n_den) + cross1(:) - cross2(:)
+        - ( C_w1*fw(:) - C0_RANS/C3_RANS**2*ft2(:) )*(u_integrated(:,n_var_MT)/u(:,n_var_distw))**2/u_integrated(:,n_den) + cross1(:) - cross2(:)
 
     ! finalizing int_rhs
     int_rhs = int_rhs + inc_rhs
@@ -1090,7 +1125,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                              ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
-    REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr)                               :: C_w1, floor, tmp1
 
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
@@ -1179,8 +1213,8 @@ CONTAINS
     chi(:,1) = u_prev(:,n_den)*v(:,dimp3)/props_prev(:)
     chi(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT)))*(u_p(:,n_var_MT) - u_prev(:,n_var_MT)*props(:)/props_prev(:))/props_prev(:)
 
-    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
-    distw(:) = MAX ( distw(:), floor )
+    !u(:,n_var_distw) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    u(:,n_var_distw) = MAX ( u(:,n_var_distw), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
     fv1(:,2) = 3.0_pr*C6_RANS**3*chi(:,1)**2*chi(:,2)/(chi(:,1)**3+C6_RANS**3)**2
@@ -1188,16 +1222,16 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
-    S_hat(:,1) = Wmod(:,1) + v(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
+    S_hat(:,1) = Wmod(:,1) + v(:,dimp3)/(C3_RANS*u(:,n_var_distw))**2*fv2(:,1)
     WHERE( S_hat(:,1) >= 0.3*Wmod(:,1) )
-        S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
+        S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2
     ELSEWHERE
         S_hat(:,2) = 0.3_pr*Wmod(:,2)
     END WHERE
     S_hat(:,1) = MAX(0.3_pr*Wmod(:,1) + floor, S_hat(:,1))
 
-    rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
-    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
+    rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*u(:,n_var_distw))**2)
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
@@ -1301,8 +1335,8 @@ CONTAINS
     shift=(n_var_MT-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
         + C0_RANS*( (-ft2(:,2)*S_hat(:,1)+(1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1.0_pr-ft2(:,1))*S_hat(:,1)*u_p(:,n_var_MT) ) &
-        - ((C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/distw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-        * (2.0_pr/distw(:)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/distw(:))**2/u_prev(:,n_den)*u_p(:,n_den)))/u_prev(:,n_den) &
+        - ((C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
+        * (2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/u(:,n_var_distw))**2/u_prev(:,n_den)*u_p(:,n_den)))/u_prev(:,n_den) &
         + cross1(:,2) - cross2(:,2)
 
     ! finalizing int_Drhs
@@ -1477,7 +1511,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,2) :: S_hat, fv1, fv2                   ! 1                - previous, 2                           - perturbation_diag
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                  ! 1                - previous, 2                           - perturbation_diag
 
-    REAL (pr), DIMENSION (ng)               :: distw ! distance to the nearest wall
     REAL (pr)                               :: C_w1, floor, tmp1
 
     REAL (pr), DIMENSION (ng) :: props_prev     !, props
@@ -1553,8 +1586,8 @@ CONTAINS
     chi(:,1) = u_prev(:,n_den)*v_prev(:,dimp3)/props_prev(:)
     chi(:,2) = 1.0_pr/props_prev(:)
 
-    distw(:) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
-    distw(:) = MAX ( distw(:), floor )
+    !u(:,n_var_distw) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
+    u(:,n_var_distw) = MAX ( u(:,n_var_distw), floor )
 
     fv1(:,1) = chi(:,1)**3/(chi(:,1)**3+C6_RANS**3)
     fv1(:,2) = 3.0_pr*C6_RANS**3*chi(:,1)**2*chi(:,2)/(chi(:,1)**3+C6_RANS**3)**2
@@ -1562,16 +1595,16 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
-    S_hat(:,1) = Wmod(:) + v_prev(:,dimp3)/(C3_RANS*distw(:))**2*fv2(:,1)
+    S_hat(:,1) = Wmod(:) + v_prev(:,dimp3)/(C3_RANS*u(:,n_var_distw))**2*fv2(:,1)
     WHERE( S_hat(:,1) >= 0.3*Wmod(:) )
-        S_hat(:,2) = (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*distw(:))**2
+        S_hat(:,2) = (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2
     ELSEWHERE
         S_hat(:,2) = 0.0_pr
     END WHERE
     S_hat(:,1) = MAX(0.3_pr*Wmod(:) + floor, S_hat(:,1))
 
-    rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*distw(:))**2)
-    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*distw(:))**2
+    rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*u(:,n_var_distw))**2)
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
@@ -1606,8 +1639,8 @@ CONTAINS
                 + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
                 + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
                 + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
-                - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/distw(:))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-                * 2.0_pr/distw(:)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
+                - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
+                * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
 
     tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
