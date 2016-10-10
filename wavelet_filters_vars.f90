@@ -14,7 +14,7 @@ MODULE wavelet_filters_vars
   INTEGER :: lowpassfilt_support ! filter support, if used in other places like LDM
   INTEGER :: lowpassfilt_support_GRID ! filter support if used for grid-filter level
   INTEGER :: lowpassfilt_support_TEST ! filter support if used for test-filter level
-  INTEGER, PARAMETER:: lowpassFilterType_TOPHAT = 0, lowpassFilterType_TRAPEZOIDAL = 1
+  INTEGER, PARAMETER:: lowpassFilterType_TOPHAT = 0, lowpassFilterType_TRAPEZOIDAL = 1, lowpassFilterType_GAUSSIAN = 2, lowpassFilterType_HIGHORDER = 3
   LOGICAL :: tensorial_filt    ! if .TRUE. uses tensorial filter for comparison with lines
   
  INTEGER, PARAMETER:: GRIDfilter = 0, TESTfilter = 1

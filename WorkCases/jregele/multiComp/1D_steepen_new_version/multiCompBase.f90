@@ -314,9 +314,46 @@ SUBROUTINE user_setup_pde (VERB)
             
             p(:) = 1.0_pr*1E-0 !!
             v(:) = 1.0_pr
+
+         ELSE IF (problem_ID == 80) THEN !! Shock bubble interaction in 1D, Meng and Colonius
             
+            CALL get_all_local_h (h_arr)
+            DO i=1,dim
+               hh(i) = MINVAL(h_arr(i,:))
+               CALL parallel_global_sum( REALMINVAL=hh(i) )
+            END DO
+            c_eps=0.5_pr
+            epsH = minval(hh)
+
+            rho2(:)  = 1.0_pr !! Density of the mixture ==> rho = rho11*alpha1+rho2*alpha2
+            rho1(:)  = 0.0_pr
+            v(:)     = 0.0_pr 
+            alpha(:) = 0.0_pr !! here alpha is alpha1
+            p(:)     = 1.0_pr !!0.714289_pr
+            fun1(:)  = 0.0_pr
+           
+            ! Advection problem
+            fun1 = 0.5_pr - sqrt( SUM(x(:,1:dim)**2,DIM=2) ) !! Dist function
+            fun2  = 1.0_pr/(1.0_pr+exp(-fun1/(4.0_pr*epsH*c_eps)))
+            
+            alpha(:) = fun2
+            rho1(:) = 10.0_pr*alpha(:)
+            rho2(:) = 1.0_pr - fun2(:)
+
+!!$            DO i =1,nwlt
+!!$               IF ((x(i,1) - 0.0_pr)**2 .LT. 0.5_pr**2 ) THEN !! bubble
+!!$                  
+!!$                  rho1(i) = 10.0_pr!!828.215_pr 
+!!$                  rho2(i) = 0.0_pr
+!!$                  alpha(i)= 1.0_pr
+!!$               END IF
+!!$            END DO
+    
+            gamma = alpha/(gamma1 - 1.0_pr) + (1.0_pr - alpha)/(gamma2 - 1.0_pr) !! actually :: 1/(gamma-1)
+            g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
+         
          ELSE IF (problem_ID == 8) THEN !! Shock bubble interaction in 1D, Meng and Colonius
-              DO i=1,nwlt
+            DO i=1,nwlt
                IF (x(i,1) > 20.00_pr) THEN !! post shock condition:
                   
                   rho2(i) = 2.1111_pr
@@ -373,17 +410,14 @@ SUBROUTINE user_setup_pde (VERB)
             gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
             g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
               
-         
-         
-         
-         END IF        
+         END IF
 !!$ General problem set up for all cases in 1D !!$
          u(:,n_var_den) = rho1+rho2
          u(:,n_var_den1)= rho1
          u(:,n_var_den2)= rho2
          u(:,n_var_alpha) = alpha
          u(:,n_var_vel(1))= (rho1+rho2)*v
-         u(:,n_var_eng)   = p*gamma + g_pi_inf + fun1(:) + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
+         u(:,n_var_eng)   = p*gamma + g_pi_inf + 0.5_pr*u(:,n_var_vel(1))**2/(rho1+rho2)
 
      
       
@@ -1077,7 +1111,8 @@ SUBROUTINE user_setup_pde (VERB)
        v(:,i+1) = u_integrated(:,n_var_vel(i))/v(:,1) ! u_i
     END DO
 
-    muT(:) = u_integrated(:,n_var_alpha) + (1.0_pr - u(:,n_var_alpha))*mu21
+   CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, meth, 10, dim+1, 1, dim+1)
+
     !
     !--Form right hand side of Euler Equations(Eqs without trasnport terms)
     !
@@ -1096,36 +1131,6 @@ SUBROUTINE user_setup_pde (VERB)
        ! Quasi Conservative Level set advection equation
        F(:,n_var_alpha,j) = u_integrated(:,n_var_alpha)*v(:,j+1)
     END DO
-
-
-    CALL c_diff_fast(v(:,1:dim+1), du(1:dim+1,:,1:dim), d2u(1:dim+1,:,1:dim), j_lev, ng, meth, 10, dim+1, 1, dim+1)
-    !
-    !-- Form right hand side of Navier-Stokes Equations' transport and Conduction terms
-    !
-    IF (NS) THEN
-
-       !! find the derivatives of velocities and temperature
-       !!$ CALL c_diff_fast(v, du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1,dim+2) ! du_i/dx_j
-     
-       !!$ Diagonal transport terms for X & Y Momentum
-       F(:,n_var_vel(1),1) = F(:,n_var_vel(1),1) - 1.0_pr/3.0_pr/Re*(4.0_pr*du(2,:,1) - 2.0_pr*du(3,:,2))*muT(:) ! ... - 1/Re*du_k/dx_k
-       F(:,n_var_vel(2),2) = F(:,n_var_vel(2),2) - 1.0_pr/3.0_pr/Re*(4.0_pr*du(3,:,2) - 2.0_pr*du(2,:,1))*muT(:) ! ... - 1/Re*du_k/dx_k
-
-       !!$ Off-diagonal transport terms for X & Y momentum 
-       F(:,n_var_vel(1),2) = F(:,n_var_vel(1),2) - 1.0_pr/Re*(du(2,:,2) + du(3,:,1))*muT(:) ! ... - 1/Re*du_i/dx_j
-       F(:,n_var_vel(2),1) = F(:,n_var_vel(2),1) - 1.0_pr/Re*(du(3,:,1) + du(2,:,2))*muT(:) ! ... - 1/Re*du_i/dx_j
-
-       !!$ Energy Transport terms in X-direction
-       F(:,n_var_eng,1) = F(:,n_var_eng,1) - 1.0_pr/3.0_pr/Re*(4.0_pr*du(2,:,1) - 2.0_pr*du(3,:,2))*v(:,2)*muT(:) !... - 1/Re*du_k/dx_k*u_i
-       F(:,n_var_eng,2) = F(:,n_var_eng,2) - 1.0_pr/Re*(du(2,:,2) + du(3,:,1))*v(:,2)*muT(:)                     !... - 1/Re*du_i/dx_j*u_i
-
-       !!$ Energy Transport terms in Y-direction
-       F(:,n_var_eng,2) = F(:,n_var_eng,2) - 1.0_pr/3.0_pr/Re*(4.0_pr*du(3,:,2) - 2.0_pr*du(2,:,1))*v(:,3)*muT(:) !... - 1/Re*du_k/dx_k*u_i
-       F(:,n_var_eng,1) = F(:,n_var_eng,1) - 1.0_pr/Re*(du(2,:,2) + du(3,:,1))*v(:,3)*muT(:)                      !... - 1/Re*du_i/dx_j*u_i
-    END IF
-
-    !!$F(:,4,1) = F(:,4,1) - 1.0_pr/Re/Pra/(gamma - 1.0_pr)*du(3,:,1) ! Conduction term in Energy EQ. X
-    !!$F(:,4,2) = F(:,4,2) - 1.0_pr/Re/Pra/(gamma - 1.0_pr)*du(3,:,2) ! Conduction term in Energy EQ. Y
 
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
@@ -1146,6 +1151,7 @@ SUBROUTINE user_setup_pde (VERB)
     IF (hypermodel /= 0) THEN
        c = user_sound_speed(u_integrated,n_integrated,ng)
        CALL hyper_pre_process (u_integrated,ng,n_integrated,c)
+       !!CALL hyper_pre_process_new(u_integrated,ng,n_integrated,c)
        CALL hyperbolic(u_integrated, ng, user_rhs)
     END IF
 
@@ -1298,7 +1304,7 @@ SUBROUTINE user_setup_pde (VERB)
     !!CALL user_eos(u,u,n_integrated,nwlt,p,pDum,c)
     CALL user_eos (u, u, n_integrated, nwlt, p, pDum,Tmp, c)
     u(:,n_var_pressure) = p(:)
-    u(:,n_var_temp) = Tmp(:)
+    u(:,n_var_temp) = 0.0_pr!!Tmp(:)
     !u(:,n_var_temp)     = pDum(:) !!$p(:)/(u(:,n_var_den1)+u(:,n_var_den2)*(2.0_pr - 1.0_pr-1.0_pr*u(:,n_var_alpha)))
     !u(:,n_var_dentot)   = u(:,n_var_den1) + u(:,n_var_den2)
    
@@ -1493,7 +1499,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, Tmp, c_sound)
   Paiq(:) = u_prev(:,n_var_den1) + u_prev(:,n_var_den2)*cv21
   
   !!$ Finally find temperature using:
-  Tmp(:) = Tmp(:)*(gamma1 - 1.0_pr)/Paiq(:)
+  Tmp(:) = 0.0_pr!!Tmp(:)*(gamma1 - 1.0_pr)/Paiq(:)
   
 !!$    ! Pressure prime term for stiffened gas should be same because gamma and pi_inf are constants for single phase
 !!$    p(:) = (gamma-1.0_pr)*( u(:,n_var_eng) - SUM(u_prev(:,n_var_vel(1:dim))*u(:,n_var_vel(1:dim)),DIM=2)/u_prev(:,1) &
@@ -1517,7 +1523,6 @@ END SUBROUTINE user_eos
 
   END SUBROUTINE user_post_process
 
-!!$ %%%%%%%%%%%%%% STEEPEN 5EQ. VERSION (MOHAMAD ASLANI) %%%%%%%%%%%%%%%%%%% !!$
 
   SUBROUTINE steepen 
     IMPLICIT NONE
@@ -1642,7 +1647,7 @@ u(:,n_var_dentot)=F(2,:,1)+F(3,:,1)
     REAL (pr), DIMENSION (nwlt,dim) :: normal
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 !new variables
-REAL (pr), PARAMETER ::  c_eps=0.5_pr*sqrt(2.0_pr), meps=1E-6
+REAL (pr), PARAMETER ::  c_eps=0.5_pr, meps=1E-16
 REAL (pr) :: alpha_w,alpha_shift_R, alpha_shift_L,alpha_R,alpha_L,FR,FL,Fc_rho1,Fc_rho2,FD_rho1,FD_rho2,H,F_D,F_C,factor_c 
 REAL (pr), DIMENSION (nwlt) ::alpha, rho1,rho2, psi
 
@@ -1654,13 +1659,13 @@ REAL (pr), DIMENSION (nwlt,dim) ::  d_alpha_R,d_rho1_R,d_rho2_R
 REAL (pr), DIMENSION (nwlt,dim) ::  nc,nL,nR
 REAL (pr), DIMENSION (nwlt,dim) ::  flux_alpha,flux_rho
 
-
+REAL (pr) :: factor_L,factor_R
     
     alpha_w = 0.1_pr
     psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+meps)
-     CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
-     CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
-     CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
+     CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1) 
+     CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1) 
+     CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1) 
      
      CALL c_diff_fast(alpha, d_alpha_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
      CALL c_diff_fast(rho1, d_rho1_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
@@ -1716,24 +1721,26 @@ REAL (pr), DIMENSION (nwlt,dim) ::  flux_alpha,flux_rho
 !    
 !    
      factor_c = (1.0_pr/alpha_w)*(( alpha(i)*(1.0_pr - alpha(i)))**(1.0_pr-alpha_w))*((alpha(i)**alpha_w + (1.0_pr-alpha(i))**alpha_w )**2)
-     d_alpha_c(i,:) = dpsi_c(i,:)*factor_c
+     
+     d_alpha_c(i,1) = dpsi_c(i,1)*factor_c
 !    
 !     !if(lpsi_center == 1)
 !     
-     d_alpha_L(i,:) = dpsi_L(i,:)*factor_c
-     d_alpha_R(i,:) = dpsi_R(i,:)*factor_c
+     d_alpha_L(i,1) = dpsi_L(i,1)*factor_c
+     d_alpha_R(i,1) = dpsi_R(i,1)*factor_c
 !     !ELSEIF (lpsi_face == 1)
 !     
 !    
 !      
 !!    ! factors at the faces
-!!     factor_L = (1/alpha_w)*( ( phiL*( 1 - alpha_L ) )**(1-alpha_w) )*( ( alpha_L**alpha_w + (1-alpha_L)^alpha_w )**2 )
-!!     factor_R = (1/alpha_w)*( ( phiR*( 1 - alpha_R ) )**(1-alpha_w) )*( ( alpha_R**alpha_w + (1-alpha_R)^alpha_w )**2 )
-!!       
-!!      
-!!     d_alpha_L(i,1) = dpsi_L(i,1)*factor_L
-!!     d_alpha_R(i,1) = dpsi_R(i,1)*factor_R
-!!      
+     
+           factor_L =(1.0_pr/alpha_w)*(( alpha_L* (1.0_pr - alpha_L))**(1.0_pr-alpha_w))*((alpha_L**alpha_w   + (1.0_pr-alpha_L)**alpha_w )**2)
+           factor_R = (1.0_pr/alpha_w)*(( alpha_R* (1.0_pr - alpha_R))**(1.0_pr-alpha_w))*((alpha_R**alpha_w   + (1.0_pr-alpha_R)**alpha_w )**2)
+         
+!!!       
+     d_alpha_L(i,1) = dpsi_L(i,1)*factor_L
+     d_alpha_R(i,1) = dpsi_R(i,1)*factor_R
+!      
 !!      IF (dim==2)
 !!    
 !!    
@@ -1773,7 +1780,7 @@ Fc_rho2 = -(1-2*alpha(i))*nc(i,1)*d_rho2_c(i,1)
 FD_rho1 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho1_R(i,1)-nL(i,1)*d_rho1_L(i,1))/h_arr(1,i)
 FD_rho2 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho2_R(i,1)-nL(i,1)*d_rho2_L(i,1))/h_arr(1,i)
 !    
- H= tanh((alpha(i)*(1-alpha(i))/1E-2)**2)
+ H= tanh((alpha(i)*(1.0_pr-alpha(i))/1E-4))
 !flux_rho(i,1) =H*( (Fc_rho1+Fc_rho2) -(FD_rho1+FD_rho2)*nc(i,1))
 
 
@@ -2026,7 +2033,7 @@ END IF
     DO i=1,dim
        vel(:,i) = u(:,n_var_vel(i))/(rho1+rho2)
     END DO
-    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum,Tmp, c)
+    CALL user_eos (u_cons, u_cons, n_integrated, nwlt, p, pDum, c,Tmp)
     alpha = u(:,n_var_alpha)
 
     ! Export primitive variables
@@ -2039,3 +2046,4 @@ END IF
   END SUBROUTINE conservative_to_primitive
 
  END MODULE user_case
+

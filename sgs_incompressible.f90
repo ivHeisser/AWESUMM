@@ -1273,7 +1273,7 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT *,'Lij(), MINMAX( trace(Lij) )  = ', tmp1, tmp2
     END IF
 
-    IF( Lijtraceless ) THEN
+     IF( Lijtraceless ) THEN
        DO i=1,nlocal
           trace(i) =  trace(i)/3.0_pr
           L(i,1:3) = L(i,1:3) - trace(i)

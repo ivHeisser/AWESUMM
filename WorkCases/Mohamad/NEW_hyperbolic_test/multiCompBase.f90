@@ -946,8 +946,8 @@ SUBROUTINE user_setup_pde (VERB)
     ! Set the source terms equal to zero
     S(:,:) = 0.0_pr
 
-    S(:,n_var_vel(1:dim)) = Fd(:,1:dim)/Re + SRC_ST(:,1:2)
-    S(:,n_var_eng) = Fd(:,dim+1)/Re + SRC_ST(:,3)
+    S(:,n_var_vel(1:dim)) = Fd(:,1:dim) + SRC_ST(:,1:2)
+    S(:,n_var_eng) = Fd(:,dim+1) + SRC_ST(:,3)
     
     DO j=1,dim
        S(:,n_var_alpha) = S(:,n_var_alpha) + u_integrated(:,n_var_alpha)*du(j+1,:,j)
@@ -1885,7 +1885,7 @@ SUBROUTINE user_eos (u_prev, u, neq, nwlt, p_prev, p, c_sound)
 
 
 
-       H= tanh((alpha(i)*(1.0_pr-alpha(i))/1E-2)**2)
+       H= tanh((alpha(i)*(1.0_pr-alpha(i))/1E-4))
        steepen_flux(2,i)=H*(F_C-F_D)
 
 

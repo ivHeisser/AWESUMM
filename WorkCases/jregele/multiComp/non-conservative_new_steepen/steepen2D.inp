@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 #************************* FILE NAME ******************************#
-file_gen = 'circle_parasite_j1.'
+file_gen = 'ellips.'
 #******************************************************************#
 
 #******************** IC_RESTART OPTIONS **************************#
@@ -34,13 +34,13 @@ multi_flag = 1                   #  flag if there is another component (alpha2)
 #%%%%%%%%%%%%%%%%%%%%** STEEPENING PARAMETERS **%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#
 
 STEEPEN_flag=1
-problem_ID=101
+problem_ID=200
 
 steepen_iter =1 # number of steepening
 steepen_CFL =0.10# CFL steepening
 
-gamma1= 1.40000000e+00   #  gamma: Specific Heat Ratio
-pi_inf1 = 0.000000e+02	# pi_inf: for stiffened-gas EOS
+gamma1= 4.40000000e+00   #  gamma: Specific Heat Ratio
+pi_inf1 = 1.000000e+02	# pi_inf: for stiffened-gas EOS
 gamma2= 1.400000e+00   #  gamma: Specific Heat Ratio
 pi_inf2 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
 mu21 = 1.000000e+00	# mu2/mu1
@@ -90,7 +90,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 50,50  	#  Mx, etc
+M_vector = 100,100  	#  Mx, etc
 periodic = 1,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 

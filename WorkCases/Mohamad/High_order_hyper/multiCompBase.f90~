@@ -374,7 +374,7 @@ SUBROUTINE user_setup_pde (VERB)
                rho2 = (1.0_pr-fun2)*0.2_pr
                alpha = fun2
 
-               v(:) =0.0_pr!!1.0_pr
+               v(:) = 1.0_pr
                g_pi_inf = 0.0_pr;
                gamma = alpha/(gamma1-1.0_pr) + (1.0_pr-alpha)/(gamma2-1.0_pr)
                g_pi_inf = alpha*gamma1*pi_inf1/(gamma1 - 1.0_pr) + (1.0_pr - alpha)*gamma2*pi_inf2/(gamma2 - 1.0_pr)
@@ -1546,6 +1546,7 @@ END SUBROUTINE user_eos
     p = u_prim(:,n_var_p)
     alpha = u(:,n_var_alpha)
     
+    
     ! Steepen rho and alpha
     DO i=1,steepen_iter
        
@@ -1556,7 +1557,7 @@ END SUBROUTINE user_eos
        dtt = steepen_dt(steepen_CFL)
        
        ! Evaluate new alpha and rho
-       alpha = alpha - dtt*F(1,:,1)
+       alpha = alpha + dtt*F(1,:,1)
        rho1  = rho1  + dtt*F(2,:,1)
        rho2  = rho2  + dtt*F(3,:,1)
       
@@ -1565,6 +1566,9 @@ END SUBROUTINE user_eos
     ! Condition alpha so that 0 <= alpha <= 1
     alpha = MIN(alpha,1.0_pr)
     alpha = MAX(alpha,0.0_pr)
+
+    rho1 = MAX(rho1,0.0_pr)
+    rho2 = MAX(rho2,0.0_pr)
 
     ! Convert primitive variables back to conservative
     u(:,n_var_den1) = rho1
@@ -1587,47 +1591,42 @@ END SUBROUTINE user_eos
 
   FUNCTION steepen_flux(alpha,rho1,rho2)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (3,nwlt,dim) :: steepen_flux,FD,FC
-    INTEGER :: i, j, ie, shift
+    REAL (pr), DIMENSION (nwlt) :: alpha, rho1,rho2
+    REAL (pr), DIMENSION (3,nwlt,dim) :: steepen_flux
+
+    INTEGER :: i, j
     INTEGER, PARAMETER :: meth=0
     
-    REAL (pr), DIMENSION (3,nwlt,dim) :: du, d2u, du_for, du_back,duu, d2uu,du_R,du_L,d3u,d4u
-    REAL (pr), DIMENSION (3,nwlt,dim) ::dux_back,dux_for,duy_back,duy_for
-    REAL (pr), DIMENSION (nwlt,3) :: F  ! Flux terms
-    REAL (pr), DIMENSION (nwlt) :: c    ! User speed of sound
-    REAL (pr), DIMENSION (nwlt) :: dudy_Rx,dudy_Lx,dudx_Ry,dudx_Ly,Norm_RX,Norm_LX,Norm_Ry,Norm_Ly
-    
-    REAL (pr), DIMENSION (nwlt) :: nxf_RX,nyf_RX,nxf_LX,nyf_LX,nxf_RY,nyf_RY,nxf_LY,nyf_LY
-    REAL (pr), DIMENSION (2,nwlt) :: drho_dy_Rx,drho_dy_Lx,drho_dx_Ry,drho_dx_Ly
-    
-    REAL (pr), DIMENSION (nwlt,dim) :: normal
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    !new variables
-    REAL (pr), PARAMETER ::  c_eps=0.5_pr, meps=1E-6
-    REAL (pr) :: alpha_w,alpha_shift_R, alpha_shift_L,alpha_R,alpha_L,FR,FL,Fc_rho1,Fc_rho2,FD_rho1,FD_rho2,H,F_D,F_C,factor_c 
-    REAL (pr), DIMENSION (nwlt) ::alpha, rho1,rho2, psi
-    
+    REAL (pr), DIMENSION (dim,nwlt) :: h_arr
+    REAL (pr), PARAMETER ::  C_eps=0.5_pr, meps=1E-12,alpha_w=0.1_pr
+    REAL (pr), DIMENSION (nwlt) :: psi
     REAL (pr), DIMENSION (nwlt,dim) ::  dpsi_c,dpsi_L,dpsi_R,ddu
-    REAL (pr), DIMENSION (nwlt,dim) ::  d_alpha_c,d_rho1_c,d_rho2_c,d_alpha2_c
+
+    REAL (pr), DIMENSION (nwlt,dim) ::  d_alpha_c,d_rho1_c,d_rho2_c
     REAL (pr), DIMENSION (nwlt,dim) ::  d_alpha_L,d_rho1_L,d_rho2_L
     REAL (pr), DIMENSION (nwlt,dim) ::  d_alpha_R,d_rho1_R,d_rho2_R
     
-    REAL (pr), DIMENSION (nwlt,dim) ::  nc,nL,nR
-    REAL (pr), DIMENSION (nwlt,dim) ::  flux_alpha,flux_rho
-   
-    alpha_w = 0.1_pr
+!! ************************* NEW VERSION's variable
+    REAL (pr), DIMENSION (nwlt) :: alpha_F,alpha_B,nC,nR,NL
+    REAL (pr), DIMENSION (nwlt) :: HS, Sa_C,Sa_D
+    REAL (pr), DIMENSION (nwlt,2) :: Sr_C,Sr_D
+
+!! **************************************************************
+
+    CALL get_all_local_h (h_arr)
+
     alpha = MIN(alpha,1.0_pr)
     alpha = MAX(alpha,0.0_pr)
 
     psi = alpha**alpha_w/(alpha**alpha_w + (1.0_pr-alpha)**alpha_w+meps)
 
-    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
-    CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
-    CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
+    CALL c_diff_fast(psi, dpsi_c(:,:), ddu(:,:), j_lev, nwlt, 0, 10, 1, 1, 1) 
+    CALL c_diff_fast(psi, dpsi_L(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1) 
+    CALL c_diff_fast(psi, dpsi_R(:,:), ddu(:,:), j_lev, nwlt, 4, 10, 1, 1, 1) 
     
     CALL c_diff_fast(alpha, d_alpha_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-    CALL c_diff_fast(rho1, d_rho1_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
-    CALL c_diff_fast(rho2, d_rho2_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
+    CALL c_diff_fast(rho1 , d_rho1_c(:,:) , ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
+    CALL c_diff_fast(rho2 , d_rho2_c(:,:) , ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
     
     CALL c_diff_fast(alpha, d_alpha_L(:,:), ddu(:,:), j_lev, nwlt, 2, 10, 1, 1, 1) 
     CALL c_diff_fast(rho1, d_rho1_L(:,:), ddu(:,:),   j_lev, nwlt, 2, 10, 1, 1, 1) 
@@ -1636,54 +1635,33 @@ END SUBROUTINE user_eos
     CALL c_diff_fast(alpha, d_alpha_R(:,:), ddu(:,:),  j_lev, nwlt, 4, 10, 1, 1, 1) 
     CALL c_diff_fast(rho1, d_rho1_R(:,:), ddu(:,:),    j_lev, nwlt, 4, 10, 1, 1, 1) 
     CALL c_diff_fast(rho2, d_rho2_R(:,:), ddu(:,:),    j_lev, nwlt, 4, 10, 1, 1, 1) 
-   
-    !     
-    ! For finite difference form calculation of convecting term
-    !
-    CALL c_diff_fast(alpha*alpha, d_alpha2_c(:,:), ddu(:,:),j_lev, nwlt, 0, 10, 1, 1, 1) 
+                   
+    !! start of new steepening function --> Mohamad FV version
+
+    HS(:) = TANH((alpha(:)*(1.0_pr - alpha(:))/1E-4)**2)
     
-    CALL get_all_local_h (h_arr) 
+    alpha_F(:) = alpha(:) + d_alpha_R(:,1)*h_arr(1,:)/2.0_pr
+    alpha_B(:) = alpha(:) - d_alpha_L(:,1)*h_arr(1,:)/2.0_pr
     
+    nC(:) = dpsi_c(:,1)/(ABS(dpsi_c(:,1)) + meps)
+    nL(:) = dpsi_L(:,1)/(ABS(dpsi_L(:,1)) + meps)
+    nR(:) = dpsi_R(:,1)/(ABS(dpsi_R(:,1)) + meps)
     
+    !! Fluxes for alpha
+    Sa_C(:) = (alpha_F(:)*(1.0_pr - alpha_F(:)) - alpha_B(:)*(1.0_pr - alpha_B(:)))/h_arr(1,:)
+    Sa_D(:) = C_eps*(ABS(d_alpha_R(:,1)) - ABS(d_alpha_L(:,1)))
     
-    IF (dim ==1) THEN       
-       
-       
-       DO i=1,nwlt
-          
-          
-          !! Convective flux for alpha
-          F_C=((1.0_pr - alpha(i))*d_alpha_c(i,1) - d_alpha2_c(i,1)/2.0_pr)
-          !! Diffusive flux for alpha
-          F_D=-C_eps*h_arr(1,i)*(ABS(d_alpha_R(i,1)) - ABS(d_alpha_L(i,1)))/h_arr(1,i)
-
-          d_alpha_c(i,:) = dpsi_c(i,:)
-          !    
-          !     !if(lpsi_center == 1)
-          !     
-          d_alpha_L(i,:) = dpsi_L(i,:)
-          d_alpha_R(i,:) = dpsi_R(i,:)
-
-          nc(i,1)=d_alpha_c(i,1)/(abs( d_alpha_c(i,1))+meps)
-          nL(i,1)=d_alpha_L(i,1)/(abs( d_alpha_L(i,1))+meps)
-          nR(i,1)=d_alpha_R(i,1)/(abs( d_alpha_R(i,1))+meps)
-          
-          !!density
-          Fc_rho1 = -(1.0_pr - 2.0_pr*alpha(i))*nc(i,1)*d_rho1_c(i,1)
-          Fc_rho2 = -(1.0_pr - 2.0_pr*alpha(i))*nc(i,1)*d_rho2_c(i,1) 
-          !   
-          FD_rho1 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho1_R(i,1)-nL(i,1)*d_rho1_L(i,1))/h_arr(1,i)
-          FD_rho2 = -C_eps*h_arr(1,i)*(nR(i,1)*d_rho2_R(i,1)-nL(i,1)*d_rho2_L(i,1))/h_arr(1,i)
-          !    
-          H= tanh((alpha(i)*(1.0_pr-alpha(i))/1.d-2)**2)
-
-          steepen_flux(1,i,1)=  nc(i,1)*(F_C+F_D)
-          steepen_flux(2,i,1)= H*( Fc_rho1 -FD_rho1*nc(i,1))
-          steepen_flux(3,i,1)= H*( Fc_rho2 -FD_rho2*nc(i,1)) 
-
-       END DO
-
-    END IF
+    !! Fluxes for density
+    Sr_C(:,1) = (1.0_pr - 2.0_pr*alpha(:))*d_rho1_c(:,1)
+    Sr_C(:,2) = (1.0_pr - 2.0_pr*alpha(:))*d_rho2_c(:,1)
+    
+    Sr_D(:,1) = C_eps*(nR(:)*d_rho1_R(:,1) - nL(:)*d_rho1_L(:,1))
+    Sr_D(:,2) = C_eps*(nR(:)*d_rho2_R(:,1) - nL(:)*d_rho2_L(:,1))
+    
+    !! pass flux to output
+    steepen_flux(1,:,1) = nc(:)*(Sa_D(:) - Sa_C(:))
+    steepen_flux(2,:,1) = HS(:)*nc(:)*(Sr_D(:,1) - Sr_C(:,1))
+    steepen_flux(3,:,1) = HS(:)*nc(:)*(Sr_D(:,2) - Sr_C(:,2))
 
   END FUNCTION steepen_flux
 

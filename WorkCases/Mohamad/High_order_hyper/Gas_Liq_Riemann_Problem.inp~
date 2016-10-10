@@ -31,14 +31,14 @@ do_Sequential_run       = F
 ##******* PROBLEM INPUT for MULTI-COMPONENT FLUID SIMULATION *******##
 problem_ID =1 # Gas-Liq Riemann problem
 steepen_iter = 1 # number of steepening
-steepen_CFL = 0.5 # CFL steepening
-STEEPEN_flag = 1 # steepening flag
+steepen_CFL = 0.1 # CFL steepening
+STEEPEN_flag = 0 # steepening flag
 
 # Stiffened-gas water
 gamma1= 1.40000000e+00   #  gamma1: component 1
-gamma2= 6.12000000e+00   #  gamma2: component 2
+gamma2= 4.40000000e+00   #  gamma2: component 2
 pi_inf1 = 0.000000e+00	 # pi_inf1: for stiffened-gas EOS
-pi_inf2 = 1.038700e+00   # pi_inf2: for stiffened-gas EOS
+pi_inf2 = 1.000000e+03 #1.038700e+00   # pi_inf2: for stiffened-gas EOS
 
 startup_flag = 0                 #  flag for stats file
 multi_flag = 1                   #  flag if there is another component (alpha2)
@@ -68,8 +68,8 @@ coord_max =  1.0,1.0  			#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-04 	#  EPS used to adapt initial grid  
-eps_run =  1.0000000e-04  	#  EPS used in run  
+eps_init = 1.0000000e-03 	#  EPS used to adapt initial grid  
+eps_run =  1.0000000e-03  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 #*******************************************************************#
@@ -89,7 +89,7 @@ J_FILT = 20            		#  J_FILT
 
 # ********************** GRID + PERIODIC B ************************#
 
-M_vector = 400,20  	#  Mx, etc
+M_vector = 1000,20  	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -99,7 +99,7 @@ i_h = 123456      		#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6
 i_l = 1111        		#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 2             	#  N_predict
 N_update = 0             	#  N_update
-N_diff = 2             		#  N_diff
+N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1			# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1		#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -121,13 +121,13 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 0.0000000e+00   	#  tbeg  
 t_end   = 2.0000000e-01         #  tend  
-dt      = 1.0000000e-03		#  dt
+dt      = 1.0000000e-04		#  dt
 dtmax   = 1.0000000e-00 	#  dtmax
 dtmin   = 1.0000000e-16 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+00      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.45000000e+00 	#  cflmax
+cflmax = 0.4500000e+00 	#  cflmax
 cflmin = 1.00000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#
@@ -183,7 +183,7 @@ wlog = T              		#  wlog
 #*******************************************************************#
 # Hyperbolic solver variables
 # hypermodel: 0 = none, 1 = wavelet based, 2 = flux limiter based
-hypermodel = 2		# hypermodel: flag to turn on hyperbolic module
+hypermodel = 6		# hypermodel: flag to turn on hyperbolic module
 eps_low = 1.00000e-03	# eps_low: lower bound error threshold
 eps_high = 1.0000e-01	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative

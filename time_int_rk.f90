@@ -191,23 +191,30 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
 
   u_prev_timestep = u
 
+  !! STEP 1
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt*currhs !u*
   u_for_BCs = curu
+  !CALL project_filter(curu,j_lev,nwlt,n_integrated,1,n_integrated,4)
   CALL project_BC (curu, meth)
 
+  !! STEP 2
   currhs = RK_rhs (curu, p) !f*
   curu   = (3.0_pr*u_prev_timestep + curu + ddt*currhs)/4.0_pr !u** = 3/4.u_n + 1/4.u* + dt/4.f*
   u_for_BCs = curu
+  !CALL project_filter(curu,j_lev,nwlt,n_integrated,1,n_integrated,4)
   CALL project_BC (curu, meth)
 
+  !! STEP 3
   currhs = RK_rhs (curu, p) !f**
   u      = (u_prev_timestep + 2.0_pr*(curu + ddt*currhs))/3.0_pr !1/3.u_n + 2/3.u** + 2/3.dt.f**
   u_for_BCs = u
+  !CALL project_filter(u,j_lev,nwlt,n_integrated,1,n_integrated,4)
   CALL project_BC (u, meth)
-  
+
   t_local = t_local + ddt
-  CALL user_project (u, p, nwlt_in, meth)
+  !CALL user_project (u, p, nwlt_in, meth)
+
 END SUBROUTINE time_adv_rk3tvd
 
 SUBROUTINE time_adv_euler (u, p,  nwlt_in, ddt, t_local)
@@ -284,6 +291,149 @@ SUBROUTINE project_BC (Uvec, meth)
   END DO
   
 END SUBROUTINE project_BC
+
+
+SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
+  USE precision
+  USE sizes
+  USE wlt_trns_vars
+  USE parallel
+#ifdef MULTIPROC
+  USE wlt_trns_mod
+  USE db_tree
+#endif
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_in, nlocal
+  INTEGER, INTENT(IN) ::   neq  ! number of equations in u
+  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  REAL (pr), DIMENSION (nlocal*neq), INTENT(INOUT) :: Unew
+  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale 
+
+  REAL (pr), DIMENSION (nlocal,neq):: u_local
+  REAL (pr), DIMENSION (nlocal,neq) :: fuh
+
+  REAL (pr) :: wf_1d(-filter_support:filter_support)
+  REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim,1:neq)
+  INTEGER :: n_lowpassfilt, lowpassfilt_shift 
+  INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
+  INTEGER :: step, i, j, k, kk, idim,ie,shift                                                                    
+  LOGICAL :: mask_loc((2*filter_support+1)**dim)
+  INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
+  REAL(pr) :: umm(2),alphaf = 0.25_pr
+  
+  INTEGER*8 :: ii, i_p_xyz(0:dim)
+  
+  DO ie = 1, neq
+     shift = nlocal*(ie-1)
+     u_local(1:nlocal,ie) = Unew(shift+1:shift+nlocal)
+  END DO
+
+  
+  ONE = 1
+  ixyz = 0
+  ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), which is always 3-D
+  
+  n_lowpassfilt = 2*filter_support+1
+  lowpassfilt_shift = filter_support+1
+  wf_1d = 0.0_pr
+   
+
+       DO ii = 0,filter_support
+          IF (ii == 0) THEN
+             wf_1d(ii) = (93.0_pr + 70.0_pr*alphaf)/128.0_pr !1.0_pr - 35.0_pr/128.0_pr
+          ELSE IF (ii == 1) THEN
+             wf_1d(ii)  = (7.0_pr + 18.0_pr*alphaf)/32.0_pr - alphaf  !7.0_pr/32.0_pr
+             wf_1d(-ii) = wf_1d(ii)
+          ELSE IF (ii == 2) THEN
+             wf_1d(ii)  = (-7.0_pr + 14.0_pr*alphaf)/64.0_pr !-7.0_pr/64.0_pr
+             wf_1d(-ii) = wf_1d(ii)
+          ELSE IF (ii == 3) THEN
+             wf_1d(ii)  = (1.0_pr - 2.0_pr*alphaf)/32.0_pr !1.0_pr/32.0_pr
+             wf_1d(-ii) = wf_1d(ii)
+          ELSE IF (ii == 4) THEN
+             wf_1d(ii)  = (-1.0_pr + 2.0_pr*alphaf)/256.0_pr!-1.0_pr/256.0_pr
+             wf_1d(-ii) = wf_1d(ii)
+          END IF
+       END DO
+
+    !--------------- global use ----------------------------------------
+  i_p(0) = 1
+  i_p_f(0) = 1
+  i_p_f(1:dim) = n_lowpassfilt
+  DO ii =1, dim
+     i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
+  END DO
+  
+  wf = 1.0_pr
+  DO ii = 1,i_p_f(dim)
+     ixyz(1:dim) = -filter_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
+     DO idim = 1, dim
+        wf(ii) = wf(ii)*wf_1d(ixyz(idim))
+     END DO
+  END DO
+  
+  !=============================== new way ==============================================
+  i_p_xyz(0) = 1
+  DO i=1,dim
+     i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
+  END DO
+  
+  !low-pass filtering at j_filt_local level all the points at level of resolution j_filt_local and below
+  DO j_df = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
+     step = 2**(j_lev-j_df)
+     DO j = 1, j_df
+        DO wlt_type = MIN(j-1,1),2**dim-1
+           DO face_type = 0, 3**dim - 1
+              DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                 i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                 ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                 ixyz(1:dim) = INT(MOD(ii-1,i_p_xyz(1:dim))/i_p_xyz(0:dim-1))
+                 i_l = ixyz(1:dim) - filter_support*step
+                 i_h = ixyz(1:dim) + filter_support*step
+                 i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
+                 i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
+                 i_l = ( i_l-ixyz(1:dim) ) / step
+                 i_h = ( i_h-ixyz(1:dim) ) / step
+                 
+                 i_p(1:dim) = (i_h-i_l) + 1
+                 DO ii =1, dim
+                    i_p(ii) = i_p(ii-1)*i_p(ii)
+                 END DO
+                 DO ii = 1,i_p(dim)
+                    ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
+                    kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
+                    ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
+                    ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+#ifdef MULTIPROC
+                    ! u from other processors are in the database, local processor u - in u(nwlt)
+                    CALL set_filter_window_values (mn_var, mx_var, ixyz1(1:dim), j_lev, mask_loc(ii), u_tmp(mn_var:mx_var) )
+                    u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
+#else
+                    CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
+                    mask_loc(ii) = LOGICAL( i1(1) > 0 )
+                    u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
+#endif                    
+                    wf_loc(ii)   = wf(kk)
+                 END DO
+                 DO ii = mn_var, mx_var
+                    fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )/&
+                                SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
+                 END DO
+              END DO
+           END DO
+        END DO
+     END DO
+  END DO
+  u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
+  
+  ixyz = 0
+  
+  DO ie = 1, neq
+     shift = nlocal*(ie-1)
+     Unew(shift+1:shift+nlocal) = u_local(1:nlocal,ie)  
+  END DO
+  
+END SUBROUTINE project_filter
 
 !--********************************
 !--End RK time step subroutines

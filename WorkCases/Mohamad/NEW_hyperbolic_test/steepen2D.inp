@@ -46,11 +46,12 @@ gamma2= 1.4000000e+00   #  gamma: Specific Heat Ratio
 pi_inf2 = 0.000000e+00	# pi_inf: for stiffened-gas EOS
 
 NS=0
-St_calc=1
+ST_calc=1
 Re = 5.0000000e+02    #  Re: Reynolds Number
 Pra= 1.000000e+00     #  Pr: Prandtl number
-Sc = 1.0000000e+00    #  Sc: Schmidt number
+We = 1.0000000e+00    #  Sc: Schmidt number
 m_visc = 0.70000e+00  # viscosity temp power
+mu21 = 0.000e+00
 
 delta = 1.00000000e-04	# delta: width of initial condition
 radius = 0.40000000e-00  # radius: where initial discontinuity lies

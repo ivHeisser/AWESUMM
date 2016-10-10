@@ -73,7 +73,7 @@ PROGRAM wavelet_transform
 
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
-  REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
+  REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_filt(:,:)
   REAL (pr) ::  area
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
@@ -349,7 +349,7 @@ PROGRAM wavelet_transform
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
-     CALL user_post_process
+     !!CALL user_post_process
 
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
@@ -661,7 +661,7 @@ PROGRAM wavelet_transform
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
-        CALL user_post_process
+        !!CALL user_post_process
         !
         ! CAll case specific statistics routine
         ! Last arg 0 for adapting to IC then 1 for main integration loop
@@ -1193,6 +1193,16 @@ PROGRAM wavelet_transform
      END IF
      CALL timer_stop(8)
 
+
+!!!%%%% Filtering TEST !!! %%%%%
+     !! Filtering
+     IF (MOD(it+1,1) .EQ. 0 ) THEN
+        DO i=1,1
+           CALL local_lowpass_filt_highorder(u(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated, 4, 3)
+        END DO
+        !CALL user_post_process(8)
+     END IF
+
      !
      !  time advancement 
      !
@@ -1233,13 +1243,9 @@ PROGRAM wavelet_transform
         CALL parallel_finalize; STOP
      END IF
      CALL timer_stop(4)
-     
-     CALL user_post_process
+       
 
-     ! Steepen rho and alpha
-     IF (STEEPEN_flag) THEN
-        CALL steepen
-     END IF		
+
      !debug
      IF ( BTEST(debug_level,0) ) THEN
         IF (par_rank.EQ.0) PRINT *,'Field var stats, After time advancement'
@@ -1252,30 +1258,6 @@ PROGRAM wavelet_transform
         END DO
      END IF
      !end debug  
-
-!!$     !--Calculate cfl
-!!$     CALL timer_reset(8); CALL timer_start(8)
-!!$     CALL cal_cfl (u(:,1:n_integrated), cfl)
-!!$     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-!!$     IF (cfl>cflmax) THEN !--Limit time step
-!!$        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-!!$        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-!!$        !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..
-!!$        ! we will come up with an input flag for this as soona s I can. D.G.
-!!$        !IF( dt >= dtwrite ) THEN
-!!$        !   dt = dtwrite !limit dt based on dtwrite
-!!$        !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
-!!$        !END IF
-!!$        cfl = cflmax
-!!$        dt_changed = .TRUE.
-!!$     ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-!!$        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-!!$        IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
-!!$        dt_changed = .FALSE.
-!!$        IF( dt < dt_original) dt_changed = .TRUE.
-!!$     END IF
-!!$     CALL timer_stop(8)
-     
      
      !
      !============ Additional variables to base grid adaptation put here, e.g. u(1:nwlt,ie+1)
