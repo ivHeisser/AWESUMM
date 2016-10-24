@@ -1995,18 +1995,19 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
           cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den)) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) )       ) * dt/h_arr(i,:)
+          !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
+          cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
        END DO
     ELSE
        DO i=1,dim
           cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
+          cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+          !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
+          cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
        END DO
     END IF
 
-    DO i=1,dim
-       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-       cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
-    END DO
     CFLnonl = MAXVAL(cfl1(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
