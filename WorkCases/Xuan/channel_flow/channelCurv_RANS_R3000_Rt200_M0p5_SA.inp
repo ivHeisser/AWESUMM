@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'channelCurv_RANS_R3000_Rt200_M0p5.'
-results_dir = './channelCurv_RANS_R3000_Rt200_M0p5/'
+results_dir = './channelCurv_RANS_R3000_Rt200_M0p5_2D/'
 #results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
 ###############################################################################################################################################################
 
@@ -28,9 +28,9 @@ IC_restart_mode     = 0 #0        # 0-new run; 1-hard restart; 2-soft restart; 3
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0002      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5/channelCurv_RANS_R3000_Rt200_M0p5.0002.p0.res'
+IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5/channelCurv_RANS_R3000_Rt200_M0p5.0001.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -42,7 +42,7 @@ IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5/channelCurv_RANS_R3000_Rt200_
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -6.2831853,-1.0,-2.0943951	#  XMIN, YMIN, ZMIN, etc
 coord_max =  6.2831853, 1.0, 2.0943951	#  XMAX, YMAX, ZMAX, etc
 
@@ -77,8 +77,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 2.5000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 2.5000000e-3  	#  EPS used in run  
+eps_init = 1.0000000e-2  	#2.5000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#2.5000000e-3  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -88,7 +88,7 @@ N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.9           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.99 #0.9           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -159,13 +159,13 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 t_begin = 0.000e+00   	#  tbeg  
 t_end = 4.00000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-03      #1.00000e-02      #  dt
+dt = 4.00000e-03      #1.00000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-00	#1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.0000000e-00 	#5.0000000e-00 	#  cflmax
+cflmax = 2.0000000e-00 	#5.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -310,7 +310,7 @@ ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.0010       #0.0044      # grav_coeff: coefficient for gravity forcing
+grav_coeff  = 0.00444      #0.0010       # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
@@ -348,7 +348,7 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 
 ########## CASE SPECIFIC CONFIGS ##########    
 use_os_ic = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
-mesh_cluster_param = 2.0 #4.0       # clustering parameter for hyperbolic tan stretched mesh
+mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretched mesh
 #####################################
 
 ########## FREUND BOUNDARY CONDITIONS ##########    
@@ -451,7 +451,7 @@ buff_thick = 0.1
 #####################################
 
 ############## Additional Planes #################
-    additional_planes_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    additional_planes_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
     j_additional_planes         = 6	# j_additional_planes - level at which points on the planes are added
     n_additional_planes         = 2	# n_additional_planes - number of additional planes to be added
     x_planes                    = 0.0, 0.0 	# x-coordinates for additional planes
@@ -461,7 +461,7 @@ buff_thick = 0.1
 #################################################
 
 ############## Additional Lines #################
-    additional_lines_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    additional_lines_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
     j_additional_lines         = 6	# j_additional_planes - level at which points on the planes are added
     n_additional_lines         = 2	# n_additional_planes - number of additional planes to be added
     x_lines                    = 0.0, 0.0 	# x-coordinates for additional planes

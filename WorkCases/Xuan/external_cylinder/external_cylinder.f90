@@ -1251,7 +1251,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: inwlt(1)
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 
-    REAL (pr) :: da_line, h_phys
+    REAL (pr) :: da_line, h_phys!, a_line
 
     result_out = 0.0_pr
 
@@ -1279,6 +1279,7 @@ END SUBROUTINE user_initial_conditions
 
       ! Determine in-line direction
 
+      !a_line = 0.0_pr
       ixyz(1:dim) = ixyz_line(1:dim)
       DO i=0,nxyz(dir_lines(i_line))-prd(dir_lines(i_line)),STEP
         ixyz(dir_lines(i_line)) = i
@@ -1302,11 +1303,15 @@ END SUBROUTINE user_initial_conditions
           DO ie = 1, ne_local
             result_out(ie) = result_out(ie) + integrand(inwlt(1),ie)* da_line
           END DO
+!            a_line = a_line + da_line
 
         END IF
       END DO
 
-      CALL parallel_vector_sum( REAL=result_out, LENGTH=ne_local)
+      CALL parallel_vector_sum( REAL=result_out, LENGTH=ne_local )
+!      CALL parallel_global_sum( REAL=a_line )
+
+!      IF(par_rank == 0) print *, '**********a_line = ', a_line
 
     END IF 
 

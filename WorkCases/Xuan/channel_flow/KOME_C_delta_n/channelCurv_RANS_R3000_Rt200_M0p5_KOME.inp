@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'channelCurv_RANS_R3000_Rt200_M0p5.'
-results_dir = './channelCurv_RANS_R3000_Rt200_M0p5/'
+results_dir = './channelCurv_RANS_R3000_Rt200_M0p5_2D/'
 #results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
 ###############################################################################################################################################################
 
@@ -24,13 +24,13 @@ results_dir = './channelCurv_RANS_R3000_Rt200_M0p5/'
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F #F        # do_Sequential_run
-IC_restart_mode     = 0 #0        # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3        # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0058      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5/channelCurv_RANS_R3000_Rt200_M0p5.0000.p0.res'
+IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5_2D/channelCurv_RANS_R3000_Rt200_M0p5.0057.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -42,17 +42,17 @@ IC_filename = './channelCurv_RANS_R3000_Rt200_M0p5/channelCurv_RANS_R3000_Rt200_
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -6.2831853,-1.0,-2.0943951	#  XMIN, YMIN, ZMIN, etc
 coord_max =  6.2831853, 1.0, 2.0943951	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
-j_IC = 6                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 IC_SINGLE_LOOP      = T         # If .TRUE., adapts grid on initial conditions once
 J_MN = 2         	#  J_MN
-J_MX = 6            	#  J_MX
+J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -77,8 +77,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 2.5000000e-3  	#  EPS used to adapt initial grid  
-eps_run  = 2.5000000e-3  	#  EPS used in run  
+eps_init = 1.0000000e-2  	#2.5000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#2.5000000e-3  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -156,16 +156,16 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
-t_begin = 0.000e+00   	#  tbeg  
+t_begin = 5.700e+01   	#  tbeg  
 t_end = 4.00000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-03      #1.00000e-02      #  dt
+dt = 6.00000e-03      #1.00000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-00	#1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.0000000e-00 	#5.0000000e-00 	#  cflmax
+cflmax = 3.0000000e-00 	#5.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -173,7 +173,7 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  =F
-domain_split  = 1, 0, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
 domain_meth  = 4      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
@@ -310,7 +310,7 @@ ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.0010       #0.0044      # grav_coeff: coefficient for gravity forcing
+grav_coeff  = 5.4079244E-004 #0.00444      #0.0010       # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
@@ -348,7 +348,7 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 
 ########## CASE SPECIFIC CONFIGS ##########    
 use_os_ic = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
-mesh_cluster_param = 2.0 #4.0       # clustering parameter for hyperbolic tan stretched mesh
+mesh_cluster_param = 4.0       #2.0 # clustering parameter for hyperbolic tan stretched mesh
 #####################################
 
 ########## FREUND BOUNDARY CONDITIONS ##########    
@@ -445,13 +445,13 @@ buff_thick = 0.1
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start 
-      restart_ReyAvg = F       #   restart_ReyAvg: restart Reynolds averaging
+      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 
 #####################################
 
 ############## Additional Planes #################
-    additional_planes_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    additional_planes_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
     j_additional_planes         = 6	# j_additional_planes - level at which points on the planes are added
     n_additional_planes         = 2	# n_additional_planes - number of additional planes to be added
     x_planes                    = 0.0, 0.0 	# x-coordinates for additional planes
@@ -461,7 +461,7 @@ buff_thick = 0.1
 #################################################
 
 ############## Additional Lines #################
-    additional_lines_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    additional_lines_active    = T	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
     j_additional_lines         = 6	# j_additional_planes - level at which points on the planes are added
     n_additional_lines         = 2	# n_additional_planes - number of additional planes to be added
     x_lines                    = 0.0, 0.0 	# x-coordinates for additional planes
@@ -569,7 +569,8 @@ buff_thick = 0.1
     #adaptW   = T                  # Adapt on Kdiss
     Prod_index = 0                 # Index for turbulence production altered: 0-SS, 1-SW, 2-WW
 
-    delta_n = 5.0E-3              # Minimum wall-normal spacing
+#    delta_n = 1.5E-3 #5.0E-3              # Minimum wall-normal spacing
+    C_delta_n = 8.00E+1           # W_wall = C_delta_n * mu / (delta_min^2)
     lowRe_flag   = F               # Low-Reynolds formulation for wall bounded turbulence
     Ksgs_init_KOME = 2.56E-3        # Uniform initial value for Ksgs
 #    Ksgs_inflow_KOME = 1.0E-6      # Inflow value for Ksgs

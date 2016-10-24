@@ -22,12 +22,15 @@ MODULE URANS_compressible
   USE field !u
 
   INTEGER, PROTECTED :: n_var_distw                  ! location of nearest wall distance field in u array
+  INTEGER, PROTECTED :: n_var_cf                   ! location of Cf field in u array (acutally surface field - only non-zero at walls)
+  INTEGER, PROTECTED :: n_var_yPlus                  ! location of y_plus field in u array (acutally surface field - only non-zero at walls)
 
   INTEGER, PROTECTED :: n_var_W                  ! location of Kdiss/Komeg in u array
   INTEGER, PROTECTED :: n_var_MT                  ! location of mu_til in u array
   INTEGER, PROTECTED :: n_var_MTB                  ! location of mu_t (turb. eddy viscosity) in u array
 
   ! Reynolds-averaged variables
+  INTEGER, PROTECTED :: n_var_cf_avg, n_var_yPlus_avg
   INTEGER, PROTECTED :: n_var_K_avg, n_var_W_avg
   INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
@@ -39,7 +42,7 @@ MODULE URANS_compressible
 
   REAL (pr) :: C_nu_art_k
   REAL (pr) :: total_resolved_diss, total_sgs_diss
-  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n, mutil_init, mutil_min
+  REAL (pr) :: total_Ksgs, Ksgs_init, total_Kdiss, Kdiss_init, Ksgs_min, Kdiss_min, delta_n, C_delta_n, mutil_init, mutil_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS, C8_RANS, C9_RANS, C10_RANS     ! constant parameters
 
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK
@@ -50,7 +53,6 @@ MODULE URANS_compressible
 
 CONTAINS
 
-
   SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
     !USE field
     IMPLICIT NONE
@@ -59,33 +61,15 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     LOGICAL, SAVE :: first_call = .TRUE.
 
-    INTEGER :: idim
-    !REAL (pr), DIMENSION(ng,dim)       :: x_phys
-    REAL (pr), DIMENSION(2,dim)       :: x_phys_limits
-
-    !x_phys(:,1:dim) = u(:,n_map(1:dim))
-    DO idim = 1,dim
-       x_phys_limits(1,idim) = MINVAL( u(:,n_map(idim)) )
-       x_phys_limits(2,idim) = MAXVAL( u(:,n_map(idim)) )
-       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
-       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
-       !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)
-    END DO
-
-    ! Nearest wall distance field
-
-    IF(DIM .GE. 2) THEN
-      !u(:,n_var_distw) = SQRT( SUM( u(:,n_map(1:dim))**2, DIM=2 ) ) - xyzlimits(1,1) ! Xuan - only works for circular cylinder geometry!
-
-      u(:,n_var_distw) = MIN ( ABS(u(:,n_map(2)) - x_phys_limits(1,2)), ABS(u(:,n_map(2)) - x_phys_limits(2,2)) ) ! Xuan - only works for channel flow geometry!
-    ELSE
-      CALL error( 'ERROR: Wall distance is only applicable to DIM = 2 or 3.' )
-    END IF
+    !CALL nearest_wall_dist( nwlt, u(:,n_var_distw) ) 
+    ! move to case file
 
     ! Reynolds averaged vars
 
     IF (saveReyAvgInt ) THEN
       IF( restart_ReyAvg .AND. first_call ) THEN
+        u(:,n_var_cf_avg) = u(:,n_var_cf)
+        u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
         IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
           u(:,n_var_K_avg) = u(:,n_var_K)
           u(:,n_var_W_avg) = u(:,n_var_W)
@@ -94,6 +78,8 @@ CONTAINS
           u(:,n_var_MTB_avg) = u(:,n_var_MTB)
         END IF 
       END IF
+      u(:,n_var_cf_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_cf_avg) + dt * u(:,n_var_cf) ) / ( ABS( t_local - avg_timestart  ) + dt)
+      u(:,n_var_yPlus_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_yPlus_avg) + dt * u(:,n_var_yPlus) ) / ( ABS( t_local - avg_timestart  ) + dt)
       IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
         u(:,n_var_K_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_K_avg) + dt * u(:,n_var_K) ) / ( ABS( t_local - avg_timestart  ) + dt)
         u(:,n_var_W_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_W_avg) + dt * u(:,n_var_W) ) / ( ABS( t_local - avg_timestart  ) + dt)
@@ -116,46 +102,53 @@ CONTAINS
     
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
 
-    IF ( sgsmodel > sgsmodel_max ) THEN
+    CALL register_var( 'Distw', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
 
-        CALL register_var( 'Distw', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-        IF( sgsmodel == compressible_KEPS ) THEN
-          n_var_SGS = 2 ! two additional scalars rho*K, rho*E
-          CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-          CALL register_var( 'Kdiss', integrated=.TRUE., adapt=(/.FALSE.,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    ! Reynolds Averaged integrated variables
+    IF (saveReyAvgInt ) THEN
+      CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+    END IF    
 
-        ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-          n_var_SGS = 2 ! two additional scalars rho*K, rho*W
-          CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/adaptK,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-          CALL register_var( 'Komeg', integrated=.TRUE., adapt=(/adaptW,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    IF( sgsmodel == compressible_KEPS ) THEN
+      n_var_SGS = 2 ! two additional scalars rho*K, rho*E
+      CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/.FALSE.,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'Kdiss', integrated=.TRUE., adapt=(/.FALSE.,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
 
-          ! Reynolds Averaged integrated variables
-          IF (saveReyAvgInt ) THEN
-            CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-            CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-          END IF    
+    ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+      n_var_SGS = 2 ! two additional scalars rho*K, rho*W
+      CALL register_var( 'Ksgs', integrated=.TRUE., adapt=(/adaptK,adaptK/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'Komeg', integrated=.TRUE., adapt=(/adaptW,adaptW/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
 
-        ELSE IF( sgsmodel == compressible_SA ) THEN
-          n_var_SGS = 1 ! one additional scalar rho*nutil
-          CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-          CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+      ! Reynolds Averaged integrated variables
+      IF (saveReyAvgInt ) THEN
+        CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF    
 
-          ! Reynolds Averaged integrated variables
-          IF (saveReyAvgInt ) THEN
-            CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-            CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                                 exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-          END IF    
+    ELSE IF( sgsmodel == compressible_SA ) THEN
+      n_var_SGS = 1 ! one additional scalar rho*nutil
+      CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
 
-        ELSE
-          n_var_SGS = 0
-        END IF    
+      ! Reynolds Averaged integrated variables
+      IF (saveReyAvgInt ) THEN
+        CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF    
 
-    END IF
-    
+    ELSE
+      n_var_SGS = 0
+    END IF    
+
   END SUBROUTINE URANS_compressible_setup
 
   ! get the indices alloted to sgs variables
@@ -165,6 +158,13 @@ CONTAINS
     INTEGER :: i
 
     n_var_distw = get_index('Distw           ' )
+
+    n_var_cf = get_index('Cf           ' )
+    n_var_yPlus = get_index('Yplus           ' )
+    IF ( saveReyAvgInt ) THEN
+      n_var_cf_avg = get_index('Cf_AVG')
+      n_var_yPlus_avg = get_index('Yplus_AVG')
+    END IF
 
     IF( sgsmodel == compressible_KEPS) THEN
       n_var_K = get_index('rho*K           ' )
@@ -184,6 +184,8 @@ CONTAINS
         n_var_MTB_avg = get_index('mut_AVG')
       END IF
     END IF
+
+    
 
     IF( sgsmodel == compressible_KEPS .OR. sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       scaleCoeff(n_var_K)  = 1.0_pr
@@ -328,6 +330,10 @@ CONTAINS
       call input_real ('delta_n',delta_n,'default', &
                        'delta_n: minimum wall-normal spacing')
 
+      C_delta_n = 80.0_pr
+      call input_real ('C_delta_n',C_delta_n,'default', &
+                       'W_wall = C_delta_n * mu / (delta_min^2)')
+
       C0_RANS = 9.0_pr/100.0_pr
       call input_real ('C0_RANS_KOME',C0_RANS,'default', &
                        'C0_RANS, constant parameter for nu_t definition')
@@ -371,9 +377,9 @@ CONTAINS
       call input_real ('mutil_min_SA',mutil_min,'default', &
                        'mutil_min, minimum value for mutil')
 
-      delta_n = MINVAL(h(J_MX,:))
-      call input_real ('delta_n',delta_n,'default', &
-                       'delta_n: minimum wall-normal spacing')
+      !delta_n = MINVAL(h(J_MX,:))
+      !call input_real ('delta_n',delta_n,'default', &
+      !                 'delta_n: minimum wall-normal spacing')
 
       C0_RANS = 0.1355_pr
       call input_real ('C0_RANS_SA',C0_RANS,'default', &
@@ -1834,7 +1840,8 @@ CONTAINS
     END IF
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta
+       !delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta
+       delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*delta ! Xuan - curvilinear_jacobian is dxi/dx! But dx/dxi needed
     END IF
     
     IF (verb_level.GT.0) THEN
