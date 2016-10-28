@@ -31,7 +31,7 @@ IC_restart_mode     = 3 #0      # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = './periodic_hills_RANS_R10595_M0p2_2D_init/periodic_hills_RANS_R10595_M0p2.0052.p0.res'
+IC_filename = './periodic_hills_RANS_R10595_M0p2_2D_init2/periodic_hills_RANS_R10595_M0p2.0010.p0.res'
 #IC_filename = './results/CC_Re250_Ma02_NOM.0025.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
@@ -166,7 +166,7 @@ dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing 
 dtwrite = 1.0000000e-02	#1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.8000000e-00 	#1.0000000e-00 	#5.0000000e-00 	#  cflmax
+cflmax = 1.5000000e-00 	#1.0000000e-00 	#5.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -311,7 +311,7 @@ ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.3033307E-03 #0.0010       #0.00444      # grav_coeff: coefficient for gravity forcing
+grav_coeff  = 0.1428602E-03 #0.0010       #0.00444      # grav_coeff: coefficient for gravity forcing
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler

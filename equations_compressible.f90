@@ -1932,7 +1932,56 @@ CONTAINS
     END IF
   END SUBROUTINE compressible_scales
 
-  SUBROUTINE compressible_cal_cfl (use_default, ulocal, cfl_out)
+  SUBROUTINE get_all_local_h_wsign (h_arr)
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE wlt_trns_vars
+
+    IMPLICIT NONE
+    REAL (pr), INTENT (INOUT)    :: h_arr(dim,nwlt)
+
+    INTEGER, DIMENSION (dim)   :: ixyz
+    INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim              
+    INTEGER*8 :: ii                                                        
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                     
+
+    REAL (pr) :: tmp1, tmp2
+
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   DO idim = 1, dim
+                   
+                      !h_arr(idim,i) = MAX ( xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim), &
+                      !     xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) )
+
+                      tmp1 = xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim)
+                      tmp2 = xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim)
+                      IF( tmp1 .GE. tmp2) THEN
+                         h_arr(idim,i) = tmp1
+                      ELSE 
+                         h_arr(idim,i) = - tmp2
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE get_all_local_h_wsign
+
+  SUBROUTINE compressible_cal_cfl (use_default, ulocal, ulocal_map, cfl_out)
     USE precision
     USE sizes
     USE pde
@@ -1943,16 +1992,25 @@ CONTAINS
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN)    :: ulocal_map
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
+!    REAL (pr), DIMENSION(nwlt) :: cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr, h_arr_wsign
+    REAL (pr), DIMENSION(nwlt,dim) :: h_phys
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
+
+    INTEGER              :: ii, k, j, j_df, wlt_type, face_type, idim, imin
+    
+    REAL (pr), DIMENSION(1:dim,1:nwlt,1:dim) :: du, du_dummy 
+
+    REAL (pr), DIMENSION(nwlt) :: deltamin_local
 
     use_default = .FALSE.
 
@@ -1960,6 +2018,62 @@ CONTAINS
     cfl_out = flor
 
     CALL get_all_local_h (h_arr)
+
+    !CALL get_all_local_h_wsign (h_arr_wsign)
+
+    !DO i = 1, dim
+    !h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
+    !END DO
+
+    IF(ANY(transform_dir(:) .EQ. 1)) THEN
+       h_phys = 0.0_pr
+       CALL c_diff_fast (ulocal_map(1:nwlt, 1:dim), du(1:dim,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+       DO idim = 1, dim
+         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+           du(1:dim,:,idim) = 0.0_pr
+           du(idim,:,1:dim) = 0.0_pr
+           du(idim,:,idim)  = 1.0_pr
+         END IF
+       END DO
+       
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      !DO ii = 1,dim
+                      !  !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
+                      !  h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr_wsign(ii,i)
+                      !END DO
+                      DO ii = 1,dim
+                        !h_phys(i,ii) = du(ii,i,ii)*h_arr_wsign(ii,i)
+                        h_phys(i,ii) = du(ii,i,ii)*h_arr(ii,i)
+                      END DO
+                      h_phys(i,:) = ABS(h_phys(i,:))
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END IF
+
+    IF (BTEST(verb_level,5)) THEN
+       IF(ANY(transform_dir(:) .EQ. 1)) THEN
+         deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
+         imin = MINLOC(deltamin_local(:), DIM=1)
+         PRINT *, 'x_phys(1:dim) at delta_min location: ', ulocal_map(imin, 1:dim), 'deltamin_local = ', deltamin_local(imin)
+         !PRINT *, 'h_phys(1:dim): ', h_phys(imin, 1:dim), 'h_arr(1:dim): ', h_arr_wsign(1:dim, imin)
+         PRINT *, 'h_phys(1:dim): ', h_phys(imin, 1:dim), 'h_arr(1:dim): ', h_arr(1:dim, imin)
+         PRINT *, 'dx_1/dksi_j: ', du(1, imin, 1:dim)
+         IF (dim .EQ. 2) PRINT *, 'dx_2/dksi_j: ', du(dim, imin, 1:dim)
+         IF (dim .EQ. 3) THEN 
+          PRINT *, 'dx_2/dksi_j: ', du(2, imin, 1:dim)
+          PRINT *, 'dx_3/dksi_j: ', du(dim, imin, 1:dim) 
+         END IF
+       END IF
+    END IF
+    
 
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
     v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
@@ -1994,23 +2108,27 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
-          cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den)) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) )       ) * dt/h_arr(i,:)
-          !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-          cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+         !cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+         cfl_acou(:,i) = sos(:) * dt/h_phys(:,i)
        END DO
+       !cfl_acou(:) = sos(:) * dt/SQRT( SUM(h_phys(:,1:dim)**2, DIM = 2) )
     ELSE
        DO i=1,dim
           cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
-          cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-          !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-          cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
        END DO
+       !cfl_acou(:) = sos(:) * dt/SQRT( SUM(h_arr(1:dim,:)**2, DIM =1) )
     END IF
 
+    DO i=1,dim
+       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
+       cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+       !cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:) 
+    END DO
     CFLnonl = MAXVAL(cfl1(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
+    !CFLacou = MAXVAL(cfl_acou(:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
@@ -2043,13 +2161,22 @@ CONTAINS
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      !CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      !CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      !CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/h_phys(:,:),DIM=2)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(1.0_pr/h_phys(:,:),DIM=2)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/h_phys(:,:),DIM=2)**2  ) 
+      !CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           /SUM(h_phys(:,:)**2,DIM=2) )
+      !CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           /SUM(h_phys(:,:)**2,DIM=2) )
+      !CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)           /SUM(h_phys(:,:)**2,DIM=2) ) 
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      !CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           /SUM(h_arr(:,:)**2,DIM=2) )
+      !CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           /SUM(h_arr(:,:)**2,DIM=2) )
+      !CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)           /SUM(h_arr(:,:)**2,DIM=2) )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
