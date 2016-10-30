@@ -347,6 +347,7 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 #####################################
 
 ########## CASE SPECIFIC CONFIGS ##########    
+u_ini_param = 1.082       # u_init_param: multiplicative coefficient for initial inlet velocity profile
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 use_os_ic = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
 mesh_cluster_param = 7.5 #4       # clustering parameter for hyperbolic tan stretched mesh
