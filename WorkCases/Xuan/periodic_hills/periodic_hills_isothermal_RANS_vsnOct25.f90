@@ -75,6 +75,7 @@ MODULE user_case
   LOGICAL :: use_OS_IC 
 
   !REAL (pr) :: porosity
+  REAL (pr) :: u_init_param
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist, Re_inav_hist    !vectors with spatially averaged values for the previous 1000 steps
@@ -323,7 +324,7 @@ CONTAINS
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
 
-     u(:,n_mom(1)) = 1.1_pr * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplication coeff here is an a priori coeff
+     u(:,n_mom(1)) = u_init_param * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplicative coeff here is an a priori coeff
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -1115,6 +1116,7 @@ END SUBROUTINE user_initial_conditions
 
 
     call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+    call input_real ('u_init_param',u_init_param,'stop', 'u_init_param: multiplicative coefficient for initial inlet velocity profile')
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
     !call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -2050,10 +2052,6 @@ END SUBROUTINE user_initial_conditions
     !      du(idim,:,idim)  = 1.0_pr
     !    END IF
     !  END DO
-    !!
-    !! this part to find grid-filter local width deltamin(:)
-    !!
-    !! this is for uniform mesh, for streched meshes use DB_get_all_local_h
     !
     ! DO j = 1, j_lev
     !    DO wlt_type = MIN(j-1,1),2**dim-1

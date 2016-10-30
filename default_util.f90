@@ -133,7 +133,7 @@ CONTAINS
   !--Set MAXIMUM CFL
   !--************************************************************************
 
-  SUBROUTINE cal_cfl (u_loc, u_loc_map, cfl_out)
+  SUBROUTINE cal_cfl (u_loc, cfl_out)
     USE precision
     USE sizes
     USE pde
@@ -144,7 +144,6 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_loc
-    REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN)    :: u_loc_map
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
@@ -153,7 +152,7 @@ CONTAINS
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
 
-    CALL user_cal_cfl ( use_default, u_loc, u_loc_map, cfl_out)
+    CALL user_cal_cfl ( use_default, u_loc, cfl_out)
 
     IF( use_default ) THEN
        floor = 1e-12_pr

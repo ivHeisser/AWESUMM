@@ -75,6 +75,7 @@ MODULE user_case
   LOGICAL :: use_OS_IC 
 
   !REAL (pr) :: porosity
+  REAL (pr) :: u_init_param
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist, Re_inav_hist    !vectors with spatially averaged values for the previous 1000 steps
@@ -323,7 +324,7 @@ CONTAINS
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
 
-     u(:,n_mom(1)) = 1.1_pr * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplication coeff here is an a priori coeff
+     u(:,n_mom(1)) = u_init_param * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplicative coeff here is an a priori coeff
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -1115,6 +1116,7 @@ END SUBROUTINE user_initial_conditions
 
 
     call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+    call input_real ('u_init_param',u_init_param,'stop', 'u_init_param: multiplicative coefficient for initial inlet velocity profile')
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
     !call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -1760,7 +1762,7 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE user_scales
 
-  SUBROUTINE user_cal_cfl (use_default, ulocal, ulocal_map, cfl_out)
+  SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
     USE precision
     USE sizes
     USE pde
@@ -1769,7 +1771,6 @@ END SUBROUTINE user_initial_conditions
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN)    :: ulocal_map
 
     INTEGER                    :: i, idim
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
@@ -1779,7 +1780,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
     use_default = .FALSE.
-    CALL compressible_cal_cfl (use_default, ulocal, ulocal_map, cfl_out)
+    CALL compressible_cal_cfl (use_default, ulocal, cfl_out)
 
     IF ( ( use_freund_damping .OR. use_freund_convect) .AND. time_integration_method == TIME_INT_RK ) THEN
       cfl_out = MAX( cfl_out, freund_cal_cfl() )
@@ -2023,7 +2024,7 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE integrate_additional_line
 
-  SUBROUTINE get_h_phys(nlocal, h_phys)
+  SUBROUTINE get_local_h_phys(nlocal, h_phys)
     USE curvilinear
     IMPLICIT NONE
 
@@ -2037,44 +2038,39 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
-    !CALL get_all_local_h_wsign (h_arr)
-
-    !DO i = 1, dim
-    !h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
-    !END DO
-
-    x_phys(:,1:dim) = user_mapping(nlocal, t)
-    h_phys = 0.0_pr
-    CALL c_diff_fast (x_phys(1:nlocal,1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-    DO idim = 1, dim
-      IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-        du(1:dim,:,idim) = 0.0_pr
-        du(idim,:,1:dim) = 0.0_pr
-        du(idim,:,idim)  = 1.0_pr
-      END IF
-    END DO
-    
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   !DO ii = 1,dim
-                   !  !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
-                   !  h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr(ii,i)
-                   !END DO
-                   DO ii = 1,dim
-                     h_phys(i,ii) = du(ii,i,ii)*h_arr(ii,i)
-                   END DO
-                   h_phys(i,:) = ABS(h_phys(i,:))
-                END DO
-             END DO
-          END DO
-       END DO
+    DO i = 1, dim
+    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
     END DO
 
-  END SUBROUTINE get_h_phys
+    !x_phys(:,:) = user_mapping(nlocal, t )
+    !h_phys = 0.0_pr
+    !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    !  DO idim = 1, dim
+    !    IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+    !      du(1:dim,:,idim) = 0.0_pr
+    !      du(idim,:,1:dim) = 0.0_pr
+    !      du(idim,:,idim)  = 1.0_pr
+    !    END IF
+    !  END DO
+    !
+    ! DO j = 1, j_lev
+    !    DO wlt_type = MIN(j-1,1),2**dim-1
+    !       DO face_type = 0, 3**dim - 1
+    !          DO j_df = j, j_lev
+    !             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+    !                i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+    !                DO ii = 1,dim
+    !                  !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
+    !                  h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr(ii,i)
+    !                END DO
+    !                h_phys(i,:) = ABS(h_phys(i,:))
+    !             END DO
+    !          END DO
+    !       END DO
+    !    END DO
+    ! END DO
+
+  END SUBROUTINE get_local_h_phys
 
   !calculate surface fields of cf and y_plus
   SUBROUTINE u_tau_y_plus_sfield(nlocal, cf, y_plus)
@@ -2126,11 +2122,10 @@ END SUBROUTINE user_initial_conditions
     END DO  
 
     !CALL determine_deltamin(nlocal, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
+    CALL get_local_h_phys(nlocal, h_phys)
 
-    IF(ANY(transform_dir(:) .EQ. 1)) THEN
-       CALL get_h_phys(nlocal, h_phys)
-       normal_dir = 0.0_pr
-       teng_dir = 0.0_pr
+    normal_dir = 0.0_pr
+    teng_dir = 0.0_pr
        DO j = 1, j_lev
           i_p_face(0) = 1
           DO i=1,dim
@@ -2197,7 +2192,6 @@ END SUBROUTINE user_initial_conditions
              END IF
           END DO
        END DO
-    END IF
 
     y_plus_sum = SUM( y_plus(:) )
     CALL parallel_global_sum( REAL = y_plus_sum )
@@ -2224,11 +2218,12 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
+    CALL get_all_local_h (h_arr)
+    CALL get_local_h_phys (nlocal, h_phys)
+
     IF(ANY(transform_dir(:) .EQ. 1)) THEN
-      CALL get_h_phys (nlocal, h_phys)
       deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
     ELSE
-      CALL get_all_local_h (h_arr)
       deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
     END IF
 
@@ -2238,7 +2233,7 @@ END SUBROUTINE user_initial_conditions
     
     deltamin = MINVAL( deltamin_local(:) )
     CALL parallel_global_sum( REALMINVAL=deltamin )
-        
+    
   END SUBROUTINE determine_deltamin
 
 END MODULE user_case

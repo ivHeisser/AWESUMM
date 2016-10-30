@@ -1224,8 +1224,7 @@ PROGRAM wavelet_transform
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
-     !CALL cal_cfl (u(:,1:n_integrated), cfl)
-     CALL cal_cfl (u(:,1:n_integrated), u(:,n_map(1:dim)), cfl)
+     CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)

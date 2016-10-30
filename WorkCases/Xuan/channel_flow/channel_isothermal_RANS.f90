@@ -314,12 +314,13 @@ CONTAINS
      END DO
 
      ! Laminar parabolic velocity profile for Poiseuille flow
-     !u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
      ! Uniform velocity profile
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-     u(:,n_mom(1)) = 1.144_pr * TANH(  5.5 * distance(:) )
+
+     !u(:,n_mom(1)) = 1.1_pr * TANH(  5.5_pr * distance(:) )
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -1663,37 +1664,37 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
-    x_phys(:,:) = user_mapping(nlocal, t )
-    h_phys = 0.0_pr
-    CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-      DO idim = 1, dim
-        IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-          du(1:dim,:,idim) = 0.0_pr
-          du(idim,:,1:dim) = 0.0_pr
-          du(idim,:,idim)  = 1.0_pr
-        END IF
-      END DO
+    DO i = 1, dim
+    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
+    END DO
+
+    !x_phys(:,:) = user_mapping(nlocal, t )
+    !h_phys = 0.0_pr
+    !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    !  DO idim = 1, dim
+    !    IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+    !      du(1:dim,:,idim) = 0.0_pr
+    !      du(idim,:,1:dim) = 0.0_pr
+    !      du(idim,:,idim)  = 1.0_pr
+    !    END IF
+    !  END DO
     !
-    ! this part to find grid-filter local width deltamin(:)
-    !
-    ! this is for uniform mesh, for streched meshes use DB_get_all_local_h
-    
-     DO j = 1, j_lev
-        DO wlt_type = MIN(j-1,1),2**dim-1
-           DO face_type = 0, 3**dim - 1
-              DO j_df = j, j_lev
-                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                    DO ii = 1,dim
-                      !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
-                      h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr(ii,i)
-                    END DO
-                    h_phys(i,:) = ABS(h_phys(i,:))
-                 END DO
-              END DO
-           END DO
-        END DO
-     END DO
+    ! DO j = 1, j_lev
+    !    DO wlt_type = MIN(j-1,1),2**dim-1
+    !       DO face_type = 0, 3**dim - 1
+    !          DO j_df = j, j_lev
+    !             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+    !                i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+    !                DO ii = 1,dim
+    !                  !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
+    !                  h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr(ii,i)
+    !                END DO
+    !                h_phys(i,:) = ABS(h_phys(i,:))
+    !             END DO
+    !          END DO
+    !       END DO
+    !    END DO
+    ! END DO
 
   END SUBROUTINE get_local_h_phys
 
