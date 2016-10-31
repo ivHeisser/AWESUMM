@@ -1242,6 +1242,10 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL :: test_forcewrite
 
+    INTEGER :: ne_extract
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
+    CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
+
     IF (saveUtil) THEN
       CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
       u(:,n_util) = s_ij(:,1) 
@@ -1432,18 +1436,6 @@ END SUBROUTINE user_initial_conditions
        !
        INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
-       IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save Time-Varying grav_coeff
-           !
-           IF (par_rank.EQ.0) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
-              CLOSE (430)
-           END IF
-
-        END IF
-
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              !PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
@@ -1480,6 +1472,7 @@ END SUBROUTINE user_initial_conditions
        !Re_tau     = SUM(Re_tau_hist    )/20.0_pr
 
        CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+
     END IF
 
     CALL compressible_additional_vars( t_local, flag )
@@ -1487,6 +1480,34 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
        CALL URANS_compressible_additional_vars( t_local, flag )
+    END IF
+
+    IF(flag .EQ. 1) THEN
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           !
+           ! save Time-Varying grav_coeff
+           !
+           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              CLOSE (430)
+           END IF
+                
+           !
+           ! save friction coefficient Cf
+           !
+           ne_extract = 2
+           ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+           n_var_extract(1) = n_var_cf
+           n_var_extract(2) = n_var_cf_avg
+           var_string (1)   = 'Cf'
+           var_string (2)   = 'Cf_AVG'
+
+           CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
+           
+           DEALLOCATE( n_var_extract, var_string )
+
+       END IF
     END IF
 
        IF (modczn) THEN
@@ -2023,6 +2044,111 @@ END SUBROUTINE user_initial_conditions
     END IF 
 
   END SUBROUTINE integrate_additional_line
+
+  ! Extract data from additional line
+  SUBROUTINE extract_additional_line( ulocal, n_var_fields, var_string, i_line, nlocal, ne_local, it_local ) 
+    USE parallel
+    USE variable_mapping
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to extract
+    INTEGER,                               INTENT(IN)  :: i_line, it_local
+    REAL (pr), DIMENSION(nlocal,n_var),  INTENT(IN)  :: ulocal         
+    INTEGER, DIMENSION(ne_local), INTENT(IN) :: n_var_fields !Locations of extracted fields in ulocal array
+    CHARACTER (LEN=15), DIMENSION(ne_local), INTENT(IN) :: var_string !Name strings of extracted fields
+    REAL (pr), DIMENSION(dim+ne_local) :: variables_tmp
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim), ii
+    INTEGER :: j_line_loc, proc
+    INTEGER :: inwlt(1)
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+!    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+
+    CHARACTER (LEN=4) :: it_string
+
+    ! Only valid in 2 or 3 dimensions
+    IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
+
+      IF (par_rank.EQ.0) THEN
+
+         WRITE(it_string,'(I4.4)') it_local
+
+         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract.dat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+         IF (dim .EQ. 2) THEN
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+            'VARIABLES = "X", "Y"'
+         ELSE IF (dim .EQ. 3) THEN 
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+            'VARIABLES = "X", "Y", "Z"'
+         END IF 
+         DO ie = 1, ne_local
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+               ', "'//TRIM(var_string(ie))//'"'
+         END DO 
+         WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+            'ZONE T = "'//TRIM(file_gen)//'"'
+         IF (dim .EQ. 2) THEN
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+            'DT = ( DOUBLE DOUBLE'
+         ELSE IF (dim .EQ. 3) THEN 
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
+            'DT = ( DOUBLE DOUBLE DOUBLE'
+         END IF 
+         DO ie = 1, ne_local
+            WRITE(531,  ADVANCE='YES', FMT='( a )' ) ' DOUBLE'
+         END DO 
+         WRITE(531,  ADVANCE='YES', FMT='( a )' ) ')'
+
+      END IF
+
+
+      x_phys(:,:) = user_mapping(nlocal, t )
+      !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+      !DO idim = 1, dim
+      !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+      !    du(1:dim,:,idim) = 0.0_pr
+      !    du(idim,:,1:dim) = 0.0_pr
+      !    du(idim,:,idim)  = 1.0_pr
+      !  END IF
+      !END DO
+
+
+      j_line_loc = MIN(j_additional_lines,j_lev)
+      step = MAX(1,2**(j_lev-j_line_loc))
+
+      !---------- go through all points on the line for  j <= j_line ------------------
+      DO idim = 1, dim
+        ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i_line)), DIM = 1  ) - 1 )*step
+      END DO
+
+      ! Determine in-line direction
+
+      ixyz(1:dim) = ixyz_line(1:dim)
+      DO i=0,nxyz(dir_lines(i_line))-prd(dir_lines(i_line)),STEP
+        variables_tmp = 0.0_pr
+        ixyz(dir_lines(i_line)) = i
+
+        CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+        IF (proc.EQ.par_rank) THEN
+           CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+           variables_tmp(1:dim) = x_phys(inwlt(1), 1:dim)
+           variables_tmp((dim+1):(dim+ne_local)) = ulocal( inwlt(1), n_var_fields(1:ne_local) )
+        END IF
+
+        CALL parallel_vector_sum( REAL=variables_tmp, LENGTH=(dim+ne_local))
+
+        IF (par_rank .EQ. 0) THEN
+           WRITE(531,'(10(E20.12))') variables_tmp(:)
+        END IF
+      END DO
+
+      IF (par_rank .EQ. 0) THEN
+         CLOSE(531)
+      END IF
+
+    END IF 
+
+  END SUBROUTINE extract_additional_line
 
   SUBROUTINE get_local_h_phys(nlocal, h_phys)
     USE curvilinear
