@@ -706,7 +706,7 @@ END SUBROUTINE user_initial_conditions
                       !rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_min**2)      ! wall level (delta_n, orig by input, here estimated by delta_min)
                       !rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_min**2)      ! wall level (delta_n, orig by input, here estimated by delta_min)
                       !rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n by input)
-                      rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)/u(shift+iloc(1:nloc),n_den)      ! wall level (delta_n by input)
+                      rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)/u(iloc(1:nloc),n_den)      ! wall level (delta_n by input)
                       ! variable viscosity
                       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
