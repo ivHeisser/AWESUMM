@@ -51,6 +51,8 @@ MODULE URANS_compressible
 
   REAL(pr):: Psgs_diss                 ! Percent SGS dissipation
 
+  LOGICAL ::  bias_upwind_conv_derivs
+
 CONTAINS
 
   SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
@@ -269,6 +271,10 @@ CONTAINS
      C_nu_art_k = 0.0_pr
      call input_real ('C_nu_art_k',C_nu_art_k,'default', &
                       'C_nu_art_k, ksgs artificial dissipation coefficient')
+
+     bias_upwind_conv_derivs = .FALSE.
+     call input_logical ('bias_upwind_conv_derivs',bias_upwind_conv_derivs,'default', &
+                         'bias_upwind_conv_derivs, low order upwind scheme for convective terms in turbulence equations')
 
      IF( sgsmodel == compressible_KEPS ) THEN
 
@@ -623,8 +629,13 @@ CONTAINS
 
        F(:,n_eng+jshift)   =  cp_in(Nspec)*mu_t(:)/C6_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
 
-       F(:,n_var_K+jshift) = -u_integrated(:,n_var_K )*v(:,j) + ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j)                        
-       F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*v(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j)                        
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,n_var_K+jshift) = ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j) !Exclude flux in convective terms
+          F(:,n_var_W+jshift) = ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j) !Exclude flux in convective terms
+       ELSE
+          F(:,n_var_K+jshift) = -u_integrated(:,n_var_K )*v(:,j) + ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j)                        
+          F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*v(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j)                        
+       END IF
     END DO
 
     ! spatial derivatives of fluxes components
@@ -640,6 +651,20 @@ CONTAINS
           inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+jshift,:,j)  ! dF_ij/dx_j
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,n_var_K+jshift) = -u_integrated(:,n_var_K)*v(:,j) !Flux in convective terms
+          F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*v(:,j) !Flux in convective terms
+          CALL c_diff_fast(F(:,n_var_K+jshift), du(n_var_K+jshift,:,:), d2u(n_var_K+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          CALL c_diff_fast(F(:,n_var_W+jshift), du(n_var_W+jshift,:,:), d2u(n_var_W+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_K-1)*ng
+          inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(n_var_K+jshift,:,j)  ! dF_ij/dx_j
+          shift = (n_var_W-1)*ng
+          inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(n_var_W+jshift,:,j)  ! dF_ij/dx_j
+       END DO
+    END IF
 
     ! additional source terms for the energy equation !Xuan - substract k equaqtion from energy equation, i.e. eqn (3) in wilcox (2008)
     jshift = (n_eng-1)*ng
@@ -835,7 +860,11 @@ CONTAINS
 
        F(:,n_eng+jshift)   =  cp_in(Nspec)*mu_t(:)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
 
-       F(:,n_var_MT+jshift) =-u_integrated(:,n_var_MT )*v(:,j) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*du(dimp3,:,j)
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,n_var_MT+jshift) =1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*du(dimp3,:,j)
+       ELSE
+          F(:,n_var_MT+jshift) =-u_integrated(:,n_var_MT )*v(:,j) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*du(dimp3,:,j)
+       END IF
     END DO
 
     ! spatial derivatives of fluxes components
@@ -851,6 +880,16 @@ CONTAINS
           inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+jshift,:,j)  ! dF_ij/dx_j
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,n_var_MT+jshift) = -u_integrated(:,n_var_MT)*v(:,j) !Flux in convective terms
+          CALL c_diff_fast(F(:,n_var_MT+jshift), du(n_var_MT+jshift,:,:), d2u(n_var_MT+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_MT-1)*ng
+          inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(n_var_MT+jshift,:,j)  ! dF_ij/dx_j
+       END DO
+    END IF
 
     ! additional source terms for the energy equation !Xuan - substract k equaqtion from energy equation, i.e. eqn (3) in wilcox (2008)
     jshift = (n_eng-1)*ng
@@ -1036,8 +1075,13 @@ CONTAINS
           F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
        F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C6_RANS*F_compress*du(dimp1,:,j)
-       F(:,n_var_K+jshift) = -u_prev(:,n_var_K)*v(:,j)  + ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
-       F(:,n_var_W+jshift) = -u_prev(:,n_var_W)*v(:,j) + ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,n_var_K+jshift) =  ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
+          F(:,n_var_W+jshift) =  ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+       ELSE
+          F(:,n_var_K+jshift) = -u_prev(:,n_var_K)*v(:,j)  + ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp2,:,j)                        
+          F(:,n_var_W+jshift) = -u_prev(:,n_var_W)*v(:,j) + ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(dimp3,:,j)                        
+       END IF
        !
        ! perturbation of fluxes
        !
@@ -1046,15 +1090,27 @@ CONTAINS
        END DO
        F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C6_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
 
-       F(:,Fshift+n_var_K+jshift)  = -u_p(:,n_var_K)*v(:,j) -u_prev(:,n_var_K)*v(:,vshift+j)  &
-            + ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
-            + ( props(:)      + C3_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp2,:,j)
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,Fshift+n_var_K+jshift)  =  &
+                 ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
+               + ( props(:)      + C3_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                      - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp2,:,j)
 
-       F(:,Fshift+n_var_W+jshift)  = -u_p(:,n_var_W)*v(:,j) -u_prev(:,n_var_W)*v(:,vshift+j)  &
-            + ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
-            + ( props(:)      + C4_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
-                                                                   - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp3,:,j)                        
+          F(:,Fshift+n_var_W+jshift)  =  &
+                 ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
+               + ( props(:)      + C4_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                      - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp3,:,j)                      
+       ELSE
+          F(:,Fshift+n_var_K+jshift)  = -u_p(:,n_var_K)*v(:,j) -u_prev(:,n_var_K)*v(:,vshift+j)  &
+               + ( props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp2,:,j)  &                       
+               + ( props(:)      + C3_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                      - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp2,:,j)
+
+          F(:,Fshift+n_var_W+jshift)  = -u_p(:,n_var_W)*v(:,j) -u_prev(:,n_var_W)*v(:,vshift+j)  &
+               + ( props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v(:,dimp3) ) * du(vshift+dimp3,:,j)  &                       
+               + ( props(:)      + C4_RANS*(u_p(:,n_var_K)/v(:,dimp3)+u_prev(:,n_var_K)/v(:,dimp3)*u_p(:,n_den)/u_prev(:,n_den) &
+                                                                      - u_prev(:,n_var_K)*u_p(:,n_var_W)/u_prev(:,n_den)/v(:,dimp3)**2) ) * du(dimp3,:,j)                      
+       END IF
     END DO
 
     tempintd=2*ne*dim
@@ -1068,6 +1124,21 @@ CONTAINS
           inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,n_var_K+jshift) = -u_prev(:,n_var_K)*v(:,j) !Flux in convective terms
+          F(:,n_var_W+jshift) = -u_prev(:,n_var_W)*v(:,j) !Flux in convective terms
+          CALL c_diff_fast(F(:,n_var_K+jshift), du(n_var_K+jshift,:,:), d2u(n_var_K+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          CALL c_diff_fast(F(:,n_var_W+jshift), du(n_var_W+jshift,:,:), d2u(n_var_W+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_K-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(n_var_K+jshift,:,j)  ! dF_ij/dx_j previous
+          shift = (n_var_W-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(n_var_W+jshift,:,j)  ! dF_ij/dx_j previous
+       END DO
+    END IF
+
     jshift=(n_eng-1)*ng
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
@@ -1083,6 +1154,20 @@ CONTAINS
           inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+i+jshift,:,j)        ! dF_ij/dx_j preturbation
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,Fshift+n_var_K+jshift) = -u_p(:,n_var_K)*v(:,j) -u_prev(:,n_var_K)*v(:,vshift+j) !Perturbation flux in convective terms
+          F(:,Fshift+n_var_W+jshift) = -u_p(:,n_var_W)*v(:,j) -u_prev(:,n_var_W)*v(:,vshift+j) !Perturbation flux in convective terms
+          CALL c_diff_fast(F(:,Fshift+n_var_K+jshift), du(Fshift+n_var_K+jshift,:,:), d2u(Fshift+n_var_K+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          CALL c_diff_fast(F(:,Fshift+n_var_W+jshift), du(Fshift+n_var_W+jshift,:,:), d2u(Fshift+n_var_W+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_K-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+n_var_K+jshift,:,j)  ! dF_ij/dx_j perturbation
+          shift = (n_var_W-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+n_var_W+jshift,:,j)  ! dF_ij/dx_j perturbation
+       END DO
+    END IF
 
     ! temperature
     jshift=(n_eng-1)*ng
@@ -1284,7 +1369,11 @@ CONTAINS
           F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
        F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)
-       F(:,n_var_MT+jshift) = -u_prev(:,n_var_MT)*v(:,j)  + 1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,n_var_MT+jshift) =  1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
+       ELSE
+          F(:,n_var_MT+jshift) = -u_prev(:,n_var_MT)*v(:,j)  + 1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
+       END IF
        !
        ! perturbation of fluxes
        !
@@ -1293,8 +1382,13 @@ CONTAINS
        END DO
        F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
 
-       F(:,Fshift+n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j)  &
-        + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*du(dimp3,:,j) + (props_prev(:) + u_prev(:,n_var_MT))*du(vshift+dimp3,:,j) )
+       IF (bias_upwind_conv_derivs) THEN
+          F(:,Fshift+n_var_MT+jshift)  =  &
+             1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*du(dimp3,:,j) + (props_prev(:) + u_prev(:,n_var_MT))*du(vshift+dimp3,:,j) )
+       ELSE
+          F(:,Fshift+n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j)  &
+           + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*du(dimp3,:,j) + (props_prev(:) + u_prev(:,n_var_MT))*du(vshift+dimp3,:,j) )
+       END IF
     END DO
 
     tempintd=2*ne*dim
@@ -1308,6 +1402,17 @@ CONTAINS
           inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,n_var_MT+jshift) = -u_prev(:,n_var_MT)*v(:,j) !Flux in convective terms
+          CALL c_diff_fast(F(:,n_var_MT+jshift), du(n_var_MT+jshift,:,:), d2u(n_var_MT+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_MT-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(n_var_MT+jshift,:,j)  ! dF_ij/dx_j previous
+       END DO
+    END IF
+
     jshift=(n_eng-1)*ng
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
@@ -1323,6 +1428,16 @@ CONTAINS
           inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+i+jshift,:,j)        ! dF_ij/dx_j preturbation
        END DO
     END DO
+
+    IF (bias_upwind_conv_derivs) THEN
+       DO j = 1, dim
+          jshift = ne*(j-1)
+          F(:,Fshift+n_var_MT+jshift) = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j) !Perturbation flux in convective terms
+          CALL c_diff_fast(F(:,Fshift+n_var_MT+jshift), du(Fshift+n_var_MT+jshift,:,:), d2u(Fshift+n_var_MT+jshift,:,:), j_lev, ng, BIASING_BACKWARD, 10, 1, 1, 1)  ! du(i,:,k)=dF_ij/dx_k
+          shift = (n_var_MT-1)*ng
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+n_var_MT+jshift,:,j)  ! dF_ij/dx_j perturbation
+       END DO
+    END IF
 
     ! temperature
     jshift=(n_eng-1)*ng
