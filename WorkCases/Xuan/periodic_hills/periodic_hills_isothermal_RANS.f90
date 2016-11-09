@@ -951,15 +951,20 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
+    INTEGER :: meth0
 
-    IF (bias_upwind_conv_derivs) meth = meth - 1 
+    IF (bias_upwind_conv_derivs) THEN
+       meth0 = meth - 1 
+       CALL compressible_rhs ( user_rhs, u_integrated, meth0) 
+       !
+       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+       !
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth0 )
+    ELSE
+       CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    END IF
 
-    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
-
-    !
-    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-    !
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -979,15 +984,19 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    INTEGER :: meth0
 
-    IF (bias_upwind_conv_derivs) meth = meth - 1 
-
-    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
-
-    !
-    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-    !
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+    IF (bias_upwind_conv_derivs) THEN 
+       meth0 = meth - 1 
+       CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth0 ) 
+       !
+       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+       !
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth0 )
+    ELSE
+       CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1007,20 +1016,24 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
+    INTEGER :: meth0
 
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
 
-    IF (bias_upwind_conv_derivs) meth = meth - 1 
-
-    CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
-
-    !
-    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-    !
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+    IF (bias_upwind_conv_derivs) THEN
+       meth0 = meth - 1 
+       CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth0 )
+       !
+       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+       !
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth0 )
+    ELSE
+       CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
