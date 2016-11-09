@@ -2225,6 +2225,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: teng_dir   !unit teng vector in flow direction at a certain points of bnd_coords
 
+    LOGICAL, SAVE :: forcewrite_flag = .TRUE.
+
     IF (header_flag) THEN
       CALL bnd_coords_input(R1, R2, n_coords, bnd_coords)
       header_flag = .FALSE.
@@ -2329,6 +2331,11 @@ END SUBROUTINE user_initial_conditions
 
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary: ', delta_min
+
+    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
+      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
+      forcewrite_flag = .FALSE.
+    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 
