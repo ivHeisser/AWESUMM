@@ -63,6 +63,11 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     LOGICAL, SAVE :: first_call = .TRUE.
 
+    REAL (pr) :: tmp1
+
+    CALL cpu_time(tmp1)
+    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
+
     !CALL nearest_wall_dist( nwlt, u(:,n_var_distw) ) 
     ! move to case file
 
@@ -480,8 +485,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
     INTEGER, INTENT(IN) :: meth 
 
-    REAL (pr) :: tmp1
-
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
@@ -489,9 +492,6 @@ CONTAINS
     IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
-
-    CALL cpu_time(tmp1)
-    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
   END SUBROUTINE URANS_compressible_rhs
 

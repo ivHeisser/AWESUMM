@@ -952,6 +952,8 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
+    IF (bias_upwind_conv_derivs) meth = meth - 1 
+
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
     !
@@ -977,6 +979,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+
+    IF (bias_upwind_conv_derivs) meth = meth - 1 
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
@@ -1008,6 +1012,8 @@ END SUBROUTINE user_initial_conditions
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
+
+    IF (bias_upwind_conv_derivs) meth = meth - 1 
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
