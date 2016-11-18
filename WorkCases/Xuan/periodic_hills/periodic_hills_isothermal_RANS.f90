@@ -7,6 +7,24 @@
 !!$
 !!$
 
+ !-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+
 MODULE user_case
 
   USE precision
@@ -781,7 +799,10 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE bnd_coords_input
 
+  !ONLY for 2D geometry. Work for both 2D and 3D cases, but no tranform in z direction for 3D cases.
   FUNCTION user_mapping (nlocal, t_local )
+    USE db_tree
+    USE wlt_trns_util_mod
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
@@ -790,18 +811,20 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    INTEGER :: face_type, wlt_type, k, j, j_df, i, imin
-    INTEGER :: i_bnd, i_internal
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim)   :: face
+    INTEGER :: face_type, wlt_type, k, j, j_df, i, ii, io, proc, idim
 
-    REAL (pr) :: frac, R1, R2, R5, R6
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords
-    INTEGER, SAVE :: n_coords = 0
-    REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr
 
-    REAL (pr) :: btm_local
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: xx_phys_j_lev
+    INTEGER, SAVE :: nxyz_j_mx(1:2)
+    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1)
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
@@ -814,86 +837,120 @@ END SUBROUTINE user_initial_conditions
     !   user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
     !END IF
 
-    ! Set up to normalize against 
-    !R1 = MINVAL( x(:,1) )
-    !R2 = MAXVAL( x(:,1) )
-    !CALL parallel_global_sum(REALMINVAL=R1)
-    !CALL parallel_global_sum(REALMAXVAL=R2)
-
-    !R5 = MINVAL( x(:,2) )
-    !R6 = MAXVAL( x(:,2) )
-    !CALL parallel_global_sum(REALMINVAL=R5)
-    !CALL parallel_global_sum(REALMAXVAL=R6)
-
-    R1 = xyzlimits(1,1)
-    R2 = xyzlimits(2,1)
-    R5 = xyzlimits(1,2)
-    R6 = xyzlimits(2,2)
-
     IF (header_flag) THEN
-      CALL bnd_coords_input(R3, R4, n_coords, bnd_coords)
-      header_flag = .FALSE.
+       nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+       ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),2))
+       xx_phys=0.0_pr
+
+       IF (par_rank .EQ. 0) THEN 
+          OPEN(537, FILE='coords_2d.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+          IF (io /= 0) THEN
+             print *, 'io = ', io
+             CALL error( 'Error occurs when opening coords_2d.dat' ) 
+          END IF
+          READ(537,*) nxyz0(1:2)
+          print *, 'Reading 2D external grids ...'
+          print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1 at j_mx: ', nxyz_j_mx(1:2)+1
+          IF (nxyz0(1)/=(nxyz_j_mx(1)+1) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1)) &
+                CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+          READ(537,*)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),1),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
+          READ(537,*)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),2),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
+
+          CLOSE(537, STATUS='KEEP')
+
+       END IF
+       CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),1), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
+       CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),2), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
+       header_flag = .FALSE.
     END IF
 
-    !IF (par_rank .EQ. 0) print *, 'I am here at station 1.'
+!    ALLOCATE (xx_phys_j_lev((nxyz(1)+1)*(nxyz(2)+1),2))
+!    xx_phys_j_lev=0.0_pr
+!    IF (par_rank .EQ. 0) THEN 
+!       step = 2**(j_mx - j_lev)
+!       DO j=1,nxyz(2)+1
+!         DO i=1,nxyz(1)+1
+!           xx_phys_j_lev(i+(nxyz(1)+1)*(j-1),1:2) = xx_phys((i-1)*step+1+(nxyz_j_mx(1)+1)*((j-1)*step),1:2)
+!         END DO
+!       END DO
+!    END IF
+!    CALL parallel_vector_sum( REAL = xx_phys_j_lev(1:((nxyz(1)+1)*(nxyz(2)+1)),1), LENGTH = (nxyz(1)+1)*(nxyz(2)+1))
+!    CALL parallel_vector_sum( REAL = xx_phys_j_lev(1:((nxyz(1)+1)*(nxyz(2)+1)),2), LENGTH = (nxyz(1)+1)*(nxyz(2)+1))
 
-    !IF (par_rank .EQ. 0) print *, R1, R2, R3, R4, R5, R6
+!    IF ( dim .EQ. 2 ) THEN
+!      DO j=0,nxyz(2)-prd(2)
+!        DO i=0,nxyz(1)-prd(1)
+!          ixyz(1) = i
+!          ixyz(2) = j
+!
+!          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+!          IF (proc.EQ.par_rank) THEN
+!            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+!
+!            DO idim = 1,2
+!              user_mapping(inwlt(1),idim) = xx_phys_j_lev((ixyz(1)+1)+(nxyz(1)+1)*(ixyz(2)),idim)
+!            END DO
+!
+!          END IF
+!        END DO
+!      END DO
+!    ELSEIF ( dim .EQ. 3 ) THEN
+!      DO k=0,nxyz(3)-prd(3)
+!        DO j=0,nxyz(2)-prd(2)
+!          DO i=0,nxyz(1)-prd(1)
+!            ixyz(1) = i
+!            ixyz(2) = j
+!            ixyz(3) = k
+!
+!            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+!            IF (proc.EQ.par_rank) THEN
+!              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+!
+!              DO idim = 1,2
+!                user_mapping(inwlt(1),idim) = xx_phys_j_lev((ixyz(1)+1)+(nxyz(1)+1)*(ixyz(2)),idim)
+!              END DO
+!
+!            END IF
+!          END DO
+!        END DO
+!      END DO
+!    END IF
 
-    DO j = 1, j_lev
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(2) == -1  ) THEN                                    !bottom wall
+    !IF (par_rank .EQ. 0) print *, 'CHECK 1'
+    DO proc = par_rank, par_rank !0, par_size-1
+       DO j = 1, j_mx
+          DO face_type = 0, 3**dim - 1
              DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      
-                      frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
-                      user_mapping(i_bnd, 1) = frac * (R4 - R3) + R3
-                      imin = MINLOC(ABS(user_mapping(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
-                      user_mapping(i_bnd, 2) = interpolate_bnd_coords(imin, n_coords, bnd_coords, user_mapping(i_bnd, 1))
+                CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
 
+                   DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      DO idim =1,2
+                         !user_mapping(i,idim) = xx_phys_j_lev((ixyz(1)+1)+(nxyz(1)+1)*(ixyz(2)),idim)
+                         user_mapping(i,idim) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),idim) !ixyz are in j_mx units!
+                      END DO
+                      CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      DO idim =1,2
+                         !user_mapping(i,idim) = xx_phys_j_lev((ixyz(1)+1)+(nxyz(1)+1)*(ixyz(2)),idim)
+                         user_mapping(i,idim) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),idim) !ixyz are in j_mx units!
+                      END DO
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
                    END DO
-                END DO
-             END DO
-          ELSE IF( face(2) == 1  ) THEN                                 !top wall
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      
-                      frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
-                      user_mapping(i_bnd, 1) = frac * (R4 - R3) + R3
-                      user_mapping(i_bnd, 2) = height
 
-                   END DO
-                END DO
+                END IF
              END DO
-          ELSE                                                         !other locations
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_internal = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      
-                      frac = (user_mapping(i_internal, 1) - R1) / (R2 - R1)
-                      user_mapping(i_internal, 1) = frac * (R4 - R3) + R3
-                      imin = MINLOC(ABS(user_mapping(i_internal,1) - bnd_coords(1:n_coords,1)), DIM =1 )
-                      btm_local = interpolate_bnd_coords(imin, n_coords, bnd_coords, user_mapping(i_internal, 1))
-                      user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr * TANH( mesh_cluster_param * ( (x(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
-                      user_mapping(i_internal, 2) = user_mapping(i_internal, 2) * (height - btm_local) + btm_local !rescaling clustering from eta to y direction
-
-                   END DO
-                END DO
-             END DO
-          END IF
+          END DO
        END DO
     END DO
-
-    !IF (par_rank .EQ. 0) print *, 'I am here at station 2.'
 
   END FUNCTION user_mapping
 
@@ -2389,3 +2446,14 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE determine_deltamin
 
 END MODULE user_case
+
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
