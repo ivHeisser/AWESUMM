@@ -1923,6 +1923,9 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
 
+    REAL (pr) :: CFLconsv
+    REAL (pr), DIMENSION(nwlt) :: cfl_consv
+
     use_default = .FALSE.
 
     flor = 1e-12_pr
@@ -1963,7 +1966,9 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          !cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          !The SUM here should be done along the first index not the second one
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -1976,6 +1981,16 @@ CONTAINS
        !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
        cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
+
+    ! Calcualte conservative CFL on the computational grid
+    cfl_consv = 0.0_pr
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      DO i=1,dim
+        cfl_consv(:) =  cfl_consv(:) + 1.0_pr/h_arr(i,:)**2*((v(:,i)/ulocal(:,n_den))**2 + sos(:)**2*SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1))
+      END DO
+      cfl_consv(:) = dt * SQRT(cfl_consv(:))
+    END IF
+
     CFLnonl = MAXVAL(cfl(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
@@ -1983,6 +1998,9 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
+
+    CFLconsv = MAXVAL(cfl_consv(:))
+    CALL parallel_global_sum(REALMAXVAL=CFLconsv)
 
     ! Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
@@ -2067,6 +2085,11 @@ CONTAINS
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
+    IF (consvcfl) THEN
+       cfl_out = MAX(cfl_out, CFLconsv)
+    ELSE
+       cfl_out = MAX(cfl_out, CFLreport)
+    END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
@@ -2075,6 +2098,7 @@ CONTAINS
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
+       PRINT *, 'CFLconsv= ', cflconsv
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original

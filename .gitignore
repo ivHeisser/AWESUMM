@@ -38,3 +38,6 @@ svn
 *.svn
 *~
 *.swp
+
+*.sh
+Xuan/
