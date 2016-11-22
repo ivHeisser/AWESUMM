@@ -2241,7 +2241,7 @@ END SUBROUTINE user_initial_conditions
     CALL get_all_local_h (h_arr)
 
     DO i = 1, dim
-    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
+    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
     END DO
 
     !x_phys(:,:) = user_mapping(nlocal, t )
