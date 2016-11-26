@@ -71,14 +71,14 @@ CONTAINS
     
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*exp(-10.0_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))\
+    scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*exp(-10.0_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))
 
     DO i=1,dim
        normal_vec(:,i)= LS_eps*du(:,i) / scl_fact(:)  
     END DO
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
 
-    u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))\
+    u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
 
     !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
     dtau = LS_CFL*LS_eps
