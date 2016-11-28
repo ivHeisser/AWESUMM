@@ -342,7 +342,7 @@ CONTAINS
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
 
-     u(:,n_mom(1)) = u_init_param * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplicative coeff here is an a priori coeff
+     !u(:,n_mom(1)) = u_init_param * TANH( mesh_cluster_param * distance(:) ) !determine initial inlet bulk velocity, the multiplicative coeff here is an a priori coeff
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -463,8 +463,10 @@ CONTAINS
      END IF
 
      ! Initialize Cf and Yplus fields
-     u(:, n_var_cf) = 0.0_pr
-     u(:, n_var_yPlus) = 0.0_pr
+     IF ( sgsmodel > sgsmodel_max ) THEN
+       u(:, n_var_cf) = 0.0_pr
+       u(:, n_var_yPlus) = 0.0_pr
+     END IF
 
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
@@ -1331,6 +1333,9 @@ END SUBROUTINE user_initial_conditions
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
+    CALL cpu_time(tmp1)
+    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
+
     j_wall = j_mn
     IF( dim .EQ. 3) THEN
       IF(additional_planes_active) j_wall = j_additional_planes
@@ -1466,6 +1471,8 @@ END SUBROUTINE user_initial_conditions
        ELSE IF (dim .EQ. 3) THEN
          CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
          mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
+         CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
+         rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
        END IF
 
        Re_inav        = Re * mom_inav
@@ -1547,7 +1554,9 @@ END SUBROUTINE user_initial_conditions
        Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
        !Re_tau     = SUM(Re_tau_hist    )/20.0_pr
 
-       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       IF ( sgsmodel > sgsmodel_max ) THEN 
+          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       END IF
 
     END IF
 
@@ -1572,16 +1581,18 @@ END SUBROUTINE user_initial_conditions
            !
            ! save friction coefficient Cf
            !
-           ne_extract = 2
-           ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
-           n_var_extract(1) = n_var_cf
-           n_var_extract(2) = n_var_cf_avg
-           var_string (1)   = 'Cf'
-           var_string (2)   = 'Cf_AVG'
+           IF ( sgsmodel > sgsmodel_max ) THEN 
+              ne_extract = 2
+              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+              n_var_extract(1) = n_var_cf
+              n_var_extract(2) = n_var_cf_avg
+              var_string (1)   = 'Cf'
+              var_string (2)   = 'Cf_AVG'
 
-           CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
-           
-           DEALLOCATE( n_var_extract, var_string )
+              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
+              
+              DEALLOCATE( n_var_extract, var_string )
+           END IF
 
        END IF
     END IF
@@ -1999,7 +2010,7 @@ END SUBROUTINE user_initial_conditions
         IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
       END DO
 
-      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+      !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
 
       ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
       DO i=0,nxyz(dir_1)-prd(dir_1),STEP

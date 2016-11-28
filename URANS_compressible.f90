@@ -63,11 +63,6 @@ CONTAINS
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     LOGICAL, SAVE :: first_call = .TRUE.
 
-    REAL (pr) :: tmp1
-
-    CALL cpu_time(tmp1)
-    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
-
     !CALL nearest_wall_dist( nwlt, u(:,n_var_distw) ) 
     ! move to case file
 
