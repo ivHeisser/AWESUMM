@@ -199,6 +199,7 @@ CONTAINS
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
     REAL (pr), DIMENSION(nlocal) :: distance 
+    REAL (pr) :: delta_min
 
     REAL (pr) :: tmp1, tmp2 
     REAL (pr) :: d_thick, delta_trans 
@@ -214,6 +215,10 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
+
+  CALL nearest_wall_dist(nlocal, distance)
+
+  CALL determine_deltamin(nlocal, delta_min)
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
@@ -237,7 +242,7 @@ CONTAINS
 
      ! Add mean flow damped to the boundary conditions
      ! For cylindrical coordinates
-     distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
+     !distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
      IF( dim .EQ. 2 )u(:,n_mom(1)) = TANH( ( 1.0_pr + 0.10_pr * SIN( x(:,2) )  ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case 
      IF( dim .EQ. 3 )u(:,n_mom(1)) = TANH( ( 1.0_pr &
                   + 0.07_pr * SIN( x(:,2) + 6.0_pr * PI * x(:,3)/(xyzlimits(2,3)-xyzlimits(1,3)) ) &
@@ -275,8 +280,14 @@ CONTAINS
         u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
-        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
         IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
+     END IF
+
+     ! Initialize Cf and Yplus fields
+     IF ( sgsmodel > sgsmodel_max ) THEN
+       u(:, n_var_cf) = 0.0_pr
+       u(:, n_var_yPlus) = 0.0_pr
      END IF
 
   END IF
@@ -315,6 +326,27 @@ CONTAINS
   END IF
 
 END SUBROUTINE user_initial_conditions
+
+  SUBROUTINE nearest_wall_dist(nlocal, distance)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: idim
+
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+    REAL (pr), DIMENSION(nlocal)      :: distance
+
+    x_phys(:,:) = user_mapping(nlocal, t )
+    ! Nearest wall distance field
+
+    IF(DIM .GE. 2) THEN
+
+    ! For cylindrical coordinates
+    distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
+
+    ELSE
+      CALL error( 'Wall distance is only applicable to DIM = 2 or 3.' )
+    END IF
+  END SUBROUTINE nearest_wall_dist
 
   !--********************************  
   ! Arguments
@@ -460,9 +492,12 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: p_bc
 
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
+    REAL (pr) :: delta_min
     REAL (pr) :: tmp1, tmp2
 
     denshift=nlocal*(n_den-1)
+
+    CALL determine_deltamin(nlocal,delta_min)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -883,21 +918,25 @@ END SUBROUTINE user_initial_conditions
        CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )   
        CALL set_diffusivity( 1.0_pr/Re/Sc, i )
     END DO
-    print *, 'gammR',gammR
-    print *, 'YR',YR
+    IF (par_rank.EQ.0) THEN
+      print *, 'gammR',gammR
+      print *, 'YR',YR
+    END IF
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
 
-    print *, 'f_comp',F_compress
-    print *, 'cp',cp_in
-    print *, 'cv',cv_in
-    print *, 'R',R_in
-    print *, 'mu_in',mu_in
-    print *, 'kk_in',kk_in
-    print *, 'bd_in',bd_in
-    print *, 'gamma',gamm
-    print *, 'MW',MW_in
+    IF (par_rank.EQ.0) THEN
+      print *, 'f_comp',F_compress
+      print *, 'cp',cp_in
+      print *, 'cv',cv_in
+      print *, 'R',R_in
+      print *, 'mu_in',mu_in
+      print *, 'kk_in',kk_in
+      print *, 'bd_in',bd_in
+      print *, 'gamma',gamm
+      print *, 'MW',MW_in
+    END IF
     
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
@@ -944,6 +983,8 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
+    REAL (pr) :: tmp1
+    REAL (pr) :: delta_min
 
     LOGICAL, SAVE :: header_flag = .TRUE.
 
@@ -957,7 +998,24 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_additional_vars( t_local, flag )
     ! Reynolds-averaged variables
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_additional_vars( t_local, flag )
+    IF ( sgsmodel > sgsmodel_max ) THEN 
+       CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+       CALL URANS_compressible_additional_vars( t_local, flag )
+    END IF
+
+    IF(flag .EQ. 1) THEN
+
+       CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
+
+       IF(par_rank == 0) THEN 
+         CALL cpu_time(tmp1)
+         PRINT *,'**********************************************************'
+         PRINT *,'>>>>>>> CPU time = ', tmp1
+         PRINT *, 'delta_min    ', delta_min
+         PRINT *,'**********************************************************'
+       END IF
+
+    END IF
 
        IF (modczn) THEN
           IF (t>tczn) THEN
@@ -1316,6 +1374,84 @@ END SUBROUTINE user_initial_conditions
     END IF 
 
   END SUBROUTINE integrate_additional_line
+
+  SUBROUTINE get_local_h_phys(nlocal, h_phys)
+    USE curvilinear
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: nlocal
+    
+    INTEGER              :: i, ii, k, j, j_df, wlt_type, face_type, idim
+    
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys, h_phys
+    REAL (pr), DIMENSION(dim,nlocal) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+
+    DO i = 1, dim
+    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+    END DO
+
+    !x_phys(:,:) = user_mapping(nlocal, t )
+    !h_phys = 0.0_pr
+    !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    !  DO idim = 1, dim
+    !    IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+    !      du(1:dim,:,idim) = 0.0_pr
+    !      du(idim,:,1:dim) = 0.0_pr
+    !      du(idim,:,idim)  = 1.0_pr
+    !    END IF
+    !  END DO
+    !
+    ! DO j = 1, j_lev
+    !    DO wlt_type = MIN(j-1,1),2**dim-1
+    !       DO face_type = 0, 3**dim - 1
+    !          DO j_df = j, j_lev
+    !             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+    !                i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+    !                DO ii = 1,dim
+    !                  !h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h(j_df,ii)
+    !                  h_phys(i,:) = h_phys(i,:) + du(:,i,ii)*h_arr(ii,i)
+    !                END DO
+    !                h_phys(i,:) = ABS(h_phys(i,:))
+    !             END DO
+    !          END DO
+    !       END DO
+    !    END DO
+    ! END DO
+
+  END SUBROUTINE get_local_h_phys
+
+  ! calculate minimum delta of local grid points
+  SUBROUTINE determine_deltamin (nlocal, deltamin)
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    
+    REAL (pr)            :: deltamin
+    REAL (pr), DIMENSION(nlocal) :: deltamin_local
+    
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
+    REAL (pr), DIMENSION(dim,nlocal) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+    CALL get_local_h_phys (nlocal, h_phys)
+
+    IF(ANY(transform_dir(:) .EQ. 1)) THEN
+      deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
+    ELSE
+      deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
+    END IF
+
+    !IF( ANY(transform_dir(1:dim)>0) ) THEN
+    !   deltamin_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*deltamin_local
+    !END IF
+    
+    deltamin = MINVAL( deltamin_local(:) )
+    CALL parallel_global_sum( REALMINVAL=deltamin )
+    
+  END SUBROUTINE determine_deltamin
 
 END MODULE user_case
 

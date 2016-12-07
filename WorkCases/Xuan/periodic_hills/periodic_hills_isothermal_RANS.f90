@@ -1463,12 +1463,12 @@ END SUBROUTINE user_initial_conditions
 
        !Inlet bulk mass flow rate
        !mom_inav       = mom_inav/REAL(pts_total(1),pr)
-       IF( dim .EQ. 2) THEN
+       IF( dim .EQ. 2 .AND. additional_lines_active) THEN
          CALL integrate_additional_line( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
          mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)
          CALL integrate_additional_line( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
          rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)
-       ELSE IF (dim .EQ. 3) THEN
+       ELSE IF (dim .EQ. 3 .AND. additional_planes_active) THEN
          CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
          mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
          CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
@@ -1519,7 +1519,7 @@ END SUBROUTINE user_initial_conditions
        !
        INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
-         IF(par_rank == 0) THEN 
+         IF(par_rank == 0 .AND. (additional_lines_active .OR. additional_planes_active) ) THEN 
              PRINT *, '*********************************************************'
              !PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
             ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
@@ -1581,7 +1581,7 @@ END SUBROUTINE user_initial_conditions
            !
            ! save friction coefficient Cf
            !
-           IF ( sgsmodel > sgsmodel_max ) THEN 
+           IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
               ne_extract = 2
               ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
               n_var_extract(1) = n_var_cf
