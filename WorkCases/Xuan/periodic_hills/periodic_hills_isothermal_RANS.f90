@@ -113,6 +113,8 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
+  LOGICAL :: init_rans
+
 CONTAINS
 
   SUBROUTINE  user_setup_pde ( VERB ) 
@@ -308,6 +310,14 @@ CONTAINS
 !        u(:,n_var_W) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
 !        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
 !     END IF
+      IF ( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. init_rans ) THEN
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
+        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+      ELSEIF ( sgsmodel == compressible_SA .AND. init_rans) THEN
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
+      END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      ! Quiescent field
@@ -787,7 +797,7 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank .EQ. 0) THEN 
        DO WHILE(io == 0)
          ii = ii+1
-         READ(531,'(2(E14.7))',IOSTAT=io) array(ii,1:2)
+         READ(531,*,IOSTAT=io) array(ii,1:2)
        END DO
        IF ((ii-1)/=n) CALL error( 'n_coords is not equal to actual number of coord points!' ) 
        R1 = MINVAL( array(1:n,1) )
@@ -1206,6 +1216,10 @@ END SUBROUTINE user_initial_conditions
 
     !call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
+
+    init_rans = .FALSE.
+    call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
+ 
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1264,8 +1278,11 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
+     pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
+
+     xyzlimits(1,1) = -2.0_pr*pi
+     xyzlimits(2,1) = 2.0_pr*pi
 
   END SUBROUTINE user_read_input
 

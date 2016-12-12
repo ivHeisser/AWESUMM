@@ -7,6 +7,8 @@ MODULE curvilinear_mesh
 
   ! Protected variables
   INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
+  INTEGER, ALLOCATABLE, PROTECTED :: n_map_prd(:) !index for coordinates periodic perturbation
+  !INTEGER, ALLOCATABLE, PROTECTED :: n_map_mon(:) !index for monotonic coordinates in periodic dir, mainly for convenience of visualization
   
   ! Public routines
   PUBLIC :: &
@@ -31,6 +33,7 @@ MODULE curvilinear_mesh
   REAL (pr), PRIVATE :: coordinate_adapt_scale
   LOGICAL, PRIVATE :: curv_low_asymmetry  
 
+  INTEGER, PRIVATE :: htype_prd(3)
 
 CONTAINS
  
@@ -52,6 +55,10 @@ CONTAINS
     call input_logical ('curv_low_asymmetry ',curv_low_asymmetry ,'default', &
          '  curv_low_asymmetry : Use low boundary asymmetry for stencils in conjunction with curvilinear transforms')
 
+    htype_prd(1:dim) = 0
+    call input_integer_vector ('htype_prd',htype_prd,dim,'default', &
+         '  htype_prd : periodic boundary condition for monotonic (H-type) physical coordinates')
+
   END SUBROUTINE curv_mesh_read_input 
 
 
@@ -68,16 +75,47 @@ CONTAINS
     ! If mappings in any direction are used, all are tracked for consistency
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       adapt_loc = transform_dir(1) .EQ. 1
-      CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF ( prd(1) .EQ. 1 .AND. htype_prd(1) .EQ. 1 ) THEN
+        CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'XCoord_prd  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        !CALL register_var( 'XCoord_mon  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+        !  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      ELSE
+        CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      END IF
 
       adapt_loc = transform_dir(2) .EQ. 1
-      IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF( dim .GE. 2 ) THEN 
+        IF ( prd(2) .EQ. 1 .AND. htype_prd(2) .EQ. 1 ) THEN
+          CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          CALL register_var( 'YCoord_prd  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          !CALL register_var( 'YCoord_mon  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+          !exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        ELSE
+          CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        END IF
+      END IF
 
       adapt_loc = transform_dir(3) .EQ. 1
-      IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF( dim .GE. 3 ) THEN 
+        IF ( prd(3) .EQ. 1 .AND. htype_prd(3) .EQ. 1 ) THEN
+          CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          CALL register_var( 'ZCoord_prd  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          !CALL register_var( 'ZCoord_mon  ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+          !exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        ELSE
+          CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        END IF
+      END IF
     END IF
 
   END SUBROUTINE curv_mesh_setup 
@@ -91,10 +129,30 @@ CONTAINS
     INTEGER :: i
     
     IF (ALLOCATED(n_map)) DEALLOCATE(n_map); ALLOCATE(n_map(dim))
+    IF (ALLOCATED(n_map_prd)) DEALLOCATE(n_map_prd); ALLOCATE(n_map_prd(dim))
+    !IF (ALLOCATED(n_map_mon)) DEALLOCATE(n_map_mon); ALLOCATE(n_map_mon(dim))
+    n_map_prd(1:dim) = 0
+    !n_map_mon(1:dim) = 0
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       n_map(1) = get_index('XCoord')
-      IF( dim .GE. 2 ) n_map(2) = get_index('YCoord')
-      IF( dim .GE. 3 ) n_map(3) = get_index('ZCoord')
+      IF ( prd(1) .EQ. 1 .AND. htype_prd(1) .EQ. 1 ) THEN
+        n_map_prd(1) = get_index('XCoord_prd')
+        !n_map_mon(1) = get_index('XCoord_mon')
+      END IF
+      IF( dim .GE. 2 ) THEN 
+        n_map(2) = get_index('YCoord')
+        IF ( prd(2) .EQ. 1 .AND. htype_prd(2) .EQ. 1 ) THEN 
+          n_map_prd(2) = get_index('YCoord_prd')
+          !n_map_mon(2) = get_index('YCoord_mon')
+        END IF
+      END IF
+      IF( dim .GE. 3 ) THEN 
+        n_map(3) = get_index('ZCoord')
+        IF ( prd(3) .EQ. 1 .AND. htype_prd(3) .EQ. 1 ) THEN 
+          n_map_prd(3) = get_index('ZCoord_prd')
+          !n_map_mon(3) = get_index('ZCoord_mon')
+        END IF
+      END IF
 
       scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
 
@@ -197,24 +255,55 @@ CONTAINS
     USE parallel 
     USE curvilinear
     USE error_handling 
+    USE util_vars !x(:,1:dim)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)       :: x_phys 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys_tmp
     INTEGER :: idim
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
     INTEGER :: flag
-   
+
+    REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
+
+    DO idim = 1,dim
+       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+       !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+    END DO
+
+    x_phys_tmp(:,1:dim) = x_phys(:,1:dim)
+
+    !This is only for the periodic direction happens to be in any of the three cartisian directions and the periodic boundaies are straight/flat normal to the periodic dir.
+    DO idim = 1,dim
+       IF (prd(idim) .EQ. 1 .AND. htype_prd(idim) .EQ. 1) THEN
+         x_phys_limits(2,idim) = (x_phys_limits(2,idim)-x_phys_limits(1,idim)) / REAL(nxyz(idim) - 1, pr) * REAL(nxyz(idim), pr) + x_phys_limits(1,idim)
+         x_phys_tmp(:, idim) = x_phys(:, idim) - &
+         (x_phys_limits(1,idim) + (x_phys_limits(2,idim)-x_phys_limits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))*(x(:,idim)-xyzlimits(1,idim)))
+       END IF
+       !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+    END DO
+
     !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
     !transform_mapping = user_mapping(nlocal, t_local)
-    CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    CALL c_diff_fast (x_phys_tmp(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
     DO idim = 1,dim
        IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
           du(1:dim,:,idim) = 0.0_pr
           du(idim,:,1:dim) = 0.0_pr
           du(idim,:,idim)  = 1.0_pr
+       END IF
+    END DO
+
+    !This is only for the periodic direction happens to be in any of the three cartisian directions and the periodic boundaies are straight/flat normal to the periodic dir.
+    DO idim = 1,dim
+       IF (prd(idim) == 1) THEN
+         du(idim,:,idim) = du(idim,:,idim) + (x_phys_limits(2,idim)-x_phys_limits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))
        END IF
     END DO
 
@@ -305,10 +394,74 @@ CONTAINS
     USE precision
     USE curvilinear
     USE field
+    USE util_vars !x(:,1:dim)
+    USE parallel 
+    USE wlt_trns_vars !indx_DB
     IMPLICIT NONE
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN)       :: x_phys 
 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,n_map(1:dim)) = x_phys
+    INTEGER :: idim
+    REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
+
+    INTEGER :: face_type, wlt_type, j, k, j_df, i
+    INTEGER :: i_bnd
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+
+    REAL (pr) :: tmp
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+
+      u(:,n_map(1:dim)) = x_phys
+
+      DO idim = 1,dim
+         x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+         x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+         CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+         CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+         !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+      END DO
+
+      !This is only for the periodic direction happens to be in any of the three cartisian directions and the periodic boundaies are straight/flat normal to the periodic dir
+      DO idim = 1,dim
+         IF (prd(idim) .EQ. 1 .AND. htype_prd(idim) .EQ. 1) THEN
+           x_phys_limits(2,idim) = (x_phys_limits(2,idim)-x_phys_limits(1,idim)) / REAL(nxyz(idim) - 1, pr) * REAL(nxyz(idim), pr) + x_phys_limits(1,idim)
+           u(:, n_map_prd(idim)) = x_phys(:, idim) - &
+           (x_phys_limits(1,idim) + (x_phys_limits(2,idim)-x_phys_limits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))*(x(:,idim)-xyzlimits(1,idim)))
+
+           !u(:, n_map_mon(idim)) = x_phys(:, idim)
+
+           !DO j = 1, j_lev
+           !  i_p_face(0) = 1
+           !  DO i=1,dim
+           !     i_p_face(i) = i_p_face(i-1)*3
+           !  END DO
+           !  DO face_type = 0, 3**dim - 1
+           !     face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+           !     IF( face(idim) == 1 ) THEN  ! maximum plane in periodic dir
+           !       DO wlt_type = MIN(j-1,1),2**dim-1
+           !          DO j_df = j, j_lev
+           !             PRINT *, 'Active pointers length:', indx_DB(j_df,wlt_type,face_type,j)%length 
+           !             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+           !                i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+           !                u(i_bnd,n_map_mon(idim)) = u(i_bnd,n_map(idim)) + (x_phys_limits(2,idim)-x_phys_limits(1,idim))
+           !                PRINT *, 'i_bnd = ', i_bnd
+           !             END DO
+           !          END DO
+           !       END DO
+           !     END IF
+           !  END DO
+           !END DO
+
+           !tmp = MAXVAL( u(:,n_map_mon(idim)) )
+           !CALL parallel_global_sum (REALMAXVAL = tmp)
+           !IF(par_rank .EQ. 0) PRINT *, 'maximum XCoord_mon at periodic outlet = ', tmp
+
+         END IF
+         !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+      END DO
+
+    END IF
 
   END SUBROUTINE write_curvilinear_mappings
 
