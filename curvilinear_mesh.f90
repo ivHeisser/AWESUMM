@@ -302,7 +302,7 @@ CONTAINS
 
     !This is only for the periodic direction happens to be in any of the three cartisian directions and the periodic boundaies are straight/flat normal to the periodic dir.
     DO idim = 1,dim
-       IF (prd(idim) == 1) THEN
+       IF (prd(idim) == 1 .AND. htype_prd(idim) .EQ. 1) THEN
          du(idim,:,idim) = du(idim,:,idim) + (x_phys_limits(2,idim)-x_phys_limits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))
        END IF
     END DO
