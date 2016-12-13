@@ -60,8 +60,8 @@ MODULE user_case
                                                       ! (1: Square,    2: Sphere,    3: Ring,    4: Triangle,   10: Free Jet - Rounded-off Corner Square Vortex)
 
   REAL (pr), DIMENSION(3,3) :: IC_Vortex_Vertex__Triangle
-  REAL (pr), DIMENSION(3)   :: IC_coordmin__Square, IC_coordmax__Square, IC_coordmin__SquareCoef, IC_coordmax__SquareCoef, IC_Vortex_AxisVelocityCoef, IC_Vortex_Center
-  REAL (pr) :: D_Jet, De_Jet, Jet_EdTh, IC_Vortex_AxisVelocity, IC_Vortex_zVelocity, Radius__Vortex, IC_Vortex_Radius, IC_Vortex_Thickness
+  REAL (pr), DIMENSION(3)   :: IC_coordmin__Square, IC_coordmax__Square, IC_Vortex_AxisVelocityCoef, IC_Vortex_Center
+  REAL (pr) :: D_Jet, De_Jet, Jet_EdTh, IC_Vortex_AxisVelocity, IC_Vortex_zVelocity, Radius__Vortex, IC_Vortex_Radius, IC_Vortex_Thickness, IC_Vortex_SquareCornerRadius
 
 
 
@@ -202,6 +202,8 @@ CONTAINS
     REAL (pr) :: d_thick, delta_trans
     INTEGER :: nwlt_total, nwlt_max
 
+    REAL (pr), DIMENSION(4,1:dim) :: Corner_Center
+
 
     x_phys(:,:) = user_mapping(nlocal, t )
     DO idim = 1,dim
@@ -230,25 +232,70 @@ CONTAINS
 
 
      ! Initial Vortex
+     !! 1: Square
      IF ( IC_Vortex_Type == 1 ) THEN
         !xyz_Center__Vortex(:) = 0.5_pr * ( xyzlimits(1,:) + xyzlimits(2,:) )
         !Vortex__Length    = 0.25_pr * D_Jet
         !Vortex__Thickness = 0.1_pr * Vortex__Length
-        IC_coordmin__Square(1:dim) = IC_coordmin__SquareCoef(1:dim) * ( xyzlimits(1,:) + xyzlimits(2,:) )
-        IC_coordmax__Square(1:dim) = IC_coordmax__SquareCoef(1:dim) * ( xyzlimits(1,:) + xyzlimits(2,:) )
-
+        !IC_coordmin__Square(1:dim) = IC_coordmin__SquareCoef(1:dim) * 0.5_pr * ( xyzlimits(1,:) + xyzlimits(2,:) )
+        !IC_coordmax__Square(1:dim) = IC_coordmax__SquareCoef(1:dim) * 0.5_pr * ( xyzlimits(1,:) + xyzlimits(2,:) )
         IF ( dim == 3 ) THEN
           DO i =1, nlocal
-                  IF      ( ( x(i,1) >= IC_coordmin__Square(1)  .AND. x(i,1) <= IC_coordmax__Square(1) ) .AND. &
-                            ( x(i,2) >= IC_coordmin__Square(2)  .AND. x(i,2) <= IC_coordmax__Square(2) ) .AND. &
-                            ( x(i,3) >= IC_coordmin__Square(3)  .AND. x(i,3) <= IC_coordmax__Square(3) ) ) THEN
-                              u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
-                  END IF
+             IF      ( ( x(i,1) >= IC_coordmin__Square(1)  .AND. x(i,1) <= IC_coordmax__Square(1) ) .AND. &
+                       ( x(i,2) >= IC_coordmin__Square(2)  .AND. x(i,2) <= IC_coordmax__Square(2) ) .AND. &
+                       ( x(i,3) >= IC_coordmin__Square(3)  .AND. x(i,3) <= IC_coordmax__Square(3) ) ) THEN
+                         u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
+             END IF
           END DO
+        END IF
 
+     !! 6: Rounded-Corner Square
+     ELSEIF ( IC_Vortex_Type == 6 ) THEN
+        Corner_Center(1,1) = IC_coordmin__Square(1) + IC_Vortex_SquareCornerRadius
+        Corner_Center(1,2) = IC_coordmin__Square(2) + IC_Vortex_SquareCornerRadius
+        Corner_Center(2,1) = IC_coordmax__Square(1) - IC_Vortex_SquareCornerRadius
+        Corner_Center(2,2) = IC_coordmin__Square(2) + IC_Vortex_SquareCornerRadius
+        Corner_Center(3,1) = IC_coordmin__Square(1) + IC_Vortex_SquareCornerRadius
+        Corner_Center(3,2) = IC_coordmax__Square(2) - IC_Vortex_SquareCornerRadius
+        Corner_Center(4,1) = IC_coordmax__Square(1) - IC_Vortex_SquareCornerRadius
+        Corner_Center(4,2) = IC_coordmax__Square(2) - IC_Vortex_SquareCornerRadius
+        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(1,:)', Corner_Center(1,:)
+        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(2,:)', Corner_Center(2,:)
+        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(3,:)', Corner_Center(3,:)
+        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(4,:)', Corner_Center(4,:)
+        Corner_Center(:,3) = IC_coordmin__Square(3)
+        IF ( dim == 3 ) THEN
           DO i =1, nlocal
-             IF ( ((x(i,1)-IC_Vortex_Center(1))**2 + (x(i,2)-IC_Vortex_Center(2))**2 + (x(i,3)-IC_Vortex_Center(3))**2) <= IC_Vortex_Radius**2 ) THEN
-                    u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
+             IF      ( ( x(i,1) >= IC_coordmin__Square(1)  .AND. x(i,1) <= IC_coordmax__Square(1) ) .AND. &
+                       ( x(i,2) >= IC_coordmin__Square(2)  .AND. x(i,2) <= IC_coordmax__Square(2) ) .AND. &
+                       ( x(i,3) >= IC_coordmin__Square(3)  .AND. x(i,3) <= IC_coordmax__Square(3) ) ) THEN
+
+                u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
+
+                IF ( ( ( ((x(i,1)-Corner_Center(1,1))**2 + (x(i,2)-Corner_Center(1,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
+                         !(x(i,3) == Corner_Center(1,3)) .AND. &
+                         ((x(i,1) <= Corner_Center(1,1)) .AND. (x(i,2) <= Corner_Center(1,2)) )  ) THEN
+                         u(i,n_mom(1:dim)) = 0.0_pr
+                         PRINT *, ' FIRST Corner_Center 1', i
+                END IF
+                IF ( ( ( ((x(i,1)-Corner_Center(2,1))**2 + (x(i,2)-Corner_Center(2,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
+                         !(x(i,3) == Corner_Center(2,3)) .AND. &
+                         ((x(i,1) >= Corner_Center(2,1)) .AND. (x(i,2) <= Corner_Center(2,2)) )  ) THEN
+                         u(i,n_mom(1:dim)) = 0.0_pr
+                         PRINT *, ' SECOND Corner_Center 2', i
+                END IF
+                IF ( ( ( ((x(i,1)-Corner_Center(3,1))**2 + (x(i,2)-Corner_Center(3,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
+                         !(x(i,3) == Corner_Center(3,3)) .AND. &
+                         ((x(i,1) <= Corner_Center(3,1)) .AND. (x(i,2) >= Corner_Center(3,2)) )  ) THEN
+                         u(i,n_mom(1:dim)) = 0.0_pr
+                         PRINT *, ' THIRD Corner_Center 3', i
+                END IF
+                IF ( ( ( ((x(i,1)-Corner_Center(4,1))**2 + (x(i,2)-Corner_Center(4,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
+                         !(x(i,3) == Corner_Center(4,3)) .AND. &
+                         ((x(i,1) >= Corner_Center(4,1)) .AND. (x(i,2) >= Corner_Center(4,2)) )  ) THEN
+                         u(i,n_mom(1:dim)) = 0.0_pr
+                         PRINT *, ' FOURTH Corner_Center 4', i
+                END IF
              END IF
           END DO
         END IF
@@ -260,6 +307,18 @@ CONTAINS
         IF  ( dim == 3 )  THEN
              DO i =1, nlocal
                 IF ( ((x(i,1)-IC_Vortex_Center(1))**2 + (x(i,2)-IC_Vortex_Center(2))**2 + (x(i,3)-IC_Vortex_Center(3))**2) <= IC_Vortex_Radius**2 ) THEN
+                      u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
+                END IF
+             END DO
+        END IF
+
+     !! 5 :: Circle
+     ELSEIF ( IC_Vortex_Type == 5 ) THEN
+        !xyz_Center__Vortex(:) = 0.5_pr * ( xyzlimits(1,:) + xyzlimits(2,:) )
+        !Radius__Vortex = 0.25_pr * D_Jet
+        IF  ( dim == 3 )  THEN
+             DO i =1, nlocal
+                IF ( ( ((x(i,1)-IC_Vortex_Center(1))**2 + (x(i,2)-IC_Vortex_Center(2))**2 ) <= IC_Vortex_Radius**2 ) .AND. ((x(i,3) == IC_Vortex_Center(3))) ) THEN
                       u(i,n_mom(1:dim)) = IC_Vortex_AxisVelocityCoef(1:dim) * u(i,n_den)
                 END IF
              END DO
@@ -547,7 +606,24 @@ END SUBROUTINE user_initial_conditions
     IC_Vortex_Type = 0
     IF ( IC_restart_mode == 0  ) &
     call input_integer ('IC_Vortex_Type',  IC_Vortex_Type,'stop',          ' IC_Vortex_Type')
-    ! 1: Square,    2: Sphere,    3: Ring,    4: Triangle,   10: Free Jet - Rounded-off Corner Square Vortex
+    ! 1: Square,    2: Sphere,    3: Torus Ring,    4: Triangle,   5: Circle,   6: Rounded-Corner Square,   10: Free Jet - Rounded-off Corner Square Vortex
+
+
+
+    IF ( IC_Vortex_Type == 1 ) THEN
+       call input_real_vector ('IC_coordmin__Square',         IC_coordmin__Square(:), dim,         'stop',  ' IC_coordmin__Square')
+       call input_real_vector ('IC_coordmax__Square',         IC_coordmax__Square(:), dim,         'stop',  ' IC_coordmax__Square')
+       call input_real_vector ('IC_Vortex_AxisVelocityCoef',  IC_Vortex_AxisVelocityCoef(:), dim,  'stop',  ' IC_Vortex_AxisVelocityCoef')
+
+    ENDIF
+
+    IF ( IC_Vortex_Type == 6 ) THEN
+       call input_real_vector ('IC_coordmin__Square',         IC_coordmin__Square(:), dim,         'stop',  ' IC_coordmin__Square')
+       call input_real_vector ('IC_coordmax__Square',         IC_coordmax__Square(:), dim,         'stop',  ' IC_coordmax__Square')
+       call input_real        ('IC_Vortex_SquareCornerRadius',IC_Vortex_SquareCornerRadius,        'stop',  ' IC_Vortex_SquareCornerRadius')
+       call input_real_vector ('IC_Vortex_AxisVelocityCoef',  IC_Vortex_AxisVelocityCoef(:), dim,  'stop',  ' IC_Vortex_AxisVelocityCoef')
+
+    ENDIF
 
 
     IF ( IC_Vortex_Type == 4 ) THEN
@@ -558,12 +634,6 @@ END SUBROUTINE user_initial_conditions
 
     ENDIF
 
-    IF ( IC_Vortex_Type == 1 ) THEN
-       call input_real_vector ('IC_coordmin__SquareCoef',     IC_coordmin__SquareCoef(:), dim,         'stop',  ' IC_coordmin__SquareCoef')
-       call input_real_vector ('IC_coordmax__SquareCoef',     IC_coordmax__SquareCoef(:), dim,         'stop',  ' IC_coordmax__SquareCoef')
-       call input_real_vector ('IC_Vortex_AxisVelocityCoef',  IC_Vortex_AxisVelocityCoef(:), dim,  'stop',  ' IC_Vortex_AxisVelocityCoef')
-
-    ENDIF
 
     IF ( IC_Vortex_Type == 2 ) THEN
        call input_real_vector ('IC_Vortex_Center',            IC_Vortex_Center(:), dim,            'stop',  ' IC_Vortex_Center')
@@ -575,6 +645,12 @@ END SUBROUTINE user_initial_conditions
        call input_real_vector ('IC_Vortex_Center',            IC_Vortex_Center(:), dim,            'stop',  ' IC_Vortex_Center')
        call input_real        ('IC_Vortex_Radius',            IC_Vortex_Radius,                    'stop',  ' IC_Vortex_Radius')
        call input_real        ('IC_Vortex_Thickness',         IC_Vortex_Thickness,                 'stop',  ' IC_Vortex_Thickness')
+       call input_real_vector ('IC_Vortex_AxisVelocityCoef',  IC_Vortex_AxisVelocityCoef(:), dim,  'stop',  ' IC_Vortex_AxisVelocityCoef')
+    ENDIF
+
+    IF ( IC_Vortex_Type == 5 ) THEN
+       call input_real_vector ('IC_Vortex_Center',            IC_Vortex_Center(:), dim,            'stop',  ' IC_Vortex_Center')
+       call input_real        ('IC_Vortex_Radius',            IC_Vortex_Radius,                    'stop',  ' IC_Vortex_Radius')
        call input_real_vector ('IC_Vortex_AxisVelocityCoef',  IC_Vortex_AxisVelocityCoef(:), dim,  'stop',  ' IC_Vortex_AxisVelocityCoef')
     ENDIF
 
