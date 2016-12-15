@@ -6,6 +6,7 @@ MODULE rk_mod
   USE pde
   USE share_consts
   USE user_case
+  USE parallel
 
   IMPLICIT NONE
 CONTAINS
@@ -195,21 +196,31 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   currhs = RK_rhs (u_prev_timestep,p)  !f_n
   curu   = u_prev_timestep + ddt*currhs !u*
   u_for_BCs = curu
-  !CALL project_filter(curu,j_lev,nwlt,n_integrated,1,n_integrated,4)
+
+  !CALL project_filter(curu,nwlt_in,4)
+
+  CALL local_lowpass_filt_highorder(curu(:), j_lev, nwlt_in, n_integrated, 1, n_integrated, 4, 3) 
+
   CALL project_BC (curu, meth)
 
   !! STEP 2
   currhs = RK_rhs (curu, p) !f*
   curu   = (3.0_pr*u_prev_timestep + curu + ddt*currhs)/4.0_pr !u** = 3/4.u_n + 1/4.u* + dt/4.f*
   u_for_BCs = curu
-  !CALL project_filter(curu,j_lev,nwlt,n_integrated,1,n_integrated,4)
+
+  !CALL project_filter(curu,4)
+
+  CALL local_lowpass_filt_highorder(curu(:), j_lev, nwlt_in, n_integrated, 1, n_integrated, 4, 3) 
   CALL project_BC (curu, meth)
 
   !! STEP 3
   currhs = RK_rhs (curu, p) !f**
   u      = (u_prev_timestep + 2.0_pr*(curu + ddt*currhs))/3.0_pr !1/3.u_n + 2/3.u** + 2/3.dt.f**
   u_for_BCs = u
-  !CALL project_filter(u,j_lev,nwlt,n_integrated,1,n_integrated,4)
+
+  !CALL project_filter(u,nwlt_in,4)
+  CALL local_lowpass_filt_highorder(u(:), j_lev, nwlt_in, n_integrated, 1, n_integrated, 4, 3) 
+
   CALL project_BC (u, meth)
 
   t_local = t_local + ddt
@@ -293,7 +304,7 @@ SUBROUTINE project_BC (Uvec, meth)
 END SUBROUTINE project_BC
 
 
-SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
+SUBROUTINE project_filter (Uvec,nwlt_in,filter_support)
   USE precision
   USE sizes
   USE wlt_trns_vars
@@ -303,29 +314,42 @@ SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
   USE db_tree
 #endif
   IMPLICIT NONE
-  INTEGER, INTENT(IN) :: j_in, nlocal
-  INTEGER, INTENT(IN) ::   neq  ! number of equations in u
-  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
-  REAL (pr), DIMENSION (nlocal*neq), INTENT(INOUT) :: Unew
-  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale 
+  !INTEGER, INTENT(IN) ::   neq  ! number of equations in u
+  !INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  
+  REAL (pr), DIMENSION (nwlt_in*n_integrated), INTENT(INOUT) :: Uvec
+  INTEGER, INTENT(IN) :: nwlt_in,filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale 
 
-  REAL (pr), DIMENSION (nlocal,neq):: u_local
-  REAL (pr), DIMENSION (nlocal,neq) :: fuh
+  REAL (pr), DIMENSION (nwlt_in,n_integrated):: u_local
+  REAL (pr), DIMENSION (nwlt_in,n_integrated) :: fuh
 
   REAL (pr) :: wf_1d(-filter_support:filter_support)
-  REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim,1:neq)
+  REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim,1:n_integrated)
   INTEGER :: n_lowpassfilt, lowpassfilt_shift 
   INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
   INTEGER :: step, i, j, k, kk, idim,ie,shift                                                                    
   LOGICAL :: mask_loc((2*filter_support+1)**dim)
   INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
-  REAL(pr) :: umm(2),alphaf = 0.25_pr
+  REAL(pr) :: umm(2),alphaf = 0.495_pr
   
   INTEGER*8 :: ii, i_p_xyz(0:dim)
+
+#ifdef MULTIPROC
+  REAL(pr) :: u_tmp(1:n_integrated)
+  LOGICAL :: var_mask(n_integrated)
   
-  DO ie = 1, neq
-     shift = nlocal*(ie-1)
-     u_local(1:nlocal,ie) = Unew(shift+1:shift+nlocal)
+  CALL  write_DB (u_local, nwlt_in, 1, n_integrated, j_lev)
+  var_mask = .TRUE.
+  ! any of them could be used here
+  CALL request_known_list (var_mask, n_integrated, list_sig, j_lev)
+
+!!CALL make_list_and_request (var_mask, n_integrated, list_sig, j_lev)
+
+#endif
+  
+  DO ie = 1, ne
+     shift = nwlt_in*(ie-1)
+     u_local(1:nwlt_in,ie) = Uvec(shift+1:shift+nwlt_in)
   END DO
 
   
@@ -337,26 +361,25 @@ SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
   lowpassfilt_shift = filter_support+1
   wf_1d = 0.0_pr
    
-
-       DO ii = 0,filter_support
-          IF (ii == 0) THEN
-             wf_1d(ii) = (93.0_pr + 70.0_pr*alphaf)/128.0_pr !1.0_pr - 35.0_pr/128.0_pr
-          ELSE IF (ii == 1) THEN
-             wf_1d(ii)  = (7.0_pr + 18.0_pr*alphaf)/32.0_pr - alphaf  !7.0_pr/32.0_pr
-             wf_1d(-ii) = wf_1d(ii)
-          ELSE IF (ii == 2) THEN
-             wf_1d(ii)  = (-7.0_pr + 14.0_pr*alphaf)/64.0_pr !-7.0_pr/64.0_pr
-             wf_1d(-ii) = wf_1d(ii)
-          ELSE IF (ii == 3) THEN
-             wf_1d(ii)  = (1.0_pr - 2.0_pr*alphaf)/32.0_pr !1.0_pr/32.0_pr
-             wf_1d(-ii) = wf_1d(ii)
-          ELSE IF (ii == 4) THEN
-             wf_1d(ii)  = (-1.0_pr + 2.0_pr*alphaf)/256.0_pr!-1.0_pr/256.0_pr
-             wf_1d(-ii) = wf_1d(ii)
-          END IF
-       END DO
-
-    !--------------- global use ----------------------------------------
+  DO ii = 0,filter_support
+     IF (ii == 0) THEN
+        wf_1d(ii) = (93.0_pr + 70.0_pr*alphaf)/128.0_pr !1.0_pr - 35.0_pr/128.0_pr
+     ELSE IF (ii == 1) THEN
+        wf_1d(ii)  = (7.0_pr + 18.0_pr*alphaf)/32.0_pr - alphaf  !7.0_pr/32.0_pr
+        wf_1d(-ii) = wf_1d(ii)
+     ELSE IF (ii == 2) THEN
+        wf_1d(ii)  = (-7.0_pr + 14.0_pr*alphaf)/64.0_pr !-7.0_pr/64.0_pr
+        wf_1d(-ii) = wf_1d(ii)
+     ELSE IF (ii == 3) THEN
+        wf_1d(ii)  = (1.0_pr - 2.0_pr*alphaf)/32.0_pr !1.0_pr/32.0_pr
+        wf_1d(-ii) = wf_1d(ii)
+     ELSE IF (ii == 4) THEN
+        wf_1d(ii)  = (-1.0_pr + 2.0_pr*alphaf)/256.0_pr!-1.0_pr/256.0_pr
+        wf_1d(-ii) = wf_1d(ii)
+     END IF
+  END DO
+  
+  !--------------- global use ----------------------------------------
   i_p(0) = 1
   i_p_f(0) = 1
   i_p_f(1:dim) = n_lowpassfilt
@@ -379,7 +402,7 @@ SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
   END DO
   
   !low-pass filtering at j_filt_local level all the points at level of resolution j_filt_local and below
-  DO j_df = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
+  DO j_df = j_lev,  MIN(j_lev,j_full), -1 !@
      step = 2**(j_lev-j_df)
      DO j = 1, j_df
         DO wlt_type = MIN(j-1,1),2**dim-1
@@ -406,16 +429,16 @@ SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
                     ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
 #ifdef MULTIPROC
                     ! u from other processors are in the database, local processor u - in u(nwlt)
-                    CALL set_filter_window_values (mn_var, mx_var, ixyz1(1:dim), j_lev, mask_loc(ii), u_tmp(mn_var:mx_var) )
-                    u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
+                    CALL set_filter_window_values (1, n_integrated, ixyz1(1:dim), j_lev, mask_loc(ii), u_tmp(1:n_integrated) )
+                    u_loc(ii,1:n_integrated) = u_tmp(1:n_integrated)
 #else
                     CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
                     mask_loc(ii) = LOGICAL( i1(1) > 0 )
-                    u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
+                    u_loc(ii,1:n_integrated)    = u_local(MAX(ONE,i1(1)), 1:n_integrated) ! if i1 = 0, assign u(1) value, but do not use it in sum
 #endif                    
                     wf_loc(ii)   = wf(kk)
                  END DO
-                 DO ii = mn_var, mx_var
+                 DO ii = 1, n_integrated
                     fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )/&
                                 SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
                  END DO
@@ -424,13 +447,13 @@ SUBROUTINE project_filter (Unew,j_in,nlocal,neq,mn_var,mx_var,filter_support)
         END DO
      END DO
   END DO
-  u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
+  u_local(:,1:n_integrated) = fuh(:,1:n_integrated)
   
   ixyz = 0
   
-  DO ie = 1, neq
-     shift = nlocal*(ie-1)
-     Unew(shift+1:shift+nlocal) = u_local(1:nlocal,ie)  
+  DO ie = 1, n_integrated
+     shift = nwlt_in*(ie-1)
+     Uvec(shift+1:shift+nwlt_in) = u_local(1:nwlt_in,ie)  
   END DO
   
 END SUBROUTINE project_filter

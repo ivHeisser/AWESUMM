@@ -30,6 +30,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
+
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process,hyper_pre_process_new, &
@@ -262,16 +263,16 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
    REAL (pr), DIMENSION (MAX(n_integrated,3*dim),n,dim) :: du, d2u
    REAL (pr), DIMENSION (dim,n) :: h_arr
    REAL (pr), DIMENSION (n) :: pshifted     
-   REAL (pr) :: gamma1=1.4_pr,gamma2=1.4_pr!!6.12_pr
-   REAL (pr) :: pi_inf1=0.0_pr,pi_inf2=0.0_pr!!1.0387_pr!!1.0387_pr
+   REAL (pr) :: gamma1=6.12_pr,gamma2=1.4_pr!!6.12_pr
+   REAL (pr) :: pi_inf1=2421.0_pr,pi_inf2=0.0_pr!!1.0387_pr!!1.0387_pr
    REAL (pr), DIMENSION (n,dim) :: v,viscEng
-   REAL (pr), DIMENSION (4,1:n,dim) :: duF,duB,duC             ! velocity components
-   REAL (pr), DIMENSION (n,3) :: tmpV             ! density and alpha components
+   REAL (pr), DIMENSION (dim+4,1:n,dim) :: duF,duB,duC             ! velocity components
+   REAL (pr), DIMENSION (n,n_integrated) :: tmpV             ! density and alpha components
    REAL (pr), DIMENSION (n,3*dim) :: tmpV2             ! density and alpha components
    ! ------------------------------
    REAL (pr), DIMENSION (n) :: H,HOvisc,Udiv,viscMom,viscalpha,visctemp,alpha
-   REAL (pr), DIMENSION (n,2) :: viscDen
-   REAL (pr) :: C_sh = 1.0_pr,C_rho = 0.0_pr,C_alpha = 0.0_pr
+   REAL (pr), DIMENSION (n,2) :: viscDen,Hext
+   REAL (pr) :: C_sh = 2.0_pr,C_rho = 0.1_pr,C_alpha = 0.1_pr
    ! ----------------------------------------------------------------
    CALL get_all_local_h (h_arr)
    
@@ -314,37 +315,44 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
     viscden(1:n,1:2) = 0.0_pr
 
     DO idim=1,dim
-       viscden(1:n,1) = viscden(1:n,1) + d2u(0*dim+idim,1:n,idim)*h_arr(idim,1:n)**5
-       viscden(1:n,2) = viscden(1:n,2) + d2u(1*dim+idim,1:n,idim)*h_arr(idim,1:n)**5
-       viscalpha(1:n) = viscalpha(1:n) + d2u(2*dim+idim,1:n,idim)*h_arr(idim,1:n)**5
+       viscden(1:n,1) = viscden(1:n,1) + ABS(d2u(0*dim+idim,1:n,idim))*h_arr(idim,1:n)**5
+       viscden(1:n,2) = viscden(1:n,2) + ABS(d2u(1*dim+idim,1:n,idim))*h_arr(idim,1:n)**5
+       viscalpha(1:n) = viscalpha(1:n) + ABS(d2u(2*dim+idim,1:n,idim))*h_arr(idim,1:n)**5
     END DO
 
     !! Density 1
     viscden(1:n,1) = ABS(viscden(1:n,1))*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!
-    viscden(1:n,1) = viscden(1:n,1)/(u(1:n,1)+u(1:n,2))
+    viscden(1:n,1) = viscden(1:n,1)/(MAX(0.0_pr,u(1:n,1))+MAX(0.0_pr,u(1:n,2)))
 
+!!$    Hext(1:n,1) = -u(1:n,1)*MERGE(1.0_pr,0.0_pr,u(1:n,1) < 0.0_pr)
+!!$    Hext(1:n,1) = 1.0_pr*Hext(1:n,1)*c(1:n)
+    
     !! Density 2
     viscden(1:n,2) = ABS(viscden(1:n,2))*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!
-    viscden(1:n,2) = viscden(1:n,2)/(u(1:n,1)+u(1:n,2))
+    viscden(1:n,2) = viscden(1:n,2)/(MAX(0.0_pr,u(1:n,1))+MAX(0.0_pr,u(1:n,2)))
 
     !! ALPHA
-    viscalpha(1:n) = ABS(viscalpha(1:n))*SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!
+    viscalpha(1:n) = ABS(viscalpha(1:n))*c(1:n) !+ SQRT(SUM(v(1:n,1:dim)**2,DIM=2)))!c(1:n)!*SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!
+
+    Hext(1:n,2) = (u(1:n,n_integrated) - 1.0_pr)*MERGE(1.0_pr,0.0_pr,u(1:n,n_integrated) > 1.0_pr) - u(1:n,n_integrated)*MERGE(1.0_pr,0.0_pr,u(1:n,n_integrated) < 0.0_pr)
+    Hext(1:n,2) = 100.0_pr*Hext(1:n,2)*c(1:n)*h_arr(1,1:n)
 
     !! FILTER VISC Coefficients
     DO i=1,1
-!!$       CALL local_lowpass_filt_highorder(viscalpha(1:n)  , j_lev, n, 1, 1, 1, 4, 2)
-!!$       CALL local_lowpass_filt_highorder(viscden(1:n,1:2), j_lev, n, 2, 1, 2, 4, 2)
-!!$       CALL local_lowpass_filt_highorder(viscalpha(1:n)  , j_lev, n, 1, 1, 1, 1, 1)
-!!$       CALL local_lowpass_filt_highorder(viscden(1:n,1:2), j_lev, n, 2, 1, 2, 1, 1)
+       CALL local_lowpass_filt_highorder(viscalpha(1:n)  , j_lev, n, 1, 1, 1, 4, 2)
+       CALL local_lowpass_filt_highorder(Hext(1:n,1:2)   , j_lev, n, 2, 1, 2, 4, 2)
+       CALL local_lowpass_filt_highorder(viscden(1:n,1:2), j_lev, n, 2, 1, 2, 4, 2)
     END DO
+    
+    viscalpha(1:n) = 2.0_pr*C_alpha*viscalpha(1:n) + Hext(1:n,2)
+    viscden(1:n,1) = 2.0_pr*C_rho*viscden(1:n,1) !+ Hext(1:n,1)
+    viscden(1:n,2) = 2.0_pr*C_rho*viscden(1:n,2) !2.0_pr*viscden(1:n,2)*C_rho
 
-    viscalpha(1:n) = 2.0_pr*C_alpha*viscalpha(1:n)
-    viscden(1:n,1) = viscalpha(1:n)! C_rho*viscden(1:n,1)
-    viscden(1:n,2) = viscalpha(1:n)! C_rho*viscden(1:n,2) !2.0_pr*viscden(1:n,2)*C_rho
-
-    visc = viscden(1:n,2)
 !!$    viscden(1:n,1) = viscalpha(1:n)
 !!$    viscden(1:n,2) = viscalpha(1:n)
+
+    visc = 0.0_pr
+    visc = viscden(1:n,1)
 
     !! Find the pressure term
     tmp1(1:n) = u(1:n,n_integrated)/(gamma1 - 1.0_pr) + (1.0_pr - u(1:n,n_integrated))/(gamma2 - 1.0_pr)
@@ -354,7 +362,9 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
     
     pshifted(1:n) = u(1:n,n_integrated-1) - 0.5_pr*SUM(u(1:n,n_var_mom(1:dim))*u(1:n,n_var_mom(1:dim)),DIM=2)/(u(1:n,1) + u(1:n,2))
     pshifted(1:n) = (pshifted(1:n) - tmp3(1:n))/tmp1(1:n)
-       
+
+    pshifted(1:n) = MAX(pshifted(1:n),0.00001_pr)
+
     !! CONSTANTS: GAMMA and PI terms: based on alpha_1
     tmp2 = 1.0_pr/(gamma1 - 1.0_pr) - 1.0_pr/(gamma2 - 1.0_pr)
     tmp4 = gamma1*pi_inf1/(gamma1 - 1.0_pr) - gamma2*pi_inf2/(gamma2 - 1.0_pr)
@@ -369,9 +379,19 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
        tmpV(1:n,2) = viscden(1:n,2)*duC(2,1:n,idim)
        !! Alpha
        tmpV(1:n,3) = viscalpha(1:n)*duC(3,1:n,idim)
+
+       !! Mom-terms
+       DO i=1,dim
+          tmpV(1:n,3 + i) = (tmpV(1:n,1) + tmpV(1:n,2))*v(1:n,i)
+       END DO
        
+       !! Energy terms
+       tmpV(1:n,3+dim+1) = (tmpV(1:n,1) + tmpV(1:n,2))*SUM(v(1:n,1:dim)**2,DIM=2)/2.0_pr
+       
+       tmpV(1:n,3+dim+1) = tmpV(1:n,3+dim+1) + tmpV(1:n,3)*(pshifted(1:n)*tmp2 + tmp4)
+
        !!******* Find the derivatives of the dissipation terms
-       CALL c_diff_fast(tmpV(1:n,1:3), duF(1:3,1:n,1:dim), d2u(1:3,1:n,1:dim), j_lev, n, meth, 10, 3 , 1, 3)
+       CALL c_diff_fast(tmpV(1:n,1:4+dim), duF(1:4+dim,1:n,1:dim), d2u(1:4+dim,1:n,1:dim), j_lev, n, meth, 10, 4+dim , 1, 4+dim)
 
        !! Density 1
        v_forN(1,1:n,idim) = duF(1,1:n,idim)
@@ -379,16 +399,24 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
        v_forN(2,1:n,idim) = duF(2,1:n,idim)
        !! Interface alpha
        v_forN (n_integrated,1:n,idim) = duF(3,1:n,idim)
-              
-       !! Momentum Eq.
+
+       !! Momentum
        DO i=1,dim
-          v_forN (2 + i,1:n,idim) = (duF(1,1:n,idim) + duF(2,1:n,idim))*v(1:n,i)
+          v_forN (2 + i,1:n,idim) = duF(3+i,1:n,idim)
        END DO
 
        !! Energy Eq : kinetic terms
-       v_forN (n_integrated-1,1:n,idim) = (duF(1,1:n,idim) + duF(2,1:n,idim))*SUM(v(1:n,1:dim)**2,DIM=2)/2.0_pr
-       !! Energy Eq. : Pressure terms
-       v_forN (n_integrated-1,1:n,idim) = v_forN (n_integrated-1,1:n,idim) + duF(3,1:n,idim)*(pshifted(1:n)*tmp2 + tmp4)
+       v_forN (n_integrated-1,1:n,idim) = duF(3+dim+1,1:n,idim) !(duF(1,1:n,idim) + duF(2,1:n,idim))*SUM(v(1:n,1:dim)**2,DIM=2)/2.0_pr
+
+!!$       !! Momentum Eq.
+!!$       DO i=1,dim
+!!$          v_forN (2 + i,1:n,idim) = (duF(1,1:n,idim) + duF(2,1:n,idim))*v(1:n,i)
+!!$       END DO
+!!$
+!!$       !! Energy Eq : kinetic terms
+!!$       v_forN (n_integrated-1,1:n,idim) = (duF(1,1:n,idim) + duF(2,1:n,idim))*SUM(v(1:n,1:dim)**2,DIM=2)/2.0_pr
+!!$       !! Energy Eq. : Pressure terms
+!!$       v_forN (n_integrated-1,1:n,idim) = v_forN (n_integrated-1,1:n,idim) + duF(3,1:n,idim)*(pshifted(1:n)*tmp2 + tmp4)
 
     END DO
 
@@ -405,64 +433,44 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
        Udiv(1:n) = Udiv(1:n) + duC(idim,1:n,idim)
     END DO
 
-    !!$ CALL c_diff_fast(Udiv(1:n), duC(1,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, meth, 01, 1, 1, 1)
-    CALL c_diff_fast(Udiv(1:n), duC(1,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, 3, 10, 1, 1, 1)
-    
-    DO idim=1,dim
-       tmpV2(1:n,idim) = duC(1,1:n,idim)
-    END DO
-
-    CALL c_diff_fast(tmpV2(1:n,1:dim), duC(1:dim,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, 5, 10, dim, 1, dim)
+    CALL c_diff_fast(Udiv(1:n), duC(1,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, meth, 01, 1, 1, 1)
 
     DO idim=1,dim
-       tmpV2(1:n,idim) = duC(idim,1:n,idim)! d2u(1,1:n,idim)
+       tmpV2(1:n,idim) = d2u(1,1:n,idim)! duC(idim,1:n,idim)! 
     END DO
     
-!!$    CALL c_diff_fast(tmpV2(1:n,1:dim) , du(1:dim,1:n,1:dim) , d2u(1:dim,1:n,1:dim) , j_lev , n , meth , 01 , dim , 1 , dim)
-    
-    CALL c_diff_fast(tmpV2(1:n,1:dim), duC(1:dim,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, 3, 10, dim, 1, dim)
-
-    DO idim=1,dim
-       tmpV2(1:n,idim) = duC(idim,1:n,idim)
-    END DO
-
-    CALL c_diff_fast(tmpV2(1:n,1:dim), duC(1:dim,1:n,1:dim), d2u(1,1:n,1:dim), j_lev, n, 5, 10, dim, 1, dim)
-    
-    !CALL c_diff_fast(tmpV2(1:n,1:dim) , du(1:dim,1:n,1:dim) , d2u(1:dim,1:n,1:dim) , j_lev , n , meth , 01 , dim , 1 , dim)
-    
+    CALL c_diff_fast(tmpV2(1:n,1:dim) , duC(1:dim,1:n,1:dim) , d2u(1:dim,1:n,1:dim) , j_lev , n , meth , 01 , dim , 1 , dim)
+        
     !! find the high order derivatice of dilatation term
     HOvisc(1:n) = 0.0_pr
     DO idim=1,dim
-       HOvisc(1:n) = HOvisc(1:n) + ABS(duC(idim,1:n,idim))*h_arr(idim,1:n)**6 !ABS(d2u(idim,1:n,idim))*h_arr(idim,1:n)**6
+       HOvisc(1:n) = HOvisc(1:n) + ABS(d2u(idim,1:n,idim))*h_arr(idim,1:n)**6 !ABS(duC(idim,1:n,idim))*h_arr(idim,1:n)**6
     END DO
-    ! make it positive
-    !HOvisc(1:n) = ABS(HOvisc(1:n))
 
     !! Find the associated Heaviside function
     H(1:n) = 1.0_pr
 
-    !H(1:n) = -1.0_pr*(Udiv(1:n) .LE. -1E-12)
-    !visc = H
-    !H() = 0.0_pr
-    
+!!    H(1:n) = -1.0_pr*(Udiv(1:n) .LE. -1E-12)
+!!    visc = H
+!!$    H(1:n) = 1.0_pr
 !!$    DO i=1,n
-!!$       IF (Udiv(i) .LE. 0.0_pr) THEN
+!!$       IF (Udiv(i) .LE. 0.01_pr) THEN
 !!$          H(i) = 1.0_pr
 !!$       END IF
 !!$    END DO
+!!$visc = H
 
     !! multiply by shock detector and density
     HOvisc(1:n) = HOvisc(1:n)*H(1:n)
     HOvisc(1:n) = (u(1:n,1) + u(1:n,2))*HOvisc(1:n)
 
     DO i=1,1
-       !CALL local_lowpass_filt_highorder(HOvisc(1:n), j_lev, n, 1, 1, 1, 4, 2 )
-       !CALL local_lowpass_filt(HOvisc(1:n), j_lev, n, 1, 1, 1, 1, 1 ,.FALSE.)
+       CALL local_lowpass_filt_highorder(HOvisc(1:n), j_lev, n, 1, 1, 1, 4, 2 )
     END DO
 
     !! scale it with C_sh
-    HOvisc(1:n) = HOvisc(1:n)*C_sh
-    !visc(1:n) = HOvisc(1:n)
+    HOvisc(1:n) = 2.0_pr*HOvisc(1:n)*C_sh
+    visc(1:n) =  HOvisc(1:n)
 
     !! Now we have the coefficient of visc: Beta
     viscMom(1:n) = HOvisc(1:n)*Udiv(1:n)

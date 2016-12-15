@@ -1712,7 +1712,7 @@ CONTAINS
     INTEGER :: step, i, j, k, kk, idim                                                                    
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
-    REAL(pr) :: umm(2),alphaf=0.44_pr
+    REAL(pr) :: umm(2),alphaf=0.495_pr
 
     INTEGER*8 :: ii, i_p_xyz(0:dim)
 

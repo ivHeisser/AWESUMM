@@ -1196,12 +1196,12 @@ PROGRAM wavelet_transform
 
 !!!%%%% Filtering TEST !!! %%%%%
      !! Filtering
-     IF (MOD(it+1,1) .EQ. 0 ) THEN
-        DO i=1,1
-           CALL local_lowpass_filt_highorder(u(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated, 4, 3)
-        END DO
+!!     IF (MOD(it+1,1) .EQ. 0 ) THEN
+!!$        DO i=1,1
+!!$           CALL local_lowpass_filt_highorder(u(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated, 4, 3)
+!!$        END DO
         !CALL user_post_process(8)
-     END IF
+!!     END IF
 
      !
      !  time advancement 
