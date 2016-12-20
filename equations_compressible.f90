@@ -2122,15 +2122,14 @@ CONTAINS
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
     MAreport = maxMa
-    IF (convcfl) THEN
-       cfl_out = MAX(cfl_out, CFLconv)
-    ELSE
-       cfl_out = MAX(cfl_out, CFLreport)
-    END IF
     IF (consvcfl) THEN
        cfl_out = MAX(cfl_out, CFLconsv)
     ELSE
-       cfl_out = MAX(cfl_out, CFLreport)
+       IF (convcfl) THEN
+          cfl_out = MAX(cfl_out, CFLconv)
+       ELSE
+          cfl_out = MAX(cfl_out, CFLreport)
+       END IF
     END IF
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
