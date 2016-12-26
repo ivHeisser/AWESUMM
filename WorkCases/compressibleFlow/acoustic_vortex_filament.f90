@@ -259,10 +259,10 @@ CONTAINS
         Corner_Center(3,2) = IC_coordmax__Square(2) - IC_Vortex_SquareCornerRadius
         Corner_Center(4,1) = IC_coordmax__Square(1) - IC_Vortex_SquareCornerRadius
         Corner_Center(4,2) = IC_coordmax__Square(2) - IC_Vortex_SquareCornerRadius
-        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(1,:)', Corner_Center(1,:)
-        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(2,:)', Corner_Center(2,:)
-        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(3,:)', Corner_Center(3,:)
-        IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(4,:)', Corner_Center(4,:)
+        !IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(1,:)', Corner_Center(1,:)
+        !IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(2,:)', Corner_Center(2,:)
+        !IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(3,:)', Corner_Center(3,:)
+        !IF(par_rank .EQ. 0) PRINT *, 'Corner_Center(4,:)', Corner_Center(4,:)
         Corner_Center(:,3) = IC_coordmin__Square(3)
         IF ( dim == 3 ) THEN
           DO i =1, nlocal
@@ -276,25 +276,25 @@ CONTAINS
                          !(x(i,3) == Corner_Center(1,3)) .AND. &
                          ((x(i,1) <= Corner_Center(1,1)) .AND. (x(i,2) <= Corner_Center(1,2)) )  ) THEN
                          u(i,n_mom(1:dim)) = 0.0_pr
-                         PRINT *, ' FIRST Corner_Center 1', i
+                         !PRINT *, ' FIRST Corner_Center 1', i
                 END IF
                 IF ( ( ( ((x(i,1)-Corner_Center(2,1))**2 + (x(i,2)-Corner_Center(2,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
                          !(x(i,3) == Corner_Center(2,3)) .AND. &
                          ((x(i,1) >= Corner_Center(2,1)) .AND. (x(i,2) <= Corner_Center(2,2)) )  ) THEN
                          u(i,n_mom(1:dim)) = 0.0_pr
-                         PRINT *, ' SECOND Corner_Center 2', i
+                         !PRINT *, ' SECOND Corner_Center 2', i
                 END IF
                 IF ( ( ( ((x(i,1)-Corner_Center(3,1))**2 + (x(i,2)-Corner_Center(3,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
                          !(x(i,3) == Corner_Center(3,3)) .AND. &
                          ((x(i,1) <= Corner_Center(3,1)) .AND. (x(i,2) >= Corner_Center(3,2)) )  ) THEN
                          u(i,n_mom(1:dim)) = 0.0_pr
-                         PRINT *, ' THIRD Corner_Center 3', i
+                         !PRINT *, ' THIRD Corner_Center 3', i
                 END IF
                 IF ( ( ( ((x(i,1)-Corner_Center(4,1))**2 + (x(i,2)-Corner_Center(4,2))**2 ) > IC_Vortex_SquareCornerRadius**2 ) ) .AND. &
                          !(x(i,3) == Corner_Center(4,3)) .AND. &
                          ((x(i,1) >= Corner_Center(4,1)) .AND. (x(i,2) >= Corner_Center(4,2)) )  ) THEN
                          u(i,n_mom(1:dim)) = 0.0_pr
-                         PRINT *, ' FOURTH Corner_Center 4', i
+                         !PRINT *, ' FOURTH Corner_Center 4', i
                 END IF
              END IF
           END DO
