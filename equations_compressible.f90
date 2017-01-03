@@ -48,7 +48,9 @@ MODULE equations_compressible
     n_eng_avg   = 0     ! Energy
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &     ! Momentum vector
+    n_mom_flt(:), &     ! Momemtum vector fluctuation components
     n_spc_avg(:)        ! Species mass fraction array
+
 
   ! Public variables
 
@@ -88,11 +90,11 @@ MODULE equations_compressible
 
   ! Variables control
   INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
-  INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
+  INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0, adaptmom_avg = 0, adaptmom_flt = 0
   INTEGER, PRIVATE :: adaptDivU = 0
   LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
-  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr
+  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr, momScale_avg=1.0_pr, momScale_flt=1.0_pr
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
@@ -228,7 +230,11 @@ CONTAINS
     call input_integer ('adaptden',adaptden,'stop',         'adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
     call input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptmom_avg',adaptmom_avg,'stop',         'adapt on momentum avg: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptmom_flt',adaptmom_flt,'stop',         'adapt on momentum flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
+    call input_real    ('momScale_avg',momScale_avg,'stop',         '   momScale_avg: scale/coefficient for momentum avg')
+    call input_real    ('momScale_flt',momScale_flt,'stop',         '   momScale_flt: scale/coefficient for momentum flt')
     vel_vect_scale = Scale_Meth 
     call input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', '   adaptvelonly: T to adapt on velocity instead of momentum')
@@ -281,6 +287,8 @@ CONTAINS
     fail = .FALSE.
     IF ( adaptden .LT. 0 .OR. adaptden .GT. 2 )     fail = .TRUE. 
     IF ( adaptmom .LT. 0 .OR. adaptmom .GT. 2 )     fail = .TRUE. 
+    IF ( adaptmom_avg .LT. 0 .OR. adaptmom_avg .GT. 2 )     fail = .TRUE. 
+    IF ( adaptmom_flt .LT. 0 .OR. adaptmom_flt .GT. 2 )     fail = .TRUE. 
     IF ( adapteng .LT. 0 .OR. adapteng .GT. 2 )     fail = .TRUE. 
     IF ( adaptspc .LT. 0 .OR. adaptspc .GT. 2 )     fail = .TRUE. 
     IF ( adaptprs .LT. 0 .OR. adaptprs .GT. 2 )     fail = .TRUE. 
@@ -348,7 +356,8 @@ CONTAINS
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Velocity
-      tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
+      !tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
+      tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
@@ -380,11 +389,20 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Velocity
-      CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+      tmp_adapt = (adaptmom_avg .GT. 0) .AND. .NOT. adaptvelonly
+      CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+
+      tmp_adapt = (adaptmom_flt .GT. 0) .AND. .NOT. adaptvelonly
+      CALL register_var( 'X_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Energy
@@ -548,13 +566,18 @@ CONTAINS
 
       ! Integrated Variables - Reynolds averaging 
       IF (ALLOCATED(n_mom_avg)) DEALLOCATE(n_mom_avg)
+      IF (ALLOCATED(n_mom_flt)) DEALLOCATE(n_mom_flt)
       IF (ALLOCATED(n_spc_avg)) DEALLOCATE(n_spc_avg)
       ALLOCATE( n_mom_avg(dim) )
+      ALLOCATE( n_mom_flt(dim) )
       IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
       n_den_avg                     = get_index('Density_rho_AVG') 
       n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
       IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
       IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
+      n_mom_flt(1)                  = get_index('X_Momentum_FLT') 
+      IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
+      IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
       n_eng_avg = get_index('E_Total_AVG') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
@@ -564,6 +587,8 @@ CONTAINS
         END DO
       END IF
 
+      IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
+      IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
 
       ! Additional variables
       n_prs = get_index('Pressure') 
@@ -1506,6 +1531,9 @@ CONTAINS
         DO i = 1,dim
           u(:,n_mom_avg(i)) = u(:,n_mom(i))
         END DO
+        DO i = 1,dim
+          u(:,n_mom_flt(i)) = 0.0_pr !u(:,n_mom(i)) - u(:,n_mom_avg(i))
+        END DO
         u(:,n_eng_avg) = u(:,n_eng)
         DO i=1,Nspecm
           u(:,n_spc_avg(i)) = u(:,n_spc(i))
@@ -1524,6 +1552,9 @@ CONTAINS
       u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
       DO i = 1,dim
         u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
+      END DO
+      DO i = 1,dim
+        u(:,n_mom_flt(i)) = u(:,n_mom(i)) - u(:,n_mom_avg(i))
       END DO
       u(:,n_eng_avg) = ( ABS(  t_local - avg_timestart  ) * u(:,n_eng_avg) + dt * u(:,n_eng) ) / ( ABS( t_local - avg_timestart  ) + dt)
       DO i=1,Nspecm
@@ -1838,24 +1869,25 @@ CONTAINS
        END DO
 
        ! Fluctuating scales for momenta 
-       IF ( fluct_scales_vel ) THEN
-          DO i=1,dim
-             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
-                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
-             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
-                tmpint=nlocal
-                CALL parallel_global_sum( REAL=scl(n_mom(i)) )
-                CALL parallel_global_sum(INTEGER=tmpint)
-                scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
-             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
-                CALL parallel_global_sum(REAL=scl(n_mom(i)))
-                scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
-             END IF
-          END DO
-       END IF
+       ! Xuan - This is not necessaray if momenta fluctuation components are defined as additinoal fields
+       !IF ( fluct_scales_vel ) THEN
+       !   DO i=1,dim
+       !      IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+       !         scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
+       !         CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
+       !      ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+       !         scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
+       !         tmpint=nlocal
+       !         CALL parallel_global_sum( REAL=scl(n_mom(i)) )
+       !         CALL parallel_global_sum(INTEGER=tmpint)
+       !         scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
+       !      ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+       !         scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
+       !         CALL parallel_global_sum(REAL=scl(n_mom(i)))
+       !         scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
+       !      END IF
+       !   END DO
+       !END IF
 
        !
        ! take appropriate vector norm over scl(1:dim)
@@ -1872,10 +1904,13 @@ CONTAINS
        END IF
        IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
           scl(n_mom(1):n_mom(dim)) = MAXVAL(scl(n_mom(1):n_mom(dim)))
+          scl(n_mom_avg(1):n_mom_avg(dim)) = MAXVAL(scl(n_mom_avg(1):n_mom_avg(dim)))
        ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
+          scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
        ELSE IF ( vel_vect_scale == 3 ) THEN ! Use L2 scale using dA
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
+          scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
        END IF
 
 
@@ -1884,6 +1919,16 @@ CONTAINS
           DO i = 1,dim
              scl(n_mom(i)) = 1.0_pr
              IF ( adaptvelonly ) scl(n_vel(i)) = 1.0_pr
+          END DO
+       END IF
+       IF ( adaptmom_avg .EQ. 1 ) THEN
+          DO i = 1,dim
+             scl(n_mom_avg(i)) = 1.0_pr
+          END DO
+       END IF
+       IF ( adaptmom_flt .EQ. 1 ) THEN
+          DO i = 1,dim
+             scl(n_mom_flt(i)) = 1.0_pr
           END DO
        END IF
        IF ( adapteng .EQ. 1 ) THEN
