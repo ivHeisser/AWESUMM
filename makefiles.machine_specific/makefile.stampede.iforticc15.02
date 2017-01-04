@@ -21,7 +21,7 @@ CGNSINC			=	/home1/04498/xgewlt/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
 MPIINC		=	-I/opt/apps/intel15/mvapich2/2.1/include
-#MPILIB		=	-reentrancy threaded -L/opt/apps/intel15/mvapich2/2.1/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
+#MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
 MPILIB		=	-reentrancy threaded -L/opt/apps/intel15/mvapich2/2.1/lib -lmpich -lmpichf90 -lmpi -lmpifort #intel mvapich2
 # MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE

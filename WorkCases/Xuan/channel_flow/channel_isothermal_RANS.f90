@@ -275,13 +275,13 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
     x_phys(:,:) = user_mapping(nlocal, t )
-    DO idim = 1,dim
-       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
-       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
-       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
-       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
-       IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
-    END DO
+!    DO idim = 1,dim
+!       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+!       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+!       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+!       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+!       IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+!    END DO
 
   ! Nearest wall distance
   !IF(DIM .GE. 2) THEN
@@ -292,6 +292,8 @@ CONTAINS
   CALL nearest_wall_dist(nlocal, distance)
 
   CALL determine_deltamin(nlocal, delta_min)
+
+  IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
@@ -319,7 +321,6 @@ CONTAINS
      ! Uniform velocity profile
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-
      !u(:,n_mom(1)) = 1.1_pr * TANH(  5.5_pr * distance(:) )
 
      IF ( use_os_ic ) THEN
@@ -431,8 +432,8 @@ CONTAINS
      ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
 !     IF ( sgsmodel > sgsmodel_max ) THEN
       IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-        !u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+        !u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
         !u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
         !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
         !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
@@ -444,8 +445,10 @@ CONTAINS
      END IF
 
      ! Initialize Cf and Yplus fields
-     u(:, n_var_cf) = 0.0_pr
-     u(:, n_var_yPlus) = 0.0_pr
+     IF ( sgsmodel > sgsmodel_max ) THEN
+       u(:, n_var_cf) = 0.0_pr
+       u(:, n_var_yPlus) = 0.0_pr
+     END IF
 
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
@@ -1006,8 +1009,11 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
+     pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
+
+     xyzlimits(1,1) = -2.0_pr*pi
+     xyzlimits(2,1) = 2.0_pr*pi
 
   END SUBROUTINE user_read_input
 
@@ -1067,7 +1073,10 @@ END SUBROUTINE user_initial_conditions
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
-    j_wall = j_mn
+    CALL cpu_time(tmp1)
+    IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
+
+    j_wall = j_lev !j_mn
     IF( dim .EQ. 3) THEN
       IF(additional_planes_active) j_wall = j_additional_planes
     ELSEIF( dim .EQ. 2) THEN
@@ -1258,7 +1267,10 @@ END SUBROUTINE user_initial_conditions
        Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
        Re_tau     = SUM(Re_tau_hist    )/20.0_pr
 
-       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       IF ( sgsmodel > sgsmodel_max ) THEN 
+          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       END IF
+
     END IF
 
     CALL compressible_additional_vars( t_local, flag )
@@ -1531,7 +1543,7 @@ END SUBROUTINE user_initial_conditions
         IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
       END DO
 
-      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+      !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
 
       ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
       DO i=0,nxyz(dir_1)-prd(dir_1),STEP
@@ -1667,9 +1679,13 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
-    DO i = 1, dim
-    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
-    END DO
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      DO i = 1, dim
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      END DO
+    ELSE 
+      h_phys (:, 1:dim) = h_arr(1:dim, :) 
+    END IF
 
     !x_phys(:,:) = user_mapping(nlocal, t )
     !h_phys = 0.0_pr
@@ -1715,13 +1731,15 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
-    REAL (pr) :: y_plus_mx, y_plus_sum, delta_min=2.0_pr, tmp1, tmp2
+    REAL (pr) :: y_plus_mx=0.0_pr, y_plus_sum, delta_min=2.0_pr, tmp1, tmp2
 
     REAL (pr), DIMENSION(nlocal,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nlocal)               :: smod
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: teng_dir   !unit teng vector in flow direction at a certain points of bnd_coords
+
+    LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -1809,6 +1827,7 @@ END SUBROUTINE user_initial_conditions
                          cf(i_bnd) = 2.0_pr*tmp2/Re
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
+                         IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
 
                       END DO
                    END DO
@@ -1831,6 +1850,7 @@ END SUBROUTINE user_initial_conditions
                          cf(i_bnd) = 2.0_pr*tmp2/Re
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
+                         IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
 
                       END DO
                    END DO
@@ -1843,12 +1863,18 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REAL = y_plus_sum )
     IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
   
-    y_plus_mx = MAXVAL ( y_plus(:) )
+    !y_plus_mx = MAXVAL ( y_plus(:) )
     CALL parallel_global_sum( REALMAXVAL = y_plus_mx )
-    IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus field: ', y_plus_mx
+    !IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus field: ', y_plus_mx
+    IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus wall surface field(s): ', y_plus_mx
 
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary, i.e. h_phys(i_bnd, 2): ', delta_min
+
+    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
+      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
+      forcewrite_flag = .FALSE.
+    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 
@@ -1864,15 +1890,16 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
-    CALL get_all_local_h (h_arr)
+    !CALL get_all_local_h (h_arr)
     CALL get_local_h_phys (nlocal, h_phys)
+    deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
     !IF( COUNT(u_g_mdl_gridfilt_mask==1.0_pr) == nwlt ) THEN
-       IF(ANY(transform_dir(:) .EQ. 1)) THEN
-         deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
-       ELSE
-         deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
-       END IF
+       !IF(ANY(transform_dir(:) .EQ. 1)) THEN
+       !  deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
+       !ELSE
+       !  deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
+       !END IF
     !ELSE
     !   CALL deltamin_from_mask(deltamin_local,u_g_mdl_gridfilt_mask,nlocal)
     !END IF

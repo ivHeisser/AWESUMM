@@ -314,12 +314,12 @@ CONTAINS
      END DO
 
      ! Laminar parabolic velocity profile for Poiseuille flow
-     !u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
      ! Uniform velocity profile
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-     u(:,n_mom(1)) = 1.144_pr * TANH(  5.5 * distance(:) )
+     !u(:,n_mom(1)) = 1.1_pr * TANH(  5.5_pr * distance(:) )
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
