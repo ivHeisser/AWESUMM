@@ -180,7 +180,7 @@ CONTAINS
        ! URANS variables (does not work for now)
 !       IF(sgsmodel > sgsmodel_max) THEN
         IF(sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) THEN
-          n_var_hyper = .FALSE.
+          !n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
 !!$             n_var_hyper(n_mvort) = .TRUE.
 !!$          ELSE
@@ -189,13 +189,13 @@ CONTAINS
 !!$          END IF
           n_var_hyper(n_var_K) = .TRUE.
           n_var_hyper(n_var_W) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_K) = .TRUE.
-          n_var_hyper_active(n_var_W) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_K) = .TRUE.
+          !n_var_hyper_active(n_var_W) = .TRUE.
        ELSEIF(sgsmodel == compressible_SA) THEN
           n_var_hyper(n_var_MT) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_MT) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_MT) = .TRUE.
        END IF
 
     END IF
@@ -1184,6 +1184,8 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
+    REAL (pr) :: pi
+
     CALL compressible_read_input()
     CALL freund_read_input()  
 
@@ -1219,7 +1221,7 @@ END SUBROUTINE user_initial_conditions
 
     init_rans = .FALSE.
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
- 
+
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1381,6 +1383,7 @@ END SUBROUTINE user_initial_conditions
        y_plus_mx       = 0.0_pr
        mom_inav        = 0.0_pr
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
+       IF(par_rank == 0 .AND. .NOT.(additional_lines_active .OR. additional_planes_active) ) PRINT *, 'delta_min = ', delta_min
           !DO j = 1, j_wall
           !   i_p_face(0) = 1
           !   DO i=1,dim
@@ -2268,9 +2271,13 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
-    DO i = 1, dim
-    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
-    END DO
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      DO i = 1, dim
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      END DO
+    ELSE
+      h_phys (:, 1:dim) = h_arr(1:dim, :)
+    END IF
 
     !x_phys(:,:) = user_mapping(nlocal, t )
     !h_phys = 0.0_pr
@@ -2316,7 +2323,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
-    REAL (pr) :: y_plus_mx, y_plus_sum, delta_min=2.0_pr, tmp1, tmp2
+    REAL (pr) :: y_plus_mx=0.0_pr, y_plus_sum, delta_min=2.0_pr, tmp1, tmp2
 
     REAL (pr), DIMENSION(nlocal,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nlocal)               :: smod
@@ -2385,6 +2392,7 @@ END SUBROUTINE user_initial_conditions
                          cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
+                         IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
 
                       END DO
                    END DO
@@ -2417,6 +2425,7 @@ END SUBROUTINE user_initial_conditions
                          cf(i_bnd) = 2.0_pr*tmp2/Re 
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
+                         IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
 
                       END DO
                    END DO
@@ -2429,9 +2438,10 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REAL = y_plus_sum )
     IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
   
-    y_plus_mx = MAXVAL ( y_plus(:) )
+    !y_plus_mx = MAXVAL ( y_plus(:) )
     CALL parallel_global_sum( REALMAXVAL = y_plus_mx )
-    IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus field: ', y_plus_mx
+    !IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus field: ', y_plus_mx
+    IF(par_rank .EQ. 0) PRINT *, 'y_plus_mx from y_plus wall surface field(s): ', y_plus_mx
 
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary: ', delta_min
@@ -2455,14 +2465,15 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
-    CALL get_all_local_h (h_arr)
+    !CALL get_all_local_h (h_arr)
     CALL get_local_h_phys (nlocal, h_phys)
+    deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
-    IF(ANY(transform_dir(:) .EQ. 1)) THEN
-      deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
-    ELSE
-      deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
-    END IF
+    !IF(ANY(transform_dir(:) .EQ. 1)) THEN
+    !  deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
+    !ELSE
+    !  deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
+    !END IF
 
     !IF( ANY(transform_dir(1:dim)>0) ) THEN
     !   deltamin_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*deltamin_local

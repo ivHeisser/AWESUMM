@@ -180,7 +180,7 @@ CONTAINS
        ! URANS variables (does not work for now)
 !       IF(sgsmodel > sgsmodel_max) THEN
         IF(sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) THEN
-          n_var_hyper = .FALSE.
+          !n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
 !!$             n_var_hyper(n_mvort) = .TRUE.
 !!$          ELSE
@@ -189,13 +189,13 @@ CONTAINS
 !!$          END IF
           n_var_hyper(n_var_K) = .TRUE.
           n_var_hyper(n_var_W) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_K) = .TRUE.
-          n_var_hyper_active(n_var_W) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_K) = .TRUE.
+          !n_var_hyper_active(n_var_W) = .TRUE.
        ELSEIF(sgsmodel == compressible_SA) THEN
           n_var_hyper(n_var_MT) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_MT) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_MT) = .TRUE.
        END IF
 
     END IF
@@ -1344,6 +1344,7 @@ END SUBROUTINE user_initial_conditions
        y_plus_mx       = 0.0_pr
        mom_inav        = 0.0_pr
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
+       IF(par_rank == 0 .AND. .NOT.(additional_lines_active .OR. additional_planes_active) ) PRINT *, 'delta_min = ', delta_min
           !DO j = 1, j_wall
           !   i_p_face(0) = 1
           !   DO i=1,dim
@@ -2235,8 +2236,8 @@ END SUBROUTINE user_initial_conditions
       DO i = 1, dim
       h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
       END DO
-    ELSE 
-      h_phys (:, 1:dim) = h_arr(1:dim, :) 
+    ELSE
+      h_phys (:, 1:dim) = h_arr(1:dim, :)
     END IF
 
     !x_phys(:,:) = user_mapping(nlocal, t )
