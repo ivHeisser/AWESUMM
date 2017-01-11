@@ -1,5 +1,6 @@
 ! This module provides Stabilized Conservative Level Set (SCLS) methodology.
 !-- By Navid 1.7.2016.
+!-- Completed for public use on Jan.10.2017. Enjoy! :)
 MODULE Level_Set
   USE precision
   USE parallel
