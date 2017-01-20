@@ -1184,8 +1184,6 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
-    REAL (pr) :: pi
-
     CALL compressible_read_input()
     CALL freund_read_input()  
 

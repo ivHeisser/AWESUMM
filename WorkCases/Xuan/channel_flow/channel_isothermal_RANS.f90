@@ -95,7 +95,7 @@ MODULE user_case
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
-  REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
 
   !LOGICAL :: mesh_clustering
@@ -1015,6 +1015,11 @@ END SUBROUTINE user_initial_conditions
      xyzlimits(1,1) = -2.0_pr*pi
      xyzlimits(2,1) = 2.0_pr*pi
 
+     IF (dim .EQ. 3) THEN
+        xyzlimits(1,dim) = -2.0_pr/3.0_pr*pi
+        xyzlimits(2,dim) = 2.0_pr/3.0_pr*pi
+     END IF
+
   END SUBROUTINE user_read_input
 
   !
@@ -1162,7 +1167,8 @@ END SUBROUTINE user_initial_conditions
        rho_m        = SUM(u(:,n_den)*dA)
        volume_total = SUM(dA)
        !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
-       vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
+       !vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
+       vel_bulk     =  SUM(u(:,n_mom(1))*dA) !bulk momemtum i.e. bulk mass flux
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
@@ -1192,9 +1198,9 @@ END SUBROUTINE user_initial_conditions
  
         !Temporal averaging
        !wall
-       Re_tau_hist(MOD(it,20)+1)     = Re_tau
+       Re_tau_hist(MOD(it,200)+1)     = Re_tau
        !bulk
-       Re_bulk_hist(MOD(it,20)+1)    = vel_bulk*Re 
+       Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
        !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
        !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
@@ -1204,12 +1210,13 @@ END SUBROUTINE user_initial_conditions
        !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
 
        IF ( dynamic_gravity ) THEN
-          grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
+          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
           !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
           !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
+          grav_coeff = grav_coeff + (1.0 - vel_bulk)/dt  !Xuan - vel_bulk here is actually bulk mass flux, initial grav_coeff should be zero!
 
-          grav_coeff_hist(MOD(it,20)+1) = grav_coeff 
+          grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
 
        DO i = 1, Nspec
@@ -1228,24 +1235,28 @@ END SUBROUTINE user_initial_conditions
            !
            ! save Time-Varying grav_coeff
            !
-           IF (par_rank.EQ.0) THEN
+           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
               OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
               WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
               CLOSE (430)
            END IF
 
-        END IF
+       END IF
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
-             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
+             PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
             ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
             ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
-             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
-             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-             PRINT *, 'y_plus_mx     ', y_plus_mx,                 'delta_min    ', delta_min
-             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk 
+             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
+             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
+             PRINT *, 'y_plus_mx     ', y_plus_mx,                  'delta_min     ', delta_min
+             PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel      ', vel_bulk
+             IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
+             ELSE IF (par_rank.EQ.0 .AND. .NOT.dynamic_gravity) THEN
+               PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
+             END IF
              PRINT *,'**********************************************************'
             
              IF(header_flag) THEN
@@ -1262,10 +1273,10 @@ END SUBROUTINE user_initial_conditions
 
              OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
              WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
-          END IF
+         END IF
     END IF
-       Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/20.0_pr
+       Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
        IF ( sgsmodel > sgsmodel_max ) THEN 
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
@@ -1871,7 +1882,7 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary, i.e. h_phys(i_bnd, 2): ', delta_min
 
-    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
+    IF (y_plus_mx .GT. 5.0_pr .AND. forcewrite_flag) THEN
       OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
       forcewrite_flag = .FALSE.
     END IF
