@@ -1905,12 +1905,15 @@ CONTAINS
        IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
           scl(n_mom(1):n_mom(dim)) = MAXVAL(scl(n_mom(1):n_mom(dim)))
           scl(n_mom_avg(1):n_mom_avg(dim)) = MAXVAL(scl(n_mom_avg(1):n_mom_avg(dim)))
+          scl(n_mom_flt(1):n_mom_flt(dim)) = MAXVAL(scl(n_mom_flt(1):n_mom_flt(dim)))
        ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
           scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
+          scl(n_mom_flt(1):n_mom_flt(dim)) = SQRT(SUM(scl(n_mom_flt(1):n_mom_flt(dim))**2)) !now velocity vector length, rather than individual component
        ELSE IF ( vel_vect_scale == 3 ) THEN ! Use L2 scale using dA
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
           scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
+          scl(n_mom_flt(1):n_mom_flt(dim)) = SQRT(SUM(scl(n_mom_flt(1):n_mom_flt(dim))**2)) !now velocity vector length, rather than individual component
        END IF
 
 

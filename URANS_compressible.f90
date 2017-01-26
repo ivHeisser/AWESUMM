@@ -53,6 +53,10 @@ MODULE URANS_compressible
 
   LOGICAL ::  bias_upwind_conv_derivs
 
+  ! Spalart-Allmaras based DDES model
+  LOGICAL :: user_DDES
+  INTEGER :: n_var_fd
+
 CONTAINS
 
   SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
@@ -138,6 +142,10 @@ CONTAINS
       n_var_SGS = 1 ! one additional scalar rho*nutil
       CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+      IF(user_DDES) THEN
+        CALL register_var( 'fd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
 
       ! Reynolds Averaged integrated variables
       IF (saveReyAvgInt ) THEN
@@ -181,6 +189,9 @@ CONTAINS
     ELSE IF( sgsmodel == compressible_SA ) THEN
       n_var_MT = get_index('mutil           ' )
       n_var_MTB = get_index('mut           ' )
+      IF(user_DDES) THEN
+        n_var_fd = get_index('fd           ' )
+      END IF
       IF ( saveReyAvgInt ) THEN
         n_var_MT_avg = get_index('mutil_AVG')
         n_var_MTB_avg = get_index('mut_AVG')
@@ -374,6 +385,10 @@ CONTAINS
 
      ELSEIF( sgsmodel == compressible_SA ) THEN
 
+      ! DDES model
+      user_DDES = .FALSE.
+      call input_logical ('user_DDES', user_DDES, 'default', & 
+                          'user_DDES: default is F. T to switch on Spalart-Allmaras based DDES model' )
 
       mutil_init = 0.00001_pr
       call input_real ('mutil_init_SA',mutil_init,'default', &
@@ -1966,5 +1981,53 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_model_setup
 
+  SUBROUTINE DDES_length_scale(nlocal, distance, mut, u_local, ne_local, fd, h_phys_max)
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN)  :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: distance
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)    :: mut
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
+
+    INTEGER :: i, idim
+    REAL (pr), DIMENSION (nlocal,dim)         :: v               ! velocity components
+    REAL (pr), DIMENSION (dim,nlocal,dim)     :: du, d2u         ! velocity gradients
+    REAL (pr), DIMENSION (nlocal)         :: temp                ! temperature
+    REAL (pr), DIMENSION (nlocal)         :: rd, fd
+    REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
+    REAL (pr) :: kappa=0.41_pr, C_DES = 0.65_pr
+
+    IF(dim .EQ. 3) THEN
+      DO i = 1, dim
+          v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
+      END DO
+
+      temp(:) = (u_local(:,n_eng)-0.5_pr*SUM(u_local(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_local(:,n_den))/cv_in(Nspec)/u_local(:,n_den)/F_compress
+      ! constant viscosity
+      props(:) = mu_in(Nspec)  ! Nspec=1
+      ! variable viscosity
+      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+         props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+      END IF
+
+      CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+      gradUsqr = 0.0_pr
+      DO idim = 1, dim
+        DO i = 1,dim
+          gradUsqr(:) = gradUsqr(:) + du(idim,:,i)*du(idim,:,i)
+        END DO
+      END DO
+
+      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*kappa**2*distance(:)**2 )
+      fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
+
+      distance(:) = distance(:) - fd(:)*MAX(0.0_pr, distance(:) - C_DES*h_phys_max(:))
+    ELSE 
+      CALL error( 'DDES is only applicable for 3D, i.e. dim =3.' )
+    END IF
+      
+  END SUBROUTINE DDES_length_scale
 
 END MODULE URANS_compressible

@@ -1246,7 +1246,7 @@ END SUBROUTINE user_initial_conditions
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
-            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr 
+             PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(1)-tau_wall(2))/2.0_pr 
             ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
