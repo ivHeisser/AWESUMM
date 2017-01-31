@@ -1085,7 +1085,7 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    j_wall = j_lev !j_mn
+    j_wall = j_mn !j_lev !
     IF( dim .EQ. 3) THEN
       IF(additional_planes_active) j_wall = j_additional_planes
     ELSEIF( dim .EQ. 2) THEN
@@ -1193,7 +1193,11 @@ END SUBROUTINE user_initial_conditions
        !Wall averaging
        tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
        rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
-       Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+       IF (tau_wall(1)-tau_wall(2) .GE. 0) THEN
+         Re_tau        =   SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+       ELSE
+         Re_tau        = - SQRT(rho_wav * (tau_wall(2)-tau_wall(1))/2.0_pr * Re)
+       END IF
 
        !Bulk Averaging
        rho_m    = rho_m/volume_total
@@ -1800,7 +1804,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
-    REAL (pr) :: y_plus_mx=0.0_pr, y_plus_sum, delta_min=2.0_pr, tmp1, tmp2
+    REAL (pr) :: y_plus_mx, y_plus_sum, delta_min, tmp1, tmp2
 
     REAL (pr), DIMENSION(nlocal,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nlocal)               :: smod
@@ -1832,6 +1836,8 @@ END SUBROUTINE user_initial_conditions
 
     normal_dir = 0.0_pr
     teng_dir = 0.0_pr
+    y_plus_mx=0.0_pr
+    delta_min=2.0_pr
        DO j = 1, j_lev
           i_p_face(0) = 1
           DO i=1,dim
