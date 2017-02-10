@@ -1997,7 +1997,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)         :: rd, fd
     REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
     REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
-    REAL (pr) :: kappa=0.41_pr, C_DES = 0.65_pr
+    REAL (pr), DIMENSION (nlocal)         :: chi, fv1, fv2, ft2, psi
+    REAL (pr) :: C_w1, C_DES = 0.65_pr, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min
 
     IF(dim .EQ. 3) THEN
       DO i = 1, dim
@@ -2012,6 +2013,30 @@ CONTAINS
          props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
       END IF
 
+      C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
+
+      chi(:) = MAX(0.0_pr,u_local(:,n_var_MT)) / props(:)
+
+      fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
+
+      fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
+
+      ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
+
+      psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+
+      chi_max = MAXVAL( chi(:) )
+      chi_min = MINVAL( chi(:) )
+      CALL parallel_global_sum( REALMAXVAL=chi_max )
+      CALL parallel_global_sum( REALMINVAL=chi_min )       
+      IF (par_rank .EQ. 0) PRINT *, 'max(chi) =', chi_max, 'min(chi) =', chi_min
+
+      psi_max = MAXVAL( psi(:) )
+      psi_min = MINVAL( psi(:) )
+      CALL parallel_global_sum( REALMAXVAL=psi_max )
+      CALL parallel_global_sum( REALMINVAL=psi_min )       
+      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
+
       CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
       gradUsqr = 0.0_pr
       DO idim = 1, dim
@@ -2020,10 +2045,10 @@ CONTAINS
         END DO
       END DO
 
-      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*kappa**2*distance(:)**2 )
+      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance(:)**2 )
       fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
 
-      distance(:) = distance(:) - fd(:)*MAX(0.0_pr, distance(:) - C_DES*h_phys_max(:))
+      distance(:) = distance(:) - fd(:)*MAX(0.0_pr, distance(:) - C_DES*psi(:)*h_phys_max(:))
     ELSE 
       CALL error( 'DDES is only applicable for 3D, i.e. dim =3.' )
     END IF
