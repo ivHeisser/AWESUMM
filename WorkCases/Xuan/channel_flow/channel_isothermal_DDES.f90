@@ -397,11 +397,11 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
      !IF( dim .EQ. 3 ) THEN
-     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      !END IF
@@ -1510,6 +1510,66 @@ END SUBROUTINE user_initial_conditions
 
 
   END SUBROUTINE user_post_process
+
+
+  !! ADD_SMOOTH_NOISE:  Adds gaussian perturbations at random locations to the
+  !given field
+  ! field       - field to add noise to
+  ! nloc        - number of points in the field
+  ! number_points - number of noise perturbations to add
+  ! scale       - height of the perturbations
+  ! seed_input  - random seed for reproducability across initial adaptation cycles
+  ! OPTIONAL ARGUMENTS:
+  ! DEFINE_X    - specify perturbation locations on the x plane
+  ! DEFINE_Y    - specify perturbation locations on the y plane
+  ! DEFINE_Z    - specify perturbation locations on the z plane
+  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z )
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nloc, number_points, seed_input
+    REAL (pr), DIMENSION(nloc), INTENT(INOUT) :: field
+    REAL (pr), INTENT (IN) :: scale
+    REAL (pr), OPTIONAL, INTENT (IN) :: DEFINE_X, DEFINE_Y, DEFINE_Z
+
+    INTEGER :: iseedsize
+    REAL (pr), DIMENSION(nwlt) :: rand_array
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    REAL (pr), DIMENSION(3) :: x_loc
+
+    INTEGER :: ipoint, idim, iloc
+
+
+
+    CALL RANDOM_SEED(SIZE=iseedsize)  
+    
+    ALLOCATE(seed(iseedsize))
+    seed(:) = seed_input 
+    CALL RANDOM_SEED(PUT=seed)
+    DEALLOCATE(seed)
+
+       
+    DO ipoint = 1,number_points
+      ! generate random point
+      call RANDOM_NUMBER(x_loc)
+      IF( par_rank .EQ. 0 ) THEN 
+        x_loc(1:dim) = x_loc(1:dim) * (xyzlimits(2,1:dim) - xyzlimits(1,1:dim)) + xyzlimits(1,1:dim)
+        !PRINT *, 'NOISE:', par_rank, INT( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * ipoint, x_loc(1), x_loc(2), x_loc(3)    
+      ELSE
+        x_loc = 0.0_pr
+      END IF  
+      CALL parallel_vector_sum( REAL=x_loc, LENGTH=3)
+  
+      IF( PRESENT(DEFINE_X) ) x_loc(1) = DEFINE_X
+      IF( PRESENT(DEFINE_Y) ) x_loc(2) = DEFINE_Y
+      IF( PRESENT(DEFINE_Z) ) x_loc(3) = DEFINE_Z
+
+      ! Scale and generate point
+      DO iloc = 1,nloc
+        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
+      END DO
+    END DO
+
+  END SUBROUTINE add_smooth_noise
+
 
   ! Area integration (physical space) across an additional_plane
   SUBROUTINE integrate_additional_plane( result_out, integrand, i_plane,  nlocal, ne_local ) 
