@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'o-mesh_rectangular.'
+file_gen   = 'o-mesh_ellipse.'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/o-mesh.p0.res'

@@ -969,10 +969,10 @@ CONTAINS
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
-    mapping_type = ' rectangular '
+!!$    mapping_type = ' rectangular '
 !!$    mapping_type = ' disk '
 !!$    mapping_type = ' square '
-!!$    mapping_type = ' ellipse '
+    mapping_type = ' ellipse '
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 
