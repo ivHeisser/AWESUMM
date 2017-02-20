@@ -1218,11 +1218,11 @@ END SUBROUTINE user_initial_conditions
        !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
 
        IF ( dynamic_gravity ) THEN
-          !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
+          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
           !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
           !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
-          grav_coeff = grav_coeff + (1.0 - vel_bulk)/dt  !Xuan - vel_bulk here is actually bulk mass flux, initial grav_coeff should be zero!
+          !grav_coeff = grav_coeff + (1.0 - vel_bulk)/dt  !Xuan - vel_bulk here is actually bulk mass flux, initial grav_coeff should be zero!
 
           grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
