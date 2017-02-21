@@ -216,7 +216,8 @@ CONTAINS
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
-    call input_logical ('consvcfl',consvcfl,'stop', 'consvcfl: T to use conservative cfl, F to use acoustic cfl')
+    consvcfl = .FALSE.
+    call input_logical ('consvcfl',consvcfl,'default', 'consvcfl: T to use conservative cfl, F to use acoustic cfl')
 
     !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -2069,16 +2070,21 @@ CONTAINS
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
        !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-       cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+       !cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+       cfl1(:,i)      = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
 
     ! Calcualte conservative CFL on the computational grid
-    cfl_consv = 0.0_pr
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      DO i=1,dim
-        cfl_consv(:) =  cfl_consv(:) + 1.0_pr/h_arr(i,:)**2*((v(:,i)/ulocal(:,n_den))**2 + sos(:)**2*SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1))
-      END DO
-      cfl_consv(:) = dt * SQRT(cfl_consv(:))
+    IF (consvcfl) THEN
+      cfl_consv = 0.0_pr
+      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        DO i=1,dim
+          cfl_consv(:) =  cfl_consv(:) + 1.0_pr/h_arr(i,:)**2*((v(:,i)/ulocal(:,n_den))**2 + sos(:)**2*SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1))
+        END DO
+        cfl_consv(:) = dt * SQRT(cfl_consv(:))
+      END IF
+      CFLconsv = MAXVAL(cfl_consv(:))
+      CALL parallel_global_sum(REALMAXVAL=CFLconsv)
     END IF
 
     CFLnonl = MAXVAL(cfl1(:,:))
@@ -2088,9 +2094,6 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
-
-    CFLconsv = MAXVAL(cfl_consv(:))
-    CALL parallel_global_sum(REALMAXVAL=CFLconsv)
 
     ! Von Neuman analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
@@ -2187,7 +2190,7 @@ CONTAINS
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
-       PRINT *, 'CFLconsv= ', cflconsv
+       IF (consvcfl) PRINT *, 'CFLconsv= ', cflconsv 
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
