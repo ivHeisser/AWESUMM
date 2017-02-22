@@ -1062,7 +1062,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
-    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t
+    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
@@ -1295,10 +1295,16 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_additional_vars( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
-       CALL nearest_wall_dist(nwlt, distance_t)
        IF (user_DDES) THEN
+         CALL nearest_wall_dist(nwlt, distance_t)
          CALL determine_h_phys_max(nwlt, h_phys_max)
-         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_rd_tmp), u(:,n_var_fd), h_phys_max)
+         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
+         DO i = 1, nwlt
+           IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
+         END DO
+         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
+       ELSE
+         CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
        END IF
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF

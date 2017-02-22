@@ -55,7 +55,7 @@ MODULE URANS_compressible
 
   ! Spalart-Allmaras based DDES model
   LOGICAL :: user_DDES
-  INTEGER :: n_var_rd_tmp
+  !INTEGER :: n_var_rd_tmp
   INTEGER :: n_var_fd
 
 CONTAINS
@@ -144,7 +144,7 @@ CONTAINS
       CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
       IF(user_DDES) THEN
-        CALL register_var( 'rd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+        !CALL register_var( 'rd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
         CALL register_var( 'fd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
       END IF
 
@@ -192,7 +192,7 @@ CONTAINS
       n_var_MT = get_index('mutil           ' )
       n_var_MTB = get_index('mut           ' )
       IF(user_DDES) THEN
-        n_var_rd_tmp = get_index('rd           ' )
+        !n_var_rd_tmp = get_index('rd           ' )
         n_var_fd = get_index('fd           ' )
       END IF
       IF ( saveReyAvgInt ) THEN
@@ -1984,15 +1984,13 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_model_setup
 
-  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, mut, u_local, ne_local, rd, fd, h_phys_max)
+  SUBROUTINE cal_fd(nlocal, distance_t, mut, u_local, ne_local, fd, props)
     IMPLICIT NONE
 
     INTEGER, INTENT(IN)  :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal) :: distance
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t
     REAL (pr), DIMENSION (nlocal), INTENT(IN)    :: mut
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
-    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
 
     INTEGER :: i, idim
     REAL (pr), DIMENSION (nlocal,dim)         :: v               ! velocity components
@@ -2001,21 +1999,59 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)         :: rd, fd
     REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
     REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
+    REAL (pr) :: sumv
+    REAL (pr) :: floor
+
+    floor = 1.e-12_pr
+
+    DO i = 1, dim
+        v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
+    END DO
+
+    temp(:) = (u_local(:,n_eng)-0.5_pr*SUM(u_local(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_local(:,n_den))/cv_in(Nspec)/u_local(:,n_den)/F_compress
+    ! constant viscosity
+    props(:) = mu_in(Nspec)  ! Nspec=1
+    ! variable viscosity
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+       props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+    END IF
+
+    CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    gradUsqr = 0.0_pr
+    DO idim = 1, dim
+      DO i = 1,dim
+        gradUsqr(:) = gradUsqr(:) + du(idim,:,i)*du(idim,:,i)
+      END DO
+    END DO
+
+!    sumv = SUM( gradUsqr(:) )
+!    CALL parallel_global_sum( REAL=sumv )
+!    IF (par_rank .EQ. 0) PRINT *, 'sum(gradUsqr) =', sumv
+
+    rd(:) = ( mut(:) + props(:) ) / MAX( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance_t(:)**2, floor )
+    fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
+
+!    sumv = SUM( rd(:) )
+!    CALL parallel_global_sum( REAL=sumv )
+!    IF (par_rank .EQ. 0) PRINT *, 'sum(rd) =', sumv
+
+  END SUBROUTINE cal_fd
+
+  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, u_local, ne_local, fd, h_phys_max, props)
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN)  :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal) :: distance
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: fd
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
+
     REAL (pr), DIMENSION (nlocal)         :: chi, fv1, fv2, ft2, psi
     REAL (pr) :: C_w1, C_DES = 0.65_pr, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min
 
     IF(dim .EQ. 3) THEN
-      DO i = 1, dim
-          v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
-      END DO
-
-      temp(:) = (u_local(:,n_eng)-0.5_pr*SUM(u_local(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_local(:,n_den))/cv_in(Nspec)/u_local(:,n_den)/F_compress
-      ! constant viscosity
-      props(:) = mu_in(Nspec)  ! Nspec=1
-      ! variable viscosity
-      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
-         props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-      END IF
 
       C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
 
@@ -2035,22 +2071,11 @@ CONTAINS
       CALL parallel_global_sum( REALMINVAL=chi_min )       
       IF (par_rank .EQ. 0) PRINT *, 'max(chi) =', chi_max, 'min(chi) =', chi_min
 
-      psi_max = MAXVAL( psi(:) )
-      psi_min = MINVAL( psi(:) )
-      CALL parallel_global_sum( REALMAXVAL=psi_max )
-      CALL parallel_global_sum( REALMINVAL=psi_min )       
-      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
-
-      CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
-      gradUsqr = 0.0_pr
-      DO idim = 1, dim
-        DO i = 1,dim
-          gradUsqr(:) = gradUsqr(:) + du(idim,:,i)*du(idim,:,i)
-        END DO
-      END DO
-
-      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance_t(:)**2 )
-      fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
+!      psi_max = MAXVAL( psi(:) )
+!      psi_min = MINVAL( psi(:) )
+!      CALL parallel_global_sum( REALMAXVAL=psi_max )
+!      CALL parallel_global_sum( REALMINVAL=psi_min )       
+!      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
 
       distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
     ELSE 
