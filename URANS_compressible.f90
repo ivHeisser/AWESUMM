@@ -1981,11 +1981,12 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_model_setup
 
-  SUBROUTINE DDES_length_scale(nlocal, distance, mut, u_local, ne_local, fd, h_phys_max)
+  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, mut, u_local, ne_local, fd, h_phys_max)
     IMPLICIT NONE
 
     INTEGER, INTENT(IN)  :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: distance
+    REAL (pr), DIMENSION (nlocal) :: distance
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t
     REAL (pr), DIMENSION (nlocal), INTENT(IN)    :: mut
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
@@ -2045,10 +2046,10 @@ CONTAINS
         END DO
       END DO
 
-      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance(:)**2 )
+      rd(:) = ( mut(:) + props(:) ) / ( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance_t(:)**2 )
       fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
 
-      distance(:) = distance(:) - fd(:)*MAX(0.0_pr, distance(:) - C_DES*psi(:)*h_phys_max(:))
+      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
     ELSE 
       CALL error( 'DDES is only applicable for 3D, i.e. dim =3.' )
     END IF
