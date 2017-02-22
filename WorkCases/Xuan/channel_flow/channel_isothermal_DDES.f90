@@ -1298,7 +1298,7 @@ END SUBROUTINE user_initial_conditions
        CALL nearest_wall_dist(nwlt, distance_t)
        IF (user_DDES) THEN
          CALL determine_h_phys_max(nwlt, h_phys_max)
-         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max)
+         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_rd_tmp), u(:,n_var_fd), h_phys_max)
        END IF
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF

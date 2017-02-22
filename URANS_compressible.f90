@@ -55,6 +55,7 @@ MODULE URANS_compressible
 
   ! Spalart-Allmaras based DDES model
   LOGICAL :: user_DDES
+  INTEGER :: n_var_rd_tmp
   INTEGER :: n_var_fd
 
 CONTAINS
@@ -143,6 +144,7 @@ CONTAINS
       CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
       CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
       IF(user_DDES) THEN
+        CALL register_var( 'rd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
         CALL register_var( 'fd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
       END IF
 
@@ -190,6 +192,7 @@ CONTAINS
       n_var_MT = get_index('mutil           ' )
       n_var_MTB = get_index('mut           ' )
       IF(user_DDES) THEN
+        n_var_rd_tmp = get_index('rd           ' )
         n_var_fd = get_index('fd           ' )
       END IF
       IF ( saveReyAvgInt ) THEN
@@ -1981,7 +1984,7 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_model_setup
 
-  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, mut, u_local, ne_local, fd, h_phys_max)
+  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, mut, u_local, ne_local, rd, fd, h_phys_max)
     IMPLICIT NONE
 
     INTEGER, INTENT(IN)  :: nlocal, ne_local
