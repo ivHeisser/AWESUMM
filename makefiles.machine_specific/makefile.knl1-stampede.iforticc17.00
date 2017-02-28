@@ -28,8 +28,8 @@ MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	YES
-ZOLTANLIB		=	-L/home1/04498/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
-ZOLTANINC		=	-I/home1/04498/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
+ZOLTANLIB		=	-L/home1/04498/xgewlt/wlt_xge/Zoltan_v3.83_knl1/BUILD_DIR/lib -lzoltan
+ZOLTANINC		=	-I/home1/04498/xgewlt/wlt_xge/Zoltan_v3.83_knl1/BUILD_DIR/include
 
 
 ############################
