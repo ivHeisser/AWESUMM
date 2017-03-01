@@ -102,6 +102,9 @@ MODULE VT !variable_thresholding
   REAL (pr)                 :: tau_eps_min, tau_eps_max
 
 
+  !Sptial Adaptive Epsilon variables based on S-A DDES model
+  LOGICAL   :: do_Adp_Eps_DDES
+  REAL (pr) :: eps_RANS, eps_LES
 
 
 
@@ -125,10 +128,18 @@ CONTAINS
     do_Adp_Eps_Spatial_Evol = .FALSE. !default
     call input_logical ('do_Adp_Eps_Spatial_Evol',     do_Adp_Eps_Spatial_Evol,        'default',  ' do_Adp_Eps_Spatial_Evol')
 
+    ! Spatial Adaptive Epsilon based on S-A DDES model
+    do_Adp_Eps_DDES = .FALSE. !default
+    call input_logical ('do_Adp_Eps_DDES',          do_Adp_Eps_DDES,             'default',  ' do_Adp_Eps_DDES')
+
 
     Forcing_Type__AdpEpsSp = -1       !default
     do_varying_Goal        = .FALSE.  !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+    IF (do_Adp_Eps_DDES) THEN
+    call input_real    ('eps_RANS',        eps_RANS,         'stop',     ' eps_RANS')
+    call input_real    ('eps_LES ',        eps_LES ,         'stop',     ' eps_LES ')
+    ELSE
     call input_logical ('do_varying_Goal',           do_varying_Goal,           'default',  ' do_varying_Goal')
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
     call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
@@ -138,10 +149,12 @@ CONTAINS
     call input_real    ('Forcing_Factor__AdpEpsSp',  Forcing_Factor__AdpEpsSp,  'stop',     ' Forcing_Factor__AdpEpsSp')
     call input_integer ('Forcing_Type__AdpEpsSp',    Forcing_Type__AdpEpsSp,    'stop',     ' Forcing_Type__AdpEpsSp')
     ENDIF
+    ENDIF
 
 
     Interpolation_Order    = -1       
-    IF ( do_Adp_Eps_Spatial ) THEN
+    !IF ( do_Adp_Eps_Spatial ) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. do_Adp_Eps_DDES) THEN
     call input_integer ('Interpolation_Order',    Interpolation_Order,    'stop',     ' Interpolation_Order')
     ENDIF
 
@@ -247,7 +260,8 @@ CONTAINS
       req_restart=.FALSE. )
 
 
-    IF( do_Adp_Eps_Spatial ) THEN
+    !IF( do_Adp_Eps_Spatial ) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. do_Adp_Eps_DDES) THEN
        IF ( (Interpolation_Order .NE. 1) .AND. (Interpolation_Order .NE. 3) ) THEN
           IF (par_rank.EQ.0) THEN
           PRINT *, 'Error ::   Unknown  Interpolation_Order'
@@ -632,6 +646,14 @@ END IF  !IF (  (IC_restart  ....
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  Perform  user_post_process__VT  for Eps'
 !#endif
 
+       IF (do_Adp_Eps_DDES) THEN
+
+       u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+
+       ! Bounding Epsilon 
+       u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+       ELSE
 
        eps_in_SpatialSpace(:)     =  u(:,n_var_Epsilon)       
        var_array_interpolation(1) = 1
@@ -1143,6 +1165,7 @@ END IF  !IF (  (IC_restart  ....
            
        !eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
             
+       END IF    ! IF (do_Adp_Eps_DDES)
 
        END IF    ! IF (it == 0)        
     END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 

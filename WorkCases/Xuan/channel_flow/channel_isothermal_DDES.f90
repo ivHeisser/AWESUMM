@@ -50,6 +50,7 @@ MODULE user_case
   USE equations_compressible
   USE freundBC 
   USE URANS_compressible 
+  USE VT                      ! Spatial Adaptive Epsilon
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
@@ -92,6 +93,7 @@ MODULE user_case
 
   LOGICAL :: use_OS_IC 
   LOGICAL :: use_smooth_noise_ic
+  LOGICAL :: use_rans_ic
 
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
@@ -138,6 +140,11 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    !Use variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+       CALL setup_VT
+       CALL finalize_setup_VT
+    END IF
 
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
@@ -308,6 +315,23 @@ CONTAINS
 !        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
 !     END IF
 
+     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
+     IF ( sgsmodel > sgsmodel_max .AND. use_rans_ic ) THEN
+!       IF ( sgsmodel > sgsmodel_max ) THEN
+        IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+          !u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+          u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+          !u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
+          !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
+          !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+          u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+          IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+        ELSEIF ( sgsmodel == compressible_SA ) THEN
+          u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+          IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
+       END IF
+     END IF
+
      IF ( use_smooth_noise_ic ) THEN
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
@@ -472,6 +496,9 @@ CONTAINS
        u(:, n_var_yPlus) = 0.0_pr
      END IF
 
+     ! Initialize fd for DDES model
+     IF ( sgsmodel > sgsmodel_max .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
+
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
      DO ie = 1, ne_local
@@ -539,6 +566,10 @@ CONTAINS
   IF ( use_freund_convect ) THEN 
     freund_convect_active = .TRUE.  
   END IF
+
+  !variable thresholding
+  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+       CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total) 
@@ -956,6 +987,8 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('use_os_ic',use_os_ic,'stop', 'use_os_ic: use Orr-Sommerfeld solution from file for initial condition') 
     use_smooth_noise_ic = .FALSE.
     call input_logical ('use_smooth_noise_ic',use_smooth_noise_ic,'default', 'use_smooth_noise_ic: use smooth Gaussian perturbations for initial condition') 
+    use_rans_ic = .FALSE.
+    call input_logical ('use_rans_ic',use_rans_ic,'default', 'use_rans_ic: use fresh initial conditions for RANS turbulence variables') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
@@ -1043,6 +1076,9 @@ END SUBROUTINE user_initial_conditions
         xyzlimits(1,dim) = -2.0_pr/3.0_pr*pi
         xyzlimits(2,dim) = 2.0_pr/3.0_pr*pi
      END IF
+
+    !variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) CALL user_read_input__VT
 
   END SUBROUTINE user_read_input
 
@@ -1532,6 +1568,10 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+
+    !variable thresholding
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
