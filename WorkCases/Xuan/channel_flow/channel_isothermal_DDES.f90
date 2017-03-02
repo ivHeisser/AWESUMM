@@ -141,12 +141,10 @@ CONTAINS
     END IF
 
     !Use variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-       CALL setup_VT
-       CALL finalize_setup_VT
-    END IF
+    CALL setup_VT
 
     CALL setup_mapping() 
+    CALL finalize_setup_VT
     scaleCoeff = 1.0_pr
 
     ! Finalize setup of compressible equations 
@@ -1078,7 +1076,7 @@ END SUBROUTINE user_initial_conditions
      END IF
 
     !variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) CALL user_read_input__VT
+    CALL user_read_input__VT
 
   END SUBROUTINE user_read_input
 

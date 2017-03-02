@@ -139,6 +139,7 @@ CONTAINS
     IF (do_Adp_Eps_DDES) THEN
     call input_real    ('eps_RANS',        eps_RANS,         'stop',     ' eps_RANS')
     call input_real    ('eps_LES ',        eps_LES ,         'stop',     ' eps_LES ')
+    call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
     ELSE
     call input_logical ('do_varying_Goal',           do_varying_Goal,           'default',  ' do_varying_Goal')
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
