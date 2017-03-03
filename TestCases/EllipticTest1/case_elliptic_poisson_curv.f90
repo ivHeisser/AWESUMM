@@ -265,7 +265,7 @@ CONTAINS
     !
     Umn = 0.0_pr
 
-    x_loc = user_mapping(nlocal, t_local)
+    x_loc = user_mapping(x, nlocal, t_local)
 
     !set variables by hand
     IF(dim == 1) THEN
@@ -954,12 +954,13 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
+    USE wlt_vars!, ONLY: dim 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xh
+    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping, xh
     REAL (pr), DIMENSION (nlocal) :: RR, theta, CSN, SN, scale_factor
     REAL (pr) :: R1, R2
     REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
@@ -967,45 +968,45 @@ CONTAINS
     REAL (pr) :: AA, BB, Xc
     INTEGER :: idim
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
 !!$    mapping_type = ' rectangular '
-!!$    mapping_type = ' disk '
+    mapping_type = ' disk '
 !!$    mapping_type = ' square '
-    mapping_type = ' ellipse '
+!!$    mapping_type = ' ellipse '
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 
        IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('rectangular'))) THEN
           DO idim = 1,dim
-             user_mapping(:,idim) =  -1.0_pr+2.0_pr*(x(:,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))
+             user_mapping(:,idim) =  -1.0_pr+2.0_pr*(xlocal(:,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim))
           END DO
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
           PI = 2.0_pr*ASIN(1.0_pr)
           
-          R1 = MINVAL(x(:,1))
-          R2 = MAXVAL(x(:,1))
+          R1 = MINVAL(xlocal(:,1))
+          R2 = MAXVAL(xlocal(:,1))
           
-          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
-          
-          user_mapping(:,1) =  COS(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
-          user_mapping(:,2) =  SIN(PI*x(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+          RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+    
+          user_mapping(:,1) =  COS(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
+          user_mapping(:,2) =  SIN(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('square'))) THEN
           
           PI = 2.0_pr*ASIN(1.0_pr)
           BB = 5.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
-          theta =  PI*(0.25_pr+0.5_pr*(INT((4.0_pr+x(:,2)-0.25_pr)/0.5_pr)-8)+0.25_pr*(1.0_pr+SINH(BB*(2.0_pr*MOD(4.0_pr+x(:,2)-0.25_pr,0.5_pr)-AA))/SINH(BB*AA)))
+          theta =  PI*(0.25_pr+0.5_pr*(INT((4.0_pr+xlocal(:,2)-0.25_pr)/0.5_pr)-8)+0.25_pr*(1.0_pr+SINH(BB*(2.0_pr*MOD(4.0_pr+xlocal(:,2)-0.25_pr,0.5_pr)-AA))/SINH(BB*AA)))
 
-!!$       user_mapping(:,1) =  x(:,1)*COS(PI*x(:,2))
-!!$       user_mapping(:,2) =  x(:,1)*SIN(PI*x(:,2))
+!!$       user_mapping(:,1) =  xlocal(:,1)*COS(PI*xlocal(:,2))
+!!$       user_mapping(:,2) =  xlocal(:,1)*SIN(PI*xlocal(:,2))
 
-          R1 = MINVAL(x(:,1))
-          R2 = MAXVAL(x(:,1))
+          R1 = MINVAL(xlocal(:,1))
+          R2 = MAXVAL(xlocal(:,1))
 
-          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+          RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           
           user_mapping(:,1) =  COS(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
           user_mapping(:,2) =  SIN(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
@@ -1013,12 +1014,12 @@ CONTAINS
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
           
           PI = 2.0_pr*ASIN(1.0_pr)
-          R1 = MINVAL(x(:,1))
-          R2 = MAXVAL(x(:,1))
-          RR(:) = (x(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
+          R1 = MINVAL(xlocal(:,1))
+          R2 = MAXVAL(xlocal(:,1))
+          RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           BB = 4.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
-          theta =  PI*SINH(BB*(0.5_pr*(x(:,2)+1.0_pr)-AA))/SINH(BB*AA)
+          theta =  PI*SINH(BB*(0.5_pr*(xlocal(:,2)+1.0_pr)-AA))/SINH(BB*AA)
           CSN = COS(theta)
           SN  = SIN(theta)
           XC = 2.0_pr*R1

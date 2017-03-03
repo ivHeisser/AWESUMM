@@ -6,8 +6,11 @@ MODULE curvilinear_mesh
   IMPLICIT NONE
 
   ! Protected variables
-  INTEGER, ALLOCATABLE, PROTECTED :: n_map(:) 
-  
+  INTEGER, ALLOCATABLE, PROTECTED                   :: n_map(:), Jij_map(:,:) 
+!!$  INTEGER, DIMENSION(:), ALLOCATABLE, PROTECTED     :: i_p_box
+!!$  INTEGER, DIMENSION(:), ALLOCATABLE, PROTECTED     :: ixyz_box
+!!$  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PROTECTED :: x_comp_box, x_phys_box, x_phys_box_aux
+
   ! Public routines
   PUBLIC :: &
        curv_mesh_setup, &
@@ -16,8 +19,12 @@ MODULE curvilinear_mesh
        curv_mesh_scales, &
        transform_vector_to_comp, & 
        form_curvilinear_jacobian,  &
+       form_linear_jacobian,  &
        computational_dA,  &
-       write_curvilinear_mappings 
+       record_curvilinear_mapping, &
+       record_Jij_mapping, &
+       periodized_mapping
+!!$       setup_linear_mapping
 
   ! Public coordinate mapping helper functions 
   PUBLIC :: &
@@ -60,12 +67,15 @@ CONTAINS
     USE variable_mapping 
     IMPLICIT NONE
     LOGICAL :: adapt_loc
+    INTEGER :: i, j, k
+    CHARACTER (LEN=3), DIMENSION(dim, dim) :: Jij_str
+
     
     IF (par_rank.EQ.0) THEN
        PRINT *, '************** Setting up Curvilinear Mesh function ****************'
     END IF
 
-    ! If mappings in any direction are used, all are tracked for consistency
+    ! If mapping in any direction are used, all are tracked for consistency
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       adapt_loc = transform_dir(1) .EQ. 1
       CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
@@ -78,6 +88,21 @@ CONTAINS
       adapt_loc = transform_dir(3) .EQ. 1
       IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
         exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+     
+    END IF
+
+    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+       DO j = 1, dim
+          DO i = 1, dim
+             WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
+          END DO
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             CALL register_var( Jij_str(j,i), integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+          END DO
+       END DO
     END IF
 
   END SUBROUTINE curv_mesh_setup 
@@ -88,7 +113,8 @@ CONTAINS
     USE wlt_trns_vars
     IMPLICIT NONE
     INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
-    INTEGER :: i
+    INTEGER :: i, j
+    CHARACTER (LEN=3), DIMENSION(dim, dim) :: Jij_str
     
     IF (ALLOCATED(n_map)) DEALLOCATE(n_map); ALLOCATE(n_map(dim))
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
@@ -100,6 +126,19 @@ CONTAINS
 
     END IF
 
+    IF (ALLOCATED(Jij_map)) DEALLOCATE(Jij_map); ALLOCATE(Jij_map(dim,dim))
+    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+       DO j = 1, dim
+          DO i = 1, dim
+             WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
+          END DO
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             Jij_map(i,j) = get_index(Jij_str(i,j))
+          END DO
+       END DO
+    END IF
 
    ! Set stencils asymmetry for stability on curvilinear meshes
    ! ERIC: this functionality should really be made into a central function of the trunk
@@ -191,30 +230,76 @@ CONTAINS
 
   ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
   ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
-  FUNCTION form_curvilinear_jacobian( x_phys, nlocal)
+  FUNCTION form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
     USE precision
+    USE wlt_vars!, ONLY: dim 
     USE wlt_trns_mod 
     USE parallel 
     USE curvilinear
     USE error_handling 
     IMPLICIT NONE
+    LOGICAL :: periodized
     INTEGER, INTENT(IN) :: nlocal
-    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)       :: x_phys 
-    INTEGER :: idim
-    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), INTENT(IN) :: t_local
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp
+    REAL (pr), DIMENSION(1:nlocal,1:dim)             :: x_phys, x_aux
+    INTEGER :: idim, i, j, k
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy, duh 
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
     INTEGER :: flag
+    INTERFACE
+       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+         USE curvilinear
+         USE wlt_vars!, ONLY: dim 
+         IMPLICIT NONE
+         INTEGER, INTENT (IN) :: nlocal
+         REAL (pr), INTENT (IN) :: t_local
+         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+       END FUNCTION mapping_function
+    END INTERFACE
    
     !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
     !transform_mapping = user_mapping(nlocal, t_local)
+    
+    x_phys = mapping_function( x_comp, nlocal, t_local )
+    IF(periodized) THEN
+       form_curvilinear_jacobian = form_linear_Jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
+    
+       DO j = 1, dim
+          IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+             DO i = 1, dim
+                x_phys(:,i)   = x_phys(:,i) - form_curvilinear_jacobian(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
+             END DO
+          END IF
+       END DO
+    END IF
+
     CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
-    DO idim = 1,dim
-       IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-          du(1:dim,:,idim) = 0.0_pr
-          du(idim,:,1:dim) = 0.0_pr
-          du(idim,:,idim)  = 1.0_pr
+    DO j = 1, dim
+       IF( transform_dir(j) .NE. 1 ) THEN  ! account for non-transformed directions
+          du(1:dim,:,j) = 0.0_pr
+          du(j,:,1:dim) = 0.0_pr
+          du(j,:,j)  = 1.0_pr
+       ELSE IF(  ( transform_dir(j)*prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic direction directions
+          DO i = 1, dim
+             du(j,:,i) = du(j,:,i) + form_curvilinear_jacobian(i,j,:)
+          END DO
+          !coorection for nonlinear mapping in non-periodic direction
+          DO i = 1, dim
+             x_aux(:,i)   = form_curvilinear_jacobian(i,j,:) 
+          END DO
+          
+          CALL c_diff_fast (x_aux(1:nlocal, 1:dim), duh(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+ 
+          DO k = 1, dim
+             IF(k .NE. j) THEN
+                DO i = 1, dim
+                   du(k,:,i) = du(k,:,i) + duh(k,:,i) * ( x_comp(:,j) - xyzlimits(1,j) )
+                END DO
+             END IF
+          END DO
        END IF
     END DO
 
@@ -256,7 +341,6 @@ CONTAINS
         jacobian_det(:) = 1.0_pr/jacobian_det(:) 
       END IF
 
-
       form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
       form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
 
@@ -273,11 +357,254 @@ CONTAINS
         form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
       END IF
     ELSE
-      CALL error( 'UNKNOWN DIMNSIONALITY (CURVILINEAR JACOBIAN).' )
+      CALL error( 'UNKNOWN DIMENSIONALITY (CURVILINEAR JACOBIAN).' )
     END IF
    
   END FUNCTION form_curvilinear_jacobian
 
+  FUNCTION form_linear_jacobian( x_comp, nlocal, t_local, mapping_function)
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: idim, i, j
+    REAL (pr), INTENT(IN) :: t_local
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
+    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_low, x_high
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal)        :: form_linear_jacobian
+    INTERFACE
+       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+         USE curvilinear
+         USE wlt_vars!, ONLY: dim 
+         IMPLICIT NONE
+         INTEGER, INTENT (IN) :: nlocal
+         REAL (pr), INTENT (IN) :: t_local
+         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+       END FUNCTION mapping_function
+    END INTERFACE
+
+
+    form_linear_jacobian = 0.0_pr    
+    DO j = 1, dim
+       IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+          x_low       = x_comp
+          x_high      = x_comp
+          x_low(:,j)  = xyzlimits(1,j)
+          x_high(:,j) = xyzlimits(2,j)
+          x_low  = mapping_function ( x_low, nlocal, t_local )
+          x_high = mapping_function ( x_high, nlocal, t_local )
+          DO i = 1, dim
+             form_linear_jacobian(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
+          END DO
+       END IF 
+    END DO
+
+  END FUNCTION form_linear_jacobian
+
+!!$  SUBROUTINE check_periodic_linerity( x_comp, nlocal, t_local, mapping_function )
+!!$    USE precision
+!!$    USE wlt_trns_mod 
+!!$    USE parallel 
+!!$    USE curvilinear
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT(IN) :: nlocal
+!!$    INTEGER :: i, j, k
+!!$    REAL (pr), INTENT(IN) :: t_local
+!!$    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
+!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_low, x_high
+!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_diff, x_diff_linear
+!!$    INTERFACE
+!!$       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+!!$         USE curvilinear
+!!$         USE wlt_vars!, ONLY: dim 
+!!$         IMPLICIT NONE
+!!$         INTEGER, INTENT (IN) :: nlocal
+!!$         REAL (pr), INTENT (IN) :: t_local
+!!$         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+!!$       END FUNCTION mapping_function
+!!$    END INTERFACE
+!!$
+!!$    DO j = 1, dim
+!!$       IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+!!$          x_low       = x_comp
+!!$          x_high      = x_comp
+!!$          x_low(:,j)  = xyzlimits(1,j)
+!!$          x_high(:,j) = xyzlimits(2,j)
+!!$          x_low  = mapping_function ( x_low, nlocal, t_local )
+!!$          x_high = mapping_function ( x_high, nlocal, t_local )
+!!$          x_diff = x_high - x_low
+!!$          !=====================
+!!$          x_low       = x_comp
+!!$          x_high      = x_comp
+!!$          x_low(:,j)  = xyzlimits(1,j)
+!!$          x_high(:,j) = xyzlimits(2,j)
+!!$          x_low  = linear_mapping ( x_low, nlocal, t_local )
+!!$          x_high = linear_mapping ( x_high, nlocal, t_local )
+!!$          x_diff_linear = x_high - x_low
+!!$          PRINT *, 'maxval=', MAXVAL(ABS(x_diff-x_diff_linear))
+!!$          IF(MAXVAL(ABS(x_diff-x_diff_linear)) > 1.E-12_pr) THEN
+!!$             DO i = 1, dim
+!!$                DO k=1,nlocal 
+!!$                   IF(ABS(x_diff(k,i)-x_diff_linear(k,i)) > 1.E-12_pr) THEN
+!!$                      WRITE(*,'("i=",I2,", k=",I4," x_comp =",E12.5,", x_low=",E12.5,", x_high=",E12.5)') i, k, x_comp(k,i), x_low(k,i), x_high(k,i)
+!!$                      WRITE(*,'("x_diff=",E12.5," x_diff_linear=",E12.5,", diff=",E12.5)') x_diff(k,i),x_diff_linear(k,i), ABS(x_diff(k,i)-x_diff_linear(k,i))
+!!$                   END IF
+!!$                END DO
+!!$             END DO
+!!$             IF(par_rank .EQ. 0) WRITE(*,'("ERROR: the periodic boundary conditions are not linear, which are not supported. The program will STOP")')
+!!$             STOP
+!!$          END IF
+!!$       END IF 
+!!$    END DO
+!!$    
+!!$    PAUSE
+!!$
+!!$  END SUBROUTINE check_periodic_linerity
+!!$
+!!$  FUNCTION linear_mapping( x_comp, nlocal, t_local )
+!!$    USE precision
+!!$    USE wlt_trns_mod 
+!!$    USE parallel 
+!!$    USE curvilinear
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT(IN) :: nlocal
+!!$    INTEGER :: i, j, k, r, step
+!!$    REAL (pr), INTENT(IN) :: t_local
+!!$    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(INOUT)  :: x_comp
+!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: linear_mapping
+!!$    REAL (pr), DIMENSION(1:nlocal)                    :: prod
+!!$    REAL (pr) :: relative_location
+!!$
+!!$    !setting up computational box
+!!$    linear_mapping(:,:) = 0.0_pr
+!!$    DO i = 0, 2**dim -1
+!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
+!!$       prod(:) = 1.0_pr
+!!$       DO k = 1, dim
+!!$          !prod(:) = prod(:) * Lagrange_interpolant (x_comp(:,k),x_comp_box(0:2**(k-1)-1:2**(k-1),k), ixyz_box(k), nlocal, 1) 
+!!$          prod(:) = prod(:) * Lagrange_interpolant (x_comp(:,k),xyzlimits(1:2,k), ixyz_box(k), nlocal, 1)
+!!$       END DO
+!!$       DO j = 1, dim
+!!$          linear_mapping(:,j) = linear_mapping(:,j) + x_phys_box(i,j) * prod(:)
+!!$       END DO
+!!$    END DO
+!!$
+!!$  END FUNCTION linear_mapping
+!!$
+!!$  SUBROUTINE setup_linear_mapping( t_local, mapping_function )
+!!$    USE precision
+!!$    USE wlt_trns_mod 
+!!$    USE parallel 
+!!$    USE curvilinear
+!!$    IMPLICIT NONE
+!!$    REAL (pr), INTENT(IN) :: t_local
+!!$    INTEGER :: i, j
+!!$    INTERFACE
+!!$       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+!!$         USE curvilinear
+!!$         USE wlt_vars!, ONLY: dim 
+!!$         IMPLICIT NONE
+!!$         INTEGER, INTENT (IN) :: nlocal
+!!$         REAL (pr), INTENT (IN) :: t_local
+!!$         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+!!$       END FUNCTION mapping_function
+!!$    END INTERFACE
+!!$   
+!!$    IF (.NOT.ALLOCATED(i_p_box))        ALLOCATE(i_p_box(0:dim))
+!!$    IF (.NOT.ALLOCATED(ixyz_box))       ALLOCATE(ixyz_box(dim))
+!!$    IF (.NOT.ALLOCATED(x_comp_box))     ALLOCATE(x_comp_box(0:2**dim-1,dim))
+!!$    IF (.NOT.ALLOCATED(x_phys_box))     ALLOCATE(x_phys_box(0:2**dim-1,dim))
+!!$    IF (.NOT.ALLOCATED(x_phys_box_aux)) ALLOCATE(x_phys_box_aux(0:2**dim-1,dim))
+!!$
+!!$    i_p_box(0) = 1
+!!$    DO i = 1, dim
+!!$       i_p_box(i) = i_p_box(i-1) * 2
+!!$    END DO
+!!$
+!!$    !setting up computational box
+!!$    DO i = 0, 2**dim -1
+!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
+!!$       DO j = 1, dim
+!!$          x_comp_box(i,j) = xyzlimits(1+ixyz_box(j),j)
+!!$       END DO
+!!$    END DO
+!!$    x_phys_box  = mapping_function ( x_comp_box, 2**dim, t_local )
+!!$
+!!$    DO i = 0, 2**dim -1
+!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
+!!$       WRITE(*,'("i=",I2," ixyz=",I2,", ",I2,", ",I2)') i, ixyz_box(1:dim)
+!!$       WRITE(*,'("x_comp_box=",E12.5,", ",E12.5,", ",E12.5)') x_comp_box(i,1:dim)
+!!$       WRITE(*,'("x_phys_box=",E12.5,", ",E12.5,", ",E12.5)') x_phys_box(i,1:dim)
+!!$    END DO
+!!$     
+!!$    DO j = 1, dim
+!!$       WRITE(*,'("j=",I2," xyzlimits =",E12.5,", ",E12.5)')  j, xyzlimits(1:2,j)
+!!$       WRITE(*,'("j=",I2," x_comp_box=",E12.5,", ",E12.5)') j, x_comp_box(0:2**(j-1):2**(j-1),j)
+!!$    END DO
+!!$
+!!$  END SUBROUTINE setup_linear_mapping
+!!$
+!!$  FUNCTION Lagrange_interpolant (xlocal, x_nodes, node, nlocal, n_nodes)
+!!$    USE precision
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: node, nlocal, n_nodes
+!!$    REAL (pr), DIMENSION(nlocal), INTENT (IN)  :: xlocal
+!!$    REAL (pr), DIMENSION(0:n_nodes), INTENT (IN) :: x_nodes
+!!$    INTEGER :: i
+!!$    REAL (pr), DIMENSION(nlocal) :: Lagrange_interpolant
+!!$
+!!$    Lagrange_interpolant(:) = 1.0_pr
+!!$    DO i = 0, node-1
+!!$       Lagrange_interpolant(:) = Lagrange_interpolant(:) * ( ( xlocal(:) - x_nodes(i) ) / ( x_nodes(node) - x_nodes(i) ) )
+!!$    END DO
+!!$    DO i = node+1,n_nodes
+!!$       Lagrange_interpolant(:) = Lagrange_interpolant(:) * ( ( xlocal(:) - x_nodes(i) ) / ( x_nodes(node) - x_nodes(i) ) )
+!!$    END DO
+!!$
+!!$  END FUNCTION Lagrange_interpolant
+
+
+  FUNCTION  periodized_mapping( x_comp, nlocal, t_local, mapping_function )
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: idim, i, j
+    REAL (pr) :: t_local
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
+    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: periodized_mapping
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal)        :: Jij_linear
+    INTERFACE
+       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+         USE curvilinear
+         USE wlt_vars!, ONLY: dim 
+         IMPLICIT NONE
+         INTEGER, INTENT (IN) :: nlocal
+         REAL (pr), INTENT (IN) :: t_local
+         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+       END FUNCTION mapping_function
+    END INTERFACE
+
+    periodized_mapping = mapping_function( x_comp, nlocal, t_local )
+
+    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+
+       Jij_linear = form_linear_jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
+    
+       DO j = 1, dim
+          IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+             DO i = 1, dim
+                periodized_mapping(:,i)   = periodized_mapping(:,i) -  Jij_linear(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
+             END DO
+          END IF
+       END DO
+    END IF
+
+  END FUNCTION periodized_mapping
 
   ! Helper function to compute the computational space weights, dA, with checks
   FUNCTION computational_dA( nlocal )
@@ -300,8 +627,8 @@ CONTAINS
   END FUNCTION computational_dA
 
 
-  ! Routine to write mappings to the u_vector
-  SUBROUTINE write_curvilinear_mappings( x_phys )
+  ! Routine to record mapping to the u_vector
+  SUBROUTINE record_curvilinear_mapping( x_phys )
     USE precision
     USE curvilinear
     USE field
@@ -310,7 +637,26 @@ CONTAINS
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) u(:,n_map(1:dim)) = x_phys
 
-  END SUBROUTINE write_curvilinear_mappings
+  END SUBROUTINE record_curvilinear_mapping
+
+  ! Routine to record mapping to the u_vector
+  SUBROUTINE record_Jij_mapping( Jij )
+    USE precision
+    USE curvilinear
+    USE field
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nwlt), INTENT(IN)       :: Jij 
+    INTEGER :: i, j
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
+       DO j = 1, dim
+          DO i = 1, dim
+             u(:,Jij_map(i,j)) = Jij(i,j,:)
+          END DO
+       END DO
+    END IF
+
+  END SUBROUTINE record_Jij_mapping
 
   ! Mapping library
   ! These are prepackaged mappings for easy implementations in user case.
