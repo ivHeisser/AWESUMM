@@ -102,8 +102,9 @@ MODULE VT !variable_thresholding
   REAL (pr)                 :: tau_eps_min, tau_eps_max
 
 
-  !Sptial Adaptive Epsilon variables based on S-A DDES model
+  !Sptial Adaptive Epsilon variables based on S-A DDES/IDDES model
   LOGICAL   :: do_Adp_Eps_DDES
+  LOGICAL   :: do_Adp_Eps_IDDES
   REAL (pr) :: eps_RANS, eps_LES
 
 
@@ -132,11 +133,15 @@ CONTAINS
     do_Adp_Eps_DDES = .FALSE. !default
     call input_logical ('do_Adp_Eps_DDES',          do_Adp_Eps_DDES,             'default',  ' do_Adp_Eps_DDES')
 
+    ! Spatial Adaptive Epsilon based on S-A IDDES model
+    do_Adp_Eps_IDDES = .FALSE. !default
+    call input_logical ('do_Adp_Eps_IDDES',          do_Adp_Eps_IDDES,             'default',  ' do_Adp_Eps_IDDES')
+
 
     Forcing_Type__AdpEpsSp = -1       !default
     do_varying_Goal        = .FALSE.  !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
-    IF (do_Adp_Eps_DDES) THEN
+    IF (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES) THEN
     call input_real    ('eps_RANS',        eps_RANS,         'stop',     ' eps_RANS')
     call input_real    ('eps_LES ',        eps_LES ,         'stop',     ' eps_LES ')
     call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
@@ -155,7 +160,7 @@ CONTAINS
 
     Interpolation_Order    = -1       
     !IF ( do_Adp_Eps_Spatial ) THEN
-    IF ( do_Adp_Eps_Spatial .AND. .NOT. do_Adp_Eps_DDES) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES)) THEN
     call input_integer ('Interpolation_Order',    Interpolation_Order,    'stop',     ' Interpolation_Order')
     ENDIF
 
@@ -262,7 +267,7 @@ CONTAINS
 
 
     !IF( do_Adp_Eps_Spatial ) THEN
-    IF ( do_Adp_Eps_Spatial .AND. .NOT. do_Adp_Eps_DDES) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES)) THEN
        IF ( (Interpolation_Order .NE. 1) .AND. (Interpolation_Order .NE. 3) ) THEN
           IF (par_rank.EQ.0) THEN
           PRINT *, 'Error ::   Unknown  Interpolation_Order'
@@ -650,6 +655,13 @@ END IF  !IF (  (IC_restart  ....
        IF (do_Adp_Eps_DDES) THEN
 
        u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+
+       ! Bounding Epsilon 
+       u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+       ELSE IF (do_Adp_Eps_IDDES) THEN
+
+       u(:,n_var_Epsilon) = u(:,n_var__AdpEpsSp)*eps_RANS + (1.0_pr - u(:,n_var__AdpEpsSp))*eps_LES
 
        ! Bounding Epsilon 
        u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )

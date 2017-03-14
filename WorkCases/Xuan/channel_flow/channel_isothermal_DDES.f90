@@ -497,6 +497,14 @@ CONTAINS
      ! Initialize fd for DDES model
      IF ( sgsmodel > sgsmodel_max .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
 
+     ! Initialize fd for IDDES model
+     IF ( sgsmodel > sgsmodel_max .AND. user_IDDES) THEN 
+        u(:, n_var_fdt) = 0.0_pr
+        u(:, n_var_fB) = 0.0_pr
+        u(:, n_var_fe) = 0.0_pr
+        u(:, n_var_fd_tilde) = 0.0_pr
+     END IF
+
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
      DO ie = 1, ne_local
@@ -1117,7 +1125,8 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
-    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props
+    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
+    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
@@ -1358,6 +1367,16 @@ END SUBROUTINE user_initial_conditions
            IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
          END DO
          CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
+       ELSE IF (user_IDDES) THEN
+         CALL nearest_wall_dist(nwlt, distance_t)
+         CALL get_local_h_phys (nwlt, h_phys)
+         CALL determine_h_phys_max(nwlt, h_phys_max)
+         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
+         DO i = 1, nwlt
+           IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
+         END DO
+
+         CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
        ELSE
          CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
        END IF
@@ -1568,8 +1587,10 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
 
     !variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
+      IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
+      IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
+    END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
@@ -2092,11 +2113,11 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys (nlocal, h_phys)
     h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
-    h_phys_max_max = MAXVAL( h_phys_max(:) )
-    h_phys_max_min = MINVAL( h_phys_max(:) )
-    CALL parallel_global_sum( REALMAXVAL=h_phys_max_max )
-    CALL parallel_global_sum( REALMINVAL=h_phys_max_min )       
-    IF (par_rank .EQ. 0) PRINT *, 'max(hmax) =', h_phys_max_max, 'min(hmax) =', h_phys_max_min
+    !h_phys_max_max = MAXVAL( h_phys_max(:) )
+    !h_phys_max_min = MINVAL( h_phys_max(:) )
+    !CALL parallel_global_sum( REALMAXVAL=h_phys_max_max )
+    !CALL parallel_global_sum( REALMINVAL=h_phys_max_min )       
+    !IF (par_rank .EQ. 0) PRINT *, 'max(hmax) =', h_phys_max_max, 'min(hmax) =', h_phys_max_min
     
   END SUBROUTINE determine_h_phys_max
 

@@ -65,6 +65,13 @@ MODULE URANS_compressible
   !INTEGER :: n_var_rd_tmp
   INTEGER :: n_var_fd
 
+  ! Spalart-Allmaras based IDDES model
+  LOGICAL :: user_IDDES
+  INTEGER :: n_var_fdt
+  INTEGER :: n_var_fB
+  INTEGER :: n_var_fe
+  INTEGER :: n_var_fd_tilde
+
 CONTAINS
 
   SUBROUTINE URANS_compressible_additional_vars( t_local, flag )
@@ -218,6 +225,13 @@ CONTAINS
         CALL register_var( 'fd', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
       END IF
 
+      IF(user_IDDES) THEN
+        CALL register_var( 'fdt', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'fB', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'fe', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'fd_tilde', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
 
       ! Reynolds Averaged integrated variables
       IF (saveReyAvgInt ) THEN
@@ -296,6 +310,12 @@ CONTAINS
       IF(user_DDES) THEN
         !n_var_rd_tmp = get_index('rd           ' )
         n_var_fd = get_index('fd           ' )
+      END IF
+      IF(user_IDDES) THEN
+        n_var_fdt = get_index('fdt           ' )
+        n_var_fB = get_index('fB           ' )
+        n_var_fe = get_index('fe           ' )
+        n_var_fd_tilde = get_index('fd_tilde           ' )
       END IF
       IF ( saveReyAvgInt ) THEN
         n_var_MT_avg = get_index('mutil_AVG')
@@ -496,6 +516,11 @@ CONTAINS
       user_DDES = .FALSE.
       call input_logical ('user_DDES', user_DDES, 'default', & 
                           'user_DDES: default is F. T to switch on Spalart-Allmaras based DDES model' )
+
+      ! IDDES model
+      user_IDDES = .FALSE.
+      call input_logical ('user_IDDES', user_IDDES, 'default', & 
+                          'user_IDDES: default is F. T to switch on Spalart-Allmaras based IDDES model' )
 
       mutil_init = 0.00001_pr
       call input_real ('mutil_init_SA',mutil_init,'default', &
@@ -2158,7 +2183,7 @@ CONTAINS
 
     INTEGER, INTENT(IN)  :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal) :: distance
-    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t ! true wall distance
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: fd
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
@@ -2199,5 +2224,162 @@ CONTAINS
     END IF
       
   END SUBROUTINE DDES_length_scale
+
+  FUNCTION cal_psi(nlocal, u_local, ne_local, props)
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN)  :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
+
+    REAL (pr), DIMENSION (nlocal)         :: chi, fv1, fv2, ft2, cal_psi
+    REAL (pr) :: C_w1, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min
+
+      C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
+
+      chi(:) = MAX(0.0_pr,u_local(:,n_var_MT)) / props(:)
+
+      fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
+
+      fv2(:) = 1.0_pr - chi(:)/(1.0_pr+chi(:)*fv1(:))
+
+      ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
+
+      cal_psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+
+!      chi_max = MAXVAL( chi(:) )
+!      chi_min = MINVAL( chi(:) )
+!      CALL parallel_global_sum( REALMAXVAL=chi_max )
+!      CALL parallel_global_sum( REALMINVAL=chi_min )       
+!      IF (par_rank .EQ. 0) PRINT *, 'max(chi) =', chi_max, 'min(chi) =', chi_min
+
+!      psi_max = MAXVAL( psi(:) )
+!      psi_min = MINVAL( psi(:) )
+!      CALL parallel_global_sum( REALMAXVAL=psi_max )
+!      CALL parallel_global_sum( REALMINVAL=psi_min )       
+!      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
+  END FUNCTION cal_psi
+
+  SUBROUTINE cal_fd_tilde_fe(nlocal, distance_t, mut, u_local, ne_local, h_phys_max, psi, fdt, fB, fd_tilde, fe)
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN)  :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)    :: mut
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
+
+    INTEGER :: i, k, j, j_df, wlt_type, face_type, idim
+    REAL (pr), DIMENSION (nlocal,dim)         :: v               ! velocity components
+    REAL (pr), DIMENSION (dim,nlocal,dim)     :: du, d2u         ! velocity gradients
+    REAL (pr), DIMENSION (nlocal)         :: temp                ! temperature
+    REAL (pr), DIMENSION (nlocal)         :: rdt, rdl, fdt, fB, fd_tilde, fe1, fe2, fe, psi
+    REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
+    REAL (pr), DIMENSION (nlocal)         :: alpha_tmp
+    REAL (pr) :: C_t = 1.63_pr, C_l = 3.55_pr
+    REAL (pr) :: sumv, tmp1, tmp2
+    REAL (pr) :: floor
+
+    floor = 1.e-12_pr
+
+    DO i = 1, dim
+        v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
+    END DO
+
+    temp(:) = (u_local(:,n_eng)-0.5_pr*SUM(u_local(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_local(:,n_den))/cv_in(Nspec)/u_local(:,n_den)/F_compress
+    ! constant viscosity
+    props(:) = mu_in(Nspec)  ! Nspec=1
+    ! variable viscosity
+    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+       props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+    END IF
+
+    CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    gradUsqr = 0.0_pr
+    DO idim = 1, dim
+      DO i = 1,dim
+        gradUsqr(:) = gradUsqr(:) + du(idim,:,i)*du(idim,:,i)
+      END DO
+    END DO
+
+!    sumv = SUM( gradUsqr(:) )
+!    CALL parallel_global_sum( REAL=sumv )
+!    IF (par_rank .EQ. 0) PRINT *, 'sum(gradUsqr) =', sumv
+
+    rdt(:) = mut(:) / (MAX( SQRT(gradUsqr(:)), 1.0e-10_pr )*u_local(:,n_den)*C3_RANS**2*MAX(distance_t(:),floor)**2)
+    rdl(:) = props(:) / (MAX( SQRT(gradUsqr(:)), 1.0e-10_pr )*u_local(:,n_den)*C3_RANS**2*MAX(distance_t(:),floor)**2)
+    fdt(:) = 1.0_pr - TANH((8.0_pr*rdt(:))**3)
+
+    fe2(:) = 1.0_pr - MAX( TANH((C_t**2*rdt(:))**3), TANH(C_l**2*rdl(:))**3 )
+
+    alpha_tmp(:) = 0.25_pr - distance_t(:)/h_phys_max(:)
+    fB(:) = MIN( 2.0_pr*EXP(-9.0_pr*(alpha_tmp(:))**2), 1.0_pr ) 
+
+    fd_tilde(:) = MAX( 1.0_pr - fdt(:), fB(:))
+
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                   IF (alpha_tmp(i) .GE. 0.0_pr) THEN 
+                     fe1(i) = 2.0_pr*EXP(-11.09_pr*(alpha_tmp(i))**2)
+                   ELSE
+                     fe1(i) = 2.0_pr*EXP(-9.0_pr*(alpha_tmp(i))**2)
+                   END IF
+
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+    
+    psi(:) = cal_psi(nlocal, u_local, ne_local, props)
+    fe(:) = MAX( fe1(:) - 1.0_pr, 0.0_pr ) * psi(:) * fe2(:)
+
+    !tmp1 = MAXVAL( psi(:) )
+    !tmp2 = MINVAL( psi(:) )
+    !CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    !CALL parallel_global_sum( REALMINVAL=tmp2 )
+    !IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', tmp1, 'min(psi) = ', tmp2
+
+    !tmp1 = MAXVAL( fe1(:) )
+    !tmp2 = MINVAL( fe1(:) )
+    !CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    !CALL parallel_global_sum( REALMINVAL=tmp2 )
+    !IF (par_rank .EQ. 0) PRINT *, 'max(fe1) =', tmp1, 'min(fe1) = ', tmp2
+
+    !tmp1 = MAXVAL( fe2(:) )
+    !tmp2 = MINVAL( fe2(:) )
+    !CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    !CALL parallel_global_sum( REALMINVAL=tmp2 )
+    !IF (par_rank .EQ. 0) PRINT *, 'max(fe2) =', tmp1, 'min(fe2) = ', tmp2
+
+  END SUBROUTINE cal_fd_tilde_fe
+
+  SUBROUTINE IDDES_length_scale(nlocal, distance, distance_t, h_phys, h_phys_max, nwall_dir, psi, fd_tilde, fe)
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN)  :: nlocal, nwall_dir
+    REAL (pr), DIMENSION (nlocal) :: distance
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t ! true wall distance
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)      :: h_phys
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: psi, fd_tilde, fe
+
+    REAL (pr), DIMENSION (nlocal) :: length_LES
+    REAL (pr) :: C_DES = 0.65_pr, C_w = 0.15_pr
+
+    IF(dim .EQ. 3) THEN
+      length_LES(:) = C_DES*psi(:)*MIN( MAX( C_w*distance_t(:), C_w*h_phys_max(:), h_phys(:, nwall_dir) ), h_phys_max(:) )
+      distance(:) = fd_tilde(:)*(1.0_pr + fe(:))*distance_t(:) + (1.0_pr - fd_tilde(:))*length_LES(:)
+    ELSE 
+      CALL error( 'IDDES is only applicable for 3D, i.e. dim =3.' )
+    END IF
+      
+  END SUBROUTINE IDDES_length_scale
 
 END MODULE URANS_compressible
