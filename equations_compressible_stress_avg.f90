@@ -48,8 +48,8 @@ MODULE equations_compressible
     n_eng_avg   = 0     ! Energy
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &     ! Momentum vector
-    n_spc_avg(:)        ! Species mass fraction array
     n_stress_avg(:), &  ! Reynolds stresses
+    n_spc_avg(:)        ! Species mass fraction array
 
   ! Public variables
 

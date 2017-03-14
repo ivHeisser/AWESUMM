@@ -489,7 +489,7 @@ CONTAINS
      END IF
 
      ! Initialize Cf and Yplus fields
-     IF ( sgsmodel > sgsmodel_max ) THEN
+     IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
      END IF
@@ -1341,7 +1341,7 @@ END SUBROUTINE user_initial_conditions
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
        Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
-       IF ( sgsmodel > sgsmodel_max ) THEN 
+       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
        END IF
 
