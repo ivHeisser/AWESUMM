@@ -2178,7 +2178,7 @@ CONTAINS
 
   END SUBROUTINE cal_fd
 
-  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, u_local, ne_local, fd, h_phys_max, props)
+  SUBROUTINE DDES_length_scale(nlocal, distance, distance_t, u_local, ne_local, fd, h_phys, h_phys_max, props)
     IMPLICIT NONE
 
     INTEGER, INTENT(IN)  :: nlocal, ne_local
@@ -2186,10 +2186,12 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: distance_t ! true wall distance
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)    :: u_local
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: fd
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)      :: h_phys
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: h_phys_max          ! max(delta_x, delta_y, delta_z)
     REAL (pr), DIMENSION (nlocal), INTENT(IN)             :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
     REAL (pr), DIMENSION (nlocal)         :: chi, fv1, fv2, ft2, psi
+    REAL (pr), DIMENSION (nlocal)         :: length_LES
     REAL (pr) :: C_w1, C_DES = 0.65_pr, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min
 
     IF(dim .EQ. 3) THEN
@@ -2206,11 +2208,11 @@ CONTAINS
 
       psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
 
-      chi_max = MAXVAL( chi(:) )
-      chi_min = MINVAL( chi(:) )
-      CALL parallel_global_sum( REALMAXVAL=chi_max )
-      CALL parallel_global_sum( REALMINVAL=chi_min )       
-      IF (par_rank .EQ. 0) PRINT *, 'max(chi) =', chi_max, 'min(chi) =', chi_min
+!      chi_max = MAXVAL( chi(:) )
+!      chi_min = MINVAL( chi(:) )
+!      CALL parallel_global_sum( REALMAXVAL=chi_max )
+!      CALL parallel_global_sum( REALMINVAL=chi_min )       
+!      IF (par_rank .EQ. 0) PRINT *, 'max(chi) =', chi_max, 'min(chi) =', chi_min
 
 !      psi_max = MAXVAL( psi(:) )
 !      psi_min = MINVAL( psi(:) )
@@ -2218,7 +2220,9 @@ CONTAINS
 !      CALL parallel_global_sum( REALMINVAL=psi_min )       
 !      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
 
-      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
+!      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
+      length_LES(:) = C_DES*psi(:)*(fd(:)*PRODUCT(h_phys(:,1:dim), DIM=2)**(1.0_pr/REAL(dim,pr)) + (1.0_pr - fd(:))*h_phys_max(:))
+      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - length_LES(:))
     ELSE 
       CALL error( 'DDES is only applicable for 3D, i.e. dim =3.' )
     END IF

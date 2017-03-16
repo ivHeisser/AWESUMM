@@ -30,9 +30,9 @@
 !-------------------------------------------------------!
 ! option to use MPI_ISend/IRecv instead of MPI_Alltoall !
 ! (1) DO irecv; DO isend; waitall; waitall
-!#define COMM_ONE2ONE_RKL
+#define COMM_ONE2ONE_RKL
 ! (2) circular isend-irecv; waitall; waitall
-!#define COMM_ONE2ONE_RKL_1
+#define COMM_ONE2ONE_RKL_1
 !-------------------------------------------------------!
 
 
