@@ -1929,45 +1929,45 @@ CONTAINS
        ! Calculate scl per component
        !
        mean = 0.0_pr
-       !DO ie=1,ne_local
-       !   !IF(l_n_var_adapt(ie)) THEN
-       !   !   ie_index = l_n_var_adapt_index(ie)
-       !   IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-       !      !tmpmax=MAXVAL ( u_loc(1:nlocal,ie_index) )
-       !      !tmpmin=MINVAL ( u_loc(1:nlocal,ie_index) )
-       !      tmpmax=MAXVAL ( u_loc(1:nlocal,ie) )
-       !      tmpmin=MINVAL ( u_loc(1:nlocal,ie) )
-       !      CALL parallel_global_sum(REALMAXVAL=tmpmax)
-       !      CALL parallel_global_sum(REALMINVAL=tmpmin)
-       !      mean(ie)= 0.5_pr*(tmpmax+tmpmin)
-       !   ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-       !      !tmpsum=SUM( u_loc(1:nlocal,ie_index) )
-       !      tmpsum=SUM( u_loc(1:nlocal,ie) )
-       !      tmpint=nlocal
-       !      CALL parallel_global_sum(REAL=tmpsum)
-       !      CALL parallel_global_sum(INTEGER=tmpint)
-       !      mean(ie)= tmpsum/REAL(tmpint,pr)
-       !   ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-       !      !tmpsum=SUM( u_loc(1:nlocal,ie_index)*dA )
-       !      tmpsum=SUM( u_loc(1:nlocal,ie)*dA )
-       !      CALL parallel_global_sum(REAL=tmpsum)
-       !      mean(ie)= tmpsum/ sumdA_global 
-       !   END IF
-       !   !END IF
-       !END DO
+       DO ie=1,ne_local
+          !IF(l_n_var_adapt(ie)) THEN
+          !   ie_index = l_n_var_adapt_index(ie)
+          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+             !tmpmax=MAXVAL ( u_loc(1:nlocal,ie_index) )
+             !tmpmin=MINVAL ( u_loc(1:nlocal,ie_index) )
+             tmpmax=MAXVAL ( u_loc(1:nlocal,ie) )
+             tmpmin=MINVAL ( u_loc(1:nlocal,ie) )
+             CALL parallel_global_sum(REALMAXVAL=tmpmax)
+             CALL parallel_global_sum(REALMINVAL=tmpmin)
+             mean(ie)= 0.5_pr*(tmpmax+tmpmin)
+          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+             !tmpsum=SUM( u_loc(1:nlocal,ie_index) )
+             tmpsum=SUM( u_loc(1:nlocal,ie) )
+             tmpint=nlocal
+             CALL parallel_global_sum(REAL=tmpsum)
+             CALL parallel_global_sum(INTEGER=tmpint)
+             mean(ie)= tmpsum/REAL(tmpint,pr)
+          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+             !tmpsum=SUM( u_loc(1:nlocal,ie_index)*dA )
+             tmpsum=SUM( u_loc(1:nlocal,ie)*dA )
+             CALL parallel_global_sum(REAL=tmpsum)
+             mean(ie)= tmpsum/ sumdA_global 
+          END IF
+          !END IF
+       END DO
        DO ie=1,ne_local
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
              !Xuan - 
-             !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
-             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie)) )
+             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
+             !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie)) )
              !Xuan end
              CALL parallel_global_sum( REALMAXVAL=scl(ie) )
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2 )
              !Xuan - 
-             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2 )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie))**2 )
              !Xuan end
              tmpint=nlocal
              CALL parallel_global_sum( REAL=scl(ie) )
@@ -1976,8 +1976,8 @@ CONTAINS
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
              !Xuan -
-             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
              !Xuan end
              CALL parallel_global_sum(REAL=scl(ie))
              scl(ie)=SQRT(scl(ie)/sumdA_global)
