@@ -2220,9 +2220,9 @@ CONTAINS
 !      CALL parallel_global_sum( REALMINVAL=psi_min )       
 !      IF (par_rank .EQ. 0) PRINT *, 'max(psi) =', psi_max, 'min(psi) =', psi_min
 
-!      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
-      length_LES(:) = C_DES*psi(:)*(fd(:)*PRODUCT(h_phys(:,1:dim), DIM=2)**(1.0_pr/REAL(dim,pr)) + (1.0_pr - fd(:))*h_phys_max(:))
-      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - length_LES(:))
+      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - C_DES*psi(:)*h_phys_max(:))
+!      length_LES(:) = C_DES*psi(:)*(fd(:)*PRODUCT(h_phys(:,1:dim), DIM=2)**(1.0_pr/REAL(dim,pr)) + (1.0_pr - fd(:))*h_phys_max(:))
+!      distance(:) = distance_t(:) - fd(:)*MAX(0.0_pr, distance_t(:) - length_LES(:))
     ELSE 
       CALL error( 'DDES is only applicable for 3D, i.e. dim =3.' )
     END IF
