@@ -223,6 +223,7 @@ PROGRAM wavelet_interpolation
           MAXVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1))
 
      WRITE (1) t
+     WRITE (1) prd
      CLOSE(1)
 
      ! clear the memory after READ SOLUTION

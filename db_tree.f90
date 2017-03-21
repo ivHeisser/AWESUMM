@@ -824,9 +824,8 @@ CONTAINS
 
 
 #ifdef INTEGER8_DEBUG_AR
-                      WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
+    WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
 #endif
-
     
     proc_l_ = 0
     proc_h_ = par_size-1

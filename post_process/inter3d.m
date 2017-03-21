@@ -1,4 +1,4 @@
-function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num,spm)
+function [u,x,y,z,nx,ny,nz,dim,time,periodic] = inter3d(file,eps,bounds,plot_component,j_range,station_num,spm)
      global POSTPROCESS_DIR
      
      OUTPUT_MODE = 1;
@@ -84,6 +84,10 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      
      % read time  
      time = fread(fid,1,'double');
+     
+     % read periodicity  
+     prd = fread(fid,3,'int32');
+     periodic = any(prd(1:dim));
      
      status = fclose(fid);
      fid=fopen('vorticity3','w');

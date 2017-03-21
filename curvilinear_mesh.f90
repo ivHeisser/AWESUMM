@@ -127,7 +127,7 @@ CONTAINS
     END IF
 
     IF (ALLOCATED(Jij_map)) DEALLOCATE(Jij_map); ALLOCATE(Jij_map(dim,dim))
-    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
@@ -403,169 +403,6 @@ CONTAINS
 
   END FUNCTION form_linear_jacobian
 
-!!$  SUBROUTINE check_periodic_linerity( x_comp, nlocal, t_local, mapping_function )
-!!$    USE precision
-!!$    USE wlt_trns_mod 
-!!$    USE parallel 
-!!$    USE curvilinear
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT(IN) :: nlocal
-!!$    INTEGER :: i, j, k
-!!$    REAL (pr), INTENT(IN) :: t_local
-!!$    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
-!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_low, x_high
-!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_diff, x_diff_linear
-!!$    INTERFACE
-!!$       FUNCTION mapping_function ( xlocal, nlocal, t_local )
-!!$         USE curvilinear
-!!$         USE wlt_vars!, ONLY: dim 
-!!$         IMPLICIT NONE
-!!$         INTEGER, INTENT (IN) :: nlocal
-!!$         REAL (pr), INTENT (IN) :: t_local
-!!$         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
-!!$       END FUNCTION mapping_function
-!!$    END INTERFACE
-!!$
-!!$    DO j = 1, dim
-!!$       IF(transform_dir(j)*prd(j) .EQ. 1) THEN
-!!$          x_low       = x_comp
-!!$          x_high      = x_comp
-!!$          x_low(:,j)  = xyzlimits(1,j)
-!!$          x_high(:,j) = xyzlimits(2,j)
-!!$          x_low  = mapping_function ( x_low, nlocal, t_local )
-!!$          x_high = mapping_function ( x_high, nlocal, t_local )
-!!$          x_diff = x_high - x_low
-!!$          !=====================
-!!$          x_low       = x_comp
-!!$          x_high      = x_comp
-!!$          x_low(:,j)  = xyzlimits(1,j)
-!!$          x_high(:,j) = xyzlimits(2,j)
-!!$          x_low  = linear_mapping ( x_low, nlocal, t_local )
-!!$          x_high = linear_mapping ( x_high, nlocal, t_local )
-!!$          x_diff_linear = x_high - x_low
-!!$          PRINT *, 'maxval=', MAXVAL(ABS(x_diff-x_diff_linear))
-!!$          IF(MAXVAL(ABS(x_diff-x_diff_linear)) > 1.E-12_pr) THEN
-!!$             DO i = 1, dim
-!!$                DO k=1,nlocal 
-!!$                   IF(ABS(x_diff(k,i)-x_diff_linear(k,i)) > 1.E-12_pr) THEN
-!!$                      WRITE(*,'("i=",I2,", k=",I4," x_comp =",E12.5,", x_low=",E12.5,", x_high=",E12.5)') i, k, x_comp(k,i), x_low(k,i), x_high(k,i)
-!!$                      WRITE(*,'("x_diff=",E12.5," x_diff_linear=",E12.5,", diff=",E12.5)') x_diff(k,i),x_diff_linear(k,i), ABS(x_diff(k,i)-x_diff_linear(k,i))
-!!$                   END IF
-!!$                END DO
-!!$             END DO
-!!$             IF(par_rank .EQ. 0) WRITE(*,'("ERROR: the periodic boundary conditions are not linear, which are not supported. The program will STOP")')
-!!$             STOP
-!!$          END IF
-!!$       END IF 
-!!$    END DO
-!!$    
-!!$    PAUSE
-!!$
-!!$  END SUBROUTINE check_periodic_linerity
-!!$
-!!$  FUNCTION linear_mapping( x_comp, nlocal, t_local )
-!!$    USE precision
-!!$    USE wlt_trns_mod 
-!!$    USE parallel 
-!!$    USE curvilinear
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT(IN) :: nlocal
-!!$    INTEGER :: i, j, k, r, step
-!!$    REAL (pr), INTENT(IN) :: t_local
-!!$    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(INOUT)  :: x_comp
-!!$    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: linear_mapping
-!!$    REAL (pr), DIMENSION(1:nlocal)                    :: prod
-!!$    REAL (pr) :: relative_location
-!!$
-!!$    !setting up computational box
-!!$    linear_mapping(:,:) = 0.0_pr
-!!$    DO i = 0, 2**dim -1
-!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
-!!$       prod(:) = 1.0_pr
-!!$       DO k = 1, dim
-!!$          !prod(:) = prod(:) * Lagrange_interpolant (x_comp(:,k),x_comp_box(0:2**(k-1)-1:2**(k-1),k), ixyz_box(k), nlocal, 1) 
-!!$          prod(:) = prod(:) * Lagrange_interpolant (x_comp(:,k),xyzlimits(1:2,k), ixyz_box(k), nlocal, 1)
-!!$       END DO
-!!$       DO j = 1, dim
-!!$          linear_mapping(:,j) = linear_mapping(:,j) + x_phys_box(i,j) * prod(:)
-!!$       END DO
-!!$    END DO
-!!$
-!!$  END FUNCTION linear_mapping
-!!$
-!!$  SUBROUTINE setup_linear_mapping( t_local, mapping_function )
-!!$    USE precision
-!!$    USE wlt_trns_mod 
-!!$    USE parallel 
-!!$    USE curvilinear
-!!$    IMPLICIT NONE
-!!$    REAL (pr), INTENT(IN) :: t_local
-!!$    INTEGER :: i, j
-!!$    INTERFACE
-!!$       FUNCTION mapping_function ( xlocal, nlocal, t_local )
-!!$         USE curvilinear
-!!$         USE wlt_vars!, ONLY: dim 
-!!$         IMPLICIT NONE
-!!$         INTEGER, INTENT (IN) :: nlocal
-!!$         REAL (pr), INTENT (IN) :: t_local
-!!$         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
-!!$       END FUNCTION mapping_function
-!!$    END INTERFACE
-!!$   
-!!$    IF (.NOT.ALLOCATED(i_p_box))        ALLOCATE(i_p_box(0:dim))
-!!$    IF (.NOT.ALLOCATED(ixyz_box))       ALLOCATE(ixyz_box(dim))
-!!$    IF (.NOT.ALLOCATED(x_comp_box))     ALLOCATE(x_comp_box(0:2**dim-1,dim))
-!!$    IF (.NOT.ALLOCATED(x_phys_box))     ALLOCATE(x_phys_box(0:2**dim-1,dim))
-!!$    IF (.NOT.ALLOCATED(x_phys_box_aux)) ALLOCATE(x_phys_box_aux(0:2**dim-1,dim))
-!!$
-!!$    i_p_box(0) = 1
-!!$    DO i = 1, dim
-!!$       i_p_box(i) = i_p_box(i-1) * 2
-!!$    END DO
-!!$
-!!$    !setting up computational box
-!!$    DO i = 0, 2**dim -1
-!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
-!!$       DO j = 1, dim
-!!$          x_comp_box(i,j) = xyzlimits(1+ixyz_box(j),j)
-!!$       END DO
-!!$    END DO
-!!$    x_phys_box  = mapping_function ( x_comp_box, 2**dim, t_local )
-!!$
-!!$    DO i = 0, 2**dim -1
-!!$       ixyz_box(1:dim) = INT(MOD(i,i_p_box(1:dim))/i_p_box(0:dim-1))
-!!$       WRITE(*,'("i=",I2," ixyz=",I2,", ",I2,", ",I2)') i, ixyz_box(1:dim)
-!!$       WRITE(*,'("x_comp_box=",E12.5,", ",E12.5,", ",E12.5)') x_comp_box(i,1:dim)
-!!$       WRITE(*,'("x_phys_box=",E12.5,", ",E12.5,", ",E12.5)') x_phys_box(i,1:dim)
-!!$    END DO
-!!$     
-!!$    DO j = 1, dim
-!!$       WRITE(*,'("j=",I2," xyzlimits =",E12.5,", ",E12.5)')  j, xyzlimits(1:2,j)
-!!$       WRITE(*,'("j=",I2," x_comp_box=",E12.5,", ",E12.5)') j, x_comp_box(0:2**(j-1):2**(j-1),j)
-!!$    END DO
-!!$
-!!$  END SUBROUTINE setup_linear_mapping
-!!$
-!!$  FUNCTION Lagrange_interpolant (xlocal, x_nodes, node, nlocal, n_nodes)
-!!$    USE precision
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT (IN) :: node, nlocal, n_nodes
-!!$    REAL (pr), DIMENSION(nlocal), INTENT (IN)  :: xlocal
-!!$    REAL (pr), DIMENSION(0:n_nodes), INTENT (IN) :: x_nodes
-!!$    INTEGER :: i
-!!$    REAL (pr), DIMENSION(nlocal) :: Lagrange_interpolant
-!!$
-!!$    Lagrange_interpolant(:) = 1.0_pr
-!!$    DO i = 0, node-1
-!!$       Lagrange_interpolant(:) = Lagrange_interpolant(:) * ( ( xlocal(:) - x_nodes(i) ) / ( x_nodes(node) - x_nodes(i) ) )
-!!$    END DO
-!!$    DO i = node+1,n_nodes
-!!$       Lagrange_interpolant(:) = Lagrange_interpolant(:) * ( ( xlocal(:) - x_nodes(i) ) / ( x_nodes(node) - x_nodes(i) ) )
-!!$    END DO
-!!$
-!!$  END FUNCTION Lagrange_interpolant
-
-
   FUNCTION  periodized_mapping( x_comp, nlocal, t_local, mapping_function )
     USE precision
     USE wlt_trns_mod 
@@ -591,7 +428,7 @@ CONTAINS
 
     periodized_mapping = mapping_function( x_comp, nlocal, t_local )
 
-    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
 
        Jij_linear = form_linear_jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
     

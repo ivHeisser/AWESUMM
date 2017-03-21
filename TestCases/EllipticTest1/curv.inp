@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'o-mesh_ellipse.'
+file_gen   = 'o-mesh_ellipse_parallel.'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/o-mesh.p0.res'
@@ -24,10 +24,30 @@ IC_SINGLE_LOOP          = T    # if T grid is adapted on ICs just once
 do_Sequential_run       = F
 #***************************************************************************************
 
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  = F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth  = 0      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       4 Zoltan library, Hilbert Space-Filling Curve
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+domain_imbalance_tol = 0.1,0.85,0.95
+###############################################################################################################################################################
+
+
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min =   0.1, -0.2, -1.0 	                #  XMIN, YMIN, ZMIN, etc
-coord_max =   1.1,  1.6,  1.0		 	#  XMAX, YMAX, ZMAX, etc
+coord_min =   0.1, -0.65, -1.0 	                #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.1,  1.15,  1.0		 	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -0.11e+10, -0.5e+10, -1e+10,  # XMINzone, default to -1.0e12
 coord_zone_max =  1.09e+10,  0.5e+10 , 1e+10 ,	# XMAXzone, default to 1.0e12
@@ -40,7 +60,7 @@ Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 
-M_vector 	 =  5, 5, 5	#  Mx, My, Mz
+M_vector 	 =  5, 7, 5	#  Mx, My, Mz
 j_mn_init  = 2             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  4 force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  4 J_MN

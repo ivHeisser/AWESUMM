@@ -101,20 +101,41 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         for i=1:casefoldersup
             cd('..')
         end
-        [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
+        [u_var,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
         if curvilinear == 1
-            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
-            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            [Xp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            if prd == 1
+                [J11,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J11',j_range,station_num,spm);
+                [J21,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J21',j_range,station_num,spm);
+                [J12,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J12',j_range,station_num,spm);
+                [J22,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J22',j_range,station_num,spm);
+                [X,Y,Z]=meshgrid(x,y,z);
+                Xp = Xp + J11 .* (X - min(x)) + J12 .* (Y - min(y));
+                Yp = Yp + J21 .* (X - min(x)) + J22 .* (Y - min(y));
+            end
             if dim == 3
-                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                [Zp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                if prd == 1
+                    [J31,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J31',j_range,station_num,spm);
+                    [J32,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J32',j_range,station_num,spm);
+                    [J13,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J13',j_range,station_num,spm);
+                    [J23,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J23',j_range,station_num,spm);
+                    [J33,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J33',j_range,station_num,spm);
+                    Xp = Xp + J13 .* (Z - min(z));
+                    Yp = Yp + J23 .* (Z - min(z));
+                    Zp = Zp + J31 .* (X - min(x)) + J32 .* (Y - min(y)) + J33 .* (Z - min(z));
+                end
             end
         else
             Xp = x; 
             Yp = y;
             Zp = z;
         end
-        %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
-        %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
+       
+        
+        %[ux,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
+        %[uy,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);
          
         
@@ -281,14 +302,33 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         
         if curvilinear == 1
             j_range = [0 20];
-            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
-            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            [Xp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            if prd == 1
+                [J11,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J11',j_range,station_num,spm);
+                [J21,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J21',j_range,station_num,spm);
+                [J12,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J12',j_range,station_num,spm);
+                [J22,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J22',j_range,station_num,spm);
+                [X,Y,Z]=meshgrid(x,y,z);
+                Xp = Xp + J11 .* (X - min(x)) + J12 .* (Y - min(y));
+                Yp = Yp + J21 .* (X - min(x)) + J22 .* (Y - min(y));
+            end
             Xpmin=min(Xp(:));
             Xpmax=max(Xp(:));
             Ypmin=min(Yp(:));
             Ypmax=max(Yp(:));
             if dim == 3
-                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                [Zp,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                if prd == 1
+                    [J31,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J31',j_range,station_num,spm);
+                    [J32,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J32',j_range,station_num,spm);
+                    [J13,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J13',j_range,station_num,spm);
+                    [J23,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J23',j_range,station_num,spm);
+                    [J33,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'J33',j_range,station_num,spm);
+                    Xp = Xp + J13 .* (Z - min(z));
+                    Yp = Yp + J23 .* (Z - min(z));
+                    Zp = Zp + J31 .* (X - min(x)) + J32 .* (Y - min(y)) + J33 .* (Z - min(z));
+                end
                 Zpmin=min(Zp(:));
                 Zpmax=max(Zp(:));
             end

@@ -124,8 +124,11 @@ PROGRAM res2vis
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
 #endif     
 
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 0', ' n_var=', n_var 
      
-     
+     PRINT *, 'u_varible_names:', u_variable_names
+
      !n_var = SIZE(u_variable_names(:))     ! ERIC: This should be set after reading the solution
      IF ( n_var .LE. 0 ) CALL error("In code1: n_var is an invalid value")
 
@@ -150,6 +153,10 @@ PROGRAM res2vis
      u_variable_names_tmp(:) = ' '
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
      
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 1', ' n_var=', n_var 
+     
+
      IF (ADD_LEVEL) THEN
         CALL set_variable_name_format()
         !WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
@@ -174,12 +181,15 @@ PROGRAM res2vis
         END DO
      END IF
      
-     
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 2', ' n_var=', n_var 
      
      ! filter wavelet coefficients before the transform
      ! ( operates with indx_DB and u )
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
  
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 3', ' n_var=', n_var 
      
      ! perform inverse wavelet transform if required
      ! ( make all the required initializations;
@@ -188,22 +198,20 @@ PROGRAM res2vis
      !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
      !   tree to be saved for DB=db_tree and non-periodic case
      SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
-
-     
+ 
      ! IN SERIAL   :   The Only Call  (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  ) + (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
      ! IN PARALLEL :   First Call     (  pre_init_DB  >>  init_DB_tree_aux  >>  parallel_domain_decompose  &  DB_declare_globals  )  Only limited functionality
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.TRUE. )
      
-     
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 4', ' n_var=', n_var 
+    
      IF (par_rank.EQ.0.AND.debug_level.GT.0) THEN
         WRITE (*,'("------------------------------------ proc #", I5)') par_rank
         DO i=1,n_var
            WRITE (*,'("MIN/MAX(u_out(1:nwlt,",I2,")) = ",2E17.10)') i, MINVAL(u(1:nwlt,i)), MAXVAL(u(1:nwlt,i))
         END DO
      END IF
-
-
-
 
 
      ! find maximum level of the data to visualize
@@ -235,7 +243,9 @@ PROGRAM res2vis
                                                                  ! ERIC: verify
                                                                  ! this flag 
 
-                                                   
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 5', ' n_var=', n_var 
+                                                      
      ! Second Call   (  init_DB  +  c_wlt_trns_mask for DB_TYPE_LINES  +  may DB_finalize  )
      ! This will read the p*.res files
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, do_pre_init_DB=.FALSE. )
@@ -253,7 +263,9 @@ PROGRAM res2vis
      
      !WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
      
-     
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 6', ' n_var=', n_var 
+       
      ! set variable names and real coordinates inside visualization tree;
      ! wlt tree has 2 integer values (by NvecI_DB in db_tree.f90) which may be
      ! overwritten by level and domain values in visualization tree
@@ -282,7 +294,8 @@ PROGRAM res2vis
              TRIM(ADJUSTL(u_variable_names_tmp(i))), LEN(TRIM(ADJUSTL(u_variable_names_tmp(i)))) )
      END DO
 
-
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 7', ' n_var=', n_var 
      
      ! add all significant nodes;
      ! make the data non-periodic if EXPAND_DATA is true;
@@ -323,9 +336,10 @@ PROGRAM res2vis
      ELSE
         itmp = 0
      END IF
+
+     PRINT *, '?????????????????????????????????????????????????????', ' par_rank=', par_rank
+     PRINT *, 'HERE 8', ' n_var=', n_var 
      
-
-
 
      ! write input file name as a comment (will not have effect on PLOT3D files)
      ! and set number of variables to print into vtk/cgns/plot3d/xmgr file

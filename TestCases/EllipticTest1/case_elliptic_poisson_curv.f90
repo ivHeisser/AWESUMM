@@ -310,7 +310,7 @@ CONTAINS
             + (xp(:,1)**2/nu_loc(1)**2-1.0_pr/nu_loc(1)) &
             * exp(-0.5_pr*xp(:,1)**2/nu_loc(1) ) 
     ELSE IF (dim == 2 ) THEN
-       f(:,n_var_scalar) = ((x_loc(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x_loc(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
+       f(:,n_var_scalar) =0.0_pr * ((x_loc(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x_loc(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
             * exp(-0.5_pr*((x_loc(:,1)-x0_loc(1))**2+(x_loc(:,2)-x0_loc(2))**2)/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2) ) ) 
