@@ -8,7 +8,7 @@ MODULE user_case_db
   ! or that are needed for vector derivatives.
   !
   !INTEGER , PARAMETER :: n_var_db =  1  !3d
-  INTEGER , PARAMETER :: n_var_db = 10    !2d
+  INTEGER , PARAMETER :: n_var_db = 20    !2d
   INTEGER , PARAMETER :: n_ivar_db =  2
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
 

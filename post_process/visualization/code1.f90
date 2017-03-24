@@ -108,7 +108,7 @@ PROGRAM res2vis
      
      !!CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
      !!     EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
-     IF ( IC_RES_VERSION .EQ. 5 ) THEN         
+     IF ( IC_RES_VERSION .EQ. 5 ) THEN     
          CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_TRUE,  VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
      ELSE
 #ifdef MULTIPROC     
@@ -226,6 +226,7 @@ PROGRAM res2vis
      
 #ifdef MULTIPROC
      DO_APPEND = .TRUE.                            !AR 10/22/2013!     !!!!!!!! NOT SURE   ---  .TRUE.  or  .FALSE.    In AdaptiveSpectrum  .TRUE. is working!
+
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &

@@ -897,8 +897,26 @@ CONTAINS
        PRINT *, 't =',t
        PRINT *, 'dt=',dt
     END IF
-
-
+!!$
+!!$    !OLEG: parallel res2vis fix
+!!$    ! save variables based on n_var_save_index
+!!$    DO ie = 1, n_var
+!!$       IF( n_var_save(ie) ) THEN
+!!$          IF (verb.GE.1) THEN
+!!$             IF (verb.EQ.1) THEN            ! (verb==1) - print at rank 0 only
+!!$                IF (par_rank.EQ.0) THEN
+!!$                   WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
+!!$                END IF
+!!$             ELSE                           ! (verb>=2) - print at all processors
+!!$                WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
+!!$             END IF
+!!$          END IF
+!!$          
+!!$          num_4 = LEN(u_variable_names(ie))
+!!$          CALL RES_WRITE( 'i1', u_variable_names(ie), num_4 )  ! u_variable_names(ie)
+!!$          CALL RES_WRITE( it_2, ie, 1_4 )                      ! ie
+!!$       END IF
+!!$    END DO
 
     CALL close_res_file( res_file_out )
 
@@ -1140,15 +1158,15 @@ CONTAINS
   !
   SUBROUTINE read_solution ( scl, filename, do_read_all_vars, do_read_commonfile, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
                              CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
-    USE PRECISION   ! (pr)
-    USE pde         ! u_variable_names
+    USE PRECISION        ! (pr)
+    USE pde              ! u_variable_names
     USE variable_mapping ! u_variable_names
-    USE sizes       ! nwlt
-    USE io_3D_vars  ! IC _restart _mode
-    USE debug_vars  ! error
+    USE sizes            ! nwlt
+    USE io_3D_vars       ! IC _restart _mode
+    USE debug_vars       ! error
     USE parallel
     USE error_handling
-!!$    USE field              ! u ---DEBUG
+!!$    USE field             ! u ---DEBUG
 !!$    USE wlt_trns_mod       ! ---DEBUG
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -1177,7 +1195,7 @@ CONTAINS
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
     REAL (pr), POINTER :: utmp(:,:), uold(:,:)         ! buffers for u array rearranging
     INTEGER, POINTER :: olen(:,:,:,:)        ! old length buffer for index_DB
-    
+
     !============== GENERAL SECTION BEGIN =========================================================
     verb_level_local = 1                            ! default - do print short output
     IF (PRESENT(VERBLEVEL)) &
@@ -1201,13 +1219,21 @@ CONTAINS
     NULLIFY (uold)
     NULLIFY (olen)
 
+    PRINT *,'****************** here-here-here 0 ****************************'
+    PRINT *, 'n_var =', n_var
+
+    PRINT *, 'SIZE(u_variable_names)=', SIZE(u_variable_names)
+    PRINT *, 'IC_RES_VERSION=', IC_RES_VERSION, ' do_read_commonfile=', do_read_commonfile
+    PRINT *,'<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
+       
+       PRINT *, 'SIZE(u_variable_names)=', SIZE(u_variable_names)
 
        IF (do_exact) THEN
           !IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
-          read_all_vars = .TRUE.                                          ! reset flags
+          read_all_vars = .TRUE.                                           ! reset flags
           !! why do we do this !!!!!!!!!!!!!!!
           !!  IC_restart = .FALSE.                                            ! ...
           !! why do we do this !!!!!!!!!!!!!!!
@@ -1222,7 +1248,11 @@ CONTAINS
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
-    !PRINT *, 'u_variable_names 0:',u_variable_names( : )
+    PRINT *,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>'
+    PRINT *, 'u_variable_names 0:',u_variable_names( : )
+    PRINT *, 'SIZE(u_variable_names)=', SIZE(u_variable_names)
+
+
 
     IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
     IF (par_rank.EQ.0) THEN 
@@ -1234,7 +1264,9 @@ CONTAINS
     END IF
     !============== GENERAL SECTION END ===========================================================
 
-    
+    PRINT *,'****************** here-here-here 1 ****************************'
+    PRINT *, 'n_var =', n_var
+
     !-----------------------------------------
     ! Read domain decomposition related data:
     ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
@@ -1264,9 +1296,13 @@ CONTAINS
        END IF
     END IF
 
-    IF (do_postprocess_preinitdb .OR. do_read_commonfile)  RETURN
-    
+    PRINT *,'****************** here-here-here 2 ****************************'
+    PRINT *, 'n_var =', n_var
 
+    PRINT *, 'do_postprocess_preinitdb=', do_postprocess_preinitdb, ' do_read_commonfile=', do_read_commonfile
+    
+    PRINT *,'****************** here-here-here 3 ****************************'
+    PRINT *, 'n_var =', n_var
 
 
     !-----------------------------------------
@@ -1281,9 +1317,11 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'fntr in read_solution', IC_par_size )
           ! set fntr - which files to read
           CALL parallel_set_files_to_read (fntr, IC_mxyz_global, IC_prd_global)
-
        END IF
     END IF
+
+    PRINT *,'****************** here-here-here 4 ****************************'
+    PRINT *, 'n_var =', n_var
 
     IF (verb_level_local.GE.2) PRINT *, IC_RES_VERSION, local_PART_READ, do_read_commonfile, do_postprocess_preinitdb, IC_par_size, IC_restart
 
@@ -1303,6 +1341,8 @@ CONTAINS
        IF (par_rank.EQ.0)   WRITE (*, '("Reading Solution file(s):        ",A,".p*.res   by ",I6," processes")') TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), par_size
     END IF
 
+    PRINT *,'****************** here-here-here 5 ****************************'
+    PRINT *, 'n_var =', n_var
 
     
     !-------------- parallel reading --------------
@@ -1319,10 +1359,17 @@ CONTAINS
        IF (IC_par_size.EQ.1) IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//'.p0.res'
     END IF
 
+    PRINT *,'****************** here-here-here 6 ****************************'
+    PRINT *, 'n_var =', n_var
 
     DO IC_par_rank = 0,IC_par_size-1
        curparrank = IC_par_rank
-       IF (fntr(IC_par_rank+1)) THEN
+       PRINT *,'****************** here-here-here 6.0.1 ****************************'
+       PRINT *, 'IC_par_rank=',IC_par_rank
+       PRINT *, 'fntr is associated:', ASSOCIATED(fntr)
+       PRINT *,'****************** here-here-here 6.0.2 ****************************'
+       IF (ASSOCIATED(fntr) .AND. fntr(IC_par_rank+1)) THEN
+          PRINT *,'****************** here-here-here 6.0.3 ****************************'
           IF (do_append) THEN ! <<---------------------------------- multiple files mode
              ! set the processor string for every restart file
              IC_par_rank_str = ''       
@@ -1335,57 +1382,85 @@ CONTAINS
              IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, &
                   TRIM( &
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
-                  )
-             
+                  )             
              IF ( IC_RES_VERSION .EQ. 5 ) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
+                PRINT *,'****************** here-here-here 6.1 ****************************'
+                PRINT *, 'n_var =', n_var
                 CALL read_solution_aux_2( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
                   read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
+                PRINT *,'****************** here-here-here 6.2 ****************************'
+                PRINT *, 'n_var =', n_var
              ELSE
+                PRINT *,'****************** here-here-here 6.3 ****************************'
+                PRINT *, 'n_var =', n_var
                 CALL read_solution_aux_1( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
                   read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
+                PRINT *,'****************** here-here-here 6.4 ****************************'
+                PRINT *, 'n_var =', n_var
              END IF
-             
           ELSE                ! <<---------------------------------- single file mode
              IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
              IF ( IC_RES_VERSION .EQ. 5 ) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
+                PRINT *,'****************** here-here-here 6.5 ****************************'
+                PRINT *, 'n_var =', n_var
                 CALL read_solution_aux_2( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
+                PRINT *,'****************** here-here-here 6.6 ****************************'
+                PRINT *, 'n_var =', n_var
              ELSE
+                PRINT *,'****************** here-here-here 6.7 ****************************'
+                PRINT *, 'n_var =', n_var
                 CALL read_solution_aux_1( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
+                PRINT *,'****************** here-here-here 6.8 ****************************'
+                PRINT *, 'n_var =', n_var
              END IF
              EXIT
           END IF
           IF (ierr.NE.0 ) CALL error ('Error while reading solution file')
        END IF
-    END DO
+       PRINT *,'****************** here-here-here 6.0.5 ****************************'
+   END DO
     
-    
+
+    PRINT *,'****************** here-here-here 7 ****************************'
+    PRINT *, 'n_var =', n_var
+       
 #ifdef VIS_IO3D        
-    ! For rs2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
+    ! For res2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
     ! SUBROUTINE read_solution_free(...), which is called at end of the loop through data files, will DEALLOCATE both IC_par_proc_tree(:) & IC_Nwlt_per_Tree(:).
-    !!$PRINT *,' #ifdef VIS_IO3D'
+!!$    PRINT *,' #ifdef VIS_IO3D'
+    PRINT *,'****************** here-here-here 8 ****************************'
+    PRINT *, 'n_var =', n_var
 #else
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+    PRINT *,'****************** here-here-here 9 ****************************'
+    PRINT *, 'n_var =', n_var
 #endif
     IF (ASSOCIATED(utmp)) DEALLOCATE (utmp)
     IF (ASSOCIATED(uold)) DEALLOCATE (uold)
     IF (ASSOCIATED(olen)) DEALLOCATE (olen)
     IF (ASSOCIATED(fntr)) DEALLOCATE (fntr)
+    PRINT *,'****************** here-here-here 10 ****************************'
+    PRINT *, 'n_var =', n_var
+
     RETURN
     ! error in IC_par_rank conversion
 1   CALL error ('Error in IC_par_rank conversion: set an appropriate value for par_LENSTR1 in parallel.f90 and recompile')
+
+    PRINT *,'****************** here-here-here 11 ****************************'
+    PRINT *, 'n_var =', n_var
 
   END SUBROUTINE read_solution
 
@@ -1596,6 +1671,7 @@ CONTAINS
        CALL error
     END IF
     
+    PRINT *,'&&&&&&&&&&&&&&&&&&&&&&  HERE 0 &&&&&&&&&&&&&&&&&&&&&&&&&&&&&&'
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
@@ -1788,14 +1864,12 @@ CONTAINS
       !CALL set_n_integrated ( n_integrated_tmp )  ! Instead, the first n_integrated_tmp variables will be set as integrated !ERIC: but names are only populated with read_all_vars
     END IF
     
-    
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
        CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
     END IF
 
-    
     ! this is pure restart
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
        PRINT *, 'Mxyz from input file  :' ,mxyz
@@ -2063,7 +2137,7 @@ CONTAINS
           CALL RES_READ( it_2, u_slot, 1_4 )
 
           found = .FALSE.
-          !PRINT *, 'u_variable_names 1:',u_variable_names( : ), tmp_name_str
+          PRINT *, 'u_variable_names 1:',u_variable_names( : ), tmp_name_str
 
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
@@ -2096,7 +2170,7 @@ CONTAINS
              CALL RES_READ( rt_2, u_dummy, num_4 )
              IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
           END IF
-          !PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
+          PRINT *, 'u_variable_names 2:',u_variable_names( : ), tmp_name_str
        END DO
        scl_global = scl
        DO ie = 1,  n_var
@@ -2105,7 +2179,7 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       !PRINT *, 'u_variable_names 3:',u_variable_names( : ), tmp_name_str
+       PRINT *, 'u_variable_names 3:',u_variable_names( : ), tmp_name_str
 
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
@@ -2134,9 +2208,6 @@ CONTAINS
           !find if this variable is requested in u_variable_names
           i=1; found = .FALSE.
           DO WHILE ( .NOT. found .AND. i <= len_uvars )  ! Cycle through all currently setup vars, breaking when the one in the resfile (u_slot) is found 
-             !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             !PRINT *, 'u_variable_names 4:',u_variable_names( : ), tmp_name_str
-
              IF( do_read_all_vars ) THEN !.OR. &
                 found = .TRUE. 
                 num_found = num_found+1
@@ -2148,8 +2219,8 @@ CONTAINS
              ELSE
                 i = i+1
              END IF
-             !PRINT *,' found i', found, i
-             !PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
+             PRINT *,' found i', found, i
+             PRINT *, 'u_variable_names 5:',u_variable_names( : ), tmp_name_str
           END DO
           IF( .NOT. found ) THEN ! Seach for IC mapped names
              i=1; found = .FALSE.
@@ -2181,7 +2252,7 @@ CONTAINS
              !
              u_slot = len_uvars
              IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
-             !IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
+             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'u_variable_names2  : ', u_variable_names
           END IF
 
           num_4 = nwlt_tmp
@@ -2210,9 +2281,7 @@ CONTAINS
        !check that we got all the variables requested
        IF( .NOT. done .AND. IC_restart ) &
             CALL error ('Error in reading in some variables')
-
        IF( do_read_all_vars ) CALL setup_mapping()
-       
     END IF
     ! --------------------------- end ---------------------------
     ! ---------------------------- U ----------------------------
@@ -2232,12 +2301,6 @@ CONTAINS
 
   END SUBROUTINE read_solution_aux_1
   
-  
-  
-  
-    
-  
-
   !--------------------------------------------------------------------------------------------
   ! read .res file in a format as of 09/01/2011 .res endian independent
   !
@@ -2323,6 +2386,7 @@ CONTAINS
 !#ifdef INTEGER8_DEBUG_AR
     INTEGER           :: counter_tmp                              ! loop counter for 'read indx_DB'
 !#endif
+
     IF (ASSOCIATED(IC_mxyz_global)) DEALLOCATE( IC_mxyz_global)
     IF (ASSOCIATED(IC_prd_global))  DEALLOCATE( IC_prd_global) 
     NULLIFY(IC_mxyz_global)  
@@ -2344,8 +2408,6 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD))  do_clean_ic_dd = CLEAN_IC_DD
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
 
-    
-
     ! open .res file for reading
     ! check tree-c/io.h for details
     IF (par_rank.EQ.0) &
@@ -2357,6 +2419,7 @@ CONTAINS
        RETURN
     END IF
     ierr = 0
+
 
     IF (par_rank.EQ.0) THEN
        ! set integer and real types for RES_READ
@@ -2381,7 +2444,6 @@ CONTAINS
        IF (i.NE.dim) CALL error ('unsupported: different dimension in .res and .inp files')
     END IF
     dim = i
-    
     ! partial read - read dimension
     IF (do_part_read.EQ.1) THEN
        IF (par_rank.EQ.0) &
@@ -2414,6 +2476,8 @@ CONTAINS
        END IF
        CALL parallel_broadcast_int( IC_par_size )    
        CALL parallel_broadcast_int( num_4 )    
+       
+       PRINT *, 'IC_par_size=',IC_par_size, ' num_4=', num_4
       
        IF (ALLOCATED(IC_par_proc_tree)) THEN
           IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
@@ -2452,13 +2516,11 @@ CONTAINS
        CALL error
     END IF
     
-    
     IF (.NOT.ASSOCIATED(IC_mxyz_global)) ALLOCATE( IC_mxyz_global(1:dim), STAT=alloc_stat )
     IF (.NOT.ASSOCIATED(IC_prd_global))  ALLOCATE( IC_prd_global(1:dim),  STAT=alloc_stat )    
     IC_mxyz_global(1:dim) =  mxyz_tmp(1:dim)
     IC_prd_global(1:dim)  =  prd_tmp(1:dim)
 
-    
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
 !!    ! partial read - initial read of parallel restart
@@ -2549,8 +2611,6 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
     END IF
     
-
-    
     IF (par_rank.EQ.0) THEN
        CALL RES_READ( it_2, n_assym_prdct_resfile,     num_4 )  ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
        CALL RES_READ( it_2, n_assym_updt_resfile,      num_4 )  ! ...
@@ -2565,7 +2625,7 @@ CONTAINS
     CALL parallel_broadcast_int_array( n_assym_prdct_bnd_resfile, num_4 )   
     CALL parallel_broadcast_int_array( n_assym_updt_bnd_resfile,  num_4 )   
     CALL parallel_broadcast_int( card_n_var_save )    
-    CALL parallel_broadcast_int( save_vort )    
+    CALL parallel_broadcast_int( save_vort ) 
     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
        n_assym_prdct(:,i)     = n_assym_prdct_resfile(:,0)
        n_assym_prdct_bnd(:,i) = n_assym_prdct_bnd_resfile(:,0)
@@ -2632,9 +2692,6 @@ CONTAINS
        iwrite = IC_restart_station
     END SELECT
     
-    
-
-    
 !!    ! partial read - read all but u and indx_DB
 !!    IF (do_part_read.EQ.3) THEN
 !!       mxyz(1:dim) = mxyz_tmp(1:dim)
@@ -2681,14 +2738,13 @@ CONTAINS
       !CALL set_n_integrated ( n_integrated_tmp )
       !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
     END IF
-    
+
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
        len_uvars = n_var_rst_file
        CALL reset_mapping()                    ! clear registry and mappings !ERIC: will this mess up the allocation of uTMP? 
     END IF
 
-    
     ! this is pure restart
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
        IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
@@ -2768,7 +2824,6 @@ CONTAINS
        END IF
     END IF
     dt = MIN(dt, dt_original)
-      
 
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
@@ -2784,6 +2839,123 @@ CONTAINS
        PRINT *, 'read_solution_aux_2common  save_vort       : ', save_vort 
     END IF
 
+!!$    IF( .FALSE. .AND. .NOT.IC_restart ) THEN
+!!$       PRINT *,'<<<<<<<<<<<<<<<<<<<--------------------->>>>>>>>>>>>>>>>>>>>>>>>'
+!!$
+!!$       done = .FALSE.
+!!$       num_found = 0 !number of variables found
+!!$       ie = 1
+!!$       IF( save_vort == 1 ) card_n_var_save = card_n_var_save + dim
+!!$       PRINT *, 'card_n_var_save & len_uvars & dim:', card_n_var_save, len_uvars, dim 
+!!$
+!!$       PRINT *, '^^^^^^^^^^^^^^^^^^^^^^^  HERE 0  ^^^^^^^^^^^^^^^^^^^^^^^^'
+!!$       PRINT *, 'par_rank:',par_rank,' card_n_var_save =', card_n_var_save
+!!$
+!!$       DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
+!!$          num_4 = LEN(tmp_name_str)
+!!$          IF (par_rank.EQ.0) THEN
+!!$             CALL RES_READ( 'i1', tmp_name_str, num_4 )
+!!$             CALL RES_READ( it_2, u_slot, 1_4 )
+!!$          END IF
+!!$          CALL parallel_broadcast_int( u_slot )    
+!!$          CALL parallel_broadcast_int( num_4 )    
+!!$          CALL parallel_broadcast_char( tmp_name_str, version_len_4 )   
+!!$          PRINT *, '^^^^^^^^^^^^^^^^^^^^^^^  HERE 1  ^^^^^^^^^^^^^^^^^^^^^^^^'
+!!$          PRINT *, 'par_rank=',par_rank, ' u_slot=',u_slot,' num_4=',num_4,' tmp_name_str =', TRIM(tmp_name_str)
+!!$
+!!$          !find if this variable is requested in u_variable_names
+!!$          i=1; found = .FALSE.
+!!$          IF( ALLOCATED(u_variable_names) ) THEN
+!!$             DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+!!$                PRINT *,'par_rank:',par_rank,' cmp ', u_variable_names( i ), tmp_name_str
+!!$                IF( do_read_all_vars ) THEN !.OR. &
+!!$                   found = .TRUE. 
+!!$                   num_found = num_found+1
+!!$                ELSE IF ( ( TRIM(ADJUSTL(u_variable_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+!!$                   found = .TRUE. 
+!!$                   num_found = num_found+1
+!!$                ELSE
+!!$                   i = i+1
+!!$                END IF
+!!$             END DO
+!!$             IF( .NOT. found ) THEN
+!!$                i=1; found = .FALSE.
+!!$                DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+!!$                   IF ( ( TRIM(ADJUSTL(u_IC_names(i))).EQ.   TRIM(ADJUSTL(tmp_name_str)) ) )  THEN
+!!$                      found = .TRUE. 
+!!$                      num_found = num_found+1
+!!$                   ELSE
+!!$                      i = i+1
+!!$                   END IF
+!!$                END DO
+!!$             END IF
+!!$             IF( found ) THEN
+!!$                IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
+!!$                   IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
+!!$                      WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
+!!$                      WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")')
+!!$                      CALL error (IW=ignore_warnings, F=.TRUE.)
+!!$                   END IF
+!!$                END IF
+!!$                IF( do_read_all_vars ) THEN
+!!$                   u_slot = num_found ! if getting all the vars we just put it in the next slot
+!!$                ELSE
+!!$                   u_slot = i !put var in same place as its name in u_variable_names
+!!$                END IF
+!!$                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'par_rank:',par_rank, 'Reading var: ', tmp_name_str , i
+!!$             ELSE
+!!$                !Not found so we need to read over this var
+!!$                !
+!!$                u_slot = len_uvars
+!!$             END IF
+!!$          ELSE
+!!$             !
+!!$             ! Save the variable name if we are doing do_read_all_vars
+!!$             !
+!!$             ! ERIC: why is this subroutine called twice?  This is attempting to register vars again
+!!$             PRINT *, 'n_integreted=', n_integrated, ' n_integrated_tmp=', n_integrated_tmp
+!!$             IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable_names( u_slot ) = tmp_name_str
+!!$                CALL register_var( tmp_name_str, integrated=(u_slot .LE. n_integrated_tmp), adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.FALSE., req_restart=.FALSE. )
+!!$             END IF
+!!$          END IF
+!!$          IF( num_found == len_uvars ) THEN
+!!$             done = .TRUE.
+!!$          ELSE
+!!$             ie = ie +1
+!!$          END IF
+!!$          !PRINT *,' ie ', ie
+!!$          !PRINT *,' done ', done
+!!$          !PRINT *,' num_found ', num_found
+!!$          !PRINT *,' len_uvars ', len_uvars
+!!$       END DO
+!!$       
+!!$       !check that we got all the variables requested
+!!$       IF( .NOT. done .AND. IC_restart ) &
+!!$       !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
+!!$            CALL error ('Error in reading in some variables')
+!!$
+!!$       PRINT *,'<<<<<<<<<<<<<<<<<<<< HERE 0.8 >>>>>>>>>>>>>>>>>>>>>>'
+!!$       PRINT *, 'par_rank:',par_rank,'n_var =', n_var
+!!$     
+!!$       PRINT *, 'do_read_all_vars=', do_read_all_vars, ' ALLOCATED(u_variable_names)=', ALLOCATED(u_variable_names)
+!!$       IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) THEN
+!!$          PRINT *,'setting up variable mapping'
+!!$          CALL setup_mapping()
+!!$       END IF
+!!$       PRINT *,'<<<<<<<<<<<<<<<<<<<< HERE 0.9 >>>>>>>>>>>>>>>>>>>>>>'
+!!$       PRINT *, 'par_rank:',par_rank,'n_var =', n_var
+!!$
+!!$       IF (verb.GE.2) THEN
+!!$          DO i = 1,  len_uvars
+!!$             WRITE(*,'( A, I6, A, I3, 2A )') ' par_rank ', par_rank, ' u_variable_names(', i, ')', u_variable_names(i)
+!!$          END DO
+!!$       END IF
+!!$    END IF
+
+!!$    PRINT *,'$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$'  
+!!$    PRINT *, 'par_rank:',par_rank,'n_var_rst_file',n_var_rst_file, ' len_uvars=', len_uvars, ' n_var =', n_var
+!!$    PRINT *,'$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$'  
+!!$    PRINT *, 'u_variable_names:',u_variable_names( : )
 
 
     IF (par_rank.EQ.0) &
@@ -2793,6 +2965,8 @@ CONTAINS
     IF (ASSOCIATED(mxyz_tmp)) DEALLOCATE (mxyz_tmp)
     IF (ASSOCIATED(prd_tmp))  DEALLOCATE (prd_tmp)
  
+    PRINT *,'~~~~~~~~~~~~~~~~~~~~~~~~~~~~ hERe - end ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+
   END SUBROUTINE read_solution_aux_2common
   
       
@@ -2902,15 +3076,12 @@ CONTAINS
     IF (PRESENT(CLEAN_IC_DD))  do_clean_ic_dd = CLEAN_IC_DD
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
 
-    
     ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
     len_uvars       = len_uvars__aux_2__global
     n_var_rst_file  = n_var_rst_file__aux_2__global  
     card_n_var_save = card_n_var_save__aux_2__global   
     save_vort       = save_vort__aux_2__global   
     n_integrated_tmp=n_integrated_tmp__aux_2__global
-
-
 
     ! open .res file for reading
     ! check tree-c/io.h for details
@@ -2936,7 +3107,6 @@ CONTAINS
     ! if required, include version control here
     IF( verb.GE.1 ) WRITE (*,'(A)') version_string(1:version_len_4)
     IF( verb.GE.1 ) PRINT *,'nwlt =', nwlt_tmp, nwlt
-      
     ! ------------------------------------------------------
     ! prepare for single file reading
     IF (.NOT.do_append) THEN
@@ -2962,8 +3132,6 @@ CONTAINS
 !!$       indx_DB(:,:,:,:)%shift = 0
     END IF
     ! ------------------------------------------------------
-    
-    
     IF( IC_restart ) THEN
        ! pure restart parameter check
        IF( (n_var > n_var_rst_file).AND.(verb.GE.1) ) THEN
@@ -2997,8 +3165,6 @@ CONTAINS
           CALL error (IW=ignore_warnings, F=.TRUE.)
        END IF
     END IF
-    
-    
     ! read grid coordinates
     IF (.NOT.ALLOCATED(xx)) THEN
        ALLOCATE (xx(0:MAXVAL(nxyz(1:dim)),1:dim), STAT=alloc_stat)
@@ -3084,12 +3250,11 @@ CONTAINS
        ALLOCATE ( n_var_wlt_fmly_local(1:n_var_rst_file), STAT=alloc_stat )               ! ERIC: updated to reflect deprection 
        CALL test_alloc( alloc_stat, 'n_var_wlt_fmly_local in read_solution_aux_1', n_var_rst_file )
     END IF
-    
+
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                  ! scl(1:n_var_rst_file)
     CALL RES_READ( it_2, n_var_wlt_fmly_local, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
-
 
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
     IF (verb.GE.2) THEN
@@ -3097,20 +3262,18 @@ CONTAINS
        PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
     END IF
     
-    
     ! --- WARNING ---
     ! n_var_wlt_fmly is not defined in save/read_solution
-
 
     IF (do_exact.OR.do_ignoreinit) THEN
        scl = scl_rst_file
     END IF
     
-    
     ! -----------------------------------------------------------
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
     IF(IC_restart ) THEN
+
        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
 
@@ -3122,7 +3285,6 @@ CONTAINS
           DO ie2 = 1,  n_var
              !IF( INDEX(TRIM(ADJUSTL(u_variable_names(ie2))),     TRIM(ADJUSTL(tmp_name_str)))==1 .AND. &
              !      LEN_TRIM(ADJUSTL(u_variable_names(ie2)))==LEN_TRIM(ADJUSTL(tmp_name_str)) ) THEN
-             !PRINT *, 'u_variable_names 7:',u_variable_names( : ), tmp_name_str
              IF( TRIM(ADJUSTL(u_variable_names(ie2))) .EQ.    TRIM(ADJUSTL(tmp_name_str)) ) THEN
                 num_4 = nwlt_tmp
                 CALL RES_READ( rt_2, UTMP(1, ie2), num_4 )
@@ -3149,7 +3311,6 @@ CONTAINS
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             !PRINT *, 'u_variable_names 8:',u_variable_names( : ), tmp_name_str
           END IF
        END DO
        scl_global = scl
@@ -3159,9 +3320,8 @@ CONTAINS
              CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
-       !PRINT *, 'u_variable_names 9:',u_variable_names( : )
-
     ELSE !not restart
+    
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
        !IF( len_uvars > n_integrated +1 ) THEN
@@ -3203,8 +3363,6 @@ CONTAINS
              END IF
              !PRINT *,' found i', found, i
           END DO
-          !PRINT *, 'u_variable_names 10:',u_variable_names( : ), tmp_name_str
-
           IF( .NOT. found ) THEN
              i=1; found = .FALSE.
              DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
@@ -3243,8 +3401,6 @@ CONTAINS
               UTMP(1:nwlt_tmp,u_slot) = REAL(curparrank,pr)
             END IF
           END IF
-          !PRINT *, 'u_variable_names 11:',u_variable_names( : ), tmp_name_str
-
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
@@ -3269,7 +3425,7 @@ CONTAINS
        IF( .NOT. done .AND. IC_restart ) &
        !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
             CALL error ('Error in reading in some variables')
-       
+
        IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) CALL setup_mapping()
 
        IF (verb.GE.2) THEN
@@ -3284,13 +3440,21 @@ CONTAINS
     
 
     CALL close_res_file( filename )
+
+    PRINT *, 'par_rank:', par_rank,'SUBROUTINE read_solution_aux_2 - 0'
+
     
     ! set correct iwlt index in indx_DB and u
     CALL rearrange_indx_DB_iu (UTMP=UTMP, UOLD=UOLD, ISFIRST=isfirst, OLEN=OLEN )
     
+    PRINT *, 'par_rank:', par_rank,'SUBROUTINE read_solution_aux_2 - 1'
+
     ! clean memory
     IF (ASSOCIATED(scl_rst_file)) DEALLOCATE (scl_rst_file)
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
+
+    PRINT *, 'par_rank:', par_rank,'SUBROUTINE read_solution_aux_2 - 2'
+
 
   END SUBROUTINE read_solution_aux_2
   
@@ -5026,6 +5190,7 @@ CONTAINS
     USE PRECISION
     USE pde
     USE variable_mapping   ! n_var
+    USE variable_mapping 
     USE sizes              ! nwlt
     USE field
     USE wlt_vars
