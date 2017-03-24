@@ -79,9 +79,6 @@ CONTAINS
 
     LOGICAL :: domain_change   ! parallel domain decompose() output parameter
     
-    PRINT *, '?????????????????????????????????????????????????????'
-    PRINT *, 'hear 3'
-
     IF ( SAVE_TREE ) RETURN
     
     ! decomposition uses current prd(:) values
@@ -117,27 +114,7 @@ CONTAINS
           xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
           i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
-!!$          ! here par_proc_tree_nonprd(:) extra nodes are filled by their prd counterparts
-!!$          ! below they are filled by their neighbours
-!!$          IF ( ANY(xyz_nprd.EQ.t_max_coord) ) THEN
-!!$             xyz(1:dim) = xyz_nprd(1:dim)
-!!$             DO i=1,dim
-!!$                IF (xyz_nprd(i).EQ.t_max_coord(i)) xyz(i) = xyz_nprd(i) - 1
-!!$             END DO
-!!$             i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
-!!$             par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
-!!$          END IF
-          
-          !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
        END DO
-
-!!$       IF (par_rank.EQ.0) THEN
-!!$          PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree)
-!!$          WRITE(*,'(8I3)') par_proc_tree
-!!$          PRINT *, 'par_proc_tree_nonprd of size',SIZE(par_proc_tree_nonprd)
-!!$          WRITE(*,'(9I3)') par_proc_tree_nonprd
-!!$       END IF
-
 
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
@@ -176,9 +153,6 @@ CONTAINS
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
     
-    PRINT *, '?????????????????????????????????????????????????????'
-    PRINT *, 'hear 0'
-
     ! set pre-init parameters
     j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
@@ -387,9 +361,6 @@ CONTAINS
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
 
-    PRINT *, '?????????????????????????????????????????????????????'
-    PRINT *, 'hear 1'
-
     NULLIFY(add_coord)
     NULLIFY(add_u)
  
@@ -524,8 +495,6 @@ CONTAINS
                       IF (var_add_mode.EQ.0) &
                            f_in(1:n_var) = u(iwlt,1:n_var)
 
-!!$                   PRINT *, 'ii=',ii
-!!$                   PRINT *, 'adding node: xyz=',xyz
                       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -754,47 +723,16 @@ CONTAINS
        IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J31' ) Jij_map(3,1) = i
        IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J32' ) Jij_map(3,2) = i
        IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J33' ) Jij_map(3,3) = i
-!!$       PRINT *, 'i=',i,' varname=', TRIM(ADJUSTL(u_variable_names(i)))
     END DO
-
-!!$    PRINT *, 'curviliner=', .NOT.ALL(Coord_map(1:dim)==0), ' periodic=', .NOT.ALL(Jij_map(1:dim,1:dim)==0)
 
     IF( .NOT.ALL(Coord_map(1:dim)==0) .AND. .NOT.ALL(Jij_map(1:dim,1:dim)==0) ) THEN
 
-!!$       ! initialize i_p array for 1d into 3d coordinate transform
-!!$       i_p(0) = 1
-!!$       DO i = 1,dim
-!!$          i_p(i)    = i_p(i-1)*(1+nxyz(i)) 
-!!$       END DO
-!!$       
-!!$       DO j = 1, j_lev
-!!$          DO wlt_type = MIN(j-1,1),2**dim-1
-!!$             DO face_type = 0, 3**dim - 1
-!!$                DO j_df = j, j_lev
-!!$                   DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-!!$                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz        ! 1D coordinate
-!!$                      xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))       ! 3D coordinate \in [0..N-1] at j_lev
-!!$                      iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
-!!$                      DO i = 1, dim
-!!$                         DO k = 1, dim 
-!!$                            if( xyz(k) == nxyz(k)) PRINT *, 'k=',k, ' xyz=',xyz(k), 'xx=', xx(xyz(k),k)
-!!$                            u(iwlt,Coord_map(i)) =  u(iwlt,Coord_map(i))  +  u(iwlt,Jij_map(i,k)) * ( xx(xyz(k),k)- xyzlimits(1,k) )
-!!$                         END DO
-!!$                      END DO
-!!$                   END DO
-!!$                END DO
-!!$             END DO
-!!$          END DO
-!!$       END DO
-
-       !!!!!!!!!!!!!OLEG: Check parallel implementations
        proc = par_rank
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_ptr, list_sig)
                 IF(ii > 0 ) THEN
-!!$                   PRINT *, 'ii=', ii
                    DO WHILE (is_ok(c_ptr))
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
@@ -806,11 +744,8 @@ CONTAINS
                       f_in(1:n_var) = c_ptr%val(1:n_var) 
 #endif   
                       xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
-!!$                      PRINT *, 'j_mx =',j_mx, 'j_lev=', j_lev,' db_j_max=', db_j_max
-!!$                      PRINT *, 'xyz =', xyz, ' nxyz =', nxyz, 'xyzlimits=',xyzlimits, ' mxyz =', mxyz
                       DO i = 1, dim
                          DO k = 1, dim 
-                            IF( prd_old(k) ==1 .AND. xyz(k) == nxyz(k)) PRINT *, 'k=',k, ' xyz=',xyz(k), 'xx=', xx(xyz(k),k)
                             f_in(Coord_map(i)) =  f_in(Coord_map(i))  +  f_in(Jij_map(i,k)) * ( xx(xyz(k),k) - xyzlimits(1,k) )
                          END DO
                       END DO
@@ -831,7 +766,6 @@ CONTAINS
 
     ! GO through list by pointers
 
-    PRINT *, 'HERE ==============================', ' proc=', proc
 
 !=====================================
 
@@ -917,9 +851,6 @@ CONTAINS
           END DO
        END DO
     END DO
-    
-    WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
-    PRINT *, 'aux__1: coefficient filtering - done'
     
   END SUBROUTINE aux__1
 
@@ -1226,8 +1157,6 @@ CONTAINS
          VTK_OUTPUT = .TRUE.
     ! default values -------
 
-    
-
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     ! --- WARNING ---
     IF (par_size.GT.1) THEN
@@ -1464,7 +1393,6 @@ CONTAINS
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
           CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
-!!$          PRINT *, par_rank, 'added expanded node', xyz_e, 'domain',domain
 
 #ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN

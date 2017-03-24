@@ -80,8 +80,8 @@ MODULE variable_mapping
     set_interpolate, &           ! Override, to be able to adjust interpolate flags on the fly 
     set_exact, &                 ! Override, to be able to adjust if an equation has an exact solution 
     reset_mapping, &             ! Reset the mapping.  ERIC: should this be exposed, or do we enforce single reading? 
-    print_variable_registery, &  ! Diagnostic
-    set_n_var                    ! this subroutine is to set n_var to to its protected nature 
+    print_variable_registery     ! Diagnostic
+    
 
   PRIVATE :: &
     check_size, &        ! Check the size of the variable register array and re-allocate as necessary
@@ -318,14 +318,6 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     variableRegisterArray(1:n_vars_registered) = sorted_registers(1:n_vars_registered)  ! Copy back
 
   END SUBROUTINE sort_registery
-
-  SUBROUTINE set_n_var(n_var_in)
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: n_var_in
-    
-    n_var = n_var_in
-
-  END SUBROUTINE set_n_var
 
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
   ! Checks are also performed
