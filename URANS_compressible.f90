@@ -1012,7 +1012,11 @@ CONTAINS
           F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
 
-       F(:,n_eng+jshift)   =  cp_in(Nspec)*mu_t(:)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
+       !F(:,n_eng+jshift)   =  cp_in(Nspec)*mu_t(:)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
+       DO i = 1, dim
+          F(:,n_eng+jshift) = F(:,n_eng+jshift) + v(:,i) * tau_ij(:,ij2k(i,j))  !u_i*rho*tau_ij 
+       END DO
+       F(:,n_eng+jshift)   = F(:,n_eng+jshift) + cp_in(Nspec)*mu_t(:)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
 
        IF (bias_upwind_conv_derivs) THEN
           F(:,n_var_MT+jshift) =1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*du(dimp3,:,j)
@@ -1045,15 +1049,17 @@ CONTAINS
        END DO
     END IF
 
-    ! additional source terms for the energy equation !Xuan - substract k equaqtion from energy equation, i.e. eqn (3) in wilcox (2008)
-    jshift = (n_eng-1)*ng
-    DO i = 1, dim
-       shift = (n_mom(i)-1)*ng
-       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)  ! u_i d(rho tau_ij)/dx_j 
-    END DO
-!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
-!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
-    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS*(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:), floor) ! epsilon = C_mu*(rho*k)**2/mu_t
+!!$  now no additional source terms for the enery equation (vsn 03/27/17). See https://turbmodels.larc.nasa.gov/implementrans.html. 
+!!$  Molecular diffusion and turbulent transport terms are neglected. Meanwhile, Reynolds stresses flux terms (u_i*rho*tau_ij) are added to the flux components above.
+!    ! additional source terms for the energy equation !Xuan - substract k equaqtion from energy equation, i.e. eqn (3) in wilcox (2008)
+!    jshift = (n_eng-1)*ng
+!    DO i = 1, dim
+!       shift = (n_mom(i)-1)*ng
+!       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)  ! u_i d(rho tau_ij)/dx_j 
+!    END DO
+!!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
+!!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
+!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS*(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:), floor) ! epsilon = C_mu*(rho*k)**2/mu_t
 
     tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
     IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
@@ -1522,7 +1528,11 @@ CONTAINS
        DO i = 1, dim
           F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
        END DO
-       F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)
+       !F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)
+       DO i = 1, dim
+          F(:,n_eng+jshift) = F(:,n_eng+jshift) + v(:,i) * tau_ij(:,ij2k(i,j))  !u_i*rho*tau_ij 
+       END DO
+       F(:,n_eng+jshift)   = F(:,n_eng+jshift) + cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
        IF (bias_upwind_conv_derivs) THEN
           F(:,n_var_MT+jshift) =  1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
        ELSE
@@ -1534,7 +1544,11 @@ CONTAINS
        DO i = 1, dim
           F(:,Fshift+n_mom(i)+jshift) = tau_ij(:,nS+ij2k(i,j))  ! (rho*tau_ij)' 
        END DO
-       F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
+       !F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
+       DO i = 1, dim
+          F(:,Fshift+n_eng+jshift) = F(:,Fshift+n_eng+jshift) + v(:,vshift+i) * tau_ij(:,ij2k(i,j)) + v(:,i) * tau_ij(:,nS+ij2k(i,j))  !(u_i*rho*tau_ij)'
+       END DO
+       F(:,Fshift+n_eng+jshift) = F(:,Fshift+n_eng+jshift) + cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
 
        IF (bias_upwind_conv_derivs) THEN
           F(:,Fshift+n_var_MT+jshift)  =  &
@@ -1567,11 +1581,11 @@ CONTAINS
        END DO
     END IF
 
-    jshift=(n_eng-1)*ng
-    DO i = 1, dim
-       shift=(n_mom(i)-1)*ng
-       int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
-    END DO
+    !jshift=(n_eng-1)*ng
+    !DO i = 1, dim
+    !   shift=(n_mom(i)-1)*ng
+    !   int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
+    !END DO
 
     ! adding the divergence of fluxes perturbation
     inc_Drhs(:) = 0
@@ -1593,14 +1607,14 @@ CONTAINS
        END DO
     END IF
 
-    ! temperature
-    jshift=(n_eng-1)*ng
-    DO i = 1, dim
-       shift=(n_mom(i)-1)*ng
-       inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
-    END DO
-    inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/MAX(mu_t(:,1),floor) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
-        -(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:,1),floor)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
+    !! temperature
+    !jshift=(n_eng-1)*ng
+    !DO i = 1, dim
+    !   shift=(n_mom(i)-1)*ng
+    !   inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
+    !END DO
+    !inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/MAX(mu_t(:,1),floor) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
+    !    -(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:,1),floor)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
 
     tmp1 = SUM(inc_Drhs(jshift+1:jshift+ng))
     IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
