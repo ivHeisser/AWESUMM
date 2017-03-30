@@ -1204,6 +1204,7 @@ END SUBROUTINE user_initial_conditions
     grav_coeff_hist = grav_coeff
     Re_bulk_hist = Re*0.72_pr
     !Re_tau_hist = Re_tau_target 
+    IF (par_rank .EQ. 0) PRINT *, 'Re_bulk_target = ', Re_bulk_hist(1)
 
     Re_inav_hist = Re
 
@@ -1419,6 +1420,7 @@ END SUBROUTINE user_initial_conditions
              PRINT *, '*********************************************************'
              !PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
+             PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M           ', rho_m
              IF (additional_lines_active .OR. additional_planes_active) THEN
                PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
                !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
@@ -2388,10 +2390,10 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary: ', delta_min
 
-    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
-      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
-      forcewrite_flag = .FALSE.
-    END IF
+!    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
+!      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
+!      forcewrite_flag = .FALSE.
+!    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 

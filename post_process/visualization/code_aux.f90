@@ -295,7 +295,7 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
+  SUBROUTINE aux_1 (n_var_, prd_old, eps_max_level, db_j_max, var_add_mode, &
        SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN, P_D, RDL)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
@@ -309,7 +309,7 @@ CONTAINS
 !!$#ifdef MULTIPROC
 !!$    USE db_tree                   ! request_boundary_nodes()
 !!$#endif
-    INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
+    INTEGER, INTENT(IN) :: n_var_, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
@@ -330,7 +330,7 @@ CONTAINS
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
     INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                            !AR 2/23/2011! added by AR
          
-    REAL*8 :: f_in(1:n_var)                                           ! single node function values
+    REAL*8 :: f_in(1:n_var_)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
          dom_rnd_mult(:), &                                           ! multiply domain number at this value
@@ -339,7 +339,7 @@ CONTAINS
     INTEGER*8, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors              !AR 2/23/2011!  INTEGER changed to INTEGER*8
     REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
     REAL(pr) :: rnd
-    LOGICAL :: var_mask(n_var), PRESERVE_DECOMPOSITION
+    LOGICAL :: var_mask(n_var_), PRESERVE_DECOMPOSITION
 
     CHARACTER(LEN=256) :: WRITE_NUM_FMT
 
@@ -493,13 +493,13 @@ CONTAINS
                       iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
 
                       IF (var_add_mode.EQ.0) &
-                           f_in(1:n_var) = u(iwlt,1:n_var)
+                           f_in(1:n_var_) = u(iwlt,1:n_var_)
 
                       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
 
 #ifdef TREE_NODE_POINTER_STYLE_C
                       IF (var_add_mode.EQ.0) THEN
-                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_, f_in )
                       ELSE IF (var_add_mode.EQ.1) THEN
                          CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                       END IF
@@ -543,7 +543,7 @@ CONTAINS
                       END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
                       IF (var_add_mode.EQ.0) THEN
-                         c_ptr%val(1:n_var) = f_in(1:n_var)
+                         c_ptr%val(1:n_var_) = f_in(1:n_var_)
                       ELSE IF (var_add_mode.EQ.1) THEN
                          c_ptr%ival(1) = iwlt
                       END IF
@@ -581,7 +581,7 @@ CONTAINS
 
                       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                          xyz_e(1:dim) = xyz(1:dim)
-                         CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+                         CALL expand ( iwlt, n_var_, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
                       END IF
 
                       !END IF ! of adding the nodes of the current domain
@@ -617,7 +617,7 @@ CONTAINS
 #ifdef MULTIPROC
     !  All to all communication: j_max_to_consider not used
     !  Returns add_coord in db_j_max coordinates
-    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
+    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var_, j_max_to_consider, prd_old )
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0
@@ -630,14 +630,14 @@ CONTAINS
        xyz(1:dim) = INT( MOD( add_coord(iwlt)-1,i_p_db(1:dim) )/i_p_db(0:dim-1))        ! 3D coordinate \in [0..N-1]
        
        IF (var_add_mode.EQ.0) &
-            f_in(1:n_var) = add_u(1:n_var,iwlt)
+            f_in(1:n_var_) = add_u(1:n_var_,iwlt)
        
        !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
        CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
        
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN
-          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_, f_in )
        ELSE IF (var_add_mode.EQ.1) THEN
           CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
        END IF
@@ -652,7 +652,7 @@ CONTAINS
        END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
        IF (var_add_mode.EQ.0) THEN
-          c_ptr%val(1:n_var) = f_in(1:n_var)
+          c_ptr%val(1:n_var_) = f_in(1:n_var_)
        ELSE IF (var_add_mode.EQ.1) THEN
           c_ptr%ival(1) = iwlt
        END IF
@@ -710,7 +710,7 @@ CONTAINS
 !====================================
     Coord_map = 0
     Jij_map = 0
-    DO i=1,n_var
+    DO i=1,n_var_
        IF(TRIM(ADJUSTL(u_variable_names(i))) == 'XCoord') Coord_map(1) = i
        IF(dim > 1 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'YCoord') Coord_map(2) = i
        IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'ZCoord') Coord_map(3) = i
@@ -737,11 +737,11 @@ CONTAINS
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
                       CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
-                      CALL DB_get_function_by_pointer( c_ptr, 1, n_var, f_in )
+                      CALL DB_get_function_by_pointer( c_ptr, 1, n_var_, f_in )
 #elif defined TREE_NODE_POINTER_STYLE_F
                       CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
                       CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
-                      f_in(1:n_var) = c_ptr%val(1:n_var) 
+                      f_in(1:n_var_) = c_ptr%val(1:n_var_) 
 #endif   
                       xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
                       DO i = 1, dim
@@ -750,11 +750,11 @@ CONTAINS
                          END DO
                       END DO
 #ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_, f_in )
                       CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_ptr, c_ptr1, list_sig)
                       c_ptr = c_ptr1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                      c_ptr%val(1:n_var) = f_in(1:n_var)
+                      c_ptr%val(1:n_var_) = f_in(1:n_var_)
                       CALL DB_get_next_type_level_node (c_ptr)
 #endif   
                    END DO
