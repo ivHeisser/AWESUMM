@@ -281,7 +281,7 @@ CONTAINS
        CALL parallel_global_sum(REAL    = volume_total               )   
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping(x, nlocal, t )
 !    DO idim = 1,dim
 !       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
 !       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -804,19 +804,19 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
+       user_mapping(:,:) = channel_tanh( xlocal, nlocal, mesh_cluster_param, 2 )
     END IF
 
     !IF( transform_dir(1) .NE. 1 &
@@ -1441,7 +1441,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(2,dim)       :: x_phys_limits
     REAL (pr), DIMENSION(nlocal)      :: distance
 
-    x_phys = user_mapping(nlocal, t )
+    x_phys = user_mapping(x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -1685,7 +1685,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 3 .AND. additional_planes_active .AND. i_plane .LE. n_additional_planes ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1783,7 +1783,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1909,7 +1909,7 @@ END SUBROUTINE user_initial_conditions
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF
 
-    !x_phys(:,:) = user_mapping(nlocal, t )
+    !x_phys(:,:) = user_mapping(x, nlocal, t )
     !h_phys = 0.0_pr
     !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
     !  DO idim = 1, dim

@@ -1025,6 +1025,21 @@ CONTAINS
        END IF
     END DO
 
+    tmp1 = SUM(u_integrated(:,n_den ))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'sum den=', tmp1
+    tmp1 = SUM(u_integrated(:,n_var_MT ))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'sum mutil=', tmp1
+!    DO j = 1, dim
+!      tmp1 = SUM(du(dimp3,:,j))
+!      !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+!      CALL parallel_global_sum( REAL = tmp1 )
+!      IF (par_rank .EQ. 0) PRINT *, 'sum dmutil/dx_', j, '=', tmp1
+!    END DO
+
     ! spatial derivatives of fluxes components
     tempintd = ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,k)=dF_ij/dx_k
