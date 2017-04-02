@@ -867,6 +867,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
     REAL (pr)                               :: tmp1, tmp2, C_w1, floor      ! print
+    LOGICAL, SAVE :: head_flag = .TRUE. 
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -1024,21 +1025,6 @@ CONTAINS
           F(:,n_var_MT+jshift) =-u_integrated(:,n_var_MT )*v(:,j) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*du(dimp3,:,j)
        END IF
     END DO
-
-    tmp1 = SUM(u_integrated(:,n_den ))
-    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF (par_rank .EQ. 0) PRINT *, 'sum den=', tmp1
-    tmp1 = SUM(u_integrated(:,n_var_MT ))
-    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF (par_rank .EQ. 0) PRINT *, 'sum mutil=', tmp1
-!    DO j = 1, dim
-!      tmp1 = SUM(du(dimp3,:,j))
-!      !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
-!      CALL parallel_global_sum( REAL = tmp1 )
-!      IF (par_rank .EQ. 0) PRINT *, 'sum dmutil/dx_', j, '=', tmp1
-!    END DO
 
     ! spatial derivatives of fluxes components
     tempintd = ne*dim

@@ -1123,10 +1123,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
-    REAL (pr) :: y_plus_mx, delta_min, tmp1
+    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
-    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
@@ -1360,29 +1358,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_additional_vars( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
-       IF (user_DDES) THEN
-         CALL nearest_wall_dist(nwlt, distance_t)
-         CALL get_local_h_phys (nwlt, h_phys)
-         CALL determine_h_phys_max(nwlt, h_phys_max)
-         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
-         DO i = 1, nwlt
-           IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
-         END DO
-         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
-         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
-       ELSE IF (user_IDDES) THEN
-         CALL nearest_wall_dist(nwlt, distance_t)
-         CALL get_local_h_phys (nwlt, h_phys)
-         CALL determine_h_phys_max(nwlt, h_phys_max)
-         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
-         DO i = 1, nwlt
-           IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
-         END DO
-
-         CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
-       ELSE
-         CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
-       END IF
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
@@ -1575,10 +1550,37 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE  user_pre_process
     USE variable_mapping
     IMPLICIT NONE
+    REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
+    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
+    INTEGER (pr) :: i
 
     CALL compressible_pre_process() 
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
+
+    IF (user_DDES) THEN
+      CALL nearest_wall_dist(nwlt, distance_t)
+      CALL get_local_h_phys (nwlt, h_phys)
+      CALL determine_h_phys_max(nwlt, h_phys_max)
+      CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
+      DO i = 1, nwlt
+        IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
+      END DO
+      !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
+      CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
+    ELSE IF (user_IDDES) THEN
+      CALL nearest_wall_dist(nwlt, distance_t)
+      CALL get_local_h_phys (nwlt, h_phys)
+      CALL determine_h_phys_max(nwlt, h_phys_max)
+      CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
+      DO i = 1, nwlt
+        IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
+      END DO
+
+      CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
+    ELSE
+      CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+    END IF
 
 
   END SUBROUTINE user_pre_process

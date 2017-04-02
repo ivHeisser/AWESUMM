@@ -1290,7 +1290,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim)   :: mom_inav_vec
     REAL (pr), DIMENSION(1) :: rho_inav_vec
 
-    REAL (pr) :: y_plus_mx, delta_min, tmp1
+    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
@@ -1397,7 +1397,7 @@ END SUBROUTINE user_initial_conditions
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - mom_inav)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !0.72 * Re_inav = Re_bulk for this case's geometry
           grav_coeff = grav_coeff*(1.0_pr + (0.72_pr - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          grav_coeff = MIN(0.10_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
           !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
           !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
 
@@ -1416,11 +1416,17 @@ END SUBROUTINE user_initial_conditions
        !
        INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
+         tmp1 = MINVAL(u(:,n_den))
+         tmp2 = MAXVAL(u(:,n_den))
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
          IF(par_rank == 0 ) THEN 
              PRINT *, '*********************************************************'
              !PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
+             PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
+             PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
-             PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M           ', rho_m
              IF (additional_lines_active .OR. additional_planes_active) THEN
                PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
                !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
@@ -2411,11 +2417,11 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys (nlocal, h_phys)
     h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
-    h_phys_max_max = MAXVAL( h_phys_max(:) )
-    h_phys_max_min = MINVAL( h_phys_max(:) )
-    CALL parallel_global_sum( REALMAXVAL=h_phys_max_max )
-    CALL parallel_global_sum( REALMINVAL=h_phys_max_min )       
-    IF (par_rank .EQ. 0) PRINT *, 'max(hmax) =', h_phys_max_max, 'min(hmax) =', h_phys_max_min
+    !h_phys_max_max = MAXVAL( h_phys_max(:) )
+    !h_phys_max_min = MINVAL( h_phys_max(:) )
+    !CALL parallel_global_sum( REALMAXVAL=h_phys_max_max )
+    !CALL parallel_global_sum( REALMINVAL=h_phys_max_min )       
+    !IF (par_rank .EQ. 0) PRINT *, 'max(hmax) =', h_phys_max_max, 'min(hmax) =', h_phys_max_min
     
   END SUBROUTINE determine_h_phys_max
 
