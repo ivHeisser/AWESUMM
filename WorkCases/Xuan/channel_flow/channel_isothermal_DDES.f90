@@ -113,7 +113,68 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
+  LOGICAL :: use_spalding_ic
+  REAL (pr), PARAMETER :: kappa = 0.41_pr
+  REAL (pr), PARAMETER :: b = 5.1_pr
+  REAL (pr), PARAMETER :: u_plus_mx = 17.0_pr !18.0_pr   !This value is a initial guess. Ideal value should give desired bulk mass flow
+
+  REAL (pr) :: a = kappa*b
+
 CONTAINS
+
+  SUBROUTINE newton_iteration(x, y, f, df)
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: y
+    REAL (pr) :: x, xn, tol, floor, pi, g, yn
+    INTEGER :: maxit, i
+    INTERFACE 
+      FUNCTION f(x)
+        USE precision
+        IMPLICIT NONE
+        REAL (pr) :: x, f
+      END FUNCTION f
+
+      FUNCTION df(x)
+        USE precision
+        IMPLICIT NONE
+        REAL (pr) :: x, df
+      END FUNCTION df
+    END INTERFACE
+
+    tol = 1.0e-07_pr
+    floor = 1.0e-13_pr
+    maxit = 1000
+
+    !coles's law
+    pi = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau_target)+a))
+    g = (1.0_pr+6.0_pr*pi)*(y/Re_tau_target)**2 - (1.0_pr+4.0_pr*pi)*(y/Re_tau_target)**3
+    yn = y * exp(g) ! y^+ * exp(g) = f(u^+)
+
+    DO i = 1, maxit
+       IF (abs(df(x)) .LE. floor) STOP
+       xn = x - (f(x)-yn)/df(x)
+       IF ( abs(x-xn) .LE. tol*abs(xn) ) EXIT
+       x = xn
+    END DO
+       
+  END SUBROUTINE newton_iteration
+
+  FUNCTION func(x)
+    IMPLICIT NONE
+    REAL (pr) :: x, func
+
+    !spalding's law
+    func = x + exp(-a)*(exp(kappa*x) - 1.0_pr - kappa*x - (kappa*x)**2/(2.0_pr*1.0_pr) - (kappa*x)**3/(3.0_pr*2.0_pr*1.0_pr) - (kappa*x)**4/(4.0_pr*3.0_pr*2.0_pr*1.0_pr))
+
+  END FUNCTION func
+
+  FUNCTION dfunc(x)
+    IMPLICIT NONE
+    REAL (pr) :: x, dfunc
+
+    dfunc = 1.0_pr + exp(-a)*(exp(kappa*x)*kappa - kappa - 2.0_pr*x*kappa**2/(2.0_pr*1.0_pr) - 3.0_pr*x**2*kappa**3/(3.0_pr*2.0_pr*1.0_pr) - 4.0_pr*x**3*kappa**4/(4.0_pr*3.0_pr*2.0_pr*1.0_pr))
+
+  END FUNCTION dfunc
 
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE variable_mapping
@@ -257,6 +318,10 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+    INTEGER              :: j_df, wlt_type
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                     
+    REAL (pr) :: y_plus, u_plus
+
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
@@ -357,13 +422,43 @@ CONTAINS
         u(:,n_mom(i)) = 0.0_pr
      END DO
 
-     ! Laminar parabolic velocity profile for Poiseuille flow
-     u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     ! Spalding's profile
+     IF ( use_spalding_ic ) THEN
+        i_p(0) = 1
+        DO i=1,dim
+           i_p(i) = i_p(i-1)*(1+nxyz(i))
+        END DO
+        DO j = 1, j_lev
+           DO wlt_type = MIN(j-1,1),2**dim-1
+              DO face_type = 0, 3**dim - 1
+                 DO j_df = j, j_lev
+                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                       IF (x_phys(i,2) .LE. 0.0_pr) THEN
+                          y_plus = (1.0_pr+x_phys(i,2))*Re_tau_target
+                          CALL newton_iteration(u_plus, y_plus, func, dfunc)
+                       ELSE IF(x_phys(i,2) .GT. 0.0_pr) THEN
+                          y_plus = (1.0_pr-x_phys(i,2))*Re_tau_target
+                          CALL newton_iteration(u_plus, y_plus, func, dfunc)
+                       END IF
+                       u(i,n_mom(1)) = u_plus*Re_tau_target/Re
+                          
+                    END DO
+                 END DO
+              END DO
+           END DO
+        END DO
+     ELSE 
+        ! Laminar parabolic velocity profile for Poiseuille flow
+        u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     END IF
 
      ! Uniform velocity profile
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
      !u(:,n_mom(1)) = 1.1_pr * TANH(  5.5_pr * distance(:) )
+
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -437,6 +532,8 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
+     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr )
      CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
      CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
      IF( dim .EQ. 3 ) THEN
@@ -995,6 +1092,8 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('use_smooth_noise_ic',use_smooth_noise_ic,'default', 'use_smooth_noise_ic: use smooth Gaussian perturbations for initial condition') 
     use_rans_ic = .FALSE.
     call input_logical ('use_rans_ic',use_rans_ic,'default', 'use_rans_ic: use fresh initial conditions for RANS turbulence variables') 
+    use_spalding_ic = .FALSE.
+    call input_logical ('use_spalding_ic',use_spalding_ic,'default', 'use_spalding_ic: use Spalding Law for the initial velocity profile') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  

@@ -1062,8 +1062,8 @@ CONTAINS
 !!    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS*(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:), floor) ! epsilon = C_mu*(rho*k)**2/mu_t
 
-    tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
-    IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+    !tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
 
     ! source terms for the one model equation
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
@@ -1617,8 +1617,8 @@ CONTAINS
     !inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/MAX(mu_t(:,1),floor) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
     !    -(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:,1),floor)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
 
-    tmp1 = SUM(inc_Drhs(jshift+1:jshift+ng))
-    IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+    !tmp1 = SUM(inc_Drhs(jshift+1:jshift+ng))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
 
     ! mu_til
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
@@ -1933,8 +1933,8 @@ CONTAINS
                 * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
 
-    tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
-    IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
+    !tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
    
   END SUBROUTINE SA_compressible_Drhs_diag
 
@@ -2155,7 +2155,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)         :: rd, fd
     REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
     REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
-    REAL (pr) :: sumv
+    REAL (pr) :: sumv, tmp1, tmp2
     REAL (pr) :: floor
 
     floor = 1.e-12_pr
@@ -2180,10 +2180,6 @@ CONTAINS
       END DO
     END DO
 
-!    sumv = SUM( gradUsqr(:) )
-!    CALL parallel_global_sum( REAL=sumv )
-!    IF (par_rank .EQ. 0) PRINT *, 'sum(gradUsqr) =', sumv
-
     rd(:) = ( mut(:) + props(:) ) / MAX( u_local(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distance_t(:)**2, floor )
     fd(:) = 1.0_pr - TANH((8.0_pr*rd(:))**3)
 
@@ -2207,7 +2203,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (nlocal)         :: chi, fv1, fv2, ft2, psi
     REAL (pr), DIMENSION (nlocal)         :: length_LES
-    REAL (pr) :: C_w1, C_DES = 0.65_pr, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min
+    REAL (pr) :: C_w1, C_DES = 0.65_pr, f_w_star = 0.424_pr, psi_max, psi_min, chi_max, chi_min, tmp1, tmp2
 
     IF(dim .EQ. 3) THEN
 

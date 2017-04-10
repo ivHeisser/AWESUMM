@@ -349,9 +349,6 @@ PROGRAM wavelet_transform
      
      IF (IC_restart_mode .eq. 3) it = 0
      
-     CALL user_pre_process
-     !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
-
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
      ! by looking at the logical flag IC_restart
@@ -359,6 +356,9 @@ PROGRAM wavelet_transform
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
      IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+
+     CALL user_pre_process
+     !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
      CALL user_post_process
 
@@ -695,7 +695,6 @@ PROGRAM wavelet_transform
            penal = user_chi(nwlt,t)
         END IF
 
-        CALL user_pre_process
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
@@ -706,6 +705,7 @@ PROGRAM wavelet_transform
         IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
         IF(sgsmodel > sgsmodel_max ) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+        CALL user_pre_process
         CALL user_post_process
         !
         ! CAll case specific statistics routine
