@@ -35,6 +35,7 @@ MODULE URANS_compressible
   INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
   LOGICAL :: saveCfyPlus = .FALSE.   ! Save Cf and yPlus fields
+  LOGICAL :: external_flow = .FALSE.   ! T in external flows
 
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_stress_mdl(:), &  ! Reynolds stresses modeled
@@ -454,6 +455,8 @@ CONTAINS
 
      ELSEIF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
 
+      call input_logical ('external_flow',external_flow,'default',         'external_flow: if T adds ambient decay for external flow (ONLY for KOME)')
+
       Ksgs_init = 0.0000015_pr
       call input_real ('Ksgs_init_KOME',Ksgs_init,'default', &
         '  Ksgs_init, initial positive value for Ksgs')
@@ -654,12 +657,13 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne)            :: inc_rhs          ! incremental rhs
     REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim)        :: F
-    REAL (pr), DIMENSION (ng)               :: Smod, cross, prod, mu_t
+    REAL (pr), DIMENSION (ng)               :: Smod, cross1, cross2, prod, mu_t
     REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
     REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + k + omega
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
     REAL (pr)                               :: tmp1, tmp2      ! print
+    REAL (pr)                               :: floor
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -674,7 +678,7 @@ CONTAINS
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! k 
-    dimp3 = dim + 3                  ! omega
+    dimp3 = dim + 3                  ! omega_tilde: 1/sqrt(omega)
     nS = dim*(dim+1)/2               ! velocity gradient
 
     DO i = 1, dim
@@ -730,12 +734,13 @@ CONTAINS
     !cliping omega 
     !v(:,dimp3) = MAX(C7_RANS*Smod,v(:,dimp3)) !Xuan - should not overtwrite original omega, which will be used below !?
 
-    ! cross term for the omega equation
-    cross(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)/v(:,dimp3) 
+    ! cross terms for the omega equation
+    cross1(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)*v(:,dimp3)*v(:,dimp3)
+    cross2(:) = -3.0_pr*(props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3))*MAX(0.0_pr,SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2))/v(:,dimp3)
 
     ! turbulent viscosity with stress limiter (Wilcox)
 !    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),C7_RANS*Smod)
-    mu_t(:) = MAX(0.0_pr,u_integrated(:,n_var_K))/MAX(v(:,dimp3),C7_RANS*Smod) 
+    mu_t(:) = MAX(0.0_pr,u_integrated(:,n_var_K))/MAX(1.0_pr/(v(:,dimp3)*v(:,dimp3)),C7_RANS*Smod) 
 
     ! Reynolds stresses (rho*tau_ij)
     DO idim = 1, nS
@@ -778,11 +783,11 @@ CONTAINS
        F(:,n_eng+jshift)   =  cp_in(Nspec)*mu_t(:)/C6_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
 
        IF (bias_upwind_conv_derivs) THEN
-          F(:,n_var_K+jshift) = ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j) !Exclude flux in convective terms
-          F(:,n_var_W+jshift) = ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j) !Exclude flux in convective terms
+          F(:,n_var_K+jshift) = ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3) )*du(dimp2,:,j) !Exclude flux in convective terms
+          F(:,n_var_W+jshift) = ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3) )*du(dimp3,:,j) !Exclude flux in convective terms
        ELSE
-          F(:,n_var_K+jshift) = -u_integrated(:,n_var_K )*v(:,j) + ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp2,:,j)                        
-          F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*v(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/v(:,dimp3) )*du(dimp3,:,j)                        
+          F(:,n_var_K+jshift) = -u_integrated(:,n_var_K)*v(:,j) + ( props(:) + C3_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3) )*du(dimp2,:,j)                        
+          F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*v(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3) )*du(dimp3,:,j)                        
        END IF
     END DO
 
@@ -821,21 +826,25 @@ CONTAINS
        inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*v(:,i)  ! u_i d(rho tau_ij)/dx_j 
     END DO
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
-    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))  ! beta*rho*k*omega
+    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)/(v(:,dimp3)*v(:,dimp3)))  ! beta*rho*k/omega_tilde**2
 
     ! source terms for the two model equations
     shift=(n_var_K-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))                                                             
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)/(v(:,dimp3)*v(:,dimp3)))                                                             
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    IF (external_flow) THEN
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*Ksgs_init*Kdiss_init !Xuan ??
+    END IF
 
     shift=(n_var_W-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_W)*v(:,dimp3)
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
-                                                                     - C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)*v(:,dimp3))*v(:,dimp3)
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross1(:) + cross2(:) - 0.5_pr*C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+                                                                                  + 0.5_pr*C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)/v(:,dimp3))
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    IF (external_flow) THEN
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*Kdiss_init**2 !Xuan ??
+    END IF
  
     ! finalizing int_rhs
     int_rhs = int_rhs + inc_rhs
