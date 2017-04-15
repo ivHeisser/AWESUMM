@@ -35,6 +35,7 @@ MODULE URANS_compressible
   INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
   LOGICAL :: saveCfyPlus = .FALSE.   ! Save Cf and yPlus fields
+  LOGICAL :: external_flow = .FALSE.   ! T in external_flow
 
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_stress_mdl(:), &  ! Reynolds stresses modeled
@@ -454,6 +455,8 @@ CONTAINS
 
      ELSEIF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
 
+      call input_logical ('external_flow',external_flow,'default',         'external_flow: if T adds ambient decay in external flows (ONLY for KOME)')
+
       Ksgs_init = 0.0000015_pr
       call input_real ('Ksgs_init_KOME',Ksgs_init,'default', &
         '  Ksgs_init, initial positive value for Ksgs')
@@ -828,14 +831,18 @@ CONTAINS
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))                                                             
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    IF(external_flow) THEN
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*Ksgs_init*Kdiss_init !Xuan ??
+    END IF
 
     shift=(n_var_W-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_W)*v(:,dimp3)
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
                                                                      - C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)*v(:,dimp3))*v(:,dimp3)
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    IF(external_flow) THEN
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*Kdiss_init**2 !Xuan ??
+    END IF
  
     ! finalizing int_rhs
     int_rhs = int_rhs + inc_rhs
