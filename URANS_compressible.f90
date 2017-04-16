@@ -676,6 +676,8 @@ CONTAINS
     END IF
     !===================================================================
 
+    floor = 1.0e-12_pr
+
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! k 
     dimp3 = dim + 3                  ! omega_tilde: 1/sqrt(omega)
@@ -693,7 +695,7 @@ CONTAINS
     v(:,dimp2) = MAX(0.0_pr,u_integrated(:,n_var_K)) / u_integrated(:,n_den)    
 
     ! turbulence specific dissipation rate
-    v(:,dimp3) = u_integrated(:,n_var_W) / u_integrated(:,n_den)
+    v(:,dimp3) = MAX(0.0_pr,u_integrated(:,n_var_W)) / u_integrated(:,n_den)
 
     ! constant viscosity
     props(:) = mu_in(Nspec)  ! Nspec=1
@@ -736,7 +738,7 @@ CONTAINS
 
     ! cross terms for the omega equation
     cross1(:) = C5_RANS*MAX(0.0_pr,SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim),DIM=2))*u_integrated(:,n_den)*v(:,dimp3)*v(:,dimp3)
-    cross2(:) = -3.0_pr*(props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3))*MAX(0.0_pr,SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2))/v(:,dimp3)
+    cross2(:) = -3.0_pr/(v(:,dimp3)+floor)*(props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))*v(:,dimp3)*v(:,dimp3))*MAX(0.0_pr,SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2))
 
     ! turbulent viscosity with stress limiter (Wilcox)
 !    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),C7_RANS*Smod)
@@ -819,6 +821,11 @@ CONTAINS
        END DO
     END IF
 
+    !jshift = (n_eng-1)*ng
+    !tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    !CALL parallel_global_sum ( REAL = tmp1 )
+    !IF (par_rank .EQ. 0) PRINT *, 'SUM OF inc_rhs n_eng w/o source term', ' = ', tmp1
+
     ! additional source terms for the energy equation !Xuan - substract k equaqtion from energy equation, i.e. eqn (3) in wilcox (2008)
     jshift = (n_eng-1)*ng
     DO i = 1, dim
@@ -827,6 +834,11 @@ CONTAINS
     END DO
 !    inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)  ! beta*rho*k*omega
     inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)/(v(:,dimp3)*v(:,dimp3)))  ! beta*rho*k/omega_tilde**2
+
+    !jshift = (n_eng-1)*ng
+    !tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    !CALL parallel_global_sum ( REAL = tmp1 )
+    !IF (par_rank .EQ. 0) PRINT *, 'SUM OF inc_rhs n_eng w/ source term', ' = ', tmp1
 
     ! source terms for the two model equations
     shift=(n_var_K-1)*ng
@@ -837,14 +849,43 @@ CONTAINS
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*Ksgs_init*Kdiss_init !Xuan ??
     END IF
 
+    jshift = (n_var_W-1)*ng
+    tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF inc_rhs n_var_W w/o source terms', ' = ', tmp1
+
     shift=(n_var_W-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_W)*v(:,dimp3)
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross1(:) + cross2(:) - 0.5_pr*C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
-                                                                                  + 0.5_pr*C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)/v(:,dimp3))
+    !inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross1(:) + cross2(:) - 0.5_pr*C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+    !                                                                              + 0.5_pr*C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)/(v(:,dimp3)+floor))
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross1(:) - 0.5_pr*C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+                                                                                  + 0.5_pr*C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)/(v(:,dimp3)+floor))
+
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
     IF (external_flow) THEN
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*Kdiss_init**2 !Xuan ??
     END IF
+
+    tmp1 = SUM(0.5_pr*C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/(v(:,dimp2))))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF Diss of OME', ' = ', tmp1
+
+    tmp1 = SUM(0.5_pr*C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)/(v(:,dimp3))))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF Prod of OME', ' = ', tmp1
+
+    tmp1 = SUM(cross1(:))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF cross1', ' = ', tmp1
+
+    tmp1 = SUM(cross2(:))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF cross2', ' = ', tmp1
+
+    jshift = (n_var_W-1)*ng
+    tmp1 = SUM(inc_rhs(jshift+1:jshift+ng))
+    CALL parallel_global_sum ( REAL = tmp1 )
+    IF (par_rank .EQ. 0) PRINT *, 'SUM OF inc_rhs n_var_W w source terms', ' = ', tmp1
  
     ! finalizing int_rhs
     int_rhs = int_rhs + inc_rhs
