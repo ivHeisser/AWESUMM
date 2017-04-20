@@ -105,6 +105,8 @@ MODULE user_case
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
 
+  INTEGER :: h_phys_opt ! options flag for h_phys calculation
+
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
@@ -1201,6 +1203,9 @@ END SUBROUTINE user_initial_conditions
     !call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
+    h_phys_opt = 0
+    call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 1 - get h_phys using curvilinear jacobian; 2 - get h_phys using non-adaptive indices')
+ 
     init_rans = .FALSE.
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
 
@@ -1874,7 +1879,8 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max ) THEN 
       IF (user_DDES) THEN
         CALL nearest_wall_dist(nwlt, distance_t)
-        CALL get_local_h_phys (nwlt, h_phys)
+        !CALL get_local_h_phys (nwlt, h_phys)
+        h_phys = 0.0_pr
         CALL determine_h_phys_max(nwlt, h_phys_max)
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -2225,10 +2231,12 @@ END SUBROUTINE user_initial_conditions
     CALL get_all_local_h (h_arr)
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      !DO i = 1, dim
-      !h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
-      !END DO
 
+    IF (h_phys_opt .EQ. 0) THEN
+      DO i = 1, dim
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      END DO
+    ELSE IF (h_phys_opt .EQ. 1) THEN
       R1 = xyzlimits(1,1)
       R2 = xyzlimits(2,1)
       R5 = xyzlimits(1,2)
@@ -2279,10 +2287,11 @@ END SUBROUTINE user_initial_conditions
             END DO
          END DO
       END DO
+    END IF !h_phys_opt
 
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
-    END IF
+    END IF !transform_dir
 
     !x_phys(:,:) = user_mapping(x, nlocal, t )
     !h_phys = 0.0_pr

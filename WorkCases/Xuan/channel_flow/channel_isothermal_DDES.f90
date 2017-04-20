@@ -104,6 +104,8 @@ MODULE user_case
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
 
+  INTEGER :: h_phys_opt ! options flag for h_phys calculation
+
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
@@ -1115,6 +1117,9 @@ END SUBROUTINE user_initial_conditions
 
     !call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
+
+    h_phys_opt = 0
+    call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 1 - get h_phys using curvilinear jacobian; 2 - get h_phys using non-adaptive indices')
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1413,11 +1418,17 @@ END SUBROUTINE user_initial_conditions
 
        END IF
 
+         tmp1 = MINVAL(u(:,n_den))
+         tmp2 = MAXVAL(u(:,n_den))
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
              PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(1)-tau_wall(2))/2.0_pr 
             ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
+             PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
              PRINT *, 'y_plus_mx     ', y_plus_mx,                  'delta_min     ', delta_min
@@ -1966,10 +1977,12 @@ END SUBROUTINE user_initial_conditions
     CALL get_all_local_h (h_arr)
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-      !DO i = 1, dim
-      !h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
-      !END DO
 
+    IF (h_phys_opt .EQ. 0) THEN
+      DO i = 1, dim
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      END DO
+    ELSE IF (h_phys_opt .EQ. 1) THEN
       i_p(0) = 1
       DO i=1,dim
          i_p(i) = i_p(i-1)*(1+nxyz(i))
@@ -2007,10 +2020,11 @@ END SUBROUTINE user_initial_conditions
             END DO
          END DO
       END DO
+    END IF !h_phys_opt
 
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
-    END IF
+    END IF !transform_dir
 
     !x_phys(:,:) = user_mapping(x, nlocal, t )
     !h_phys = 0.0_pr
