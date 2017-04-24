@@ -86,8 +86,36 @@ CONTAINS
     INTEGER :: idim, nS
     REAL (pr) :: dt_avg
 
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION(nwlt) :: temp, props, chi, fv1, Smod
+    INTEGER :: i
+    INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
+
     !CALL nearest_wall_dist( nwlt, u(:,n_var_distw) ) 
     ! move to case file
+
+      IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+        DO i = 1, dim
+            v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
+        END DO
+        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
+        CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
+        u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
+      ELSE IF( sgsmodel == compressible_SA ) THEN
+        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+        ! constant viscosity
+        props(:) = mu_in(Nspec)  ! Nspec=1
+        ! variable viscosity
+        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+           props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+        END IF
+        chi(:) = MAX(0.0_pr,u(:,n_var_MT)) / props(:)
+        fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
+        u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
+      END IF
 
     ! Reynolds averaged vars
 
@@ -102,6 +130,7 @@ CONTAINS
         IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
           u(:,n_var_K_avg) = u(:,n_var_K)
           u(:,n_var_W_avg) = u(:,n_var_W)
+          u(:,n_var_MTB_avg) = u(:,n_var_MTB)
         ELSE IF( sgsmodel == compressible_SA ) THEN
           u(:,n_var_MT_avg) = u(:,n_var_MT)
           u(:,n_var_MTB_avg) = u(:,n_var_MTB)
@@ -116,6 +145,7 @@ CONTAINS
       IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
         u(:,n_var_K_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_K_avg) + dt * u(:,n_var_K) ) / ( ABS( t_local - avg_timestart  ) + dt)
         u(:,n_var_W_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_W_avg) + dt * u(:,n_var_W) ) / ( ABS( t_local - avg_timestart  ) + dt)
+        u(:,n_var_MTB_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MTB_avg) + dt * u(:,n_var_MTB) ) / ( ABS( t_local - avg_timestart  ) + dt)
       ELSE IF( sgsmodel == compressible_SA ) THEN
         u(:,n_var_MT_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MT_avg) + dt * u(:,n_var_MT) ) / ( ABS( t_local - avg_timestart  ) + dt)
         u(:,n_var_MTB_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MTB_avg) + dt * u(:,n_var_MTB) ) / ( ABS( t_local - avg_timestart  ) + dt)
@@ -301,9 +331,11 @@ CONTAINS
     ELSE IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       n_var_K = get_index('Ksgs           ' )
       n_var_W = get_index('Komeg          ' )
+      n_var_MTB = get_index('mut           ' )
       IF ( saveReyAvgInt ) THEN
         n_var_K_avg = get_index('Ksgs_AVG')
         n_var_W_avg = get_index('Komeg_AVG')
+        n_var_MTB_avg = get_index('mut_AVG')
       END IF
     ELSE IF( sgsmodel == compressible_SA ) THEN
       n_var_MT = get_index('mutil           ' )
@@ -329,6 +361,7 @@ CONTAINS
     IF( sgsmodel == compressible_KEPS .OR. sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
       scaleCoeff(n_var_K)  = 1.0_pr
       scaleCoeff(n_var_W)  = 1.0_pr
+      scaleCoeff(n_var_MTB)  = 1.0_pr
     ELSE IF( sgsmodel == compressible_SA ) THEN
       scaleCoeff(n_var_MT)  = 1.0_pr
       scaleCoeff(n_var_MTB)  = 1.0_pr
@@ -970,7 +1003,7 @@ CONTAINS
 
     mu_t(:) = u_integrated(:,n_den)*v(:,dimp3)*fv1(:)
 
-    u(:,n_var_MTB) = mu_t(:)
+    !u(:,n_var_MTB) = mu_t(:)
 
     !IF (verb_level.GT.0) THEN
     IF (BTEST(verb_level,4)) THEN
