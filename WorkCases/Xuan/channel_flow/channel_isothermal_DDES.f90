@@ -1457,6 +1457,12 @@ END SUBROUTINE user_initial_conditions
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
        END IF
 
+       IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN 
+         u(:, n_var_K) = MAX(Ksgs_min, u(:, n_var_K))
+         u(:, n_var_W) = MAX(Kdiss_min, u(:, n_var_W))
+         IF (par_rank .EQ. 0) PRINT *, 'Bounding Ksgs and Komeg to Ksgs_min and Kdiss_min'
+       END IF
+
     END IF
 
     CALL compressible_additional_vars( t_local, flag )
