@@ -389,7 +389,8 @@ CONTAINS
          ! !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
          ! !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
          ! u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
-          u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+          !u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+          u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*(1.0_pr-distance(:))
           IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
         ELSEIF ( sgsmodel == compressible_SA ) THEN
           u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
@@ -581,7 +582,8 @@ CONTAINS
        ! !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
        ! !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
        ! u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
-        u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        !u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        u(:,n_var_W) = Kdiss_init + (Kdiss_min - Kdiss_init)*(1.0_pr-distance(:))
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
         u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
@@ -1418,11 +1420,17 @@ END SUBROUTINE user_initial_conditions
 
        END IF
 
+         tmp1 = MINVAL(u(:,n_den))
+         tmp2 = MAXVAL(u(:,n_den))
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
              PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(1)-tau_wall(2))/2.0_pr 
             ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2) 
+             PRINT *, 'rho min       ', tmp1,                       'rho max', tmp2 
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
              PRINT *, 'y_plus_mx     ', y_plus_mx,                  'delta_min     ', delta_min
