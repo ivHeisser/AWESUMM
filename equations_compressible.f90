@@ -48,7 +48,8 @@ MODULE equations_compressible
     n_den_flt_ms   = 0, &  ! Density Reynolds Fluctuation mean square
     n_temp_avg   = 0, &  ! Temperature Reynolds Average
     n_temp_flt_ms   = 0, &  ! Temperature Reynolds Fluctuation mean square
-    n_eng_avg   = 0     ! Energy Reynolds Average
+    n_eng_avg   = 0, &     ! Energy Reynolds Average
+    n_eng_flt_ms   = 0  ! Energy Reynolds Fluctuation mean square
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &     ! Momentum vector Reynolds Average
     n_mom_flt(:), &     ! Momemtum vector Reynolds Fluctuation components
@@ -94,10 +95,12 @@ MODULE equations_compressible
   ! Variables control
   INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
   INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0, adaptmom_avg = 0, adaptmom_flt = 0
+  INTEGER, PRIVATE :: adaptden_avg = 0, adapteng_avg = 0, adapttmp_avg = 0, adaptden_flt = 0, adapteng_flt = 0, adapttmp_flt = 0
   INTEGER, PRIVATE :: adaptDivU = 0
   LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
   REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr, momScale_avg=1.0_pr, momScale_flt=1.0_pr
+  REAL (pr), PRIVATE :: denScale_avg=1.0_pr, denScale_flt=1.0_pr, engScale_avg=1.0_pr, engScale_flt=1.0_pr, tempScale_avg=1.0_pr, tempScale_flt=1.0_pr
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
@@ -233,7 +236,11 @@ CONTAINS
     ! Variables control
 
     call input_integer ('adaptden',adaptden,'stop',         'adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptden_avg',adaptden_avg,'stop',         'adapt on density avg: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptden_flt',adaptden_flt,'stop',         'adapt on density flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
+    call input_real    ('denScale_avg',denScale_avg,'stop',         '   denScale_avg: scale/coefficient for density avg')
+    call input_real    ('denScale_flt',denScale_flt,'stop',         '   denScale_flt: scale/coefficient for density flt')
     call input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptmom_avg',adaptmom_avg,'stop',         'adapt on momentum avg: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptmom_flt',adaptmom_flt,'stop',         'adapt on momentum flt: 0 - off, 1 - const scale, 2 - dynamic scale')
@@ -244,7 +251,11 @@ CONTAINS
     call input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', '   adaptvelonly: T to adapt on velocity instead of momentum')
     call input_integer ('adapteng',adapteng,'stop',         'adapt on energy: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapteng_avg',adapteng_avg,'stop',         'adapt on total engery avg: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapteng_flt',adapteng_flt,'stop',         'adapt on total engery flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('engScale',engScale,'stop',         '   engScale: scale/coefficient for energy')
+    call input_real    ('engScale_avg',engScale_avg,'stop',         '   engScale_avg: scale/coefficient for total energy avg')
+    call input_real    ('engScale_flt',engScale_flt,'stop',         '   engScale_flt: scale/coefficient for total energy flt')
     call input_logical ('adaptengonly',adaptengonly,'stop', '   adaptengonly: T to adapt on specific energy instead of total')
     call input_integer ('adaptspc',adaptspc,'stop',         'adapt on species: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('specScale',specScale,'stop',       '   specScale: scale/coefficient for species')
@@ -252,7 +263,11 @@ CONTAINS
     call input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
     call input_integer ('adapttmp',adapttmp,'stop',         'adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapttmp_avg',adapttmp_avg,'stop',         'adapt on temperature avg: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapttmp_flt',adapttmp_flt,'stop',         'adapt on temperature flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
+    call input_real    ('tempScale_avg',tempScale_avg,'stop',         '   tempScale_avg: scale/coefficient for temperature avg')
+    call input_real    ('tempScale_flt',tempScale_flt,'stop',         '   tempScale_flt: scale/coefficient for temperature flt')
     call input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
 
     call input_integer ('adaptbuoy',adaptbuoy,'stop',       'adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale')
@@ -292,13 +307,19 @@ CONTAINS
     ! Sanity checks
     fail = .FALSE.
     IF ( adaptden .LT. 0 .OR. adaptden .GT. 2 )     fail = .TRUE. 
+    IF ( adaptden_avg .LT. 0 .OR. adaptden_avg .GT. 2 )     fail = .TRUE. 
+    IF ( adaptden_flt .LT. 0 .OR. adaptden_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptmom .LT. 0 .OR. adaptmom .GT. 2 )     fail = .TRUE. 
     IF ( adaptmom_avg .LT. 0 .OR. adaptmom_avg .GT. 2 )     fail = .TRUE. 
     IF ( adaptmom_flt .LT. 0 .OR. adaptmom_flt .GT. 2 )     fail = .TRUE. 
     IF ( adapteng .LT. 0 .OR. adapteng .GT. 2 )     fail = .TRUE. 
+    IF ( adapteng_avg .LT. 0 .OR. adapteng_avg .GT. 2 )     fail = .TRUE. 
+    IF ( adapteng_flt .LT. 0 .OR. adapteng_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptspc .LT. 0 .OR. adaptspc .GT. 2 )     fail = .TRUE. 
     IF ( adaptprs .LT. 0 .OR. adaptprs .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp .LT. 0 .OR. adapttmp .GT. 2 )     fail = .TRUE. 
+    IF ( adapttmp_avg .LT. 0 .OR. adapttmp_avg .GT. 2 )     fail = .TRUE. 
+    IF ( adapttmp_flt .LT. 0 .OR. adapttmp_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
     IF ( adaptComVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
     IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT. 2 )  fail = .TRUE. 
@@ -393,7 +414,8 @@ CONTAINS
       IF (saveReyAvgInt ) THEN
 
         ! Density AVG
-        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+        tmp_adapt = (adaptden_avg .GT. 0) 
+        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Velocity
@@ -416,7 +438,13 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
 
         ! Density FLT mean square
-        CALL register_var( 'Density_rho_FLT_MS  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+        tmp_adapt = (adaptden_flt .GT. 0) 
+        CALL register_var( 'Density_rho_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+
+        ! Energy FLT mean square
+        tmp_adapt = (adapteng_flt .GT. 0) .AND. .NOT. adaptengonly
+        CALL register_var( 'E_Total_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Reynolds stresses
@@ -441,7 +469,8 @@ CONTAINS
 
 
       ! Energy
-      CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
+      tmp_adapt = (adapteng_avg .GT. 0) .AND. .NOT. adaptengonly
+      CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Species
@@ -473,11 +502,13 @@ CONTAINS
       IF (saveReyAvgInt .AND. saveReyAvgFlt ) THEN
 
         ! Temperature FLT Mean Square
-        CALL register_var( 'Temperature_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+        tmp_adapt = (adapttmp_avg .GT. 0) 
+        CALL register_var( 'Temperature_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Temperature FLT Mean Square
-        CALL register_var( 'Temperature_FLT_MS  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+        tmp_adapt = (adapttmp_flt .GT. 0) 
+        CALL register_var( 'Temperature_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
 
@@ -627,6 +658,7 @@ CONTAINS
       IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
       IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
       n_eng_avg = get_index('E_Total_AVG') 
+      n_eng_flt_ms = get_index('E_Total_FLT_MS') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
           WRITE (specnum,'(I8)') l          
@@ -635,8 +667,14 @@ CONTAINS
         END DO
       END IF
 
+      IF (adaptden_avg .GT. 0) scaleCoeff(n_den_avg)    = denScale_avg
+      IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_ms)    = denScale_flt*denScale_flt
+
       IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
       IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
+
+      IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
+      IF (adapteng_flt .GT. 0) scaleCoeff(n_eng_flt_ms)    = engScale_flt*engScale_flt
 
       ! Reynolds stresses 
       IF (ALLOCATED(n_stress_avg)) DEALLOCATE(n_stress_avg)
@@ -659,9 +697,11 @@ CONTAINS
 
       ! Temperature 
       n_temp = get_index('Temperature')
+      IF (adapttmp .GT. 0) scaleCoeff(n_temp)                = tempScale 
       n_temp_avg                  = get_index('Temperature_AVG') 
       n_temp_flt_ms               = get_index('Temperature_FLT_MS') 
-      IF (adapttmp .GT. 0) scaleCoeff(n_temp)                = tempScale 
+      IF (adapttmp_avg .GT. 0) scaleCoeff(n_temp_avg)    = tempScale_avg
+      IF (adapttmp_flt .GT. 0) scaleCoeff(n_temp_flt_ms)    = tempScale_flt*tempScale_flt
 
       ! Velocity 
       IF (ALLOCATED(n_vel)) DEALLOCATE(n_vel)
@@ -1609,6 +1649,9 @@ CONTAINS
         ! Density Reynolds Fluctuation mean square
         u(:,n_den_flt_ms) = 0.0_pr 
 
+        ! Energy Reynolds Fluctuation mean square
+        u(:,n_eng_flt_ms) = 0.0_pr 
+
         ! Reynolds stresses
           u(:,n_stress_avg(1)) = u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)
         IF( dim .GE. 2 ) THEN
@@ -1651,6 +1694,9 @@ CONTAINS
         dt_avg = ABS( t_local - avg_timestart )
         ! Density Reynolds Fluctuation mean square
         u(:,n_den_flt_ms) = ( dt_avg * u(:,n_den_flt_ms) + dt * (u(:,n_den) - u(:,n_den_avg))**2 ) / ( dt_avg + dt )
+
+        ! Density Reynolds Fluctuation mean square
+        u(:,n_eng_flt_ms) = ( dt_avg * u(:,n_eng_flt_ms) + dt * (u(:,n_eng) - u(:,n_eng_avg))**2 ) / ( dt_avg + dt )
 
       ! Reynolds stresses
         u(:,n_stress_avg(1)) = ( dt_avg * u(:,n_stress_avg(1)) + dt * u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den) ) / ( dt_avg + dt )
@@ -2042,6 +2088,8 @@ CONTAINS
 
 
        IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0_pr 
+       IF ( adaptden_avg .EQ. 1 ) scl(n_den_avg) = 1.0_pr 
+       IF ( adaptden_flt .EQ. 1 ) scl(n_den_flt_ms) = 1.0_pr 
        IF ( adaptmom .EQ. 1 ) THEN
           DO i = 1,dim
              scl(n_mom(i)) = 1.0_pr
@@ -2062,6 +2110,8 @@ CONTAINS
           scl(n_eng) = 1.0_pr
           if (adaptengonly) scl(n_eon) = 1.0_pr
        END IF
+       IF ( adapteng_avg .EQ. 1 ) scl(n_eng_avg) = 1.0_pr 
+       IF ( adapteng_flt .EQ. 1 ) scl(n_eng_flt_ms) = 1.0_pr 
        IF ( adaptspc .EQ. 1 ) THEN
           DO i = 1,Nspecm
              scl(n_spc(i)) = 1.0_pr 
@@ -2070,6 +2120,8 @@ CONTAINS
        END IF
        IF ( adaptprs .EQ. 1 ) scl(n_prs) = 1.0_pr 
        IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0_pr
+       IF ( adapttmp_avg .EQ. 1 ) scl(n_temp_avg) = 1.0_pr 
+       IF ( adapttmp_flt .EQ. 1 ) scl(n_temp_flt_ms) = 1.0_pr 
        IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0_pr 
        IF ( adaptComVort .EQ. 1 ) THEN 
           IF(dim==2)scl(n_cvort(1)) = 1.0_pr 
