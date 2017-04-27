@@ -104,6 +104,17 @@ CONTAINS
         CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
         !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
         u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
+
+        IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
+          nS = dim*(dim+1)/2               ! velocity gradient
+          ! Reynolds stresses (rho*tau_ij)
+          DO idim = 1, nS
+             u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
+          END DO
+          DO idim = 1, dim
+             u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u(:,n_var_K))
+          END DO
+        END IF
       ELSE IF( sgsmodel == compressible_SA ) THEN
         temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
         ! constant viscosity
@@ -115,6 +126,19 @@ CONTAINS
         chi(:) = MAX(0.0_pr,u(:,n_var_MT)) / props(:)
         fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
         u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
+
+        IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
+          DO i = 1, dim
+              v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
+          END DO
+          CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
+          CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+          nS = dim*(dim+1)/2               ! velocity gradient
+          ! Reynolds stresses (rho*tau_ij)
+          DO idim = 1, nS
+             u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
+          END DO
+        END IF
       END IF
 
     ! Reynolds averaged vars
@@ -785,12 +809,6 @@ CONTAINS
        tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_integrated(:,n_var_K))
     END DO
 
-    IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
-      DO idim = 1, nS
-         u(:,n_stress_mdl(idim)) = tau_ij(:,idim) 
-      END DO
-    END IF
-
     ! turbulence production (rho*tau_ij*S_ij)
     prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 ) ! tau_ij*djdu_i = tau_ij*0.5*djdu_i+tau_ji*0.5didu_j = tau_ij*0.5*(djdu_j+didu_j) = tau_ij*S_ij (invoking tau_ij = tau_ji for the secend equation)
           
@@ -1029,12 +1047,6 @@ CONTAINS
 !       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_integrated(:,n_var_K)
     !   tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_integrated(:,n_var_K))
     !END DO
-
-    IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
-      DO idim = 1, nS
-         u(:,n_stress_mdl(idim)) = tau_ij(:,idim) 
-      END DO
-    END IF
 
     ! mapping from (i,j) to 1:nS
     k = dim
