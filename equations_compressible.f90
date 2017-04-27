@@ -45,11 +45,11 @@ MODULE equations_compressible
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
   INTEGER,              PROTECTED :: &
     n_den_avg   = 0, &  ! Density Reynolds Average
-    n_den_flt_ms   = 0, &  ! Density Reynolds Fluctuation mean square
+    n_den_flt_rms   = 0, &  ! Density Reynolds Fluctuation mean square
     n_temp_avg   = 0, &  ! Temperature Reynolds Average
-    n_temp_flt_ms   = 0, &  ! Temperature Reynolds Fluctuation mean square
+    n_temp_flt_rms   = 0, &  ! Temperature Reynolds Fluctuation mean square
     n_eng_avg   = 0, &     ! Energy Reynolds Average
-    n_eng_flt_ms   = 0  ! Energy Reynolds Fluctuation mean square
+    n_eng_flt_rms   = 0  ! Energy Reynolds Fluctuation mean square
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &     ! Momentum vector Reynolds Average
     n_mom_flt(:), &     ! Momemtum vector Reynolds Fluctuation components
@@ -650,7 +650,7 @@ CONTAINS
       ALLOCATE( n_mom_flt(dim) )
       IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
       n_den_avg                     = get_index('Density_rho_AVG') 
-      n_den_flt_ms                  = get_index('Density_rho_FLT_MS') 
+      n_den_flt_rms                  = get_index('Density_rho_FLT_MS') 
       n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
       IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
       IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
@@ -658,7 +658,7 @@ CONTAINS
       IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
       IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
       n_eng_avg = get_index('E_Total_AVG') 
-      n_eng_flt_ms = get_index('E_Total_FLT_MS') 
+      n_eng_flt_rms = get_index('E_Total_FLT_MS') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
           WRITE (specnum,'(I8)') l          
@@ -668,13 +668,13 @@ CONTAINS
       END IF
 
       IF (adaptden_avg .GT. 0) scaleCoeff(n_den_avg)    = denScale_avg
-      IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_ms)    = denScale_flt*denScale_flt
+      IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_rms)    = denScale_flt
 
       IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
       IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
 
       IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
-      IF (adapteng_flt .GT. 0) scaleCoeff(n_eng_flt_ms)    = engScale_flt*engScale_flt
+      IF (adapteng_flt .GT. 0) scaleCoeff(n_eng_flt_rms)    = engScale_flt
 
       ! Reynolds stresses 
       IF (ALLOCATED(n_stress_avg)) DEALLOCATE(n_stress_avg)
@@ -699,9 +699,9 @@ CONTAINS
       n_temp = get_index('Temperature')
       IF (adapttmp .GT. 0) scaleCoeff(n_temp)                = tempScale 
       n_temp_avg                  = get_index('Temperature_AVG') 
-      n_temp_flt_ms               = get_index('Temperature_FLT_MS') 
+      n_temp_flt_rms               = get_index('Temperature_FLT_MS') 
       IF (adapttmp_avg .GT. 0) scaleCoeff(n_temp_avg)    = tempScale_avg
-      IF (adapttmp_flt .GT. 0) scaleCoeff(n_temp_flt_ms)    = tempScale_flt*tempScale_flt
+      IF (adapttmp_flt .GT. 0) scaleCoeff(n_temp_flt_rms)    = tempScale_flt
 
       ! Velocity 
       IF (ALLOCATED(n_vel)) DEALLOCATE(n_vel)
@@ -1647,10 +1647,10 @@ CONTAINS
         IF (saveReyAvgFlt ) THEN
 
         ! Density Reynolds Fluctuation mean square
-        u(:,n_den_flt_ms) = 0.0_pr 
+        u(:,n_den_flt_rms) = 0.0_pr 
 
         ! Energy Reynolds Fluctuation mean square
-        u(:,n_eng_flt_ms) = 0.0_pr 
+        u(:,n_eng_flt_rms) = 0.0_pr 
 
         ! Reynolds stresses
           u(:,n_stress_avg(1)) = u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)
@@ -1693,10 +1693,10 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
         dt_avg = ABS( t_local - avg_timestart )
         ! Density Reynolds Fluctuation mean square
-        u(:,n_den_flt_ms) = ( dt_avg * u(:,n_den_flt_ms) + dt * (u(:,n_den) - u(:,n_den_avg))**2 ) / ( dt_avg + dt )
+        u(:,n_den_flt_rms) = sqrt(( dt_avg * u(:,n_den_flt_rms)**2 + dt * (u(:,n_den) - u(:,n_den_avg))**2 ) / ( dt_avg + dt ))
 
         ! Density Reynolds Fluctuation mean square
-        u(:,n_eng_flt_ms) = ( dt_avg * u(:,n_eng_flt_ms) + dt * (u(:,n_eng) - u(:,n_eng_avg))**2 ) / ( dt_avg + dt )
+        u(:,n_eng_flt_rms) = sqrt(( dt_avg * u(:,n_eng_flt_rms)**2 + dt * (u(:,n_eng) - u(:,n_eng_avg))**2 ) / ( dt_avg + dt ))
 
       ! Reynolds stresses
         u(:,n_stress_avg(1)) = ( dt_avg * u(:,n_stress_avg(1)) + dt * u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den) ) / ( dt_avg + dt )
@@ -1738,7 +1738,7 @@ CONTAINS
         u(:,n_temp_avg) = u(:,n_temp)
 
         ! Temperature Reynolds Fluctuation mean square
-        u(:,n_temp_flt_ms) = 0.0_pr 
+        u(:,n_temp_flt_rms) = 0.0_pr 
       END IF
 
       dt_avg = ABS( t_local - avg_timestart )
@@ -1746,7 +1746,7 @@ CONTAINS
       u(:,n_temp_avg) = ( dt_avg * u(:,n_temp_avg) + dt * u(:,n_temp) ) / ( dt_avg + dt )
 
       ! Temperature Reynolds Fluctuation mean square
-      u(:,n_temp_flt_ms) = ( dt_avg * u(:,n_temp_flt_ms) + dt * (u(:,n_temp) - u(:,n_temp_avg))**2 ) / ( dt_avg + dt )
+      u(:,n_temp_flt_rms) = sqrt(( dt_avg * u(:,n_temp_flt_rms)**2 + dt * (u(:,n_temp) - u(:,n_temp_avg))**2 ) / ( dt_avg + dt ))
     END IF
 
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
@@ -2089,7 +2089,7 @@ CONTAINS
 
        IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0_pr 
        IF ( adaptden_avg .EQ. 1 ) scl(n_den_avg) = 1.0_pr 
-       IF ( adaptden_flt .EQ. 1 ) scl(n_den_flt_ms) = 1.0_pr 
+       IF ( adaptden_flt .EQ. 1 ) scl(n_den_flt_rms) = 1.0_pr 
        IF ( adaptmom .EQ. 1 ) THEN
           DO i = 1,dim
              scl(n_mom(i)) = 1.0_pr
@@ -2111,7 +2111,7 @@ CONTAINS
           if (adaptengonly) scl(n_eon) = 1.0_pr
        END IF
        IF ( adapteng_avg .EQ. 1 ) scl(n_eng_avg) = 1.0_pr 
-       IF ( adapteng_flt .EQ. 1 ) scl(n_eng_flt_ms) = 1.0_pr 
+       IF ( adapteng_flt .EQ. 1 ) scl(n_eng_flt_rms) = 1.0_pr 
        IF ( adaptspc .EQ. 1 ) THEN
           DO i = 1,Nspecm
              scl(n_spc(i)) = 1.0_pr 
@@ -2121,7 +2121,7 @@ CONTAINS
        IF ( adaptprs .EQ. 1 ) scl(n_prs) = 1.0_pr 
        IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0_pr
        IF ( adapttmp_avg .EQ. 1 ) scl(n_temp_avg) = 1.0_pr 
-       IF ( adapttmp_flt .EQ. 1 ) scl(n_temp_flt_ms) = 1.0_pr 
+       IF ( adapttmp_flt .EQ. 1 ) scl(n_temp_flt_rms) = 1.0_pr 
        IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0_pr 
        IF ( adaptComVort .EQ. 1 ) THEN 
           IF(dim==2)scl(n_cvort(1)) = 1.0_pr 
