@@ -1204,7 +1204,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
     h_phys_opt = 0
-    call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 1 - get h_phys using curvilinear jacobian; 2 - get h_phys using non-adaptive indices')
+    call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 0 - get h_phys using curvilinear jacobian; 1 - get h_phys using non-adaptive indices')
  
     init_rans = .FALSE.
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
