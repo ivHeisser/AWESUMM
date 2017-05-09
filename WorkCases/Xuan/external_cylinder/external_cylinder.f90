@@ -45,6 +45,8 @@ MODULE user_case
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
+  LOGICAL :: use_rans_ic
+
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
 
@@ -207,7 +209,7 @@ CONTAINS
 
     REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -228,6 +230,19 @@ CONTAINS
 !        u(:,n_var_W) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
 !        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
 !     END IF
+
+     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
+     IF ( sgsmodel > sgsmodel_max .AND. use_rans_ic ) THEN
+!     IF ( sgsmodel > sgsmodel_max ) THEN
+      IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+        u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+      ELSEIF ( sgsmodel == compressible_SA ) THEN
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
+      END IF
+     END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      ! Quiescent field
@@ -277,7 +292,7 @@ CONTAINS
 !     IF ( sgsmodel > sgsmodel_max ) THEN
       IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
         u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
-        u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
         u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
@@ -285,7 +300,7 @@ CONTAINS
      END IF
 
      ! Initialize Cf and Yplus fields
-     IF ( sgsmodel > sgsmodel_max ) THEN
+     IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
      END IF
@@ -325,7 +340,7 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
-END SUBROUTINE user_initial_conditions
+  END SUBROUTINE user_initial_conditions
 
   SUBROUTINE nearest_wall_dist(nlocal, distance)
     IMPLICIT NONE
@@ -335,7 +350,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(nlocal)      :: distance
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping(x, nlocal, t )
     ! Nearest wall distance field
 
     IF(DIM .GE. 2) THEN
@@ -560,14 +575,14 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
@@ -592,7 +607,7 @@ END SUBROUTINE user_initial_conditions
                             radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
     REAL(pr) :: stretch_const
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
@@ -776,13 +791,17 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
+
+    REAL (pr), DIMENSION(1:dim+4,1:n_additional_lines) :: avg_var
+    REAL (pr), DIMENSION(1:nwlt,1:dim+4)               :: v_avg
     
     INTEGER :: i,idim
+    INTEGER :: i_line
 
-    REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm
 
     ! Calculate the surface normal    
-    x_phys(:,:) = user_mapping(nwlt, t )
+    x_phys(:,:) = user_mapping(x, nwlt, t )
 
     ! Outward facing normal
     rad = SQRT( SUM( x_phys(:,1:2)*x_phys(:,1:2), DIM = 2 ) ) + 1.0e-10_pr
@@ -798,7 +817,6 @@ END SUBROUTINE user_initial_conditions
       v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
     END DO
     CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
-
     
     ! Assume isothermal single species
     DO i = 1,dim*(dim+1)/2
@@ -808,7 +826,13 @@ END SUBROUTINE user_initial_conditions
       s_ij(:,i) = s_ij(:,i) - F_compress * p(:)
     END DO
 
+    ! Measure the surface area
+    stress = 1.0_pr
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
+    IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
 
+    ! Force evaluation
     IF (dim .EQ. 2) THEN
       stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
       stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
@@ -823,7 +847,6 @@ END SUBROUTINE user_initial_conditions
     IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
-
     IF (par_rank .EQ. 0) THEN
       OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
       WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
@@ -831,8 +854,65 @@ END SUBROUTINE user_initial_conditions
          WRITE( UNIT=431, ADVANCE='NO', FMT='((E20.12),A)') force(idim), ','
       END DO
       WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
+    END IF
+
+
+    ! Spanwise-averaged variables (Giuliano)
+    v_avg(:,:) = 0.0_pr
+
+    IF( dim .EQ. 3 .AND. additional_lines_active ) THEN
+
+      v_avg(:,1:dim) = v(:,1:dim)
+      v_avg(:,dim+1) = ( p(:) - 1.0_pr ) * F_compress * 2.0_pr
+
+      ! shear stresses
+      DO i = 1,dim*(dim+1)/2
+        s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
+      END DO
+
+      IF ( saveReyAvgInt ) THEN
+        DO idim = 1,dim
+          v_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+        END DO
+        ! pressure
+        v_avg(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
+                        /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
+        ! pressure coefficient
+        v_avg(:,dim+1) = (v_avg(:,dim+1) - 1.0_pr) * F_compress * 2.0_pr
+        ! shear stresses
+        CALL Sij( v_avg(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
+        DO i = 1,dim*(dim+1)/2
+          s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
+        END DO
+      END IF
+
+      IF (dim .EQ. 2) THEN
+        stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+        stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+      ELSE IF (dim .EQ. 3) THEN
+        stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
+        stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
+        stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
+      END IF
+      v_avg(:,dim+2) = ( - stress(:,1)*cyl_norm(:,2) + stress(:,2)*cyl_norm(:,1) ) * 2.0_pr       
+
+      IF ( saveReyAvgInt ) THEN
+         v_avg(:,dim+3) = u(:,n_stress_avg(1))      ! <uu> 
+         v_avg(:,dim+4) = u(:,n_stress_avg(3))      ! <vv> 
+      END IF
+
+      ! Spanwise & time-averaged variables
+      stress = 1.0_pr
+      CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+      IF (par_rank .EQ. 0) PRINT*, 'spanwise length=', force(1)
+      IF (par_rank .EQ. 0) PRINT*, 'SPANWISE-AVERAGED VARIABLES: U   V   W   Cp  Cf  UU  VV'
+      DO i_line = 1, n_additional_lines 
+        CALL integrate_additional_line( avg_var(1:idim+4,i_line), v_avg, i_line, nwlt, dim+4 ) 
+        IF (par_rank .EQ. 0) WRITE(*,'(I2,9(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+4,i_line)/force(1)
+      END DO
 
     END IF
+
 
   END SUBROUTINE user_stats
 
@@ -872,6 +952,9 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+
+    use_rans_ic = .FALSE.
+    call input_logical ('use_rans_ic',use_rans_ic,'default', 'use_rans_ic: use fresh initial conditions for RANS turbulence variables') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
@@ -1014,6 +1097,10 @@ END SUBROUTINE user_initial_conditions
          PRINT *, 'delta_min    ', delta_min
          PRINT *,'**********************************************************'
        END IF
+
+       !IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+       !   CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       !END IF
 
     END IF
 
@@ -1218,7 +1305,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 3 .AND. additional_planes_active .AND. i_plane .LE. n_additional_planes ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1248,7 +1335,7 @@ END SUBROUTINE user_initial_conditions
         IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
       END DO
 
-      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+      !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
 
       ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
       DO i=0,nxyz(dir_1)-prd(dir_1),STEP
@@ -1316,7 +1403,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1389,11 +1476,17 @@ END SUBROUTINE user_initial_conditions
 
     CALL get_all_local_h (h_arr)
 
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+
     DO i = 1, dim
     h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
     END DO
 
-    !x_phys(:,:) = user_mapping(nlocal, t )
+    ELSE 
+      h_phys (:, 1:dim) = h_arr(1:dim, :) 
+    END IF !transform_dir
+
+    !x_phys(:,:) = user_mapping(x, nlocal, t )
     !h_phys = 0.0_pr
     !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
     !  DO idim = 1, dim
@@ -1423,7 +1516,29 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE get_local_h_phys
 
-  ! calculate minimum delta of local grid points
+  ! calculate maximum delta of local grid points
+  SUBROUTINE determine_h_phys_max (nlocal, h_phys_max)
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    
+    REAL (pr)            :: h_phys_max_max, h_phys_max_min
+    
+    REAL (pr), DIMENSION(1:nlocal)       :: h_phys_max
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
+
+    CALL get_local_h_phys (nlocal, h_phys)
+    h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
+
+    !h_phys_max_max = MAXVAL( h_phys_max(:) )
+    !h_phys_max_min = MINVAL( h_phys_max(:) )
+    !CALL parallel_global_sum( REALMAXVAL=h_phys_max_max )
+    !CALL parallel_global_sum( REALMINVAL=h_phys_max_min )       
+    !IF (par_rank .EQ. 0) PRINT *, 'max(hmax) =', h_phys_max_max, 'min(hmax) =', h_phys_max_min
+    
+  END SUBROUTINE determine_h_phys_max
+
+  ! calculate minimum delta of global grid points
   SUBROUTINE determine_deltamin (nlocal, deltamin)
     USE curvilinear
     IMPLICIT NONE
@@ -1435,19 +1550,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
-    CALL get_all_local_h (h_arr)
+    !CALL get_all_local_h (h_arr)
     CALL get_local_h_phys (nlocal, h_phys)
+    deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
-    IF(ANY(transform_dir(:) .EQ. 1)) THEN
-      deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
-    ELSE
-      deltamin_local(:) = MINVAL(h_arr(1:dim,:), DIM=1)
-    END IF
-
-    !IF( ANY(transform_dir(1:dim)>0) ) THEN
-    !   deltamin_local = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*deltamin_local
-    !END IF
-    
     deltamin = MINVAL( deltamin_local(:) )
     CALL parallel_global_sum( REALMINVAL=deltamin )
     
