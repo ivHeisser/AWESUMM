@@ -688,10 +688,19 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne)                :: u_integrated_aux
     INTEGER, INTENT(IN) :: meth 
+    REAL (pr)           :: floor
+
+    floor = 1.e-12_pr
 
     IF( sgsmodel == compressible_KOME ) THEN
-       CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
+       ! clipping integrated turbulence energy
+       u_integrated_aux = u_integrated
+       u_integrated_aux(:,n_var_K) = MAX(floor,u_integrated_aux(:,n_var_K))
+       CALL KOME_compressible_rhs ( urans_rhs, u_integrated_aux, meth )
+
+!       CALL KOME_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
 
     IF( sgsmodel == compressible_SA ) THEN
@@ -722,7 +731,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + k + omega
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
-    REAL (pr)                               :: tmp1, tmp2      ! print
+    REAL (pr)                               :: tmp1, tmp2, floor      ! print
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -734,6 +743,8 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! k 
@@ -891,7 +902,8 @@ CONTAINS
 
     shift=(n_var_W-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/v(:,dimp2) - C2_RANS*u_integrated(:,n_var_W)*v(:,dimp3)
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+!    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
+    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/MAX(v(:,dimp2),floor) &
                                                                      - C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)*v(:,dimp3))*v(:,dimp3)
     ! controlled decay for external flows (Menter)    ambient mass density = 1 
     IF(external_flow) THEN
@@ -1171,6 +1183,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng,2) :: Smod, cross, prod, mu_t          ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
+    REAL (pr) :: floor
+
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
     INTEGER, DIMENSION(dim,dim) :: ij2k
@@ -1185,6 +1199,8 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! k 
@@ -1402,7 +1418,8 @@ CONTAINS
     ! turbulence specific dissipation
     shift=(n_var_W-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
-                               + C1_RANS*(prod(:,2)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
+!                               + C1_RANS*(prod(:,2)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
+                               + C1_RANS*(prod(:,2)*v(:,dimp3)/MAX(v(:,dimp2),floor) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
                                * (u_p(:,n_var_W)/u_prev(:,n_var_K)-u_prev(:,n_den)*v(:,dimp3)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2)) &
                                - C2_RANS*(2.0_pr*v(:,dimp3)*u_p(:,n_var_W)-v(:,dimp3)**2*u_p(:,n_den)) + cross(:,2) 
     ! finalizing int_Drhs
