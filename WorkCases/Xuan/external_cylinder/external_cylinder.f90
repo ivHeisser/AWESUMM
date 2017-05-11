@@ -539,7 +539,7 @@ CONTAINS
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
-                      rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)/u(:,n_den)      ! wall level (delta_n by input)
+                      rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)/u(iloc(1:nloc),n_den)      ! wall level (delta_n by input)
                       ! variable viscosity
                       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
