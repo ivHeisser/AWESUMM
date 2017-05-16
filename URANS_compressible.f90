@@ -34,6 +34,8 @@ MODULE URANS_compressible
   INTEGER, PROTECTED :: n_var_K_avg, n_var_W_avg
   INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
+
+  LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
   LOGICAL :: saveCfyPlus = .FALSE.   ! Save Cf and yPlus fields
   LOGICAL :: external_flow = .FALSE.   ! T in external_flow
 
@@ -84,7 +86,7 @@ CONTAINS
     LOGICAL, SAVE :: first_call = .TRUE.
 
     INTEGER :: idim, nS
-    REAL (pr) :: dt_avg
+    REAL (pr) :: dt_avg, relax_avg
 
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
@@ -105,7 +107,7 @@ CONTAINS
         !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
         u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
 
-        IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
+        IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
           nS = dim*(dim+1)/2               ! velocity gradient
           ! Reynolds stresses (rho*tau_ij)
           DO idim = 1, nS
@@ -127,7 +129,7 @@ CONTAINS
         fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
         u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
 
-        IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
+        IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
           DO i = 1, dim
               v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
           END DO
@@ -161,30 +163,36 @@ CONTAINS
         END IF 
       END IF
 
+      dt_avg = ABS( t_local - avg_timestart )
+      IF (exp_avg) THEN
+        relax_avg = dt / avg_timescale
+      ELSE
+        relax_avg = dt / (dt_avg + dt)
+      END IF
+
       IF (saveCfyPlus) THEN 
-      u(:,n_var_cf_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_cf_avg) + dt * u(:,n_var_cf) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      u(:,n_var_yPlus_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_yPlus_avg) + dt * u(:,n_var_yPlus) ) / ( ABS( t_local - avg_timestart  ) + dt)
+      u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
+      u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
       END IF
 
       IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-        u(:,n_var_K_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_K_avg) + dt * u(:,n_var_K) ) / ( ABS( t_local - avg_timestart  ) + dt)
-        u(:,n_var_W_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_W_avg) + dt * u(:,n_var_W) ) / ( ABS( t_local - avg_timestart  ) + dt)
-        u(:,n_var_MTB_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MTB_avg) + dt * u(:,n_var_MTB) ) / ( ABS( t_local - avg_timestart  ) + dt)
+        u(:,n_var_K_avg) =   ( 1.0_pr - relax_avg ) * u(:,n_var_K_avg)   + ( relax_avg ) * u(:,n_var_K)     
+        u(:,n_var_W_avg) =   ( 1.0_pr - relax_avg ) * u(:,n_var_W_avg)   + ( relax_avg ) * u(:,n_var_W)     
+        u(:,n_var_MTB_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_MTB_avg) + ( relax_avg ) * u(:,n_var_MTB) 
       ELSE IF( sgsmodel == compressible_SA ) THEN
-        u(:,n_var_MT_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MT_avg) + dt * u(:,n_var_MT) ) / ( ABS( t_local - avg_timestart  ) + dt)
-        u(:,n_var_MTB_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_var_MTB_avg) + dt * u(:,n_var_MTB) ) / ( ABS( t_local - avg_timestart  ) + dt)
+        u(:,n_var_MT_avg) =  ( 1.0_pr - relax_avg ) * u(:,n_var_MT_avg)  + ( relax_avg ) * u(:,n_var_MT)   
+        u(:,n_var_MTB_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_MTB_avg) + ( relax_avg ) * u(:,n_var_MTB) 
       END IF
 
-      IF ( saveReyAvgFlt ) THEN
+      IF ( saveReyStrMdl ) THEN
         IF( restart_ReyAvg .AND. first_call ) THEN
           DO idim = 1, nS
              u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
           END DO
         END IF
 
-        dt_avg = ABS( t_local - avg_timestart )
         DO idim = 1, nS
-           u(:,n_stress_avg_mdl(idim)) = ( dt_avg * u(:,n_stress_avg_mdl(idim)) + dt * u(:,n_stress_mdl(idim)) ) / ( dt_avg + dt ) 
+           u(:,n_stress_avg_mdl(idim)) = ( 1.0_pr - relax_avg ) * u(:,n_stress_avg_mdl(idim)) + ( relax_avg )  * u(:,n_stress_mdl(idim)) 
         END DO
 
       END IF
@@ -219,7 +227,7 @@ CONTAINS
                            exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
 
-      IF (saveReyAvgFlt ) THEN
+      IF (saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
       CALL register_var( 'XX_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
@@ -322,7 +330,7 @@ CONTAINS
     END IF
     END IF
 
-    IF ( saveReyAvgInt .AND. saveReyAvgFlt ) THEN
+    IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
       IF (ALLOCATED(n_stress_mdl)) DEALLOCATE(n_stress_mdl)
       IF (ALLOCATED(n_stress_avg_mdl)) DEALLOCATE(n_stress_avg_mdl)
@@ -472,6 +480,8 @@ CONTAINS
      bias_upwind_conv_derivs = .FALSE.
      call input_logical ('bias_upwind_conv_derivs',bias_upwind_conv_derivs,'default', &
                          'bias_upwind_conv_derivs, low order upwind scheme for convective terms in turbulence equations')
+
+    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
 
     call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
 
