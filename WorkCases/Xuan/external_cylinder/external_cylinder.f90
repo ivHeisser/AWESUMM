@@ -58,6 +58,58 @@ MODULE user_case
 
 CONTAINS
 
+  SUBROUTINE newton_iteration(x, y, aux, f, df)
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: y
+    REAL (pr) :: x, xn, tol, floor, aux
+    INTEGER :: maxit, i
+    INTERFACE 
+      FUNCTION f(x, aux)
+        USE precision
+        IMPLICIT NONE
+        REAL (pr) :: x, f, aux
+      END FUNCTION f
+
+      FUNCTION df(x, aux)
+        USE precision
+        IMPLICIT NONE
+        REAL (pr) :: x, df, aux, aux1, aux2
+      END FUNCTION df
+    END INTERFACE
+
+    tol = 1.0e-07_pr
+    floor = 1.0e-13_pr
+    maxit = 1000
+
+    x=5.0_pr*aux
+    DO i = 1, maxit
+       IF (abs(df(x, aux)) .LE. floor) STOP
+       xn = x - (f(x, aux)-y)/df(x, aux)
+       IF ( abs(x-xn) .LE. tol*abs(xn) ) EXIT
+       x = xn
+    END DO
+       
+  END SUBROUTINE newton_iteration
+
+  FUNCTION func(x, aux)
+    IMPLICIT NONE
+    REAL (pr) :: x, func, aux
+
+    aux = x/aux
+    func = x*(aux**3/(aux**3+7.1_pr**3))
+
+  END FUNCTION func
+
+  FUNCTION dfunc(x, aux)
+    IMPLICIT NONE
+    REAL (pr) :: x, dfunc, aux, aux1, aux2
+
+    aux1 = x/aux
+    aux2 = aux1**3+7.1_pr**3
+    dfunc = aux1**3/aux2 + x*((3.0_pr*aux1**2/aux*aux2-aux1**3*3.0_pr*aux1/aux)/aux2**2)
+
+  END FUNCTION dfunc
+
    SUBROUTINE  user_setup_pde ( VERB ) 
     USE variable_mapping
     IMPLICIT NONE
@@ -197,6 +249,9 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+    INTEGER              :: j_df, wlt_type
+    INTEGER*8, DIMENSION(0:dim) :: i_p                                     
+
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
@@ -206,6 +261,8 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2 
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
+
+    REAL (pr), DIMENSION(nlocal) :: temp, props
 
     REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
@@ -239,7 +296,30 @@ CONTAINS
         u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
-        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+!        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+        ! constant viscosity
+        props(:) = mu_in(Nspec)  ! Nspec=1
+        ! variable viscosity
+        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+           props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+        END IF
+        i_p(0) = 1
+        DO i=1,dim
+           i_p(i) = i_p(i-1)*(1+nxyz(i))
+        END DO
+        DO j = 1, j_lev
+           DO wlt_type = MIN(j-1,1),2**dim-1
+              DO face_type = 0, 3**dim - 1
+                 DO j_df = j, j_lev
+                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                       CALL newton_iteration(u(i,n_var_MT), u(i,n_var_MTB), props(i), func, dfunc)
+                    END DO
+                 END DO
+              END DO
+           END DO
+        END DO
         IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
       END IF
      END IF
