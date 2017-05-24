@@ -58,55 +58,63 @@ MODULE user_case
 
 CONTAINS
 
-  SUBROUTINE newton_iteration(x, y, aux, f, df)
+  SUBROUTINE iteration(x, y, aux, f, df)
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: y
     REAL (pr) :: x, xn, tol, floor, aux
     INTEGER :: maxit, i
     INTERFACE 
-      FUNCTION f(x, aux)
+      FUNCTION f(x)
         USE precision
         IMPLICIT NONE
-        REAL (pr) :: x, f, aux
+        REAL (pr) :: x, f
       END FUNCTION f
 
-      FUNCTION df(x, aux)
+      FUNCTION df(x)
         USE precision
         IMPLICIT NONE
-        REAL (pr) :: x, df, aux, aux1, aux2
+        REAL (pr) :: x, df
       END FUNCTION df
     END INTERFACE
 
     tol = 1.0e-07_pr
-    floor = 1.0e-13_pr
+    floor = 1.0e-64_pr
     maxit = 1000
 
-    x=5.0_pr*aux
+    x=5.0_pr
     DO i = 1, maxit
-       IF (abs(df(x, aux)) .LE. floor) STOP
-       xn = x - (f(x, aux)-y)/df(x, aux)
+       IF (abs(df(x)) .LE. floor) THEN
+         print *, 'df is too small in newton iteration. STOP!'
+         STOP
+       END IF
+       xn = x - (f(x)-y/aux)/df(x)
+
+!       IF (abs(f(x)) .LE. floor) THEN
+!         print *, 'f is too small in iteration. STOP!'
+!         STOP
+!       END IF
+!       xn = y/aux/f(x)
        IF ( abs(x-xn) .LE. tol*abs(xn) ) EXIT
        x = xn
     END DO
+    x = x*aux
        
-  END SUBROUTINE newton_iteration
+  END SUBROUTINE iteration
 
-  FUNCTION func(x, aux)
+  FUNCTION func(x)
     IMPLICIT NONE
-    REAL (pr) :: x, func, aux
+    REAL (pr) :: x, func
 
-    aux = x/aux
-    func = x*(aux**3/(aux**3+7.1_pr**3))
+    func = x*(x**3/(x**3+7.1_pr**3))
+!    func = x**3/(x**3+7.1_pr**3)
 
   END FUNCTION func
 
-  FUNCTION dfunc(x, aux)
+  FUNCTION dfunc(x)
     IMPLICIT NONE
-    REAL (pr) :: x, dfunc, aux, aux1, aux2
+    REAL (pr) :: x, dfunc
 
-    aux1 = x/aux
-    aux2 = aux1**3+7.1_pr**3
-    dfunc = aux1**3/aux2 + x*((3.0_pr*aux1**2/aux*aux2-aux1**3*3.0_pr*aux1/aux)/aux2**2)
+    dfunc = x**3/(x**3+7.1_pr**3) + x*((3.0_pr*x**2*(x**3+7.1_pr**3)-x**3*3.0_pr*x**2)/(x**3+7.1_pr**3)**2)
 
   END FUNCTION dfunc
 
@@ -297,6 +305,7 @@ CONTAINS
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
 !        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+!        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
         temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
         ! constant viscosity
         props(:) = mu_in(Nspec)  ! Nspec=1
@@ -304,23 +313,34 @@ CONTAINS
         IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
            props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
         END IF
-        i_p(0) = 1
-        DO i=1,dim
-           i_p(i) = i_p(i-1)*(1+nxyz(i))
-        END DO
         DO j = 1, j_lev
-           DO wlt_type = MIN(j-1,1),2**dim-1
-              DO face_type = 0, 3**dim - 1
-                 DO j_df = j, j_lev
-                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                       CALL newton_iteration(u(i,n_var_MT), u(i,n_var_MTB), props(i), func, dfunc)
+           i_p_face(0) = 1
+           DO i=1,dim
+              i_p_face(i) = i_p_face(i-1)*3
+           END DO
+           DO face_type = 0, 3**dim - 1
+              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+              IF( face(1) .EQ. -1  ) THEN  ! y_min (radius_min) face, i.e. solid wall
+                 DO wlt_type = MIN(j-1,1),2**dim-1
+                    DO j_df = j, j_lev
+                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                          i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                          u(i,n_var_MT) = 0.0_pr
+                       END DO
                     END DO
                  END DO
-              END DO
+              ELSE                                                         !other locations
+                 DO wlt_type = MIN(j-1,1),2**dim-1
+                    DO j_df = j, j_lev
+                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                          i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                          CALL iteration(u(i,n_var_MT), u(i,n_var_MTB), props(i), func, dfunc)
+                       END DO
+                    END DO
+                 END DO
+              END IF
            END DO
         END DO
-        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
       END IF
      END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
