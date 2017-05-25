@@ -353,6 +353,8 @@ CONTAINS
                 ELSE IF(BCtype ==2) THEN
                    f(iloc(1:nloc),n_var_scalar) = 0.0_pr
                 END IF
+             ELSE IF( ABS(face(3)) == 1) THEN                             
+                   f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
              END IF
           END IF
        END IF
@@ -693,6 +695,8 @@ CONTAINS
                    ELSE IF(BCtype ==2) THEN
                       Laplace(shift+iloc(1:nloc)) = SUM(d2u_comp(ie,iloc(1:nloc),2:dim),DIM=2)
                    END IF
+                ELSE IF( ABS(face(3)) == 1) THEN                             
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
                 END IF
              END IF
           END IF
@@ -769,6 +773,8 @@ CONTAINS
                    ELSE IF(BCtype ==2) THEN
                       Laplace_diag(shift+iloc(1:nloc)) = SUM(d2u_comp(iloc(1:nloc),2:dim),DIM=2)
                    END IF
+                ELSE IF( ABS(face(3)) == 1) THEN                             
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 END IF
              END IF
           END IF

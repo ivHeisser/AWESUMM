@@ -7,9 +7,6 @@ MODULE curvilinear_mesh
 
   ! Protected variables
   INTEGER, ALLOCATABLE, PROTECTED                   :: n_map(:), Jij_map(:,:) 
-!!$  INTEGER, DIMENSION(:), ALLOCATABLE, PROTECTED     :: i_p_box
-!!$  INTEGER, DIMENSION(:), ALLOCATABLE, PROTECTED     :: ixyz_box
-!!$  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PROTECTED :: x_comp_box, x_phys_box, x_phys_box_aux
 
   ! Public routines
   PUBLIC :: &
@@ -23,7 +20,8 @@ MODULE curvilinear_mesh
        computational_dA,  &
        record_curvilinear_mapping, &
        record_Jij_mapping, &
-       periodized_mapping
+       periodized_mapping, &
+       unperiodize
 !!$       setup_linear_mapping
 
   ! Public coordinate mapping helper functions 
@@ -47,6 +45,7 @@ CONTAINS
     USE pde
     IMPLICIT NONE
 
+    ! Note: transform_dir(k) = 0 if and only if no mapped coordinate exept  x_phys_k do not depend on x_comp_k and x_phys_k = x_comp_k
     transform_dir(:) = 0
     call input_integer_vector ('transform_dir',transform_dir,dim,'default', &
          '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
@@ -76,6 +75,7 @@ CONTAINS
     END IF
 
     ! If mapping in any direction are used, all are tracked for consistency
+    ! Note: transform_dir(k) = 0 if and only if no mapped coordinate exept  x_phys_k do not depend on x_comp_k and x_phys_k = x_comp_k
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       adapt_loc = transform_dir(1) .EQ. 1
       CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
@@ -267,7 +267,7 @@ CONTAINS
        form_curvilinear_jacobian = form_linear_Jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
     
        DO j = 1, dim
-          IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+          IF(prd(j) .EQ. 1) THEN
              DO i = 1, dim
                 x_phys(:,i)   = x_phys(:,i) - form_curvilinear_jacobian(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
              END DO
@@ -278,13 +278,12 @@ CONTAINS
     CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
     DO j = 1, dim
-       IF( transform_dir(j) .NE. 1 ) THEN  ! account for non-transformed directions
+       IF( transform_dir(j) .EQ. 0 .AND. prd(j) .EQ. 0 ) THEN  ! account for non-transformed directions
           du(1:dim,:,j) = 0.0_pr
-          du(j,:,1:dim) = 0.0_pr
           du(j,:,j)  = 1.0_pr
-       ELSE IF(  ( transform_dir(j)*prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic direction directions
+       ELSE IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic direction directions
           DO i = 1, dim
-             du(j,:,i) = du(j,:,i) + form_curvilinear_jacobian(i,j,:)
+             du(i,:,j) = du(i,:,j) + form_curvilinear_jacobian(i,j,:)
           END DO
           !coorection for nonlinear mapping in non-periodic direction
           DO i = 1, dim
@@ -296,7 +295,7 @@ CONTAINS
           DO k = 1, dim
              IF(k .NE. j) THEN
                 DO i = 1, dim
-                   du(k,:,i) = du(k,:,i) + duh(k,:,i) * ( x_comp(:,j) - xyzlimits(1,j) )
+                   du(i,:,k) = du(i,:,k) + duh(i,:,k) * ( x_comp(:,j) - xyzlimits(1,j) )
                 END DO
              END IF
           END DO
@@ -385,21 +384,22 @@ CONTAINS
        END FUNCTION mapping_function
     END INTERFACE
 
-
     form_linear_jacobian = 0.0_pr    
-    DO j = 1, dim
-       IF(transform_dir(j)*prd(j) .EQ. 1) THEN
-          x_low       = x_comp
-          x_high      = x_comp
-          x_low(:,j)  = xyzlimits(1,j)
-          x_high(:,j) = xyzlimits(2,j)
-          x_low  = mapping_function ( x_low, nlocal, t_local )
-          x_high = mapping_function ( x_high, nlocal, t_local )
-          DO i = 1, dim
-             form_linear_jacobian(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
-          END DO
-       END IF 
-    END DO
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
+       DO j = 1, dim
+          IF(prd(j) .EQ. 1) THEN
+             x_low       = x_comp
+             x_high      = x_comp
+             x_low(:,j)  = xyzlimits(1,j)
+             x_high(:,j) = xyzlimits(2,j)
+             x_low  = mapping_function ( x_low, nlocal, t_local )
+             x_high = mapping_function ( x_high, nlocal, t_local )
+             DO i = 1, dim
+                form_linear_jacobian(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
+             END DO
+          END IF
+       END DO
+    END IF
 
   END FUNCTION form_linear_jacobian
 
@@ -433,7 +433,7 @@ CONTAINS
        Jij_linear = form_linear_jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
     
        DO j = 1, dim
-          IF(transform_dir(j)*prd(j) .EQ. 1) THEN
+          IF(prd(j) .EQ. 1) THEN
              DO i = 1, dim
                 periodized_mapping(:,i)   = periodized_mapping(:,i) -  Jij_linear(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
              END DO
@@ -442,6 +442,44 @@ CONTAINS
     END IF
 
   END FUNCTION periodized_mapping
+
+
+FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
+    USE precision
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE field
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: i, j
+    REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_phys_periodized, x_comp
+    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: unperiodize
+    INTERFACE
+       FUNCTION mapping_function ( xlocal, nlocal, t_local )
+         USE curvilinear
+         USE wlt_vars!, ONLY: dim 
+         IMPLICIT NONE
+         INTEGER, INTENT (IN) :: nlocal
+         REAL (pr), INTENT (IN) :: t_local
+         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+       END FUNCTION mapping_function
+    END INTERFACE
+
+    unperiodize = x_phys_periodized
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
+       DO j = 1, dim
+          IF(prd(j) .EQ. 1) THEN
+             DO i = 1, dim
+                unperiodize(:,i)   = unperiodize(:,i) +  u(:,Jij_map(i,j)) * ( x_comp(:,j) - xyzlimits(1,j) ) 
+             END DO
+          END IF
+       END DO
+    END IF
+
+  END FUNCTION unperiodize
+
 
   ! Helper function to compute the computational space weights, dA, with checks
   FUNCTION computational_dA( nlocal )
