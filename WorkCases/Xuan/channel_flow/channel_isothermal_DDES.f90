@@ -534,8 +534,8 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr )
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr )
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr ) ! - Xuan
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr ) !- Xuan
      CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
      CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
      IF( dim .EQ. 3 ) THEN

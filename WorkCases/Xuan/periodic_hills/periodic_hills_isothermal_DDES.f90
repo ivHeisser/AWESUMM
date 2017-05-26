@@ -860,8 +860,9 @@ END SUBROUTINE user_initial_conditions
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 
-    IF( transform_dir(1) .NE. 1 &
-        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+    !IF( transform_dir(1) .NE. 1 &
+    !    .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+    IF(  transform_dir(3) .NE. 0 .AND. dim .GE. 3  )   THEN
        CALL error( 'Incorrect transform directions for periodic hills case.  Check transform_dir()' )
     END IF
 
@@ -894,6 +895,8 @@ END SUBROUTINE user_initial_conditions
 
     !IF (par_rank .EQ. 0) print *, R1, R2, R3, R4, R5, R6
 
+    IF (transform_dir(2) .EQ. 1) THEN
+
     DO j = 1, j_lev
        i_p_face(0) = 1
        DO i=1,dim
@@ -907,8 +910,10 @@ END SUBROUTINE user_initial_conditions
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       
+                      IF (transform_dir(1) .EQ. 1) THEN
                       frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
                       user_mapping(i_bnd, 1) = frac * (R4 - R3) + R3
+                      END IF
                       imin = MINLOC(ABS(user_mapping(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
                       user_mapping(i_bnd, 2) = interpolate_bnd_coords(imin, n_coords, bnd_coords, user_mapping(i_bnd, 1))
 
@@ -921,8 +926,10 @@ END SUBROUTINE user_initial_conditions
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       
+                      IF (transform_dir(1) .EQ. 1) THEN
                       frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
                       user_mapping(i_bnd, 1) = frac * (R4 - R3) + R3
+                      END IF
                       user_mapping(i_bnd, 2) = height
 
                    END DO
@@ -934,8 +941,10 @@ END SUBROUTINE user_initial_conditions
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_internal = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       
+                      IF (transform_dir(1) .EQ. 1) THEN
                       frac = (user_mapping(i_internal, 1) - R1) / (R2 - R1)
                       user_mapping(i_internal, 1) = frac * (R4 - R3) + R3
+                      END IF
                       imin = MINLOC(ABS(user_mapping(i_internal,1) - bnd_coords(1:n_coords,1)), DIM =1 )
                       btm_local = interpolate_bnd_coords(imin, n_coords, bnd_coords, user_mapping(i_internal, 1))
                       user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr * TANH( mesh_cluster_param * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
@@ -947,6 +956,8 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+
+    END IF !transform_dir(2) = 1
 
     !IF (par_rank .EQ. 0) print *, 'I am here at station 2.'
 
@@ -1271,8 +1282,10 @@ END SUBROUTINE user_initial_conditions
      pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
+     IF (transform_dir(1) .EQ. 1) THEN
      xyzlimits(1,1) = -2.0_pr*pi
      xyzlimits(2,1) = 2.0_pr*pi
+     END IF
 
     !variable thresholding
     CALL user_read_input__VT
