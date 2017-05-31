@@ -1237,7 +1237,7 @@ END SUBROUTINE user_initial_conditions
     !variable thresholding
     CALL user_read_input__VT
 
-    IF (dim .EQ. 3) THEN
+    IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
       n_additional_planes = 19 ! An odd number
       dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
       IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
