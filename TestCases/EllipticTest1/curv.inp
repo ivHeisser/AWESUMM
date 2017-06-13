@@ -44,7 +44,7 @@ domain_imbalance_tol = 0.1,0.85,0.95
 ###############################################################################################################################################################
 
 
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 
 coord_min =   0.1, -0.3, -1.0 	                #  XMIN, YMIN, ZMIN, etc
 coord_max =   1.1,  1.15,  1.0		 	#  XMAX, YMAX, ZMAX, etc
