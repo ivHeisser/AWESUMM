@@ -13,12 +13,12 @@ if size(bounds,2) ~= 6
   % otherwise, it will be defined by bounds(1:6), also inside res2matlab.f90
 end
 do_par_read = 0;  % default - read single .res file only
-if nargin == 10  % spm present
+if nargin > 9   % spm present
   if strcmpi(spm,'p')
     do_par_read = 1; %     - read parallel .res files
   end
 end
-     
+
 xstm=0; ystm=0; zstm=0; cstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
