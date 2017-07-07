@@ -30,7 +30,7 @@
 !-------------------------------------------------------!
 ! option to use MPI_ISend/IRecv instead of MPI_Alltoall !
 ! (1) DO irecv; DO isend; waitall; waitall
-!#define COMM_ONE2ONE_RKL
+#define COMM_ONE2ONE_RKL
 ! (2) circular isend-irecv; waitall; waitall
 !#define COMM_ONE2ONE_RKL_1
 !-------------------------------------------------------!
@@ -578,7 +578,7 @@ CONTAINS
 #ifdef COMM_ONE2ONE_RKL_1
     scount = 0
     rcount = 0
-    
+
     DO shift=1,par_size-1
        proc1 = MOD(par_rank+shift,par_size)
        IF ( pbr(proc1).NE.0 ) THEN
@@ -600,7 +600,7 @@ CONTAINS
 #elif defined COMM_ONE2ONE_RKL
     scount = 0
     rcount = 0
-    
+
     DO proc=0, par_size-1
        IF ( pbr(proc).NE.0 ) THEN
           rcount = rcount + 1
@@ -619,7 +619,7 @@ CONTAINS
     CALL MPI_WAITALL( scount, sreq, sstat, ierror)
     CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
     
-#else !COMM_ONE2ONE_RKL
+#else !ALLTOALL (default)
 
     CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
          pbs,                          &
@@ -631,7 +631,7 @@ CONTAINS
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
     MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
-#endif !COMM_ONE2ONE_RKL
+#endif 
 
     
 

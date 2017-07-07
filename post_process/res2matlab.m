@@ -1,4 +1,4 @@
-function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ... 
+function [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curv)
 
 global POSTPROCESS_DIR
@@ -13,7 +13,7 @@ if size(bounds,2) ~= 6
   % otherwise, it will be defined by bounds(1:6), also inside res2matlab.f90
 end
 do_par_read = 0;  % default - read single .res file only
-if nargin == 10  % spm present
+if nargin > 9  % spm present
   if strcmpi(spm,'p')
     do_par_read = 1; %     - read parallel .res files
   end
