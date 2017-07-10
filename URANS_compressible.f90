@@ -2410,7 +2410,8 @@ CONTAINS
 
     fe2(:) = 1.0_pr - MAX( TANH((C_t**2*rdt(:))**3), TANH(C_l**2*rdl(:))**3 )
 
-    alpha_tmp(:) = 0.25_pr - distance_t(:)/h_phys_max(:)
+    !alpha_tmp(:) = 0.25_pr - distance_t(:)/h_phys_max(:)
+    alpha_tmp(:) = 0.25_pr - distance_t(:)/0.1_pr
     fB(:) = MIN( 2.0_pr*EXP(-9.0_pr*(alpha_tmp(:))**2), 1.0_pr ) 
 
     fd_tilde(:) = MAX( 1.0_pr - fdt(:), fB(:))
