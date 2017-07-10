@@ -202,8 +202,6 @@ CONTAINS
       IF ( gamm(i) .LT. 1.0_pr ) CALL error('Gamma (heat capacity ratio) must be > 1 ')
       IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
     END DO 
-    
-
 
     ! CFL control
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
@@ -263,7 +261,8 @@ CONTAINS
     call input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
     call input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
 
-    call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
+    saveReyAvgInt = .FALSE.
+    call input_logical ('saveReyAvgInt',saveReyAvgInt,'default',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     IF (saveReyAvgInt) THEN
       !call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
       call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 

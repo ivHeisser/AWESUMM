@@ -111,11 +111,10 @@ MODULE penalization
   PUBLIC
   REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
-  !INTEGER :: ndist=0
-  !LOGICAL :: interpolate_dist, use_dist
-  !REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
-  !REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
-  REAL (pr), DIMENSION (:, :), ALLOCATABLE :: u_target
+  INTEGER :: ndist=0
+  LOGICAL :: interpolate_dist, use_dist
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
+  REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
   INTEGER, DIMENSION(:), ALLOCATABLE :: penal_color
 END MODULE penalization
 

@@ -188,7 +188,7 @@ CONTAINS
     REAL (pr) :: hypdelta, alpha, beta 
     INTEGER :: j_shock
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -292,6 +292,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -302,6 +303,9 @@ END SUBROUTINE user_initial_conditions
    
     !shift markers for BC implementation
     denshift  = nlocal*(n_den-1)
+
+    !if Neuman BC are used, need to call 
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
  
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -315,9 +319,15 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) .EQ. -1  ) THEN  ! x_min (radius_min) face
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                IF( face(1) .EQ. -1  ) THEN  !Xmin, inflow
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN   
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   !Dirichlet conditions
+                   END IF
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN         !Ymin and Ymax
+                   IF (n_mom(2) == ie) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! Dirichlet
+                   ELSE
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
                    END IF
                 END IF
              END IF
@@ -332,6 +342,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag  !uncomment if Neuman BC are used
 
     INTEGER :: ie, i, ii, shift, denshift
 
@@ -346,6 +357,9 @@ END SUBROUTINE user_initial_conditions
 
     denshift = nlocal*(n_den-1)
 
+    !if Neuman BC are used, need to call 
+    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -358,9 +372,15 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) .EQ. -1  ) THEN 
+                IF( face(1) .EQ. -1  ) THEN  !Xmin, inflow                   
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN  !Momentums
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    !Dirichlet conditions
+                   END IF
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN                !Ymin and Ymax
+                   IF (n_mom(2) == ie) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    !Dirichlet conditions
+                   ELSE
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
                    END IF
                 END IF
              END IF
@@ -400,8 +420,8 @@ END SUBROUTINE user_initial_conditions
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) .EQ. -1  ) THEN              
+             IF(nloc > 0 ) THEN
+                IF( face(1) .EQ. -1  ) THEN  !Xmin, inflow
                    IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = rhoL * uL 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
@@ -410,6 +430,12 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = rhoL 
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.5_pr * uL * uL + F_compress*pL/(gamm(1) - 1.0_pr)  
+                   END IF
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN         !Ymin and Ymax
+                   IF (n_mom(2) == ie) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr                 ! Dirichlet
+                   ELSE
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Neuman conditions
                    END IF
                 END IF
              END IF
@@ -435,17 +461,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
     INTEGER :: idim 
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     ! Tensorial stretching 
     DO idim = 1,dim
