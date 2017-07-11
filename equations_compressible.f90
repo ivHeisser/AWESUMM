@@ -2154,7 +2154,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -2213,9 +2213,9 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl(:,i)      = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
+       cfl1(:,i)      = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
-    CFLnonl = MAXVAL(cfl(:,:))
+    CFLnonl = MAXVAL(cfl1(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)
