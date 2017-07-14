@@ -37,7 +37,6 @@ MODULE Brinkman
   LOGICAL :: no_slip ! if NS=.TRUE. - Navier-Stoke, else Euler
 
   REAL (pr) :: cbvp_A, cbvp_B
-  REAL (pr) :: brinkman_temp
 
   REAL (pr) :: xw, wa, xe ! Wedge and trapezoid
   REAL (pr) :: xsp, ysp, rsp ! Sphere
@@ -106,15 +105,6 @@ CONTAINS
        ELSE IF (dim==1 .AND. stationary_obstacle) THEN
           DST = x(:,1) - xwall
        ELSE   !multidimensional obstacle
-!!$          ! WEDGE ONLY:
-!!$          DST(:) = HUGE
-!!$          pi = 2.0_pr*ASIN(1.0_pr)
-!!$          xp= 0.0_pr
-!!$          Xs(1) = 1.5_pr
-!!$          Xs(2) = (1.5-xw)*TAN(wa*pi/180.0_pr)
-!!$          xp(:,1) = (x(:,1)-Xs(1))*COS(wa*pi/180.0_pr) + (x(:,2)-Xs(2))*SIN(wa*pi/180.0_pr) 
-!!$          xp(:,2) = (x(:,1)-Xs(1))*SIN(wa*pi/180.0_pr) - (x(:,2)-Xs(2))*COS(wa*pi/180.0_pr)
-!!$          DST(:) = xp(:,2)
           ! Trapezoidal obstacle
           ! Setting up vertices
           nvert = 3
@@ -127,53 +117,8 @@ CONTAINS
           xvert = (/xmin, xe, 10.0_pr*xmax/)
           yvert = (/-(xw-xmin)*TAN(wa*pi/180.0_pr), (xe-xw)*TAN(wa*pi/180.0_pr), (xe-xw)*TAN(wa*pi/180.0_pr)/)
 
-!!$          PRINT *, 'directly from', par_rank
-!!$          PRINT *, xvert
-!!$          PRINT *, yvert
-!!$          PRINT *, '-----------------'
           DST(:) = Dist_Poly(xvert, yvert, nvert, nlocal)
-          ! Cylinder only
-!!$          IF (.NOT. stationary_obstacle) THEN
-!!$             xsp = xsp_fixed + semix*COS(w_freq*t_local)
-!!$             ysp = ysp_fixed + semiy*SIN(w_freq*t_local)
-!!$          END IF
-!!$          DST(:) = rsp - SQRT((x(:, 1) - xsp)**2 + (x(:, 2) - ysp)**2)
-          ! Wall only
-          !DST(:) = x(:, 1) - xwall
-          ! Many spheres
-!!$          DST(:) = -1.0D+10
-!!$          DO isp = 1, Nsp
-!!$             IF(.NOT.(stationary_obstacle)) THEN
-!!$                !DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.4_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
-!!$                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.00_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
-!!$                IF(t_local<0.5_pr/0.04255_pr)DSTS(:) = rsps(isp) - SQRT((x(:, 1) - (-Ma*t_local))**2.0_pr + (x(:, 2) - (ysps(isp) + 0.01_pr*COS(2.0_pr*pi*0.04255_pr*t_local)  ))**2.0_pr)
-!!$             ELSE
-!!$                DSTS(:) = rsps(isp) - SQRT((x(:, 1) - xsps(isp))**2.0_pr + (x(:, 2) - ysps(isp))**2.0_pr)
-!!$             END IF
-!!$             DST = MAX(DST, DSTS)
-!!$          END DO
        END IF
-
-
-!!$       WHERE(xp(:,1) <= 0.0_pr) 
-!!$          DST(:) = ABS(xp(:,2))
-!!$       ELSEWHERE
-!!$          DST(:) = SQRT(SUM(xp(:,1:dim)**2,DIM=2))
-!!$       END WHERE
-!!$       xp(:,1) = x(:,1)-Xs(1)
-!!$       xp(:,2) = x(:,2)-Xs(2)
-!!$       WHERE(xp(:,1) >= 0.0_pr) 
-!!$          DST(:) = MIN(DST(:),ABS(xp(:,2)))
-!!$       ELSEWHERE
-!!$          DST(:) = MIN(DST(:),SQRT(SUM(xp(:,1:dim)**2,DIM=2)))
-!!$       END WHERE
-!!$
-!!$       WHERE ( ((x(:, 2) - (x(:, 1) - xw)*TAN(wa*pi/180.0_pr) <= 0.0_pr) .AND. (x(:, 1) <= 1.5_pr)) .OR. &
-!!$            ((x(:, 1) > 1.5_pr) .AND. (x(:, 2) <= (1.5_pr - xw)*TAN(wa*pi/180.0_pr))) ) 
-!!$          DST(:) = DST(:)
-!!$       ELSEWHERE
-!!$          DST(:) = -DST(:)
-!!$       END WHERE
 
        IF(smooth_dist) THEN
          CALL diffsmooth (DST,nlocal,1,HIGH_ORDER,11,0,0.5_pr,-MINVAL(h(1,1:dim))/2.0_pr**(REAL(j_mx,pr)-1.0_pr),deltadel_loc,-2,j_lev,3,.FALSE.)
@@ -211,20 +156,6 @@ CONTAINS
 
     IF(PRESENT(U_TARGET)) THEN
        U_TARGET=0.0_pr
-       !U_TARGET=-0.001_pr
-       !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-!!$       IF(dim==1 .AND. .NOT.(stationary_obstacle)) THEN
-!!$          !U_TARGET= -0.05_pr*COS(5.0_pr*t_local +PI/2.0_pr)
-!!$          U_TARGET=-0.5_pr
-!!$           !  PRINT *, 'u_target moving', MINVAL(U_TARGET), MAXVAL(U_TARGET)
-!!$
-!!$       END IF
-!!$       IF(dim >1 .AND. .NOT.(stationary_obstacle)) THEN
-!!$          !U_TARGET(:,2) = -0.4_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
-!!$          U_TARGET(:,2) = -0.0_pr 
-!!$          IF(t_local< 0.5_pr/0.04255_pr) U_TARGET(:,2) = -0.01_pr*2.0_pr*PI*0.04255_pr*SIN(2.0_pr*PI*0.04255_pr*t_local) !oscillation in the y-direction 
-!!$          U_TARGET(:,1) = -Ma 
-!!$       END IF
        IF (.NOT. stationary_obstacle) THEN
           U_TARGET(:, 1) = -w_freq*semix*SIN(w_freq*t_local)
           U_TARGET(:, 2) = w_freq*semiy*COS(w_freq*t_local)
@@ -377,11 +308,6 @@ CONTAINS
        DO i = 1,dim  !penalize momentum for both brinkman/vp
           user_rhs((n_mom(i)-1)*ng+1:n_mom(i)*ng) = user_rhs((n_mom(i)-1)*ng+1:n_mom(i)*ng) -penal*u_integrated(:,n_mom(i))/u_integrated(:,n_den)/eta_b  !we need velocity
        END DO
-       !user_rhs((n_eng-1)*ng+1:n_eng*ng) = user_rhs((n_eng-1)*ng+1:n_eng*ng) &
-       !   - penal/eta_b*(   &             
-       !   ((u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2.0_pr,DIM=2) &
-       !   /u_integrated(:,n_den))/(cp_in(Nspec)*MW_in(Nspec)-1.0_pr)*MW_in(Nspec)/u_integrated(:,n_den)) &
-       !   - brinkman_temp) !brinkman on energy
        user_rhs((n_eng-1)*ng+1:n_eng*ng) = user_rhs((n_eng-1)*ng+1:n_eng*ng) * ( 1.0_pr + (1.0_pr/porosity - 1.0_pr)*penal) !brinkman on density
     ELSE
 
@@ -391,10 +317,10 @@ CONTAINS
         meth_forward  = meth + BIASING_FORWARD
 
         IF (use_dist) THEN   !ERIC: what is this flag for
-                CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
-                Spenal = dist
+           CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
+           Spenal = dist
         ELSE
-                CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
+           CALL user_dist (ng, t+dt, DISTANCE=Spenal, NORMAL=norm, U_TARGET=u_0)
         END IF 
         !PRINT *, MINVAL(u_0), MAXVAL(u_0)
         Spenal2= Spenal
@@ -440,7 +366,7 @@ CONTAINS
         u_diff(:,ne+1:ne+dim) = Utan(:, 1:dim)
 
         DO i =1,dim
-                brink_var(:,i) = Unorm(:,i)/u_integrated(:,n_den)   !Dirichlet penalized variables for Laplacian region
+           brink_var(:,i) = Unorm(:,i)/u_integrated(:,n_den)   !Dirichlet penalized variables for Laplacian region
         END DO
 
         CALL c_diff_fast(brink_var(:,1:dim), du_diff(1:dim, :, :), d2u_brink(1:dim, :, :), j_lev, ng, meth_central, 01, dim, 1, dim)  !first derivative unneeded in this implementation
@@ -697,6 +623,7 @@ CONTAINS
        meth_forward  = meth + BIASING_FORWARD
        
        !PRINT *, "Drhs, t:", t
+
        
        IF (use_dist) THEN
           CALL user_dist (ng, t+dt, NORMAL=norm, U_TARGET=u_0)
@@ -1261,7 +1188,6 @@ END SUBROUTINE Brinkman_Drhs
        
        !Type of obstacle
        call input_logical ('brinkman_penal',brinkman_penal,'stop','Brinkman penalization to be used')
-       IF(.NOT.(brinkman_penal))   call input_logical ('vp',vp,'stop','volume penalization to be used')
 
        call input_logical ('no_slip',no_slip,'stop','no_slip: use the no slip condition on velocity')
 
@@ -1314,10 +1240,8 @@ END SUBROUTINE Brinkman_Drhs
 
        cbvp_A = 0.0_pr 
        cbvp_B = 0.0_pr 
-       brinkman_temp = 1.0_pr 
        IF (vp)                call input_real ('cbvp_A',cbvp_A,'stop','cbvp_A:  For robin condition of the form dT/dn = AT+B')
        IF (vp)                call input_real ('cbvp_B',cbvp_B,'stop','cbvp_B:  For robin condition of the form dT/dn = AT+B')
-       IF (brinkman_penal)    call input_real ('brinkman_temp',brinkman_temp,'stop','brinkman_temp:  Nondimensional obstacle temperature')
        !Only adiabatic condition for Euler
        IF(.NOT. no_slip) cbvp_A=0.0_pr
        IF(.NOT. no_slip) cbvp_B=0.0_pr
@@ -1401,7 +1325,7 @@ CONTAINS
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-    END IF
+     END IF
 
     IF ( saveUtil) THEN 
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -1421,7 +1345,7 @@ CONTAINS
       n_var_den_hyper = n_den
     END IF
 
-    nmsk = get_index('Mask') 
+    nmsk   = get_index('Mask')
     n_util = get_index('Utility') 
     
     IF(hypermodel .NE. 0) THEN
@@ -1528,7 +1452,7 @@ CONTAINS
     pL =    1.0_pr
     shock_delta = 0.01_pr
     j_shock = j_mx
-    shock_position = -1.0_pr
+    shock_position = 0.25_pr
 
     EL = rhoL*uL**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
     hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_shock - 1) ! sometimes hypdelta is too high. NURLYBEK
@@ -1646,22 +1570,19 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN   
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   !Dirichlet conditions
                    END IF
-                ELSE IF(dim >  1 .AND. face(2) == 1 ) THEN         !Ymin and Ymax
-                   IF (n_mom(2) == ie) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! Dirichlet
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN         !Ymin and Ymax
+                   IF (imask_obstacle) THEN
+                      IF (n_mom(2) == ie) THEN
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! Dirichlet
+                      ELSE
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+                      END IF
                    ELSE
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
-                   END IF
-                ELSE IF(dim >  1 .AND. face(2) == -1) THEN         !Ymin and Ymax
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
-                   IF(ie == n_mom(2)) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))                                     ! Dirichlet: no penetration
-                   ELSE IF( ie == n_mom(1) .OR. ( ie > n_mom(2) .AND. ie <= n_mom(dim) ) ) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! Dirichlet: no slip
-                   ELSE IF(ie == n_den) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions: adiabatic + no separation
-                   ELSE IF(ie == n_eng) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions: adiabatic + no separation
+                      IF (n_mom(2) == ie) THEN
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   ! Dirichlet
+                      ELSE
+                         Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+                      END IF
                    END IF
                 END IF
              END IF
@@ -1710,22 +1631,19 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim) .OR. ie==n_den .OR. ie==n_eng ) THEN  !Momentums
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    !Dirichlet conditions
                    END IF
-                ELSE IF(dim >  1 .AND. face(2) == 1) THEN                !Ymin and Ymax
-                   IF (n_mom(2) == ie) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    !Dirichlet conditions
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN         !Ymin and Ymax
+                   IF (imask_obstacle) THEN
+                      IF (n_mom(2) == ie) THEN
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    ! Dirichlet
+                      ELSE
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
+                      END IF
                    ELSE
-                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
-                   END IF
-                ELSE IF(dim >  1 .AND. face(2) == -1) THEN                !Ymin and Ymax
-                   Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
-                   IF(ie == n_mom(2)) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                                     ! Dirichlet: no penetration
-                   ELSE IF( ie == n_mom(1) .OR. ( ie > n_mom(2) .AND. ie <= n_mom(dim) ) ) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr   ! Dirichlet: no slip
-                   ELSE IF(ie == n_den) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions: adiabatic + no separation
-                   ELSE IF(ie == n_eng) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions: adiabatic + no separation
+                      IF (n_mom(2) == ie) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                    !Dirichlet conditions
+                      ELSE
+                         Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)   !Neuman conditions
+                      END IF
                    END IF
                 END IF
              END IF
@@ -1776,22 +1694,19 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.5_pr * uL * uL + F_compress*pL/(gamm(1) - 1.0_pr)  
                    END IF
-                ELSE IF(dim >  1 .AND. face(2) == 1) THEN         !Ymin and Ymax
-                   IF (n_mom(2) == ie) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr            ! Dirichlet
+                ELSE IF(dim >  1 .AND. ABS(face(2)) == 1) THEN         !Ymin and Ymax
+                   IF (imask_obstacle) THEN
+                      IF (n_mom(2) == ie) THEN
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) rhs(shift+iloc(1:nloc)) = 0.0_pr    ! Dirichlet
+                      ELSE
+                          WHERE (penal(iloc(1:nloc)) /=  1.0_pr) rhs(shift+iloc(1:nloc)) = 0.0_pr    !Neuman conditions
+                      END IF
                    ELSE
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr            !Neuman conditions
-                   END IF
-                ELSE IF(dim >  1 .AND. face(2) == -1) THEN        !Ymin and Ymax
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                                        !Neuman conditions
-                   IF(ie == n_mom(2)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr                                     ! Dirichlet: no penetration
-                   ELSE IF( ie == n_mom(1) .OR. ( ie > n_mom(2) .AND. ie <= n_mom(dim) ) ) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) rhs(shift+iloc(1:nloc)) = 0.0_pr   ! Dirichlet: no slip
-                   ELSE IF(ie == n_den) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) rhs(shift+iloc(1:nloc)) = 0.0_pr   !Neuman conditions: adiabatic + no separation
-                   ELSE IF(ie == n_eng) THEN
-                      WHERE( x(iloc(1:nloc),1) >= 0.0 ) rhs(shift+iloc(1:nloc)) = 0.0_pr   !Neuman conditions: adiabatic + no separation
+                      IF (n_mom(2) == ie) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr            ! Dirichlet
+                      ELSE
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr            !Neuman conditions
+                      END IF
                    END IF
                 END IF
              END IF
@@ -1813,7 +1728,27 @@ END SUBROUTINE user_initial_conditions
     REAL(pr), DIMENSION(nlocal,1) :: forcing
     REAL(pr) :: smooth_coeff
 
+    !PRINT *, "PENAL:", t_local
     user_chi = 0.0_pr
+    IF(read_geometry) THEN
+       CALL CADtest(nlocal,.FALSE.,user_chi)
+    ELSE
+!!$       user_chi = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
+!!$        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
+
+       CALL user_dist (nlocal, t_local, DISTANCE=dist_loc)   !distance function from main code
+       !CALL user_dist (nlocal, t+dt, DISTANCE=dist_loc)   !distance function from main code
+       !PRINT *, MAXVAL(dist_loc),MINVAL(dist_loc)
+       WHERE (dist_loc .GE. 0 )
+          user_chi = 1.0_pr
+       END WHERE
+       
+    END IF
+    
+!!$square obstacle
+!!$   user_chi = 0.5_pr*(tanh((x(:,1)-0.4_pr))-tanh((x(:,1)-0.6_pr))) &
+!!$              * 0.5_pr*(tanh((x(:,2)-0.4_pr))-tanh((x(:,2)-0.6_pr))) 
+
 
   END FUNCTION user_chi
 
@@ -1844,7 +1779,8 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
-    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    CALL compressible_rhs ( user_rhs, u_integrated, meth)
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_rhs (user_rhs, u_integrated, .FALSE., LOW_ORDER) !add penalization ter
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
@@ -1862,7 +1798,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 
-    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs (user_Drhs, u_p, u_prev, LOW_ORDER)  !add penalization terms
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
 
@@ -1886,6 +1823,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF (imask_obstacle == .TRUE.) CALL Brinkman_Drhs_diag (user_Drhs_diag,u_prev, LOW_ORDER)  !add penalization terms
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
 
@@ -2027,7 +1965,15 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-
+    IF (imask_obstacle) THEN
+       CALL Brinkman_read_input !input penalization parameters
+       ! Moving obstacle
+       call input_real ('semix',semix,'stop', 'x semi-axes')
+       call input_real ('semiy',semiy,'stop', 'y semi-axes')
+       call input_real ('w_freq',w_freq,'stop', 'frequency')
+       w_freq = 4*ASIN(1.0_pr)*w_freq
+    END IF
+     
   END SUBROUTINE user_read_input
 
   !
@@ -2076,10 +2022,12 @@ END SUBROUTINE user_initial_conditions
       CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
       u(:,n_util) = s_ij(:,1) 
     END IF
-    IF (imask_obstacle) u(:,nmsk) = penal
+    IF (imask_obstacle) THEN
+       u(:,nmsk) = penal
+       IF ( ndist > 0 ) CALL user_dist (nwlt, t_local, DISTANCE=u(:,ndist) )
+    END IF
 
     CALL compressible_additional_vars( t_local, flag )
-
 
        IF (modczn) THEN
           IF (t>tczn) THEN
