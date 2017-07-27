@@ -118,6 +118,8 @@ MODULE user_case
 
   LOGICAL :: init_rans
 
+  INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6.
+
 CONTAINS
 
   SUBROUTINE  user_setup_pde ( VERB ) 
@@ -1145,10 +1147,95 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
+
+    REAL (pr), DIMENSION(1:dim+5,1:n_additional_lines) :: avg_var
+    REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_avg
     
     INTEGER :: i,idim
+    INTEGER :: i_line
+
+    INTEGER :: j_line_loc, step, ixyz_line(1:dim)
+    INTEGER :: proc
+    INTEGER :: inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
+    REAL (pr), DIMENSION(1:dim) :: coords_phys
+
+    LOGICAL :: test_forcewrite
+    CHARACTER(LEN=2) :: curv_string
+
+    ! Calculate the surface normal    
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+
+    ! Calculate the shear stress
+    DO idim = 1,dim
+      v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+    END DO
+
+    ! Spanwise-averaged variables
+    v_avg(:,:) = 0.0_pr
+
+    IF( dim .EQ. 3 .AND. additional_lines_active ) THEN
+
+      v_avg(:,1:dim) = v(:,1:dim)
+      v_avg(:,dim+1) = u(:, n_var_cf)
+
+      IF ( saveReyAvgInt ) THEN
+        DO idim = 1,dim
+          v_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+        END DO
+        v_avg(:,dim+1) = u(:,n_var_cf_avg)
+      END IF
+
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
+        WRITE(curv_string,'(I2.2)') curv_id
+
+        ! Spanwise & time-averaged variables
+        stress = 1.0_pr
+        CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+        IF (par_rank .EQ. 0) THEN
+          OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//curv_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+          WRITE( 431, '(1A, E20.12)') 'spanwise length=', force(1)
+          WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cf'
+        END IF
+        DO i_line = 1, n_additional_lines 
+
+          j_line_loc = MIN(j_additional_lines,j_lev)
+          step = MAX(1,2**(j_lev-j_line_loc))
+          !---------- go through all points on the line for  j <= j_line ------------------
+          DO idim = 1, dim
+            ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i_line)), DIM = 1  ) - 1 )*step
+          END DO
+
+          CALL DB_get_proc_by_coordinates (ixyz_line, j_lev, proc)
+          coords_phys(1:dim) = 0.0_pr
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz_line(1:dim),j_lev,inwlt(1), 0)
+            DO idim=1,dim
+              coords_phys(idim) = x_phys(inwlt(1),idim)
+            END DO
+          END IF
+          CALL parallel_vector_sum( REAL=coords_phys, LENGTH=dim )
+
+          CALL integrate_additional_line( avg_var(1:dim+1,i_line), v_avg(:,1:dim+1), i_line, nwlt, dim+1 ) 
+          IF (par_rank .EQ. 0) THEN
+            WRITE( 431, '(I4,8(2X,E15.7))') i_line, xyz_lines(1:2,i_line), coords_phys(1:2), avg_var(1:dim+1,i_line)/force(1)
+          END IF
+        END DO !i_line
+        IF (par_rank .EQ. 0) THEN
+          CLOSE(UNIT=431, STATUS= 'KEEP')
+          PRINT *, 'Writing spanwise avg vars, curv_id = ', curv_id, ' n_additional_lines = ', n_additional_lines
+        END IF
+
+      END IF ! t >= twrite
+
+    END IF
 
 
   END SUBROUTINE user_stats
@@ -1180,6 +1267,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
+
+    REAL (pr) :: dh_additional_lines
 
     CALL compressible_read_input()
     CALL freund_read_input()  
@@ -1286,6 +1375,29 @@ END SUBROUTINE user_initial_conditions
      xyzlimits(1,1) = -2.0_pr*pi
      xyzlimits(2,1) = 2.0_pr*pi
      END IF
+
+    IF (dim .EQ. 3 .AND. additional_lines_active ) THEN
+      curv_id = 0
+      call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6')
+ 
+      IF (curv_id .EQ. 1)THEN
+        n_additional_lines = mxyz(1)*2**(j_additional_lines-1)
+        dh_additional_lines = Lxyz(1)/(n_additional_lines)
+        IF (ALLOCATED(xyz_lines)) DEALLOCATE(xyz_lines)
+        IF (ALLOCATED(dir_lines)) DEALLOCATE(dir_lines)
+        ALLOCATE(xyz_lines(1:dim,1:n_additional_lines),dir_lines(1:n_additional_lines))
+        xyz_lines(:,:)=0.0_pr
+        DO i=1,n_additional_lines
+          xyz_lines(1, i) = xyzlimits(1,1)+REAL(i-1,pr)*dh_additional_lines
+        END DO
+        xyz_lines(2,:) = xyzlimits(1,2)
+        dir_lines(:) = 3
+      ELSEIF (curv_id .EQ. 2)THEN
+      ELSEIF (curv_id .EQ. 3)THEN
+      ELSEIF (curv_id .EQ. 4)THEN
+      ENDIF
+
+    END IF
 
     !variable thresholding
     CALL user_read_input__VT
