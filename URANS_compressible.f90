@@ -708,7 +708,12 @@ CONTAINS
     END IF
 
     IF( sgsmodel == compressible_SA ) THEN
-       CALL SA_compressible_rhs ( urans_rhs, u_integrated, meth )
+!       CALL print_extrema(u_integrated(:,n_var_MT), ng, 'mu_tilde')
+       u_integrated_aux = u_integrated
+       u_integrated_aux(:,n_var_MT) = MAX(0.0_pr,u_integrated_aux(:,n_var_MT))
+       CALL SA_compressible_rhs ( urans_rhs, u_integrated_aux, meth )
+
+!       CALL SA_compressible_rhs ( urans_rhs, u_integrated, meth )
     END IF
 
   END SUBROUTINE URANS_compressible_rhs
