@@ -151,13 +151,13 @@ CONTAINS
 !!$          END IF
           n_var_hyper(n_var_K) = .TRUE.
           n_var_hyper(n_var_W) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_K) = .TRUE.
-          n_var_hyper_active(n_var_W) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_K) = .TRUE.
+          !n_var_hyper_active(n_var_W) = .TRUE.
        ELSEIF(sgsmodel == compressible_SA) THEN
           n_var_hyper(n_var_MT) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_MT) = .TRUE.
+          !n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_MT) = .TRUE.
        END IF
 
     END IF
@@ -230,7 +230,7 @@ CONTAINS
 
     REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -242,6 +242,8 @@ CONTAINS
   CALL nearest_wall_dist(nlocal, distance)
 
   CALL determine_deltamin(nlocal, delta_min)
+
+  IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      !do nothing
@@ -312,7 +314,7 @@ CONTAINS
      END IF
 
      ! Initialize Cf and Yplus fields
-     IF ( sgsmodel > sgsmodel_max ) THEN
+     IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
      END IF
@@ -609,7 +611,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE bnd_coords_input
 
   !ONLY for 2D geometry. Work for both 2D and 3D cases, but no tranform in z direction for 3D cases.
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE db_tree
     USE wlt_trns_util_mod
     USE curvilinear
@@ -618,7 +620,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
 
     INTEGER :: face_type, wlt_type, k, j, j_df, i, ii, io, proc, idim
 
@@ -635,7 +637,7 @@ END SUBROUTINE user_initial_conditions
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF( transform_dir(1) .NE. 1 &
         .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
@@ -828,7 +830,7 @@ END SUBROUTINE user_initial_conditions
     
     INTEGER :: i,idim
 
-    IF ( startup_flag == 1 .AND. sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
+    IF ( startup_flag == 1 .AND. saveCfyPlus .AND. additional_lines_active) THEN 
       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:,n_var_yPlus), stress_t, stress_v, stress_p)
       IF( dim .EQ. 2 ) CALL integrate_additional_line( force_t, stress_t, 1,  nwlt, dim ) 
       IF( dim .EQ. 3 ) CALL integrate_additional_plane( force_t, stress_t, 1,  nwlt, dim ) 
@@ -882,7 +884,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
     REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw !point wise distance to a certain internal point for all bnd_coords
 
-    x_phys(:,:) = user_mapping(nlocal, t)
+    x_phys(:,:) = user_mapping(x, nlocal, t)
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -1405,7 +1407,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 3 .AND. additional_planes_active .AND. i_plane .LE. n_additional_planes ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1503,7 +1505,7 @@ END SUBROUTINE user_initial_conditions
     ! Only valid in 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       DO idim = 1, dim
         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1619,7 +1621,7 @@ END SUBROUTINE user_initial_conditions
       END IF
 
 
-      x_phys(:,:) = user_mapping(nlocal, t )
+      x_phys(:,:) = user_mapping(x, nlocal, t )
       !CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
       !DO idim = 1, dim
       !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
@@ -1752,7 +1754,7 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
-    x_phys(:,:) = user_mapping(nlocal, t)
+    x_phys(:,:) = user_mapping(x, nlocal, t)
 
     IF (header_flag) THEN
       CALL bnd_coords_input(R1, R2, n_coords, bnd_coords)
@@ -1840,9 +1842,9 @@ END SUBROUTINE user_initial_conditions
           END DO
        END DO
 
-    y_plus_sum = SUM( y_plus(:) )
-    CALL parallel_global_sum( REAL = y_plus_sum )
-    IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
+!    y_plus_sum = SUM( y_plus(:) )
+!    CALL parallel_global_sum( REAL = y_plus_sum )
+!    IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
   
     !y_plus_mx = MAXVAL ( y_plus(:) )
     CALL parallel_global_sum( REALMAXVAL = y_plus_mx )
@@ -1852,10 +1854,10 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary: ', delta_min
 
-    IF (y_plus_mx .GT. 5.0_pr .AND. forcewrite_flag) THEN
-      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
-      forcewrite_flag = .FALSE.
-    END IF
+!    IF (y_plus_mx .GT. 5.0_pr .AND. forcewrite_flag) THEN
+!      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
+!      forcewrite_flag = .FALSE.
+!    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 
