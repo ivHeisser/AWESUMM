@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'shock_propagation.'
+file_gen = 'shock_propagation_n.'
 #results_dir = './results_shock_propagation/'
 ###############################################################################################################################################################
 
@@ -24,7 +24,7 @@ file_gen = 'shock_propagation.'
 #
 dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -0.5, 0.0,-5.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  1.5, 1.0, 5.0	#  XMAX, YMAX, ZMAX, etc
+coord_max =  1.5, 1.25, 5.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
@@ -39,7 +39,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 8,4,5	#  Mx, etc
+M_vector = 8,5,5	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
@@ -414,8 +414,8 @@ shock_delta = 1.0e-01
     upwind_norm = -1.0          #Normal-averaged upwind differencing thickness outside of interface. <0.0 to turn off
 
 
-    visc_factor_n = 1.0          #based on cellular reynolds number
-    visc_factor_d = 0.05          #to resolve internal boundary layer
+    visc_factor_d = 3.0          # multiplier on numerical viscosity for penalization stability on Dirichlet terms 
+    visc_factor_n = 3.0         # multiplier on numerical viscosity for penalization stability on Neumann terms
    
     no_slip       = F            #use the No-slip condition (Navier-Stokes only)
  

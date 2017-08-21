@@ -3,8 +3,6 @@
 !
 MODULE VT !variable_thresholding
 
-
-
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -1227,9 +1225,21 @@ END IF  !IF (  (IC_restart  ....
 
 
 
+  SUBROUTINE user_rhs_VT (user_rhs, u_integrated, meth, Cf)
+    USE parallel
+    IMPLICIT NONE
+    
+    INTEGER,                          INTENT(IN)               :: meth
+    REAL (pr), DIMENSION (ng,ne),     INTENT(IN)               :: u_integrated  ! 1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n),         INTENT(INOUT)            :: user_rhs
+    REAL (pr),                        INTENT(IN),    OPTIONAL  :: Cf
+    REAL (pr), DIMENSION (ne,ng,dim)                           :: du, d2u
 
+    CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 11, ne, 1, ne)  !density derivative for convecting
+    
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
 
-
+  END SUBROUTINE user_rhs_VT
 
 
   SUBROUTINE user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
@@ -1247,16 +1257,13 @@ END IF  !IF (  (IC_restart  ....
     INTEGER                    :: ie, shift, i
     INTEGER,   PARAMETER       :: meth=1
 
-
-
     IF( do_Adp_Eps_Spatial_Evol ) THEN  
     
         ie    =  n_var_EpsilonEvol
         shift = (n_var_EpsilonEvol-1)*ng
         
         CALL Calculate__Forcing_AdpEpsSpEvol ( Forcing_AdpEpsSpEvol, Cf )
-    
-    
+        
         !
         ! Artificial Viscosity for  epsilon  Evolution
         !
@@ -1298,9 +1305,6 @@ END IF  !IF (  (IC_restart  ....
                                         '% VT:  user_rhs__VT          nu, (Min,Max,Mean,VolumeAverage)( delta )     ', nu, tmp1, tmp2, tmp3, tmp4
 !#endif
         
-        
-        
-
         user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) - u_integrated(:,2)*du(ie,:,2) - u_integrated(:,3)*du(ie,:,3) &
                                      - Forcing_AdpEpsSpEvol(:) &
                                      + 1.0_pr*nu_EpsEvol(:) * SUM(d2u(ie,:,:),2)
@@ -1316,13 +1320,22 @@ END IF  !IF (  (IC_restart  ....
 
   END SUBROUTINE user_rhs__VT
 
+  SUBROUTINE user_Drhs_VT (user_Drhs, u, u_prev, meth)     !(user_Drhs, u, u_prev, du, d2u, meth)
+    IMPLICIT NONE
+    
+    INTEGER,                             INTENT(IN)    :: meth    
+    REAL (pr), DIMENSION (ng,ne),        INTENT(IN)    :: u, u_prev  ! u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    REAL (pr), DIMENSION (n),            INTENT(INOUT) :: user_Drhs
+    REAL (pr), DIMENSION (2*ne,ng,dim)                 :: du         ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (ne  ,ng,dim)                 :: d2u        ! 2nd derivatives for u 
 
+    ! find only first deriviative  u_prev_timestep
+    CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
+    CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 
+    CALL user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)     !(user_Drhs, u, u_prev, du, d2u, meth)
 
-
-
-
-
+  END SUBROUTINE user_Drhs_VT
 
 
   SUBROUTINE user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)     !(user_Drhs, u, u_prev, du, d2u, meth)
@@ -1365,13 +1378,21 @@ END IF  !IF (  (IC_restart  ....
   END SUBROUTINE user_Drhs__VT
 
 
+    SUBROUTINE user_Drhs_diag_VT (user_Drhs_diag, u_prev, meth)
+    IMPLICIT NONE
+    
+    INTEGER,                          INTENT(IN)    :: meth
+    REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_prev  
+    REAL (pr), DIMENSION (n),         INTENT(INOUT) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ne,ng,dim)                :: du_prev_timestep, du_dummy
+    REAL (pr), DIMENSION (ng,dim)                   :: du, d2u
 
+    CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
+    CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
+    CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
-
-
-
-
+  END SUBROUTINE user_Drhs_diag_VT
 
   SUBROUTINE user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     IMPLICIT NONE
