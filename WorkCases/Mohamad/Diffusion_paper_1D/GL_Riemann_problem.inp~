@@ -121,13 +121,13 @@ IMEXtype = 11               # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 0.0000000e+00   	#  tbeg  
 t_end   = 2.0000000e-01         #  tend  
-dt      = 5.0000000e-04		#  dt
+dt      = 5.0000000e-05		#  dt
 dtmax   = 1.0000000e-00 	#  dtmax
 dtmin   = 1.0000000e-16 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0000000e+00      	#  when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.45000000e+00 	#  cflmax
+cflmax = 0.15000000e+00 	#  cflmax
 cflmin = 1.00000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 #*****************************************************************#

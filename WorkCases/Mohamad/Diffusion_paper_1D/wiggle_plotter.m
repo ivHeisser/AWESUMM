@@ -1,7 +1,7 @@
 %% finds and compute the wiggle and thickness
 clc;clear;close all;
 N = [100 200 400];
-Cm =[0.1 0.5 1 2 4];
+Cm =[0.02 0.1 0.2 1];
 Wgl = zeros(3,5);
 % load in the data
 %%
@@ -9,73 +9,77 @@ figure(1)
 i=1;
 filename = ['results/moving_interface_10_01_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,1) = max(alpha)-1;
+Wgl(i,1) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_05_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,2) = max(alpha)-1;
+Wgl(i,2) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_10_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,3) = max(alpha)-1;
+Wgl(i,3) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_20_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,4) = max(alpha)-1;
+Wgl(i,4) = max(abs(alpha))-1.0005;
 
-filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
-[X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,5) = max(alpha)-1;
+% filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
+% [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
+% Wgl(i,5) = max(abs(alpha))-1;
 
-semilogy(Cm(1:5),100*Wgl(i,1:5),'k-s','Linewidth',2); hold on;
+semilogy(Cm(1:4),100*Wgl(i,1:4),'k--s','Linewidth',1,'MarkerSize',10); hold on;%,'MarkerFaceColor',[0 0.9 0.5]); hold on;
+
 %%
 i=2;
 filename = ['results/moving_interface_10_01_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,1) = max(alpha)-1;
+Wgl(i,1) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_05_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,2) = max(alpha)-1;
+Wgl(i,2) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_10_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,3) = max(alpha)-1;
+Wgl(i,3) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_20_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,4) = max(alpha)-1;
+Wgl(i,4) = max(abs(alpha))-1;
 
-filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
-[X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,5) = max(alpha)-1;
+% filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
+% [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
+% Wgl(i,5) = max(abs(alpha))-1;
 
-semilogy(Cm(1:5),100*Wgl(i,1:5),'r-^','Linewidth',2); hold on;
+semilogy(Cm(1:4),100*Wgl(i,1:4),'k-^','Linewidth',1,'MarkerSize',10); hold on%,'MarkerFaceColor',[1 0 0.25]); hold on;
+
 %%
 i=3;
 filename = ['results/moving_interface_10_01_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,1) = max(alpha)-1;
+Wgl(i,1) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_05_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,2) = max(alpha)-1;
+Wgl(i,2) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_10_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,3) = max(alpha)-1;
+Wgl(i,3) = max(abs(alpha))-1;
 
 filename = ['results/moving_interface_10_20_' num2str(N(i)) '.0040.dat'];
 [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,4) = max(alpha)-1;
+Wgl(i,4) = max(abs(alpha))-1;
 
-filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
-[X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
-Wgl(i,5) = max(alpha)-1;
+% filename = ['results/moving_interface_10_40_' num2str(N(i)) '.0040.dat'];
+% [X rho1 rho2 rhou eng alpha pressure] = importfile_hyper(filename);
+% Wgl(i,5) = max(abs(alpha))-1;
 
-semilogy(Cm(1:5),100*Wgl(i,1:5),'b-o','Linewidth',2); hold on;
+%semilogy(Cm(1:4),100*Wgl(i,1:4),'b-o','Linewidth',2); hold on;
+semilogy(Cm(1:4),100*Wgl(i,1:4),'k-.o','Linewidth',1,'MarkerSize',10); hold on%,'MarkerFaceColor',[0 0 1]); hold on;
 
-%%
+ ax.XTick = [0.2 0.4 0.6 0.8 1]
+%
 h1=legend('$100$', ...
     '$200$', ...
     '$400$', ...
@@ -94,4 +98,4 @@ set(h1,'Interpreter','latex');
 
 h1 = ylabel('\% of max. wiggle','Interpreter','TeX','fontsize',18);
 set(h1,'Interpreter','latex');
-axis([0.05 4 0.0 3.5]);
+axis([0.0 1 0.0 3.5]);

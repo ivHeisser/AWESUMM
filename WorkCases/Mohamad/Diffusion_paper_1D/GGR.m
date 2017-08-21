@@ -4,7 +4,7 @@ clc;close all;clear;
 
 filename = ['results/Riemman_new_1600.0040.dat'];
 [X rho1 rho2 mom eng alpha pressure] = importfile_hyper(filename);
-plot(X(1:2:end),pressure(1:2:end),'k','Linewidth',1.5); hold on;
+plot(X(1:1:end),pressure(1:1:end),'k','Linewidth',1.5); hold on;
 
 
 
@@ -14,7 +14,7 @@ plot(X(1:2:end),pressure(1:2:end),'k','Linewidth',1.5); hold on;
 
 filename = ['results/Riemman_new_200.0040.dat'];
 [X rho1 rho2 mom eng alpha pressure] = importfile_hyper(filename);
-plot(X(1:2:end),pressure(1:2:end),'ro','Linewidth',1.5); hold on;
+plot(X(1:1:end),pressure(1:1:end),'ro','Linewidth',1.5); hold on;
 
 filename = ['results/Riemman_new_100.0040.dat'];
 [X rho1 rho2 mom eng alpha pressure] = importfile_hyper(filename);

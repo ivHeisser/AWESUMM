@@ -335,7 +335,7 @@ SUBROUTINE hyper_pre_process_new (u,n,neq,c,fkappa)
     viscalpha(1:n) = ABS(viscalpha(1:n))*c(1:n) !+ SQRT(SUM(v(1:n,1:dim)**2,DIM=2)))!c(1:n)!*SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!*c(1:n)!SQRT(SUM(v(1:n,1:dim)**2,DIM=2))!
 
     Hext(1:n,2) = (u(1:n,n_integrated) - 1.0_pr)*MERGE(1.0_pr,0.0_pr,u(1:n,n_integrated) > 1.0_pr) - u(1:n,n_integrated)*MERGE(1.0_pr,0.0_pr,u(1:n,n_integrated) < 0.0_pr)
-    Hext(1:n,2) = 100.0_pr*Hext(1:n,2)*c(1:n)
+    Hext(1:n,2) = 100.0_pr*Hext(1:n,2)*c(1:n)*h_arr(1,1:n)
 
     !! FILTER VISC Coefficients
     DO i=1,1

@@ -20,7 +20,7 @@ pressure =[-0.98626	2.75;
 ];
 
 
-plot(pressure(:,1),pressure(:,2),'k'); hold on;
+plot(pressure(:,1),pressure(:,2),'k','LineWidth',2); hold on;
 
 % Alpha = [-0.999658	1.00;
 % 0.098	1.00;
@@ -33,8 +33,11 @@ plot(pressure(:,1),pressure(:,2),'k'); hold on;
 %%% 500
 filename = ['results/GL_Riemman_500.0020.dat'];
 [X rho1 rho2 mom eng alpha pressure] = importfile_hyper(filename);
-%plot(X(1:3:end),rho2(1:3:end) + rho1(1:3:end),'r-o','Linewidth',1); hold on;
-plot(X(1:3:end),pressure(1:3:end),'r-o','Linewidth',1); hold on;
+%rho_T = max(rho2(1:1:end) + rho1(1:1:end),0.915);
+%plot(X(1:1:end),rho_T,'-o','Color',[1 0 0],'MarkerSize',6,'MarkerFaceColor',[1 0 0]); hold on;
+%plot(X(1:2:end),rho_T(1:2:end),'-o','Color',[1 0 0],'MarkerSize',6,'MarkerFaceColor',[1 0 0]); hold on;
+
+plot(X(1:1:end),pressure(1:1:end),'-o','Color',[1 0 0],'MarkerSize',6,'MarkerFaceColor',[1 0 0]); hold on;
 %plot(X(1:6:end),pressure(1:6:end),'r-s','Linewidth',1); hold on;
 %plot(X(1:12:end),alpha(1:12:end),'r-s','Linewidth',1); hold on;
 %plot(X(1:1:end),alpha(1:1:end),'r-','Linewidth',1); hold on;
@@ -42,11 +45,15 @@ plot(X(1:3:end),pressure(1:3:end),'r-o','Linewidth',1); hold on;
 %%% 1000
 filename = ['results/GL_Riemman_1000.0020.dat'];
 [X rho1 rho2 mom eng alpha pressure] = importfile_hyper(filename);
-%plot(X(1:6:end),rho2(1:6:end) + rho1(1:6:end),'b-o','Linewidth',1); hold on;
-plot(X(1:6:end),pressure(1:6:end),'b-o','Linewidth',1); hold on;
+%rho_T = max(rho2(1:1:end) + rho1(1:1:end),0.915);
+%plot(X(1:1:end),rho_T,'-','Color',[0 0 1],'MarkerSize',4); hold on;
+%plot(X(1:4:end),rho_T(1:4:end),'-^','Color',[0 0 1],'MarkerSize',4); hold on;
+
+plot(X(1:1:end),pressure(1:1:end),'-^','Color',[0 0 1],'MarkerSize',4); hold on;
 
  %plot(X(1:24:end),rho2(1:24:end) + rho1(1:24:end),'bo','Linewidth',1);
  axis([-1 1 -0.1 3])
+  %axis([-1 1 0.85 1.3])
 %plot(X(1:24:end),alpha(1:24:end),'b-o','Linewidth',1); hold on;
  %plot(X(1:1:end),alpha(1:1:end),'b-','Linewidth',1); hold on;
  
