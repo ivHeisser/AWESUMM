@@ -23,7 +23,7 @@ file_gen = 'channel_DNS_R3000_Rt200_M1p5_OS.'
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -6.28,-1.0,-2.09	#  XMIN, YMIN, ZMIN, etc
 #coord_min = -3.14,-1.0,-1.045	#  XMIN, YMIN, ZMIN, etc
 coord_max =  6.28, 1.0, 2.09	#  XMAX, YMAX, ZMAX, etc
@@ -80,8 +80,10 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #---------- Compressible SCALES ---------
 #
-sgsmodel_compress = 0   # 0-off, 1-fixSM, 2-RBEVM, 3-LDKM
-
+sgsmodel_compress = 0   # sgsmodel_compress: 0 - none, 
+                        #                    1 - Constant Smagorinsky, 
+                        #                    2 - GDM Global Dynamic Smagorinsky
+                        #                    3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
 # Eddy viscosity
 save_eddy_visc = F
 save_SGSD = F
@@ -328,6 +330,7 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
+viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = -0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -351,7 +354,7 @@ Fr  = 1.0000000e+00          #  Fr: Froude Number
 Gr  = -1.0000000e+00          #  Fr: Froude Number
 Ma  = 1.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
-S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
+sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00
@@ -423,6 +426,7 @@ mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretch
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveWallS    = F  # saveWallS: Save wall normal stress
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start 
