@@ -627,7 +627,7 @@ CONTAINS
       ! Calculate the CFL in computational space
       CALL get_all_local_h (h_arr)
       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)),DIM=1)**2  )        
+        keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)),DIM=1)**2  )        
       ELSE
         keqn_compress_cal_cfl = MAXVAL( 2.0_pr*dt*C_f(:) * u(:,n_den) * delta * SQRT( MAX(0.0_pr,u(:,n_var_k))/u(:,n_den)) *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       END IF
