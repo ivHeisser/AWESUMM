@@ -136,7 +136,6 @@ CONTAINS
 
     !IF(compressible_SCALES) CALL SGS_compressible_setup (0)
  
- 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
@@ -224,6 +223,7 @@ CONTAINS
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
     IF (Nspec>1) ALLOCATE(nspc(Nspecm))
 
+
     nden = get_index('Den_rho') 
     nvel(1) = get_index('XMom') 
     IF(dim .GE. 2) nvel(2) = get_index('YMom') 
@@ -274,20 +274,23 @@ CONTAINS
     nmsk = get_index('Mask')
     nutil = get_index('Utility')
 
-
-    IF(hypermodel .NE. 0 ) n_var_mom(1:dim) = nvel(1:dim)
+    IF(hypermodel .NE. 0 ) THEN
+      n_var_mom_hyper(1:dim) = nvel(1:dim)
+      n_var_den_hyper = nden
+    END IF
 
     !
     ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
     ! ( if scaleCoeff < 1.0 then more points will be added to grid 
     !
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    !ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
     IF(adaptvel .NE. 0 )  scaleCoeff(nvel(1:dim)) = VelScale
     IF(adaptMagVort .NE. 0 )  scaleCoeff(nmvt) = MagVortScale
     IF(adaptNormS .NE. 0 )  scaleCoeff(nnms) = NormSScale
 
-   
+    PRINT *, 'here -7'    
+
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -327,7 +330,6 @@ CONTAINS
 
    !IF(compressible_SCALES)  CALL SGS_compressible_setup (1)
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspecm)**************
-
 
   END SUBROUTINE  user_setup_pde
 
