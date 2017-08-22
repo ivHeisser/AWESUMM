@@ -1372,7 +1372,7 @@ CONTAINS
     
     
 #ifdef VIS_IO3D        
-    ! For rs2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
+    ! For res2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
     ! SUBROUTINE read_solution_free(...), which is called at end of the loop through data files, will DEALLOCATE both IC_par_proc_tree(:) & IC_Nwlt_per_Tree(:).
     !!$PRINT *,' #ifdef VIS_IO3D'
 #else
