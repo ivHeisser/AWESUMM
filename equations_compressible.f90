@@ -159,12 +159,14 @@ MODULE equations_compressible
     navier_stokes_Drhs, &
     navier_stokes_Drhs_diag, &
     bonusvars_vel, &
-    bonusvars_spc, &
-    calc_nondim_sutherland_visc!, &
+    bonusvars_spc!, &
     !fraction_avg1, &
     !fraction_avg2, &
     !fraction_avg3
 
+  PUBLIC ::  calc_nondim_sutherland_visc
+
+  
 CONTAINS
 
   !
@@ -1995,7 +1997,7 @@ CONTAINS
 
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-       DO j=1,dim
+       DO i=1,dim
           cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE

@@ -1047,7 +1047,7 @@ END SUBROUTINE user_initial_conditions
     ! Use a damping function for constant coefficient smagorinsky
     IF( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
       
-      x_phys(:,:) = user_mapping(nwlt, t )
+      x_phys(:,:) = user_mapping( x, nwlt, t )
       distance(:) = x_phys(:,1) - xyzlimits(1,1) ! ERIC: this is based on an orthogonal grid in cylindrical coords
 
       damping(:) = 2.0_pr / PI * ATAN( 2.0_pr / PI * kappa_damp * distance(:) / Re_tau_damp  ) * (1.0_pr - EXP(-distance(:) / Re_tau_damp / c_damp )) **2.0_pr

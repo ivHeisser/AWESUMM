@@ -370,8 +370,7 @@ CONTAINS
     props(:) = mu_in(Nspec)  ! Nspec=1
     ! variable viscosity
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
-       props(:) = calc_nondim_sutherland_visc( v(:,dimp1), nwlt, sutherland_const )
-!!$       props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( v(:,dimp1), nwlt, sutherland_const )
+       props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( v(:,dimp1), nwlt, sutherland_const )
     END IF
 
 !    DO i=1,ne
