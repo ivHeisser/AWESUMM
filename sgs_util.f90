@@ -23,7 +23,6 @@ MODULE SGS_util
     sgs_delta_setup   ! Setup filter width for LES sgs terms
 
 CONTAINS
-
   !Setup of delta
 
   !

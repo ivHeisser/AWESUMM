@@ -1,4 +1,4 @@
-function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
+function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,curvilinear_flag)
 %plot solution and/or grid
 %written by Scot Reckinger
 %___________________________________________________________________________________________
@@ -8,34 +8,40 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
 % el_myplot_comp - variable name of component to be plotted
 % el_filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
 % el_station_num - station number (# of the .res file)
+% curvilinear_flag - imput is present curvilinear=1, else curvilinear = 0
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     el_jcs = 0:20;
-    el_j_mx = 20;,
+    el_j_mx = 20;
     el_watchit = 0;
     el_saveit = 0;
+    if nargin > 5 
+        curvilinear = 1
+    else
+        curvilinear = 0
+    end
 %
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     casefoldersup = 0; %number of folders to climb up to get to the root of the case
-    ppfoldersup = 3;   %number of folder to climb up to get to the trunk of the code
+    ppfoldersup = 2;   %number of folder to climb up to get to the trunk of the code
         
-    slicenum = 1;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
+    slicenum = 2;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
                                                %with pauses in between, and plot3d for grid
-    dimtoslice = 1; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
+    dimtoslice = 3; %dimension to be sliced in for 3d cases with slicenum not equal to 0        
 
     colorbarloc = 'EastOutside';  %location of colorbar, set to 0 to not display colorbar
     legendloc   = 'EastOutside';  %location of legend, set to 0 to not display legend
 %___________________________________________________________________________________________
-    close all
-    figure()
+    %close all
+    %figure()
     if solgrid==3
         subplot(1,2,2)
     elseif solgrid==4
         subplot(2,1,2)
     end
     if solgrid>1
-        showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
+       showgrid_gen(el_jcs,el_j_mx,el_watchit,el_saveit,el_spm,el_filebase,el_station_num)
     end
     if solgrid==3
         subplot(1,2,1)
@@ -43,10 +49,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         subplot(2,1,1)
     end
     if solgrid~=2
-        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num)
+        showsol_gen(el_saveit,el_spm,el_myplot_comp,el_filebase,el_station_num,curvilinear)
     end
 
-    function showsol_gen(saveit,spm,myplot_comp,filebase,station_num)
+    function showsol_gen(saveit,spm,myplot_comp,filebase,station_num,curvilinear)
         %plot solution in variable colors
         %written by Scot Reckinger
         %___________________________________________________________________________________________
@@ -56,6 +62,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         % myplot_comp - variable name of component to be plotted
         % filebase    - file_gen from .inp file... without the '.' at the end... I add it automatically
         % station_num - station number (# of the .res file)
+        % curvilinear - 0/1: if 1 curvilinear mesh is plotted
         %___________________________________________________________________________________________
         % PARAMETERS
         %casefoldersup = 1; %number of folders to climb up to get to the root of the case
@@ -83,7 +90,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             POSTPROCESS_DIR = [POSTPROCESS_DIR pl '..' ];
         end
         POSTPROCESS_DIR = [POSTPROCESS_DIR pl 'post_process'];
-        path(path,POSTPROCESS_DIR)
+        path(path,POSTPROCESS_DIR)     
         
         eps=0.0;
         j_range=[0 20];
@@ -95,9 +102,30 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             cd('..')
         end
         [u_var,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,myplot_comp,j_range,station_num,spm);
+        if curvilinear == 1
+            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            if dim == 3
+                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+            end
+        else
+            Xp = x; 
+            Yp = y;
+            Zp = z;
+        end
         %[ux,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
         %[uy,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);
+         
+        
+        %if myplot_comp=='U'
+        %    u_var = u_var + 1.0;
+        %end
+        if myplot_comp=='P'
+            u_var = u_var - u_var(1);
+        end
+
+        
         cd(local_dir)
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -137,21 +165,21 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             set(cla,'nextplot','replace')
             if dim==2
                 u_var_plot(:,:)=u_var(:,:);
-                x_plot=x;
-                y_plot=y;
+                x_plot=Xp;
+                y_plot=Yp;
             else
                 if dimtoslice==1
                     u_var_plot(:,:)=u_var(zslice,:,:);
-                    x_plot=y;
-                    y_plot=z;
+                    x_plot=Yp;
+                    y_plot=Zp;
                 elseif dimtoslice==2
                     u_var_plot(:,:)=u_var(:,zslice,:);
-                    x_plot=x;
-                    y_plot=z;
+                    x_plot=Xp;
+                    y_plot=Zp;
                 else
                     u_var_plot(:,:)=u_var(:,:,zslice);
-                    x_plot=x;
-                    y_plot=y;
+                    x_plot=Xp;
+                    y_plot=Yp;
                 end
             end
             if docont==1
@@ -167,10 +195,10 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
             end
             caxis([cmin cmax]);
             set(gcf,'renderer','zbuffer');
-            xmin=min(x_plot);
-            xmax=max(x_plot);
-            ymin=min(y_plot);
-            ymax=max(y_plot);
+            xmin=min(x_plot(:));
+            xmax=max(x_plot(:));
+            ymin=min(y_plot(:));
+            ymax=max(y_plot(:));
             set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
             minlen=min((xmax-xmin),(ymax-ymin));
             yasp=(ymax-ymin)/minlen;
@@ -182,7 +210,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 colorbar(colorbarloc);
             end
             set(gca,'clim',[cmin,cmax]);
-            set(gca,'FontSize',16)
+            set(gca,'FontSize',16);
             set(gca,'Position',mypos);
             if( sweeps ~= 1 )
                 display(['Sweeping through domain - on ',dirstr,'-plane ', num2str(myzslice), ' of ', num2str(nd) ' - Hit ENTER to continue'])
@@ -207,6 +235,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         % spm       - 's' for serial... 'p' for parallel
         % filebase  - file_gen from .inp file... without the '.' at the end... I add it automatically
         % iter      - station_num (# of the .res file)
+        % curvilinear - 0/1: if 1 curvilinear mesh is plotted
         %___________________________________________________________________________________________
         % PARAMETERS 
         maxsz=4;  %maximum marker size... I like 4
@@ -250,7 +279,22 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
         
         station_num=iter;
         
-        plot_component='Density_rho';
+        if curvilinear == 1
+            j_range = [0 20];
+            [Xp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'XCoord',j_range,station_num,spm);
+            [Yp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'YCoord',j_range,station_num,spm);
+            Xpmin=min(Xp(:));
+            Xpmax=max(Xp(:));
+            Ypmin=min(Yp(:));
+            Ypmax=max(Yp(:));
+            if dim == 3
+                [Zp,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,'ZCoord',j_range,station_num,spm);
+                Zpmin=min(Zp(:));
+                Zpmax=max(Zp(:));
+            end
+        end   
+
+        plot_component='x';
         foundjmx=0;
         jmxiter=1;
         
@@ -262,7 +306,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 cd('..')
             end
             [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
-                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
+                = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curvilinear);
             if slicenum>0 && dim==3
                 if dimtoslice==1
                     stmsrt=sort(xstm);
@@ -391,11 +435,36 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                     cd('..')
                 end
                 [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
-                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm);
-                cd(local_dir)
-                
+                    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spm,curvilinear);
+                           
                 if zmax == zmin
                     zmin=zmax-1;
+                end
+                
+                if curvilinear
+                    if dim == 2
+                        for i = 1:length(xstm)
+                            xstm(i)=Xp(stm_indx(i,2)+1,stm_indx(i,1)+1);
+                            ystm(i)=Yp(stm_indx(i,2)+1,stm_indx(i,1)+1);
+                        end
+                        xmin = Xpmin;
+                        xmax = Xpmax;
+                        ymin = Ypmin;
+                        ymax = Ypmax;
+                    end
+                    if dim == 3
+                        for i = 1:length(xstm)
+                            xstm(i)=Xp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                            ystm(i)=Yp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                            zstm(i)=Zp(stm_indx(i,2)+1,stm_indx(i,1)+1,stm_indx(i,3)+1);
+                        end
+                        xmin = Xpmin;
+                        xmax = Xpmax;
+                        ymin = Ypmin;
+                        ymax = Ypmax;
+                        zmin = Zpmin;
+                        zmax = Zpmax;
+                    end
                 end
                 
                 minlen=min((xmax-xmin),(ymax-ymin));
@@ -412,23 +481,26 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num)
                 else
                     if dim==2
                         plot(xstm,ystm,dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+                        asp=[xasp,yasp,zasp];
+                        xmx=[xmin,xmax];
+                        ymx=[ymin,ymax];
                         set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
                         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                     else
                         if dimtoslice==1
                             mask=abs(xstm-xslice)<1.0e-10;
                             plot(ystm(mask),zstm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[yasp,zasp,xasp])
+                            set(gca,'PlotBoxAspectRatio',[yasp,zasp,xasp]);
                             set(gca,'xlim',[ymin,ymax],'ylim',[zmin,zmax]);
                         elseif dimtoslice==2
                             mask=abs(ystm-xslice)<1.0e-10;
                             plot(xstm(mask),zstm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[xasp,zasp,yasp])
+                            set(gca,'PlotBoxAspectRatio',[xasp,zasp,yasp]);
                             set(gca,'xlim',[xmin,xmax],'ylim',[zmin,zmax]);
                         else
                             mask=abs(zstm-xslice)<1.0e-10;
                             plot(xstm(mask),ystm(mask),dotorcircle,'Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-                            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp])
+                            set(gca,'PlotBoxAspectRatio',[xasp,yasp,zasp]);
                             set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
                         end
                     end

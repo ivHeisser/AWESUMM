@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'shock_propagation.'
-results_dir = './results_shock_propagation/'
+#results_dir = './results_shock_propagation/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -29,10 +29,10 @@ coord_max =  7.0, 5.0, 5.0	#  XMAX, YMAX, ZMAX, etc
 #coord_max =  3.14, 1.0, 1.045	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 4              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4          	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -83,7 +83,7 @@ RKtype = 3
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.50000e+01	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-02      #  dt
+dt = 2.50000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -302,6 +302,7 @@ zone_thickness = 1.0, 1.0, 1.0, 1.0, 1.0, 1.0
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+
 #####################################
 
 ############## Additional Planes #################
