@@ -1005,8 +1005,6 @@ CONTAINS
     ! Setup filter widths 
     CALL sgs_delta_setup( nlocal )
     
-    nlocal_last = nlocal
-
   END SUBROUTINE sgs_model_setup
 
 
