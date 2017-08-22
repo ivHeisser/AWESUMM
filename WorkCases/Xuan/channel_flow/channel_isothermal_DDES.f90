@@ -2122,7 +2122,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (h_phys_opt .EQ. 0) THEN
       DO i = 1, dim
-      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
       END DO
     ELSE IF (h_phys_opt .EQ. 1) THEN
       i_p(0) = 1

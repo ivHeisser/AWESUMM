@@ -219,7 +219,8 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO imap = 1, dim
           DO i =1, nwlt
-             transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(1:dim,imap,i) * vector(i,1:dim) )
+             !transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(1:dim,imap,i) * vector(i,1:dim) )
+             transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(imap,1:dim,i) * vector(i,1:dim) )
           END DO
        END DO
     ELSE

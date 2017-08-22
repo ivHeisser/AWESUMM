@@ -2238,9 +2238,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          !cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
-          !The SUM here should be done along the first index not the second one
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -2260,7 +2258,7 @@ CONTAINS
       cfl_consv = 0.0_pr
       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         DO i=1,dim
-          cfl_consv(:) =  cfl_consv(:) + 1.0_pr/h_arr(i,:)**2*((v(:,i)/ulocal(:,n_den))**2 + sos(:)**2*SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1))
+          cfl_consv(:) =  cfl_consv(:) + 1.0_pr/h_arr(i,:)**2*((v(:,i)/ulocal(:,n_den))**2 + sos(:)**2*SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1))
         END DO
         cfl_consv(:) = dt * SQRT(cfl_consv(:))
       END IF
@@ -2303,9 +2301,9 @@ CONTAINS
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
