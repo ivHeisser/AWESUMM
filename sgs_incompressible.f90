@@ -1032,7 +1032,7 @@ CONTAINS
     
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(1.0_pr/REAL(dim,pr))*delta
+       delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*delta
     END IF
     
 
