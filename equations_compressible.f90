@@ -160,10 +160,10 @@ MODULE equations_compressible
     navier_stokes_Drhs_diag, &
     bonusvars_vel, &
     bonusvars_spc, &
-    calc_nondim_sutherland_visc, &
-    fraction_avg1, &
-    fraction_avg2, &
-    fraction_avg3
+    calc_nondim_sutherland_visc!, &
+    !fraction_avg1, &
+    !fraction_avg2, &
+    !fraction_avg3
 
 CONTAINS
 
