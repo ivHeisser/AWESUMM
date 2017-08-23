@@ -2008,7 +2008,7 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl(:,i)      = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
+       cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i)
     END DO
     CFLnonl = MAXVAL(cfl(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))

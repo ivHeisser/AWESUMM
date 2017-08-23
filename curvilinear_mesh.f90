@@ -228,8 +228,8 @@ CONTAINS
 
   END FUNCTION transform_vector_to_comp
 
-  ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
-  ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
+  ! Calculates the inverse transform jacobian tensor [ d xi_j/d x_i ] for the user_case specified coordinate mapping 
+  ! OUTPUT: curvilinear_jacobian(j,i,1:nwlt) for d xi_j/d x_i
   FUNCTION form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
     USE precision
     USE wlt_vars!, ONLY: dim 
