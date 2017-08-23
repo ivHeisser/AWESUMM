@@ -255,12 +255,13 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
    
     !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
-    !transform_mapping = user_mapping(nlocal, t_local)
+    !transform_mapping = user_mapping( x_comp, nlocal, t_local)
     
     x_phys = mapping_function( x_comp, nlocal, t_local )
     IF(periodized) THEN
@@ -380,7 +381,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -422,7 +424,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -462,7 +465,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 

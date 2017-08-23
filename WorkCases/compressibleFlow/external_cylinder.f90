@@ -444,7 +444,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
