@@ -373,9 +373,10 @@ CONTAINS
     IF (PRESENT(ADD_DOMAIN)) THEN
        IF(ADD_DOMAIN) THEN
           i_domain = i_level + 1
-          ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
+          ! ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
        END IF
     END IF
+    ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
     
     PRESERVE_DECOMPOSITION = .FALSE.
     IF (PRESENT(P_D)) PRESERVE_DECOMPOSITION = P_D
@@ -818,7 +819,7 @@ CONTAINS
           WRITE (*,'("Terminating ...")')
        END IF
        CALL parallel_finalize
-       STOP 1
+       STOP 0
     END IF
 
     ! find maximum level to consider
@@ -937,7 +938,7 @@ CONTAINS
 
     END IF
     CALL parallel_finalize
-    STOP 1
+    STOP 0
   END SUBROUTINE usage_res2vis
   
   !------------------------------------------------------------------------------------------------
@@ -998,7 +999,7 @@ CONTAINS
        WRITE (*,'("    ")')
     END IF
     CALL parallel_finalize
-    STOP 1
+    STOP 0
   END SUBROUTINE usage_int
 
   !------------------------------------------------------------------------------------------------
@@ -1191,7 +1192,7 @@ CONTAINS
        END IF
        !CALL usage_res2vis
         CALL parallel_finalize
-        STOP 1
+        STOP 0
     END IF
 #endif
     ! --- WARNING ---

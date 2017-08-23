@@ -81,9 +81,9 @@ PROGRAM res2vis
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
           ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT, RE_PARTITION)
   END IF
-
-
-
+  
+  
+  
   ! Loop through each data file
   !A+O: 06.13.13 - check logic if the description in help in read_file_type_res2vis corresponds to the loop below.  Possible logical bug  with adding p0, p1, files.
   DO station_num = begin_station_num, end_station_num, step_station_num
@@ -101,28 +101,13 @@ PROGRAM res2vis
      END IF
      
      
-
-     CALL read_solution_version( IC_filename )
-     IF (par_rank.EQ.0)   PRINT *, 'IC_RES_VERSION=', IC_RES_VERSION
      
      
-     !!CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
-     !!     EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
-     IF ( IC_RES_VERSION .EQ. 5 ) THEN         
-         CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_TRUE,  VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
-     ELSE
-#ifdef MULTIPROC     
-         IF (par_rank.EQ.0) PRINT *, 'Error :: Only  IC_RES_VERSION=5  can be read in Parallel'
-         IF (par_rank.EQ.0) PRINT *, 'Exiting...'
-         CALL parallel_finalize; STOP
-#else
-#endif     
-     END IF
 
-#ifdef MULTIPROC     
-#else
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_read, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
-#endif     
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_read, &
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
+    
+    
 
      
      
@@ -217,7 +202,7 @@ PROGRAM res2vis
 
      
 #ifdef MULTIPROC
-     DO_APPEND = .TRUE.                            !AR 10/22/2013!     !!!!!!!! NOT SURE   ---  .TRUE.  or  .FALSE.    In AdaptiveSpectrum  .TRUE. is working!
+     !DO_APPEND = .TRUE.                            !AR 10/22/2013!     !!!!!!!! NOT SURE   ---  .TRUE.  or  .FALSE.    In AdaptiveSpectrum  .TRUE. is working!
      CALL read_solution( scl, &
                          IC_filename, &
                          DO_READ_ALL_VARS_TRUE, &
@@ -248,7 +233,9 @@ PROGRAM res2vis
      ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
-     IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
+!!$     IF (par_rank.EQ.0) WRITE(*,'(A, I6, 2L, 3I6)') &
+!!$          '   BEFORE aux_init_vis_db   ---   par_rank  TRANSFORM_TO_REAL SAVE_TREE db_j_max, n_var, n_var_i : ', &
+!!$          par_rank, TRANSFORM_TO_REAL, SAVE_TREE, db_j_max, n_var, n_var_i
      CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
      
      !WRITE(*,'(A, 2I6)') '   AFTER read_solution   ---   par_rank  nwlt : ', par_rank, nwlt 
@@ -353,7 +340,7 @@ PROGRAM res2vis
   CALL release_memory_DB()
   IF( ALLOCATED( xx_c ) ) DEALLOCATE (xx_c)
   IF( ALLOCATED( u_variable_names_tmp ) )DEALLOCATE ( u_variable_names_tmp )
-!!$  PAUSE 'terminating'
+
   CALL parallel_finalize
   
 END PROGRAM res2vis

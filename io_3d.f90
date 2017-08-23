@@ -14,7 +14,6 @@ MODULE io_3D
        read_input,                    &
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
-       read_solution_version,         &  ! get version from .res file
        read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
        error_opening,                 &  ! terminate program due to file opening error
@@ -28,6 +27,7 @@ MODULE io_3D
        read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_aux_2,           &  ! 09/01/2011 format
+       read_solution_version,         &  ! get version from .res file
        read_solution_aux_2common,     &  ! 09/01/2011 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_hdr,             &  ! obsolete 01/31/2007 format, auxiliary function, do NOT edit
@@ -62,6 +62,8 @@ MODULE io_3D
   ! Make sure to adjust save_solution_aux_1 and read_solution_aux_1 respectively
   ! in order to utilize that version information.
 
+
+  INTEGER, PRIVATE   :: dot_res_file_version   ! save_solution() writes that version of .res file
 
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
   INTEGER, PRIVATE :: curparrank             ! current processor we are on
@@ -453,20 +455,21 @@ CONTAINS
     END IF
     !============== GENERAL SECTION END ===========================================================
 
-!#ifdef PARALLEL_RES
-#ifdef MULTIPROC
-    !------------------------
-    ! 09/01/2011 .res endian independent format
-    ! this is the recommended format for parallel
-    IF (par_rank .EQ. 0 ) &
-    CALL save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-    CALL save_solution_aux_2      ( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-#else
-    !------------------------
-    ! 02/01/2007 .res endian independent format
-    ! this is the recommended format
-    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-#endif
+
+    IF (( dot_res_file_version.EQ.5 ) .AND. ( par_size.GT.1 )) THEN
+       !------------------------
+       ! v5 - 09/01/2011 .res endian independent format
+       ! this is the recommended format for parallel
+       IF (par_rank .EQ. 0 ) &
+            CALL save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+       CALL save_solution_aux_2      ( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+    ELSE
+       !------------------------
+       ! v4 - 09/01/2011 .res endian independent format
+       ! this is the recommended format
+       ! for sequential or single processor run
+       CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+    END IF
     
   END SUBROUTINE save_solution
 
@@ -1201,7 +1204,15 @@ CONTAINS
     NULLIFY (uold)
     NULLIFY (olen)
 
-       !!verb_level_local = 3   !For Debugging
+    
+    !
+    ! read .res file version
+    ! initialize IC_RES_VERSION
+    !
+    CALL read_solution_version( filename )
+    
+
+    !!verb_level_local = 3   !For Debugging
     IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
@@ -1223,16 +1234,19 @@ CONTAINS
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
     END IF
     !PRINT *, 'u_variable_names 0:',u_variable_names( : )
-
-    IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
-    IF (par_rank.EQ.0) THEN 
-       IF (do_read_commonfile) THEN
-          WRITE (*, '("Reading Common Solution file(s): ",A,"   by   rank=0")')         TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' )
-       ELSE IF (do_postprocess_preinitdb) THEN        
-          WRITE (*, '("Reading Solution file(s): ",       A,"   by ",I6," processes")') TRIM(filename), par_size
-       END IF
-    END IF
-    !============== GENERAL SECTION END ===========================================================
+    
+       
+!!$    IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
+!!$
+!!$    IF (par_rank.EQ.0) THEN 
+!!$       IF ( (IC_RES_VERSION.EQ.5) .OR. do_read_commonfile ) THEN
+!!$          WRITE (*, '("Reading Common Solution file(s): ",A,"   by   rank=0")') &
+!!$               TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' )
+!!$       ELSE IF (do_postprocess_preinitdb) THEN        
+!!$          WRITE (*, '("Reading Solution file(s): ",       A,"   by ",I6," processes")') TRIM(filename), par_size
+!!$       END IF
+!!$    END IF
+!!$    !============== GENERAL SECTION END ===========================================================
 
     
     !-----------------------------------------
@@ -1242,28 +1256,37 @@ CONTAINS
     ! First, try reading in 02/01/2007 .res endian independent format
     local_PART_READ = 2
     IF (do_postprocess_preinitdb) local_PART_READ = 3
-        
-    IF ( IC_RES_VERSION .EQ. 5 ) THEN
-    !!!!IF ( IC_COMMONFILE ) THEN
-       IF (do_read_commonfile) &
+   
+    
+    ierr = 0
+    IF ( (IC_RES_VERSION .EQ. 5) .OR. do_read_commonfile ) THEN
+       !
+       ! read common .res file v5
+       !
        CALL read_solution_aux_2common( &
             scl, &
             TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), &
             .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, FILENUMTOREAD=fntr, &
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     ELSE
+       !
+       ! read .res file v4 with PART_READ=local_PART_READ
+       !
        CALL read_solution_aux_1( &
             scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=local_PART_READ, FILENUMTOREAD=fntr, &
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
-       IF (ierr.NE.0 ) THEN
-          ! warn users and
-          ! try reading old 01/31/2007 .res format
-          CALL serious_warning_message
-          CALL read_solution_aux_0( scl, IC_restart, filename, do_read_all_vars, len_uvars )
-          RETURN
-       END IF
     END IF
+    IF (ierr.NE.0 ) THEN
+       !
+       ! warn users and 
+       ! try reading old 01/31/2007 .res format
+       CALL serious_warning_message
+       CALL read_solution_aux_0( scl, IC_restart, filename, do_read_all_vars, len_uvars )
+       RETURN
+    END IF
+    
 
+    
     IF (do_postprocess_preinitdb .OR. do_read_commonfile)  RETURN
     
 
@@ -3404,7 +3427,7 @@ CONTAINS
   ! Read dimension in solution file. Used for restarting and in separate post_processing codes
   ! if VERB - print some output
   ! if PAR  - read domain decomposition related variables
-  SUBROUTINE  read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD )
+  SUBROUTINE read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD )
     USE parallel
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -3437,13 +3460,13 @@ CONTAINS
     
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
-  END SUBROUTINE  read_solution_dim
+  END SUBROUTINE read_solution_dim
 
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
-  SUBROUTINE  read_solution_dim_aux_0( filename )
+  SUBROUTINE read_solution_dim_aux_0( filename )
     USE PRECISION
     USE wlt_vars           ! dim
     USE debug_vars         ! test_alloc
@@ -3479,14 +3502,14 @@ CONTAINS
        DEALLOCATE (header2)
     END IF
     CLOSE(10)
-  END SUBROUTINE  read_solution_dim_aux_0
+  END SUBROUTINE read_solution_dim_aux_0
 
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! Read in solution header.
   ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
-  SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
+  SUBROUTINE read_solution_hdr(funit, form, version, hdr_len)
     USE PRECISION
     USE pde
     USE io_3D_vars
@@ -3550,7 +3573,7 @@ CONTAINS
        PRINT *, header(1:INDEX(header,'@'))
     END IF
 
-  END SUBROUTINE  read_solution_hdr
+  END SUBROUTINE read_solution_hdr
 
 
   !--------------------------------------------------------------------------------------------
@@ -4610,6 +4633,16 @@ CONTAINS
     IC_par_size = 0
     call input_integer ('IC_processors',IC_par_size,'default')
 
+
+    ! Set version to save solution .res files.
+    ! Used in save_solution()
+    ! In short, in a parallel run v4 stores partition info at each processor's .res file
+    ! while v5 stores partition info into a separate .com file.
+    ! In a sequential run v4 and v5 .res files are identical.
+    dot_res_file_version = 5
+    call input_integer ( 'dot_res_file_version',dot_res_file_version,'default')
+    IF ( (dot_res_file_version.NE.4).AND.(dot_res_file_version.NE.5) ) dot_res_file_version = 5
+    
     
   END SUBROUTINE read_input
 
@@ -5462,7 +5495,7 @@ CONTAINS
     END IF
 
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
-  END SUBROUTINE  read_solution_aux_0
+  END SUBROUTINE read_solution_aux_0
 
 
   !--------------------------------------------------------------------------------------------

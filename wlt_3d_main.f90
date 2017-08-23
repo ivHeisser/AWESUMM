@@ -107,6 +107,7 @@ PROGRAM wavelet_transform
 
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
+
   
 #ifdef OLEG_CONV
   !OLEG: convergence test
@@ -224,13 +225,11 @@ PROGRAM wavelet_transform
   
   ! Initialize tree and compute initial domain decomposition
   ! (we have already read all the input parameters)
-  IF(IC_restart_mode > 0 ) THEN
-     CALL read_solution_version( IC_filename )
-     !!!!IF ( IC_COMMONFILE ) &
-     IF ( IC_RES_VERSION .EQ. 5 ) &
-        CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
-  END IF
+  IF(IC_restart_mode > 0 ) &
+       CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
+  
   CALL pre_init_DB
+  
 
 
   !********* Open _user_stats and _log files ************
