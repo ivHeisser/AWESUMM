@@ -186,8 +186,6 @@ CONTAINS
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
 
-    REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
-
     x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
@@ -619,7 +617,7 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
@@ -627,7 +625,7 @@ END SUBROUTINE user_initial_conditions
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
     REAL (pr), DIMENSION (1:nwlt, dim)           :: v

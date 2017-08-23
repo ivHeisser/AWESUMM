@@ -7,6 +7,7 @@ MODULE wlt_trns_util_mod
 !!$  USE debug_vars
 !!$  USE sizes
 !!$  USE util_vars
+  USE share_consts
   IMPLICIT NONE
 
   !TEST
@@ -36,7 +37,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: max_nxyz_local, nxyz_local(dim), j_mx_local
     REAL (pr), DIMENSION(0:max_nxyz_local,dim), INTENT(INOUT) :: xx_local
     REAL (pr), DIMENSION(j_mx_local,dim), INTENT(INOUT) ::       h_local    !grid spacing, only for uniform grid
-    REAL (pr) :: dxyz(dim), pi
+    REAL (pr) :: dxyz(dim)
     INTEGER :: i, j, idim
     LOGICAL :: use_default
 
@@ -45,8 +46,6 @@ CONTAINS
     use_default = .TRUE.
 
     IF(use_default) THEN
-       pi=4.0_pr*atan(1.0_pr)
-
        !sanity check
        IF( MAXVAL(nxyz_local) /= max_nxyz_local) THEN
           WRITE(*,'("SET_XX: wrong leading dimension")')

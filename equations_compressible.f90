@@ -327,8 +327,6 @@ CONTAINS
 
     !IF (NOT(evolBC)) dervFlux = 0
 
-    pi=4.0_pr*ATAN(1.0_pr)
-
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
 
     CFLnonl=0.1_pr
@@ -1949,7 +1947,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -1986,7 +1984,7 @@ CONTAINS
     sos(:) = calc_speed_of_sound( ulocal, nwlt, n_integrated )
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
-    
+
     ! Termination check, to kill jobs that have blown up
     IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
 
@@ -2007,10 +2005,10 @@ CONTAINS
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i)
+       cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
     END DO
-    CFLnonl = MAXVAL(cfl(:,:))
+    CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)

@@ -1192,7 +1192,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (1:nwlt,1:6)         :: filt_in  ! ERIC: need to account for Species 
     REAL (pr), DIMENSION (1:nwlt)             :: rho_test, tmptr, tmptr_test 
-    REAL (pr), DIMENSION (2,nwlt,dim)     :: dT, d2T
+    REAL (pr), DIMENSION (2,nwlt,dim)         :: dTemp, d2Temp
 
     INTEGER :: i,j
 
@@ -1215,7 +1215,7 @@ CONTAINS
     !Temperature derivatives
     filt_in(:,1) = Tmptr_test
     filt_in(:,2) = Tmptr
-    CALL c_diff_fast(filt_in(:,1:2), dT(1:2,:,:), d2T(1:2,:,:), j_lev, nwlt, meth, 10, 2, 1, 2)
+    CALL c_diff_fast(filt_in(:,1:2), dTemp(1:2,:,:), d2Temp(1:2,:,:), j_lev, nwlt, meth, 10, 2, 1, 2)
 
     !Filtering for N_k and K_k
     !K_k term
@@ -1223,9 +1223,9 @@ CONTAINS
     filt_in(:,2) = u_int(:,n_mom(2))*Tmptr(:) !rho*v*T
     filt_in(:,3) = u_int(:,n_mom(3))*Tmptr(:) !rho*w*T
     !N_k term: staggering to reduce filtering calls
-    filt_in(:,4) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,1)    !rho*sqrt(k)* dT/dx_1
-    filt_in(:,5) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,2)    !rho*sqrt(k)* dT/dx_2
-    filt_in(:,6) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dT(2,:,3)    !rho*sqrt(k)* dT/dx_3
+    filt_in(:,4) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dTemp(2,:,1)    !rho*sqrt(k)* dT/dx_1
+    filt_in(:,5) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dTemp(2,:,2)    !rho*sqrt(k)* dT/dx_2
+    filt_in(:,6) = u_int(:,n_den) * SQRT(MAX(0.0_pr, u_int(:,n_var_k)/u_int(:,n_den)  )) * dTemp(2,:,3)    !rho*sqrt(k)* dT/dx_3
 
     IF(deltaMij) THEN
        DO j=4,6
@@ -1239,13 +1239,13 @@ CONTAINS
     Leonard_out(:,2) =  filt_in(:,2)  !(rho*v*T)
     Leonard_out(:,3) =  filt_in(:,3)  !(rho*w*T)
     IF(deltaMij) THEN
-       Modeled_out(:,1) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-       Modeled_out(:,2) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_2)-(rho*|S|*dT/dx_2) 
-       Modeled_out(:,3) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_3)-(rho*|S|*dT/dx_3) 
+       Modeled_out(:,1) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,2) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_2)-(rho*|S|*dT/dx_2) 
+       Modeled_out(:,3) = -Mcoeff*delta(:)*rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_3)-(rho*|S|*dT/dx_3) 
     ELSE
-       Modeled_out(:,1) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-       Modeled_out(:,2) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
-       Modeled_out(:,3) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dT(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,1) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,1) + filt_in(:,4)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,2) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,2) + filt_in(:,5)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
+       Modeled_out(:,3) = -Mcoeff         *rho_test*SQRT(MAX(0.0_pr, ksts ))*dTemp(1,:,3) + filt_in(:,6)  !M * (rho2) * sqrt(Ksts)*(dT/dx_1)-(rho*|S|*dT/dx_1) 
     END IF
 
     !final terms for K_k

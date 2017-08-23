@@ -292,21 +292,21 @@ dervFlux = 0
 kinevisc = 0 
 
 ########## NONDIMENSIONALS ##########
-Re  = 2.5000000e+02          #  Re: Reynolds Number
-Rep  = -3.0000000e+03          #  Re: Reynolds Number
-Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
-Pra = 0.7200000e+00          #  Pra: Prandtl Number
-Sc  = 1.0000000e+00          #  Sc: Schmidt Number
-Fr  = 1.0000000e+00          #  Fr: Froude Number
-Gr  = -1.0000000e+00          #  Fr: Froude Number
-Ma  = 5.0000000e-01          #  Ma: Mach Number
-At  = 0.0000000e-00          #  At: Atwood Number
-sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
+Re  = 2.5000000e+02                #  Re: Reynolds Number
+Rep  = -3.0000000e+03              #  Re: Reynolds Number
+Re_tau_target  = 2.0000000e+02     #  Re: Reynolds Number
+Pra = 0.7200000e+00                #  Pra: Prandtl Number
+Sc  = 1.0000000e+00                #  Sc: Schmidt Number
+Fr  = 1.0000000e+00                #  Fr: Froude Number
+Gr  = -1.0000000e+00               #  Fr: Froude Number
+Ma  = 5.0000000e-01                #  Ma: Mach Number
+At  = 0.0000000e-00                #  At: Atwood Number
+sutherland_const  = 0.3765990e-00  #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 
-gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
+gamm = 1.400e+00, 1.400e+00        #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00
-adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
-peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
+adaptAt = F                        # adaptAt: T to modify At to get effective At = input At due to peakchange
+peakchange = 1.0000000e-02         # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
 ########## CASE SPECIFIC CONFIGS ##########    

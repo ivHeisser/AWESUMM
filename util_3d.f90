@@ -1,4 +1,5 @@
 MODULE util_mod
+  USE share_consts
   USE wlt_vars
   USE wavelet_filters_vars
   USE wlt_trns_mod

@@ -417,7 +417,6 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt)               :: tau, lam, lam2, inv_mach 
     INTEGER :: i,l, idim
     REAL (pr) :: coeff
-    REAL (pr), PARAMETER :: PI = 3.1415926533589793_pr 
 
     ! Modeled fine scale fluctuation magnitude: |u'|
 
