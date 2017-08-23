@@ -3121,12 +3121,12 @@ CONTAINS
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
     CHARACTER (LEN=4) :: string2
@@ -3228,8 +3228,8 @@ CONTAINS
 
     END IF
 
-    IF(additional_planes_active) CALL plane_stats (u, j_mn, startup_flag)
-    IF(additional_points_active) CALL point_stats (u, j_mn, startup_flag)
+    IF(additional_planes_active) CALL plane_stats (u, j_mn_local, startup_flag)
+    IF(additional_points_active) CALL point_stats (u, j_mn_local, startup_flag)
 
   END SUBROUTINE user_stats
 
@@ -3338,7 +3338,7 @@ CONTAINS
     END DO
   END SUBROUTINE user_cal_force
 
-  SUBROUTINE point_stats (u , j_mn, startup_flag)
+  SUBROUTINE point_stats (u , j_mn_local, startup_flag)
     USE precision
     USE db_tree
     USE wlt_vars
@@ -3346,7 +3346,7 @@ CONTAINS
     USE parallel            ! par_size
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn
+    INTEGER , INTENT (IN) :: j_mn_local
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: UNIT_USER_POINTS
 
@@ -3452,7 +3452,7 @@ CONTAINS
   END SUBROUTINE point_stats
 
 
-  SUBROUTINE plane_stats (u , j_mn, startup_flag)
+  SUBROUTINE plane_stats (u , j_mn_local, startup_flag)
     USE precision
     !    USE fft_module
     !    USE spectra_module
@@ -3462,7 +3462,7 @@ CONTAINS
     USE parallel            ! par_size
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn
+    INTEGER , INTENT (IN) :: j_mn_local
     INTEGER , INTENT (IN) :: startup_flag
     CHARACTER (LEN=256)  :: filename
 
