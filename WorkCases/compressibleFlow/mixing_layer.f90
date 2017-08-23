@@ -575,7 +575,6 @@ END SUBROUTINE user_initial_conditions
     
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
   END SUBROUTINE user_read_input
@@ -800,8 +799,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER                             :: iseedsize
     INTEGER, ALLOCATABLE, DIMENSION(:)  :: seed
     
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846    
-
     IF( direction < 1 .OR. direction > dim ) THEN
       PRINT *, 'Cannot compute spectra for invalid direction', direction, 'of', dim
       STOP

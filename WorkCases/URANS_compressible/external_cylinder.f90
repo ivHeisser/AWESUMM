@@ -513,8 +513,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
     REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
     REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
-
+    
     REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)

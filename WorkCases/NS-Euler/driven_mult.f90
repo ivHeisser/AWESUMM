@@ -53,7 +53,6 @@ MODULE Brinkman
   USE user_case_vars
   USE hyperbolic_solver
 
-
   !LOGICAL :: brinkman_penal, vp  !penalization type flags
   LOGICAL :: vp  !penalization type flags
   REAL (pr) :: cbvp_A, cbvp_B
@@ -109,16 +108,12 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal, dim), OPTIONAL, INTENT(INOUT) :: NORMAL,U_TARGET
     REAL (pr), DIMENSION(nlocal, dim) :: d2u
     INTEGER, DIMENSION(nlocal), OPTIONAL, INTENT(INOUT) :: COLOR
-    REAL (pr) :: pi
     INTEGER :: idim, isp, jsp,i
 
     INTEGER :: i_prd(0:dim), n_prd, iprd, ixyz_prd(1:dim)
     !PRINT *, "Distance:", t_local
 
     REAL(pr), DIMENSION(dim) :: r_vec  ! Ryan - used for calculating u_target when angular velocity is present
-
-    pi = 2.0_pr*ASIN(1.0_pr)
-
 
     i_prd(0) = 1
     DO i=1,dim
@@ -1757,7 +1752,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: x_rndm
     REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
 
-    REAL (pr) :: Re_tau, r_max, PI,nwlt_total,v_mean
+    REAL (pr) :: Re_tau, r_max, nwlt_total,v_mean
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width
@@ -3832,7 +3827,6 @@ CONTAINS
     IF (NOT(ALLOCATED(rhoYtop))) ALLOCATE(rhoYtop(1:Nspecm))
     IF (NOT(ALLOCATED(rhoYbot))) ALLOCATE(rhoYbot(1:Nspecm))
 
-    !pi=4.0_pr*ATAN(1.0_pr)
     Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr

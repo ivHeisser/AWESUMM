@@ -989,8 +989,6 @@ CONTAINS
           END DO
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
-          PI = 2.0_pr*ASIN(1.0_pr)
-          
           R1 = MINVAL(xlocal(:,1))
           R2 = MAXVAL(xlocal(:,1))
           
@@ -1000,8 +998,6 @@ CONTAINS
           user_mapping(:,2) =  SIN(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('square'))) THEN
-          
-          PI = 2.0_pr*ASIN(1.0_pr)
           BB = 5.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
           theta =  PI*(0.25_pr+0.5_pr*(INT((4.0_pr+xlocal(:,2)-0.25_pr)/0.5_pr)-8)+0.25_pr*(1.0_pr+SINH(BB*(2.0_pr*MOD(4.0_pr+xlocal(:,2)-0.25_pr,0.5_pr)-AA))/SINH(BB*AA)))
@@ -1018,8 +1014,6 @@ CONTAINS
           user_mapping(:,2) =  SIN(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
-          
-          PI = 2.0_pr*ASIN(1.0_pr)
           R1 = MINVAL(xlocal(:,1))
           R2 = MAXVAL(xlocal(:,1))
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1

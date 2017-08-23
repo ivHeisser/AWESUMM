@@ -476,8 +476,6 @@ CONTAINS
     REAL (pr), PARAMETER :: x_ratio = -0.95_pr
     REAL (pr), PARAMETER :: y_ratio = 0.25_pr
 
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
-
     user_mapping(:,1:dim) = x(:,1:dim)
 
 
@@ -857,8 +855,6 @@ END SUBROUTINE  user_sgs_force
     REAL (pr), DIMENSION(nlocal) :: sum_part, sum_v
 
     INTEGER ::k, m,n,i
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
-
 
     ! Go through all local points
 
