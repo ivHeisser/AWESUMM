@@ -27,6 +27,7 @@ MODULE Brinkman
   USE input_file_reader
   USE additional_nodes
   USE penalization
+  USE distance 
   USE hyperbolic_solver
   USE equations_compressible
   USE VT
@@ -321,7 +322,6 @@ CONTAINS
   END FUNCTION Dist_Poly
 
   SUBROUTINE Brinkman_rhs (user_rhs, u_integrated, homog, meth)
-    USE user_case_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -618,7 +618,6 @@ CONTAINS
    ! find Jacobian of Right Hand Side of the problem
    SUBROUTINE  Brinkman_Drhs (user_Drhs, ulc, u_prev, meth)
      USE penalization
-     USE user_case_vars
      IMPLICIT NONE
      INTEGER, INTENT(IN) :: meth
      REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: ulc, u_prev
@@ -974,7 +973,6 @@ END SUBROUTINE Brinkman_Drhs
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   SUBROUTINE  Brinkman_Drhs_diag (user_Drhs_diag, u_prev, meth)
-    USE user_case_vars
     USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
@@ -1356,6 +1354,7 @@ MODULE user_case
   USE parallel
   USE hyperbolic_solver
   USE equations_compressible
+  USE Brinkman
   USE freundBC 
 
   !
@@ -1914,13 +1913,13 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
   END SUBROUTINE user_stats

@@ -155,7 +155,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(nlocal) :: radius ! radial coordinate
    
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     radius(:) = SQRT( SUM( x_phys(:,1:dim)**2,DIM=2 ) )
 
     u(:,1) = 1.0_pr
@@ -191,7 +191,7 @@ CONTAINS
     INTEGER :: nwlt_total, nwlt_max
 
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -426,17 +426,18 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
@@ -542,14 +543,14 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
     USE io_3d_vars 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
     CHARACTER (LEN=512) :: local_stats_name 
@@ -575,7 +576,7 @@ INTEGER :: int_tmp
     IF(startup_flag .EQ. 1) THEN !statistics accumulation
 
    
-      x_phys(:,:) = user_mapping(nwlt, t )
+      x_phys(:,:) = user_mapping( x, nwlt, t )
 
       ! Organize statistics
       x_points = 0.0_pr
@@ -779,8 +780,8 @@ INTEGER :: int_tmp
     LOGICAL :: dummy(1:n_var)
  
     IF (saveUtil) THEN
-      CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
-      u(:,n_util) = s_ij(:,1) 
+      !CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
+      u(:,n_util) = dA !s_ij(:,1) 
     END IF
     IF (imask_obstacle) u(:,nmsk) = penal
 

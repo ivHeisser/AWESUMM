@@ -59,12 +59,12 @@ MODULE user_case
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
+    USE sgs_compressible 
     USE variable_mapping
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
-    INTEGER :: n_int_comp, n_add_comp
-
+ 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
@@ -74,6 +74,7 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -89,6 +90,8 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) THEN
       n_var_mom_hyper(1:dim) = n_mom(1:dim)
@@ -115,6 +118,7 @@ CONTAINS
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
+       IF( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) n_var_hyper_active(n_var_k) = .FALSE.  ! Do not smooth the ksgs field 
 
     END IF
 
@@ -232,9 +236,9 @@ CONTAINS
         u(:,n_mom(idim)) = u(:,n_mom(idim)) * EXP( -ABS(x(:,2) ) )
      END DO
 
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.1_pr, 3423, DEFINE_Y = 0.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.1_pr, 234463, DEFINE_Y = 0.0_pr )
-     IF(dim .GE.3) CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.1_pr, 233, DEFINE_Y = 0.0_pr )
+     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 1000, 0.1_pr, 3423, DEFINE_Y = 0.0_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 1000, 0.1_pr, 234463, DEFINE_Y = 0.0_pr )
+     IF(dim .GE.3) CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 1000, 0.1_pr, 233, DEFINE_Y = 0.0_pr )
 
      ! Shear layer profile
      u(:,n_mom(1)) = u(:,n_mom(1)) + TANH( x(:,2) / ( 2.0_pr * momentum_thickness ) )
@@ -273,14 +277,21 @@ CONTAINS
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
 
   IF ( use_freund_damping ) THEN
-    freund_damping_target(1,1:dim,n_den)    = 0.0_pr ! Min
-    freund_damping_target(2,1:dim,n_den)    = 1.0_pr ! Max
+    freund_damping_target(1:2,1:dim,:) = 0.0_pr 
+    freund_damping_target(1:2,1:dim,n_den) = 1.0_pr 
+    IF(Nspec .GT. 1) THEN
+      freund_damping_target(1,1:dim,n_den)    = MW_in(Nspec)/MW_in(1)!0.0_pr ! Min
+      freund_damping_target(2,1:dim,n_den)    = 1.0_pr ! Max
+      freund_damping_target(2,1:dim,n_spc(:)) = 0.0_pr 
+      freund_damping_target(2,1:dim,n_spc(1)) = 1.0_pr 
+    END IF
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
     freund_damping_target(1,1:dim,n_mom(1)) = -freund_damping_target(1,1:dim,n_den)
     freund_damping_target(2,1:dim,n_mom(1)) = freund_damping_target(2,1:dim,n_den)
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
                                                 + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
     freund_damping_active = .TRUE.  
+
   END IF
   IF ( use_freund_convect ) THEN 
     freund_convect_active = .TRUE.  
@@ -335,7 +346,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
-
   END SUBROUTINE user_algebraic_BC_rhs
 
   FUNCTION user_chi (nlocal, t_local)
@@ -345,9 +355,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION (nlocal) :: dist_loc
-    REAL(pr), DIMENSION(nlocal,1) :: forcing
-    REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
 
@@ -367,6 +374,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -376,6 +384,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth=1
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
@@ -389,6 +398,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -397,6 +407,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
 
@@ -409,6 +420,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -424,6 +436,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
 
@@ -451,13 +464,13 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
   END SUBROUTINE user_stats
@@ -485,12 +498,14 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
+    CALL sgs_compress_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -560,9 +575,7 @@ END SUBROUTINE user_initial_conditions
     
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
-
 
   END SUBROUTINE user_read_input
 
@@ -576,6 +589,7 @@ END SUBROUTINE user_initial_conditions
   !
   SUBROUTINE user_additional_vars( t_local, flag )
     USE penalization
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -585,6 +599,7 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars(t_local,flag)  
 
 
        IF (modczn) THEN
@@ -724,9 +739,11 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -741,6 +758,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
 
     CALL compressible_pre_process() 
@@ -781,8 +799,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER                             :: iseedsize
     INTEGER, ALLOCATABLE, DIMENSION(:)  :: seed
     
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846    
-
     IF( direction < 1 .OR. direction > dim ) THEN
       PRINT *, 'Cannot compute spectra for invalid direction', direction, 'of', dim
       STOP

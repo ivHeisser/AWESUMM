@@ -400,11 +400,11 @@ CONTAINS
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: startup_flag
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
   END SUBROUTINE user_stats
 

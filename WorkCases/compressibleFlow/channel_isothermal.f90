@@ -38,8 +38,10 @@ MODULE user_case
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
+  INTEGER, PRIVATE :: n_var_wallS = 0
   INTEGER :: nmsk,n_util
-  LOGICAL ::  saveUtil  !4extra - this whole line
+  LOGICAL ::  saveUtil
+  LOGICAL ::  saveWallS 
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
@@ -53,20 +55,26 @@ MODULE user_case
   LOGICAL :: use_OS_IC 
 
   REAL (pr) :: mesh_cluster_param 
+  REAL (pr) :: van_driest_damping 
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
 
+  LOGICAL :: add_extract_planes = .FALSE.
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
-    INTEGER :: n_int_comp, n_add_comp
 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
+ 
+ 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
@@ -82,15 +90,21 @@ CONTAINS
     END IF
 
     IF ( saveUtil) THEN 
-        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     END IF
 
+    IF ( saveWallS ) THEN 
+        CALL register_var( 'S_12',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    END IF
 
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
+
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) THEN
       n_var_mom_hyper(1:dim) = n_mom(1:dim)
@@ -99,6 +113,7 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+    n_var_wallS = get_index('S_12') 
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -117,6 +132,7 @@ CONTAINS
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
+       IF( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) n_var_hyper_active(n_var_k) = .FALSE.  ! Do not smooth the ksgs field 
 
     END IF
 
@@ -183,7 +199,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: rand_array
     REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
 
-    REAL (pr) :: r_max, PI,v_mean
+    REAL (pr) :: r_max, v_mean
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width
@@ -209,7 +225,7 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -402,11 +418,6 @@ CONTAINS
 
   END IF
 
-  !variable thresholding
-  !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-  !     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
-  
-
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total) 
   IF (par_rank .EQ. 0) THEN
@@ -433,6 +444,7 @@ END SUBROUTINE user_initial_conditions
   ! y0
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -487,6 +499,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) 
                    END IF
                 END IF
              END IF
@@ -494,13 +508,10 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
-
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -549,6 +560,8 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
              END IF
@@ -562,6 +575,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    USE sgs_compressible 
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
@@ -582,8 +596,6 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    
-
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -602,6 +614,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    END IF
                 END IF
@@ -627,16 +641,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (  xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     ! channel boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
@@ -651,6 +666,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -660,6 +676,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth=1
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
 
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
@@ -671,6 +688,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -679,6 +697,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
@@ -689,6 +708,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -704,6 +724,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -729,14 +750,35 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
+    REAL (pr), DIMENSION(nwlt,1:dim) :: x_phys 
+
+    INTEGER :: i
+    INTEGER, DIMENSION (:), ALLOCATABLE :: plane_ids 
+    CHARACTER (LEN=u_variable_name_len), DIMENSION(:), ALLOCATABLE  :: var_names 
+
+    IF ( startup_flag .AND. add_extract_planes ) THEN
+      x_phys(:,:) = user_mapping( x, nwlt, t )
+
+      ALLOCATE(plane_ids(n_additional_planes-2), var_names(n_var) )
+
+      DO i = 1, n_additional_planes-2
+          plane_ids(i) = i + 2
+      END DO
+      DO i = 1,n_var
+        var_names(i) = u_variable_names(i)
+      END DO
+      CALL extract_planes ( u, x_phys, VAR_NAMES, n_var, 1, plane_ids )
+
+      DEALLOCATE(plane_ids, var_names )
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -763,11 +805,13 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
+    CALL sgs_compress_read_input()
     CALL compressible_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -802,11 +846,20 @@ END SUBROUTINE user_initial_conditions
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
+
+    ! Channel-flow specific variable
+    call input_logical ('saveWallS',saveWallS,'stop', 'saveWallS: Save wall normal strain rate for channel flow (S_12)') 
    
-     
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
- 
+
+    ! LES van driest damping parameter
+    call input_real ('van_driest_damping',van_driest_damping,'stop',' van_driest_damping: Van Driest number for scaling the eddy viscosity damping function' ) 
+
+    ! Extract additional planes for statistics 
+    call input_logical ('add_extract_planes',add_extract_planes,'default', 'add_extract_planes: extract field values on additional planes')
+
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -843,7 +896,6 @@ END SUBROUTINE user_initial_conditions
     
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
 
@@ -858,6 +910,7 @@ END SUBROUTINE user_initial_conditions
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE sgs_compressible 
     USE penalization
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
@@ -903,6 +956,9 @@ END SUBROUTINE user_initial_conditions
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+
+    IF (saveWallS ) u(:,n_var_wallS) = s_ij(:,dim+1) 
+
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
@@ -1031,6 +1087,12 @@ END SUBROUTINE user_initial_conditions
        Re_bulk    = SUM(Re_bulk_hist   )/20.0_pr
        Re_tau     = SUM(Re_tau_hist    )/20.0_pr
     END IF
+
+
+
+
+       IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
+
 
        IF (modczn) THEN
           IF (t>tczn) THEN
@@ -1166,9 +1228,13 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -1183,6 +1249,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
 
     ! Random noise
@@ -1204,6 +1271,16 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
 
+    ! Use a damping function for constant coefficient smagorinsky
+    IF( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      rand_array(:) = 1.0_pr - EXP( -(1.0_pr - ABS(x(:,2)) )*Re_tau/van_driest_damping ) 
+
+      ! Modify the eddy viscosity
+      mu_turb(:) = mu_turb(:) * rand_array(:) * rand_array(:) 
+      kk_turb(:) = kk_turb(:) * rand_array(:) * rand_array(:) 
+      IF(Nspec>1)bD_turb(:) = bD_turb(:) * rand_array(:) * rand_array(:) 
+
+    END IF 
 
 !    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
 !    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
@@ -1282,9 +1359,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
     !IF(compressible_SCALES .AND. it > 0) CALL SGS_compressible_post_process(u(:,1:n_integrated),n_integrated,nwlt)
 
-    !variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
 
@@ -1303,8 +1377,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER                             :: iseedsize
     INTEGER, ALLOCATABLE, DIMENSION(:)  :: seed
     
-    REAL (pr), PARAMETER :: PI = 3.14159265358979323846    
-
     IF( direction < 1 .OR. direction > dim ) THEN
       PRINT *, 'Cannot compute spectra for invalid direction', direction, 'of', dim
       STOP
@@ -1435,5 +1507,153 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE renormalize_density 
 
+
+  !
+  ! Calculate plane statitics
+  !
+  ! u_plane: variables to extract on the planes 
+  ! abscissa: abscissa to plot against, for generality
+  ! var_names: variable names to include in files
+  ! plane_ids: vector of plane ids to extract (allows subset)
+  !
+  SUBROUTINE extract_planes ( u_plane, abscissa, var_names, n_var_loc, n_planes_loc, plane_ids )
+    USE precision
+    USE db_tree
+    USE wlt_vars
+    USE vector_util_mod
+    USE parallel            ! par_size
+    USE variable_mapping 
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: n_var_loc, n_planes_loc
+    REAL (pr), DIMENSION (nwlt,1:n_var_loc), INTENT (IN) :: u_plane
+    REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN) :: abscissa 
+    INTEGER, DIMENSION (n_planes_loc), INTENT (IN) :: plane_ids 
+    CHARACTER (LEN=u_variable_name_len), DIMENSION(n_var_loc)  :: var_names 
+    CHARACTER (LEN=256)  :: plane_filename
+
+    INTEGER :: i_var, i_loc, ii
+    INTEGER :: next_dim1, next_dim2 
+
+    REAL(pr), DIMENSION(:,:), ALLOCATABLE :: extracted_vars, extracted_coords 
+
+    !================= PLANE STATS ====================
+    INTEGER, DIMENSION(dim) :: plane_size
+    REAL (pr) TMPij(nwlt,2*dim), tmp(nwlt)  !tmp for Sij
+
+    INTEGER, DIMENSION(:), ALLOCATABLE :: momN, momSHIFT, dir_line
+    INTEGER :: dir_homog, mom, inwlt(1)
+    INTEGER :: i_plane, j_plane, i_line, proc
+    INTEGER :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
+    LOGICAL , SAVE :: start = .TRUE.
+    !==============================================
+
+    INTEGER, PARAMETER :: LOCAL_UNIT = 9324
+
+    !--Calculate statistics on the additional planes
+    IF (additional_planes_active .AND. dim .EQ. 3 ) THEN
+       IF (par_rank.EQ.0) WRITE(*,'("STATISTICS ON THE ADDITIONAL PLANES")')
+
+       j_plane = MIN(j_additional_planes,j_lev)
+       step = MAX(1,2**(j_lev-j_plane))
+       DO idim = 1,dim
+         next_dim1 = MOD(idim,dim) + 1
+         next_dim2 = MOD(idim+1,dim) + 1
+         plane_size(idim) =  (nxyz(next_dim1)/step+1-prd(next_dim1)) * (nxyz(next_dim2)/step+1-prd(next_dim2))
+       END DO
+       ALLOCATE( extracted_vars(n_var_loc,MAXVAL(plane_size)), extracted_coords(dim,MAXVAL(plane_size))  )
+       ALLOCATE(momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes))
+
+
+       DO ii = 1,n_planes_loc!n_additional_planes
+          i_plane = plane_ids(ii)
+          IF ( i_plane .LT. 1 .OR. i_plane .GT. n_additional_planes ) THEN
+             CALL error('Invalid plane ID in EXTRACT_PLANES')
+          END IF
+
+          HOMOG_LOOP: DO idim=1,dim
+             IF(prd(idim) == 1 .AND. idim .NE. dir_planes(i_plane)) THEN
+                dir_homog = idim
+                !dir_homog = 3 
+                EXIT HOMOG_LOOP
+             END IF
+          END DO HOMOG_LOOP
+
+          !IF(prd(dir_planes(i_plane)) /= 1) THEN
+          IF(.TRUE.) THEN
+             DO idim=1,dim
+                IF(idim /= dir_homog .AND. idim /= dir_planes(i_plane)) dir_line(i_plane)=idim
+             END DO
+             i=0
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) <= xyzzone(1,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) < xyzlimits(2,dir_line(i_plane)) )
+                i=i+1
+             END DO
+             momSHIFT(i_plane)=i-1
+             i=nxyz(dir_line(i_plane))/STEP
+             DO WHILE (xx(i*STEP,dir_line(i_plane)) >= xyzzone(2,dir_line(i_plane)) .AND. xx(i*STEP,dir_line(i_plane)) > xyzlimits(1,dir_line(i_plane)) )
+                i=i-1
+             END DO
+             momN(i_plane)=i-momSHIFT(i_plane)
+
+             DO idim = 1, dim
+                ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+             END DO
+             !---------- go through all points on the plane for  j <= j_plane ------------------
+             extracted_vars = 0.0_pr
+             extracted_coords = 0.0_pr
+             ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+             i_loc = 0
+             DO i_line = 1 ,momN(i_plane)
+                ixyz(dir_line(i_plane)) = (momSHIFT(i_plane)+i_line)*STEP
+                DO i=0,nxyz(dir_homog)-prd(dir_homog),STEP
+                   ixyz(dir_homog) = i
+                   i_loc = i_loc + 1
+                   CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+                   IF (proc.EQ.par_rank) THEN
+                      CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+                      DO i_var = 1,n_var_loc
+                         extracted_vars(i_var,i_loc) = u_plane(inwlt(1),i_var)
+                      END DO
+                      DO i_var = 1,dim
+                         extracted_coords(i_var,i_loc) = abscissa(inwlt(1),i_var)
+                      END DO
+                   END IF
+                END DO
+             END DO
+             CALL parallel_vector_sum( REAL=extracted_vars, LENGTH=(plane_size(dir_planes(i_plane))*n_var_loc) )
+             CALL parallel_vector_sum( REAL=extracted_coords, LENGTH=(plane_size(dir_planes(i_plane))*dim) )
+             IF (par_rank.EQ.0)  THEN
+                !---------- write output file for time-average ------------------
+                WRITE(plane_filename,'(A,I4.4,A,I4.4,A)') TRIM(res_path)//TRIM(file_gen),iwrite,'_plane_', i_plane,'.dat'
+                ! Overwrite plane file
+                OPEN (LOCAL_UNIT , FILE = plane_filename, FORM='formatted', STATUS='unknown')
+                WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A1,A11,A2,A12,A2,A12,A2)' ) '%','X',', ','Y ',', ', 'Z',', '
+                DO i_var = 1,n_var_loc-1
+                   WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A12,A2)' ) var_names(i_var), ', ' 
+                END DO
+                WRITE(LOCAL_UNIT ,ADVANCE='YES', FMT='(A12)' ) var_names(n_var_loc) 
+                DO i_loc = 1,plane_size(dir_planes(i_plane))
+                  DO i_var = 1,dim
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(E12.5)' ) extracted_coords(i_var,i_loc) 
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A2)' ) ', ' 
+                  END DO
+                  DO i_var = 1,n_var_loc-1
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(E12.5)' ) extracted_vars(i_var,i_loc) 
+                     WRITE(LOCAL_UNIT ,ADVANCE='NO', FMT='(A2)' ) ', ' 
+                  END DO
+                  WRITE(LOCAL_UNIT ,ADVANCE='YES', FMT='(E12.5)' ) extracted_vars(n_var_loc,i_loc) 
+                END DO
+                CLOSE (LOCAL_UNIT)
+             END IF
+
+          END IF
+
+       END DO
+
+       DEALLOCATE( extracted_vars, extracted_coords )
+       DEALLOCATE(momN,momSHIFT,dir_line)
+    END IF
+
+  END SUBROUTINE extract_planes 
+  
 
 END MODULE user_case
