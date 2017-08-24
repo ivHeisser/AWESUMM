@@ -3,12 +3,13 @@ MODULE SGS_util
   IMPLICIT NONE
 
 
-  INTEGER, PUBLIC :: n_var_SGS       ! number of addittional equations solved for SGS model
-  INTEGER, PUBLIC :: n_var_K         ! location of Ksgs  in u array
+  INTEGER, PUBLIC :: n_var_SGS  = 0      ! number of addittional equations solved for SGS model
+  INTEGER, PUBLIC :: n_var_K    = 0      ! location of Ksgs  in u array
+  INTEGER, PUBLIC :: n_var_W    = 0      ! location of Omega  in u array (in K-Omega URANS)
   
-  INTEGER, PUBLIC :: n_var_SGSD      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
-  INTEGER, PUBLIC :: n_var_RD        ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
-  LOGICAL, PUBLIC :: saveSGSD                                                    ! Spatial Adaptive Epsilon
+  INTEGER, PUBLIC :: n_var_SGSD = 0      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
+  INTEGER, PUBLIC :: n_var_RD   = 0      ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
+  LOGICAL, PUBLIC :: saveSGSD   = 0                                                 ! Spatial Adaptive Epsilon
   REAL (pr), PUBLIC :: EpsSpatial_Forcing_TimeScale                              ! Spatial Adaptive Epsilon
   
   LOGICAL   :: adaptk, deltaMij
@@ -45,7 +46,7 @@ MODULE SGS_util
   INTEGER, PARAMETER:: compressible_KEPS  = sgsmodel_max + 1   !  k/epsilon model (KEPS)   NOT READY             
   INTEGER, PARAMETER:: compressible_KOME  = sgsmodel_max + 2   !  k/omega model (KOME)
   INTEGER, PARAMETER:: compressible_KOMET = sgsmodel_max + 3   !  k/tau model (KOMET)      NOT READY
-  INTEGER, PARAMETER:: compressible_SA = sgsmodel_max + 4   !  Spalart-Allmaras model
+  INTEGER, PARAMETER:: compressible_SA    = sgsmodel_max + 4   !  Spalart-Allmaras model
 
   PUBLIC :: &
        sgs_delta_setup   ! Setup filter width for LES sgs terms

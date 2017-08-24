@@ -22,6 +22,7 @@ MODULE user_case
   USE util_vars
   USE share_consts
   USE pde
+  USE variable_mapping
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -29,9 +30,11 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
+  USE SGS_util 
   USE equations_compressible
   USE freundBC 
-  USE URANS_compressible 
+  USE URANS_compressible      ! to use for rhs, Drhs, and Drhs_diag
+  USE URANS_compressible_KOME ! to use Ksgs_init & delta_n 
 
   !
   ! case specific variables
@@ -116,7 +119,6 @@ CONTAINS
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
        
-       ! URANS variables
        IF(sgsmodel > sgsmodel_max) THEN
           n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
