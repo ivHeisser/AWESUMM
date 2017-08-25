@@ -45,7 +45,7 @@ MODULE URANS_compressible_SA
        n_stress_mdl(:), &   ! Reynolds stresses modeled
        n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
   
-  LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
+  LOGICAL :: saveReyStrMdl  ! Save modeled Reynolds stresses
 
   LOGICAL   :: adaptMT
 
@@ -317,27 +317,31 @@ CONTAINS
   !
   ! read variables from input file for this user case 
   !
-     USE parallel
-     IMPLICIT NONE
+    USE parallel
+    IMPLICIT NONE
+    
+    INTEGER   :: io_status, eps_status
+    REAL (pr) :: tmp_eps     
+    
+    
+    adaptMT = .FALSE.
+    call input_logical ('adaptMT',adaptMT,'default', &
+         'adaptMT, Adapt on mutil')
 
-     INTEGER   :: io_status, eps_status
-     REAL (pr) :: tmp_eps     
-
-
-     adaptMT = .FALSE.
-     call input_logical ('adaptMT',adaptMT,'default', &
-                         'adaptMT, Adapt on mutil')
-
-    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
-
-    call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
-
+    saveReyStrMdl = .FALSE.
+    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default','saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
+    
+    saveCfyPlus = .FALSE.
+    call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
+    
     !SA specific constants
     ! DDES model
+    user_DDES = .FALSE.
     call input_logical ('user_DDES', user_DDES, 'default', & 
          'user_DDES: default is F. T to switch on Spalart-Allmaras based DDES model' )
     
     ! IDDES model
+    user_IDDES = .FALSE.
     call input_logical ('user_IDDES', user_IDDES, 'default', & 
          'user_IDDES: default is F. T to switch on Spalart-Allmaras based IDDES model' )
     
@@ -394,7 +398,7 @@ CONTAINS
          'C_mu, constant parameter in definition of turbulence dissipation rate for energy equation')
     
   END SUBROUTINE  SA_compressible_read_input
-
+   
   SUBROUTINE SA_compressible_rhs ( int_rhs, u_integrated, meth )
     !
     !-- Form RHS of SA model equations

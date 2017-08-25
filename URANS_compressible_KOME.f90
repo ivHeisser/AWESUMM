@@ -41,8 +41,8 @@ MODULE URANS_compressible_KOME
        n_stress_mdl(:), &   ! Reynolds stresses modeled
        n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
 
-  LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
-  LOGICAL :: external_flow = .FALSE.   ! T in external_flow
+  LOGICAL :: saveReyStrMdl   ! Save modeled Reynolds stresses
+  LOGICAL :: external_flow   ! T in external_flow
 
   LOGICAL   :: adaptW, lowRe_flag, stress_limiter
 
@@ -97,13 +97,13 @@ CONTAINS
       IF( restart_ReyAvg .AND. first_call ) THEN
 
         IF (saveCfyPlus) THEN 
-        u(:,n_var_cf_avg) = u(:,n_var_cf)
-        u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
+           u(:,n_var_cf_avg)    = u(:,n_var_cf)
+           u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
         END IF
 
-        u(:,n_var_K_avg) = u(:,n_var_K)
-        u(:,n_var_W_avg) = u(:,n_var_W)
-        u(:,n_var_MTB_avg) = u(:,n_var_MTB)
+        u(:,n_var_K_avg)        = u(:,n_var_K)
+        u(:,n_var_W_avg)        = u(:,n_var_W)
+        u(:,n_var_MTB_avg)      = u(:,n_var_MTB)
       END IF
 
       dt_avg = ABS( t_local - avg_timestart )
@@ -114,12 +114,12 @@ CONTAINS
       END IF
 
       IF (saveCfyPlus) THEN 
-      u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
-      u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
+         u(:,n_var_cf_avg)     =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
+         u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
       END IF
 
-      u(:,n_var_K_avg) =   ( 1.0_pr - relax_avg ) * u(:,n_var_K_avg)   + ( relax_avg ) * u(:,n_var_K)     
-      u(:,n_var_W_avg) =   ( 1.0_pr - relax_avg ) * u(:,n_var_W_avg)   + ( relax_avg ) * u(:,n_var_W)     
+      u(:,n_var_K_avg)   =   ( 1.0_pr - relax_avg ) * u(:,n_var_K_avg)   + ( relax_avg ) * u(:,n_var_K)     
+      u(:,n_var_W_avg)   =   ( 1.0_pr - relax_avg ) * u(:,n_var_W_avg)   + ( relax_avg ) * u(:,n_var_W)     
       u(:,n_var_MTB_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_MTB_avg) + ( relax_avg ) * u(:,n_var_MTB) 
 
       IF ( saveReyStrMdl ) THEN
@@ -155,17 +155,17 @@ CONTAINS
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
 
     IF (saveCfyPlus) THEN 
-    CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+       CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+       CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
     END IF
 
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
       IF (saveCfyPlus) THEN 
-      CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+         CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+         CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
 
       IF (saveReyStrMdl ) THEN
@@ -310,12 +310,15 @@ CONTAINS
      call input_logical ('stress_limiter',stress_limiter,'default', &
                          'stress_limiter for turbulence production (Wilcox 2008)')
 
+     saveReyStrMdl = .FALSE.
      call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
-    
-    call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
+
+     saveCfyPlus = .FALSE.
+     call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
 
      !k-omega specific constants 
 
+     external_flow = .FALSE.
      call input_logical ('external_flow',external_flow,'default',         'external_flow: if T adds ambient decay in external flows (ONLY for KOME)')
     
      Ksgs_init = 0.0000015_pr
