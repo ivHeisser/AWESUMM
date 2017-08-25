@@ -1032,6 +1032,7 @@ CONTAINS
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec = Re^(-1)
        props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
        props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
+
        DO l=1,Nspecm
           props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
@@ -2198,6 +2199,7 @@ CONTAINS
 
     flor = 1e-12_pr
     cfl_out = flor
+    CFLspec = flor
 
     CALL get_all_local_h (h_arr)
 
@@ -2284,22 +2286,23 @@ CONTAINS
        props1(:) = props1(:)*den_array(:)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-         tmpArray = calc_temperature(ulocal, nwlt, n_integrated) 
-         !CALL print_extrema(tmpArray,nwlt,'calc_temperature function check in CFL')
-         tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const ) 
-         !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
-         props1(:) = props1(:) * tmpArray 
-         props2(:) = props2(:) * tmpArray 
-         !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
-    END IF 
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+       tmpArray = calc_temperature(ulocal, nwlt, n_integrated) 
+       !CALL print_extrema(tmpArray,nwlt,'calc_temperature function check in CFL')
+       tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const ) 
+       !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
+       props1(:) = props1(:) * tmpArray 
+       props2(:) = props2(:) * tmpArray 
+       !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
+    END IF
+    !IMPORTANT NOTE: in order to calculate thermal CFL correctly, it should be taken into account that T=O(1/(Cv*Fcompress)), thus to get right, one need to devie by Cv (Fcompress is taken into account already)
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)            *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      IF(Nspec.GT.1) CFLspec = MAXVAL( 2.0_pr*dt*props2(:)             *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
       CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/(ulocal(:,n_den)*props4(:))*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
-    ELSE
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/(ulocal(:,n_den)*props4(:))*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+   ELSE
+      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)            *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      IF(Nspec.GT.1) CFLspec = MAXVAL( 2.0_pr*dt*props2(:)             *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/(ulocal(:,n_den)*props4(:))*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)

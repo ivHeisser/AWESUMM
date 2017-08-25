@@ -36,6 +36,20 @@ MODULE URANS_compressible_SA
 
   REAL (pr), PROTECTED, PUBLIC :: mutil_init
   
+  INTEGER, PROTECTED, PUBLIC :: n_var_distw                  ! location of nearest wall distance field in u array
+
+  ! Spalart-Allmaras based DDES model
+  LOGICAL, PROTECTED, PUBLIC :: user_DDES
+  !INTEGER :: n_var_rd_tmp
+  INTEGER, PROTECTED, PUBLIC :: n_var_fd    
+
+  ! Spalart-Allmaras based IDDES model
+  LOGICAL, PROTECTED, PUBLIC :: user_IDDES
+  INTEGER, PROTECTED, PUBLIC :: n_var_fdt   
+  INTEGER, PROTECTED, PUBLIC :: n_var_fB    
+  INTEGER, PROTECTED, PUBLIC :: n_var_fe    
+  INTEGER, PROTECTED, PUBLIC :: n_var_fd_tilde 
+
   PRIVATE
   ! Reynolds-averaged variables
   INTEGER :: n_var_cf_avg, n_var_yPlus_avg
