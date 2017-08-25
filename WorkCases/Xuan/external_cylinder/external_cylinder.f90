@@ -684,7 +684,8 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
@@ -1304,7 +1305,7 @@ CONTAINS
     CALL compressible_additional_vars( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
-       CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+       IF ( sgsmodel .EQ. compressible_SA ) CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
@@ -1701,7 +1702,7 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 
     DO i = 1, dim
-    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+    h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
     END DO
 
     ELSE 

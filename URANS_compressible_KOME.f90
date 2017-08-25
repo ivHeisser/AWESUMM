@@ -29,19 +29,13 @@ MODULE URANS_compressible_KOME
        KOME_compressible_Drhs_diag, &
        KOME_compressible_stats
   
-  REAL (pr), PROTECTED, PUBLIC :: Ksgs_init, Kdiss_init, delta_n
+  REAL (pr), PROTECTED, PUBLIC :: Ksgs_init, Kdiss_init, delta_n, C_delta_n
   
   PRIVATE
-  INTEGER :: n_var_cf                   ! SA
-  INTEGER :: n_var_yPlus                ! SA
-
-  INTEGER :: n_var_MT                   ! location of mu_til in u array
-  INTEGER :: n_var_MTB                  ! location of mu_t (turb. eddy viscosity) in u array
-
   ! Reynolds-averaged variables
-  INTEGER :: n_var_cf_avg, n_var_yPlus_avg !SA
+  INTEGER :: n_var_cf_avg, n_var_yPlus_avg 
   INTEGER :: n_var_K_avg, n_var_W_avg
-  INTEGER :: n_var_MT_avg, n_var_MTB_avg
+  INTEGER :: n_var_MTB_avg
 
   INTEGER, ALLOCATABLE :: &
        n_stress_mdl(:), &   ! Reynolds stresses modeled
@@ -50,9 +44,9 @@ MODULE URANS_compressible_KOME
   LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
   LOGICAL :: external_flow = .FALSE.   ! T in external_flow
 
-  LOGICAL   :: adaptW, adaptMT, lowRe_flag, stress_limiter
+  LOGICAL   :: adaptW, lowRe_flag, stress_limiter
 
-  REAL (pr) :: Ksgs_min, Kdiss_min, C_delta_n
+  REAL (pr) :: Ksgs_min, Kdiss_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS     ! constant parameters
 
   REAL (pr) :: floor
@@ -101,6 +95,12 @@ CONTAINS
 
     IF (saveReyAvgInt ) THEN
       IF( restart_ReyAvg .AND. first_call ) THEN
+
+        IF (saveCfyPlus) THEN 
+        u(:,n_var_cf_avg) = u(:,n_var_cf)
+        u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
+        END IF
+
         u(:,n_var_K_avg) = u(:,n_var_K)
         u(:,n_var_W_avg) = u(:,n_var_W)
         u(:,n_var_MTB_avg) = u(:,n_var_MTB)
@@ -111,6 +111,11 @@ CONTAINS
         relax_avg = dt / avg_timescale
       ELSE
         relax_avg = dt / (dt_avg + dt)
+      END IF
+
+      IF (saveCfyPlus) THEN 
+      u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
+      u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
       END IF
 
       u(:,n_var_K_avg) =   ( 1.0_pr - relax_avg ) * u(:,n_var_K_avg)   + ( relax_avg ) * u(:,n_var_K)     
@@ -149,8 +154,20 @@ CONTAINS
     
     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
 
+    IF (saveCfyPlus) THEN 
+    CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
+      IF (saveCfyPlus) THEN 
+      CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+
       IF (saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
          CALL register_var( 'XX_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
@@ -212,6 +229,15 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
     INTEGER :: i
+
+    IF (saveCfyPlus) THEN 
+       n_var_cf = get_index('Cf           ' )
+       n_var_yPlus = get_index('Yplus           ' )
+       IF ( saveReyAvgInt ) THEN
+          n_var_cf_avg = get_index('Cf_AVG')
+          n_var_yPlus_avg = get_index('Yplus_AVG')
+       END IF
+    END IF
 
     IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
@@ -276,10 +302,6 @@ CONTAINS
      call input_logical ('adaptW',adaptW,'default', &
                          'adaptW, Adapt on Kdiss/Komeg')
 
-     adaptMT = .FALSE.
-     call input_logical ('adaptMT',adaptMT,'default', &
-                         'adaptMT, Adapt on mutil')
-
      lowRe_flag = .FALSE.
      call input_logical ('lowRe_flag',lowRe_flag,'default', &
                          'lowRe_flag, low-Reynolds formulation for wall bounded turbulence')
@@ -290,6 +312,8 @@ CONTAINS
 
      call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
     
+    call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
+
      !k-omega specific constants 
 
      call input_logical ('external_flow',external_flow,'default',         'external_flow: if T adds ambient decay in external flows (ONLY for KOME)')

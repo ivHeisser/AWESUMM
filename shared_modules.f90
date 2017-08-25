@@ -125,7 +125,7 @@ END MODULE penalization
 MODULE share_consts
   USE precision
   PUBLIC
-  REAL (pr), PARAMETER :: pi = 3.1415926535897932_pr
+  REAL (pr), PARAMETER :: pi = 4.0_pr * ATAN (1.0_pr) !3.1415926535897932_pr
 END MODULE share_consts
 
 ! kry_l   is the linear Krylov dimension kry_l is normally taken quite large (e.g. 15 or 20).  

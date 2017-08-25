@@ -2244,7 +2244,8 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
+       !cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
+       cfl_local(:,i) = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction 
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
@@ -2295,7 +2296,8 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      !CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) 
+      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/(ulocal(:,n_den)*props4(:))*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  ) !?
     ELSE
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                          *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )

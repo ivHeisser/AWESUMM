@@ -26,27 +26,19 @@ MODULE URANS_compressible_SA
        SA_compressible_read_input, &
        SA_compressible_rhs, &
        SA_compressible_Drhs, &
-       SA_compressible_Drhs_diag
-       
-  PRIVATE :: &
+       SA_compressible_Drhs_diag, &
        DDES_length_scale, &
+       cal_fd, &
        cal_psi, &
        cal_fd_tilde_fe, &
        IDDES_length_scale
   
 
+  REAL (pr), PROTECTED, PUBLIC :: mutil_init
   
   PRIVATE
-  INTEGER :: n_var_distw                  ! location of nearest wall distance field in u array
-  INTEGER :: n_var_cf                     ! location of Cf field in u array (acutally surface field - only non-zero at walls)
-  INTEGER :: n_var_yPlus                  ! location of y_plus field in u array (acutally surface field - only non-zero at walls)
-
-  INTEGER :: n_var_MT                  ! location of mu_til in u array
-  INTEGER :: n_var_MTB                  ! location of mu_t (turb. eddy viscosity) in u array
-
   ! Reynolds-averaged variables
   INTEGER :: n_var_cf_avg, n_var_yPlus_avg
-  INTEGER :: n_var_K_avg, n_var_W_avg
   INTEGER :: n_var_MT_avg, n_var_MTB_avg
 
   INTEGER, ALLOCATABLE :: &
@@ -54,11 +46,10 @@ MODULE URANS_compressible_SA
        n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
   
   LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
-  LOGICAL :: saveCfyPlus = .FALSE.   ! Save Cf and yPlus fields
 
   LOGICAL   :: adaptMT
 
-  REAL (pr) :: Ksgs_min, Kdiss_min, mutil_init, mutil_min
+  REAL (pr) :: mutil_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS, C8_RANS, C9_RANS, C10_RANS     ! constant parameters
 
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK
@@ -66,18 +57,6 @@ MODULE URANS_compressible_SA
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nutK 
 
   REAL(pr):: Psgs_diss                 ! Percent SGS dissipation
-
-  ! Spalart-Allmaras based DDES model
-  LOGICAL :: user_DDES
-  !INTEGER :: n_var_rd_tmp
-  INTEGER :: n_var_fd
-
-  ! Spalart-Allmaras based IDDES model
-  LOGICAL :: user_IDDES
-  INTEGER :: n_var_fdt
-  INTEGER :: n_var_fB
-  INTEGER :: n_var_fe
-  INTEGER :: n_var_fd_tilde
 
   REAL (pr) :: floor
 
@@ -355,12 +334,10 @@ CONTAINS
 
     !SA specific constants
     ! DDES model
-    user_DDES = .FALSE.
     call input_logical ('user_DDES', user_DDES, 'default', & 
          'user_DDES: default is F. T to switch on Spalart-Allmaras based DDES model' )
     
     ! IDDES model
-    user_IDDES = .FALSE.
     call input_logical ('user_IDDES', user_IDDES, 'default', & 
          'user_IDDES: default is F. T to switch on Spalart-Allmaras based IDDES model' )
     

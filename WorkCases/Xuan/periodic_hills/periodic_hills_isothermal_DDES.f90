@@ -488,10 +488,10 @@ CONTAINS
      END IF
 
      ! Initialize fd for DDES model
-     IF ( sgsmodel > sgsmodel_max .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
+     IF ( sgsmodel .EQ. compressible_SA .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
 
      ! Initialize fd for IDDES model
-     IF ( sgsmodel > sgsmodel_max .AND. user_IDDES) THEN 
+     IF ( sgsmodel .EQ. compressible_SA .AND. user_IDDES) THEN 
         u(:, n_var_fdt) = 0.0_pr
         u(:, n_var_fB) = 0.0_pr
         u(:, n_var_fe) = 0.0_pr
@@ -843,7 +843,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     INTEGER :: face_type, wlt_type, k, j, j_df, i, imin
     INTEGER :: i_bnd, i_internal
@@ -1252,7 +1253,6 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
      IF (transform_dir(1) .EQ. 1) THEN
@@ -1499,18 +1499,18 @@ END SUBROUTINE user_initial_conditions
            !
            ! save friction coefficient Cf
            !
-           IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
-              ne_extract = 2
-              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
-              n_var_extract(1) = n_var_cf
-              n_var_extract(2) = n_var_cf_avg
-              var_string (1)   = 'Cf'
-              var_string (2)   = 'Cf_AVG'
+           !IF ( (sgsmodel > sgsmodel_max .AND. saveCfyPlus) .AND. additional_lines_active) THEN 
+           !   ne_extract = 2
+           !   ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+           !   n_var_extract(1) = n_var_cf
+           !   n_var_extract(2) = n_var_cf_avg
+           !   var_string (1)   = 'Cf'
+           !   var_string (2)   = 'Cf_AVG'
 
-              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
-              
-              DEALLOCATE( n_var_extract, var_string )
-           END IF
+           !   CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
+           !   
+           !   DEALLOCATE( n_var_extract, var_string )
+           !END IF
 
        END IF
     END IF
@@ -1862,7 +1862,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF ( sgsmodel > sgsmodel_max ) THEN 
+    IF ( sgsmodel .EQ. compressible_SA ) THEN 
       IF (user_DDES) THEN
         CALL nearest_wall_dist(nwlt, distance_t)
         !CALL get_local_h_phys (nwlt, h_phys)
@@ -1899,7 +1899,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
 
     !variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
+    IF ( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. sgsmodel .EQ. compressible_SA ) THEN 
       IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
     END IF
@@ -2220,7 +2220,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (h_phys_opt .EQ. 0) THEN
       DO i = 1, dim
-      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) 
+      h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
       END DO
     ELSE IF (h_phys_opt .EQ. 1) THEN
       R1 = xyzlimits(1,1)
