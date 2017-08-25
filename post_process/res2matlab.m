@@ -8,6 +8,7 @@ else
   res2matlab_processor = 'res2matlab.out';
 end
 if size(bounds,2) ~= 6
+    
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
   bounds = [0.0  0.0  0.0  0.0  0.0  0.0];
   % otherwise, it will be defined by bounds(1:6), also inside res2matlab.f90

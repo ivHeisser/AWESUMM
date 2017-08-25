@@ -76,7 +76,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #---------- Compressible SCALES ---------
 #
-sgsmodel_compress = 2   # 0-off, 1-fixSM, 2-AMD, 3-LDKM
+sgsmodel_compress = 0   # 0-off, 1-fixSM, 2-AMD, 3-LDKM
 
 # Eddy viscosity
 save_eddy_visc = T
@@ -177,7 +177,7 @@ t_end = 2.50000e+02	#  tend
 dt = 2.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -275,12 +275,12 @@ dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow qu
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
-NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
+NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = 1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
-imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 1.0             # convcfl: T to use convective cfl, F to use acoustic cfl
+imexcfl = -1.0            # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
@@ -317,9 +317,9 @@ azimuth_cluster_param = 1.5       # clustering parameter for hyperbolic tan stre
 
 ########## FREUND BOUNDARY CONDITIONS ##########    
 use_freund_damping = T    # use_freund_damping: use Freund zone damping
-  coeff_damping = 0.25     # coeff_damping: damping coefficient for Freund BC
+  coeff_damping = 0.25    # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
-  coeff_convect = 0.165     # coeff_damping: damping coefficient for Freund BC 
+  coeff_convect = 0.165   # coeff_damping: damping coefficient for Freund BC 
 zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 #########################################
 

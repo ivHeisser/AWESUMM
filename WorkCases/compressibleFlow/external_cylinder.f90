@@ -807,17 +807,22 @@ END SUBROUTINE user_initial_conditions
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
+!!$    print *,'Nspec=', Nspec
+!!$    print *, 'Re=', Re, ' Re_in=', R_in
+!!$    print *, 'Pra =', Pra
+!!$    print *, 'MW_in=',MW_in
+!!$    print *, 'cp_in=',cp_in
+!!$    print *, 'gamm=',gamm(:)
+!!$    print *, 'f_comp',F_compress
+!!$    print *, 'cp',cp_in
+!!$    print *, 'cv',cv_in
+!!$    print *, 'R',R_in
+!!$    print *, 'mu_in',mu_in
+!!$    print *, 'kk_in',kk_in
+!!$    print *, 'bd_in',bd_in
+!!$    print *, 'gamma',gamm
+!!$    print *, 'MW',MW_in
 
-    print *, 'f_comp',F_compress
-    print *, 'cp',cp_in
-    print *, 'cv',cv_in
-    print *, 'R',R_in
-    print *, 'mu_in',mu_in
-    print *, 'kk_in',kk_in
-    print *, 'bd_in',bd_in
-    print *, 'gamma',gamm
-    print *, 'MW',MW_in
-    
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
      !pi=4.0_pr*ATAN(1.0_pr)
@@ -988,7 +993,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_cal_cfl (use_default, ulocal, cfl_out)
 
     IF ( ( use_freund_damping .OR. use_freund_convect) .AND. time_integration_method == TIME_INT_RK ) THEN
-      cfl_out = MAX( cfl_out, freund_cal_cfl() )
+      !cfl_out = MAX( cfl_out, freund_cal_cfl() )
     END IF 
 
 
