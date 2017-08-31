@@ -54,6 +54,7 @@ MODULE user_case
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
+  USE error_handling 
 
 
   !
@@ -839,7 +840,6 @@ END SUBROUTINE user_initial_conditions
   FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
-    USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -1007,7 +1007,7 @@ END SUBROUTINE user_initial_conditions
        END IF
     END IF
     
-    !Lagrange interpolation with degree 3 polynomial
+    !Lagrange interpolation with degree 2 polynomial
     interpolate_bnd_coords = (x_coord-x2)*(x_coord-x3)/(x1-x2)/(x1-x3)*y1 + (x_coord-x1)*(x_coord-x3)/(x2-x1)/(x2-x3)*y2 + (x_coord-x1)*(x_coord-x2)/(x3-x1)/(x3-x2)*y3
   END FUNCTION interpolate_bnd_coords
 
@@ -1107,7 +1107,6 @@ END SUBROUTINE user_initial_conditions
     USE parallel
     USE penalization
     USE variable_mapping
-    USE error_handling 
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
