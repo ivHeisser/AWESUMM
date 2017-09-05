@@ -272,7 +272,7 @@ ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
 		dqage.o dqag.o dgels.o  \
 		 dgeev.o dgamma.o \
-		derfc.o derf.o  d1mach.o 
+		derfc.o derf.o  d1mach.o
 endif
 
 
@@ -423,7 +423,7 @@ tar:
 		./user_case_stubs.f90 \
 		./dgels.f ./zgetri.f ./zgetrf.f ./dgeev.f \
 		./gaussq.f ./dqag.f ./d1mach.f \
-		./derfc.f ./derf.f ./dgamma.f ./dqage.f \
+		./derfc.f ./derf.f  ./dgamma.f ./dqage.f \
 		./needblas.f ./r1mach.f ./dtrsm.f \
 		./makefile ./post_process/makefile \
 		./poisson_3d_template.inp \
