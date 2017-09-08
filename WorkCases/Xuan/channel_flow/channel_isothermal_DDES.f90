@@ -2218,7 +2218,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal)               :: smod
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), DIMENSION(dim) :: teng_dir   !unit teng vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
@@ -2243,7 +2243,7 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys(nlocal, h_phys)
 
     normal_dir = 0.0_pr
-    teng_dir = 0.0_pr
+    tang_dir = 0.0_pr
     y_plus_mx=0.0_pr
     delta_min=2.0_pr
        DO j = 1, j_lev
@@ -2299,12 +2299,12 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                          normal_dir(1:2) =  (/0.0_pr, 1.0_pr/)
-                         teng_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
+                         tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
-                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * teng_dir(ii)
+                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
                          cf(i_bnd) = 2.0_pr*tmp2/Re
@@ -2322,12 +2322,12 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                          normal_dir(1:2) =  (/0.0_pr, -1.0_pr/)
-                         teng_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
+                         tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
-                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * teng_dir(ii)
+                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
                          cf(i_bnd) = 2.0_pr*tmp2/Re
