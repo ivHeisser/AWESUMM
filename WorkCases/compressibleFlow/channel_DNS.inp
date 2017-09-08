@@ -45,7 +45,7 @@ M_vector = 5,5,5	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-#transform_dir = 0,1,0
+transform_dir = 0,1,0
 coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -223,7 +223,7 @@ t_end = 4.00000e+02	#  tend
 dt = 2.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 7.5000000e-01 	#  cflmax
@@ -323,6 +323,7 @@ mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 visccfl = 0.9             # |visccfl|: cfl to impose on diffusion terms, set <0 to not check in time
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 0.8               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -354,6 +355,7 @@ Rep = -5.0000000e+03          # Rep: Perturbation Reynolds Number, set <0 to use
 Gr  = -0.100000e-00          #  Gr: Mesh Grashof Number, set <0 to use inp Re
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
+MW = 1.0e+00, 1.0e+00
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
@@ -417,6 +419,7 @@ mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretch
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+    saveWallS    = F  # saveWallS: Save wall normal stress
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start 

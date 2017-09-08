@@ -227,13 +227,13 @@ RKtype = 3
 t_begin = 3.2000e+01   	#  tbeg  
 t_end = 4.00000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 5.00000e-04      #  dt
+dt = 5.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
+dtwrite = 5.0000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 2.0000000e-00 	#  cflmax
+cflmax = 5.0000000e-01 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
