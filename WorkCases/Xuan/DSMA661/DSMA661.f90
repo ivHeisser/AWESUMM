@@ -53,6 +53,7 @@ MODULE user_case
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
+  USE error_handling 
 
   !
   ! case specific variables
@@ -616,7 +617,6 @@ END SUBROUTINE user_initial_conditions
     USE wlt_trns_util_mod
     USE curvilinear
     USE curvilinear_mesh
-    USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -815,7 +815,6 @@ END SUBROUTINE user_initial_conditions
     USE parallel
     USE penalization
     USE variable_mapping
-    USE error_handling 
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
@@ -1750,7 +1749,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw 
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), DIMENSION(dim) :: teng_dir   !unit teng vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
@@ -1787,7 +1786,7 @@ END SUBROUTINE user_initial_conditions
     p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) * F_compress
 
     normal_dir = 0.0_pr
-    teng_dir = 0.0_pr
+    tang_dir = 0.0_pr
     stress_t = 0.0_pr
     stress_v = 0.0_pr
     stress_p = 0.0_pr
@@ -1813,21 +1812,21 @@ END SUBROUTINE user_initial_conditions
 
                          imin2 = MINLOC(bnd_coords(1:n_coords,1), DIM=1)
                          IF (imin .GT. imin2) THEN ! upper surface
-                            teng_dir(1) =   normal_dir(2)
-                            teng_dir(2) = - normal_dir(1)
+                            tang_dir(1) =   normal_dir(2)
+                            tang_dir(2) = - normal_dir(1)
                          ELSE ! lower surface including trailing and leading edges
-                            teng_dir(1) = - normal_dir(2)
-                            teng_dir(2) =   normal_dir(1)
+                            tang_dir(1) = - normal_dir(2)
+                            tang_dir(2) =   normal_dir(1)
                          END IF 
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                             stress_t(i_bnd, ii) = SUM (s_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 )
-                            tmp2 = tmp2 + stress_t(i_bnd, ii) * teng_dir(ii)
+                            tmp2 = tmp2 + stress_t(i_bnd, ii) * tang_dir(ii)
                          END DO
                          stress_t(i_bnd, 1:dim) = stress_t(i_bnd, 1:dim)/Re - p(i_bnd)*normal_dir(1:dim) !surface force: F_i=tau_ij_total*n_j=(2*mu*s_ij-p*delta_ij)*n_j
-                         stress_v(i_bnd, 1:dim) = tmp2*teng_dir(1:dim)/Re
+                         stress_v(i_bnd, 1:dim) = tmp2*tang_dir(1:dim)/Re
                          stress_p(i_bnd, 1:dim) = - p(i_bnd) * normal_dir(1:dim)
 
                          cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation

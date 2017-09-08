@@ -54,6 +54,7 @@ MODULE user_case
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
+  USE error_handling 
 
 
   !
@@ -841,7 +842,6 @@ END SUBROUTINE user_initial_conditions
   FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
-    USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -1135,7 +1135,6 @@ END SUBROUTINE user_initial_conditions
     USE parallel
     USE penalization
     USE variable_mapping
-    USE error_handling 
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
@@ -2474,7 +2473,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal, 1:dim) :: x_phys
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), DIMENSION(dim) :: teng_dir   !unit teng vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
@@ -2506,7 +2505,7 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys(nlocal, h_phys)
 
     normal_dir = 0.0_pr
-    teng_dir = 0.0_pr
+    tang_dir = 0.0_pr
     y_plus_mx=0.0_pr
     delta_min=2.0_pr
        DO j = 1, j_lev
@@ -2524,13 +2523,13 @@ END SUBROUTINE user_initial_conditions
 
                          imin = MINLOC(ABS(x_phys(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
                          normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords)
-                         teng_dir(1) = normal_dir(2)
-                         teng_dir(2) = - normal_dir(1)
+                         tang_dir(1) = normal_dir(2)
+                         tang_dir(2) = - normal_dir(1)
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
-                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * teng_dir(ii)
+                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
                          cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
@@ -2558,12 +2557,12 @@ END SUBROUTINE user_initial_conditions
                          !IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
 
                          normal_dir(1:2) =  (/0.0_pr, -1.0_pr/)
-                         teng_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
+                         tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
-                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * teng_dir(ii)
+                             tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
                          cf(i_bnd) = 2.0_pr*tmp2/Re 

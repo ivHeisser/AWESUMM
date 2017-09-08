@@ -32,6 +32,7 @@ MODULE user_case
   USE equations_compressible
   USE freundBC 
   USE URANS_compressible 
+  USE error_handling 
 
   !
   ! case specific variables
@@ -680,7 +681,6 @@ CONTAINS
   FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
-    USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -881,7 +881,6 @@ CONTAINS
     USE parallel
     USE penalization
     USE variable_mapping
-    USE error_handling 
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
