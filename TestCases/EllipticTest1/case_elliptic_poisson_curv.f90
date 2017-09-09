@@ -966,7 +966,8 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping, xh
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xh
     REAL (pr), DIMENSION (nlocal) :: RR, theta, CSN, SN, scale_factor
     REAL (pr) :: R1, R2
     REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
