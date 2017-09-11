@@ -1905,7 +1905,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -1963,8 +1963,8 @@ CONTAINS
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl(:,i)      = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
+       cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       cfl_local(:,i) = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
     CFLnonl = MAXVAL(cfl(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
