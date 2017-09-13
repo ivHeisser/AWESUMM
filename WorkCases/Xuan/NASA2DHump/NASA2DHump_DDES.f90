@@ -101,9 +101,9 @@ MODULE user_case
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re_inav                                                !spatio-temporal averaged values
 
   REAL (pr) :: height = 0.9090500_pr
-  REAL (pr) :: Pin    = 1.0070000_pr
-  REAL (pr) :: Tin    = 1.0020000_pr
-  REAL (pr) :: Pout   = 0.9996200_pr
+  REAL (pr) :: Pin    = 1.0000000_pr
+  REAL (pr) :: Tin    = 1.0000000_pr
+  REAL (pr) :: Pout   = 0.9996200_pr/1.0049900_pr
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2
@@ -266,7 +266,7 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, j, idim, l, ie, ii, k
+    INTEGER :: i, j, idim, l, ie, ii, k, i_field, imin
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -294,8 +294,8 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland
 
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU
-    INTEGER, SAVE :: n_profileU = 0
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV
+    INTEGER, SAVE :: n_profileU = 0, n_profileV = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
     REAL (pr) :: volume_total 
@@ -305,6 +305,7 @@ CONTAINS
 
     IF (header_flag) THEN
       CALL bnd_coords_input(R1, R2, n_profileU, bnd_profileU, 'blasius_solution_u')
+      IF (dim .EQ. 3) CALL bnd_coords_input(R1, R2, n_profileV, bnd_profileV, 'blasius_solution_v')
       header_flag = .FALSE.
     END IF
 
@@ -321,7 +322,7 @@ CONTAINS
 
   CALL determine_deltamin(nlocal, delta_min)
 
-  CALL determine_h_phys_max(nlocal, h_phys_max)
+  !CALL determine_h_phys_max(nlocal, h_phys_max)
 
   IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
@@ -334,11 +335,11 @@ CONTAINS
 !        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
 !     END IF
       IF ( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. init_rans ) THEN
-        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
-        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-0.1_pr*distance(:)/R2))
+        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.1_pr*distance(:)/R2)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA .AND. init_rans) THEN
-        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-0.1_pr*distance(:)/R2))
         IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
       END IF
   ELSE IF (IC_restart_mode .EQ. 0) THEN
@@ -346,7 +347,7 @@ CONTAINS
      ! Quiescent field
 
      !Set Density
-     u(:,n_den)              = 1.0_pr
+     u(:,n_den)              = 1.0_pr 
 
      !Set Background Momentum
      DO i=1,dim
@@ -356,9 +357,42 @@ CONTAINS
      ! Uniform velocity profile
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+
+     ! Blasius velocity profile consistent with the inflow BC
+     IF (dim .GE. 2) THEN
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                          IF(distance(i_field) .LE. R2) THEN ! within the BL
+                            imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileU,1)), DIM = 1)
+                            u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileU, bnd_profileU, distance(i_field))
+                          ELSE !outside the BL
+                            u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileU,2)
+                          END IF
+                          IF(dim .EQ. 3) THEN
+                          IF(distance(i_field) .LE. R2) THEN ! within the BL
+                            imin = MINLOC(ABS(distance(i_field) - bnd_profileV(1:n_profileV,1)), DIM = 1)
+                            u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileV, bnd_profileV, distance(i_field))
+                          ELSE !outside the BL
+                            u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileV,2)
+                          END IF
+                          END IF
+                      
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+     ELSE 
+       CALL error('Dimension is invalid. It should be either 2D or 3D')
+     END IF
  
      !Set Energy for constant temperature
-     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr
      !Set species
      IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
 
@@ -385,11 +419,11 @@ CONTAINS
      ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
 !     IF ( sgsmodel > sgsmodel_max ) THEN
       IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
-        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-0.1_pr*distance(:)/R2))
+        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-0.1_pr*distance(:)/R2)
         IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
       ELSEIF ( sgsmodel == compressible_SA ) THEN
-        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-0.1_pr*distance(:)/R2))
         IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
      END IF
 
@@ -413,15 +447,15 @@ CONTAINS
 
   END IF ! IC_restart_mode
 
-  ! Initialize Freund zone
+  ! Initialize Freund zone for outflow
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
 
   IF ( use_freund_damping ) THEN
-    freund_damping_target(1:2,1:dim,n_den)    = 1.0_pr 
+    freund_damping_target(1:2,1:dim,n_den)    = 1.0_pr ! the same as inflow density
     freund_damping_target(1:2,1:dim,n_mom(:)) = 0.0_pr 
     freund_damping_target(1:2,1:dim,n_mom(1)) = 1.0_pr 
     freund_damping_target(1:2,1:dim,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:2,1:dim,n_mom(1:dim))**2.0_pr, DIM=3)/freund_damping_target(1:2,1:dim,n_den) &
-                                                + freund_damping_target(1:2,1:dim,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+                                                + Pout*cv_in(Nspec)/R_in(Nspec) * F_compress
     ! URANS variables
     !IF ( sgsmodel > sgsmodel_max ) THEN
     IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
@@ -569,7 +603,7 @@ END SUBROUTINE user_initial_conditions
                 IF( face(1) == -1  ) THEN  !inflow 
                    IF(ie == n_mom(1)) THEN  !X_Momentum
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                   IF(ie == n_mom(2)) THEN  !X_Momentum
+                   ELSE IF(ie == n_mom(2)) THEN  !X_Momentum
                       IF (dim .EQ. 3) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_den) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
@@ -603,7 +637,7 @@ END SUBROUTINE user_initial_conditions
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
              IF( face(2) == 1  ) THEN                                 !top wall (slip BC)
                 DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
+                   DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
@@ -713,7 +747,7 @@ END SUBROUTINE user_initial_conditions
                 IF( face(1) == -1  ) THEN  !inflow 
                    IF(ie == n_mom(1)) THEN  !X_Momentum
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
-                   IF(ie == n_mom(2)) THEN  !X_Momentum
+                   ELSE IF(ie == n_mom(2)) THEN  !X_Momentum
                       IF (dim .EQ. 3) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
                    ELSE IF(ie == n_den) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
@@ -753,6 +787,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     REAL (pr) :: p_bc
+    INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
 
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
     REAL (pr) :: rho_in, E_in
@@ -775,8 +810,8 @@ END SUBROUTINE user_initial_conditions
     denshift  = nlocal*(n_den-1)
     velshift  = nlocal*(n_mom(1:dim)-1)
 
-    rho_in = Pin/F_compress/Tin/R_in(Nspec)
-    E_in   = Pin*cv_in(Nspec)/R_in(Nspec)
+    rho_in = 1.0_pr 
+    E_in   = Pin*cv_in(Nspec)/R_in(Nspec)*F_compress
 
     IF (dim .GE. 2) THEN
        DO j = 1, jlev
@@ -788,7 +823,7 @@ END SUBROUTINE user_initial_conditions
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
              IF( face(1) == -1  ) THEN                                 !inflow
                 DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
+                   DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
@@ -881,9 +916,9 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = rho_in !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       IF (dim .EQ. 2) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.5_pr*rhs(velshift(1)+iloc(1:nloc))**2/rho_in + E_in !Dirichlet conditions
-                      ELSE IF (dim .EQ. 3) THEN
                       rhs(shift+iloc(1:nloc)) = 0.5_pr*(rhs(velshift(1)+iloc(1:nloc))**2+rhs(velshift(2)+iloc(1:nloc))**2)/rho_in + E_in !Dirichlet conditions
+                      ELSE IF (dim .EQ. 3) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.5_pr*(rhs(velshift(1)+iloc(1:nloc))**2+rhs(velshift(2)+iloc(1:nloc))**2+rhs(velshift(3)+iloc(1:nloc))**2)/rho_in + E_in !Dirichlet conditions
                       END IF
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
@@ -1790,7 +1825,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
-    ALLOCATE(dist_pw_btm(n_coords_btm), dist_pw_top(n_coords_top))
+    ALLOCATE(dist_pw_btm(n_coords_btm))
 
     ! Nearest wall distance field
 
