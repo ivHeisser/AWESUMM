@@ -10,84 +10,110 @@ can be read by \verb|read_solution| subroutine with various parameters.
 In front of each vector it's size is stored as an integer.
 
 
+\begin{longtable}{ll}
 
-        \verb|version_string(:)|, e.g. \verb|'VERSION=4 @'|
+    \hline\hline
+    Parameter stored in .res & Comments \& exit points of some subroutines\\
+    or .com.res files        & \\
+    \hline\hline
+    \verb|version_string(:)| & $'VERSION=4 @'$ for .res file or\\
+                             & $'VERSION=5 @'$ for .com.res file \\
+                             & Exit point for \verb|read_solution_version()| - The processor 0\\
+                             & reads .res file and broadcasts the data.\\
+    \verb|dim|& dimension\\
+                             & Exit point for \verb|read_solution_aux_1(PART_READ=1)|\\
+                             
+    \verb|par_size|& the total number of processors (non-parallel code writes 1)\\
     
-        \verb|dim|
-
-        \verb|par_size|, the total number of processors (non-parallel code writes 1)
-        
-        \verb|par_proc_tree(:)|, the domain decomposition vector
-
-        \verb|Nwlt_per_Tree(:)| number of wavelets per tree for beter load balancing of restart files
-
-        \verb|mxyz(dim)|
-        
-        \verb|prd(dim)|
-
-        \verb|n_wlt_fmly|
-
-        \verb|n_prdct(:)|, the arrays are $(0:n\_wlt\_fmly)$
-        
-        \verb|n_updt(:)|
-        
-        \verb|n_assym_prdct(:)|
-        
-        \verb|n_assym_updt(:)|
-        
-        \verb|n_assym_prdct_bnd(:)|
-        
-        \verb|n_assym_updt_bnd(:)|
-        
-        \verb|COUNT(n_var_save)|, number of variables to save
-        
-        \verb|save_vort|
-
-        \verb|nxyz(1:dim)|
-        
-        \verb|grid(1:dim)|
-                
-        \verb|j_mn|
-        
-        \verb|j_mx|
-        
-        \verb|j_lev|
-        
-        \verb|nlocal|
-        
-        \verb|it|
-        
-        \verb|iwrite|
-        
-        \verb|n_var|
-        
-        \verb|n_integrated|
-        
-        \verb|n_time_levels|, no longer in use, left for backward compatibility 
-        
-        \verb|t|, time
-        
-        \verb|dt|, time step
+    \verb|par_proc_tree(:)|& the domain decomposition vector\\
     
-        \verb|xx(0:nxyz(i),1:dim)|
-        
+    \verb|Nwlt_per_Tree(:)|& number of wavelets per tree for beter load balancing\\
+                           & of restart files\\
     
-        \verb|indx_DB|
-
-
-
-
+    \verb|mxyz(dim)|&\\
     
-    \verb|scl(1:n_var)|
+    \verb|prd(dim)|&\\
+                             & Exit point for \verb|read_solution_aux_1(PART_READ=4)|\\
+                             & Exit point for \verb|read_solution_aux_1(PART_READ=2)|\\
     
-    \verb|n_var_wlt_fmly(1:n_var)|
+    \verb|n_wlt_fmly|&\\
     
+    \verb|n_prdct(:)|& the arrays are $(0:n\_wlt\_fmly)$\\
+    
+    \verb|n_updt(:)|&\\
+    
+    \verb|n_assym_prdct(:)|&\\
+    
+    \verb|n_assym_updt(:)|&\\
+    
+    \verb|n_assym_prdct_bnd(:)|&\\
+    
+    \verb|n_assym_updt_bnd(:)|&\\
+    
+    \verb|COUNT(n_var_save)|& number of variables to save\\
+    
+    \verb|save_vort|&\\
+    
+    \verb|nxyz(1:dim)|&\\
+    
+    \verb|grid(1:dim)|&\\
+    
+    \verb|j_mn|&\\
+    
+    \verb|j_mx|&\\
+    
+    \verb|j_lev|&\\
+    
+    \verb|nlocal|&  - present in Version 4 only\\
+    
+    \verb|it|&\\
+    
+    \verb|iwrite|&\\
+    
+    \verb|n_var|&\\
+    
+    \verb|n_integrated|&\\
+    
+    \verb|n_time_levels|& no longer in use, left for backward compatibility\\
+    
+    \verb|t|, time&\\
+    
+    \verb|dt|, time step&\\
+    \hline
+    & Version 4 .res file continues till the end of the table\\
+    & therefore the stored data above to be duplicated at each\\
+    & processor's .res file in a parallel run.\\
+    & For the Version 5, .com.res file ends at that point and\\
+    & the rest of the data is stored in Version 5 .res files\\
+    & at each processor.\\
+    \hline
+    \verb|version_string(:)|   &  - present in Version 5 only\\
+    \verb|nlocal|              &  - present in Version 5 only\\
+    \hline
+    
+    \verb|xx(0:nxyz(i)+1,1:dim)|&\\
     
     
-    \verb|u_variable_names(ie)|, save variables based on index $n\_var_save(ie)$
     
-    \verb|ie|
-    
-    \verb|u(1,n_var_index(ie))|, variable from solution vector of size $u(1:nlocal, 1:n\_var)$
+    \verb|indx_DB|&\\
     
     
+    
+    \verb|scl(1:n_var)|&\\
+    
+    \verb|n_var_wlt_fmly(1:n_var)|&\\
+    
+    
+    & Save variables based on index $n\_var\_save(ie)$\\
+    & For each variable to be saved, store the name, number, \\
+    & and the values from the solution vector of size $nlocal$:\\
+    \verb|u_variable_names(ie)|& \\
+    
+    \verb|ie|&\\
+    
+    \verb|u(1:nlocal,n_var_index(ie))|& \\
+    
+    
+    
+    \hline\hline
+\end{longtable}

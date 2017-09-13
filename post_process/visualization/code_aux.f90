@@ -924,17 +924,18 @@ CONTAINS
        WRITE (*,'("    Each processor reads one input and writes one output file.")')
        WRITE (*,'(" 1) Single timestep processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis in.0001.p0.res out")')
-       WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
        WRITE (*,'("    each processor read its own input (in.0001.p0.res, in.0001.p1.res)")')
+       WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
        WRITE (*,'(" 2) Several timesteps processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis results/in.0000.p0.res 5 5 -t")')
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
-       !WRITE (*,'("Warnings:")')
-       !WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
-       !WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
-       !WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+       WRITE (*,'("Warning:")')
+       WRITE (*,'("    In a parallel run of res2vis, make sure that the number of processors is equal")')
+       WRITE (*,'("    to the number of .res input files. Each processor expects one .res input file!")')
+       WRITE (*,'("    Use a separate n2m, or NtoMonP, tool to convers N .res files produced on N processors")')
+       WRITE (*,'("    into M .res files for a possible restart or visualization on M processors.")')
 
     END IF
     CALL parallel_finalize
@@ -1007,7 +1008,7 @@ CONTAINS
   ! PUBLIC
   ! read command line parameters
   SUBROUTINE read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
-       SINGLE_FILE, input_file_name, output_file_name, par_name, &
+       SINGLE_TIMESTEP, input_file_name, output_file_name, par_name, original_input_file_name, &
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
@@ -1017,13 +1018,13 @@ CONTAINS
     USE DFLIB         ! getarg()
 #endif
     USE parallel      ! par_rank_str
-    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
+    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_TIMESTEP, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
          ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
-    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name
+    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name, original_input_file_name
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i, j, name_counter, iargc
@@ -1041,7 +1042,7 @@ CONTAINS
     CGNS_OUTPUT = .FALSE.             ! CGNS output
     ENSGHT_OUTPUT = .FALSE.              ! Ensight Gold output
     IS_BINARY = .TRUE.                ! binary output
-    SINGLE_FILE = .TRUE.              ! single input file
+    SINGLE_TIMESTEP = .TRUE.          ! single input file (single timestep processed)
     eps_max_level = 0                 ! indicator of no filtering by maximum level
     TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
     COORD_INTEGER = .FALSE.           ! coordinates are real
@@ -1087,7 +1088,7 @@ CONTAINS
                 domain_meth_set = .TRUE. 
                 i = i + 1
                 CALL getarg( i, tmp )
-                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth
                 IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE. 
              END IF
 #endif
@@ -1132,12 +1133,14 @@ CONTAINS
        i = i + 1
     END DO
     IF (name_counter.EQ.2) THEN                  ! "input.0001[.p0].res   out"
-       SINGLE_FILE = .TRUE.
+       SINGLE_TIMESTEP = .TRUE.
        input_file_name = TRIM(name(1))
+       original_input_file_name = TRIM(name(1))
        output_file_name = TRIM(name(2))
     ELSE IF (name_counter.EQ.3) THEN             ! "res/in.0000[.p0].res   6   3"
-       SINGLE_FILE = .FALSE.
+       SINGLE_TIMESTEP = .FALSE.
        input_file_name = TRIM(name(1))
+       original_input_file_name = TRIM(name(1))
        CALL get_begin_station_num ( begin_station_num, input_file_name, par_name )
        READ( UNIT=name(2), FMT=NUM_FMT, ERR=3 ) end_station_num
        IF (begin_station_num.GT.end_station_num) THEN
@@ -1165,7 +1168,7 @@ CONTAINS
        ! though it is called as 'mpirun ... res2vis ... {some.NUM}.p{NN}.res'.
        ! We substitute ... p{NN}.res by the current p{rank} processor string.
        DO_APPEND = .FALSE.
-       IF (SINGLE_FILE) THEN
+       IF (SINGLE_TIMESTEP) THEN
           input_file_name = input_file_name( 1:INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)-1 ) &
                //TRIM(par_rank_str)//'.res'
        ELSE
@@ -1173,6 +1176,13 @@ CONTAINS
        END IF
     END IF
 #ifdef MULTIPROC
+             !------------------------------------------------------------
+             ! WARNING: temporal fix
+             domain_meth_set = .TRUE.
+             domain_meth = -1
+             RE_PARTITION = .FALSE.
+             !------------------------------------------------------------
+
     IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION ) THEN
        IF( par_rank .EQ. 0 ) THEN
           WRITE (*,'("WARNING: Cannot re-partition the domain AND preserve the original decomposition.")')

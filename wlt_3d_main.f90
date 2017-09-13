@@ -226,7 +226,7 @@ PROGRAM wavelet_transform
   ! Initialize tree and compute initial domain decomposition
   ! (we have already read all the input parameters)
   IF(IC_restart_mode > 0 ) &
-       CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
+       CALL read_solution( scl, IC_filename, READ_COMMONFILE=.TRUE., VERBLEVEL=verb_level )
   
   CALL pre_init_DB
   
@@ -255,7 +255,7 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_level )
+     CALL read_solution( scl, IC_filename, READ_COMMONFILE=.FALSE., VERBLEVEL=verb_level )
      
      !j_lev_old = j_lev ! added DG I think this is correct
      
