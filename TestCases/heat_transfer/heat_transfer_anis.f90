@@ -112,7 +112,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal,dim) :: x_phys
 
-    x_phys(:,:) = user_mapping (nlocal, t )
+    x_phys(:,:) = user_mapping (x, nlocal, t )
     u(:,n_var_temp) =  exact_fourier_solution( x_phys, t_local, nlocal )
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
    
@@ -164,7 +164,7 @@ CONTAINS
        END DO
 
        !BC for both 2D and 3D cases
-       x_phys(:,:) = user_mapping (nlocal, t )
+       x_phys(:,:) = user_mapping (x, nlocal, t )
 
        u(:,n_var_temp) =  exact_fourier_solution( x_phys, t_local, nlocal )
 
@@ -290,7 +290,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: u_exact 
 
     !BC for both 2D and 3D cases
-    x_phys(:,:) = user_mapping (nlocal, t )
+    x_phys(:,:) = user_mapping (x, nlocal, t )
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -460,12 +460,12 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
 
     REAL (pr), DIMENSION(nlocal) :: blending
     REAL (pr) :: polyA, polyB, polyC, polyD
@@ -549,7 +549,7 @@ CONTAINS
       END IF
 
       ! Calc error
-      x_phys(:,:) = user_mapping (nwlt, t )
+      x_phys(:,:) = user_mapping (x, nwlt, t )
       u_ex_loc =  exact_fourier_solution( x_phys, t, nwlt)
       L2error_scale = SUM(u_ex_loc(:)**2.0_pr*dA) !--L2 error 
       Linferror_scale = MAXVAL( ABS(u_ex_loc(:))) !--Linf error
@@ -639,7 +639,7 @@ CONTAINS
     INTEGER :: i
     REAL (pr), DIMENSION(nwlt,dim) :: x_phys
 
-    x_phys(:,:) = user_mapping (nwlt, t )
+    x_phys(:,:) = user_mapping (x, nwlt, t )
     u(:,n_var_error) =  exact_fourier_solution( x_phys, t_local, nwlt)
 
   END SUBROUTINE user_additional_vars

@@ -421,12 +421,12 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping (xlocal,nlocal, t_local )
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
 
     user_mapping(:,1:dim) = x(:,1:dim)
 
