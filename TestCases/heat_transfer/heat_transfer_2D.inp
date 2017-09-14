@@ -47,7 +47,7 @@ J_MX = 9             	#  J_MX
 j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,8  	#  Mx, etc
+M_vector = 8,4  	#  Mx, etc
 periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -73,7 +73,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
-t_begin = 1.0000e-02    	#  tbeg  0.2500000e+00
+t_begin = 1.0000e-03    	#  tbeg  0.2500000e+00
 t_end = 1.0000e-01	#  tend  1.50000e+00
 dt = 5.0000000e-04	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax

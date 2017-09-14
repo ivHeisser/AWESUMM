@@ -255,7 +255,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
    
@@ -380,7 +381,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -422,7 +424,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -462,7 +465,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
