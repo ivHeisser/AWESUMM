@@ -452,7 +452,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     USE unused
     IMPLICIT NONE
 
-    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
+!!$    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
 
     ! Spatial Adaptive Epsilon
     IF (verb_level.GT.1) THEN
@@ -642,8 +642,8 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     n_var_Epsilon  = 0      ! will get reset in alloc_variable_mappings 
     n_var_EpsilonEvol  = 0  ! will get reset in alloc_variable_mappings ERIC: ? 
 
-    ! unsure
-    n_var_time_levels = 0 
+!!$    ! unsure
+!!$    n_var_time_levels = 0 
 
     IF( ALLOCATED (n_var_adapt)       ) DEALLOCATE (n_var_adapt)
     IF( ALLOCATED (n_var_interpolate) ) DEALLOCATE (n_var_interpolate)

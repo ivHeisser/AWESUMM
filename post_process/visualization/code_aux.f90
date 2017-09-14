@@ -240,7 +240,7 @@ CONTAINS
     END DO
 
 
-    IF (par_rank.EQ.0)   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
+    IF ((par_rank.EQ.0).AND.(verb_level.GT.0))   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
     IF (do_pre_init_DB==.TRUE.) THEN        
         !-----------------------------------------------------------
         ! Initialize tree; compute the domain decomposition; initialize transform related things

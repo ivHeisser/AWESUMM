@@ -469,13 +469,13 @@ CONTAINS
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
 
 !PRINT *, '  #INT variables in (lh_wlt) :: ', 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_wlt) ::  ', print_number
          ENDIF
-!#endif
+#endif
 
 
     IF( BTEST(do_reset,0) ) THEN
@@ -551,13 +551,13 @@ CONTAINS
  
          
 !PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = (n_df+1) * 2 * 2 * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_diff) :: ', print_number
          ENDIF
-!#endif
+#endif
          
          
     IF ( BTEST(do_reset,1) ) THEN
@@ -658,7 +658,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,2) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
          !PRINT *, '  #REAL variables saved (wgh_DB) :: ', (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1) * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim  !AR 2/8/2011!
           print_number = (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1)
@@ -669,7 +669,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_DB)    :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
@@ -730,7 +730,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,3) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
           print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
           print_number = print_number * j_mx * (n_df+1) * 2 * dim
@@ -740,7 +740,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_df_DB) :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
