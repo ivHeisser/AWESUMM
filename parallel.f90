@@ -3242,7 +3242,7 @@ CONTAINS
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE(IC_Nwlt_per_Tree )  !OLEG: 07.14.2011 for beter load balancing of restart files
     
     IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
-print *, "Waiting for finalize on proc", par_rank
+    !print *, "Waiting for finalize on proc", par_rank
     CALL MPI_BARRIER( MPI_COMM_WORLD, ierror )
     CALL MPI_FINALIZE(ierror)
     

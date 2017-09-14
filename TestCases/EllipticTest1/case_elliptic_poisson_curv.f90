@@ -611,8 +611,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
 !!$    du = 0.0_pr
 !!$    d2u = 0.0_pr
@@ -727,8 +727,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal

@@ -85,8 +85,8 @@ CONTAINS
     ! default values -------
     COMPARE_ALL_VARS = .TRUE.
     COMPARE_LOCATIONS = .FALSE.
-    READ_ALL_PARALLEL_1 = .TRUE..   ! read data from all the processors for the file 1
-    READ_ALL_PARALLEL_2 = .TRUE..   ! read data from all the processors for the file 2
+    READ_ALL_PARALLEL_1 = .TRUE.   ! read data from all the processors for the file 1
+    READ_ALL_PARALLEL_2 = .TRUE.   ! read data from all the processors for the file 2
     verb_level = 0
     verb_io = 0
     L1_eps = 0.0_pr

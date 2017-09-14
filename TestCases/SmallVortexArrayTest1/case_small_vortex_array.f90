@@ -22,6 +22,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE variable_mapping
 
   !
   ! case specific variables
