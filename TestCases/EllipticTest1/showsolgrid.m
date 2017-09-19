@@ -183,7 +183,11 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
             if slicenum>0
                 zslice=min(max(slicenum,1),nd);
             end
-            set(cla,'nextplot','replace')
+            if (isOctave)
+              cla;
+            else
+              set(cla,'nextplot','replace')
+            end
             if dim==2
                 u_var_plot(:,:)=u_var(:,:);
                 x_plot=Xp;
@@ -215,7 +219,11 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
                 cmin=cmax-1;
             end
             caxis([cmin cmax]);
-            set(gcf,'renderer','zbuffer');
+            if (isOctave)
+              set(gcf,'renderer','opengl')
+            else
+              set(gcf,'renderer','zbuffer');
+            end
             xmin=min(x_plot(:));
             xmax=max(x_plot(:));
             ymin=min(y_plot(:));

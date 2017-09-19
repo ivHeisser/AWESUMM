@@ -1,18 +1,40 @@
-local_dir = pwd;
-if isunix
-    pl = '/';
+%function showme3D(fileName,varName,st_num,fig_type,spm)
+%
+% args
+%   fileName
+%   figType
+%   plotType
+%   varName
+%   spm         's' for serial (default) ... 'p' for parallel
+%   curv        0 / 1
+
+
+function showme3D(fileName,varName,st_num,fig_type,spm,curv)
+global RYB
+global Umn
+Umn = 1.0;
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
 else
-    pl = '\';
+    RYB=logical(0);
+end
+local_dir = pwd
+if isunix
+    pl = '/'
+else
+    pl = '\'
 end
 global POSTPROCESS_DIR
-%cd('D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\TestCases\EllipticTest1')
-%POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
+%POSTPROCESS_DIR = '/Users/vasilyev/Desktop/wlt_trunk/trunk/post_process'
+%POSTPROCESS_DIR = 'W:\work_wlt_3d_DBs\trunk\post_process'
 POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+
 
 % plot output from poisson_3d.out
 %
@@ -32,28 +54,31 @@ cd(local_dir)
 %    station_num         station # (ie. the number of the output file
 %    fignum     figure number to use for output
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
-%   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
-%   s/p optional marker: 's' - read single file 'results/FILE.STATION_NUM.res'
-%                        'p' - read parallel files: 'results/FILE.STATION_NUM.p0.res', etc.
+%   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]'];
+%   spm         's' for serial... 'p' for parallel
 
 %
 %
-% function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
+% function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0,spm,curv)
  
 c_wlt_3d( ...
- 'case_elliptic_poisson.' ... %file,
+ fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, 0 ...% bounds,
-, 'solution' ...% fig_type: 'solution' 'grid' 'coeff'
+, [-2 5 -2 2] ...% bounds,
+, fig_type ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Scalar_1' ...% plot_comp,
-, 0 ...% station_num,
-, 1 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 0 1]' [0 0 -1]'] ... % n0 
-, 's' ) % s/p marker
+, varName ...% plot_comp,
+, st_num ...% station_num,
+, 0 ...% fignum,
+, [0 0 0 1]...% x0,
+, [[1 0 0]' [0 1 0]'] ...% n0 
+, spm                 ...%
+, curv )
+
+set(gca,'View',[0 90])
+

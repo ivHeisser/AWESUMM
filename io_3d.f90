@@ -69,8 +69,8 @@ MODULE io_3D
   INTEGER, PRIVATE :: curparrank             ! current processor we are on
 
  ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
- !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
- !   and used in            SUBROUTINE read_solution_aux_2(...) 
+ !   which are assigned in  read_solution_aux_2common(...)  
+ !   and used in            read_solution_aux_2(...) 
   INTEGER, PRIVATE ::     len_uvars__aux_2__global, n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global, n_integrated_tmp__aux_2__global
 
 !#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
@@ -1225,7 +1225,7 @@ CONTAINS
     
 
     !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
+    !IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
 
 
        IF (do_exact) THEN
@@ -1244,8 +1244,9 @@ CONTAINS
        END IF
        len_uvars = 0
        IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
-    END IF
+    !END IF
     !PRINT *, 'u_variable_names 0:',u_variable_names( : )
+    !PRINT *, '2: u_variable_names of size',SIZE(u_variable_names), u_variable_names
     
        
 !!$    IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
@@ -1298,6 +1299,7 @@ CONTAINS
     END IF
 
     
+    !PRINT *, '3: u_variable_names of size',SIZE(u_variable_names), u_variable_names;STOP 5
     
     IF (do_postprocess_preinitdb .OR. do_read_commonfile)  RETURN
     
@@ -2108,7 +2110,7 @@ CONTAINS
        scl = scl_rst_file
     END IF
     
-    
+
     ! -----------------------------------------------------------
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
@@ -2248,6 +2250,7 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
+
           IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable<<_names( u_slot ) = tmp_name_str
             ! Since all vars are being read in order (see above), we just register them here ERIC: we can consolidate some of this logic with above
             !ERIC: n_integrated
@@ -3162,7 +3165,7 @@ CONTAINS
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
     IF (verb.GE.2) THEN
        PRINT *, 'scl_rst_file=',scl_rst_file
-       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
+       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly_local
     END IF
     
     
