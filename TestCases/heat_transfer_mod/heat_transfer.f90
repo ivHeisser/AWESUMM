@@ -137,7 +137,7 @@ CONTAINS
        DO i =1, nlocal
           !u(i,n_var_temp) = T_1 - (T_1 - T_0)*COS(2.0_pr*pi*x(i,2))*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
           !     /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
-	  u(i,n_var_temp)=10*SIN(2.0_pr*pi*x(i,1))*SIN(4.0_pr*pi*x(i,2))+10.0*x(i,2)!
+	  u(i,n_var_temp)=10*SIN(2.0_pr*pi*x(i,1))*SIN(4.0_pr*pi*x(i,2))
 		!IF (x(i,1)<(xyzlimits(1,1)+xyzlimits(2,1))/2.0_pr) THEN
 		!	u(i,n_var_temp)=10*(x(i,1)-xyzlimits(1,1))
 		!ELSE
@@ -289,9 +289,9 @@ CONTAINS
                 ELSE IF( face(Tdim) == 1 ) THEN                ! Ymax face (entire face) 
                    rhs(shift+iloc(1:nloc)) = 0
 		ELSE IF( face(2) == 1  ) THEN  ! NEW
-			rhs(shift+iloc(1:nloc)) = 10 ! NEW
+			rhs(shift+iloc(1:nloc)) = 0 ! NEW
 		ELSE IF( face(2) == -1  ) THEN  ! NEW
-			rhs(shift+iloc(1:nloc)) = 10 ! NEW
+			rhs(shift+iloc(1:nloc)) = 0 ! NEW
                 END IF
              END IF
           END IF
@@ -590,16 +590,9 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   use_default = .FALSE.
 
   floor = 1e-12_pr
-  cfl_out = floor
-  
   CALL get_all_local_h (h_arr)
-  
-!!$  DO i = 1, nwlt
-!!$     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-!!$     cfl_out = MAX (cfl_out, MAXVAL(cfl))
-!!$  END DO
-
-  cfl_out = 1.0_pr ! no CFL condition
+  cfl_out = 4.0_pr*dt*nu*(MINVAL(ABS(h_arr(1,:)))**(-2)+MINVAL(ABS(h_arr(2,:)))**(-2))
+  !cfl_out = 1.0_pr ! no CFL condition
 
 END SUBROUTINE user_cal_cfl
 
