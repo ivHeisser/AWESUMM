@@ -255,14 +255,14 @@ CONTAINS
 !!$    seed(1)=123456789; seed(2)=987654321
 !!$    RETURN
 
-    clip = BCtype !no clipping for Dirichlet BC
+    clip = 1.0_pr * BCtype !no clipping for Dirichlet BC
     scl_u = 1.0_pr
     !
     ! Set Mean flow
     !
     Umn = 0.0_pr
 
-    x_loc = user_mapping(nlocal, t_local)
+    x_loc = user_mapping(x, nlocal, t_local)
 
     !set variables by hand
     IF(dim == 1) THEN
@@ -567,18 +567,24 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u
+    INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u, du_comp, d2u_comp
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    REAL (pr), DIMENSION (nlocal,dim) :: norm
+
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
     divgrad = .TRUE.
-    meth1 = meth + 2
-    meth2 = meth + 4
+    meth1 = meth + BIASING_BACKWARD
+    meth2 = meth + BIASING_FORWARD
+
+    norm = 0.0_pr
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
 !!$    du = 0.0_pr
 !!$    d2u = 0.0_pr
@@ -634,6 +640,8 @@ CONTAINS
                   d2u(ie ,1:Nwlt_lev(jlev,0),idim)
           END DO
        END IF
+
+       IF(BCtype > 0) CALL c_diff_fast (u, du_comp, d2u_comp, jlev, nlocal, meth, 11, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
 !!$       PRINT *,'Laplace: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
        !--Boundary points
        i_p_face(0) = 1
@@ -677,14 +685,19 @@ CONTAINS
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    REAL (pr), DIMENSION (nlocal,dim) :: norm
 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth + 2
-    meth2 = meth + 4
+    meth1 = meth + BIASING_BACKWARD
+    meth2 = meth + BIASING_FORWARD
+
+    norm = 0.0_pr
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -912,18 +925,19 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 
-       user_mapping(:,1:dim) = 0.5_pr*(x(:,1:dim)+x(:,1:dim)**3)
+       user_mapping(:,1:dim) = 0.5_pr*(xlocal(:,1:dim)+xlocal(:,1:dim)**3)
 
     END IF
 
@@ -935,10 +949,10 @@ CONTAINS
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
   !
-  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: startup_flag
-    INTEGER , INTENT (IN) :: j_mn_local 
+    INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
 
     ! debug: test database independent interpolation

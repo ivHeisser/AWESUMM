@@ -611,8 +611,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
 !!$    du = 0.0_pr
 !!$    d2u = 0.0_pr
@@ -727,8 +727,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -966,7 +966,8 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping, xh
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xh
     REAL (pr), DIMENSION (nlocal) :: RR, theta, CSN, SN, scale_factor
     REAL (pr) :: R1, R2
     REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
@@ -1043,10 +1044,10 @@ CONTAINS
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
   !
-  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: startup_flag
-    INTEGER , INTENT (IN) :: j_mn_local 
+    INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
 
     ! debug: test database independent interpolation
