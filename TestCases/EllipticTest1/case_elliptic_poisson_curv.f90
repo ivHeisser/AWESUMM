@@ -994,6 +994,8 @@ CONTAINS
           
           R1 = MINVAL(xlocal(:,1))
           R2 = MAXVAL(xlocal(:,1))
+          CALL parallel_global_sum(REALMINVAL=R1)
+          CALL parallel_global_sum(REALMAXVAL=R2)
           
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
     
@@ -1012,6 +1014,8 @@ CONTAINS
 
           R1 = MINVAL(xlocal(:,1))
           R2 = MAXVAL(xlocal(:,1))
+          CALL parallel_global_sum(REALMINVAL=R1)
+          CALL parallel_global_sum(REALMAXVAL=R2)
 
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           
@@ -1023,6 +1027,8 @@ CONTAINS
           PI = 2.0_pr*ASIN(1.0_pr)
           R1 = MINVAL(xlocal(:,1))
           R2 = MAXVAL(xlocal(:,1))
+          CALL parallel_global_sum(REALMINVAL=R1)
+          CALL parallel_global_sum(REALMAXVAL=R2)
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           BB = 4.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))

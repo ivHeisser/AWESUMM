@@ -849,7 +849,7 @@ CONTAINS
     ! test for early termination
     IF ((eps_filter.LE.0.0_pr).AND.(j_max_to_consider.GE.j_lev)) &
          RETURN
-
+    
     ! filter
     num = 0
     DO j = 1, j_lev
