@@ -5108,12 +5108,12 @@ CONTAINS
     END DO
     
 
-#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
-    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
-#endif
+!!$!#ifdef INTEGER8_DEBUG_AR
+!!$    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
+!!$    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
+!!$!#endif
 
-    
+
     !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
@@ -5133,7 +5133,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -5162,6 +5162,15 @@ CONTAINS
        END IF
     END DO
     !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+
+!!$    IF (par_rank.EQ.1) THEN
+!!$    PRINT *, 'par_proc_tree(request_boundary_nodes)=',par_proc_tree
+!!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
+!!$       print *, size(par_proc_tree), size(IC_par_proc_tree)
+!!$       PRINT *,tree_to_recv
+!!$    end IF
+!!$    !STOP 5 ; CALL parallel_finalize
+
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions
@@ -5196,7 +5205,8 @@ CONTAINS
        tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
        tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
     END DO
-!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
+!!$    IF (par_rank.EQ.1) &
+!!$         PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
 !!$         'number_of_trees_to_request=',number_of_trees_to_request, &
 !!$         'prbuff=',prbuff
     

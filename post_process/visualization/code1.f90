@@ -131,19 +131,18 @@ PROGRAM res2vis
      
 
      
-#ifdef MULTIPROC
+!!$#ifdef MULTIPROC
      ! parallel processing
      ! read common data from v5 .com file or v4 .res file
      CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=verb_read, &
           EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE., NUM_VARS=n_var_res)
-#else
-     ! single processor processing
-     ! read all the data from .res file (and .com, if necessary)
-     CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE.,  NUM_VARS=n_var_res)
-#endif
+!!$#else
+!!$     ! single processor processing
+!!$     ! read all the data from .res file (and .com, if necessary)
+!!$     CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=verb_read, &
+!!$          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE.,  NUM_VARS=n_var_res)
+!!$#endif
      
-
 
 
      n_var_i = 0                           ! all the variables considered to be real
@@ -267,7 +266,7 @@ PROGRAM res2vis
 !!$
 #else
 #endif     
-
+     
      ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
@@ -306,7 +305,6 @@ PROGRAM res2vis
         CALL DB_amr_set_variable_name ( i, &
              TRIM(ADJUSTL(u_variable_names_tmp(i))), LEN(TRIM(ADJUSTL(u_variable_names_tmp(i)))) )
      END DO
-
 
      
      ! add all significant nodes;

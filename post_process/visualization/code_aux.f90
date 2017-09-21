@@ -72,7 +72,7 @@ CONTAINS
     LOGICAL, INTENT(IN) :: SAVE_TREE, TRANSFORM_TO_REAL
     INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
 !   INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &                                        !AR 2/23/2011! commented by AR
-    INTEGER :: nprd_num_of_trees, ONE(dim),  &                                                                    !AR 2/23/2011! added by AR
+    INTEGER :: nprd_num_of_trees, ONE(dim),  ii, &                                                                    !AR 2/23/2011! added by AR
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
 
     INTEGER*8 :: i_p(0:dim), i_p_nprd(0:dim)                                                                      !AR 2/23/2011! added by AR
@@ -81,6 +81,8 @@ CONTAINS
     
     IF ( SAVE_TREE ) RETURN
     
+
+
     ! decomposition uses current prd(:) values
     ! use it as it is for nonperiodic
     ! and remap for periodic grid
@@ -91,6 +93,7 @@ CONTAINS
          METH=-1, &
          FIRSTCALL=.TRUE.)
     
+
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
        ! similar to nonperiodic visualization tree
@@ -111,10 +114,25 @@ CONTAINS
        END DO
        DO i_nprd=1,nprd_num_of_trees
           xyz_nprd(1:dim) = INT(MOD(i_nprd-1,i_p_nprd(1:dim))/i_p_nprd(0:dim-1))
-          xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
+          DO ii = 1,dim
+             xyz(ii) = xyz_nprd(ii)
+             IF (prd(ii).EQ.1) &
+                  xyz(ii) = MOD( xyz_nprd(ii) + t_max_coord(ii), t_max_coord(ii) )
+          END DO
           i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
        END DO
+
+!!$       IF (par_rank.EQ.0) THEN
+!!$          PRINT *, 'prd=',prd
+!!$          PRINT *, 'i_p     =', i_p
+!!$          PRINT *, 'i_p_nprd=', i_p_nprd
+!!$          PRINT *, 't_max_coord=',t_max_coord
+!!$          PRINT *, 'par_proc_tree_nonprd(aux_init_vis_db)=', par_proc_tree_nonprd
+!!$          PRINT *, 'par_proc_tree(aux_init_vis_db)=', par_proc_tree
+!!$          PRINT *, 'TRANSFORM_TO_REAL=', TRANSFORM_TO_REAL
+!!$       END IF
+       
 
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
@@ -122,8 +140,8 @@ CONTAINS
        ALLOCATE (par_proc_tree(nprd_num_of_trees))
        par_proc_tree = par_proc_tree_nonprd
        DEALLOCATE (par_proc_tree_nonprd)
-
     END IF
+
   END SUBROUTINE aux_init_vis_db
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -178,10 +196,10 @@ CONTAINS
 
     !In Parallel, for do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
     !That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
-    !DO i=1,dim
-    !   xyzlimits(1,i) = xx(0,i)
-    !   xyzlimits(2,i) = xx(nxyz(i),i)
-    !END DO
+    DO i=1,dim
+       xyzlimits(1,i) = xx(0,i)
+       xyzlimits(2,i) = xx(nxyz(i),i)
+    END DO
 
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
@@ -254,11 +272,11 @@ CONTAINS
 #endif     
     END IF
     
-    DO i=1,dim
-        xyzlimits(1,i) = xx(0,i)
-        xyzlimits(2,i) = xx(nxyz(i),i)
-        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
-    END DO
+!!$    DO i=1,dim
+!!$        xyzlimits(1,i) = xx(0,i)
+!!$        xyzlimits(2,i) = xx(nxyz(i),i)
+!!$        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
+!!$    END DO
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
             j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
@@ -579,7 +597,7 @@ CONTAINS
                       END IF
 #endif
 
-
+!!$
                       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                          xyz_e(1:dim) = xyz(1:dim)
                          CALL expand ( iwlt, n_var_local, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
@@ -593,7 +611,7 @@ CONTAINS
        END DO
     END IF
     
-
+    
     
     
     IF (ALLOCATED(dom_rnd_mult)) DEALLOCATE (dom_rnd_mult)
@@ -1404,7 +1422,7 @@ CONTAINS
                f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
-          CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
+          !CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
 
 #ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN
