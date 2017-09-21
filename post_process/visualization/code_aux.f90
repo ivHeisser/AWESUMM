@@ -727,43 +727,44 @@ CONTAINS
 
     IF( .NOT.ALL(Coord_map(1:dim)==0) .AND. .NOT.ALL(Jij_map(1:dim,1:dim)==0) ) THEN
 
-       proc = par_rank
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_ptr, list_sig)
-                IF(ii > 0 ) THEN
-                   DO WHILE (is_ok(c_ptr))
+       DO proc = 0, par_size - 1
+          DO j = 1, j_lev
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_ptr, list_sig)
+                   IF(ii > 0 ) THEN
+                      DO WHILE (is_ok(c_ptr))
 #ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
-                      CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
-                      CALL DB_get_function_by_pointer( c_ptr, 1, n_var_local, f_in )
+                         CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
+                         CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
+                         CALL DB_get_function_by_pointer( c_ptr, 1, n_var_local, f_in )
 #elif defined TREE_NODE_POINTER_STYLE_F
-                      CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
-                      CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
-                      f_in(1:n_var_local) = c_ptr%val(1:n_var_local) 
+                         CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
+                         CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
+                         f_in(1:n_var_local) = c_ptr%val(1:n_var_local) 
 #endif   
-                      xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
-                      DO i = 1, dim
-                         DO k = 1, dim 
-                            f_in(Coord_map(i)) =  f_in(Coord_map(i))  +  f_in(Jij_map(i,k)) * ( xx(xyz(k),k) - xyzlimits(1,k) )
+                         xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
+                         DO i = 1, dim
+                            DO k = 1, dim 
+                               f_in(Coord_map(i)) =  f_in(Coord_map(i))  +  f_in(Jij_map(i,k)) * ( xx(xyz(k),k) - xyzlimits(1,k) )
+                            END DO
                          END DO
-                      END DO
 #ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
-                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_ptr, c_ptr1, list_sig)
-                      c_ptr = c_ptr1
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
+                         CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_ptr, c_ptr1, list_sig)
+                         c_ptr = c_ptr1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                      c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
-                      CALL DB_get_next_type_level_node (c_ptr)
+                         c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
+                         CALL DB_get_next_type_level_node (c_ptr)
 #endif   
-                   END DO
-                END IF
+                      END DO
+                   END IF
+                END DO
              END DO
           END DO
        END DO
     END IF
-
+       
     ! GO through list by pointers
 
 

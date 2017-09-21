@@ -126,7 +126,6 @@ CONTAINS
     
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
-
   END SUBROUTINE scales
 
   !--************************************************************************
