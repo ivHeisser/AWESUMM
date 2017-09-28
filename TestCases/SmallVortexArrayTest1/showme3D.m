@@ -1,3 +1,25 @@
+%function showme3D(fileName,varName,st_num,fig_type,spm,curv)
+%
+% args
+%   fileName
+%   figType
+%   plotType
+%   varName
+%   spm         's' for serial (default) ... 'p' for parallel
+%   curv        0 / 1 for curvilinear
+
+
+function showme3D(fileName,varName,st_num,fig_type,spm,curv)
+global RYB
+global Umn
+Umn = 1.0;
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
+else
+    RYB=logical(0);
+end
+
 local_dir = pwd;
 if isunix
     pl = '/';
@@ -33,24 +55,27 @@ cd(local_dir)
 %    fignum     figure number to use for output
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
-%   s/p optional marker: 's' - read single file 'results/FILE.STATION_NUM.res'
-%                        'p' - read parallel files: 'results/FILE.STATION_NUM.p0.res', etc.
+%   spm         's' - read single file 'results/FILE.STATION_NUM.res'
+%               'p' - read parallel files: 'results/FILE.STATION_NUM.p0.res', etc.
+%   curv        0 / 1 for curvilinear
+%
 
 
 c_wlt_3d( ...
- 'case_small_vortex_array.' ... %file,
+ fileName' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'solution' ...% fig_type,
+, fig_type ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Pressure' ...% plot_comp,
-, 1 ...                    % station_num,
+, varName ...% plot_comp,
+, st_num ...                    % station_num,
 , 1 ...                    % fignum,
 , [0 0 0 2]...             % x0,
 , [[0 0 1]' [0 0 -1]'] ...   % n0 
-, 's' ) % s/p marker
+, spm ... % s/p marker
+, curv )

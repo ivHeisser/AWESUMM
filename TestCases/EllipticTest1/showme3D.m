@@ -1,4 +1,4 @@
-%function showme3D(fileName,varName,st_num,fig_type,spm)
+%function showme3D(fileName,varName,st_num,fig_type,spm, curv)
 %
 % args
 %   fileName
@@ -6,7 +6,7 @@
 %   plotType
 %   varName
 %   spm         's' for serial (default) ... 'p' for parallel
-%   curv        0 / 1
+%   curv        0 / 1 for curvilinear
 
 
 function showme3D(fileName,varName,st_num,fig_type,spm,curv)
@@ -56,7 +56,7 @@ cd(local_dir)
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]'];
 %   spm         's' for serial... 'p' for parallel
-
+%   curv        0 / 1 for curvilinear
 %
 %
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0,spm,curv)

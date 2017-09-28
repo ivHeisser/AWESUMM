@@ -105,6 +105,7 @@ PROGRAM res2vis
      STOP
   END IF
   
+  IC_restart_mode = 0
   
   
   ! Loop through each timestep
