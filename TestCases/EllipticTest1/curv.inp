@@ -14,8 +14,8 @@
 
 file_gen   = 'o-mesh_ellipse_parallel.'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/o-mesh.p0.res'
+IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/o-mesh_ellipse_parallel.0000.p0.res'
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
@@ -70,7 +70,7 @@ j_IC       = 20                 #  J_IC if the IC data does not have dimensions 
 J_FILT     = 20        	        #  J_FILT
 #j_tree_root= 1 
 
-periodic      = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic      = 0,1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform       = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
