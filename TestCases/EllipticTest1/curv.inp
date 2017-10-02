@@ -12,16 +12,26 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'o-mesh_ellipse_parallel.'
+file_gen   = 'o-mesh.'
 #***************************************************************************************
+<<<<<<< HEAD
 IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
 IC_filename 		= 'results/o-mesh_ellipse_parallel.0000.p0.res'
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
+=======
+do_Sequential_run       = F    # do_Sequential_run
+IC_restart_mode 	= 3    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+                               #  Hard restart - restart a previous run (without changing any parameters)
+                               # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
+                               # Restart from IC - some parameters can be changed and user initial conditions can be imposed
+ 
+IC_restart_station 	= 0000 #  it_start, restart file number to use (NOT iteration!)
+IC_filename 		= 'results/o-mesh-scalar.0000.res'
+>>>>>>> 911179b2f80385f3f4637ffffccf533519650c0a
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
+IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_single_loop          = T    # if T grid is adapted on ICs just once 
 Data_file_format 	= F    #  T = formatted, F = unformatted
-IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-IC_SINGLE_LOOP          = T    # if T grid is adapted on ICs just once 
-do_Sequential_run       = F
 #***************************************************************************************
 
 ###############################################################################################################################################################
@@ -60,19 +70,26 @@ Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 
-M_vector 	 =  5, 7, 2	#  Mx, My, Mz
+M_vector   =  4, 4, 2	#  Mx, My, Mz
 j_mn_init  = 2             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2                  #  4 force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  4 J_MN
-J_MX 	   = 4        		#  8 J_MX
+J_MX 	   = 5        		#  8 J_MX
 j_zn       = 20                  #  6 
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20        	        #  J_FILT
-#j_tree_root= 1 
+j_tree_root= 2 
 
+<<<<<<< HEAD
 periodic      = 0,1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform       = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+=======
+periodic      = 0,1,0 	          #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform       = 0,0,0		  #  grid(:) (0/1) 0: uniform; 1: non-uniform
+transform_dir = 1,1,0	 	  #  grid(:) (0/1) 0: uniform; 1: non-uniform
+coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting on the coordinate map
+>>>>>>> 911179b2f80385f3f4637ffffccf533519650c0a
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -97,7 +114,7 @@ dt = 1.0000000e-04 	    #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-04 #  dtwrite 1.0000000e-02 
-t_adapt = 2.0e-4        # when t > t_adapt use an adaptive time step if possible
+t_adapt = 2.0e-04        # when t > t_adapt use an adaptive time step if possible
 
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax
