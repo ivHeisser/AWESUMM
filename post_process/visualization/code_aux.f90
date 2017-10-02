@@ -147,7 +147,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, do_pre_init_DB )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only )
     USE precision
     USE share_consts
     USE pde
@@ -163,44 +163,39 @@ CONTAINS
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL, RE_PARTITION
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
-    LOGICAL, INTENT(IN), OPTIONAL :: do_pre_init_DB
+    LOGICAL, INTENT(IN), OPTIONAL :: pre_init_DB_only
     INTEGER   :: i, j, k, do_verb_level
-    LOGICAL :: new_grid
+    LOGICAL :: new_grid, do_pre_init_DB
     INTEGER :: j_lev_old, j_filt
 
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
     
-    ! set pre-init parameters
-    j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
 #ifdef MULTIPROC
-    domain_meth_old = domain_meth            ! original domain decomposition
-    IF(.NOT.RE_PARTITION)domain_meth = -1    ! use original partition if no repartitioning set
+    domain_meth_old = domain_meth              ! original domain decomposition
+    IF (.NOT.RE_PARTITION) domain_meth = -1    ! use original partition if no repartitioning set
 #endif
 
     
-    IF (.NOT.TRANSFORM_TO_REAL) THEN
-        SAVE_TREE = .FALSE.               ! the tree has not been saved
-        RETURN
-    END IF
+    do_verb_level = 0             ! no output
+    do_pre_init_DB = .TRUE.       ! return after pre_init_DB() call
 
-    do_verb_level = 0
-    IF (PRESENT(verb_level)) do_verb_level = verb_level
-
+    IF (PRESENT(verb_level))        do_verb_level  = verb_level
+    IF (PRESENT (pre_init_DB_only)) do_pre_init_DB = pre_init_DB_only
+    
+    
+    
+    
+    ! set pre-init parameters
+    
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
     n_diff = 1
 
-    !In Parallel, for do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
-    !That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
-    DO i=1,dim
-       xyzlimits(1,i) = xx(0,i)
-       xyzlimits(2,i) = xx(nxyz(i),i)
-    END DO
-
+    j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
     !-----------------------------------------------------------
@@ -259,30 +254,43 @@ CONTAINS
 
 
     IF ((par_rank.EQ.0).AND.(verb_level.GT.0))   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
-    IF (do_pre_init_DB==.TRUE.) THEN        
-        !-----------------------------------------------------------
-        ! Initialize tree; compute the domain decomposition; initialize transform related things
-        ! pre-init called from main in parallel
-    !!$    IF (par_size.EQ.1) 
-        CALL pre_init_DB
-        
-#ifdef MULTIPROC
-        ! Stop at pre-initialization
-        RETURN
-#endif     
+    
+    
+    
+    !-----------------------------------------------------------
+    ! Initialize tree; compute the domain decomposition; initialize transform related things
+    ! pre-init called from main in parallel
+    IF (do_pre_init_DB==.TRUE.) THEN
+       CALL pre_init_DB
+       RETURN
     END IF
     
-!!$    DO i=1,dim
-!!$        xyzlimits(1,i) = xx(0,i)
-!!$        xyzlimits(2,i) = xx(nxyz(i),i)
-!!$        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
-!!$    END DO
+    
+    
+    ! For do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
+    ! That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
+    DO i=1,dim
+       xyzlimits(1,i) = xx(0,i)
+       xyzlimits(2,i) = xx(nxyz(i),i)
+    END DO
+    
+    
+    
+    IF (.NOT.TRANSFORM_TO_REAL) THEN
+        SAVE_TREE = .FALSE.               ! the tree has not been saved
+        RETURN
+    END IF
+    
+    
+    
+    
+    
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
+         j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
     !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
-
+    
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
