@@ -1,4 +1,6 @@
 MODULE user_case
+
+
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -12,15 +14,16 @@ MODULE user_case
   USE util_vars
   USE share_consts
   USE pde
-  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE variable_mapping 
   USE debug_vars
 
-  PRIVATE
+
+  !PRIVATE
   INTEGER n_var_pressure  ! obsolete
   INTEGER, ALLOCATABLE :: n_Xphys(:)     ! Physical coordinates
   REAL (pr) :: tau ! tuning variable
@@ -256,9 +259,10 @@ CONTAINS
 
   END SUBROUTINE user_project
 
-  FUNCTION user_rhs (u_integrated)	 
+  FUNCTION user_rhs (u_integrated, dummy)	 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng, dim), INTENT(IN) :: u_integrated
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: dummy
     REAL (pr), DIMENSION (n) :: user_rhs
     REAL (pr), DIMENSION (ng, dim) :: f
     INTEGER :: ie, je, ke, le, shift

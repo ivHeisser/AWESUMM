@@ -6,6 +6,7 @@ MODULE time_int_cn_mod
   USE util_mod
   USE user_case
   USE penalization
+  USE sizes
   IMPLICIT NONE
 
 !!$  ! DEBUG
@@ -28,6 +29,7 @@ CONTAINS
     USE parallel
     USE penalization
     USE variable_mapping
+    USE user_case         ! user_chi
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
