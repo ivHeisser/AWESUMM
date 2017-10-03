@@ -990,15 +990,18 @@ CONTAINS
           END DO
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
+!!$          PI = 2.0_pr*ASIN(1.0_pr)
           
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
     
           user_mapping(:,1) =  COS(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
           user_mapping(:,2) =  SIN(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('square'))) THEN
+          
+!!$          PI = 2.0_pr*ASIN(1.0_pr)
           BB = 5.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
           theta =  PI*(0.25_pr+0.5_pr*(INT((4.0_pr+xlocal(:,2)-0.25_pr)/0.5_pr)-8)+0.25_pr*(1.0_pr+SINH(BB*(2.0_pr*MOD(4.0_pr+xlocal(:,2)-0.25_pr,0.5_pr)-AA))/SINH(BB*AA)))
@@ -1006,17 +1009,18 @@ CONTAINS
 !!$       user_mapping(:,1) =  xlocal(:,1)*COS(PI*xlocal(:,2))
 !!$       user_mapping(:,2) =  xlocal(:,1)*SIN(PI*xlocal(:,2))
 
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
-
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           
           user_mapping(:,1) =  COS(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
           user_mapping(:,2) =  SIN(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
+          
+!!$          PI = 2.0_pr*ASIN(1.0_pr)
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           BB = 4.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))
