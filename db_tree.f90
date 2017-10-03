@@ -212,7 +212,7 @@ CONTAINS
   !===================================================================!
 
   SUBROUTINE init_DB_tree_aux( nvec )
-    USE io_3D_vars              ! IC_from_file
+    USE io_3D_vars              ! IC_restart_mode
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel domain decompose()
     USE debug_vars
@@ -252,11 +252,10 @@ CONTAINS
     
     
     
-    IF( (IC_restart_mode > 0) .AND. (IC_RES_VERSION .EQ. 5) ) THEN
+    IF ( (IC_restart_mode > 0) .AND. (IC_par_size .GT. 1) ) THEN
 #ifdef MULTIPROC
-!!!!    IF( (IC_restart_mode > 0) .AND. (IC_COMMONFILE) ) THEN
 
-#define init_DB_tree_aux_DEBUG  
+!!$#define init_DB_tree_aux_DEBUG  
 
        ONE(1:dim) = 1
        number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
@@ -291,8 +290,8 @@ CONTAINS
        ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
        IF (j_tree_root >= IC_j_tree_root) THEN
           N_tree_split = 2**(dim*(j_tree_root-IC_j_tree_root))
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
+!!$#ifdef init_DB_tree_aux_DEBUG  
+!!$          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
 !!$       IF(N_tree_split <=0) THEN  ! SANITY CHECK
 !!$          WRITE(*,'("ERROR: N_tree_split <=0")') 
 !!$          STOP
@@ -304,7 +303,7 @@ CONTAINS
 !!$       PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
 !!$       IF (ALLOCATED(IC_Nwlt_per_Tree))      PRINT *, ' IC_Nwlt_per_Tree   allocated '
 !!$       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) PRINT *, ' IC_Nwlt_per_Tree   NOT allocated '
-#endif
+!!$#endif
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
              ! current processor's tree coordinates
@@ -318,9 +317,9 @@ CONTAINS
 !!$          PRINT *, ' '
           END DO
        ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
-#endif
+!!$#ifdef init_DB_tree_aux_DEBUG  
+!!$          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
+!!$#endif
           Nwlt_per_tree(:)=0
           N_tree_split = 2**(IC_j_tree_root-j_tree_root)
           DO IC_i=1,IC_number_of_trees
@@ -339,17 +338,15 @@ CONTAINS
        END IF
     
     
+       
        ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
        ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-       IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 3'
-#endif
+       IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size ) THEN 
+
           par_proc_tree(:) = IC_par_proc_tree(:)
-       ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 4'
-#endif
+
+       ELSE IF (par_size.EQ.IC_par_size .AND. j_tree_root > IC_j_tree_root)  THEN 
+
           N_tree_split = 2**(j_tree_root-IC_j_tree_root)
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
@@ -362,10 +359,9 @@ CONTAINS
              par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
           END DO
-       ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 5'
-#endif
+
+       ELSE IF ( domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+
           !--------------- setup tree structure -----------------------------------------
           ! distribute domains among processors
           ! (j_tree_root will be used in domain decomposition to find the number of trees,
@@ -382,18 +378,31 @@ CONTAINS
                METH=domain_meth,           &
                FIRSTCALL=.TRUE.,           &
                USESAVEDPARTITIONING=.TRUE. )
+
+       ELSE ! repartition disregarding Nwlt_per_Tree
+          i = 0
+          IF (par_rank.EQ.0) i = verb_level
+          CALL parallel_domain_decompose ( &
+               domain_change,              &
+               VERBLEVEL=i,                &
+               METH=domain_meth,           &
+               FIRSTCALL=.TRUE.)
+          
        END IF
        ! The above loop replaces this line.
        !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
        !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
 #endif
-    ELSE
+
+
+    ELSE ! if NOT ( (IC_restart_mode > 0) .AND. (IC_par_size .GT. 1) ) 
+
        !--------------- setup tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
        !   optional integer argument meth - method of decomposition,
        !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
- 
+       
        !   This is the first call of domain partitioning,
        !   the second one is in adapt_grid after synchronizing all the adjacent.
        i = 0
@@ -469,13 +478,13 @@ CONTAINS
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
 
 !PRINT *, '  #INT variables in (lh_wlt) :: ', 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_wlt) ::  ', print_number
          ENDIF
-!#endif
+#endif
 
 
     IF( BTEST(do_reset,0) ) THEN
@@ -551,13 +560,13 @@ CONTAINS
  
          
 !PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = (n_df+1) * 2 * 2 * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_diff) :: ', print_number
          ENDIF
-!#endif
+#endif
          
          
     IF ( BTEST(do_reset,1) ) THEN
@@ -658,7 +667,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,2) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
          !PRINT *, '  #REAL variables saved (wgh_DB) :: ', (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1) * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim  !AR 2/8/2011!
           print_number = (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1)
@@ -669,7 +678,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_DB)    :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
@@ -730,7 +739,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,3) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
           print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
           print_number = print_number * j_mx * (n_df+1) * 2 * dim
@@ -740,7 +749,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_df_DB) :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
@@ -5108,12 +5117,12 @@ CONTAINS
     END DO
     
 
-#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
-    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
-#endif
+!!$!#ifdef INTEGER8_DEBUG_AR
+!!$    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
+!!$    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
+!!$!#endif
 
-    
+
     !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
@@ -5133,7 +5142,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -5162,6 +5171,15 @@ CONTAINS
        END IF
     END DO
     !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+
+!!$    IF (par_rank.EQ.1) THEN
+!!$    PRINT *, 'par_proc_tree(request_boundary_nodes)=',par_proc_tree
+!!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
+!!$       print *, size(par_proc_tree), size(IC_par_proc_tree)
+!!$       PRINT *,tree_to_recv
+!!$    end IF
+!!$    !STOP 5 ; CALL parallel_finalize
+
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions
@@ -5196,7 +5214,8 @@ CONTAINS
        tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
        tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
     END DO
-!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
+!!$    IF (par_rank.EQ.1) &
+!!$         PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
 !!$         'number_of_trees_to_request=',number_of_trees_to_request, &
 !!$         'prbuff=',prbuff
     
