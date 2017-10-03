@@ -102,8 +102,8 @@ CONTAINS
 
     u(:,:)=x(:,:) ! initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
 	
-	u(:, 2)	= (COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (2.0_pr-COS(x(:, 1)*2.0_pr*pi))*x(:, 2)
-	u(:, 1)	= (COS(x(:, 1)*2.0_pr*pi)-1.0_pr)*(1.0_pr-x(:, 1)) + x(:, 1)*x(:, 2)
+	u(:, 2)	= 0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)
+	u(:, 1)	= x(:,1)
 	!u(:, 1) = x(:, 1)	
 	!u(:, 2) = (COS(u(:,1)*2.0_pr*pi)-1.0_pr)*EXP(-5.0_pr*u(:,1)) + EXP(-5.0_pr*(1.0_pr-u(:,1)))
 	
@@ -136,7 +136,7 @@ CONTAINS
              IF(nloc > 0 ) THEN
 		DO jj = 1, dim
 		    IF( ABS(face(jj)) == 1) THEN
-				Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet boundary condition on each -1 face
+				Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet boundary condition on each face
 
 				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
 				!	Lu(shift+iloc(1:nloc)) = du(ie,  iloc(1:nloc), jj) 
@@ -218,6 +218,7 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN
 		DO jj = 1, dim
+
 		    IF( ABS(face(jj)) == 1  ) THEN
 	            rhs(shift+iloc(1:nloc)) = x(iloc(1:nloc), ie) ! Dirichlet boundary condition on each -1 face
 
@@ -228,7 +229,7 @@ CONTAINS
 		    END IF
 
 			IF (face(2) == -1 .AND. ie == 2) THEN
-				rhs(shift+iloc(1:nloc)) = COS(2.0_pr*pi*x(iloc(1:nloc), ie)) - 1.0_pr
+				rhs(shift+iloc(1:nloc)) = 0.5_pr*(COS(2.0_pr*pi*x(iloc(1:nloc), 1)) - 1.0_pr)
 			END IF
 
 		END DO
@@ -535,7 +536,7 @@ END SUBROUTINE  user_sgs_force
 	END DO
 	
 	Winslow_function(:)=SQRT(  1 + amplitude*EXP( (r(:)-radius)**2/(-2*sigma) )  )
-	
+
   END FUNCTION Winslow_function
 
   FUNCTION balancing_function (u, n_w, n_e, j_j) ! this function controls time step and make scales uniform. works almost like CFL
