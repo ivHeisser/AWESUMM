@@ -28,7 +28,7 @@ MODULE user_case
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
   REAL (pr) :: T_1    ! Temperature of the lower wall
-  INTEGER, PARAMETER :: Tdim = 1
+  INTEGER, PARAMETER :: Tdim = 2
 
 CONTAINS
 
@@ -126,10 +126,14 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal, dim) :: x_phys
 
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
+     !do nothing
+  ELSE IF (IC_restart_mode .EQ. 0) THEN
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     u(:,n_var_temp) = 0.0_pr 
-
+  END IF
+    
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
@@ -252,10 +256,10 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) .EQ. 1 )  THEN                   ! YMin face 
-                   rhs(shift+iloc(1:nloc)) = 1.0_pr!T_1                 
+                IF( face(Tdim) .EQ. 1 )  THEN                   ! YMin face 
+                   rhs(shift+iloc(1:nloc)) = T_1                 
                 ELSE IF( ANY(ABS(face(:)) .EQ. 1 ) ) THEN                   ! All faces 
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr!T_1                 
+                   rhs(shift+iloc(1:nloc)) = t_0                 
                 END IF
              END IF
           END IF
@@ -376,21 +380,22 @@ CONTAINS
     user_chi = 0.0_pr
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF ( dim .EQ. 2 ) THEN       ! Cylindrical 
-       user_mapping = cylindrical( x(:,1:dim), nlocal )
+       user_mapping = cylindrical( xlocal(:,1:dim), nlocal )
     ELSE IF ( dim .EQ. 3 ) THEN  ! Spherical
-       user_mapping = spherical( x(:,1:dim), nlocal )
+       user_mapping = spherical( xlocal(:,1:dim), nlocal )
     END IF
 
   END FUNCTION user_mapping

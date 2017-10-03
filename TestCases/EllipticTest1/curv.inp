@@ -12,25 +12,19 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'o-mesh.'
+file_gen   = 'o-mesh-single-from-parallel.'
 #***************************************************************************************
-<<<<<<< HEAD
-IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/o-mesh_ellipse_parallel.0000.p0.res'
-IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
-=======
 do_Sequential_run       = F    # do_Sequential_run
-IC_restart_mode 	= 3    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-                               #  Hard restart - restart a previous run (without changing any parameters)
+IC_restart_mode 	= 3    # 0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+                               # Hard restart - restart a previous run (without changing any parameters)
                                # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                # Restart from IC - some parameters can be changed and user initial conditions can be imposed
  
-IC_restart_station 	= 0000 #  it_start, restart file number to use (NOT iteration!)
-IC_filename 		= 'results/o-mesh-scalar.0000.res'
->>>>>>> 911179b2f80385f3f4637ffffccf533519650c0a
+IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
+IC_filename 		= 'results/o-mesh-parallel.0000.p0.res'
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-IC_single_loop          = T    # if T grid is adapted on ICs just once 
+IC_single_loop          = F    # if T grid is adapted on ICs just once 
 Data_file_format 	= F    #  T = formatted, F = unformatted
 #***************************************************************************************
 
@@ -80,20 +74,14 @@ j_IC       = 20                 #  J_IC if the IC data does not have dimensions 
 J_FILT     = 20        	        #  J_FILT
 j_tree_root= 2 
 
-<<<<<<< HEAD
-periodic      = 0,1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
-uniform       = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-transform_dir = 1,1,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-=======
 periodic      = 0,1,0 	          #  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform       = 0,0,0		  #  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,0	 	  #  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting on the coordinate map
->>>>>>> 911179b2f80385f3f4637ffffccf533519650c0a
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 # N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 0  # N_update_low_order
