@@ -91,7 +91,7 @@ CONTAINS
      
     END IF
 
-    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+    IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j

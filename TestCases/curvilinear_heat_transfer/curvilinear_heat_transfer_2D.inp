@@ -13,10 +13,10 @@
 #------------------------------------------------------------------#
 
 
-file_gen = 'cylindrical_conduction2D-sequential.'
+file_gen = 'cylindrical_conduction2D.'
 results_dir = 'results'
 #***************************************************************************************
-do_Sequential_run       = T    # do_Sequential_run
+do_Sequential_run       = F    # do_Sequential_run
 IC_restart_mode 	= 0    # 0: normal, 1: hard restart, 2: soft restart, 3: from IC 
                                # Hard restart - restart a previous run (without changing any parameters)
                                # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
@@ -55,14 +55,15 @@ dimension = 2		#  dim (2,3), # of dimensions
 verb_level = 2 
 
 coord_min = 1.0, 0.0, 0.5            #  XMIN, YMIN, ZMIN, etc
-coord_max = 2.0, 3.14159265358979, 1.5   		#  XMAX, YMAX, ZMAX, etc
+coord_max = 2.0, 1.5, 1.5   		#  XMAX, YMAX, ZMAX, etc
+#coord_max = 2.0, 3.14159265358979, 1.5   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02, 5e+02		# XMAXzone, etc
 
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run = 1.0000000e-3  	#  EPS used in run  
-eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -81,7 +82,7 @@ j_tree_root= 2
 periodic = 0,0,0        #  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,1
-#use_transform = T
+coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
@@ -100,7 +101,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+time_integration_method = 2 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
 RKtype = 3                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 
                             # 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T1), 11=(332)LTVD(T2)
@@ -109,13 +110,13 @@ IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(
                             # TVD = explicit scheme is TVD
                             # (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems 
 
-t_begin = 5.0000e-01    	#  tbeg  0.2500000e+00
-t_end = 1.00000e+01	#  tend  1.50000e+00
-dt = 1.0000000e-05	    #  dt
-dtmax = 1.0000000e-00 	#  dtmax
-dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 0.e+10        # when t > t_adapt use an adaptive time step if possible
+t_begin = 0.00000e-00    	#  tbeg  0.2500000e+00
+t_end   = 1.00000e+01	#  tend  1.50000e+00
+dt      = 1.0000000e-02	#  dt
+dtmax   = 1.0000000e-00 	#  dtmax
+dtmin   = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
+t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -175,4 +176,5 @@ wlog = T              	#  wlog
 nu  = 1.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
+q_0 = 0.0          #  flux at top wall
 q_1 = 0.0          #  flux at top wall
