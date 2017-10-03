@@ -1324,7 +1324,7 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )
         ELSE
            CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
         END IF

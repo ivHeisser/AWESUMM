@@ -79,7 +79,7 @@ j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 j_tree_root= 2 
 
-periodic = 0,0,0        #  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,1,0        #  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 1,1,1
 coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -177,4 +177,4 @@ nu  = 1.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_0 = 0.0          #  flux at top wall
-q_1 = 0.0          #  flux at top wall
+q_1 = 1.0          #  flux at top wall
