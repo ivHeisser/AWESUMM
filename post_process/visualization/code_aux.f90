@@ -1261,7 +1261,8 @@ CONTAINS
     dpr = LEN_TRIM(input_file_name)-3             ! dpr =                    ^   ,          ^
     dpl = INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)
     pr_name = ''
-    IF (input_file_name(dpl+1:dpl+1).EQ.'p') THEN
+    IF ( (input_file_name(dpl+1:dpl+1).EQ.'p') .OR. &
+         (input_file_name(dpl+1:dpl+1).EQ.'c') ) THEN
        pr_name = input_file_name(dpl:dpr-1)
        dpr = dpl
        dpl = INDEX(input_file_name(1:dpl-1),'.',BACK=.TRUE.)
