@@ -22,6 +22,7 @@ In front of each vector it's size is stored as an integer.
                              & reads .res file and broadcasts the data.\\
     \verb|dim|& dimension\\
                              & Exit point for \verb|read_solution_aux_1(PART_READ=1)|\\
+                             & Exit point for \verb|read_solution_aux__2common(PART_READ=1)|\\
                              
     \verb|par_size|& the total number of processors (non-parallel code writes 1)\\
     
@@ -34,7 +35,7 @@ In front of each vector it's size is stored as an integer.
     
     \verb|prd(dim)|&\\
                              & Exit point for \verb|read_solution_aux_1(PART_READ=4)|\\
-                             & Exit point for \verb|read_solution_aux_1(PART_READ=2)|\\
+                             & Exit point for \verb|read_solution_aux_2common(PART_READ=4)|\\
     
     \verb|n_wlt_fmly|&\\
     
