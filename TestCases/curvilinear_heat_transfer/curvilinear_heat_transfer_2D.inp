@@ -55,7 +55,7 @@ dimension = 2		#  dim (2,3), # of dimensions
 verb_level = 2 
 
 coord_min = 1.0, 0.0, 0.5            #  XMIN, YMIN, ZMIN, etc
-coord_max = 2.0, 1.5, 1.5   		#  XMAX, YMAX, ZMAX, etc
+coord_max = 2.0, 6.28318530717959, 1.5   		#  XMAX, YMAX, ZMAX, etc
 #coord_max = 2.0, 3.14159265358979, 1.5   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02, -5e+02		# XMINzone, etc
