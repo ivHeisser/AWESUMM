@@ -3836,7 +3836,13 @@ CONTAINS
                     // char(ichar('0') + mod(tmp_int/100,10))  &
                     // char(ichar('0') + mod(tmp_int/10,10))   &
                     // char(ichar('0') + mod(tmp_int,10)) 
-          IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel           
+          
+
+          IF (par_size.GT.1) THEN
+             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
+          ELSE
+             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.res'
+          END IF
        END SELECT
     END IF
   
