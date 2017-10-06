@@ -103,7 +103,7 @@ CONTAINS
     u(:,:)=x(:,:) ! initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
 	
 	u(:, 2)	= 0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)
-	u(:, 1)	= x(:,1)
+	u(:, 1)	= x(:,1) !+ 0.01_pr*SIN(2.0_pr*pi*x(:, 2))*SIN(2.0_pr*pi*x(:, 1))
 	!u(:, 1) = x(:, 1)	
 	!u(:, 2) = (COS(u(:,1)*2.0_pr*pi)-1.0_pr)*EXP(-5.0_pr*u(:,1)) + EXP(-5.0_pr*(1.0_pr-u(:,1)))
 	
@@ -178,7 +178,7 @@ CONTAINS
              IF(nloc > 0 ) THEN
 		DO jj = 1, dim
 		    IF( ABS(face(jj)) == 1  ) THEN
-	            Lu_diag(shift+iloc(1:nloc)) = 1.0_pr ! Dirichlet boundary condition on each -1 face
+	            Lu_diag(shift+iloc(1:nloc)) = 1.0_pr ! Dirichlet boundary condition on each face
 
 				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
 				!	Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
@@ -272,36 +272,39 @@ CONTAINS
     REAL (pr), DIMENSION (dim, ng, dim, dim) :: d_weighted_jacobian ! derivative of W*J. Format [D_k (WJ)_{i,j}] (j, :, i, k)
     user_rhs = 0.0_pr
     
-    Winslow(1:ng) = Winslow_function (u_integrated, ng, ne) ! Set up Winslow function
-    balancing = balancing_function (u_integrated, ng, ne, j_lev) ! Set up balancing functions
-    jacobian(1:dim,1:dim,:) = form_curv_jacobian(u_integrated, j_lev, ng) ! Calculate jacobian
+    !Winslow(1:ng) = Winslow_function (u_integrated, ng, ne) ! Set up Winslow function
+    !balancing = balancing_function (u_integrated, ng, ne, j_lev) ! Set up balancing functions
+    !jacobian(1:dim,1:dim,:) = form_curv_jacobian(u_integrated, j_lev, ng) ! Calculate jacobian
     CALL c_diff_fast(u_integrated, du, d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim) ! First derivative for r.h.s.
 
     ! Weighted jacobian is forming
-    DO ie = 1, dim
-		DO je = 1, dim
-			weighted_jacobian(ie, 1:ng, je) = jacobian(ie, je, 1:ng)/Winslow(1:ng) ! Weighted jacobian for r.h.s.    
-		END DO
-    END DO
+    !DO ie = 1, dim
+        !DO je = 1, dim
+            !weighted_jacobian(ie, 1:ng, je) = jacobian(ie, je, 1:ng)/Winslow(1:ng) ! Weighted jacobian for r.h.s.    
+        !END DO
+    !END DO
 
     ! Derivative of weighted jacobian
-    DO ie = 1, dim
-	CALL c_diff_fast( weighted_jacobian(ie, 1:ng, 1:dim), d_weighted_jacobian( 1:dim, 1:ng, ie, 1:dim), d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim )	
-    END DO
+    !DO ie = 1, dim
+	!CALL c_diff_fast( weighted_jacobian(ie, 1:ng, 1:dim), d_weighted_jacobian( 1:dim, 1:ng, ie, 1:dim), d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim )	
+    !END DO
 
     ! There is no IMEX here
     DO ie = 1, dim
         shift = ng*(ie-1)
+	!DO je = 1, dim
+	    !DO ke = 1, dim
+			!DO le = 1, dim
+		    	!user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(ie, :, je)*jacobian(ke, le, :)*d_weighted_jacobian(je, :, le, ke)
+			!END DO
+	    !END DO
+	!END DO
+	!user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)/(-tau*balancing(:, ie)*Winslow(:))
 	DO je = 1, dim
-	    DO ke = 1, dim
-			DO le = 1, dim
-		    	user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(ie, :, je)*jacobian(ke, le, :)*d_weighted_jacobian(je, :, le, ke)
-			END DO
-	    END DO
-	END DO
-	user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)/(-tau*balancing(:, ie)*Winslow(:))
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + d2u_dummy(ie, :, je)
+        END DO
     END DO
-
+    user_rhs = -user_rhs
   END FUNCTION user_rhs
 
 
@@ -462,7 +465,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt
 
-    use_default = .TRUE. 
+    use_default = .FALSE. 
 
   END SUBROUTINE user_scales
 
