@@ -1028,12 +1028,7 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  IF (IC_restart_mode .eq. 2) THEN 
-
-     CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-     iwrite = iwrite + 1
-  END IF
+  
   
   !*********** Initial Conditions ************
   IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
