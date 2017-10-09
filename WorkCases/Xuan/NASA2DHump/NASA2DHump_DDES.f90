@@ -614,9 +614,13 @@ CONTAINS
     freund_damping_active(2,1,n_den) = .FALSE.
     freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
 
+    freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
+    freund_damping_active(2,2,n_eng) = .FALSE.
+
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
       freund_damping_active(2,1,n_var_MT) = .FALSE.
+      freund_damping_active(2,2,n_var_MT) = .FALSE.
     END IF
   END IF
 
@@ -735,6 +739,18 @@ END SUBROUTINE user_initial_conditions
     !if Neuman BC are used, need to call 
     CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+
+    !tmp = SUM (temp(:))
+    !CALL parallel_global_sum (REAL = tmp)
+    !IF (par_rank .EQ.0) PRINT *, 'sum of temprature before BC operator', tmp
+
+    !tmp = SUM (du_comp(n_den,:,2))
+    !CALL parallel_global_sum (REAL = tmp)
+    !IF (par_rank .EQ.0) PRINT *, 'sum of drho/deta before BC operator', tmp
+
+    !tmp = SUM (Lu(:))
+    !CALL parallel_global_sum (REAL = tmp)
+    !IF (par_rank .EQ.0) PRINT *, 'sum of Lu before BC operator', tmp
 
     !Slip conditions at the top wall and 'hard' profiles at the inflow
     normal_dir = 0.0_pr
@@ -922,7 +938,12 @@ END SUBROUTINE user_initial_conditions
              END IF
           END IF
        END DO
+
+      !tmp = SUM (Lu(shift+1:shift+nlocal))
+      !CALL parallel_global_sum (REAL = tmp)
+      !IF (par_rank .EQ.0) PRINT *, 'ie = ', ie, 'sum of Lu after BC operator', tmp
     END DO
+
 
   END SUBROUTINE user_algebraic_BC
 
@@ -2585,6 +2606,9 @@ END SUBROUTINE user_initial_conditions
       !freund_damping_target(1:nwlt,2,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
       freund_damping_target(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
+      !top wall target fields
+      freund_damping_target(1:nwlt,2,2,n_den)    = 1.0_pr 
+
       ! URANS variables
       !IF ( sgsmodel > sgsmodel_max ) THEN
       !IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
