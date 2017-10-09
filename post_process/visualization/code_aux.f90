@@ -147,7 +147,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only, NUM_VARS )
     USE precision
     USE share_consts
     USE pde
@@ -164,7 +164,8 @@ CONTAINS
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
     LOGICAL, INTENT(IN), OPTIONAL :: pre_init_DB_only
-    INTEGER   :: i, j, k, do_verb_level
+    INTEGER, INTENT(IN), OPTIONAL :: NUM_VARS
+    INTEGER   :: i, j, k, do_verb_level, n_var_local
     LOGICAL :: new_grid, do_pre_init_DB
     INTEGER :: j_lev_old, j_filt
 
@@ -180,10 +181,11 @@ CONTAINS
     
     do_verb_level = 0             ! no output
     do_pre_init_DB = .TRUE.       ! return after pre_init_DB() call
+    n_var_local = 0               ! no variables, error
 
     IF (PRESENT(verb_level))        do_verb_level  = verb_level
     IF (PRESENT (pre_init_DB_only)) do_pre_init_DB = pre_init_DB_only
-    
+    IF (PRESENT(NUM_VARS))          n_var_local = NUM_VARS
     
     
     
@@ -239,25 +241,6 @@ CONTAINS
     END IF
     !-----------------------------------------------------------
     !-----------------------------------------------------------
-    !  CALL alloc_variable_mappings
-    !  CALL map_veloc_timesteps
-    IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var,0:1))
-    IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var,0:1))
-    IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var))
-    n_var_adapt_loc(:,0) = .TRUE.
-    n_var_interpolate_loc(:,0) = .TRUE.
-    DO i=1,n_var        
-        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
-        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
-        n_var_index(i) = i        
-    END DO
-
-
-    IF ((par_rank.EQ.0).AND.(verb_level.GT.0))   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
-    
-    
-    
-    !-----------------------------------------------------------
     ! Initialize tree; compute the domain decomposition; initialize transform related things
     ! pre-init called from main in parallel
     IF (do_pre_init_DB==.TRUE.) THEN
@@ -266,6 +249,28 @@ CONTAINS
     END IF
     
     
+
+
+    IF (n_var_local.EQ.0) THEN
+       CALL error ('Something is wrong.','In aux_0 (in code_aux.f90) n_var=0.', &
+            'Please contact the developers.')
+    END IF
+
+    !-----------------------------------------------------------
+    !  CALL alloc_variable_mappings
+    !  CALL map_veloc_timesteps
+    IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var_local,0:1))
+    IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var_local,0:1))
+    IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var_local))
+    n_var_adapt_loc(:,0) = .TRUE.
+    n_var_interpolate_loc(:,0) = .TRUE.
+    DO i=1,n_var_local        
+        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
+        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
+        n_var_index(i) = i        
+    END DO
+
+
     
     ! For do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
     ! That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
@@ -905,9 +910,9 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
-       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
-       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
+!!$       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
+!!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
+!!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
