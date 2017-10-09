@@ -75,7 +75,7 @@ SUBROUTINE user_setup_pde (VERB)
 
     n_var = n_integrated + n_var_additional !--Total number of variables
 
-    n_var_exact = 0
+    !!n_var_exact = 0
     
     n_var_den = 1  ! density
 
