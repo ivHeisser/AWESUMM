@@ -17,6 +17,8 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE error_handling
+  USE geometry_helper
+  USE field !u
   !USE shared_functions        
   !USE equations_compressible_vars
 
@@ -113,7 +115,8 @@ MODULE equations_compressible
   REAL (pr) :: avg_timestart = 0.0_pr, avg_timescale
 !  LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
   LOGICAL :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE., exp_avg = .FALSE.
-  
+
+  LOGICAL :: inviscidTop = .FALSE., adiabaticBtm = .FALSE.
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -183,7 +186,7 @@ CONTAINS
 
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
-    call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
+    call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 0 to do derivative fluxes, 1 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
 
     CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland') 
@@ -304,6 +307,9 @@ CONTAINS
       call input_logical    ('exp_avg',exp_avg,'default',       '   exp_avg: if T uses exponential moving average (Reynolds Avg)')
       IF (exp_avg) call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
     END IF
+
+    call input_logical ('inviscidTop',inviscidTop,'default',         'inviscidTop: if T imposes zero viscous fluxes at the top wall')
+    call input_logical ('adiabaticBtm',adiabaticBtm,'default',         'adiabaticBtm: if T imposes dT/dn = 0 at the bottom wall')
 
     ! Sanity checks
     fail = .FALSE.
@@ -942,6 +948,8 @@ CONTAINS
   END SUBROUTINE buffkine 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated, meth )
+    USE curvilinear 
+    USE curvilinear_mesh 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -954,6 +962,28 @@ CONTAINS
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
+
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+      header_flag = .FALSE.
+    END IF
 
     int_rhs = 0.0_pr
     DO l = 1,Nspecm
@@ -1027,6 +1057,55 @@ CONTAINS
           props(:,1) = props(:,1)*p(:)
           props(:,2) = props(:,2)*p(:)
        END IF
+
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         props(iloc(1:nloc),1) = 0.0_pr
+                         props(iloc(1:nloc),2) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm) THEN
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                              du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
          !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
          props(:,1) = props(:,1) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
@@ -1140,6 +1219,8 @@ CONTAINS
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
+    USE curvilinear 
+    USE curvilinear_mesh 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
@@ -1151,6 +1232,28 @@ CONTAINS
     REAL (pr), DIMENSION (ng,(dim+Nspec)*2) :: v_prev ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: p, p_prev
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
+
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+      header_flag = .FALSE.
+    END IF
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -1253,23 +1356,73 @@ CONTAINS
           props(:,1) = props(:,1)*p_prev(:) + props_prev(:,1)*p(:) 
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
+
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         props_prev(iloc(1:nloc),1) = 0.0_pr
+                         props_prev(iloc(1:nloc),2) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm) THEN
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                              du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+                              du(vshift+dim+1,i_bnd,2) = -du(vshift+dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+         !OLEG: Possible bug, it sould be: p'*S(T)+ p*(dS(T)/dT)T'
+         props(:,1) = props(:,1)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
+                    + props_prev(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
+                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
+         props(:,2) = props(:,2)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
+                    + props_prev(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
+                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
+
          !CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
          props_prev(:,1) = props_prev(:,1) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
          props_prev(:,2) = props_prev(:,2) * calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
 
-         !OLEG: Possible bug, it sould be: p'*S(T)+ p*(dS(T)/dT)T'
-!!$         props(:,1) = props(:,1)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
-!!$                    + props_prev(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
-!!$                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
-!!$         props(:,2) = props(:,2)*calc_nondim_sutherland_visc( v_prev(:,dim+1), nwlt, sutherland_const ) &
-!!$                    + props_prev(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1)/(v_prev(:,dim+1)+sutherland_const) &
-!!$                    + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr)
-
-         props(:,1) = props(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
-              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
-         props(:,2) = props(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
-              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
+!!$         props(:,1) = props(:,1) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
+!!$              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
+!!$         props(:,2) = props(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
+!!$              + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
        END IF 
        p(:) = du(vshift+1,:,1) !reuse of a variable
        DO i = 2, dim
@@ -1432,6 +1585,8 @@ CONTAINS
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
+    USE curvilinear 
+    USE curvilinear_mesh 
     USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
@@ -1439,11 +1594,33 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
 
     INTEGER :: i, j, l, ll, ie, shift
-    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, d2u_diag_aux
     REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
     REAL (pr), DIMENSION (ng,6) :: props_prev
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
+
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+      header_flag = .FALSE.
+    END IF
 
     int_diag = 0.0_pr
     DO l=1,Nspecm
@@ -1464,6 +1641,7 @@ CONTAINS
        props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
+
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
        props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
       !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
@@ -1510,6 +1688,56 @@ CONTAINS
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
+
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         props_prev(iloc(1:nloc),4) = 0.0_pr
+                         props_prev(iloc(1:nloc),5) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
+
+       d2u_diag_aux = d2u_diag
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm) THEN
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                              d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+
        CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
        IF (dervFlux==1) THEN
           CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
@@ -1530,7 +1758,7 @@ CONTAINS
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
           !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j) 
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j) ! kk_in/rho/(cp-R)*d2u_diag(:,j) 
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag_aux(:,j) * d2u(2,:,j) ! kk_in/rho/(cp-R)*d2u_diag(:,j) 
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)

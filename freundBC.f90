@@ -44,7 +44,7 @@ CONTAINS
     call input_logical ('use_freund_convect',use_freund_convect,'stop', 'use_freund_convect: use Freund zone convection')
    
     IF ( use_freund_damping .OR. use_freund_convect ) THEN
-      call input_real_vector ('zone_thickness',zone_input(1:2*dim),2*dim,'stop',' zone_thickness: Freund zone thickness (xmin,xmax,ymin etc.)')
+      call input_real_vector ('zone_thickness',zone_input(1:2*dim),2*dim,'stop',' zone_thickness: Freund zone thickness (xmin,xmax,ymin etc.) in computational domain')
       zone_thickness = 0.0_pr
       DO idim = 1,dim
         shift = (idim - 1)*2
