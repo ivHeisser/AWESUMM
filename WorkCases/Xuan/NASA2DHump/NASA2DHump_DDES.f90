@@ -124,6 +124,7 @@ MODULE user_case
   LOGICAL :: slipBC 
   LOGICAL :: adiabatic
   LOGICAL :: clusterInX
+  LOGICAL :: tvInflow !time varying inflow
   LOGICAL :: hardInflow = .FALSE.
   LOGICAL :: hardOutflow = .FALSE.
 
@@ -539,57 +540,57 @@ CONTAINS
 
      zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
      ! Velocity profiles consistent with the inflow BC. 
-     IF (dim .GE. 2) THEN
-      IF (prd(1) .EQ. 0) THEN
+     !IF (dim .GE. 2) THEN
+     ! IF (prd(1) .EQ. 0) THEN
 
-         !SANITY CHECKS
-         IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
-         STOP
+     !    !SANITY CHECKS
+     !    IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
+     !    STOP
 
-         !DO j = 1, j_lev
-         !   DO wlt_type = MIN(j-1,1),2**dim-1
-         !      DO face_type = 0, 3**dim - 1
-         !         DO j_df = j, j_lev
-         !            DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-         !               i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+     !    !DO j = 1, j_lev
+     !    !   DO wlt_type = MIN(j-1,1),2**dim-1
+     !    !      DO face_type = 0, 3**dim - 1
+     !    !         DO j_df = j, j_lev
+     !    !            DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+     !    !               i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-         !                   IF(distance(i_field) .LE. R2) THEN ! within the BL
-         !                     imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-         !                     u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field)
-         !                     u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field)
-         !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
-         !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
-         !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
-         !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
-         !                     IF ( sgsmodel == compressible_SA ) &
-         !                     u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
-         !                   ELSE !outside the BL
-         !                     u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field)
-         !                     u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field)
-         !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
-         !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
-         !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
-         !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
-         !                     IF ( sgsmodel == compressible_SA ) &
-         !                     u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2)
-         !                   END IF
-         !               
-         !            END DO
-         !         END DO
-         !      END DO
-         !   END DO
-         !END DO
-      END IF !prd
-     ELSE 
-       CALL error('Dimension is invalid. It should be either 2D or 3D')
-     END IF
+     !    !                   IF(distance(i_field) .LE. R2) THEN ! within the BL
+     !    !                     imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+     !    !                     u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field)
+     !    !                     u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field)
+     !    !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
+     !    !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
+     !    !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
+     !    !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
+     !    !                     IF ( sgsmodel == compressible_SA ) &
+     !    !                     u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
+     !    !                   ELSE !outside the BL
+     !    !                     u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field)
+     !    !                     u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field)
+     !    !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
+     !    !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
+     !    !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
+     !    !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
+     !    !                     IF ( sgsmodel == compressible_SA ) &
+     !    !                     u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2)
+     !    !                   END IF
+     !    !               
+     !    !            END DO
+     !    !         END DO
+     !    !      END DO
+     !    !   END DO
+     !    !END DO
+     ! END IF !prd
+     !ELSE 
+     !  CALL error('Dimension is invalid. It should be either 2D or 3D')
+     !END IF
  
      !Set Energy for constant temperature
-     IF (prd(1) .EQ. 0) THEN
-       u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * (-(x_phys(:, 1) - R5) / (R6 - R5) * (Pin - Pout) + Pin) / R_in(Nspec)
-     ELSE
+     !IF (prd(1) .EQ. 0) THEN
+     !  u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * (-(x_phys(:, 1) - R5) / (R6 - R5) * (Pin - Pout) + Pin) / R_in(Nspec)
+     !ELSE
        u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * Pin / R_in(Nspec)
-     END IF
+     !END IF
      !Set species
      IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
 
@@ -704,10 +705,11 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth, tlocal)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), INTENT(IN), OPTIONAL :: tlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
@@ -735,7 +737,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp
+    REAL (pr) :: floor, tmp, V1, V2, NUT
         
     floor = 1.0e-12_pr
 
@@ -821,7 +823,7 @@ END SUBROUTINE user_initial_conditions
                            tang_dir(2) = normal_dir(1)
 
                            IF(inviscidTop) THEN
-                             Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(velshift(1)+i_bnd)*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+                             !Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(velshift(1)+i_bnd)*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
                            ELSE
                              Lu(velshift(1)+i_bnd) = du_comp(n_mom(1),i_bnd,2) ! Neumann conditions
                              IF(slipBC) THEN
@@ -844,44 +846,35 @@ END SUBROUTINE user_initial_conditions
 
                            IF(x_phys(i_bnd,2) .LE. R2) THEN ! within the BL
                              imin = MINLOC(ABS(x_phys(i_bnd,2) - bnd_profileU(1:n_profileU,1)), DIM = 1)
-                             Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - u(denshift+i_bnd) * interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))       !Dirichlet conditions
+                             V1 = interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))
                              imin = MINLOC(ABS(x_phys(i_bnd,2) - bnd_profileV(1:n_profileV,1)), DIM = 1)
-                             Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(denshift+i_bnd) * interpolate_bnd_coords(imin, n_profileV, bnd_profileV, x_phys(i_bnd, 2))       !Dirichlet conditions
-                             Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                                              - 0.5_pr*u(denshift+i_bnd)*(interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))**2 + interpolate_bnd_coords(imin, n_profileV, bnd_profileV, x_phys(i_bnd, 2))**2)
-                             !imin = MINLOC(ABS(x_phys(i_bnd,2) - bnd_profileU(1:n_profileU,1)), DIM = 1)
-                             !Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - Rhoin * interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))       !Dirichlet conditions
-                             !IF (dim .EQ. 2) THEN
-                             !  Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                             !                   - 0.5_pr*Rhoin*(interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))**2 + (u(velshift(2)+i_bnd)/Rhoin)**2)
-                             !ELSE IF (dim .EQ. 3) THEN
-                             !  imin = MINLOC(ABS(x_phys(i_bnd,2) - bnd_profileV(1:n_profileV,1)), DIM = 1)
-                             !  Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - Rhoin * interpolate_bnd_coords(imin, n_profileV, bnd_profileV, x_phys(i_bnd, 2))       !Dirichlet conditions
-                             !  Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                             !                   - 0.5_pr*Rhoin*(interpolate_bnd_coords(imin, n_profileU, bnd_profileU, x_phys(i_bnd, 2))**2 + interpolate_bnd_coords(imin, n_profileV, bnd_profileV, x_phys(i_bnd, 2))**2)
-                             !END IF
+                             V2 = interpolate_bnd_coords(imin, n_profileV, bnd_profileV, x_phys(i_bnd, 2))
                              IF( sgsmodel == compressible_SA ) THEN
                                imin = MINLOC(ABS(x_phys(i_bnd,2) - bnd_profileNUT(1:n_profileNUT,1)), DIM = 1)
-                               Lu(nlocal*(n_var_MT-1)+i_bnd) = u(nlocal*(n_var_MT-1)+i_bnd) - Rhoin * interpolate_bnd_coords(imin, n_profileNUT, bnd_profileNUT, x_phys(i_bnd, 2))       !Dirichlet conditions
+                               NUT = interpolate_bnd_coords(imin, n_profileNUT, bnd_profileNUT, x_phys(i_bnd, 2))
                              END IF
                            ELSE !outside the BL
-                             Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - u(denshift+i_bnd) * bnd_profileU(n_profileU,2)
-                             Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(denshift+i_bnd) * bnd_profileV(n_profileV,2)
-                             Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                                              - 0.5_pr*u(denshift+i_bnd)*(bnd_profileU(n_profileU,2)**2 + bnd_profileV(n_profileV,2)**2)
-                             !Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - Rhoin * bnd_profileU(n_profileU,2)
-                             !IF (dim .EQ. 2) THEN
-                             !  Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                             !                   - 0.5_pr*Rhoin*(bnd_profileU(n_profileU,2)**2 + (u(velshift(2)+i_bnd)/Rhoin)**2)
-                             !ELSE IF (dim .EQ. 3) THEN
-                             !  Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - Rhoin * bnd_profileV(n_profileV,2)
-                             !  Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
-                             !                   - 0.5_pr*Rhoin*(bnd_profileU(n_profileU,2)**2 + bnd_profileV(n_profileV,2)**2)
-                             !END IF
-                             IF( sgsmodel == compressible_SA ) &
-                               Lu(nlocal*(n_var_MT-1)+i_bnd) = u(nlocal*(n_var_MT-1)+i_bnd) - Rhoin * bnd_profileNUT(n_profileNUT,2)
+                             V1 = bnd_profileU(n_profileU,2)
+                             V2 = bnd_profileV(n_profileV,2)
+                             IF( sgsmodel == compressible_SA ) THEN
+                               NUT = bnd_profileNUT(n_profileNUT,2)
+                             END IF
                            END IF
-                           IF (dim .EQ. 3) Lu(velshift(dim)+i_bnd) = u(velshift(dim)+i_bnd)       !Dirichlet conditions
+                           IF (tvInflow) THEN
+                             V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
+                             V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
+                             IF( sgsmodel == compressible_SA ) THEN
+                               NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                             END IF
+                           END IF
+                           Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - Rhoin * V1
+                           Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - Rhoin * V2
+                           Lu(eshift+i_bnd) = u(eshift+i_bnd) - cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
+                                            - 0.5_pr*Rhoin*(V1**2 + V2**2)
+                           IF( sgsmodel == compressible_SA ) THEN
+                             Lu(nlocal*(n_var_MT-1)+i_bnd) = u(nlocal*(n_var_MT-1)+i_bnd) - Rhoin * NUT       !Dirichlet conditions
+                           END IF
+                           IF (dim .EQ. 3) Lu(velshift(dim)+i_bnd) = u(velshift(dim)+i_bnd)                   !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -1062,7 +1055,7 @@ END SUBROUTINE user_initial_conditions
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                      IF (inviscidTop) THEN
-                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
+                       !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
                      ELSE
                        IF(slipBC) THEN
                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
@@ -1202,7 +1195,7 @@ END SUBROUTINE user_initial_conditions
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                      IF (inviscidTop) THEN
-                       IF (ie == n_mom(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions 
+                       !IF (ie == n_mom(2)) rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions 
                      ELSE
                        rhs(shift+iloc(1:nloc)) = 0.0_pr  !All conditions
                      END IF
@@ -1756,6 +1749,9 @@ END SUBROUTINE user_initial_conditions
 
     clusterInX = .FALSE.
     call input_logical ('clusterInX',clusterInX,'default', 'clusterInX: T to use cluster mesh along X direction' )
+
+    tvInflow = .FALSE.
+    call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
 
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
@@ -2418,6 +2414,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER              :: j_df, wlt_type, j, k, imin, i_field
+    REAL(pr) :: V1, V2, NUT
 
     CALL compressible_pre_process() 
 
@@ -2473,8 +2470,6 @@ END SUBROUTINE user_initial_conditions
         header_flag = .FALSE.
       END IF
 
-      CALL nearest_wall_dist(nwlt, distance)
-
       ! Velocity profiles consistent with the inflow BC. 
       IF (dim .GE. 2) THEN
        IF (prd(1) .EQ. 0) THEN
@@ -2485,17 +2480,33 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                             IF(distance(i_field) .LE. R2) THEN ! within the BL
-                               imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-                               u_aux(i_field,n_mom(1)) = Rhoin * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) 
-                               u_aux(i_field,n_mom(2)) = Rhoin * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) 
-                               IF ( sgsmodel == compressible_SA ) &
-                               u_aux(i_field,n_var_MT) = Rhoin * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field))
+                             IF(u(i_field,n_map(2)) .LE. R2) THEN ! within the BL
+                               imin = MINLOC(ABS(u(i_field,n_map(2)) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                               V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, u(i_field,n_map(2)))
+                               imin = MINLOC(ABS(u(i_field,n_map(2)) - bnd_profileV(1:n_profileUV,1)), DIM = 1)
+                               V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, u(i_field,n_map(2)))
+                               IF( sgsmodel == compressible_SA ) THEN
+                                 imin = MINLOC(ABS(u(i_field,n_map(2)) - bnd_profileNUT(1:n_profileUV,1)), DIM = 1)
+                                 NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, u(i_field,n_map(2)))
+                               END IF
                              ELSE !outside the BL
-                               u_aux(i_field,n_mom(1)) = Rhoin * bnd_profileU(n_profileUV,2) 
-                               u_aux(i_field,n_mom(2)) = Rhoin * bnd_profileV(n_profileUV,2) 
-                               IF ( sgsmodel == compressible_SA ) &
-                               u_aux(i_field,n_var_MT) = Rhoin * bnd_profileNUT(n_profileUV,2)
+                               V1 = bnd_profileU(n_profileUV,2)
+                               V2 = bnd_profileV(n_profileUV,2)
+                               IF( sgsmodel == compressible_SA ) THEN
+                                 NUT = bnd_profileNUT(n_profileUV,2)
+                               END IF
+                             END IF
+                             IF (tvInflow) THEN
+                               V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
+                               V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
+                               IF( sgsmodel == compressible_SA ) THEN
+                                 NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                               END IF
+                             END IF
+                             u_aux(i_field,n_mom(1)) = Rhoin * V1
+                             u_aux(i_field,n_mom(2)) = Rhoin * V2 
+                             IF( sgsmodel == compressible_SA ) THEN
+                               u_aux(i_field,n_var_MT) = Rhoin * NUT
                              END IF
                          
                       END DO
@@ -2544,6 +2555,64 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
+
+    INTEGER :: face_type
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+
+    INTEGER :: wlt_type, i, j, k, j_df, imin, i_bnd
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_top
+    INTEGER, SAVE :: n_coords_top = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor, tmp
+        
+    floor = 1.0e-12_pr
+
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+      header_flag = .FALSE.
+    END IF
+
+    !correct the velocity components as no-penetration velocity
+    IF (dim .GE. 2) THEN
+     IF(inviscidTop) THEN
+       DO j = 1, j_lev
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
+             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           normal_dir = 0.0_pr
+                           tang_dir = 0.0_pr
+                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
+                           normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+                           tang_dir(1) = - normal_dir(2)
+                           tang_dir(2) = normal_dir(1)
+
+                           u(i_bnd,n_mom(2)) = u(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+     END IF
+    ELSE 
+      CALL error('Dimension is invalid. It should be either 2D or 3D')
+    END IF
 
     CALL compressible_post_process() 
 

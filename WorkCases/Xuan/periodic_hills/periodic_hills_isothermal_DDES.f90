@@ -797,47 +797,47 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  SUBROUTINE bnd_coords_input (R1, R2, n, array)
-    IMPLICIT NONE
+  !SUBROUTINE bnd_coords_input (R1, R2, n, array)
+  !  IMPLICIT NONE
 
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: array
-    INTEGER :: n, io, ii
-    REAL (pr) :: R1, R2
+  !  REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: array
+  !  INTEGER :: n, io, ii
+  !  REAL (pr) :: R1, R2
 
 
-    n = 0 
-    io = 0
-    ii = 0
-    R1 = 0.0_pr
-    R2 = 0.0_pr
-    IF (par_rank .EQ. 0) THEN 
-       OPEN(531, FILE='bnd_coords.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
-       IF (io /= 0) THEN
-          print *, 'io = ', io
-          CALL error( 'Error occurs when opening bnd_coords.dat' ) 
-       END IF
-       READ(531,'(I8)') n
-       print *, 'Reading coords for boundaries, num of points read from coord data file is: ', n
-    END IF
-    CALL parallel_global_sum( INTEGER = n)
-    ALLOCATE(array(n,2))
-    array = 0.0_pr
-    IF (par_rank .EQ. 0) THEN 
-       DO WHILE(io == 0)
-         ii = ii+1
-         READ(531,*,IOSTAT=io) array(ii,1:2)
-       END DO
-       IF ((ii-1)/=n) CALL error( 'n_coords is not equal to actual number of coord points!' ) 
-       R1 = MINVAL( array(1:n,1) )
-       R2 = MAXVAL( array(1:n,1) )
-       CLOSE(531, STATUS='KEEP')
-    END IF
-    CALL parallel_vector_sum( REAL = array(1:n,1), LENGTH = n )
-    CALL parallel_vector_sum( REAL = array(1:n,2), LENGTH = n )
-    CALL parallel_global_sum(REAL=R1)
-    CALL parallel_global_sum(REAL=R2)
+  !  n = 0 
+  !  io = 0
+  !  ii = 0
+  !  R1 = 0.0_pr
+  !  R2 = 0.0_pr
+  !  IF (par_rank .EQ. 0) THEN 
+  !     OPEN(531, FILE='bnd_coords.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+  !     IF (io /= 0) THEN
+  !        print *, 'io = ', io
+  !        CALL error( 'Error occurs when opening bnd_coords.dat' ) 
+  !     END IF
+  !     READ(531,'(I8)') n
+  !     print *, 'Reading coords for boundaries, num of points read from coord data file is: ', n
+  !  END IF
+  !  CALL parallel_global_sum( INTEGER = n)
+  !  ALLOCATE(array(n,2))
+  !  array = 0.0_pr
+  !  IF (par_rank .EQ. 0) THEN 
+  !     DO WHILE(io == 0)
+  !       ii = ii+1
+  !       READ(531,*,IOSTAT=io) array(ii,1:2)
+  !     END DO
+  !     IF ((ii-1)/=n) CALL error( 'n_coords is not equal to actual number of coord points!' ) 
+  !     R1 = MINVAL( array(1:n,1) )
+  !     R2 = MAXVAL( array(1:n,1) )
+  !     CLOSE(531, STATUS='KEEP')
+  !  END IF
+  !  CALL parallel_vector_sum( REAL = array(1:n,1), LENGTH = n )
+  !  CALL parallel_vector_sum( REAL = array(1:n,2), LENGTH = n )
+  !  CALL parallel_global_sum(REAL=R1)
+  !  CALL parallel_global_sum(REAL=R2)
 
-  END SUBROUTINE bnd_coords_input
+  !END SUBROUTINE bnd_coords_input
 
   FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE curvilinear
@@ -889,7 +889,7 @@ END SUBROUTINE user_initial_conditions
     R6 = xyzlimits(2,2)
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R3, R4, n_coords, bnd_coords)
+      CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords')
       header_flag = .FALSE.
     END IF
 
@@ -965,52 +965,52 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
-  FUNCTION interpolate_bnd_coords (i, n, array, x_coord)
-    IMPLICIT NONE
-    INTEGER :: i, n
-    REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
-    REAL (pr), DIMENSION (0:(n+1),2) :: array_
-    REAL (pr) :: x_coord, interpolate_bnd_coords
-    REAL (pr) :: x1, x2, x3, y1, y2, y3
+  !FUNCTION interpolate_bnd_coords (i, n, array, x_coord)
+  !  IMPLICIT NONE
+  !  INTEGER :: i, n
+  !  REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
+  !  REAL (pr), DIMENSION (0:(n+1),2) :: array_
+  !  REAL (pr) :: x_coord, interpolate_bnd_coords
+  !  REAL (pr) :: x1, x2, x3, y1, y2, y3
 
-    IF(prd(1) == 1) THEN !periodicity in x-dir
-       array_(0,:) = array(n-1,:)
-       array_(n+1,:) = array(2,:)
-       array_(1:n,:) = array(1:n,:)
-       x1 = array_(i-1,1)
-       x2 = array_(i,1)
-       x3 = array_(i+1,1)
-       y1 = array_(i-1,2)
-       y2 = array_(i,2)
-       y3 = array_(i+1,2)
-    ELSE
-       IF (i == 1) THEN
-          x1 = array(i,1)
-          x2 = array(i+1,1)
-          x3 = array(i+2,1)
-          y1 = array(i,2)
-          y2 = array(i+1,2)
-          y3 = array(i+2,2)
-       ELSE IF (i == n) THEN
-          x1 = array(i-2,1)
-          x2 = array(i-1,1)
-          x3 = array(i,1)
-          y1 = array(i-2,2)
-          y2 = array(i-1,2)
-          y3 = array(i,2)
-       ELSE 
-          x1 = array(i-1,1)
-          x2 = array(i,1)
-          x3 = array(i+1,1)
-          y1 = array(i-1,2)
-          y2 = array(i,2)
-          y3 = array(i+1,2)
-       END IF
-    END IF
-    
-    !Lagrange interpolation with degree 3 polynomial
-    interpolate_bnd_coords = (x_coord-x2)*(x_coord-x3)/(x1-x2)/(x1-x3)*y1 + (x_coord-x1)*(x_coord-x3)/(x2-x1)/(x2-x3)*y2 + (x_coord-x1)*(x_coord-x2)/(x3-x1)/(x3-x2)*y3
-  END FUNCTION interpolate_bnd_coords
+  !  IF(prd(1) == 1) THEN !periodicity in x-dir
+  !     array_(0,:) = array(n-1,:)
+  !     array_(n+1,:) = array(2,:)
+  !     array_(1:n,:) = array(1:n,:)
+  !     x1 = array_(i-1,1)
+  !     x2 = array_(i,1)
+  !     x3 = array_(i+1,1)
+  !     y1 = array_(i-1,2)
+  !     y2 = array_(i,2)
+  !     y3 = array_(i+1,2)
+  !  ELSE
+  !     IF (i == 1) THEN
+  !        x1 = array(i,1)
+  !        x2 = array(i+1,1)
+  !        x3 = array(i+2,1)
+  !        y1 = array(i,2)
+  !        y2 = array(i+1,2)
+  !        y3 = array(i+2,2)
+  !     ELSE IF (i == n) THEN
+  !        x1 = array(i-2,1)
+  !        x2 = array(i-1,1)
+  !        x3 = array(i,1)
+  !        y1 = array(i-2,2)
+  !        y2 = array(i-1,2)
+  !        y3 = array(i,2)
+  !     ELSE 
+  !        x1 = array(i-1,1)
+  !        x2 = array(i,1)
+  !        x3 = array(i+1,1)
+  !        y1 = array(i-1,2)
+  !        y2 = array(i,2)
+  !        y3 = array(i+1,2)
+  !     END IF
+  !  END IF
+  !  
+  !  !Lagrange interpolation with degree 3 polynomial
+  !  interpolate_bnd_coords = (x_coord-x2)*(x_coord-x3)/(x1-x2)/(x1-x3)*y1 + (x_coord-x1)*(x_coord-x3)/(x2-x1)/(x2-x3)*y2 + (x_coord-x1)*(x_coord-x2)/(x3-x1)/(x3-x2)*y3
+  !END FUNCTION interpolate_bnd_coords
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
@@ -1732,7 +1732,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords)
+      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords')
       header_flag = .FALSE.
     END IF
 
@@ -1767,7 +1767,7 @@ END SUBROUTINE user_initial_conditions
                           (imin == n_coords .AND. dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
                           (imin /= 1 .AND. imin /= n_coords .AND. dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
                         ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
-                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords)
+                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords, 0)
                          distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords(imin,1:2) ) )) 
                          nnw = nnw + 1
                      ELSE
@@ -1826,60 +1826,60 @@ END SUBROUTINE user_initial_conditions
     END IF
   END SUBROUTINE nearest_wall_dist
 
-  FUNCTION normal_dir_bnd_coords (i, n, array)
-    IMPLICIT NONE
-    INTEGER :: i, n
-    REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
-    REAL (pr), DIMENSION (0:(n+1),2) :: array_
-    REAL (pr), DIMENSION (2) :: normal_dir_bnd_coords
-    REAL (pr) :: deriv
-    REAL (pr) :: x1, x2, x3, y1, y2, y3
+  !FUNCTION normal_dir_bnd_coords (i, n, array)
+  !  IMPLICIT NONE
+  !  INTEGER :: i, n
+  !  REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
+  !  REAL (pr), DIMENSION (0:(n+1),2) :: array_
+  !  REAL (pr), DIMENSION (2) :: normal_dir_bnd_coords
+  !  REAL (pr) :: deriv
+  !  REAL (pr) :: x1, x2, x3, y1, y2, y3
 
-    IF(prd(1) == 1) THEN !periodicity in x-dir
-       array_(0,:) = array(n-1,:)
-       array_(n+1,:) = array(2,:)
-       array_(1:n,:) = array(1:n,:)
-       x1 = array_(i-1,1)
-       x2 = array_(i,1)
-       x3 = array_(i+1,1)
-       y1 = array_(i-1,2)
-       y2 = array_(i,2)
-       y3 = array_(i+1,2)
-       deriv = (2.0_pr*x2-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x2-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x2-(x1+x2))/(x3-x1)/(x3-x2)*y3
-    ELSE
-       IF (i == 1) THEN
-          x1 = array(i,1)
-          x2 = array(i+1,1)
-          x3 = array(i+2,1)
-          y1 = array(i,2)
-          y2 = array(i+1,2)
-          y3 = array(i+2,2)
-          deriv = (2.0_pr*x1-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x1-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x1-(x1+x2))/(x3-x1)/(x3-x2)*y3
-       ELSE IF (i == n) THEN
-          x1 = array(i-2,1)
-          x2 = array(i-1,1)
-          x3 = array(i,1)
-          y1 = array(i-2,2)
-          y2 = array(i-1,2)
-          y3 = array(i,2)
-          deriv = (2.0_pr*x3-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x3-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x3-(x1+x2))/(x3-x1)/(x3-x2)*y3
-       ELSE 
-          x1 = array(i-1,1)
-          x2 = array(i,1)
-          x3 = array(i+1,1)
-          y1 = array(i-1,2)
-          y2 = array(i,2)
-          y3 = array(i+1,2)
-          deriv = (2.0_pr*x2-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x2-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x2-(x1+x2))/(x3-x1)/(x3-x2)*y3
-       END IF
-    END IF
+  !  IF(prd(1) == 1) THEN !periodicity in x-dir
+  !     array_(0,:) = array(n-1,:)
+  !     array_(n+1,:) = array(2,:)
+  !     array_(1:n,:) = array(1:n,:)
+  !     x1 = array_(i-1,1)
+  !     x2 = array_(i,1)
+  !     x3 = array_(i+1,1)
+  !     y1 = array_(i-1,2)
+  !     y2 = array_(i,2)
+  !     y3 = array_(i+1,2)
+  !     deriv = (2.0_pr*x2-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x2-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x2-(x1+x2))/(x3-x1)/(x3-x2)*y3
+  !  ELSE
+  !     IF (i == 1) THEN
+  !        x1 = array(i,1)
+  !        x2 = array(i+1,1)
+  !        x3 = array(i+2,1)
+  !        y1 = array(i,2)
+  !        y2 = array(i+1,2)
+  !        y3 = array(i+2,2)
+  !        deriv = (2.0_pr*x1-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x1-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x1-(x1+x2))/(x3-x1)/(x3-x2)*y3
+  !     ELSE IF (i == n) THEN
+  !        x1 = array(i-2,1)
+  !        x2 = array(i-1,1)
+  !        x3 = array(i,1)
+  !        y1 = array(i-2,2)
+  !        y2 = array(i-1,2)
+  !        y3 = array(i,2)
+  !        deriv = (2.0_pr*x3-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x3-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x3-(x1+x2))/(x3-x1)/(x3-x2)*y3
+  !     ELSE 
+  !        x1 = array(i-1,1)
+  !        x2 = array(i,1)
+  !        x3 = array(i+1,1)
+  !        y1 = array(i-1,2)
+  !        y2 = array(i,2)
+  !        y3 = array(i+1,2)
+  !        deriv = (2.0_pr*x2-(x2+x3))/(x1-x2)/(x1-x3)*y1 + (2.0_pr*x2-(x1+x3))/(x2-x1)/(x2-x3)*y2 + (2.0_pr*x2-(x1+x2))/(x3-x1)/(x3-x2)*y3
+  !     END IF
+  !  END IF
 
-        
-    !This is only valid for inward unit normal vector to the bottom boundary
-    normal_dir_bnd_coords(1) = 1.0_pr/sqrt(1.0_pr+deriv**2)*(-deriv)
-    normal_dir_bnd_coords(2) = 1.0_pr/sqrt(1.0_pr+deriv**2)
-    
-  END FUNCTION normal_dir_bnd_coords
+  !      
+  !  !This is only valid for inward unit normal vector to the bottom boundary
+  !  normal_dir_bnd_coords(1) = 1.0_pr/sqrt(1.0_pr+deriv**2)*(-deriv)
+  !  normal_dir_bnd_coords(2) = 1.0_pr/sqrt(1.0_pr+deriv**2)
+  !  
+  !END FUNCTION normal_dir_bnd_coords
 
   !
   ! calculate any additional scalar variables
@@ -2367,7 +2367,7 @@ END SUBROUTINE user_initial_conditions
       R6 = xyzlimits(2,2)
 
       IF (header_flag) THEN
-        CALL bnd_coords_input(R3, R4, n_coords, bnd_coords)
+        CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords')
         header_flag = .FALSE.
       END IF
 
@@ -2480,7 +2480,7 @@ END SUBROUTINE user_initial_conditions
     x_phys(:,:) = user_mapping(x, nlocal, t )
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords)
+      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords')
       header_flag = .FALSE.
     END IF
 
@@ -2522,7 +2522,7 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                          imin = MINLOC(ABS(x_phys(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
-                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords)
+                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords, 0)
                          tang_dir(1) = normal_dir(2)
                          tang_dir(2) = - normal_dir(1)
 

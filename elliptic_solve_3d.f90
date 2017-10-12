@@ -1512,6 +1512,9 @@ CONTAINS
             WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
             i, error, minmax_error_scale
        !PAUSE
+
+       IF (par_rank .EQ. 0) WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
+            i, error, minmax_error_scale
        
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        ! tmpl == do continue
