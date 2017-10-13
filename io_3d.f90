@@ -5028,7 +5028,7 @@ CONTAINS
     timescl=1.0_pr
 
     !*********** Shared constants *********************************
-    pi = 2.0_pr * ASIN (1.0_pr) 
+    !pi = 2.0_pr * ASIN (1.0_pr) !already defined in share_consts
 
 
   END SUBROUTINE check_inputs
