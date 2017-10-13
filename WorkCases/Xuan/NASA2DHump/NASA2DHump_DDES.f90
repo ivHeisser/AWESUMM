@@ -125,6 +125,8 @@ MODULE user_case
   LOGICAL :: adiabatic
   LOGICAL :: clusterInX
   LOGICAL :: tvInflow !time varying inflow
+  LOGICAL :: viscousTop
+
   LOGICAL :: hardInflow = .FALSE.
   LOGICAL :: hardOutflow = .FALSE.
 
@@ -348,9 +350,6 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal) :: distance
     REAL (pr), DIMENSION(nlocal) :: h_phys_max
-    REAL (pr), DIMENSION(nlocal,1:dim) :: tang_dir
-    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_btm !point wise distance to a certain internal point for all bnd_coords
     REAL (pr) :: delta_min
 
     REAL (pr) :: tmp1, tmp2 
@@ -364,10 +363,8 @@ CONTAINS
     LOGICAL, SAVE :: header_flag = .TRUE., init_flag = .TRUE.
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV, bnd_profileNUTB, bnd_profileNUT
     INTEGER, SAVE :: n_profileUV = 0
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr, R3=0.0_pr, R4=0.0_pr
-    REAL (pr) :: R5, R6
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr) :: R3, R4
     REAL (pr) :: floor
 
     REAL (pr) :: volume_total 
@@ -403,12 +400,8 @@ CONTAINS
         END DO
       END IF
       END IF
-      CALL bnd_coords_input(R3, R4, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
       header_flag = .FALSE.
     END IF
-
-    R5 = xyzlimits(1,1)
-    R6 = xyzlimits(2,1)
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
@@ -419,44 +412,11 @@ CONTAINS
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
+  R3 = x_phys_limits(1,1)
+  R4 = x_phys_limits(2,1)
+
   ! Nearest wall distance field
-  !CALL nearest_wall_dist(nlocal, distance)
-
-  ALLOCATE(dist_pw_btm(n_coords_btm))
-
-  IF(DIM .GE. 2) THEN
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                   i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   
-                   DO i=1,n_coords_btm
-                      dist_pw_btm(i) = SUM(( x_phys(i_field, 1:2) - bnd_coords_btm(i,1:2) )**2, DIM=1)
-                   END DO
-
-                   imin = MINLOC(dist_pw_btm(1:n_coords_btm), DIM=1)
-                   normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
-                   tang_dir(i_field,1) = normal_dir(2)
-                   tang_dir(i_field,2) = - normal_dir(1)
-                   IF ( (imin == 1 .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin+1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                        (imin == n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                        (imin /= 1 .AND. imin /= n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
-                      ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
-                       distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_btm(imin,1:2) ) )) 
-                   ELSE
-                       distance(i_field) = SQRT( dist_pw_btm(imin) )
-                   END IF
-                   
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
-  ELSE
-    CALL error( 'Wall distance is only applicable to DIM = 2 or 3.' )
-  END IF
+  CALL nearest_wall_dist(nlocal, distance)
 
   CALL determine_deltamin(nlocal, delta_min)
 
@@ -539,55 +499,47 @@ CONTAINS
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
 
      zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
-     ! Velocity profiles consistent with the inflow BC. 
-     !IF (dim .GE. 2) THEN
-     ! IF (prd(1) .EQ. 0) THEN
+     !Inflow profiles
+     IF (dim .GE. 2) THEN
+      IF (prd(1) .EQ. 0) THEN
 
-     !    !SANITY CHECKS
-     !    IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
-     !    STOP
+         !!SANITY CHECKS
+         !IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
+         !STOP
 
-     !    !DO j = 1, j_lev
-     !    !   DO wlt_type = MIN(j-1,1),2**dim-1
-     !    !      DO face_type = 0, 3**dim - 1
-     !    !         DO j_df = j, j_lev
-     !    !            DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-     !    !               i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+         DO j = 1, j_lev
+            DO wlt_type = MIN(j-1,1),2**dim-1
+               DO face_type = 0, 3**dim - 1
+                  DO j_df = j, j_lev
+                     DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                        i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-     !    !                   IF(distance(i_field) .LE. R2) THEN ! within the BL
-     !    !                     imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-     !    !                     u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field)
-     !    !                     u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field)
-     !    !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
-     !    !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
-     !    !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
-     !    !                     !                      u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
-     !    !                     IF ( sgsmodel == compressible_SA ) &
-     !    !                     u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
-     !    !                   ELSE !outside the BL
-     !    !                     u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field)
-     !    !                     u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field)
-     !    !                     !u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 ) + &
-     !    !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * (-tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))
-     !    !                     !u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr) + &
-     !    !                     !                      u(i_field,n_den) * bnd_profileV(n_profileUV,2) * SQRT(1.0_pr - (tang_dir(i_field,2) * EXP(-distance(i_field)/0.2e-03_pr))**2 )
-     !    !                     IF ( sgsmodel == compressible_SA ) &
-     !    !                     u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2)
-     !    !                   END IF
-     !    !               
-     !    !            END DO
-     !    !         END DO
-     !    !      END DO
-     !    !   END DO
-     !    !END DO
-     ! END IF !prd
-     !ELSE 
-     !  CALL error('Dimension is invalid. It should be either 2D or 3D')
-     !END IF
+                            IF(distance(i_field) .LE. R2) THEN ! within the BL
+                              imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                              !u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field)
+                              !u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field)
+                              IF ( sgsmodel == compressible_SA ) &
+                              u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
+                            ELSE !outside the BL
+                              !u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field)
+                              !u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field)
+                              IF ( sgsmodel == compressible_SA ) &
+                              u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2)
+                            END IF
+                        
+                     END DO
+                  END DO
+               END DO
+            END DO
+         END DO
+      END IF !prd
+     ELSE 
+       CALL error('Dimension is invalid. It should be either 2D or 3D')
+     END IF
  
      !Set Energy for constant temperature
      !IF (prd(1) .EQ. 0) THEN
-     !  u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * (-(x_phys(:, 1) - R5) / (R6 - R5) * (Pin - Pout) + Pin) / R_in(Nspec)
+     !  u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * (-(x_phys(:, 1) - R3) / (R4 - R3) * (Pin - Pout) + Pin) / R_in(Nspec)
      !ELSE
        u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * Pin / R_in(Nspec)
      !END IF
@@ -625,7 +577,7 @@ CONTAINS
       !  END IF
       !ELSEIF ( sgsmodel == compressible_SA ) THEN !Done above
       IF ( sgsmodel == compressible_SA ) THEN !Done above
-        IF (prd(1) .NE. 0) THEN
+        IF (prd(1) .EQ. 1) THEN
           u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-3.0_pr*distance(:)/delta_min))
           IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
         END IF
@@ -824,7 +776,11 @@ END SUBROUTINE user_initial_conditions
 
                            IF(inviscidTop) THEN
                              !Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(velshift(1)+i_bnd)*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
-                           ELSE
+                           ELSE IF (viscousTop) THEN
+                             DO i=1,dim
+                               Lu(velshift(i)+i_bnd) = u(velshift(i)+i_bnd) ! Dirichlet conditions
+                             END DO
+                           ELSE 
                              Lu(velshift(1)+i_bnd) = du_comp(n_mom(1),i_bnd,2) ! Neumann conditions
                              IF(slipBC) THEN
                              Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - u(velshift(1)+i_bnd)*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
@@ -860,12 +816,12 @@ END SUBROUTINE user_initial_conditions
                                NUT = bnd_profileNUT(n_profileNUT,2)
                              END IF
                            END IF
-                           IF (tvInflow) THEN
+                           IF (tvInflow .AND. tlocal .LE. 6.29_pr) THEN
                              V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
                              V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
-                             IF( sgsmodel == compressible_SA ) THEN
-                               NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
-                             END IF
+                             !IF( sgsmodel == compressible_SA ) THEN
+                             !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (tlocal - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                             !END IF
                            END IF
                            Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - Rhoin * V1
                            Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - Rhoin * V2
@@ -904,7 +860,7 @@ END SUBROUTINE user_initial_conditions
                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - Rhoin ! Dirichlet conditions
                   !ELSE IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   ELSE IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)     ! Neumann conditions
+                     IF (.NOT. inviscidTop .AND. .NOT. viscousTop) Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)     ! Neumann conditions
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      !IF (adiabatic) Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)     ! Neumann conditions
@@ -918,7 +874,12 @@ END SUBROUTINE user_initial_conditions
                IF(ie == n_eng) THEN
                   !IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface) except the inflow/outflow points
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface) 
-                     IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)     ! Neumann conditions
+                     IF (inviscidTop) THEN
+                     ELSE IF (viscousTop) THEN
+                        Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
+                     ELSE
+                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)     ! Neumann conditions
+                     END IF
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs) except the inflow/outflow points
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs) 
                      !IF (adiabatic) THEN !!$Now moving to adiabatic_rhs
@@ -930,8 +891,8 @@ END SUBROUTINE user_initial_conditions
                        ELSE IF (BL_regime .EQ. 1) THEN
                          tmp = (1.0_pr+0.5_pr*(Pra)**(1.0_pr/3.0_pr)*R_in(Nspec)/cp_in(Nspec)/F_compress) 
                        END IF
-                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
-                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * tmp     ! Dirichlet conditions in terms of adiabatic temp 
+                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
+                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * tmp     ! Dirichlet conditions in terms of adiabatic temp 
                      END IF
                   ELSE IF( face(1) == 1 .AND. prd(1) .EQ. 0 .AND. hardOutflow ) THEN  !outflow 
                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - cv_in(Nspec) * F_compress * Pout / R_in(Nspec)      !Dirichlet conditions
@@ -965,13 +926,15 @@ END SUBROUTINE user_initial_conditions
                IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface) except the inflow points
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface) 
-                     !IF (.NOT. inviscidTop) THEN
-                     IF(prd(1) .EQ. 0) THEN
-                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - bnd_profileNUT(n_profileNUT,2)   ! Dirichlet condition 
-                     ELSE
-                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - mutil_init   ! Dirichlet condition 
-                     END IF 
-                     !END IF
+                     IF (.NOT. viscousTop) THEN
+                       IF(prd(1) .EQ. 0) THEN
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - bnd_profileNUT(n_profileNUT,2)   ! Dirichlet condition 
+                       ELSE
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - mutil_init   ! Dirichlet condition 
+                       END IF 
+                     ELSE 
+                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet condition 
+                     END IF
                   !ELSE IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs) except the inflow points
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs) 
                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
@@ -1035,7 +998,7 @@ END SUBROUTINE user_initial_conditions
                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr     ! Dirichlet conditions
                   !ELSE IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   ELSE IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
+                     IF (.NOT. inviscidTop .AND. .NOT. viscousTop) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      !IF (adiabatic) Lu_diag(shift+iloc(2:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
@@ -1044,7 +1007,12 @@ END SUBROUTINE user_initial_conditions
                IF(ie == n_mom(1)) THEN  !Momentums
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)  !Neumann conditions
+                     IF (inviscidTop) THEN
+                     ELSE IF (viscousTop) THEN
+                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
+                     ELSE
+                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
+                     END IF
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
                   ELSE IF( face(1) == -1 .AND. prd(1) .EQ. 0 .AND. hardInflow ) THEN  !inflow 
@@ -1056,6 +1024,8 @@ END SUBROUTINE user_initial_conditions
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                      IF (inviscidTop) THEN
                        !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
+                     ELSE IF (viscousTop) THEN
+                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
                      ELSE
                        IF(slipBC) THEN
                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
@@ -1073,7 +1043,12 @@ END SUBROUTINE user_initial_conditions
                IF(dim .EQ. 3 .AND. ie == n_mom(dim)) THEN  !Momentums
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)  !Neumann conditions
+                     IF (inviscidTop) THEN
+                     ELSE IF (viscousTop) THEN
+                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
+                     ELSE
+                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
+                     END IF
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr       !Dirichlet conditions
                   ELSE IF( face(1) == -1 .AND. prd(1) .EQ. 0 .AND. hardInflow ) THEN  !inflow 
@@ -1083,7 +1058,12 @@ END SUBROUTINE user_initial_conditions
                IF(ie == n_eng) THEN
                   !IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
+                     IF (inviscidTop) THEN
+                     ELSE IF (viscousTop) THEN
+                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr     ! Dirichlet conditions - Isothermal, no slip
+                     ELSE
+                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)     ! Neumann conditions
+                     END IF
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      !IF (adiabatic) THEN !!$Now moving to adiabatic_rhs
@@ -1124,7 +1104,6 @@ END SUBROUTINE user_initial_conditions
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr    ! Dirichlet condition
-                     !IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr    ! Dirichlet condition
                   !ELSE IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr    ! Dirichlet condition
@@ -1185,7 +1164,7 @@ END SUBROUTINE user_initial_conditions
                      rhs(shift+iloc(1:nloc)) = 0.0_pr     ! Dirichlet conditions
                   !ELSE IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   ELSE IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr     ! Neumann conditions
+                     IF (.NOT. inviscidTop .AND. .NOT. viscousTop) rhs(shift+iloc(1:nloc)) = 0.0_pr     ! Neumann conditions
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      !IF (adiabatic) rhs(shift+iloc(1:nloc)) = 0.0_pr     ! Neumann conditions
@@ -1214,7 +1193,7 @@ END SUBROUTINE user_initial_conditions
                IF(ie == n_eng) THEN
                   !IF( face(2) == 1 .AND. ABS(face(1)) /= 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
-                     IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr     ! Neumann conditions
+                     IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr     ! All conditions
                   !ELSE IF( face(2) == -1 .AND. ABS(face(1)) /= 1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      !IF (adiabatic) THEN !!$Now moving to adiabatic_rhs
@@ -1263,7 +1242,6 @@ END SUBROUTINE user_initial_conditions
                   !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                   IF( face(2) == 1 ) THEN  ! top wall (slip BC - ignore curvatures of the surface)
                      rhs(shift+iloc(1:nloc)) = 0.0_pr !mutil_init                  ! far field level
-                     !IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr !mutil_init                  ! far field level
                   !ELSE IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                   ELSE IF( face(2) == -1 ) THEN  ! bottom wall (non-slip and adiabatic BCs)
                      rhs(shift+iloc(1:nloc)) = 0.0_pr    ! Dirichlet condition
@@ -1461,7 +1439,11 @@ END SUBROUTINE user_initial_conditions
                       btm_local = interpolate_bnd_coords(imin, n_coords_btm, bnd_coords_btm, user_mapping(i_internal, 1))
                       imin = MINLOC(ABS(user_mapping(i_internal,1) - bnd_coords_top(1:n_coords_top,1)), DIM =1 )
                       top_local = interpolate_bnd_coords(imin, n_coords_top, bnd_coords_top, user_mapping(i_internal, 1))
-                      user_mapping(i_internal, 2) = 1.0_pr + TANH( mesh_cluster_param_0 * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 1.0_pr  ) ) / ( TANH( mesh_cluster_param_0  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      IF (viscousTop) THEN
+                        user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr*TANH( mesh_cluster_param_0 * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( mesh_cluster_param_0 * 0.5_pr ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      ELSE
+                        user_mapping(i_internal, 2) = 1.0_pr + TANH( mesh_cluster_param_0 * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 1.0_pr  ) ) / ( TANH( mesh_cluster_param_0  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      END IF
                       user_mapping(i_internal, 2) = user_mapping(i_internal, 2) * (top_local - btm_local) + btm_local !rescaling clustering from eta to y direction
 
                    END DO
@@ -1742,7 +1724,7 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
 
     slipBC= .FALSE.
-    call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC, F to use Neumann BC for all variables (particularly for the top wall)' )
+    call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC by correcting velocity components, F to use Neumann BC for all variables (particularly for the top wall). All operations in algebraic BC subroutines.' )
 
     adiabatic = .FALSE.
     call input_logical ('adiabatic',adiabatic,'default', 'adiabatic: T to use adiabatic BC, F to use isothermal BC (particularly for the bottom wall)' )
@@ -1752,6 +1734,9 @@ END SUBROUTINE user_initial_conditions
 
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
+
+    viscousTop = .FALSE.
+    call input_logical ('viscousTop',viscousTop,'default', 'viscousTop: T to use no-slip isothermal BC for the top wall. All operations in algebraic BC subroutines.' )
 
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
@@ -2181,12 +2166,13 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: tmp1
 
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr),ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr),ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm, bnd_coords_top
+    INTEGER, SAVE :: n_coords_btm = 0, n_coords_top = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
     REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
-    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_btm !point wise distance to a certain internal point for all bnd_coords
+    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_btm !point wise distance to a certain internal point for all bottm bnd_coords
+    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_top !point wise distance to a certain internal point for all top bnd_coords
 
     x_phys(:,:) = user_mapping(x, nlocal, t)
     !DO idim = 1,dim
@@ -2199,12 +2185,14 @@ END SUBROUTINE user_initial_conditions
 
     IF (header_flag) THEN
       CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+      IF (viscousTop) &
+      CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
       header_flag = .FALSE.
     END IF
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
-    ALLOCATE(dist_pw_btm(n_coords_btm))
+    ALLOCATE(dist_pw_btm(n_coords_btm), dist_pw_top(n_coords_top))
 
     ! Nearest wall distance field
 
@@ -2239,6 +2227,26 @@ END SUBROUTINE user_initial_conditions
                      ELSE
                          distance(i_field) = SQRT( dist_pw_btm(imin) )
                      END IF
+
+                     IF (viscousTop) THEN
+
+                     DO i=1,n_coords_top
+                        dist_pw_top(i) = SUM(( x_phys(i_field, 1:2) - bnd_coords_top(i,1:2) )**2, DIM=1)
+                     END DO
+
+                     imin = MINLOC(dist_pw_top(1:n_coords_top), DIM=1)
+                     IF ( (imin == 1 .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin+1,1:2) - bnd_coords_top(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
+                          (imin == n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
+                          (imin /= 1 .AND. imin /= n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
+                        ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 0)
+                         distance(i_field) = MIN( distance(i_field), ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_top(imin,1:2) ) )) )
+                         !nnw = nnw + 1
+                     ELSE
+                         distance(i_field) = MIN( distance(i_field), SQRT( dist_pw_top(imin) ) )
+                     END IF
+
+                     END IF !viscousTop
                      
                   END DO
                END DO
@@ -2496,12 +2504,12 @@ END SUBROUTINE user_initial_conditions
                                  NUT = bnd_profileNUT(n_profileUV,2)
                                END IF
                              END IF
-                             IF (tvInflow) THEN
+                             IF (tvInflow .AND. t.LE. 6.29_pr) THEN
                                V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
                                V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
-                               IF( sgsmodel == compressible_SA ) THEN
-                                 NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
-                               END IF
+                               !IF( sgsmodel == compressible_SA ) THEN
+                               !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                               !END IF
                              END IF
                              u_aux(i_field,n_mom(1)) = Rhoin * V1
                              u_aux(i_field,n_mom(2)) = Rhoin * V2 
@@ -2573,14 +2581,15 @@ END SUBROUTINE user_initial_conditions
         
     floor = 1.0e-12_pr
 
-    IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
-      header_flag = .FALSE.
-    END IF
-
     !correct the velocity components as no-penetration velocity
     IF (dim .GE. 2) THEN
      IF(inviscidTop) THEN
+
+       IF (header_flag) THEN
+         CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+         header_flag = .FALSE.
+       END IF
+
        DO j = 1, j_lev
           i_p_face(0) = 1
           DO i=1,dim
