@@ -91,7 +91,7 @@ CONTAINS
      
     END IF
 
-    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+    IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
@@ -228,8 +228,8 @@ CONTAINS
 
   END FUNCTION transform_vector_to_comp
 
-  ! Calculates the inverse transform jacobian tensor [ d xi_j/d x_i ] for the user_case specified coordinate mapping 
-  ! OUTPUT: curvilinear_jacobian(j,i,1:nwlt) for d xi_j/d x_i
+  ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
+  ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
   FUNCTION form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
     USE precision
     USE wlt_vars!, ONLY: dim 
@@ -255,13 +255,13 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
    
     !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
-    !transform_mapping = user_mapping( x_comp, nlocal, t_local)
+    !transform_mapping = user_mapping(nlocal, t_local)
     
     x_phys = mapping_function( x_comp, nlocal, t_local )
     IF(periodized) THEN
@@ -381,7 +381,7 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
@@ -424,7 +424,7 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
@@ -465,7 +465,7 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
