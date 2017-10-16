@@ -5,12 +5,8 @@
 
 
 # data bases (used in RUN.sh, RUN_2.sh, RUN_3.sh)
-list_db="\
-	db_wrk \
-	db_lines \
-	db_tree \
-	db_tree1 \
-	db_treef"
+#list_db="db_wrk db_lines db_tree db_tree1 db_treef"
+list_db="db_tree"
 
 # test cases (used in RUN.sh, RUN_2.sh, RUN_3.sh)
 list_ca="\

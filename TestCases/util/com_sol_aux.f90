@@ -53,7 +53,7 @@ CONTAINS
     WRITE (*,'("  -h --help -?      Show this message")')
     WRITE (*,'("  -v LEVEL          Report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
     WRITE (*,'("  -g                Do compare grids (do not - by default)")')
-    WRITE (*,'("  -sp, -ps          Treat the file as a single processor (s) or parallel (p) one")')
+    WRITE (*,'("  -sp, -ps          Treat each file as a single processor (s) or parallel (p) one")')
     WRITE (*,'("                    (the default is -pp; -s or -p has the same effect as -ss or -pp)")')
     WRITE (*,'("Miscellaneous Options:")')
     WRITE (*,'("  -V LEVEL          Debug level (0-default minimum, 1-some, 2-more)")')
@@ -205,10 +205,9 @@ CONTAINS
     CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verb_io )
     CALL check_dimension (dim)
     IC_filename = filename1
-    CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, &
-         IGNOREINIT = .TRUE., APPEND=READ_ALL_PARALLEL_1, VERBLEVEL=verb_io )
+    CALL read_solution ( scl, IC_filename, READ_ALL_VARS=.TRUE., &
+         IGNOREINIT = .TRUE., APPEND=READ_ALL_PARALLEL_1, VERBLEVEL=verb_io, NUM_VARS=nvar1 )
 
-    nvar1 = SIZE(u_variable_names(:))
     CALL clean_after_read_solution
     
     ! save grid coordinates
@@ -255,10 +254,9 @@ CONTAINS
     CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verb_io )
     CALL check_dimension (dim)
     IC_filename = filename2
-    CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, &
-         IGNOREINIT =.TRUE., APPEND=READ_ALL_PARALLEL_2, VERBLEVEL=verb_io )
-
-    nvar2 = SIZE(u_variable_names(:))
+    CALL read_solution ( scl, IC_filename, READ_ALL_VARS=.TRUE., &
+         IGNOREINIT =.TRUE., APPEND=READ_ALL_PARALLEL_2, VERBLEVEL=verb_io, NUM_VARS=nvar2  )
+    
     n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution
     
@@ -597,7 +595,6 @@ CONTAINS
     USE wlt_trns_vars             ! indx_DB, xx
     INTEGER :: ios
     
-    DEALLOCATE(u_variable_names, STAT=ios);    CALL test_alloc (ios)
     DEALLOCATE(scl_global, STAT=ios);          CALL test_alloc (ios)
     DEALLOCATE(n_var_wlt_fmly, STAT=ios);      CALL test_alloc (ios)
     DEALLOCATE(xx, STAT=ios);                  CALL test_alloc (ios)

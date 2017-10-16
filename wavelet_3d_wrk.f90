@@ -426,7 +426,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT )
     USE precision
     USE sizes
     IMPLICIT NONE
@@ -437,6 +437,11 @@ CONTAINS
     INTEGER :: i, idim
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+    
+    INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: METH_VECT
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+    LOGICAL :: skip_transform
+    
 
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'c_diff_fast() enter' !debug
@@ -668,7 +673,7 @@ CONTAINS
   !    if ID > 0 then the second derivative is central difference D_central
   !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
-  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
+  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID, FORCE_RECTILINEAR )
     USE precision
     USE sizes
     IMPLICIT NONE
@@ -677,7 +682,10 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
     INTEGER :: j
     INTEGER :: ibndr, trnsf_type
-
+    
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+    LOGICAL :: skip_transform
+    
     trnsf_type = 0
 
     !

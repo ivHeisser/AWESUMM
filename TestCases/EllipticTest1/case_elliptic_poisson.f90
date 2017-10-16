@@ -1264,5 +1264,15 @@ CONTAINS
     
   END SUBROUTINE user_post_process
 
+
+#ifdef DBWRK_IO3D
+  ! workaround for db_wrk
+  SUBROUTINE DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
+    INTEGER, INTENT(IN) :: ixyz(1:dim), j_lev
+    INTEGER, INTENT(OUT) :: cproc
+    cproc = 1
+  END SUBROUTINE DB_get_proc_by_coordinates
+#endif
+
   
 END MODULE user_case

@@ -11,7 +11,7 @@ o2=/dev/null
 if [ "$1" ]; then o1=TestCases/$1; fi
 if [ "$2" ]; then o2=TestCases/$2; fi
 
-function err {
+err () {
     echo -e "\tRun as \"sh TestCases/util/RUN.sh\" from the main directory or"
     echo -e "\tas \"sh util/RUN.sh\" from the directory TestCases or"
     echo -e "\tas \"sh RUN.sh\" from the directory util"
@@ -19,7 +19,7 @@ function err {
     exit 1
 }
 
-function cmd_run() {
+cmd_run() {
     echo "[-----" >> $o1
     echo "[     $*" >> $o1
     echo "[-----" >> $o1
