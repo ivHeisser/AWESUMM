@@ -597,10 +597,11 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth, tlocal)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), OPTIONAL, INTENT(IN) :: tlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
@@ -631,12 +632,28 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                IF( face(2) == -1  ) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   ! URANS equations
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    ! Dirichlet condition
+                   END IF
+                ELSE IF( face(2) == 1  ) THEN  ! upper wall
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   ELSE IF(ie == n_eng) THEN
+                      ! For multi species implementation, will need to average for cv
+                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -688,11 +705,26 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                IF( face(2) == -1  ) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ! URANS equations
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                ELSE IF( face(2) == 1  ) THEN  ! upper wall
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == n_eng) THEN
+                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -747,7 +779,7 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                IF( face(2) == -1  ) THEN  ! lower wall
                    IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
@@ -771,6 +803,42 @@ END SUBROUTINE user_initial_conditions
                       END IF
                    ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
+                   END IF
+                ELSE IF( face(2) == 1  ) THEN  ! upper wall
+                   IF(ie == n_mom(1)) THEN
+                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == n_eng) THEN
+                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   ! URANS equations
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
+                      IF (.NOT. inviscidTop) THEN
+                        rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
+                      ELSE 
+                        rhs(shift+iloc(1:nloc)) = Ksgs_init                    ! freestream level
+                      END IF
+                   !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
+                   ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
+                      IF (.NOT. inviscidTop) THEN
+                        rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
+                        ! variable viscosity
+                        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+                           temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+                           ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
+                           local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+                           rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) * local_sutherland( iloc(1:nloc) )
+                        END IF
+                      ELSE
+                        rhs(shift+iloc(1:nloc)) = Kdiss_init      ! freestream level
+                      END IF
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      IF (.NOT. inviscidTop) THEN
+                        rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
+                      ELSE
+                        rhs(shift+iloc(1:nloc)) = mutil_init                   ! freestream level
+                      END IF
                    END IF
                 END IF
              END IF
@@ -949,7 +1017,11 @@ END SUBROUTINE user_initial_conditions
                       END IF
                       imin = MINLOC(ABS(user_mapping(i_internal,1) - bnd_coords(1:n_coords,1)), DIM =1 )
                       btm_local = interpolate_bnd_coords(imin, n_coords, bnd_coords, user_mapping(i_internal, 1))
-                      user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr * TANH( mesh_cluster_param * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      IF (inviscidTop) THEN
+                        user_mapping(i_internal, 2) = 1.0_pr + TANH( mesh_cluster_param * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 1.0_pr  ) ) / ( TANH( mesh_cluster_param  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      ELSE
+                        user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr * TANH( mesh_cluster_param * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
+                      END IF
                       user_mapping(i_internal, 2) = user_mapping(i_internal, 2) * (height - btm_local) + btm_local !rescaling clustering from eta to y direction
 
                    END DO
@@ -1773,6 +1845,7 @@ END SUBROUTINE user_initial_conditions
                      ELSE
                          distance(i_field) = SQRT( dist_pw(imin) )
                      END IF
+                     IF (.NOT. inviscidTop) &
                      distance(i_field) = MIN( distance(i_field), height - x_phys(i_field,2) )
 
                      !IF(x_phys(i_field, 1) .GT. 8.9_pr .AND. x_phys(i_field, 1) .LT. 9.0_pr .AND. x_phys(i_field, 2) .LT. 1.1_pr ) THEN  
@@ -2033,6 +2106,52 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER :: face_type
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+
+    INTEGER :: wlt_type, i, j, k, j_df, imin, i_bnd
+
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor, tmp
+        
+    floor = 1.0e-12_pr
+
+    !correct the velocity components as no-penetration velocity
+    IF (dim .GE. 2) THEN
+     IF(inviscidTop) THEN
+
+       DO j = 1, j_lev
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
+             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           tang_dir = 0.0_pr
+                           tang_dir(1) = 1.0_pr
+                           tang_dir(2) = 0.0_pr
+
+                           u(i_bnd,n_mom(2)) = u(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+     END IF
+    ELSE 
+      CALL error('Dimension is invalid. It should be either 2D or 3D')
+    END IF
 
     CALL compressible_post_process() 
 
