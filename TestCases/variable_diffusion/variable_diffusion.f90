@@ -22,7 +22,7 @@ MODULE user_case
 
   PRIVATE
   INTEGER n_var_pressure  ! obsolete
-  INTEGER, ALLOCATABLE :: n_Xphys(:)     ! Physical coordinates
+  INTEGER, ALLOCATABLE :: n_Xphys(:)   ! Physical coordinates
   REAL (pr) :: tau ! tuning variable
 
   ! This set is use in any case
@@ -45,7 +45,6 @@ CONTAINS
     IF (dim .GE. 1) CALL register_var( 'xCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='xCoord' )
     IF (dim .GE. 2) CALL register_var( 'yCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='yCoord' )
     IF (dim .GE. 3) CALL register_var( 'zCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='zCoord' )
-    IF (dim .GE. 4) STOP ! There is no 4th coordinate in the real world
     
     CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='pressure_old' )
     CALL setup_mapping()
@@ -62,7 +61,7 @@ CONTAINS
     IF (dim .GE. 3) THEN 
 	n_Xphys(3) = get_index('  zCoord    ')  
     END IF
-
+    
     n_var_pressure  = get_index('pressure ') 
 
     ALLOCATE ( Umn(1:n_var) )
@@ -100,12 +99,12 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
-    u(:,:)=x(:,:) ! initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
+    u(:,:) = x(:,:) ! initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
+    
+    !u(:, 2) = (EXP(1.5_pr*x(:,2))-1.0_pr)/(EXP(1.5_pr)-1.0_pr)
 	
-	u(:, 2)	= 0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)
-	u(:, 1)	= x(:,1) !+ 0.01_pr*SIN(2.0_pr*pi*x(:, 2))*SIN(2.0_pr*pi*x(:, 1))
-	!u(:, 1) = x(:, 1)	
-	!u(:, 2) = (COS(u(:,1)*2.0_pr*pi)-1.0_pr)*EXP(-5.0_pr*u(:,1)) + EXP(-5.0_pr*(1.0_pr-u(:,1)))
+	!u(:, 2)	= 0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)!(EXP(3.0_pr*x(:, 2))-1.0_pr)/(EXP(3.0_pr)-1.0_pr)
+	!u(:, 1)	= x(:,1)
 	
   END SUBROUTINE user_initial_conditions
 
@@ -183,7 +182,7 @@ CONTAINS
 				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
 				!	Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
 				!END IF
-
+				
 		    END IF
 		END DO
              END IF
@@ -220,7 +219,7 @@ CONTAINS
 		DO jj = 1, dim
 
 		    IF( ABS(face(jj)) == 1  ) THEN
-	            rhs(shift+iloc(1:nloc)) = x(iloc(1:nloc), ie) ! Dirichlet boundary condition on each -1 face
+	            rhs(shift+iloc(1:nloc)) = x(iloc(1:nloc), ie) ! Dirichlet boundary condition on each face
 
 				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
 				!	rhs(shift+iloc(1:nloc)) = 0 
@@ -228,9 +227,10 @@ CONTAINS
 
 		    END IF
 
-			IF (face(2) == -1 .AND. ie == 2) THEN
-				rhs(shift+iloc(1:nloc)) = 0.5_pr*(COS(2.0_pr*pi*x(iloc(1:nloc), 1)) - 1.0_pr)
-			END IF
+                        ! Duruchlet type curved boundary
+			!IF (face(2) == -1 .AND. ie == 2) THEN
+			!	rhs(shift+iloc(1:nloc)) = 0.5_pr*(COS(2.0_pr*pi*x(iloc(1:nloc), 1)) - 1.0_pr)
+			!END IF
 
 		END DO
              END IF
@@ -264,47 +264,78 @@ CONTAINS
     REAL (pr), DIMENSION (ng, dim) :: f
     INTEGER :: ie, je, ke, le, shift
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (dim, dim, ng) :: jacobian ! Format J_{i,j} (i, j, :)
-    REAL (pr), DIMENSION (dim, ng, dim) :: weighted_jacobian ! weighted with Winslow function. Format J_{i,j} (i, :, j)
+    REAL (pr), DIMENSION (dim, ng, dim) :: jacobian, mapped_jacobian ! Format J_{i,j} (i, j, :)
+    REAL (pr), DIMENSION (dim, ng, dim) :: weighted_jacobian, map, inv_map ! weighted with Winslow function. Format J_{i,j} (i, :, j)
     REAL (pr), DIMENSION (ng) :: winslow ! Winslow function -- w(x,t) and p(x,t). x -- physical coordinates 
 	REAL (pr), DIMENSION (ng,dim) :: balancing
-    REAL (pr), DIMENSION(dim, ng, dim) :: du, d2u_dummy ! only first derivative is needed. Format [D_j x_i] du(i, :, j)
-    REAL (pr), DIMENSION (dim, ng, dim, dim) :: d_weighted_jacobian ! derivative of W*J. Format [D_k (WJ)_{i,j}] (j, :, i, k)
+    REAL (pr), DIMENSION(dim, ng, dim) :: du, d2u_dummy, mapped_du ! only first derivative is needed. Format [D_j x_i] du(i, :, j)
+    REAL (pr), DIMENSION (dim, ng, dim, dim) :: d_weighted_jacobian, mapped_d_weighted_jacobian ! derivative of W*J. Format [D_k (WJ)_{i,j}] (j, :, i, k)
+    
     user_rhs = 0.0_pr
     
-    !Winslow(1:ng) = Winslow_function (u_integrated, ng, ne) ! Set up Winslow function
-    !balancing = balancing_function (u_integrated, ng, ne, j_lev) ! Set up balancing functions
-    !jacobian(1:dim,1:dim,:) = form_curv_jacobian(u_integrated, j_lev, ng) ! Calculate jacobian
+    mapped_du = 0.0_pr
+    mapped_d_weighted_jacobian = 0.0_pr
+    
+    Winslow(1:ng) = Winslow_function (u_integrated, ng, ne) ! Set up Winslow function
+    balancing = balancing_function (u_integrated, ng, ne, j_lev) ! Set up balancing functions
+    jacobian(1:dim, : ,1:dim) = form_curv_jacobian(u_integrated, j_lev, ng) ! Calculate jacobian
+    
+    ! Additional mapping and its inverse are forming
+    map = algebraic_mapping(ng, ne, u_integrated)
+    inv_map = inverse_matrix (map, dim, ng)
+    
+    ! Jacobian should be modified
+    mapped_jacobian = matrix_product(map, jacobian, dim, ng)
+    
     CALL c_diff_fast(u_integrated, du, d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim) ! First derivative for r.h.s.
-
+    
+    ! Derivative should be modified
+    DO ie = 1, dim 
+        DO je = 1, dim 
+            DO ke = 1, dim
+                mapped_du (ie, :, je) = mapped_du (ie, :, je) + inv_map(ke, :,je)*du(ie, :, ke)
+            END DO
+        END DO
+    END DO
+    
     ! Weighted jacobian is forming
-    !DO ie = 1, dim
-        !DO je = 1, dim
-            !weighted_jacobian(ie, 1:ng, je) = jacobian(ie, je, 1:ng)/Winslow(1:ng) ! Weighted jacobian for r.h.s.    
-        !END DO
-    !END DO
-
+    DO ie = 1, dim 
+        DO je = 1, dim
+            !weighted_jacobian(ie, 1:ng, je) = jacobian(ie, 1:ng, je)/Winslow(1:ng)! weighted jacobian without mapping
+            weighted_jacobian(ie, 1:ng, je) = mapped_jacobian(ie, 1:ng, je)/Winslow(1:ng)! weighted_jacobian with mapping
+        END DO
+    END DO
     ! Derivative of weighted jacobian
-    !DO ie = 1, dim
-	!CALL c_diff_fast( weighted_jacobian(ie, 1:ng, 1:dim), d_weighted_jacobian( 1:dim, 1:ng, ie, 1:dim), d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim )	
-    !END DO
-
+    DO ie = 1, dim
+	CALL c_diff_fast( weighted_jacobian(ie, 1:ng, 1:dim), d_weighted_jacobian( 1:dim, 1:ng, ie, 1:dim), d2u_dummy, j_lev, ng, meth, 10, dim, 1, dim )	
+    END DO
+    
+    ! Derivative of the weighted jacobian is modified due to mapping
+        DO ie = 1, dim 
+            DO je = 1, dim 
+                DO ke = 1, dim
+                    DO le = 1, dim
+                        mapped_d_weighted_jacobian(ie, :, je, ke) = mapped_d_weighted_jacobian(ie, :, je, ke) + inv_map(le, :, ke)*d_weighted_jacobian(ie, :, je, le)
+                    END DO
+                END DO
+            END DO
+        END DO
+        
     ! There is no IMEX here
     DO ie = 1, dim
         shift = ng*(ie-1)
-	!DO je = 1, dim
-	    !DO ke = 1, dim
-			!DO le = 1, dim
-		    	!user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(ie, :, je)*jacobian(ke, le, :)*d_weighted_jacobian(je, :, le, ke)
-			!END DO
-	    !END DO
-	!END DO
-	!user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)/(-tau*balancing(:, ie)*Winslow(:))
 	DO je = 1, dim
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + d2u_dummy(ie, :, je)
-        END DO
+	    DO ke = 1, dim
+                DO le = 1, dim
+                    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + mapped_du(ie, :, je)*mapped_jacobian(ke, :, le)*mapped_d_weighted_jacobian(je, :, le, ke)
+                    !user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + du(ie, :, je)*jacobian(ke, :, le)*d_weighted_jacobian(je, :, le, ke)
+                END DO
+	    END DO
+	END DO
+	user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)/(-tau*balancing(:, ie)*Winslow(:))
+        !user_rhs(shift+1:shift+ng) = - SUM(d2u_dummy(ie, :, je), 2)
     END DO
-    user_rhs = -user_rhs
+    
   END FUNCTION user_rhs
 
 
@@ -439,6 +470,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag
     INTEGER :: i
+
     u(:,n_var_pressure)=Winslow_function(u, nwlt, dim)
 
   END SUBROUTINE user_additional_vars
@@ -522,6 +554,31 @@ END SUBROUTINE  user_sgs_force
     
   END SUBROUTINE user_post_process
   
+  
+! specify mapping Jacobi matrix here
+! By first second etc we mean: Logical domain 3 -[second]-> Logical domain 2 -[first]-> Logical domain 1 --> Physical domain
+  FUNCTION algebraic_mapping(n_w, n_e, u)
+    REAL (pr), DIMENSION (n_w, n_e), INTENT(IN) :: u
+    INTEGER, INTENT(IN) :: n_w, n_e
+    REAL (pr), DIMENSION (dim, n_w, dim) :: algebraic_mapping
+    REAL (pr), DIMENSION (dim, n_w, dim) :: first_mapping
+    REAL (pr), DIMENSION (dim, n_w, dim) :: second_mapping
+    INTEGER :: ie, je
+    
+    second_mapping = 0.0_pr
+    first_mapping = 0.0_pr
+    
+    DO ie = 1, dim 
+            second_mapping(ie, :, ie) = 1.0_pr
+            first_mapping(ie, :, ie) = 1.0_pr
+    END DO
+    
+    first_mapping(2, :, 2) = 1.5_pr*EXP(1.5_pr*x(:,2))/(EXP(1.5_pr)-1.0_pr)
+    
+    algebraic_mapping = matrix_product(first_mapping, second_mapping, dim, n_w)
+  
+  END FUNCTION algebraic_mapping
+  
   FUNCTION Winslow_function (u, n_w, n_e) ! the final mesh will be localized near the maximum of this function
 
 	IMPLICIT NONE
@@ -530,42 +587,61 @@ END SUBROUTINE  user_sgs_force
 	REAL (pr) :: Winslow_function (n_w)
 	REAL (pr), DIMENSION (n_w) :: r
 	INTEGER :: ie
-	r=0.0_pr
-
-	DO ie = 1, dim
-		r(:) = r(:) + scales(ie)*((u(:,ie)-center(ie))**2)
-		!r(:) = x(:,2)-0.5_pr*x(:,1)
-		!r(:) = x(:,2)*x(:,1)
-	END DO
 	
-	Winslow_function(:)=SQRT(  1 + amplitude*EXP( (r(:)-radius)**2/(-2*sigma) )  )
+	!r=0.0_pr
 
+	!DO ie = 1, dim
+		!r(:) = r(:) + scales(ie)*((u(:,ie)-center(ie))**2)
+		!r(:) = x(:,1)-0.5_pr
+		!r(:) = x(:,2)*x(:,1)
+	!END DO
+	
+	!Winslow_function(:)=SQRT(  1 + amplitude*EXP( (r(:)-radius)**2/(-2*sigma) )  )
+	!Winslow_function(:)= 10.0_pr - (amplitude/radius)*LOG( COSH( radius*(u(:,1)-0.3_pr) ) )
+        !Winslow_function(:)=SQRT(  1 + amplitude*EXP( (u(:,2) + 0.0007_pr*t)**2/(-2*sigma) )  )
+        Winslow_function = 1.0_pr
+        
   END FUNCTION Winslow_function
 
   FUNCTION balancing_function (u, n_w, n_e, j_j) ! this function controls time step and make scales uniform. works almost like CFL
 
 	IMPLICIT NONE
-    INTEGER, INTENT(IN) :: n_w, n_e, j_j !(n_w = nwlt -- active wavelets), (n_e) -- number of equations, j_j = j_wlt -- level
+        INTEGER, INTENT(IN) :: n_w, n_e, j_j !(n_w = nwlt -- active wavelets), (n_e) -- number of equations, j_j = j_wlt -- level
 	REAL (pr), DIMENSION (n_w,n_e), INTENT(IN) :: u
 	REAL (pr), DIMENSION (n_w, dim) :: balancing_function
-    REAL (pr), DIMENSION(1:dim,1:dim, 1:n_w) :: jacobian	
-    REAL (pr), DIMENSION(1:dim,1:dim, 1:n_w) :: jacobian_squared
+        REAL (pr), DIMENSION(1:dim, 1:n_w ,1:dim) :: jacobian, map, inv_map, mapped_jacobian
+        REAL (pr), DIMENSION(1:dim, 1:n_w, 1:dim) :: jacobian_squared
 	REAL (pr), DIMENSION(1:n_w) :: Winslow
-    REAL (pr), DIMENSION(dim, 1:n_w) :: delta
+        REAL (pr), DIMENSION(dim, 1:n_w) :: delta
 	INTEGER :: ie, je, ke
  
 	Winslow = Winslow_function(u, n_w, n_e)
 	jacobian(:, :, :) = form_curv_jacobian(u, j_j, n_w)
+	
+        ! Additional mapping are forming
+        map = algebraic_mapping(n_w, dim, u)
+        inv_map = inverse_matrix (map, dim, ng)
+        
+        ! Jacobian should be modified
+        mapped_jacobian = matrix_product(map, jacobian, dim, n_w)
+        
+        ! Derivatives add another modification. Jacobian is used as a container
+        jacobian = matrix_product(mapped_jacobian, inv_map, dim, n_w)
+        
+	
 	CALL get_all_local_h(delta)
+	
 	DO ie = 1, dim
 		DO je = 1, dim
-			jacobian_squared (ie, je, :) = SUM(jacobian(ie, 1:dim, :)*jacobian(1:dim, je, :),DIM=1)/(delta(ie,:)*delta(je,:))
+			jacobian_squared (ie, :, je) = SUM(jacobian(ie, :, 1:dim)*jacobian(je, :, 1:dim),DIM=2)/(delta(ie,:)*delta(je,:))
 		END DO	
 	END DO
 
 	DO ie = 1, dim
-		balancing_function(:, ie) = frobenius_norm(jacobian_squared, n_w)/ABS(Winslow) ! diffusion CFL
+		balancing_function(:, ie) = frobenius_norm(jacobian_squared, n_w)/Winslow ! diffusion CFL
 	END DO
+	
+	balancing_function = 1.0_pr
 
   END FUNCTION balancing_function
 
@@ -574,7 +650,9 @@ END SUBROUTINE  user_sgs_force
 	INTEGER, INTENT(IN) :: n_w
 	REAL (pr), DIMENSION (dim, dim, n_w), INTENT(IN) :: A
 	REAL (pr), DIMENSION (n_w) :: frobenius_norm	
-	frobenius_norm = SQRT(SUM(SUM(A**2,1),1))
+	
+	frobenius_norm = SQRT(SUM(SUM(A**2,1),2))
+	
   END FUNCTION frobenius_norm
 
   FUNCTION determinant (A, N, n_w) ! (Determinant of matrix N*N, N = 1, 2, 3) A[i, :, j] - i rows, j columns, n_w - active wavelets
@@ -595,46 +673,68 @@ END SUBROUTINE  user_sgs_force
 
   END FUNCTION determinant
 
-! The function below compute a functional dependent part of the MMPDE. It has two indexes both from 1 to dim.
-! x_phys - physical coordinates, inv_M [i, :, j] - INVERSE of the monitor function - i rows, j columns.
-! n_w - active wavelets, gamm (>0), theta ([0,1]) - parameters of the functional
-! j_j = j_wlt -- level
-  FUNCTION functional_rhs (x_phys, inv_M, theta, gamm, n_w, j_j)
-	IMPLICIT NONE
-	INTEGER, INTENT(IN) :: n_w, j_j
-	REAL (pr), DIMENSION (n_w, dim), INTENT(IN) :: x_phys
-	REAL (pr), DIMENSION (dim, n_w, dim), INTENT(IN) :: inv_M
-	REAL (pr), INTENT(IN) :: theta, gamm
-	REAL (pr), DIMENSION (dim, n_w, dim) :: du, du_dummy
-	REAL (pr), DIMENSION (n_w) :: det_inv_M, det_J ! determinant of INVERSE monitor function and of J = dx_phys/dx_comp
-	REAL (pr), DIMENSION (dim, dim, n_w) :: jacobian ! matrix - dx_comp/dx_phys
-	REAL (pr), DIMENSION (dim, n_w, dim) :: functional_rhs
-	INTEGER :: ie, je, ke
-	
-	CALL c_diff_fast (x_phys(1:n_w, 1:dim), du(1:dim,1:n_w,1:dim), du_dummy, j_j, n_w, 1, 10, dim, 1, dim)
-	jacobian = form_curv_jacobian(x_phys, j_j, n_w)
+FUNCTION inverse_matrix (A, N, n_w) ! (Inverse of matrix N*N, N = 1, 2, 3) A[i, :, j] - i rows, j columns, n_w - active wavelets
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: N, n_w
+    REAL (pr), DIMENSION (dim, n_w, dim), INTENT(IN) :: A
+    REAL (pr), DIMENSION (n_w) :: det
+    REAL (pr), DIMENSION (dim, n_w, dim) :: inverse_matrix
+    
+    det = determinant(A, N, n_w)
 
-	! determinants		
-	det_inv_M = determinant (inv_M, dim, n_w)
-	det_J = determinant (du, dim, n_w)
-	
-	DO ie = 1, dim
-		DO je = 1, dim
-			functional_rhs (ie, 1:n_w, je) = gamm*(1-2.0_pr*theta)*dim**(dim*gamm/2.0_pr) &
-											*ABS(det_inv_M (1:n_w) )**( (gamm-1)/2.0_pr )*ABS(det_J (1:n_w))**( -gamm )*du (ie, 1:n_w, je)
-		END DO
-	END DO
-	
-	DO ie = 1, dim
-		DO je = 1, dim
-			DO ke = 1, dim
-				functional_rhs (ie, 1:n_w, je) = functional_rhs (ie, 1:n_w, je) + 2*theta*ABS(det_inv_M (1:n_w))**(-0.5_pr)*inv_M(ie, 1:n_w, ke)*jacobian(ke, je, 1:n_w)
-			END DO
-		END DO
-	END DO
+    IF ( MINVAL( ABS( det ) ) .LT. 1.0e-10_pr ) THEN
+        PRINT *, 'The matrix is singular'
+    END IF
+    
+    IF (N == 1) THEN
+    
+        inverse_matrix(1, :, 1) = 1.0_pr/det
+        
+    END IF
 
-  END FUNCTION functional_rhs
+    IF (N == 2) THEN
+    
+        inverse_matrix(1, :, 1) = A(2, :, 2)/det
+        inverse_matrix(1, :, 2) = -A(1, :, 2)/det
+        
+        inverse_matrix(2, :, 1) = -A(2, :, 1)/det
+        inverse_matrix(2, :, 2) = A(1, :, 1)/det
+        
+    END IF
+    
+    IF (N == 3) THEN
+    
+        inverse_matrix(1, :, 1) = ( A(2, :, 2)*A(3, :, 3) - A(3, :, 2)*A(2, :, 3) )/det
+        inverse_matrix(1, :, 2) = -( A(1, :, 2)*A(3, :, 3) - A(1, :, 3)*A(3, :, 2) )/det
+        inverse_matrix(1, :, 3) = ( A(1, :, 2)*A(2, :, 3) - A(2, :, 2)*A(1, :, 3) )/det
+        
+        inverse_matrix(2, :, 1) = -( A(2, :, 1)*A(3, :, 3) - A(3, :, 1)*A(2, :, 3) )/det
+        inverse_matrix(2, :, 2) = ( A(1, :, 1)*A(3, :, 3) - A(3, :, 1)*A(1, :, 3) )/det
+        inverse_matrix(2, :, 3) = -( A(1, :, 1)*A(2, :, 3) - A(2, :, 1)*A(1, :, 3) )/det
+        
+        inverse_matrix(3, :, 1) = ( A(2, :, 1)*A(3, :, 2) - A(3, :, 1)*A(2, :, 2) )/det
+        inverse_matrix(3, :, 2) = -( A(1, :, 1)*A(3, :, 2) - A(3, :, 1)*A(1, :, 2) )/det
+        inverse_matrix(3, :, 3) = ( A(1, :, 1)*A(2, :, 2) - A(1, :, 2)*A(2, :, 1) )/det
+        
+    END IF
+END FUNCTION inverse_matrix
 
+FUNCTION matrix_product (A, B, N, n_w) ! Form matrix product A*B
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: N, n_w
+    REAL (pr), DIMENSION (dim, n_w, dim), INTENT(IN) :: A,B
+    REAL (pr), DIMENSION (dim, n_w, dim) :: matrix_product
+    INTEGER :: ie, je, ke
+    
+    matrix_product = 0.0_pr
+    DO ie = 1, N
+        DO je = 1, N
+            DO ke = 1, N
+                matrix_product (ie, :, je) = matrix_product (ie, :, je) + A(ie, :, ke)*B(ke, :, je)
+            END DO
+        END DO
+    END DO
+END FUNCTION matrix_product
 
 FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = nwlt -- active wavelets)
     USE precision
@@ -650,7 +750,7 @@ FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = n
     INTEGER :: i, j, k
     REAL (pr), DIMENSION(1:dim,1:n_w,1:dim) :: du, du_dummy
     REAL (pr), DIMENSION(1:n_w)             :: jacobian_det 
-    REAL (pr), DIMENSION(1:dim,1:dim,1:n_w) :: form_curv_jacobian
+    REAL (pr), DIMENSION(1:dim, 1:n_w, 1:dim) :: form_curv_jacobian
     INTEGER :: flag
 
     CALL c_diff_fast (x_phys(1:n_w, 1:dim), du(1:dim,1:n_w,1:dim), du_dummy, j_j, n_w, 1, 10, dim, 1, dim)
@@ -668,17 +768,17 @@ FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = n
         jacobian_det(:) = 1.0_pr/jacobian_det(:) 
       END IF
 
-      form_curv_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
-      form_curv_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
-      form_curv_jacobian(3,1,:) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
+      form_curv_jacobian(1, :, 1) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
+      form_curv_jacobian(2, :, 1) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
+      form_curv_jacobian(3, :, 1) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
 
-      form_curv_jacobian(1,2,:) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
-      form_curv_jacobian(2,2,:) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
-      form_curv_jacobian(3,2,:) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
+      form_curv_jacobian(1, :, 2) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
+      form_curv_jacobian(2, :, 2) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
+      form_curv_jacobian(3, :, 2) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
 
-      form_curv_jacobian(1,3,:) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
-      form_curv_jacobian(2,3,:) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
-      form_curv_jacobian(3,3,:) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
+      form_curv_jacobian(1, :, 3) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
+      form_curv_jacobian(2, :, 3) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
+      form_curv_jacobian(3, :, 3) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
            
     ELSE IF( dim .EQ. 2) THEN
 
@@ -693,11 +793,11 @@ FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = n
         jacobian_det(:) = 1.0_pr/jacobian_det(:) 
       END IF
 
-      form_curv_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
-      form_curv_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
+      form_curv_jacobian(1, :, 1) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
+      form_curv_jacobian(2, :, 1) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
 
-      form_curv_jacobian(1,2,:) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
-      form_curv_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
+      form_curv_jacobian(1, :, 2) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
+      form_curv_jacobian(2, :, 2) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
 
     ELSE IF( dim .EQ. 1) THEN
       flag = 0
@@ -706,7 +806,7 @@ FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = n
       IF ( flag .EQ. 1 ) THEN
         CALL error('Transform Jacobian Determinant is zero.')
       ELSE
-        form_curv_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+        form_curv_jacobian(1, :, 1) =    1.0_pr/du(1,:,1)  
       END IF
     ELSE
       CALL error( 'UNKNOWN DIMENSIONALITY (CURVILINEAR JACOBIAN).' )
