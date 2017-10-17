@@ -1909,12 +1909,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min', u(i,n_den), u(i, n_map(1:dim))
+           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max', u(i,n_den), u(i, n_map(1:dim))
+           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0 ) THEN 
@@ -3078,13 +3078,13 @@ END SUBROUTINE user_initial_conditions
     !END IF
     
     deltamin = MINVAL( deltamin_local(:) )
-    !deltamin_old = deltamin
+    deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
 
-    !IF (deltamin_old == deltamin) THEN
-    !  imin = MINLOC( deltamin_local(:), DIM=1)
-    !  PRINT *, 'par_rank', par_rank, 'deltamin', deltamin_local(imin), u(imin, n_map(1:dim))
-    !END IF
+    IF (deltamin_old == deltamin) THEN
+      imin = MINLOC( deltamin_local(:), DIM=1)
+      PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
+    END IF
     
   END SUBROUTINE determine_deltamin
 
