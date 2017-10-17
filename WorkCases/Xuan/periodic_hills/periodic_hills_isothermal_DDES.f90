@@ -637,7 +637,7 @@ END SUBROUTINE user_initial_conditions
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      IF (.NOT. adiabaticBtm) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -709,7 +709,7 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      IF (.NOT. adiabaticBtm) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -785,7 +785,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                      IF (.NOT. adiabaticBtm) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -957,7 +957,7 @@ END SUBROUTINE user_initial_conditions
     R6 = xyzlimits(2,2)
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords')
+      CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords_btm')
       header_flag = .FALSE.
     END IF
 
@@ -1804,7 +1804,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords')
+      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords_btm')
       header_flag = .FALSE.
     END IF
 
@@ -2486,7 +2486,7 @@ END SUBROUTINE user_initial_conditions
       R6 = xyzlimits(2,2)
 
       IF (header_flag) THEN
-        CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords')
+        CALL bnd_coords_input(R3, R4, n_coords, bnd_coords, 'bnd_coords_btm')
         header_flag = .FALSE.
       END IF
 
@@ -2599,7 +2599,7 @@ END SUBROUTINE user_initial_conditions
     x_phys(:,:) = user_mapping(x, nlocal, t )
 
     IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords')
+      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords_btm')
       header_flag = .FALSE.
     END IF
 
