@@ -107,7 +107,7 @@ MODULE user_case
   REAL (pr) :: Pout   !from read input != 0.9946 !0.9996200_pr/1.0049900_pr !data referred to NASA website
 
   !LOGICAL :: mesh_clustering
-  REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2!, mesh_cluster_param_3
+  REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2, mesh_cluster_param_3
 
   INTEGER :: h_phys_opt ! options flag for h_phys calculation
 
@@ -1204,7 +1204,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm, bnd_coords_top
     INTEGER, SAVE :: n_coords_btm = 0
     INTEGER, SAVE :: n_coords_top = 0
-    REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr, R7=0.0_pr, R8=0.0_pr!, R9=0.0_pr, R10=0.0_pr
+    REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr, R7=0.0_pr, R8=0.0_pr, R9=0.0_pr, R10=0.0_pr
 
     REAL (pr) :: btm_local, top_local
 
@@ -1237,12 +1237,12 @@ END SUBROUTINE user_initial_conditions
       CALL bnd_coords_input(R3, R4, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
       CALL bnd_coords_input(R3, R4, n_coords_top, bnd_coords_top, 'bnd_coords_top')
       nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-      tmp_int = nxyz_j_mx(1)*1/2 !19/32 !dividing point for mesh clustering in x direction, i.e. located at 19/32 (user defined) of the total points in non-adapitve index
-      R7 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int-1),pr) + R1
+      tmp_int = nxyz_j_mx(1)*19/32 !1/2 !19/32 !dividing point for mesh clustering in x direction, i.e. located at 19/32 (user defined) of the total points in non-adapitve index
+      R7 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
       R8 = 0.7_pr !dividing point's x-coordinate in physical domain, i.e. around the separation region (x=0.7, user defined) of the hump
-      !tmp_int = nxyz_j_mx(1)*3/8 !dividing point for mesh clustering in x direction, i.e. located at 3/8 (user defined) of the total points in non-adapitve index
-      !R9 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int-1),pr) + R1
-      !R10 = 0.0_pr !dividing point's x-coordinate in physical domain, i.e. the leading edge (x=0.0, user defined) of the hump
+      tmp_int = nxyz_j_mx(1)*3/8 !dividing point for mesh clustering in x direction, i.e. located at 3/8 (user defined) of the total points in non-adapitve index
+      R9 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
+      R10 = 0.0_pr !dividing point's x-coordinate in physical domain, i.e. the leading edge (x=0.0, user defined) of the hump
       header_flag = .FALSE.
     END IF
 
@@ -1266,15 +1266,15 @@ END SUBROUTINE user_initial_conditions
                           IF (user_mapping(i_bnd, 1) .GE. R7) THEN
                             frac = (user_mapping(i_bnd, 1) - R7) / (R2 - R7)
                             user_mapping(i_bnd, 1) = (1.0_pr + TANH(mesh_cluster_param_1 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_1) + 1.0e-10_pr)) * (R4 - R8) + R8
-                          !ELSE IF (user_mapping(i_bnd, 1) .GE. R9 .AND. user_mapping(i_bnd, 1) .LT. R7) THEN
-                          !  frac = (user_mapping(i_bnd, 1) - R9) / (R7 - R9)
-                          !  user_mapping(i_bnd, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           !ELSE
-                          !  frac = (R9 - user_mapping(i_bnd, 1)) / (R9 - R1)
-                          !  user_mapping(i_bnd, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
+                          !  frac = (R7 - user_mapping(i_bnd, 1)) / (R7 - R1)
+                          !  user_mapping(i_bnd, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                          ELSE IF (user_mapping(i_bnd, 1) .GE. R9 .AND. user_mapping(i_bnd, 1) .LT. R7) THEN
+                            frac = (user_mapping(i_bnd, 1) - R9) / (R7 - R9)
+                            user_mapping(i_bnd, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           ELSE
-                            frac = (R7 - user_mapping(i_bnd, 1)) / (R7 - R1)
-                            user_mapping(i_bnd, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                            frac = (R9 - user_mapping(i_bnd, 1)) / (R9 - R1)
+                            user_mapping(i_bnd, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
                           END IF
                         ELSE
                           frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
@@ -1298,15 +1298,15 @@ END SUBROUTINE user_initial_conditions
                           IF (user_mapping(i_bnd, 1) .GE. R7) THEN
                             frac = (user_mapping(i_bnd, 1) - R7) / (R2 - R7)
                             user_mapping(i_bnd, 1) = (1.0_pr + TANH(mesh_cluster_param_1 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_1) + 1.0e-10_pr)) * (R4 - R8) + R8
-                          !ELSE IF (user_mapping(i_bnd, 1) .GE. R9 .AND. user_mapping(i_bnd, 1) .LT. R7) THEN
-                          !  frac = (user_mapping(i_bnd, 1) - R9) / (R7 - R9)
-                          !  user_mapping(i_bnd, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           !ELSE
-                          !  frac = (R9 - user_mapping(i_bnd, 1)) / (R9 - R1)
-                          !  user_mapping(i_bnd, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
+                          !  frac = (R7 - user_mapping(i_bnd, 1)) / (R7 - R1)
+                          !  user_mapping(i_bnd, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                          ELSE IF (user_mapping(i_bnd, 1) .GE. R9 .AND. user_mapping(i_bnd, 1) .LT. R7) THEN
+                            frac = (user_mapping(i_bnd, 1) - R9) / (R7 - R9)
+                            user_mapping(i_bnd, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           ELSE
-                            frac = (R7 - user_mapping(i_bnd, 1)) / (R7 - R1)
-                            user_mapping(i_bnd, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                            frac = (R9 - user_mapping(i_bnd, 1)) / (R9 - R1)
+                            user_mapping(i_bnd, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
                           END IF
                         ELSE
                           frac = (user_mapping(i_bnd, 1) - R1) / (R2 - R1)
@@ -1330,15 +1330,15 @@ END SUBROUTINE user_initial_conditions
                           IF (user_mapping(i_internal, 1) .GE. R7) THEN
                             frac = (user_mapping(i_internal, 1) - R7) / (R2 - R7)
                             user_mapping(i_internal, 1) = (1.0_pr + TANH(mesh_cluster_param_1 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_1) + 1.0e-10_pr)) * (R4 - R8) + R8
-                          !ELSE IF (user_mapping(i_internal, 1) .GE. R9 .AND. user_mapping(i_internal, 1) .LT. R7) THEN
-                          !  frac = (user_mapping(i_internal, 1) - R9) / (R7 - R9)
-                          !  user_mapping(i_internal, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           !ELSE
-                          !  frac = (R9 - user_mapping(i_internal, 1)) / (R9 - R1)
-                          !  user_mapping(i_internal, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
+                          !  frac = (R7 - user_mapping(i_internal, 1)) / (R7 - R1)
+                          !  user_mapping(i_internal, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                          ELSE IF (user_mapping(i_internal, 1) .GE. R9 .AND. user_mapping(i_internal, 1) .LT. R7) THEN
+                            frac = (user_mapping(i_internal, 1) - R9) / (R7 - R9)
+                            user_mapping(i_internal, 1) = (0.5_pr + 0.5_pr * TANH( mesh_cluster_param_2 * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * mesh_cluster_param_2  ) + 1.0e-10_pr )) * (R8 - R10) + R10
                           ELSE
-                            frac = (R7 - user_mapping(i_internal, 1)) / (R7 - R1)
-                            user_mapping(i_internal, 1) = R8 - (1.0_pr + TANH(mesh_cluster_param_2 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_2) + 1.0e-10_pr)) * (R8 - R3)
+                            frac = (R9 - user_mapping(i_internal, 1)) / (R9 - R1)
+                            user_mapping(i_internal, 1) = R10 - (1.0_pr + TANH(mesh_cluster_param_3 * (frac - 1.0_pr))/ (TANH(mesh_cluster_param_3) + 1.0e-10_pr)) * (R10 - R3)
                           END IF
                         ELSE
                           frac = (user_mapping(i_internal, 1) - R1) / (R2 - R1)
@@ -1625,7 +1625,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param_0', mesh_cluster_param_0, 'stop',' mesh_cluster_param_0: Mesh clustering parameter for curvilinear stretching in boundary layers')
     call input_real ('mesh_cluster_param_1', mesh_cluster_param_1, 'stop',' mesh_cluster_param_1: Mesh clustering parameter for curvilinear stretching in x-direction downstream of trailing edge')
     call input_real ('mesh_cluster_param_2', mesh_cluster_param_2, 'stop',' mesh_cluster_param_2: Mesh clustering parameter for curvilinear stretching in x-direction between leading and trailing edges')
-    !call input_real ('mesh_cluster_param_3', mesh_cluster_param_3, 'stop',' mesh_cluster_param_3: Mesh clustering parameter for curvilinear stretching in x-direction upstream of leading edge')
+    call input_real ('mesh_cluster_param_3', mesh_cluster_param_3, 'stop',' mesh_cluster_param_3: Mesh clustering parameter for curvilinear stretching in x-direction upstream of leading edge')
 
     h_phys_opt = 0
     call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 0 - get h_phys using curvilinear jacobian; 1 - get h_phys using non-adaptive indices')
