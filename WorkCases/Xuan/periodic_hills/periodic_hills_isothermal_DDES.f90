@@ -2076,9 +2076,17 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max ) THEN 
       IF (user_DDES) THEN
         CALL nearest_wall_dist(nwlt, distance_t)
+        IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+        ALLOCATE( distw_t(1:nwlt) )
+        distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
         !CALL get_local_h_phys (nwlt, h_phys)
         h_phys = 0.0_pr
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
         !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
@@ -2087,8 +2095,16 @@ END SUBROUTINE user_initial_conditions
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
         CALL nearest_wall_dist(nwlt, distance_t)
+        IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+        ALLOCATE( distw_t(1:nwlt) )
+        distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
         CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
         !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
