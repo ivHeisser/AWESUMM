@@ -1,0 +1,3 @@
+all:
+	doxygen AWESUM.cfg
+
