@@ -1621,11 +1621,16 @@ END SUBROUTINE user_initial_conditions
      
     ! mesh stretching
 
+    clusterInX = .FALSE.
+    call input_logical ('clusterInX',clusterInX,'default', 'clusterInX: T to use cluster mesh along X direction' )
+
     !call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
     call input_real ('mesh_cluster_param_0', mesh_cluster_param_0, 'stop',' mesh_cluster_param_0: Mesh clustering parameter for curvilinear stretching in boundary layers')
+    IF (clusterInX) THEN
     call input_real ('mesh_cluster_param_1', mesh_cluster_param_1, 'stop',' mesh_cluster_param_1: Mesh clustering parameter for curvilinear stretching in x-direction downstream of trailing edge')
     call input_real ('mesh_cluster_param_2', mesh_cluster_param_2, 'stop',' mesh_cluster_param_2: Mesh clustering parameter for curvilinear stretching in x-direction between leading and trailing edges')
     call input_real ('mesh_cluster_param_3', mesh_cluster_param_3, 'stop',' mesh_cluster_param_3: Mesh clustering parameter for curvilinear stretching in x-direction upstream of leading edge')
+    END IF
 
     h_phys_opt = 0
     call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 0 - get h_phys using curvilinear jacobian; 1 - get h_phys using non-adaptive indices')
@@ -1638,9 +1643,6 @@ END SUBROUTINE user_initial_conditions
 
     adiabatic = .FALSE.
     call input_logical ('adiabatic',adiabatic,'default', 'adiabatic: T to use adiabatic BC, F to use isothermal BC (particularly for the bottom wall)' )
-
-    clusterInX = .FALSE.
-    call input_logical ('clusterInX',clusterInX,'default', 'clusterInX: T to use cluster mesh along X direction' )
 
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )

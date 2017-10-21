@@ -2077,7 +2077,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
-    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag!, d2u_diag_aux
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, d2u_diag_aux
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij  ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
@@ -2182,40 +2182,41 @@ CONTAINS
           END DO
        END IF
 
-       !d2u_diag_aux = d2u_diag
-       !!Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       !IF (adiabaticBtm) THEN
+       d2u_diag_aux = d2u_diag
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm) THEN
 
-       !   IF (header_flag) THEN
-       !     CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-       !     header_flag = .FALSE.
-       !   END IF
+          IF (header_flag) THEN
+            CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+            IF (par_rank .EQ. 0) PRINT *, 'check point 2'
+            header_flag = .FALSE.
+          END IF
 
-       !   DO j = 1, j_lev
-       !      i_p_face(0) = 1
-       !      DO i=1,dim
-       !         i_p_face(i) = i_p_face(i-1)*3
-       !      END DO
-       !      DO face_type = 0, 3**dim - 1
-       !         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       !         IF( face(2) == -1 ) THEN                !adiabatic bottom wall
-       !            DO wlt_type = MIN(j-1,1),2**dim-1
-       !               DO j_df = j, j_lev
-       !                  DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-       !                     i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-       !                       normal_dir = 0.0_pr
-       !                       imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-       !                       normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-       !                       d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+                              normal_dir = 0.0_pr
+                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                              d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
 
-       !                  END DO
-       !               END DO
-       !            END DO
-       !         END IF
-       !      END DO
-       !   END DO
-       !END IF
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
 
     ! momentum
     DO i = 1, dim
@@ -2229,8 +2230,8 @@ CONTAINS
     shift=(n_eng-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
 !                                    + cp_in(Nspec)/C6_RANS*F_compress*mu_t(:,1)/u_prev(:,n_den)*SUM(d2u_diag(:,:),DIM=2)
-                                    + cp_in(Nspec)/cv_in(Nspec)/C6_RANS/u_prev(:,n_den)*mu_t(:,1)*SUM(d2u_diag(:,:),DIM=2)
-                                    !+ cp_in(Nspec)/cv_in(Nspec)/C6_RANS/u_prev(:,n_den)*mu_t(:,1)*SUM(d2u_diag_aux(:,:),DIM=2)
+                                    !+ cp_in(Nspec)/cv_in(Nspec)/C6_RANS/u_prev(:,n_den)*mu_t(:,1)*SUM(d2u_diag(:,:),DIM=2)
+                                    + cp_in(Nspec)/cv_in(Nspec)/C6_RANS/u_prev(:,n_den)*mu_t(:,1)*SUM(d2u_diag_aux(:,:),DIM=2)
 
     ! turbulence energy
     shift=(n_var_K-1)*ng
@@ -2272,7 +2273,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
-    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag!, d2u_diag_aux
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, d2u_diag_aux
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij !, S_ij,   ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
@@ -2474,40 +2475,41 @@ CONTAINS
           END DO
        END IF
 
-       !d2u_diag_aux = d2u_diag
-       !!Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       !IF (adiabaticBtm) THEN
+       d2u_diag_aux = d2u_diag
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm) THEN
 
-       !   IF (header_flag) THEN
-       !     CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-       !     header_flag = .FALSE.
-       !   END IF
+          IF (header_flag) THEN
+            CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+            IF (par_rank .EQ. 0) PRINT *, 'check point 2'
+            header_flag = .FALSE.
+          END IF
 
-       !   DO j = 1, j_lev
-       !      i_p_face(0) = 1
-       !      DO i=1,dim
-       !         i_p_face(i) = i_p_face(i-1)*3
-       !      END DO
-       !      DO face_type = 0, 3**dim - 1
-       !         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       !         IF( face(2) == -1 ) THEN                !adiabatic bottom wall
-       !            DO wlt_type = MIN(j-1,1),2**dim-1
-       !               DO j_df = j, j_lev
-       !                  DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-       !                     i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-       !                       normal_dir = 0.0_pr
-       !                       imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-       !                       normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-       !                       d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+                              normal_dir = 0.0_pr
+                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                              d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
 
-       !                  END DO
-       !               END DO
-       !            END DO
-       !         END IF
-       !      END DO
-       !   END DO
-       !END IF
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
 
     ! momentum
     DO i = 1, dim
@@ -2519,8 +2521,8 @@ CONTAINS
     ! energy
     shift=(n_eng-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                    + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
-                                    !+ cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag_aux(:,:),DIM=2)
+                                    !+ cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
+                                    + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag_aux(:,:),DIM=2)
 
     ! mu_til
     shift=(n_var_MT-1)*ng
