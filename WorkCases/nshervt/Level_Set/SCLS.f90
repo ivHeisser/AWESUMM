@@ -27,7 +27,8 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
-  INTEGER n_var_ctrl
+  INTEGER n_var_phiA
+  INTEGER n_var_phiC
   INTEGER n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
@@ -87,12 +88,14 @@ CONTAINS
 
 
     CALL register_var( var_name='phi', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
-    CALL register_var( var_name='ctrl', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='phiA', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='phiC', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
     CALL setup_mapping()
 
     n_var_phi = get_index('phi')
-    n_var_ctrl = get_index('ctrl')
+    n_var_phiA = get_index('phiA')
+    n_var_phiC = get_index('phiC')
 
     ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
@@ -209,7 +212,8 @@ CONTAINS
              u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
           END DO
 
-          u(:,n_var_ctrl) = u(:,1)
+          u(:,n_var_phiA) = u(:,1)
+          u(:,n_var_phiC) = max(u(:,1), u(:,2))
 
        ELSEIF (test_no ==2) THEN
           !-- Zalesak's Disk
@@ -294,7 +298,7 @@ CONTAINS
              u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
           END DO
 
-          u(:,n_var_ctrl) = u(:,1)
+          u(:,n_var_phiA) = u(:,1)
 
        END IF
 
@@ -639,8 +643,8 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    !  REAL (pr)::l                
-
+    !  REAL (pr)::l
+    REAL (pr) :: Sa, Sc, sym_err 
     !===============================
     REAL (pr), SAVE             :: area
     !==============================================
@@ -651,11 +655,33 @@ CONTAINS
     !PRINT * ,'area_txt=', area_txt
     if (area_plot==.True.) then
 
-       CALL area_calc (u, area)
+       CALL area_calc (u, 1, area)
+       CALL area_calc (u, 2, Sa)
+       CALL area_calc (u, 3, Sc)
+       
+       sym_err = 2.0_pr* Sc-Sa-area
 
        IF (par_rank==0) then
-          OPEN(UNIT=1,FILE="Zal_plot_7.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          OPEN(UNIT=1,FILE="area_stat.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
           WRITE (UNIT=1, FMT=* ), area, t!,l
+          CLOSE(1)
+       end if
+
+       IF (par_rank==0) then
+          OPEN(UNIT=1,FILE="area_stat_Sa.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          WRITE (UNIT=1, FMT=* ), Sa, t!,l
+          CLOSE(1)
+       end if
+
+       ! IF (par_rank==0) then
+       !    OPEN(UNIT=1,FILE="area_stat_Sc.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       !    WRITE (UNIT=1, FMT=* ), Sc, t!,l
+       !    CLOSE(1)
+       ! end if
+
+       IF (par_rank==0) then
+          OPEN(UNIT=1,FILE="sym_err_stat.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          WRITE (UNIT=1, FMT=* ), sym_err, t!,l
           CLOSE(1)
        end if
 
@@ -764,7 +790,7 @@ END SUBROUTINE user_stats
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     ! DO i =1, nwlt
-    !    u(i,n_var_ctrl) = 10.0_pr
+    !    u(i,n_var_phiA) = 10.0_pr
     ! END DO
 
   END SUBROUTINE user_additional_vars
@@ -936,10 +962,20 @@ END SUBROUTINE user_stats
        ! vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))
     end if
 
+          ! u(:,n_var_phiC) = max(u(:,1), u(:,n_var_pressurephiA………phiA)) 
+
+
   END SUBROUTINE user_pre_process
 
   SUBROUTINE user_post_process
     IMPLICIT NONE
+    INTEGER :: i
+
+    DO i =1, nwlt
+       u(i,2)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-1.0000e-02)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-1.0000e-02))))**2))/(2.0_pr*LS_eps))+1.0_pr)
+    END DO
+
+    u(:,3)=max(u(:,1),u(:,2))
 
   END SUBROUTINE user_post_process
 
@@ -1245,29 +1281,30 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE user_bufferfunc_eric
 
-  SUBROUTINE user_cal_LS_area (u, area)
-    !--Calculates level set shape area
-    USE parallel
-    IMPLICIT NONE
+  ! SUBROUTINE user_cal_LS_area (u, area)
+  !   !--Calculates level set shape area
+  !   USE parallel
+  !   IMPLICIT NONE
 
-    REAL (pr), DIMENSION (nwlt) :: area_nodes
-    REAL (pr), INTENT (OUT) :: area
-    REAL (pr), DIMENSION (nwlt) :: area_n
-    REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN)  :: u
+  !   REAL (pr), DIMENSION (nwlt) :: area_nodes
+  !   REAL (pr), INTENT (OUT) :: area
+  !   REAL (pr), DIMENSION (nwlt) :: area_n
+  !   REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN)  :: u
 
-    area_nodes(:)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
+  !   area_nodes(:)=0.5_pr+0.5_pr*sign(1.0_pr,(u(:,1)-0.5_pr))
 
-    area_n(:)=dA(:)*area_nodes(:)
+  !   area_n(:)=dA(:)*area_nodes(:)
 
-    area = SUM(area_n(:))
-    CALL parallel_global_sum( REAL=area )    
+  !   area = SUM(area_n(:))
+  !   CALL parallel_global_sum( REAL=area )    
 
-  END SUBROUTINE user_cal_LS_area
+  ! END SUBROUTINE user_cal_LS_area
 
-  SUBROUTINE area_calc(u, area)
+  SUBROUTINE area_calc(u, k, area)
     !   USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN)  :: u
+    INTEGER, INTENT (IN)  :: k
     REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: D1, D2, D3, D4
     REAL (pr), ALLOCATABLE, DIMENSION (:) :: C1, C2, C3, C4
 
@@ -1333,9 +1370,9 @@ END SUBROUTINE user_stats
 
           !--ind_vec indices: 1=i00, 2=i10, 3=i01, 4=i11
 
-          IF (MINVAL(u(ind_vec(1:4),1)) .GE. 0.5_pr) THEN !OLEG 0.5 level should be included
+          IF (MINVAL(u(ind_vec(1:4),k)) .GE. 0.5_pr) THEN !OLEG 0.5 level should be included
              area=area+1.0_pr
-          ELSE IF (MAXVAL(u(ind_vec(1:4),1)) .LT. 0.5_pr) THEN
+          ELSE IF (MAXVAL(u(ind_vec(1:4),k)) .LT. 0.5_pr) THEN
           ELSE
              !--uncomment bicubic stuff when calling bicubic
              ! CALL bicubic (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), C1, C2, C3, C4, n_res)

@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex.'
+file_gen = 'Circ.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -28,8 +28,8 @@ do_Sequential_run       = F
 
 dimension = 2	                   #  dim (2,3), # of dimensions
 
-coord_min = -0.5, -0.5       #  XMIN, YMIN, ZMIN, etc
-coord_max = 0.5, 0.5   	   #  XMAX, YMAX, ZMAX, etc
+coord_min = -0.75, -0.75       #  XMIN, YMIN, ZMIN, etc
+coord_max = 0.75, 0.75   	   #  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02	   # XMINzone, etc
 coord_zone_max = 5e+02, 5e+02	   # XMAXzone, etc
@@ -65,12 +65,12 @@ scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*sc
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 2             	#  J_MN
-J_MX = 7          	#  J_MX
-j_mn_init = 2           #  J_mn_init force J_mn == J_INIT while adapting to IC
+J_MN = 4             	#  J_MN
+J_MX = 4          	#  J_MX
+j_mn_init = 4           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
-M_vector = 8, 8  	#  Mx, etc
+M_vector = 10, 10  	#  Mx, etc
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -175,7 +175,7 @@ domain_imbalance_tol = 0.9,0.8,0.90
 
 
 #------------- Level Set
-LS_delta = 0.9          #  interface thickness parameter divided by dx
+LS_delta = 1.2          #  interface thickness parameter divided by dx
 
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 
@@ -197,7 +197,7 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 
-test_no   = 3      # 1= Circle, 2= Zalesak, 3= Vortex
+test_no   = 1      # 1= Circle, 2= Zalesak, 3= Vortex
 myT       = 3.4 	   # Vortex test time period
-area_plot = F      # area_plot: T to calculate area
-                   # area_txt = 'Circ'  # save plot text file name
+area_plot = T      # area_plot: T to calculate area
+                   # area_txt = 'Circ_noLS'  # save plot text file name
