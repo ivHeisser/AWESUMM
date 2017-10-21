@@ -1810,13 +1810,13 @@ CONTAINS
 
 
          tmpf(:,1) = (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,1)))
-         psiSqr(:,1) = tmpf(:,1) / (fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)))
+         psiSqr(:,1) = tmpf(:,1) / MAX(fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)), floor)
 
          tmpf(:,2) = - C0_RANS/(C_w1*C3_RANS**2*f_w_star) * (ft2(:,2)-ft2(:,2)*fv2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,2))
          WHERE(1.0_pr-ft2(:,1) < 1.0e-10_pr)
-           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / fv1(:,1)**2
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / MAX(fv1(:,1), floor) **2
          ELSEWHERE
-           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / fv1(:,1)**2*(1.0_pr-ft2(:,1))**2
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / MAX(fv1(:,1),floor)**2*(1.0_pr-ft2(:,1))**2
          ENDWHERE
          psiSqr(:,2) = MAX(0.0_pr, SIGN(1.0_pr, (100.0_pr-psiSqr(:,1)))) * psiSqr(:,2)
          psiSqr(:,1) = MIN(100.0_pr, psiSqr(:,1))
@@ -1827,6 +1827,10 @@ CONTAINS
            distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
          ENDWHERE
 
+         CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         CALL print_extrema(rd(:,2), ng, 'rd_p')
+         CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
          CALL print_extrema(distw_p(:), ng, 'distw_p')
        
        END IF
@@ -2400,18 +2404,18 @@ CONTAINS
          fd(:,1) = 1.0_pr - TANH((8.0_pr*rd(:,1))**3)
 
          rd(:,2) = ( (fv1(:,1) + fv1(:,2)*u_prev(:,n_var_MT)) / u_prev(:,n_den) ) &
-                   / MAX(SQRT(gradUsqr(:)) / (C3_RANS**2*distw_t(:)**2), floor)
+                   / MAX( SQRT(gradUsqr(:)), floor ) / (C3_RANS**2*distw_t(:)**2)
          fd(:,2) = -(1.0_pr - TANH((8.0_pr*rd(:,1))**3)**2) * (8.0_pr**3*3.0_pr*rd(:,1)**2) * rd(:,2)
 
 
          tmpf(:,1) = (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,1)))
-         psiSqr(:,1) = tmpf(:,1) / (fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)))
+         psiSqr(:,1) = tmpf(:,1) / MAX(fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)), floor)
 
          tmpf(:,2) = - C0_RANS/(C_w1*C3_RANS**2*f_w_star) * (ft2(:,2)-ft2(:,2)*fv2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,2))
          WHERE(1.0_pr-ft2(:,1) < 1.0e-10_pr)
-           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / fv1(:,1)**2
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / MAX(fv1(:,1), floor)**2
          ELSEWHERE
-           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / fv1(:,1)**2*(1.0_pr-ft2(:,1))**2
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / MAX(fv1(:,1), floor)**2*(1.0_pr-ft2(:,1))**2
          ENDWHERE
          psiSqr(:,2) = MAX(0.0_pr, SIGN(1.0_pr, (100.0_pr-psiSqr(:,1)))) * psiSqr(:,2)
          psiSqr(:,1) = MIN(100.0_pr, psiSqr(:,1))
@@ -2422,6 +2426,10 @@ CONTAINS
            distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
          ENDWHERE
        
+         CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         CALL print_extrema(rd(:,2), ng, 'rd_p')
+         CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
          CALL print_extrema(distw_p(:), ng, 'distw_p_diag')
        
        END IF
@@ -2809,7 +2817,7 @@ CONTAINS
 
       ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
-      psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+      psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/MAX(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:)), 1.0e-12) ) )
 
 !      chi_max = MAXVAL( chi(:) )
 !      chi_min = MINVAL( chi(:) )
@@ -2852,7 +2860,7 @@ CONTAINS
 
       ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
-      cal_psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+      cal_psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/MAX(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:)), 1.0e-12) ) )
 
 !      chi_max = MAXVAL( chi(:) )
 !      chi_min = MINVAL( chi(:) )
