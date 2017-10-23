@@ -121,8 +121,8 @@ MODULE user_case
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
   LOGICAL :: init_rans
-  LOGICAL :: slipBC 
-  LOGICAL :: adiabatic
+  !LOGICAL :: slipBC    
+  LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
   LOGICAL :: clusterInX
   LOGICAL :: tvInflow !time varying inflow
   LOGICAL :: viscousTop
@@ -671,6 +671,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
+    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -686,6 +688,10 @@ END SUBROUTINE user_initial_conditions
     eshift    = nlocal*(n_eng-1)
 
     !CALL determine_deltamin(nlocal,delta_min)
+
+    !if Neuman BC are used, need to call 
+    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -761,7 +767,7 @@ END SUBROUTINE user_initial_conditions
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      IF (.NOT. adiabaticBtm) & 
+                      IF (.NOT. adiabaticBtm .AND. .NOT. adiabatic) & 
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
@@ -795,6 +801,33 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
+    !Adiabatic boundary conditions - using Neumann BC approximation
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+                   IF(ie == n_den) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+                   ELSE IF(ie == n_eng) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
   END SUBROUTINE user_algebraic_BC
 
 
@@ -804,6 +837,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -818,6 +852,10 @@ END SUBROUTINE user_initial_conditions
 
     !BC for both 2D and 3D cases
     INTEGER :: lowvar, highvar
+
+    !if Neuman BC are used, need to call 
+    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     denshift = nlocal*(n_den-1)
     velshift  = nlocal*(n_mom(1:dim)-1)
@@ -895,7 +933,7 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm) & 
+                      IF (.NOT. adiabaticBtm .AND. .NOT. adiabatic) & 
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
@@ -921,6 +959,33 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    !Adiabatic boundary conditions - using Neumann BC approximation
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+                   IF(ie == n_den) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
+                   ELSE IF(ie == n_eng) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
                    END IF
                 END IF
              END IF
@@ -1002,10 +1067,6 @@ END SUBROUTINE user_initial_conditions
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        STOP
     END IF 
-
-    !if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1105,7 +1166,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm) & 
+                      IF (.NOT. adiabaticBtm .AND. .NOT. adiabatic) & 
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
@@ -1160,6 +1221,33 @@ END SUBROUTINE user_initial_conditions
                       ELSE
                         rhs(shift+iloc(1:nloc)) = mutil_init                   ! freestream level
                       END IF
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    !Adiabatic boundary conditions - using Neumann BC approximation
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+                   IF(ie == n_den) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   ELSE IF(ie == n_eng) THEN
+                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
+                        rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
                 END IF
              END IF
@@ -1638,11 +1726,11 @@ END SUBROUTINE user_initial_conditions
     init_rans = .FALSE.
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
 
-    slipBC= .FALSE.
-    call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC by correcting velocity components, F to use Neumann BC for all variables (particularly for the top wall). All operations in algebraic BC subroutines.' )
+    !slipBC= .FALSE.
+    !call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC by correcting velocity components, F to use Neumann BC for all variables. (Particularly for the top wall.) All operations in algebraic BC subroutines.' )
 
     adiabatic = .FALSE.
-    call input_logical ('adiabatic',adiabatic,'default', 'adiabatic: T to use adiabatic BC, F to use isothermal BC (particularly for the bottom wall)' )
+    call input_logical ('adiabatic',adiabatic,'default', 'adiabatic: T to use adiabatic BC (imposes algebraic BC on the bottom wall). If F for both this flag and adiabaticBtm, imposes isothermal BC using algebraic BC.' )
 
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )

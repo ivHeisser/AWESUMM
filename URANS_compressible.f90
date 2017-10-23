@@ -2183,40 +2183,39 @@ CONTAINS
        END IF
 
        d2u_diag_aux = d2u_diag
-       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       IF (adiabaticBtm) THEN
+       !!Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       !IF (adiabaticBtm) THEN
 
-          IF (header_flag) THEN
-            CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-            IF (par_rank .EQ. 0) PRINT *, 'check point 2'
-            header_flag = .FALSE.
-          END IF
+       !   IF (header_flag) THEN
+       !     CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+       !     header_flag = .FALSE.
+       !   END IF
 
-          DO j = 1, j_lev
-             i_p_face(0) = 1
-             DO i=1,dim
-                i_p_face(i) = i_p_face(i-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
-                   DO wlt_type = MIN(j-1,1),2**dim-1
-                      DO j_df = j, j_lev
-                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+       !   DO j = 1, j_lev
+       !      i_p_face(0) = 1
+       !      DO i=1,dim
+       !         i_p_face(i) = i_p_face(i-1)*3
+       !      END DO
+       !      DO face_type = 0, 3**dim - 1
+       !         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !         IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+       !            DO wlt_type = MIN(j-1,1),2**dim-1
+       !               DO j_df = j, j_lev
+       !                  DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+       !                     i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                              normal_dir = 0.0_pr
-                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-                              d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+       !                       normal_dir = 0.0_pr
+       !                       imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+       !                       normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+       !                       d2u_diag_aux(i_bnd,2) = d2u_diag(i_bnd,2)/du_diag(i_bnd,2)*(-du_diag(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2))) !nx*dT'/dx+ny*dT'/dy=0
 
-                         END DO
-                      END DO
-                   END DO
-                END IF
-             END DO
-          END DO
-       END IF
+       !                  END DO
+       !               END DO
+       !            END DO
+       !         END IF
+       !      END DO
+       !   END DO
+       !END IF
 
     ! momentum
     DO i = 1, dim
@@ -2476,40 +2475,39 @@ CONTAINS
        END IF
 
        d2u_diag_aux = d2u_diag
-       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       IF (adiabaticBtm) THEN
+       !!Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       !IF (adiabaticBtm) THEN
 
-          IF (header_flag) THEN
-            CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-            IF (par_rank .EQ. 0) PRINT *, 'check point 2'
-            header_flag = .FALSE.
-          END IF
+       !   IF (header_flag) THEN
+       !     CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+       !     header_flag = .FALSE.
+       !   END IF
 
-          DO j = 1, j_lev
-             i_p_face(0) = 1
-             DO i=1,dim
-                i_p_face(i) = i_p_face(i-1)*3
-             END DO
-             DO face_type = 0, 3**dim - 1
-                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
-                   DO wlt_type = MIN(j-1,1),2**dim-1
-                      DO j_df = j, j_lev
-                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+       !   DO j = 1, j_lev
+       !      i_p_face(0) = 1
+       !      DO i=1,dim
+       !         i_p_face(i) = i_p_face(i-1)*3
+       !      END DO
+       !      DO face_type = 0, 3**dim - 1
+       !         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !         IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+       !            DO wlt_type = MIN(j-1,1),2**dim-1
+       !               DO j_df = j, j_lev
+       !                  DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+       !                     i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                              normal_dir = 0.0_pr
-                              imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-                              normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-                              d2u_diag_aux(i_bnd,2) = -d2u_diag_aux(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+       !                       normal_dir = 0.0_pr
+       !                       imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+       !                       normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+       !                       d2u_diag_aux(i_bnd,2) = d2u_diag(i_bnd,2)/du_diag(i_bnd,2)*(-du_diag(i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2))) !nx*dT'/dx+ny*dT'/dy=0
 
-                         END DO
-                      END DO
-                   END DO
-                END IF
-             END DO
-          END DO
-       END IF
+       !                  END DO
+       !               END DO
+       !            END DO
+       !         END IF
+       !      END DO
+       !   END DO
+       !END IF
 
     ! momentum
     DO i = 1, dim
