@@ -1827,11 +1827,11 @@ CONTAINS
            distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
          ENDWHERE
 
-         CALL print_extrema(rd(:,1), ng, 'rd_prev')
-         CALL print_extrema(rd(:,2), ng, 'rd_p')
-         CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
-         CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
-         CALL print_extrema(distw_p(:), ng, 'distw_p')
+         !CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         !CALL print_extrema(rd(:,2), ng, 'rd_p')
+         !CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         !CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
+         !CALL print_extrema(distw_p(:), ng, 'distw_p')
        
        END IF
 
@@ -2426,11 +2426,11 @@ CONTAINS
            distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
          ENDWHERE
        
-         CALL print_extrema(rd(:,1), ng, 'rd_prev')
-         CALL print_extrema(rd(:,2), ng, 'rd_p')
-         CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
-         CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
-         CALL print_extrema(distw_p(:), ng, 'distw_p_diag')
+         !CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         !CALL print_extrema(rd(:,2), ng, 'rd_p')
+         !CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         !CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
+         !CALL print_extrema(distw_p(:), ng, 'distw_p_diag')
        
        END IF
 
