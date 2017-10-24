@@ -8,7 +8,7 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 LOCALOPT = -g
 
 # Define rule to make f90 files
-%.o :: $(TOP)%.f90
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 # Define list of all object files to be made

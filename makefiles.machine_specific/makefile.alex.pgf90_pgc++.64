@@ -22,6 +22,10 @@ MPIINC  =	-I /opt/pgi/linux86-64/2017/mpi/openmpi-1.10.2/include/
 MPILIB  =	-L /opt/pgi/linux86-64/2017/mpi/openmpi-1.10.2/lib -Wl,-rpath -Wl,/opt/pgi/linux86-64/2017/mpi/openmpi-1.10.2/lib/openmpi/ -Wl,--enable-new-dtags -L/opt/pgi/linux86-64/2017/mpi/openmpi-1.10.2/lib/openmpi -lmpi_usempif08 -lmpi_usempi_ignore_tkr -lmpi_mpifh -lmpi -lopen-rte -lopen-pal -lm -lnuma -ldl -lrt -L /opt/pgi/linux86-64/2017/mpi/openmpi-1.10.2/lib/ -libverbs -lrdmacm -lutil
 MPIFLAGS=	-DMULTIPROC
 
+# Google tests library
+GTESTINCFLAG = -I/opt/gtest/include
+GTESTLIBFLAG = -L/opt/gtest/lib -lgtest
+
 
 ############################
 BINDIR	=	#/opt/pgi/linux86-64/17.4/bin/

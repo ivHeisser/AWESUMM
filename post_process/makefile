@@ -7,7 +7,7 @@ include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 # Define rule to make .o and .cc.o files
-%.o :: ../%.f90
+%.o : ../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
 %.cc.o : ../C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@

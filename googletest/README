@@ -1,0 +1,16 @@
+#
+# Google C++ tests
+#
+
+ Provide the path to Google tests library and includes
+ in your machine specific makefile.
+ Compile with 'gmake' from this or with 'gmake gtest' directory
+
+
+ Compile an example: sample1.cxx, sample1.h, sample1_unittest.cxx
+ with 'gmake gtest-example' if required.
+
+
+ It might be necessary to recompile Google test library
+ for each compiler you are using to compile the AWESUMM code.
+ 

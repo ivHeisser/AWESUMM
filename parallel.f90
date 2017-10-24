@@ -1594,9 +1594,9 @@ CONTAINS
   END SUBROUTINE parallel_comm
 
   !-----------------------------------------------------------
-  ! initialize module
+  !> @brief    Initialize the parallel module
+  !> @details  Start MPI and initialize the parallel module
   SUBROUTINE parallel_init
-    USE wlt_vars                           ! dim, j_lev, j_mx, nxyz
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
     INTEGER :: ierror,i
     
@@ -1611,7 +1611,7 @@ CONTAINS
     END IF
 
     ALLOCATE( procbuffer(0:par_size-1) )
-
+    
     RETURN
     ! errors
 1   PRINT *, ' internal error in parallel.f90:parallel_init(), proc=',par_rank
@@ -1622,10 +1622,17 @@ CONTAINS
   END SUBROUTINE parallel_init
   
   !-----------------------------------------------------------
-  ! set file names to read in parallel restart (io_3d)
-  ! (IC_)par_proc_tree and (IC_)par_size are known
-  ! dim, j_tree_root, mxyz, and prd are from .inp file
-  ! IC_mxyz and IC_prd are from .res file (if present there)
+  !> @brief     Set file names to read in parallel restart (io_3d)
+  !> @details   During a restart a processor X might read not only the file
+  !!            ...pX.res but also some other .res files if the processor domain
+  !!            boundaries have been changed due to a domain repartition.
+  !> @details   (IC_)par_proc_tree and (IC_)par_size are known
+  !> @details   dim, j_tree_root, mxyz, and prd are taken from .inp file
+  !> @details   IC_mxyz and IC_prd are from .res file (if present there)
+  !
+  !> @param[out] fntr     which .res files to read
+  !> @param[in]  IC_mxyz  coarsest of initial conditions
+  !> @param[in]  IC_prd   periodicity of initial conditions 
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
     USE wlt_vars                                ! dim, j_lev, j_mx
     USE debug_vars
@@ -1748,12 +1755,26 @@ CONTAINS
 
 
   !-----------------------------------------------------------
-  ! Distribute trees between processors
-  ! (several methods available, see the code manual)
+  !> @brief    Distribute trees between processors
+  !> @details  (several methods available, see the code manual)
   !
-  ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
-  ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
+  !> @details  Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
+  !> @details  second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
   !
+  !> @param [inout] changes              first call from init_db_tree_aux
+  !> @param [in] VERBLEVEL               verbosity level (0-least)
+  !> @param [in] METH                    @n 0 - default pow(1/dim) based with Oleg's prime multipliers
+  !>                                     @n 1 - pow(1/dim) based distribution
+  !>                                     @n 2 - Zoltan library based decomposition: GEOMETRIC
+  !>                                     @n 3 - Zoltan library based decomposition: HYPERGRAPH
+  !>                                     @n 4 - Zoltan library based decomposition: HSFC
+  !>                                     @n 10 - simple based on tree number only
+  !>                                     @n 11 - simple fair fat tree distribution
+  !>                                     @n <0 -  read IC_par_proc_tree (from .res file)
+  
+  !> @param [in] FIRSTCALL               first call from init_db_tree_aux
+  !> @param [in] USESAVEDPARTITIONING    if TRUE, the same but uses Nwlt_per_Tree from RES file
+  !> @param [in] TREE_STATS
   SUBROUTINE parallel_domain_decompose( changes, VERBLEVEL, METH, FIRSTCALL, USESAVEDPARTITIONING, TREE_STATS)
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
@@ -3093,7 +3114,12 @@ CONTAINS
   
   
   !-----------------------------------------------------------
-  ! Zoltan library based decomposition
+  !> @brief   Zoltan library based domain decomposition
+  !> @param [inout] proc_to_tree             vertex-to-tree map
+  !> @param [in] number_of_trees             number of vertices to (re)partition
+  !> @param [in] Nwlt_per_edge               number of wavelets on a tree edge
+  !> @param [in] task                        0-partition, 1-repartition, 2-refine
+  !> @param [in] verb                        verbosity level
   SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees, Nwlt_per_edge, task, verb )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE wlt_trns_util_mod                          ! set xx

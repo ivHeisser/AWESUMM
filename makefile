@@ -125,7 +125,7 @@ CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
 theDB:
 
 else
@@ -369,84 +369,118 @@ user_post_process: theDB
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "MULTIPROC=$(MULTIPROC)")
 
-# run verification test cases
+#########################################################################################################
+# Run verification test cases and Google unit tests
+#########################################################################################################
+
+.PHONY: tests
 tests:
 	@(cd TestCases && gmake tests); \
 	(cd post_process && gmake tests)
 
+.PHONY: test
+test: tests
+
+# Google C++ tests
+.PHONY: gtests
+gtests:
+	@(cd googletest && gmake all)
+
+.PHONY: gtest
+gtest: gtests
 
 #########################################################################################################
-# END BEGIN TEST CASES
+# Documentation
 #########################################################################################################
 
-clean:
-	@\rm -rf $(CLEANFLS); \
-	(cd  fft/adaptive/ && gmake clean); \
-	(cd post_process && gmake clean); \
-	(cd TestCases && gmake clean); \
-	(cd Documentation/ && make clean); \
-	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
-
-distclean:
-	@\rm -rf $(CLEANFLS) *~; \
-	(cd  fft/adaptive/ && gmake distclean); \
-	(cd post_process/ && gmake distclean); \
-	(cd TestCases && gmake distclean); \
-	(cd Documentation/ && make distclean); \
-	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
-
+.PHONY: doc
 doc: man
+
+.PHONY: man
 man:
 	@(cd Documentation/ && make)
 
+.PHONY: alldoc
+alldoc: man doxigen
+
+.PHONY: doxigen
+doxigen:
+	@(cd Documentation/doxygen/ && make)
+
+
+.PHONY: clean
+clean:
+	@\rm -rf $(CLEANFLS); \
+        (cd  fft/adaptive/ && gmake clean); \
+        (cd post_process && gmake clean); \
+        (cd TestCases && gmake clean); \
+        (cd Documentation/ && gmake clean); \
+        (cd googletest/ && gmake clean); \
+        (find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
+
+.PHONY: distclean
+distclean:
+	@\rm -rf $(CLEANFLS) *~; \
+        (cd  fft/adaptive/ && gmake distclean); \
+        (cd post_process/ && gmake distclean); \
+        (cd TestCases && gmake distclean); \
+        (cd Documentation/ && gmake distclean); \
+        (cd googletest/ && gmake distclean); \
+        (find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
+
+.PHONY: tartest
 tartest:
 	echo $(FTAR)
 
+.PHONY: tar
 tar:
 	tar $(FTAR) ./wlt_3d.tar.gz \
-		$(TAR_MACHINE_SPECIFIC)  \
-		./wavelet_3d.f90 input_files_reader.f90 \
-		./db_lines.f90 ./user_case_db_defs.f90 \
-		./db_lines_V2_frontend.f90 ./db_lines_V2_backend.f90 \
-		./wavelet_3d_lines.f90 ./default_util.f90 \
-		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
-		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
-		./time_int_krylov_3d.f90 ./time_int_rk.f90 ./time_int_imex.f90 ./wavelet_3d_wrk.f90 \
-		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./sgs_compressible.f90 ./hyperbolic.f90 \
-		./user_case.f90 \
-		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \
-		./case_sphere.f90 ./case_vortex_timeint_cn.f90 ./case_isoturb_timeint_cn.f90 \
-		./case_isoturb_Lagrangian_Mdl.V2.f90 ./case_isoturb_Lagrangian_Mdl.f90  \
-		./case_isoturb_Lagrangian_Mdl.f90 \
-		./read_netcdf.f90 ./read_netcdf_empty.f90 ./time_int_cn.f90 \
-		./read_init.f90    \
-		./user_case_stubs.f90 \
-		./dgels.f ./zgetri.f ./zgetrf.f ./dgeev.f \
-		./gaussq.f ./dqag.f ./d1mach.f \
-		./derfc.f ./derf.f ./dgamma.f ./dqage.f \
-		./needblas.f ./r1mach.f ./dtrsm.f \
-		./makefile ./post_process/makefile \
-		./poisson_3d_template.inp \
-		./post_process/c_wlt_3d.m  \
-		./post_process/c_wlt_3d_movie.m  \
-		./post_process/c_wlt_inter.f90    \
-		./post_process/inter3d.m \
-		./post_process/mycolorbar.m \
-		./post_process/mycontourf.m  \
-		./post_process/c_wlt_3d_isostats.m \
-		./post_process/vor_pal.m \
-		./post_process/view_spectra/c_wlt_turbstats.f90\
-		./post_process/view_spectra/makefile \
-		./fft/spectra.f90 \
-		./fft/ch_resolution_fs.f90 \
-		./fft/fftpacktvms.f \
-		./fft/fft.interface.temperton.f90   \
-		./fft/fft.f90  \
-		./fft/fft_util.f90 \
-		./read_data_wray.f90 
+	$(TAR_MACHINE_SPECIFIC)  \
+	./wavelet_3d.f90 input_files_reader.f90 \
+	./db_lines.f90 ./user_case_db_defs.f90 \
+	./db_lines_V2_frontend.f90 ./db_lines_V2_backend.f90 \
+	./wavelet_3d_lines.f90 ./default_util.f90 \
+	./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
+	./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
+	./time_int_krylov_3d.f90 ./time_int_rk.f90 ./time_int_imex.f90 ./wavelet_3d_wrk.f90 \
+	./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./sgs_compressible.f90 ./hyperbolic.f90 \
+	./user_case.f90 \
+	./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \
+	./case_sphere.f90 ./case_vortex_timeint_cn.f90 ./case_isoturb_timeint_cn.f90 \
+	./case_isoturb_Lagrangian_Mdl.V2.f90 ./case_isoturb_Lagrangian_Mdl.f90  \
+	./case_isoturb_Lagrangian_Mdl.f90 \
+	./read_netcdf.f90 ./read_netcdf_empty.f90 ./time_int_cn.f90 \
+	./read_init.f90    \
+	./user_case_stubs.f90 \
+	./dgels.f ./zgetri.f ./zgetrf.f ./dgeev.f \
+	./gaussq.f ./dqag.f ./d1mach.f \
+	./derfc.f ./derf.f ./dgamma.f ./dqage.f \
+	./needblas.f ./r1mach.f ./dtrsm.f \
+	./makefile ./post_process/makefile \
+	./poisson_3d_template.inp \
+	./post_process/c_wlt_3d.m  \
+	./post_process/c_wlt_3d_movie.m  \
+	./post_process/c_wlt_inter.f90    \
+	./post_process/inter3d.m \
+	./post_process/mycolorbar.m \
+	./post_process/mycontourf.m  \
+	./post_process/c_wlt_3d_isostats.m \
+	./post_process/vor_pal.m \
+	./post_process/view_spectra/c_wlt_turbstats.f90\
+	./post_process/view_spectra/makefile \
+	./fft/spectra.f90 \
+	./fft/ch_resolution_fs.f90 \
+	./fft/fftpacktvms.f \
+	./fft/fft.interface.temperton.f90   \
+	./fft/fft.f90  \
+	./fft/fft_util.f90 \
+	./read_data_wray.f90 
 
-#
+#########################################################################################################
 # fix dos linefeed/return -> linefeed to compile correctly on unix
+#########################################################################################################
+
+.PHONY: dos2unix
 dos2unix:
 	find .   \( -name '*.f90' -o -name '*.f'  \)  -exec  echo {} \; -exec dos2unix --dos2unix {} \;
 

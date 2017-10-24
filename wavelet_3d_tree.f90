@@ -72,8 +72,7 @@ MODULE wlt_trns_mod
        wlt_interpolate, &
        debug_print_u, &                     ! DEBUG print U values
        set_filter_window_values, &
-       delta_from_mask, &
-       db_get_proc_by_coordinates
+       delta_from_mask
 
 
 CONTAINS
