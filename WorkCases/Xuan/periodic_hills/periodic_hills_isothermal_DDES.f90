@@ -1610,6 +1610,22 @@ END SUBROUTINE user_initial_conditions
        !bulk
        Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
+
+       !
+       !check control file <run name>.forcewrite in working directory,
+       !
+       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           !
+           ! save Time-Varying grav_coeff
+           !
+           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              CLOSE (430)
+           END IF
+       END IF
        !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
        !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
        !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
@@ -1634,11 +1650,6 @@ END SUBROUTINE user_initial_conditions
   
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
-
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
          tmp1 = MINVAL(u(:,n_den))
          tmp2 = MAXVAL(u(:,n_den))
@@ -1679,7 +1690,7 @@ END SUBROUTINE user_initial_conditions
                WRITE(431,'(4(E20.12))') t, Re_inav, mom_inav, grav_coeff
              END IF
          END IF
-    END IF
+    END IF !.TRUE.
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
        !Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
@@ -1687,7 +1698,7 @@ END SUBROUTINE user_initial_conditions
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
        END IF
 
-    END IF
+    END IF !flag .EQ. 1
 
     CALL compressible_additional_vars( t_local, flag )
     ! Reynolds-averaged variables
@@ -1697,15 +1708,6 @@ END SUBROUTINE user_initial_conditions
 
     IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save Time-Varying grav_coeff
-           !
-           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
-              CLOSE (430)
-           END IF
-                
            !
            ! save friction coefficient Cf
            !
