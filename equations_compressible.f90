@@ -182,7 +182,7 @@ CONTAINS
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-    call input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
+    call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
@@ -1074,7 +1074,7 @@ CONTAINS
        END IF
 
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       IF (adiabaticBtm) THEN
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
           IF (header_flag) THEN
             CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
@@ -1374,7 +1374,7 @@ CONTAINS
        END IF
 
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
-       IF (adiabaticBtm) THEN
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
           IF (header_flag) THEN
             CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')

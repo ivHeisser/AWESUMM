@@ -156,7 +156,7 @@ CONTAINS
        END IF
     END IF
     
-    !Lagrange interpolation with degree 2 polynomial (3rd order)
+    !Lagrange interpolation with degree 2 polynomial (2nd order)
     interpolate_bnd_coords = (x_coord-x2)*(x_coord-x3)/(x1-x2)/(x1-x3)*y1 + (x_coord-x1)*(x_coord-x3)/(x2-x1)/(x2-x3)*y2 + (x_coord-x1)*(x_coord-x2)/(x3-x1)/(x3-x2)*y3
   END FUNCTION interpolate_bnd_coords
 

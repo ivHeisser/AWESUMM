@@ -1470,8 +1470,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
-    !IF ( adiabatic ) CALL adiabatic_rhs( user_rhs, u_integrated, meth )
-
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
@@ -1533,91 +1531,133 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_Drhs_diag
 
-  SUBROUTINE adiabatic_rhs (rhs_loc, u_int_loc, meth)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_int_loc
-    REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: rhs_loc
-    INTEGER, INTENT(IN) :: meth 
 
-    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
-    REAL (pr), DIMENSION (1,nwlt,dim) :: du_q
-    REAL (pr), DIMENSION (nwlt) :: F2   ! wall-normal viscous flux relevant to the heat flux from original fields 
-    REAL (pr), DIMENSION (nwlt) :: F2_q ! wall-normal viscous flux relevant to the head flux corrected by imposing the adiabatic BC dT/dxi_2 = 0
-    !REAL (pr), DIMENSION (nwlt,n_integrated) :: v  ! primitive variables - rho, u_i, p, nu_tilde
-    REAL (pr), DIMENSION (nwlt) :: temp  ! temperature 
-    REAL (pr), DIMENSION (nwlt,3) :: props
-
-    INTEGER :: face_type, nloc, i
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    F2(:)   = 0.0_pr
-    F2_q(:) = 0.0_pr
-    props(:,1) = cp_in(Nspec) !cp_Nspec
-    props(:,2) = R_in(Nspec) !R_Nspec
-    !Viscous flux of the total energy in y diretion relevant to the heat flux
-    temp(:) = (u_int_loc(:,n_eng)-0.5_pr*SUM(u_int_loc(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int_loc(:,n_den))/(props(:,1)/props(:,2)-1.0_pr)/F_compress/R_in(Nspec)/u_int_loc(:,n_den)
-    CALL c_diff_fast(temp(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE.)  ! du(1,:,k)=dT/dxi_k
-    props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
-    IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-      props(:,2) = props(:,2) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const ) 
-    END IF 
-    F2(:)   = F2(:)   - F_compress * props(:,2)*du(1,:,2) ! dT/dxi_2/Re/Pra
-    F2_q(:) = F2(:) 
-
-    IF( sgsmodel == compressible_SA ) THEN
-      F2(:)   = F2(:) - cp_in(Nspec)*u(:,n_var_MTB)/C9_RANS*F_compress*du(1,:,2) !F_compress*Cp*mu_t/Pr_t*dT/dxi_2
-      F2_q(:) = F2(:) 
-    END IF
-
-    !Imposing heat flux q_eta = 0 at the bottom wall
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-            IF( face(2) == -1 ) THEN  !no-slip adiabatic wall
-                   F2_q(iloc(1:nloc)) = 0.0_pr ! q_eta = 0
-            END IF
-          END IF
-       END IF
-    END DO
-
-    CALL c_diff_fast(F2(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE.)  ! du(1,:,k)=dq_eta/dxi_k
-    CALL c_diff_fast(F2_q(:), du_q(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE.) !du_q(1,:,k) = dq_eta/dxi_k with adiabatic BC
-
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-            IF( face(2) == -1 ) THEN  !no-slip adiabatic wall
-                   rhs_loc((n_eng-1)*nwlt+iloc(1:nloc)) = rhs_loc((n_eng-1)*nwlt+iloc(1:nloc)) + du(1,iloc(1:nloc),2) - du_q(1,iloc(1:nloc),2)
-            END IF
-          END IF
-       END IF
-    END DO
-
-    !rhs_loc((n_eng-1)*nwlt+1:(n_eng-1)*nwlt+nwlt) = rhs_loc((n_eng-1)*nwlt+1:(n_eng-1)*nwlt+nwlt) + du(1,1:nwlt,2) - du_q(1,1:nwlt,2)
-  END SUBROUTINE adiabatic_rhs
-
-
-  SUBROUTINE user_project (u, p, nlocal, meth)
+  SUBROUTINE user_project (ulocal, p, nlocal, meth)
     USE variable_mapping
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+    REAL (pr), DIMENSION (nlocal) :: temp
+    REAL (pr), DIMENSION (1, nlocal, dim) :: du
+    REAL (pr), DIMENSION (1, nlocal, dim) :: d2u
+    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+
+    INTEGER :: i, j
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag_btm = .TRUE.
+    LOGICAL, SAVE :: header_flag_top = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm, bnd_coords_top
+    INTEGER, SAVE :: n_coords_btm = 0
+    INTEGER, SAVE :: n_coords_top = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
+
+    IF (adiabaticBtm .OR. inviscidTop) THEN
+       temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
+       !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
+
+       CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+    END IF
+
+    !correct the velocity components as no-penetration velocity
+    IF (dim .GE. 2) THEN
+     !Imposing adiabatic boundary condition at the bottom wall
+     IF (adiabaticBtm) THEN
+
+        IF (header_flag_btm) THEN
+          CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+          header_flag_btm = .FALSE.
+        END IF
+
+        DO j = 1, j_lev
+           i_p_face(0) = 1
+           DO i=1,dim
+              i_p_face(i) = i_p_face(i-1)*3
+           END DO
+           DO face_type = 0, 3**dim - 1
+              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+              IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                 DO wlt_type = MIN(j-1,1),2**dim-1
+                    DO j_df = j, j_lev
+                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            normal_dir = 0.0_pr
+                            imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                            normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                            !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+                            temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                            ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) !Calculate total energy with no-slip BC
+
+                       END DO
+                    END DO
+                 END DO
+              END IF
+           END DO
+        END DO
+
+     END IF !adiabaticBtm
+
+     IF(inviscidTop) THEN
+
+       IF (header_flag_top) THEN
+         CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+         header_flag_top = .FALSE.
+       END IF
+
+       DO j = 1, j_lev
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
+             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           normal_dir = 0.0_pr
+                           tang_dir = 0.0_pr
+                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
+                           normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+                           tang_dir(1) = - normal_dir(2)
+                           tang_dir(2) = normal_dir(1)
+
+                           !Correct wall velocity algebraically by imposing no-penetration boundary condition.
+                           ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+                           !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+                           temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                           ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
+
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+
+     END IF !inviscidTop
+
+    ELSE 
+      CALL error('Dimension is invalid. It should be either 2D or 3D')
+    END IF
 
     !no projection for compressible flow
   END SUBROUTINE user_project
@@ -2573,65 +2613,6 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
-
-    INTEGER :: face_type
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-
-    INTEGER :: wlt_type, i, j, k, j_df, imin, i_bnd
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_top
-    INTEGER, SAVE :: n_coords_top = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-
-    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
-
-    REAL (pr) :: floor, tmp
-        
-    floor = 1.0e-12_pr
-
-    !correct the velocity components as no-penetration velocity
-    IF (dim .GE. 2) THEN
-     IF(inviscidTop) THEN
-
-       IF (header_flag) THEN
-         CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
-         header_flag = .FALSE.
-       END IF
-
-       DO j = 1, j_lev
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
-             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                           normal_dir = 0.0_pr
-                           tang_dir = 0.0_pr
-                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
-                           normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
-                           tang_dir(1) = - normal_dir(2)
-                           tang_dir(2) = normal_dir(1)
-
-                           u(i_bnd,n_mom(2)) = u(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
-                      END DO
-                   END DO
-                END DO
-             END IF
-          END DO
-       END DO
-     END IF
-    ELSE 
-      CALL error('Dimension is invalid. It should be either 2D or 3D')
-    END IF
 
     CALL compressible_post_process() 
 
