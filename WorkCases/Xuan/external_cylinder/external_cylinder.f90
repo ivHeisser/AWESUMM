@@ -59,6 +59,8 @@ MODULE user_case
 
   INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6.
 
+  LOGICAL :: postprocess
+
 CONTAINS
 
   SUBROUTINE iteration(x, y, aux, f, df)
@@ -936,7 +938,8 @@ CONTAINS
 
     ! Measure the surface area
     stress = 1.0_pr
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    force  = 0.0_pr
+    IF( dim .EQ. 2 .AND. .NOT. postprocess ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
     IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
 
@@ -952,7 +955,7 @@ CONTAINS
       CALL error('Lift/Drag calc only valid for 2D/3D')
     END IF 
 
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 .AND. .NOT. postprocess ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
     IF (par_rank .EQ. 0) THEN
@@ -968,7 +971,7 @@ CONTAINS
     ! Spanwise-averaged variables (Giuliano)
     v_avg(:,:) = 0.0_pr
 
-    IF( dim .EQ. 3 .AND. additional_lines_active ) THEN
+    IF( additional_lines_active .AND. postprocess ) THEN
 
       v_avg(:,1:dim) = v(:,1:dim)
       v_avg(:,dim+1) = ( p(:) - 1.0_pr ) * F_compress * 2.0_pr
@@ -1031,12 +1034,18 @@ CONTAINS
 
         ! Spanwise & time-averaged variables
         stress = 1.0_pr
-        CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+        IF( dim .EQ. 3 ) THEN
+          CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+        ELSE IF( dim .EQ. 2) THEN
+          force(1) = 1.0_pr
+        END IF
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//curv_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
           WRITE( 431, '(1A, E20.12)') 'spanwise length=', force(1)
-          WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  VV rho'
+          IF(dim .EQ. 2) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V  Cp  Cf  UU  VV rho'
+          IF(dim .EQ. 3) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  VV rho'
         END IF
+
         DO i_line = 1, n_additional_lines 
 
           j_line_loc = MIN(j_additional_lines,j_lev)
@@ -1048,20 +1057,29 @@ CONTAINS
 
           CALL DB_get_proc_by_coordinates (ixyz_line, j_lev, proc)
           coords_phys(1:dim) = 0.0_pr
+          avg_var = 0.0_pr
           IF (proc.EQ.par_rank) THEN
             CALL get_indices_by_coordinate(1,ixyz_line(1:dim),j_lev,inwlt(1), 0)
             DO idim=1,dim
               coords_phys(idim) = x_phys(inwlt(1),idim)
             END DO
+            IF( dim .EQ. 2) THEN
+              avg_var(1:dim+5,i_line) = v_avg(inwlt(1),1:dim+5)
+            END IF
           END IF
           CALL parallel_vector_sum( REAL=coords_phys, LENGTH=dim )
+          IF( dim .EQ. 2) THEN
+            CALL parallel_vector_sum( REAL=avg_var(1:dim+5,i_line), LENGTH=dim+5 )
+          END IF
 
-          CALL integrate_additional_line( avg_var(1:dim+5,i_line), v_avg, i_line, nwlt, dim+5 ) 
+          IF( dim .EQ. 3 ) THEN
+            CALL integrate_additional_line( avg_var(1:dim+5,i_line), v_avg, i_line, nwlt, dim+5 ) 
+          END IF
           IF (par_rank .EQ. 0) THEN
             !WRITE( 431, '(I4,10(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+5,i_line)/force(1)
             WRITE( 431, '(I4,10(2X,E15.7))') i_line, coords_phys(1:2), avg_var(1:dim+5,i_line)/force(1)
           END IF
-        END DO !i_line
+        END DO !i_line 
         IF (par_rank .EQ. 0) THEN
           CLOSE(UNIT=431, STATUS= 'KEEP')
           PRINT *, 'Writing spanwise avg vars, curv_id = ', curv_id, ' n_additional_lines = ', n_additional_lines
@@ -1069,7 +1087,7 @@ CONTAINS
 
       END IF ! t >= twrite
 
-    END IF
+    END IF !additional_lines_active .AND. postprocess
 
 
   END SUBROUTINE user_stats
@@ -1136,6 +1154,9 @@ CONTAINS
     call input_real ('BL_cluster_param', BL_cluster_param, 'stop',' BL_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers: TANH')
     call input_real ('azimuth_cluster_param', azimuth_cluster_param, 'stop',' azimuth_cluster_param: Mesh clustering parameter for curvilinear stretching in azimuthal direction: SINH')
 
+    postprocess = .FALSE.
+    call input_logical ('postprocess',postprocess,'default', 'postprocess: Extract data from prescribed curvs') 
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -1187,7 +1208,7 @@ CONTAINS
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    IF (dim .EQ. 3 .AND. additional_lines_active ) THEN
+    IF (additional_lines_active .AND. postprocess) THEN
       curv_id = 0
       call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6')
  
