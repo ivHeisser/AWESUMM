@@ -667,11 +667,11 @@ CONTAINS
           CLOSE(1)
        end if
 
-       IF (par_rank==0) then
-          OPEN(UNIT=1,FILE="area_stat_Sa.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-          WRITE (UNIT=1, FMT=* ), Sa, t!,l
-          CLOSE(1)
-       end if
+       ! IF (par_rank==0) then
+       !    OPEN(UNIT=1,FILE="area_stat_Sa.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+       !    WRITE (UNIT=1, FMT=* ), Sa, t!,l
+       !    CLOSE(1)
+       ! end if
 
        ! IF (par_rank==0) then
        !    OPEN(UNIT=1,FILE="area_stat_Sc.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -1317,8 +1317,6 @@ END SUBROUTINE user_stats
 
     CALL get_all_local_h (h_arr)
 
-    n_res=100
-
     !--bilinear stuff
     IF(ALLOCATED(D1)) DEALLOCATE(D1)
     ALLOCATE ( D1(n_res+1,n_res+1) )
@@ -1376,7 +1374,7 @@ END SUBROUTINE user_stats
           ELSE
              !--uncomment bicubic stuff when calling bicubic
              ! CALL bicubic (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), C1, C2, C3, C4, n_res)
-             CALL bilinear (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
+             CALL bilinear (s, k, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
              area=area+s
           END IF
        END DO
@@ -1385,10 +1383,10 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE area_calc
 
-  SUBROUTINE bilinear (s, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
+  SUBROUTINE bilinear (s, k, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
     IMPLICIT NONE
 
-    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
+    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res, k
     REAL (pr), DIMENSION (n_res+1,n_res+1), INTENT (IN) :: D1, D2, D3, D4
     REAL (pr), INTENT (out)  :: s
 
@@ -1401,7 +1399,7 @@ END SUBROUTINE user_stats
     CALL get_all_local_h (h_arr)
 
     DO j = 1, n_res+1
-       f(:,j)=u(i00,1)*D1(:,j)+u(i10,1)*D2(:,j)+u(i01,1)*D3(:,j)+u(i11,1)*D4(:,j)
+       f(:,j)=u(i00,k)*D1(:,j)+u(i10,k)*D2(:,j)+u(i01,k)*D3(:,j)+u(i11,k)*D4(:,j)
     END DO
 
     s=0.0_pr
