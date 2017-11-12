@@ -655,9 +655,9 @@ CONTAINS
     !PRINT * ,'area_txt=', area_txt
     if (area_plot==.True.) then
 
-       CALL area_calc (u, 1, area)
-       CALL area_calc (u, 2, Sa)
-       CALL area_calc (u, 3, Sc)
+       CALL area_calc (u(:,1), area)
+       CALL area_calc (u(:,2), Sa)
+       CALL area_calc (u(:,3), Sc)
        
        sym_err = 2.0_pr* Sc-Sa-area
 
@@ -667,11 +667,11 @@ CONTAINS
           CLOSE(1)
        end if
 
-       ! IF (par_rank==0) then
-       !    OPEN(UNIT=1,FILE="area_stat_Sa.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
-       !    WRITE (UNIT=1, FMT=* ), Sa, t!,l
-       !    CLOSE(1)
-       ! end if
+       IF (par_rank==0) then
+          OPEN(UNIT=1,FILE="area_stat_Sa.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          WRITE (UNIT=1, FMT=* ), Sa, t!,l
+          CLOSE(1)
+       end if
 
        ! IF (par_rank==0) then
        !    OPEN(UNIT=1,FILE="area_stat_Sc.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
@@ -1300,15 +1300,14 @@ END SUBROUTINE user_stats
 
   ! END SUBROUTINE user_cal_LS_area
 
-  SUBROUTINE area_calc(u, k, area)
+  SUBROUTINE area_calc(u_in, area)
     !   USE parallel
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN)  :: u
-    INTEGER, INTENT (IN)  :: k
+    REAL (pr), DIMENSION (nwlt), INTENT (IN)  :: u_in
     REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: D1, D2, D3, D4
     REAL (pr), ALLOCATABLE, DIMENSION (:) :: C1, C2, C3, C4
 
-    REAL (pr), INTENT (OUT) :: area
+    REAL (pr), INTENT (INOUT) :: area
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     INTEGER, DIMENSION (dim, 4) :: ixyz
     INTEGER, DIMENSION (4) :: ind_vec
@@ -1316,6 +1315,8 @@ END SUBROUTINE user_stats
     REAL (pr):: s
 
     CALL get_all_local_h (h_arr)
+
+    n_res=100
 
     !--bilinear stuff
     IF(ALLOCATED(D1)) DEALLOCATE(D1)
@@ -1368,13 +1369,13 @@ END SUBROUTINE user_stats
 
           !--ind_vec indices: 1=i00, 2=i10, 3=i01, 4=i11
 
-          IF (MINVAL(u(ind_vec(1:4),k)) .GE. 0.5_pr) THEN !OLEG 0.5 level should be included
+          IF (MINVAL(u_in(ind_vec(1:4))) .GE. 0.5_pr) THEN !OLEG 0.5 level should be included
              area=area+1.0_pr
-          ELSE IF (MAXVAL(u(ind_vec(1:4),k)) .LT. 0.5_pr) THEN
+          ELSE IF (MAXVAL(u_in(ind_vec(1:4))) .LT. 0.5_pr) THEN
           ELSE
              !--uncomment bicubic stuff when calling bicubic
              ! CALL bicubic (s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), C1, C2, C3, C4, n_res)
-             CALL bilinear (s, k, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
+             CALL bilinear (u_in, s, ind_vec(1), ind_vec(2), ind_vec(3), ind_vec(4), D1, D2, D3, D4, n_res)
              area=area+s
           END IF
        END DO
@@ -1383,10 +1384,11 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE area_calc
 
-  SUBROUTINE bilinear (s, k, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
+  SUBROUTINE bilinear (u_in, s, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
     IMPLICIT NONE
-
-    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res, k
+    
+    REAL (pr), DIMENSION (nwlt), INTENT (IN)  :: u_in
+    INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
     REAL (pr), DIMENSION (n_res+1,n_res+1), INTENT (IN) :: D1, D2, D3, D4
     REAL (pr), INTENT (out)  :: s
 
@@ -1399,7 +1401,7 @@ END SUBROUTINE user_stats
     CALL get_all_local_h (h_arr)
 
     DO j = 1, n_res+1
-       f(:,j)=u(i00,k)*D1(:,j)+u(i10,k)*D2(:,j)+u(i01,k)*D3(:,j)+u(i11,k)*D4(:,j)
+       f(:,j)=u_in(i00)*D1(:,j)+u_in(i10)*D2(:,j)+u_in(i01)*D3(:,j)+u_in(i11)*D4(:,j)
     END DO
 
     s=0.0_pr
@@ -1440,9 +1442,10 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE pre_calc_bilinear
 
-  SUBROUTINE bicubic (s, i00, i10, i01, i11, C1, C2, C3, C4, n_res)
+  SUBROUTINE bicubic (u_in, s, i00, i10, i01, i11, C1, C2, C3, C4, n_res)
     IMPLICIT NONE
-
+    
+    REAL (pr), DIMENSION (nwlt), INTENT (IN)  :: u_in
     INTEGER , INTENT (IN)  :: i00, i10, i01, i11, n_res
     REAL (pr), INTENT (out)  :: s
     REAL (pr)  :: sudo_dx, sudo_dy, xa, xb, ya, yb, x1, y1
@@ -1458,7 +1461,7 @@ END SUBROUTINE user_stats
 
     meth_central  = HIGH_ORDER + BIASING_NONE   
     !--du(:,1), du(:,1) 
-    CALL c_diff_fast(u(:,1), du, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+    CALL c_diff_fast(u_in(:), du, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
     !--dxy(:,2)
     CALL c_diff_fast(du(:,1), dxy, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
 
@@ -1478,8 +1481,8 @@ END SUBROUTINE user_stats
     IF(ALLOCATED(f_vec)) DEALLOCATE(f_vec)
     ALLOCATE ( f_vec(n_res+1,n_res+1) )
 
-    CALL cubic(u1, u(i00,1), u(i10,1), du(i00,1), du(i10,1), n_res, C1, C2, C3, C4)
-    CALL cubic(u2, u(i01,1), u(i11,1), du(i01,1), du(i11,1), n_res, C1, C2, C3, C4)
+    CALL cubic(u1, u_in(i00), u_in(i10), du(i00,1), du(i10,1), n_res, C1, C2, C3, C4)
+    CALL cubic(u2, u_in(i01), u_in(i11), du(i01,1), du(i11,1), n_res, C1, C2, C3, C4)
 
     CALL cubic(dy1, du(i00,2), du(i10,2), dxy(i00,2), dxy(i10,2), n_res, C1, C2, C3, C4)
     CALL cubic(dy2, du(i01,2), du(i11,2), dxy(i01,2), dxy(i11,2), n_res, C1, C2, C3, C4)
