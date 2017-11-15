@@ -21,7 +21,7 @@ MODULE user_case
   USE debug_vars
 
   PRIVATE
-  INTEGER n_var_pressure  ! obsolete
+  INTEGER n_var_pressure, n_var_functional
   INTEGER, ALLOCATABLE :: n_Xphys(:)   ! Physical coordinates
   REAL (pr) :: tau ! tuning variable
 
@@ -47,6 +47,9 @@ CONTAINS
     IF (dim .GE. 3) CALL register_var( 'zCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='zCoord' )
     
     CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='pressure_old' )
+    
+    CALL register_var( 'functional ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='functional' )
+    
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
 
@@ -63,6 +66,7 @@ CONTAINS
     END IF
     
     n_var_pressure  = get_index('pressure ') 
+    n_var_functional = get_index('functional ')
 
     ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr 
@@ -99,13 +103,20 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
-    u(:,:) = x(:,:) ! initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
+    ! Natural initial conditions: xPhys=xComp, yPhys=yComp, zPhys=zComp
+    !u(:,:) = x(:,:)
     
+    ! This is an example of stretching mapping
     !u(:, 2) = (EXP(1.5_pr*x(:,2))-1.0_pr)/(EXP(1.5_pr)-1.0_pr)
+    
+    ! Initial guess for cosine bottom boundary 
+    !u(:, 1) = x(:, 1)
+    !u(:, 2) = 0.5_pr*(COS(u(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(u(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)!(EXP(3.0_pr*x(:, 2))-1.0_pr)/(EXP(3.0_pr)-1.0_pr)
 	
-	!u(:, 2)	= 0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr) + (1.0_pr-0.5_pr*(COS(x(:, 1)*2.0_pr*pi)-1.0_pr))*x(:, 2)!(EXP(3.0_pr*x(:, 2))-1.0_pr)/(EXP(3.0_pr)-1.0_pr)
-	!u(:, 1)	= x(:,1)
-	
+    ! Initial guess for Obtuse&Acute angles
+    u(:, 1) = (1.0_pr - x(:, 2))*0.5_pr + x(:, 1)*(1.0_pr - (1.0_pr - x(:, 2))*0.5_pr)
+    u(:, 2) = x(:, 2)
+        
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
@@ -137,12 +148,32 @@ CONTAINS
 		    IF( ABS(face(jj)) == 1) THEN
 				Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet boundary condition on each face
 
-				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-				!	Lu(shift+iloc(1:nloc)) = du(ie,  iloc(1:nloc), jj) 
-				!END IF
+				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+					Lu(shift+iloc(1:nloc)) = du(ie,  iloc(1:nloc), jj) 
+				END IF
 
 		    END IF
 		END DO
+                ! Neumann boundary conditions for cosine
+                !IF (face(2) == -1 .AND. ie == 2) THEN
+                    !! 'Homotopic' cosine boundary
+                    !IF (t .LE. 100.0_pr) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - 0.5_pr*(COS(2.0_pr*pi*u(iloc(1:nloc))) - 1.0_pr)*t/100.0_pr
+                    !IF (t .GE. 100.0_pr) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - 0.5_pr*(COS(2.0_pr*pi*u(iloc(1:nloc))) - 1.0_pr)
+                                    
+                    ! Exact form of the boundary after relaxation
+                    !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - 0.5_pr*(COS(2.0_pr*pi*u(iloc(1:nloc))) - 1.0_pr)
+                    ! Note that in the linear form of the r.h.s. only y survives
+                !END IF
+		    
+                ! Neumann boundary conditions for Obtuse&Acute angles
+                IF (face(1) == -1 .AND. ie == 2) THEN
+                    Lu(iloc(1:nloc)) = u(iloc(1:nloc)) - 0.5_pr*( 1.0_pr - u(shift+iloc(1:nloc)) )
+                END IF
+                
+                ! Lines will be parallel to the wedge. Do not work!
+                !IF (ABS(face(1)) == 1 .AND. ie == 1) THEN
+                !    Lu(iloc(1:nloc)) = du(ie,  iloc(1:nloc), 1) - 2*du(ie,  iloc(1:nloc), 2)
+                !END IF
              END IF
           END IF
        END DO
@@ -179,12 +210,19 @@ CONTAINS
 		    IF( ABS(face(jj)) == 1  ) THEN
 	            Lu_diag(shift+iloc(1:nloc)) = 1.0_pr ! Dirichlet boundary condition on each face
 
-				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-				!	Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
-				!END IF
+				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+                                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
+				END IF
 				
 		    END IF
 		END DO
+		
+		! Neumann boundary conditions for Obtuse&Acute angles
+		! Lines will be parallel to the wedge
+                !IF (ABS(face(1)) == 1 .AND. ie == 1) THEN
+                !    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), 1) - 2*du(iloc(1:nloc), 2)
+                !END IF
+                
              END IF
           END IF
        END DO
@@ -217,22 +255,46 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN
 		DO jj = 1, dim
-
 		    IF( ABS(face(jj)) == 1  ) THEN
 	            rhs(shift+iloc(1:nloc)) = x(iloc(1:nloc), ie) ! Dirichlet boundary condition on each face
-
-				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-				!	rhs(shift+iloc(1:nloc)) = 0 
-				!END IF
+	            
+				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+					rhs(shift+iloc(1:nloc)) = 0 
+				END IF
 
 		    END IF
-
-                        ! Duruchlet type curved boundary
-			!IF (face(2) == -1 .AND. ie == 2) THEN
-			!	rhs(shift+iloc(1:nloc)) = 0.5_pr*(COS(2.0_pr*pi*x(iloc(1:nloc), 1)) - 1.0_pr)
-			!END IF
-
 		END DO
+                ! Neumann type cosine boundary condition
+                !IF (face(2) == -1 .AND. ie == 2) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.0_pr
+                !END IF
+                
+                ! Dirichlet type cosine boundary condition
+                !IF (face(2) == -1 .AND. ie == 2) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.5_pr*(COS(2.0_pr*pi*x(iloc(1:nloc),1)) - 1.0_pr)
+                !END IF
+                
+                ! Neumann type boundary condition for Obtuse&Acute angles
+                ! It is necessary to fix one point
+                IF (face(2) == -1 .AND. face(1) == -1 .AND. ie == 1) THEN
+                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+                END IF
+                ! Condition for x on the left border
+                IF (face(1) == -1 .AND. ie == 1) THEN
+                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+                END IF
+		
+                ! Dirichlet type boundary condition for Obtuse&Acute angles
+                ! Condition for x on the left border
+                !IF (face(1) == -1 .AND. ie == 1) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.5_pr*(1.0_pr - x(iloc(1:nloc), 2) )
+                !END IF
+                
+                ! Condition for x on the bottom border
+                !IF (face(2) == -1 .AND. ie == 1) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.5_pr+ 0.5_pr*x(iloc(1:nloc), 1)
+                !END IF
+                
              END IF
           END IF
        END DO
@@ -270,6 +332,7 @@ CONTAINS
 	REAL (pr), DIMENSION (ng,dim) :: balancing
     REAL (pr), DIMENSION(dim, ng, dim) :: du, d2u_dummy, mapped_du ! only first derivative is needed. Format [D_j x_i] du(i, :, j)
     REAL (pr), DIMENSION (dim, ng, dim, dim) :: d_weighted_jacobian, mapped_d_weighted_jacobian ! derivative of W*J. Format [D_k (WJ)_{i,j}] (j, :, i, k)
+    REAL (pr), DIMENSION (ng) :: jacobian_det
     
     user_rhs = 0.0_pr
     
@@ -279,6 +342,7 @@ CONTAINS
     Winslow(1:ng) = Winslow_function (u_integrated, ng, ne) ! Set up Winslow function
     balancing = balancing_function (u_integrated, ng, ne, j_lev) ! Set up balancing functions
     jacobian(1:dim, : ,1:dim) = form_curv_jacobian(u_integrated, j_lev, ng) ! Calculate jacobian
+    jacobian_det = determinant (jacobian, dim, ng)
     
     ! Additional mapping and its inverse are forming
     map = algebraic_mapping(ng, ne, u_integrated)
@@ -335,6 +399,9 @@ CONTAINS
 	user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)/(-tau*balancing(:, ie)*Winslow(:))
         !user_rhs(shift+1:shift+ng) = - SUM(d2u_dummy(ie, :, je), 2)
     END DO
+    
+    
+    u(:, n_var_functional) = SUM(SUM(jacobian(1:dim, : ,1:dim)*jacobian(1:dim, : ,1:dim), 1), 2)*ABS(jacobian_det)
     
   END FUNCTION user_rhs
 
@@ -469,9 +536,10 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag
-    INTEGER :: i
-
-    u(:,n_var_pressure)=Winslow_function(u, nwlt, dim)
+    INTEGER :: ie, je
+    
+    u(:, n_var_pressure) = Winslow_function(u, nwlt, dim)
+    u(:, n_var_functional) = u(:, n_var_functional)/u(:, n_var_pressure)
 
   END SUBROUTINE user_additional_vars
 
@@ -573,7 +641,7 @@ END SUBROUTINE  user_sgs_force
             first_mapping(ie, :, ie) = 1.0_pr
     END DO
     
-    first_mapping(2, :, 2) = 1.5_pr*EXP(1.5_pr*x(:,2))/(EXP(1.5_pr)-1.0_pr)
+    !first_mapping(2, :, 2) = 1.5_pr*EXP(1.5_pr*x(:,2))/(EXP(1.5_pr)-1.0_pr)
     
     algebraic_mapping = matrix_product(first_mapping, second_mapping, dim, n_w)
   
@@ -633,25 +701,23 @@ END SUBROUTINE  user_sgs_force
 	
 	DO ie = 1, dim
 		DO je = 1, dim
-			jacobian_squared (ie, :, je) = SUM(jacobian(ie, :, 1:dim)*jacobian(je, :, 1:dim),DIM=2)/(delta(ie,:)*delta(je,:))
+			jacobian_squared (ie, :, je) = SUM(jacobian(ie, :, 1:dim)*jacobian(je, :, 1:dim), 2)/(delta(ie,:)*delta(je,:))
 		END DO	
 	END DO
 
 	DO ie = 1, dim
 		balancing_function(:, ie) = frobenius_norm(jacobian_squared, n_w)/Winslow ! diffusion CFL
 	END DO
-	
-	balancing_function = 1.0_pr
 
   END FUNCTION balancing_function
 
   FUNCTION frobenius_norm (A, n_w) ! (n_w = nwlt -- active wavelets)
 	IMPLICIT NONE
 	INTEGER, INTENT(IN) :: n_w
-	REAL (pr), DIMENSION (dim, dim, n_w), INTENT(IN) :: A
+	REAL (pr), DIMENSION (dim, n_w, dim), INTENT(IN) :: A
 	REAL (pr), DIMENSION (n_w) :: frobenius_norm	
 	
-	frobenius_norm = SQRT(SUM(SUM(A**2,1),2))
+	frobenius_norm = SQRT(SUM(SUM(A*A,1),2))
 	
   END FUNCTION frobenius_norm
 

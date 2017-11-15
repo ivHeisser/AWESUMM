@@ -75,10 +75,10 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 0.0    	#  tbeg  0.2500000e+00
 t_end = 1.0000e05	#  tend  1.50000e+00
-dt = 5.000000e-05  	    #  dt
+dt = 5.000000e-01  	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-04	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
