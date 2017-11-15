@@ -59,6 +59,8 @@ MODULE user_case
 
   INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6.
 
+  LOGICAL :: spanwiseAvg
+
 CONTAINS
 
   SUBROUTINE iteration(x, y, aux, f, df)
@@ -892,6 +894,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
+    REAL (pr) :: surf_area
 
     REAL (pr), DIMENSION(1:dim+5,1:n_additional_lines) :: avg_var
     REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_avg
@@ -907,6 +910,8 @@ CONTAINS
 
     LOGICAL :: test_forcewrite
     CHARACTER(LEN=2) :: curv_string
+
+    IF( additional_lines_active .OR. additional_planes_active ) THEN
 
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
@@ -936,9 +941,11 @@ CONTAINS
 
     ! Measure the surface area
     stress = 1.0_pr
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    force  = 0.0_pr
+    IF( dim .EQ. 2 .AND. .NOT. spanwiseAvg ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
     IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
+    surf_area = force(1)
 
     ! Force evaluation
     IF (dim .EQ. 2) THEN
@@ -952,7 +959,7 @@ CONTAINS
       CALL error('Lift/Drag calc only valid for 2D/3D')
     END IF 
 
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 .AND. .NOT. spanwiseAvg ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
     IF (par_rank .EQ. 0) THEN
@@ -968,47 +975,75 @@ CONTAINS
     ! Spanwise-averaged variables (Giuliano)
     v_avg(:,:) = 0.0_pr
 
-    IF( dim .EQ. 3 .AND. additional_lines_active ) THEN
+    v_avg(:,1:dim) = v(:,1:dim)
+    v_avg(:,dim+1) = ( p(:) - 1.0_pr ) * F_compress * 2.0_pr
 
-      v_avg(:,1:dim) = v(:,1:dim)
-      v_avg(:,dim+1) = ( p(:) - 1.0_pr ) * F_compress * 2.0_pr
+    CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
+    ! shear stresses
+    DO i = 1,dim*(dim+1)/2
+      s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
+    END DO
 
+    IF ( saveReyAvgInt ) THEN
+      DO idim = 1,dim
+        v_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+      END DO
+      ! pressure
+      v_avg(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
+                      /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
+      p(:) = v_avg(:,dim+1)
+      ! pressure coefficient
+      v_avg(:,dim+1) = (v_avg(:,dim+1) - 1.0_pr) * F_compress * 2.0_pr
       ! shear stresses
+      CALL Sij( v_avg(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
       DO i = 1,dim*(dim+1)/2
         s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
       END DO
+    END IF
 
-      IF ( saveReyAvgInt ) THEN
-        DO idim = 1,dim
-          v_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
-        END DO
-        ! pressure
-        v_avg(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
-                        /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
-        ! pressure coefficient
-        v_avg(:,dim+1) = (v_avg(:,dim+1) - 1.0_pr) * F_compress * 2.0_pr
-        ! shear stresses
-        CALL Sij( v_avg(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
-        DO i = 1,dim*(dim+1)/2
-          s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
-        END DO
-      END IF
+    IF (dim .EQ. 2) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+    ELSE IF (dim .EQ. 3) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
+      stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
+    END IF
+    v_avg(:,dim+2) = ( - stress(:,1)*cyl_norm(:,2) + stress(:,2)*cyl_norm(:,1) ) * 2.0_pr       
 
-      IF (dim .EQ. 2) THEN
-        stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
-        stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
-      ELSE IF (dim .EQ. 3) THEN
-        stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
-        stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
-        stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
-      END IF
-      v_avg(:,dim+2) = ( - stress(:,1)*cyl_norm(:,2) + stress(:,2)*cyl_norm(:,1) ) * 2.0_pr       
+    IF ( saveReyAvgInt ) THEN
+       v_avg(:,dim+3) = u(:,n_stress_avg(1))      ! <uu> 
+       v_avg(:,dim+4) = u(:,n_stress_avg(3))      ! <vv> 
+       v_avg(:,dim+5) = u(:,n_den_avg)            ! <rho> 
+    END IF
 
-      IF ( saveReyAvgInt ) THEN
-         v_avg(:,dim+3) = u(:,n_stress_avg(1))      ! <uu> 
-         v_avg(:,dim+4) = u(:,n_stress_avg(3))      ! <vv> 
-         v_avg(:,dim+5) = u(:,n_den_avg)            ! <rho> 
-      END IF
+    !Total stresses
+    DO i = 1,dim 
+      s_ij(:,i) = s_ij(:,i) - F_compress * p(:)
+    END DO
+
+    ! Force evaluation
+    IF (dim .EQ. 2) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+    ELSE IF (dim .EQ. 3) THEN
+      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
+      stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
+      stress(:,3) = cyl_norm(:,1)*s_ij(:,5) + cyl_norm(:,2)*s_ij(:,6) + cyl_norm(:,3)*s_ij(:,3) 
+    ELSE
+      CALL error('Lift/Drag calc only valid for 2D/3D')
+    END IF 
+
+    p(:) = stress(:,1)*2.0_pr !reuse p
+    IF( dim .EQ. 2 .AND. .NOT. spanwiseAvg ) THEN 
+      CALL integrate_additional_line( force(1), p(:), 1,  nwlt, dim ) 
+      IF (par_rank .EQ. 0) PRINT*, 'Mean drag coefficient Cd ', force(1)/1.0_pr !force over projection area
+    ELSE IF( dim .EQ. 3 ) THEN
+      CALL integrate_additional_plane( force(1), p(:), 1,  nwlt, dim ) 
+      IF (par_rank .EQ. 0) PRINT*, 'Mean drag coefficient Cd ', force(1)/(1.0_pr*(xyzlimits(2,dim)-xyzlimits(1,dim))) !force over projection area
+    END IF
+
+    IF( spanwiseAvg ) THEN
 
       ! Spanwise & time-averaged variables
       !stress = 1.0_pr
@@ -1031,12 +1066,18 @@ CONTAINS
 
         ! Spanwise & time-averaged variables
         stress = 1.0_pr
-        CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+        IF( dim .EQ. 3 ) THEN
+          CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+        ELSE IF( dim .EQ. 2) THEN
+          force(1) = 1.0_pr
+        END IF
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//curv_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
           WRITE( 431, '(1A, E20.12)') 'spanwise length=', force(1)
-          WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  VV rho'
+          IF(dim .EQ. 2) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V  Cp  Cf  UU  VV rho'
+          IF(dim .EQ. 3) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  VV rho'
         END IF
+
         DO i_line = 1, n_additional_lines 
 
           j_line_loc = MIN(j_additional_lines,j_lev)
@@ -1048,20 +1089,29 @@ CONTAINS
 
           CALL DB_get_proc_by_coordinates (ixyz_line, j_lev, proc)
           coords_phys(1:dim) = 0.0_pr
+          avg_var = 0.0_pr
           IF (proc.EQ.par_rank) THEN
             CALL get_indices_by_coordinate(1,ixyz_line(1:dim),j_lev,inwlt(1), 0)
             DO idim=1,dim
               coords_phys(idim) = x_phys(inwlt(1),idim)
             END DO
+            IF( dim .EQ. 2) THEN
+              avg_var(1:dim+5,i_line) = v_avg(inwlt(1),1:dim+5) !data extraction for 2D cases
+            END IF
           END IF
           CALL parallel_vector_sum( REAL=coords_phys, LENGTH=dim )
+          IF( dim .EQ. 2) THEN
+            CALL parallel_vector_sum( REAL=avg_var(1:dim+5,i_line), LENGTH=dim+5 )
+          END IF
 
-          CALL integrate_additional_line( avg_var(1:dim+5,i_line), v_avg, i_line, nwlt, dim+5 ) 
+          IF( dim .EQ. 3 ) THEN
+            CALL integrate_additional_line( avg_var(1:dim+5,i_line), v_avg, i_line, nwlt, dim+5 ) !span-wise averaging for 3D cases
+          END IF
           IF (par_rank .EQ. 0) THEN
             !WRITE( 431, '(I4,10(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+5,i_line)/force(1)
             WRITE( 431, '(I4,10(2X,E15.7))') i_line, coords_phys(1:2), avg_var(1:dim+5,i_line)/force(1)
           END IF
-        END DO !i_line
+        END DO !i_line 
         IF (par_rank .EQ. 0) THEN
           CLOSE(UNIT=431, STATUS= 'KEEP')
           PRINT *, 'Writing spanwise avg vars, curv_id = ', curv_id, ' n_additional_lines = ', n_additional_lines
@@ -1069,7 +1119,9 @@ CONTAINS
 
       END IF ! t >= twrite
 
-    END IF
+    END IF ! spanwiseAvg
+
+    END IF !additional_lines_active .OR. additional_planes_active  
 
 
   END SUBROUTINE user_stats
@@ -1136,6 +1188,9 @@ CONTAINS
     call input_real ('BL_cluster_param', BL_cluster_param, 'stop',' BL_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers: TANH')
     call input_real ('azimuth_cluster_param', azimuth_cluster_param, 'stop',' azimuth_cluster_param: Mesh clustering parameter for curvilinear stretching in azimuthal direction: SINH')
 
+    spanwiseAvg = .FALSE.
+    call input_logical ('spanwiseAvg',spanwiseAvg,'default', 'spanwiseAvg: Extract data from prescribed curvs') 
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -1187,12 +1242,12 @@ CONTAINS
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-    IF (dim .EQ. 3 .AND. additional_lines_active ) THEN
+    IF (additional_lines_active .AND. spanwiseAvg) THEN
       curv_id = 0
       call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6')
  
       IF (curv_id .EQ. 1)THEN
-        n_additional_lines = 29
+        n_additional_lines = 59
         dh_additional_lines = Lxyz(2)/2.0_pr/(n_additional_lines-1.0_pr)
         IF (ALLOCATED(xyz_lines)) DEALLOCATE(xyz_lines)
         IF (ALLOCATED(dir_lines)) DEALLOCATE(dir_lines)
