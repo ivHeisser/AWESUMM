@@ -99,15 +99,9 @@ MODULE user_case
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var), scl_fltwt, y
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), EXTERNAL, POINTER :: top_p => line_herm_top
-    REAL (pr), EXTERNAL, POINTER :: bottom_p => line_herm_bottom
-    REAL (pr), EXTERNAL, POINTER :: top_pp => line_herm_top_der
-    REAL (pr), EXTERNAL, POINTER :: bottom_pp => line_herm_bottom_der
-    
-    !y = 0.2_pr
-    CALL transfinite_interpolation (u(1:nwlt, 1), 1, 1, 'Herm', bottom_p, top_p, nwlt, bottom_pp, top_pp)
-    u(:, 1) = (y-1.0_pr)*x(:, 1)**3/4 + (y-1.0_pr)*x(:, 1)**2/4 + (5.0_pr-y)*x(:, 1)/4 - (y- 1.0_pr)/4.0_pr
-    u(:, 2) = x(:, 2)
+    REAL (pr), EXTERNAL, POINTER :: top_p => two_and_three_top
+    REAL (pr), EXTERNAL, POINTER :: bottom_p => two_and_three_bottom
+    CALL transfinite_interpolation (u(1:nwlt, 1), 2, 2, 'Lagr', bottom_p, top_p, nwlt)
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
@@ -654,5 +648,33 @@ FUNCTION line_herm_bottom_der (x, coord, dir)
     IF (coord == 1 .AND. dir == 1) line_herm_bottom_der = 1.0_pr 
     
 END FUNCTION line_herm_bottom_der
+
+FUNCTION two_and_three_top (x, y, coord, dir)
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: x, y
+    INTEGER, INTENT(IN) :: coord, dir
+    REAL (pr) :: two_and_three_top
+    
+    IF (coord == 1 .AND. dir == 1) two_and_three_top = 4.0_pr + 2.0_pr*y
+    IF (coord == 1 .AND. dir == 2) two_and_three_top = 2.0_pr + 4.0_pr*x
+    
+    IF (coord == 2 .AND. dir == 1) two_and_three_top = 8.0_pr*y**3.0_pr - 2.0_pr
+    IF (coord == 2 .AND. dir == 2) two_and_three_top = 4.0_pr + 2.0_pr*x
+    
+END FUNCTION two_and_three_top (x, y, coord, dir)
+
+FUNCTION two_and_three_bottom
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: x, y
+    INTEGER, INTENT(IN) :: coord, dir
+    REAL (pr) :: two_and_three_bottom    
+    
+    IF (coord == 1 .AND. dir == 1) two_and_three_bottom = 1.0_pr + y
+    IF (coord == 1 .AND. dir == 2) two_and_three_bottom = 1.0_pr +3.0_pr*x
+    
+    IF (coord == 2 .AND. dir == 1) two_and_three_bottom = (1.0_pr + y)**2.0_pr
+    IF (coord == 2 .AND. dir == 2) two_and_three_bottom = -3.0_pr*x + 1.0_pr
+    
+END FUNCTION two_and_three_bottom
 
 END MODULE user_case
